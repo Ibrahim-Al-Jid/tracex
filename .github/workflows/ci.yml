@@ -1,0 +1,93 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TRACEX_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -c backend/requirements.lock -e "backend[dev]"
+      - run: ruff check backend evaluation
+      - run: cd backend && mypy src
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: /usr/bin/python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
+      - run: cd backend && python -m pytest tests -q
+      - run: python backend/scripts/export_openapi.py --check
+      - run: python scripts/version_manifest.py
+      - run: TRACEX_SESSION_SECRET=0123456789012345678901234567890123456789 docker compose config -q
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package-lock.json}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run check:types
+      - run: npm test
+      - run: npm run build
+  evaluation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pytest
+      - run: cd evaluation && PYTHONPATH=. python -m pytest tests -q
+  isolation:
+    runs-on: ubuntu-24.04
+    env:
+      TRACEX_REQUIRE_ISOLATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: pip install pytest
+      - run: python -m pytest analyzer-runtime/tests -q
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
+      - run: docker compose build
+      - run: docker compose up --detach --wait
+      - name: Smoke test through the web proxy (health, register, sign in, session)
+        run: |
+          set -e
+          O='Origin: http://localhost:8080'
+          curl -fsS http://localhost:8080/v1/health
+          curl -fsS -X POST http://localhost:8080/auth/register -H "$O" -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
+          curl -fsS -c /tmp/jar -X POST http://localhost:8080/auth/login -H "$O" -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
+          curl -fsS -b /tmp/jar http://localhost:8080/v1/session
+      - name: Stop keeps data (what stop.ps1 does without -DeleteData), then start again and sign in
+        run: |
+          set -e
+          docker compose down --remove-orphans
+          docker compose up --detach --wait
+          curl -fsS -X POST http://localhost:8080/auth/login -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --no-color | tail -200
+      - if: always()
+        run: docker compose down --volumes --remove-orphans

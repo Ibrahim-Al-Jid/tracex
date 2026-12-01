@@ -1,0 +1,141 @@
+"""Version and licence manifest.
+
+generate  Resolve the dependency closure of backend/pyproject.toml in the CURRENT environment, write
+          backend/requirements.lock, read package-lock.json and the CI tool pins, and write
+          docs/foundation/version-manifest.json (needs an installed environment and `npm install` done).
+check     Needs only committed files. Fails when the manifest, lock files and CI pins disagree, or when a
+          licence is not allowed by configs/licence-policy.json and has no recorded review.
+
+Licences here come from package metadata. They are a first filter, not legal advice (ADR-012).
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from importlib import metadata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "docs/foundation/version-manifest.json"
+LOCK = ROOT / "backend/requirements.lock"
+NPM_LOCK = ROOT / "apps/web/package-lock.json"
+POLICY = ROOT / "configs/licence-policy.json"
+CI = ROOT / ".github/workflows/ci.yml"
+
+
+def norm(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def direct_python() -> list[str]:
+    import tomllib
+    proj = tomllib.loads((ROOT / "backend/pyproject.toml").read_text())["project"]
+    return list(proj["dependencies"]) + list(proj["optional-dependencies"]["dev"])
+
+
+def closure(roots: list[str]) -> dict[str, str]:
+    seen: dict[str, str] = {}
+    todo = [re.split(r"[\[<>=!~ ;]", r, maxsplit=1)[0] for r in roots]
+    while todo:
+        name = norm(todo.pop())
+        if name in seen:
+            continue
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            continue  # optional or platform-specific requirement that is not installed here
+        seen[name] = dist.version
+        for req in dist.requires or []:
+            if "extra ==" in req:
+                continue
+            todo.append(re.split(r"[\[<>=!~ ;(]", req, maxsplit=1)[0])
+    return seen
+
+
+def py_licence(name: str) -> str:
+    md = metadata.distribution(name).metadata
+    expr = md.get("License-Expression")
+    if expr:
+        return expr
+    lic = (md.get("License") or "").strip()
+    if lic and len(lic) < 60 and "\n" not in lic:
+        return lic
+    cls = [c.split("::")[-1].strip() for c in md.get_all("Classifier") or [] if c.startswith("License ::")]
+    return "; ".join(cls) if cls else "UNKNOWN"
+
+
+def npm_packages() -> dict[str, dict[str, str]]:
+    lock = json.loads(NPM_LOCK.read_text())
+    out = {}
+    for path, info in lock["packages"].items():
+        if not path:
+            continue
+        name = path.split("node_modules/")[-1]
+        out[name] = {"version": info["version"], "license": info.get("license", "UNKNOWN") if isinstance(info.get("license"), str) else "UNKNOWN"}
+    return dict(sorted(out.items()))
+
+
+def ci_tool_pins() -> dict[str, str]:
+    return {m.group(1): m.group(2) for m in re.finditer(r"pip install ([A-Za-z0-9_-]+)==([0-9][^\s]*)", CI.read_text())}
+
+
+def write_lock(py: dict[str, str]) -> None:
+    LOCK.write_text("".join(f"{n}=={v}\n" for n, v in sorted(py.items())))
+
+
+def generate() -> None:
+    py = closure(direct_python())
+    py.pop("tracex", None)
+    write_lock(py)
+    data = {
+        "format": 1,
+        "python": {n: {"version": v, "license": py_licence(n)} for n, v in sorted(py.items())},
+        "npm": npm_packages(),
+        "tools": ci_tool_pins(),
+        "tool_licences": json.loads(POLICY.read_text())["tools"],
+        "runtimes": {"python": "3.12", "node": "22"},
+    }
+    MANIFEST.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+def allowed(licence: str, policy: dict) -> bool:
+    toks = [t.strip() for t in re.split(r"[;/]|\bOR\b|\bAND\b|[()]", licence) if t.strip()]
+    return bool(toks) and all(any(a.lower() in t.lower() for a in policy["allowed_markers"]) for t in toks)
+
+
+def check() -> list[str]:
+    errors: list[str] = []
+    data = json.loads(MANIFEST.read_text())
+    policy = json.loads(POLICY.read_text())
+    lock = dict(line.strip().split("==") for line in LOCK.read_text().splitlines() if line.strip())
+    if {n: v["version"] for n, v in data["python"].items()} != lock:
+        errors.append("manifest python versions differ from backend/requirements.lock")
+    npm = npm_packages()
+    if {n: v["version"] for n, v in data["npm"].items()} != {n: v["version"] for n, v in npm.items()}:
+        errors.append("manifest npm versions differ from apps/web/package-lock.json")
+    if data["tools"] != ci_tool_pins():
+        errors.append("manifest tool pins differ from .github/workflows/ci.yml")
+    if data.get("tool_licences") != policy["tools"]:
+        errors.append("manifest tool licences differ from configs/licence-policy.json")
+    errors += [f"tool {t} has no recorded licence" for t in data["tools"] if t not in policy["tools"]]
+    reviewed = policy["reviewed_exceptions"]
+    for eco in ("python", "npm"):
+        for name, info in data[eco].items():
+            if not allowed(info["license"], policy) and f"{eco}:{name}" not in reviewed:
+                errors.append(f"{eco}:{name} licence '{info['license']}' is not allowed and has no recorded review")
+    for key in reviewed:
+        eco, _, name = key.partition(":")
+        if name not in data.get(eco, {}):
+            errors.append(f"reviewed exception {key} no longer matches a dependency")
+    return errors
+
+
+if __name__ == "__main__":
+    if "generate" in sys.argv[1:]:
+        generate()
+        raise SystemExit(0)
+    errs = check()
+    for e in errs:
+        print(e, file=sys.stderr)
+    raise SystemExit(1 if errs else 0)

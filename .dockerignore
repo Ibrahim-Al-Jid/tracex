@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+.venv
+.env
+evaluation/datasets/*/sources
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+backend/src/tracex.egg-info
