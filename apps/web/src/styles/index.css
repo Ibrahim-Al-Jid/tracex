@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #1d4ed8;
+  --color-brand-foreground: #ffffff;
+  --color-muted: #f1f5f9;
+  --color-border: #cbd5e1;
+  --color-danger: #b91c1c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
