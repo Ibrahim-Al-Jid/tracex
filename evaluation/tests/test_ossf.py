@@ -1,0 +1,99 @@
+"""OpenSSF CVE Benchmark harness: metadata integrity and the scoring logic (the Semgrep call is replaced by a fake)."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from tracex_eval import ossf
+
+RULES = Path(__file__).resolve().parents[2] / "rules"
+
+
+def test_vendored_metadata_is_complete_and_well_formed():
+    cases = ossf.load_cases()
+    assert len(cases) == 223
+    for c in cases:
+        assert isinstance(c["CWEs"], list) and all(re.fullmatch(r"[0-9a-f]{7,40}", c[k]["commit"]) for k in ("prePatch", "postPatch"))
+    # upstream data quirks, recorded in PROVENANCE.md: two fixed-commit ids are not full 40-character hashes
+    assert sorted(c["CVE"] for c in cases if len(c["postPatch"]["commit"]) != 40) == ["CVE-2017-18352", "CVE-2018-11093"]
+
+
+def test_rule_scope_comes_from_the_rules_not_a_constant():
+    assert ossf.rule_cwes(RULES) == {"CWE-614"}
+
+
+def test_scoring_requires_file_and_line_and_checks_the_fixed_commit(tmp_path, monkeypatch):
+    case = {"CVE": "CVE-X", "CWEs": ["CWE-614"], "prePatch": {"weaknesses": [{"location": {"file": "a.js", "line": 10}}]}}
+    monkeypatch.setattr(ossf, "SOURCES", tmp_path)
+    for side in ("pre", "post"):
+        (tmp_path / "CVE-X" / side).mkdir(parents=True)
+    answers = {"pre": [{"path": "a.js", "line": 12, "rule": "r"}], "post": [{"path": "other.js", "line": 1, "rule": "r"}]}
+    monkeypatch.setattr(ossf, "scan", lambda s, r, target: (answers[target.name], None))
+    r = ossf._case("semgrep", RULES, {"CWE-614"}, case)
+    assert r["line_hit"] and r["file_hit"] and r["cwe_in_rule_scope"] and r["post_findings"] == 1
+    answers["pre"] = [{"path": "a.js", "line": 40, "rule": "r"}]
+    r = ossf._case("semgrep", RULES, {"CWE-614"}, case)
+    assert r["file_hit"] and not r["line_hit"]  # right file, wrong line is not a line hit
+    answers["pre"] = [{"path": "b.js", "line": 10, "rule": "r"}]
+    assert not ossf._case("semgrep", RULES, {"CWE-614"}, case)["file_hit"]
+
+
+def test_missing_sources_and_tool_errors_are_reported_not_counted(tmp_path, monkeypatch):
+    case = {"CVE": "CVE-Y", "CWEs": ["CWE-79"], "prePatch": {"weaknesses": []}}
+    monkeypatch.setattr(ossf, "SOURCES", tmp_path)
+    assert ossf._case("s", RULES, set(), case)["status"] == "sources_missing"
+    for side in ("pre", "post"):
+        (tmp_path / "CVE-Y" / side).mkdir(parents=True)
+    monkeypatch.setattr(ossf, "scan", lambda s, r, t: ([], "exit 2: boom"))
+    assert ossf._case("s", RULES, set(), case)["status"] == "tool_error"
+
+
+def test_tree_digest_changes_with_content(tmp_path):
+    (tmp_path / "f").write_text("a")
+    d1 = ossf.tree_digest(tmp_path)
+    (tmp_path / "f").write_text("b")
+    assert d1 != ossf.tree_digest(tmp_path)
+
+
+def test_subset_is_small_valid_and_matches_the_vendored_metadata():
+    ids = ossf.load_subset()
+    known = {c["CVE"]: c for c in ossf.load_cases()}
+    assert 10 <= len(ids) <= 20  # small enough to download and scan in minutes, big enough to mean something
+    assert len(set(ids)) == len(ids)
+    assert set(ids) <= set(known)
+    doc = json.loads(ossf.SUBSET.read_text())
+    assert doc["dataset"].endswith("@91c59fd54b2b768c0f310bb0027d2ac59cdf74d4")
+    for entry in doc["cases"]:
+        assert entry["cwes"] == known[entry["cve"]]["CWEs"]  # the copy never drifts from the vendored labels
+    assert {c["CVE"] for c in ossf.load_cases(subset=True)} == set(ids)
+
+
+def test_subset_scope_only_fetches_and_scans_its_own_cases(tmp_path, monkeypatch):
+    ids = ossf.load_subset()
+    downloaded: list[str] = []
+
+    def fake_download(slug, commit, dest):
+        downloaded.append(slug)
+        dest.mkdir(parents=True)
+        (dest / "f").write_text(slug)
+
+    monkeypatch.setattr(ossf, "SOURCES", tmp_path / "sources")
+    monkeypatch.setattr(ossf, "DIGESTS", tmp_path / "sources.digests.json")
+    monkeypatch.setattr(ossf, "_download", fake_download)
+    assert ossf.fetch(subset=True) == 0
+    assert len(downloaded) == 2 * len(ids)  # vulnerable and fixed side, nothing else
+    monkeypatch.setattr(ossf, "scan", lambda s, r, t: ([], None))
+    report = ossf.run("semgrep", RULES, subset=True)
+    assert report["scope"] == "subset"
+    assert report["cases_total"] == len(ids)
+    assert [r["cve"] for r in report["results"]] == sorted(ids)
+
+
+def test_subset_naming_an_unknown_case_fails_loudly(tmp_path, monkeypatch):
+    bad = tmp_path / "subset.json"
+    bad.write_text(json.dumps({"dataset": "x", "cases": [{"cve": "CVE-NOT-IN-BENCHMARK"}]}))
+    monkeypatch.setattr(ossf, "SUBSET", bad)
+    with pytest.raises(ValueError, match="does not have"):
+        ossf.load_cases(subset=True)
