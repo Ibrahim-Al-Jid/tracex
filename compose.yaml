@@ -1,0 +1,58 @@
+# Local stack: PostgreSQL, one-shot migration, API, web. The worker is not included (needs bubblewrap on the host).
+# Credentials below are local-only placeholders. Real secrets live in .env (git-ignored).
+# Verification status: see docs/foundation/docker.md (written, config checked in CI, not yet run on a Docker host).
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tracex
+      POSTGRES_PASSWORD: tracex
+      POSTGRES_DB: tracex
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracex -d tracex"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  migrate:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: ["alembic", "upgrade", "head"]
+    environment: &backend-env
+      TRACEX_DATABASE_URL: postgresql+psycopg://tracex:tracex@postgres:5432/tracex
+      TRACEX_SESSION_SECRET: ${TRACEX_SESSION_SECRET:?set a 32+ character secret in .env}
+      TRACEX_OBJECT_STORE_DIR: /data/objects
+      TRACEX_SECRET_STORE_DIR: /data/secrets
+      TRACEX_SMTP_HOST: "${TRACEX_SMTP_HOST:-}"
+      TRACEX_SMTP_PORT: "${TRACEX_SMTP_PORT:-587}"
+      TRACEX_MAIL_FROM: "${TRACEX_MAIL_FROM:-no-reply@localhost}"
+      TRACEX_RESET_LINK_BASE: "${TRACEX_RESET_LINK_BASE:-https://localhost/reset/confirm}"
+      TRACEX_ENVIRONMENT: development   # enables the dev-only reset-token log line (ADR-015); never set in production
+      TRACEX_COOKIE_SECURE: "false"   # local http only; must be true behind https
+      TRACEX_ALLOWED_ORIGINS: '["http://localhost:8080"]'
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: ["uvicorn", "--factory", "tracex.api.main:create", "--host", "0.0.0.0", "--port", "8000"]
+    environment: *backend-env
+    volumes: [data:/data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  web:
+    build: {context: ., dockerfile: apps/web/Dockerfile}
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  data:
