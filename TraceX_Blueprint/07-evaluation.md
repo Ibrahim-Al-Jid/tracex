@@ -1,6 +1,6 @@
 # TraceX v3.1 — Evaluation, research and quality assurance
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Evaluation, research and quality assurance. [Index](../README.md).
+**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Evaluation, research and quality assurance. [Index](README.md).
 
 ## Research questions and hypotheses
 H1: HM improves evidence-backed recall or reduces false positives versus R under agreed limits. H2: HM improves over HS in at least one family under matched resources. H3: verified cross-artifact linkage improves evidence validity versus independent analysis. H4: validation reduces unsupported claims without unacceptable recall loss. H5: caching and parallelism reduce latency without changing comparable findings. These are falsifiable hypotheses, not established research novelty.

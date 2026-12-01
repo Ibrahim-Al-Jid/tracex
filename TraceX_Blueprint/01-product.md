@@ -1,6 +1,6 @@
 # TraceX v3.1 — Product specification
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Product specification. [Index](../README.md).
+**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Product specification. [Index](README.md).
 
 ## Product definition
 TraceX is an evidence-driven hybrid multi-agent security platform for authorized review of web applications and APIs. It is a modular monolith with separate isolated workers. It combines deterministic checks, scoped AI reasoning, evidence validation, risk classification and remediation workflows. It does not guarantee that an application is secure or that every vulnerability is detected.

@@ -1,6 +1,6 @@
 # TraceX v3.1 — Security analysis and vulnerability management
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Security analysis and vulnerability management. [Index](../README.md).
+**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Security analysis and vulnerability management. [Index](README.md).
 
 ## Four authoritative stores
 | Store | Content |
