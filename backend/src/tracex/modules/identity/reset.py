@@ -6,6 +6,7 @@ Delivery is an interface with NO real implementation: the project has no mail or
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -25,6 +26,18 @@ class NullResetDelivery:
 
     def deliver(self, email: str, token: str) -> None:
         return None
+
+
+class DevLogResetDelivery:
+    """DEVELOPMENT ONLY (product owner's call, 2026-12-01): writes the token to the server log so a developer can finish a reset.
+    Never selected unless TRACEX_ENVIRONMENT is exactly "development". Production needs a real delivery channel (known gaps)."""
+
+    def deliver(self, email: str, token: str) -> None:
+        logging.getLogger("tracex.dev").warning("DEV ONLY password reset token for %s: %s", email, token)
+
+
+def default_delivery(environment: str) -> ResetDelivery:
+    return DevLogResetDelivery() if environment == "development" else NullResetDelivery()
 
 
 def issue(conn: Connection, account_id: uuid.UUID, now: datetime, ttl_seconds: int) -> str:

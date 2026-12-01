@@ -1,3 +1,4 @@
+// REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 import { useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { useProject } from "../features/projects/hooks";

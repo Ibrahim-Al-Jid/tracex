@@ -1,3 +1,4 @@
+// REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 import { Link } from "react-router";
 import { ProjectForm } from "../features/projects/ProjectForm";
 import { useProjects } from "../features/projects/hooks";

@@ -19,7 +19,7 @@ Accounts sign in with an email address and a password stored by TraceX.
 TraceX now owns credential security. That means: a database leak exposes password hashes (argon2id slows cracking, it does not stop it); we are responsible for reset-flow correctness, enumeration resistance, lockout policy and future breach response; users who reuse passwords are exposed to credential stuffing; there is no multi-factor sign-in.
 
 ## Known gaps in this decision
-- **Password reset cannot work for real users.** No email or messaging channel exists. The token flow is built and tested with a capturing fake; the default delivery discards the token. A delivery channel is an open product decision.
+- **Password reset has no production delivery channel.** No email or messaging channel exists and no provider is chosen. The token flow is built and tested with a capturing fake. Default delivery (the product owner's call on 2026-12-01, he can overrule it): when `TRACEX_ENVIRONMENT` is exactly `development` the token is written to the server log as a WARNING marked DEV ONLY; in any other environment (including unset or misspelled values that are not "development") the token is discarded and nobody can complete a reset. Production needs a real delivery channel before launch.
 - No email verification: anyone can register any address.
 - Registration answers 409 for an existing email, so registration reveals which emails have accounts. Login and reset do not.
 - Per-account lockout lets someone lock a known address out for 15 minutes at a time (denial of service). Per-address rate limiting is in-process only.

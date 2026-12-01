@@ -1,3 +1,4 @@
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 """FastAPI application factory. Every dependency is passed in, so tests build isolated apps."""
 
 from __future__ import annotations

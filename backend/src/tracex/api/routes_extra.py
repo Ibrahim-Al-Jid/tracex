@@ -1,3 +1,4 @@
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 """Model connections, findings, evidence and export routes. Registered by ``create_app``."""
 
 from __future__ import annotations

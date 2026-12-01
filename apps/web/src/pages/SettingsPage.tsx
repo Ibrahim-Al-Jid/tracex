@@ -1,3 +1,4 @@
+// REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 import { Button } from "../components/ui/button";
 import { ConnectionForm } from "../features/models/ConnectionForm";
 import { useConnectionMutations, useConnections } from "../features/models/hooks";

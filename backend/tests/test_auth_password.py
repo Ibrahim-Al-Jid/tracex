@@ -311,3 +311,21 @@ def test_password_helpers():
     h = passwords.hash_password(PW)
     assert passwords.verify_password(h, PW) and not passwords.verify_password(h, "nope") and not passwords.verify_password(None, PW)
     assert not passwords.verify_password("garbage", PW)
+
+
+@pytest.mark.parametrize("environment,expect_logged", [("development", True), ("production", False), ("staging", False), ("", False)])
+def test_default_delivery_logs_token_only_in_development(fresh_db_url, tmp_path, caplog, environment, expect_logged):
+    command.upgrade(alembic_config(fresh_db_url), "head")
+    eng = create_engine(fresh_db_url)
+    settings = Settings(session_secret=SecretStr("z" * 40), allowed_origins=[ORIGIN], secret_store_dir=tmp_path / "s",
+                        object_store_dir=tmp_path / "o", environment=environment)
+    cl = TestClient(create_app(eng, settings, load_limits(), clock=lambda: NOW), base_url=ORIGIN)
+    reg(cl)
+    caplog.set_level(logging.DEBUG)
+    assert request_reset(cl).status_code == 202
+    logged = [r.getMessage() for r in caplog.records if "reset token" in r.getMessage()]
+    assert bool(logged) is expect_logged
+    if expect_logged:  # the logged token really completes a reset
+        token = logged[0].rsplit(": ", 1)[1]
+        assert confirm(cl, token).status_code == 204
+    eng.dispose()

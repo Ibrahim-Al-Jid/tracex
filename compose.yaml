@@ -24,6 +24,7 @@ services:
       TRACEX_SESSION_SECRET: ${TRACEX_SESSION_SECRET:?set a 32+ character secret in .env}
       TRACEX_OBJECT_STORE_DIR: /data/objects
       TRACEX_SECRET_STORE_DIR: /data/secrets
+      TRACEX_ENVIRONMENT: development   # enables the dev-only reset-token log line (ADR-015); never set in production
       TRACEX_COOKIE_SECURE: "false"   # local http only; must be true behind https
       TRACEX_ALLOWED_ORIGINS: '["http://localhost:8080"]'
     depends_on:

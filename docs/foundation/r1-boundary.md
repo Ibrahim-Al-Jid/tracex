@@ -1,0 +1,28 @@
+# Foundation versus R1: the boundary
+
+Read this before starting R1. Stage 0 (foundation) contains a **reference spike**: a thin, working slice through every layer, built so the foundation could prove its acceptance criteria (schema, isolation, generated types, an end-to-end run). **It is not finished R1 work.** It is deliberately minimal, and R1 is expected to replace or extend it. Files in the spike carry a `REFERENCE SPIKE` comment on their first line.
+
+## Reference spike (exists only to prove the foundation; R1 replaces or extends)
+| Area | What exists | Where |
+| --- | --- | --- |
+| Projects, assets | create, list, get, rename, delete; asset create and list | `backend/src/tracex/api/routes_projects.py` |
+| Uploads | upload intents, content PUT, finalize with archive validation | `routes_uploads.py` |
+| Scans | create with Idempotency-Key, list, status, cancel, report | `routes_scans.py` |
+| Findings, evidence, export, model connections | read endpoints, JSON export, provider "fake" only | `routes_extra.py` |
+| Pipeline and worker | ZIP to sandboxed Semgrep to evidence, finding, coverage, report; one job at a time | `modules/reviews/pipeline.py`, `worker/main.py` |
+| Analyser rule | one Semgrep rule: Express session cookie `secure: false` (CWE-614) | `rules/configuration/`, `capabilities/`, `knowledge/` |
+| Web screens | home with sign-in, projects list and create, project overview, settings (model connections) | `apps/web/src/pages`, `features/projects`, `features/models` |
+| Benchmark | harness works; rules cover none of its weakness classes (40 of 223 cases scanned) | `evaluation/` |
+
+## Foundation (keep and build on; not spike)
+- Database schema (42 tables), frozen migrations 0001 to 0003, immutability triggers, migration tests.
+- Authentication and sessions: email and password, lockout, reset tokens, session rotation, CSRF and Origin checks, audit of denials (ADR-015). Password reset has no production delivery channel yet.
+- Authorization (cross-account 404s), error shape, request ids, security headers, rate limiter (in-process), log redaction, limits loader.
+- Sandbox runner (bubblewrap) with negative tests, durable job leases with fencing, object and secret stores (local adapters only), ZIP validation and snapshots.
+- OpenAPI contract export, generated TypeScript types, drift tests; version and licence manifest; CI; ADR-001 to 020.
+
+## Does not exist at all (R1 must build it)
+GitHub intake (returns 501), real model provider, S3 adapter, rootless OCI isolation backend, offline OSV scanning, upload, scan and report screens in the web app, cursor pagination, Idempotency-Key on all mutations, project purge job, accessibility and browser E2E tests, email delivery, email verification, MFA, additional weakness rules.
+
+## Decisions R1 depends on (still open)
+ADR-017 framework scope, ADR-018 hosting cost, ADR-019 privacy (drafts, needs human decision); psycopg LGPL-3.0 before distribution.

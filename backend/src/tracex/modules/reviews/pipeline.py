@@ -1,3 +1,4 @@
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 """Thin vertical spike: queued job -> isolated static analysis -> evidence -> findings -> published report.
 
 Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls.

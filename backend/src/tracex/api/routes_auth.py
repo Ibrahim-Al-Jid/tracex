@@ -134,7 +134,7 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
             try:
                 delivery.deliver(email, token)
             except Exception:  # delivery trouble must not change the response (no enumeration); never log the token
-                log.error("password reset delivery failed", extra={"event": "reset_delivery_failed"})
+                log.error("password reset delivery failed")
         return {"status": "accepted"}
 
     @app.post("/auth/password-reset/confirm", status_code=204)

@@ -24,3 +24,4 @@
 - OpenSSF CVE Benchmark vendored (MIT metadata, pinned commit) with an offline harness, fetch tool and tests; first 40 cases scanned.
 - Docker: web image with nginx proxy, compose with healthchecks, start/stop scripts (PowerShell and shell), docs/foundation/docker.md; root README rewritten. Untested on a Docker host.
 - Removed tracked egg-info files from git.
+- Password reset delivery default: dev-only log of the token when TRACEX_ENVIRONMENT=development, discarded otherwise (owner's call); tested for development, production, staging and empty.

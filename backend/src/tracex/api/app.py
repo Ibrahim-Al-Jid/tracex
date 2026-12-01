@@ -31,7 +31,7 @@ from tracex.infrastructure.observability.logging import request_id_var
 from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.modules.identity import sessions
-from tracex.modules.identity.reset import NullResetDelivery, ResetDelivery
+from tracex.modules.identity.reset import ResetDelivery, default_delivery
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
 from tracex.security.rate_limit import DEFAULT_RULES, RateLimiter
@@ -126,7 +126,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
 
 
     d = Deps(engine, settings, limits, now, limiter, secret, store, audit_denied, project_for, principal_dep, conn_dep)
-    routes_auth.register(app, d, reset_delivery or NullResetDelivery())
+    routes_auth.register(app, d, reset_delivery or default_delivery(settings.environment))
     routes_projects.register(app, d)
     routes_uploads.register(app, d)
     routes_scans.register(app, d)
