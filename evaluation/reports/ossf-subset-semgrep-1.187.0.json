@@ -1,0 +1,145 @@
+{
+ "dataset": "ossf-cve-benchmark@91c59fd54b2b768c0f310bb0027d2ac59cdf74d4",
+ "scope": "subset",
+ "line_window": 3,
+ "rule_cwes": [
+  "CWE-614"
+ ],
+ "cases_total": 14,
+ "cases_scanned": 14,
+ "cases_sources_missing": 0,
+ "cases_tool_error": 0,
+ "cases_with_cwe_in_rule_scope": 0,
+ "line_hits": 0,
+ "file_hits": 0,
+ "fixed_commits_with_any_finding": 0,
+ "vulnerable_commits_with_any_finding": 0,
+ "results": [
+  {
+   "cve": "CVE-2017-16023",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2017-16084",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2017-16107",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-16460",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-16472",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-16479",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-16480",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-3719",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-3731",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-3747",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-3750",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2018-3772",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2019-5423",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  },
+  {
+   "cve": "CVE-2019-5444",
+   "status": "ok",
+   "cwe_in_rule_scope": false,
+   "pre_findings": 0,
+   "post_findings": 0,
+   "file_hit": false,
+   "line_hit": false
+  }
+ ]
+}
