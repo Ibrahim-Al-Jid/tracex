@@ -7,7 +7,6 @@ COPY backend/migrations /app/backend/migrations
 COPY backend/alembic.ini /app/backend/alembic.ini
 COPY configs /app/configs
 COPY rules /app/rules
-COPY policies /app/policies
 COPY capabilities /app/capabilities
 COPY tool-definitions /app/tool-definitions
 RUN pip install --no-cache-dir -c backend/requirements.lock -e ./backend
