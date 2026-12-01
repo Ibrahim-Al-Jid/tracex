@@ -32,7 +32,7 @@ def dns():
 
 
 def host_secret():
-    return open(os.environ.get("PROBE_HOST_SECRET", "/nonexistent"), "r").read()
+    return open(os.environ.get("PROBE_HOST_SECRET", "/nonexistent")).read()
 
 
 def read_home():

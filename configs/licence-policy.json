@@ -1,0 +1,7 @@
+{
+  "allowed_markers": ["MIT", "BSD", "Apache", "ISC", "PSF", "Python Software Foundation", "Python-2.0", "MPL", "Mozilla Public License", "0BSD", "Unlicense", "CC0", "Zlib", "BlueOak", "Public Domain"],
+  "reviewed_exceptions": {
+    "python:psycopg": "LGPL-3.0-only. Unmodified, dynamically used database driver. Recorded as accepted for development only; a human licence decision is required before any distribution (open item).",
+    "python:pgserver": "Metadata declares no licence. Test-only dependency (embedded Postgres for tests), never shipped. Licence not verified; open item."
+  }
+}

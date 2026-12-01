@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://tracex:tracex@localhost:5432/tracex"
     object_store_dir: Path = Path("./.local-objects")
+    secret_store_dir: Path = Path("./.local-secrets")
     object_store_bucket: str = "tracex-local"
 
     oidc_issuer: str = ""

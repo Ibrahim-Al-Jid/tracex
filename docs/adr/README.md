@@ -13,3 +13,5 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 and 011 record decisions 
 - 009 Feature-based modules
 - 010 Provisional limits
 - 011 Schema changes only through migrations
+- 012 Pinned dependencies and licence policy
+- 013 OpenAPI contract and generated types

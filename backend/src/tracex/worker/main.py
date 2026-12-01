@@ -1,0 +1,53 @@
+"""Worker entrypoint: claim one job at a time, run the pipeline, repeat. ``python -m tracex.worker.main``."""
+
+from __future__ import annotations
+
+import logging
+import socket
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import Engine, create_engine
+
+from tracex.core.limits import Limits, load_limits
+from tracex.core.settings import Settings, get_settings
+from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.reviews.pipeline import process_job
+
+log = logging.getLogger("tracex.worker")
+LEASE_SECONDS = 120
+
+
+def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
+             now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str | None:
+    """Process at most one job. Returns the final run state, or None when the queue is empty."""
+    if settings.analyzer_tool_root is None:
+        raise RuntimeError("TRACEX_ANALYZER_TOOL_ROOT is required to run the worker")
+    with engine.begin() as conn:
+        job = leases.claim_next(conn, worker_id, now(), LEASE_SECONDS)
+    if job is None:
+        return None
+    return process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now())
+
+
+def main() -> None:
+    settings = get_settings()
+    logging.basicConfig(level=settings.log_level)
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    store = LocalObjectStore(settings.object_store_dir)
+    limits, worker_id = load_limits(), f"{socket.gethostname()}"
+    while True:
+        try:
+            if run_once(engine, settings, limits, store, worker_id) is None:
+                time.sleep(2.0)
+        except Exception:  # noqa: BLE001
+            log.error("worker iteration failed", exc_info=True)
+            time.sleep(5.0)
+
+
+if __name__ == "__main__":
+    main()

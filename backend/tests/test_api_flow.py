@@ -41,7 +41,8 @@ def env(fresh_db_url, tmp_path):
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     store = LocalObjectStore(tmp_path / "obj")
-    app = create_app(eng, Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN]), load_limits(),
+    app = create_app(eng, Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
+                              secret_store_dir=tmp_path / "sec"), load_limits(),
                      clock=lambda: NOW, store=store)
 
     def login(subject):

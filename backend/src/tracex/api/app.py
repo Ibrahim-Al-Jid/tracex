@@ -12,10 +12,11 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, Engine, text
 
+from tracex.api import routes_extra
 from tracex.core.errors import (
     ApiError,
     Conflict,
@@ -25,14 +26,17 @@ from tracex.core.errors import (
     PayloadTooLarge,
     QuotaExceeded,
     Unauthenticated,
+    Unavailable,
     Unprocessable,
 )
 from tracex.core.ids import new_id, parse_id
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.observability.logging import request_id_var
+from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore, ObjectStoreError
 from tracex.modules.identity import sessions
+from tracex.modules.identity.oidc import OidcClient, OidcConfig
 from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
@@ -66,11 +70,13 @@ class ScanIn(BaseModel):
 
 
 def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callable[[], datetime] | None = None,
-               limiter: RateLimiter | None = None, store: ObjectStore | None = None) -> FastAPI:
+               limiter: RateLimiter | None = None, store: ObjectStore | None = None,
+               secrets: SecretStore | None = None, oidc: OidcClient | None = None) -> FastAPI:
     now = clock or (lambda: datetime.now(UTC))
     limiter = limiter or RateLimiter(DEFAULT_RULES)
     secret = settings.require_session_secret()
     store = store or LocalObjectStore(settings.object_store_dir)
+    secrets = secrets or LocalSecretStore(settings.secret_store_dir, secret)
     app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
 
     @app.middleware("http")
@@ -139,6 +145,51 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    if oidc is None and settings.oidc_issuer:
+        oidc = OidcClient(OidcConfig(settings.oidc_issuer, settings.oidc_audience, settings.oidc_client_secret.get_secret_value(),
+                                     settings.oidc_redirect_uri), secret)
+    login_cookie = "tx_login"
+
+    def _cookie(resp: Response, name: str, value: str, max_age: int, path: str = "/") -> None:
+        resp.set_cookie(name, value, max_age=max_age, path=path, httponly=True, secure=settings.cookie_secure, samesite="lax")
+
+    @app.get("/api/auth/login", status_code=302)
+    def login(request: Request) -> Response:
+        if oidc is None:
+            raise Unavailable("Sign-in is not configured.")
+        limiter.check("login", request.client.host if request.client else "unknown")
+        url, sealed = oidc.begin()
+        resp = RedirectResponse(url, status_code=302)
+        _cookie(resp, login_cookie, sealed, 600, "/api/auth")
+        return resp
+
+    @app.get("/api/auth/callback", status_code=302)
+    def callback(request: Request, code: str = "", state: str = "") -> Response:
+        if oidc is None:
+            raise Unavailable("Sign-in is not configured.")
+        limiter.check("login", request.client.host if request.client else "unknown")
+        try:
+            ident = oidc.complete(code, state, request.cookies.get(login_cookie))
+        except Unauthenticated:
+            audit_denied("auth.login", None)
+            raise
+        with engine.begin() as c:
+            acc = c.execute(
+                text("INSERT INTO accounts(issuer,subject,display_name) VALUES (:i,:s,:d) "
+                     "ON CONFLICT (issuer,subject) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING id,status"),
+                {"i": ident.issuer, "s": ident.subject, "d": ident.display_name}).one()
+            if acc.status != "active":
+                raise Forbidden("Account is disabled.")
+            old = sessions.resolve(c, request.cookies.get(COOKIE_NAME), now())
+            if old is not None:  # rotation: an earlier session never survives a new login
+                sessions.revoke(c, old.token_hash, now())
+            token = sessions.create_session(c, acc.id, now(), settings.session_ttl_seconds)
+            audit.record(c, event_type="auth.login", outcome="allowed", actor_id=acc.id)
+        resp = RedirectResponse("/", status_code=302)
+        _cookie(resp, COOKIE_NAME, token, settings.session_ttl_seconds)
+        resp.delete_cookie(login_cookie, path="/api/auth")
+        return resp
 
     @app.get("/api/session")
     def get_session(p: Principal = Depends(principal_dep)) -> dict[str, Any]:
@@ -370,5 +421,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             raise Conflict("The report is not ready.")
         return json.loads(ref[len("inline:"):])
 
+    routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
+                          scan_view=_scan_view, secrets=secrets)
     _ = NotFound, PayloadTooLarge
     return app

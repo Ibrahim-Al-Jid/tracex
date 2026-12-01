@@ -13,3 +13,6 @@
 - OIDC code flow with PKCE, state and nonce, tested against a fake provider.
 - Evaluation scaffold (scoring and synthetic manifests).
 - ADR-001 to 011, known gaps.
+- Model connections (fake provider, secrets only through the secret store, never in responses, logs, audit or DB rows), findings and evidence endpoints, JSON export; login and callback routes with session rotation; worker and API entrypoints.
+- OpenAPI contract export with drift test; apps/web shell (Vite, React, TypeScript) with generated types, API client and tests.
+- Pinned Python lock, npm lock, version and licence manifest with drift check; compose.yaml and Dockerfile (unrun); ADR-012, ADR-013.
