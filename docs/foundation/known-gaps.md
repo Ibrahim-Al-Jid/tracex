@@ -21,3 +21,4 @@ Stated plainly so nothing is assumed to work.
 - Dedicated-host verification of the sandbox: not done.
 - Isolation tests depend on kernel settings: on Ubuntu 24.04 CI the unprivileged user namespace restriction must be relaxed.
 - Limits in configs/limits.json are provisional.
+- CI flake: on the Blueprint-alignment push, the two real-Semgrep end-to-end tests (tests/test_pipeline_e2e.py positive and clean) failed once in CI with a tool exit code outside the accepted set, then passed on re-run with identical code. Cause not found: the failure detail (tool stderr) was not logged. Diagnostics to log it are committed locally and not yet pushed.
