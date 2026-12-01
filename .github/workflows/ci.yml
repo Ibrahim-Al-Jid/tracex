@@ -24,7 +24,7 @@ jobs:
       - run: pip install -e "backend[dev]"
       - run: ruff check backend evaluation
         continue-on-error: true  # lint backlog being cleaned; remove when green
-      - run: cd backend && python -m pytest tests/test_migrations.py tests/test_foundation_units.py -q
+      - run: cd backend && python -m pytest tests --ignore=tests/test_pipeline_e2e.py -q
   evaluation:
     runs-on: ubuntu-24.04
     steps:
