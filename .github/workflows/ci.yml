@@ -23,8 +23,11 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -e "backend[dev]"
       - run: ruff check backend evaluation
-        continue-on-error: true  # lint backlog being cleaned; remove when green
-      - run: cd backend && python -m pytest tests --ignore=tests/test_pipeline_e2e.py -q
+      - run: cd backend && mypy src
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: python -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
+      - run: cd backend && python -m pytest tests -q
   evaluation:
     runs-on: ubuntu-24.04
     steps:
