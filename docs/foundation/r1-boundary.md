@@ -1,8 +1,10 @@
 # Foundation versus R1: the boundary
 
-Read this before starting R1. Stage 0 (foundation) contains a **reference spike**: a thin, working slice through every layer, built so the foundation could prove its acceptance criteria (schema, isolation, generated types, an end-to-end run). **It is not finished R1 work.** It is deliberately minimal, and R1 is expected to replace or extend it. Files in the spike carry a `REFERENCE SPIKE` comment on their first line.
+Read this before starting R1. Everything built in this repository so far is **stage zero scope**. Stage zero is our own addition: it covers and extends the Blueprint's P1 foundation package, and the Blueprint files are referenced, not rewritten. R1 starts clean and replaces or extends what is here; nothing below is counted against R1 to R6.
 
-## Reference spike (exists only to prove the foundation; R1 replaces or extends)
+Stage 0 (foundation) contains a **reference spike**: a thin, working slice through every layer, built so the foundation could prove its acceptance criteria (schema, isolation, generated types, an end-to-end run). **It is not finished R1 work.** It is deliberately minimal, and R1 is expected to replace or extend it. Files in the spike carry a `REFERENCE SPIKE` comment on their first line.
+
+## Reference spike (stage zero scope; R1 replaces or extends it)
 | Area | What exists | Where |
 | --- | --- | --- |
 | Projects, assets | create, list, get, rename, delete; asset create and list | `backend/src/tracex/api/routes_projects.py` |

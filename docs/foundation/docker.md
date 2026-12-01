@@ -10,23 +10,23 @@ docker compose logs api     # when something fails
 `start.sh` and `stop.sh` are the same scripts for macOS, Linux, WSL and Git Bash (`./stop.sh --delete-data`).
 `start.ps1` creates `.env` with a random `TRACEX_SESSION_SECRET` once and never overwrites it.
 
-## Verified without a Docker daemon
-- `compose.yaml` parses (YAML) and `docker compose config -q` runs in CI.
-- Every environment name in compose is a real setting (`TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET`, `TRACEX_OBJECT_STORE_DIR`, `TRACEX_SECRET_STORE_DIR`, `TRACEX_COOKIE_SECURE`, `TRACEX_ALLOWED_ORIGINS`) and the entrypoint `tracex.api.main:create` and `/v1/health` exist and are covered by the API test suite.
-- The Python lock file installs in CI; migrations run against real PostgreSQL in tests; the web build passes in CI and locally.
-- `.dockerignore` keeps the 2.9 GB benchmark sources and node_modules out of the build context.
+## Verified in CI (Linux runner)
+The `docker` job in `.github/workflows/ci.yml` exercises the stack end to end on every pull request and push:
 
-## NOT verified (nobody has run these)
-- `docker compose build` for the API image and the web image (Dockerfile steps, nginx config, `npm ci` inside the image).
-- `docker compose up`: PostgreSQL health, the `migrate` one-shot, API start through uvicorn, API healthcheck, nginx proxy to `api:8000`, the browser flow through http://localhost:8080 including the Origin check (allowed origin is `http://localhost:8080`).
-- `start.ps1` and `stop.ps1` themselves (never executed; PowerShell was not available on the build host).
-- Volume ownership: the API runs as uid 10001 and writes `/data`; a named volume takes ownership from the image on first create, which has not been observed.
+1. `docker compose build` for the API image and the web image (Dockerfile steps, the Python install from the lockfile, `npm ci` and the web build inside the image, the nginx config).
+2. `docker compose up --detach --wait`: PostgreSQL healthy, the `migrate` one-shot exits 0, the API starts under uvicorn and passes its healthcheck, nginx serves the web app.
+3. Over HTTP through the web container at `http://localhost:8080`, with `Origin: http://localhost:8080`: `GET /v1/health`, register, log in with a cookie jar, then `GET /v1/session` with the cookie. That covers the Origin check, the session cookie and the nginx proxy to `api:8000`.
+4. `docker compose down --remove-orphans`, then `up --detach --wait` again and log in again: the account survived, so stopping does not lose the database volume.
+5. `docker compose down --volumes --remove-orphans` at the end, and on failure the job prints `docker compose ps -a` and the last 200 log lines.
 
-## To verify (needs a Docker host with compose v2)
-1. `docker compose build` 2. `.\start.ps1` and confirm `docker compose ps` shows postgres, api and web healthy and migrate exited 0
-3. open http://localhost:8080, register, sign in, create a project 4. `.\stop.ps1`, then `.\start.ps1` again: the project is still there
-5. `.\stop.ps1 -DeleteData` and confirm `docker volume ls` shows no tracex volumes.
-A CI job that runs steps 1 to 2 and curls `/v1/health` would verify the stack without the user; it was not added because the CI file is edited only by hand through the web editor.
+Result: passed on 1 Dec 2026 (CI run 17, job `docker`, 1m 16s): build 22s, `up --wait` 24s, smoke test, stop and start again with the data check 18s, teardown 1s. The first attempt (run 16) failed on a real defect, described below.
+
+The defect it caught: the API Dockerfile copied a `policies/` directory that existed only as empty folders on the authoring host and was never committed, so the image build failed with `"/policies": not found`. Nothing reads that directory; the copy was removed and the build passed.
+
+## NOT verified
+- `start.ps1` and `stop.ps1` on Windows: never executed. PowerShell is not available on the authoring host or on the CI runner, so the Windows behaviour of those two scripts is unverified.
+- `start.sh` and `stop.sh` themselves: the CI job runs the same `docker compose` commands, not the scripts.
+- Volume ownership when the named volume already exists with different ownership (first create is covered by the CI run).
 
 ## Not in the stack
 The worker. The sandbox needs bubblewrap with unprivileged user namespaces on the host, or a rootless OCI runner that is not built. Without it no review runs through Docker.

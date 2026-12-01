@@ -25,3 +25,6 @@
 - Docker: web image with nginx proxy, compose with healthchecks, start/stop scripts (PowerShell and shell), docs/foundation/docker.md; root README rewritten. Untested on a Docker host.
 - Removed tracked egg-info files from git.
 - Password reset delivery default: dev-only log of the token when TRACEX_ENVIRONMENT=development, discarded otherwise (owner's call); tested for development, production, staging and empty.
+- Reference spike labelled in code and docs: `REFERENCE SPIKE` first line in the spike files, `docs/foundation/r1-boundary.md`, and a README section. Everything built is attributed to stage zero; R1 starts clean.
+- CI docker job: builds both images, `compose up --wait`, HTTP smoke test through the web container (health, register, log in, session), stop and start again with a data check, then teardown. Passed in CI on the Linux runner (run 17, 1m 16s).
+- The first docker CI run caught a real defect: the API image copied a `policies/` directory that only existed as empty folders on the authoring host and was never committed, so the image build failed. The copy was removed; nothing reads it.
