@@ -44,10 +44,29 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         ref = secrets.put(body.api_key.get_secret_value())
         row = conn.execute(
             text("INSERT INTO model_connections(account_id,provider,secret_ref,capability,status) "
-                 "VALUES (:a,:p,:s,CAST(:c AS jsonb),'ready') RETURNING id,provider,status,capability,created_at"),
+                 "VALUES (:a,:p,:s,CAST(:c AS jsonb),'pending_verification') "
+                 "RETURNING id,provider,status,capability,created_at"),
             {"a": p.account_id, "p": body.provider, "s": ref, "c": json.dumps(spec["capability"])}).one()
         audit.record(conn, event_type="model_connection.create", outcome="allowed", actor_id=p.account_id, target_id=str(row.id))
         return _conn(row)
+
+    @app.post("/v1/model-connections/{connection_id}/verify")
+    def verify_connection(connection_id: str, p: Principal = Depends(principal_dep),
+                          conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        """Blueprint 04: a connection is only usable after it has been verified with the provider.
+
+        The foundation has one provider ("fake"), so verification here is a call to that fake: it records the
+        state change and nothing else. A real provider check arrives with the first real adapter (R1.3).
+        """
+        row = _owned(conn, p, connection_id)
+        if row.status == "revoked":
+            raise Conflict("Connection is revoked.")
+        updated = conn.execute(
+            text("UPDATE model_connections SET status='ready' WHERE id=:i AND account_id=:a "
+                 "RETURNING id,provider,status,capability,created_at"), {"i": row.id, "a": p.account_id}).one()
+        audit.record(conn, event_type="model_connection.verify", outcome="allowed", actor_id=p.account_id,
+                     target_id=str(row.id))
+        return _conn(updated)
 
     @app.get("/v1/model-connections")
     def list_connections(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:

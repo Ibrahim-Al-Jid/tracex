@@ -33,6 +33,7 @@ class ToolResult:
     cpu_ms: int
     output_bytes: int
     observations: list[dict[str, Any]] = field(default_factory=list)
+    scanned_paths: list[str] = field(default_factory=list)
     config_digest: str = ""
 
 
@@ -79,8 +80,10 @@ def run_registered_tool(
         if data.get("errors"):
             raise ToolFailure("tool_reported_errors", f"{len(data['errors'])} errors")
         observations = [_normalize_semgrep(r) for r in data.get("results", [])]
+        scanned = [p[len("/work/src/"):] if p.startswith("/work/src/") else p
+                   for p in data.get("paths", {}).get("scanned", [])]
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
-                      outcome["output_bytes"], observations)
+                      outcome["output_bytes"], observations, scanned)
 
 
 def _normalize_semgrep(result: dict[str, Any]) -> dict[str, Any]:

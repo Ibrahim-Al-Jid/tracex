@@ -160,24 +160,38 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime) -> st
                 {"p": p, "o": occ, "v": POLICY_VERSION})
             occurrences.append({"finding_id": str(fid), "weakness_id": wk, "validation_state": status, "locator": loc,
                                 "evidence_digest": files[loc["path"]].digest})
+        scanned = set(result.scanned_paths)
+        coverage_states: list[tuple[str, str | None]] = []
         for cap in reg.capabilities.values():
-            applicable = any(f.language in cap["languages"] for f in snap.files)
+            eligible = [f for f in snap.files if f.language in cap["languages"]]
+            reviewed = [f for f in eligible if f.path in scanned]  # what the tool actually read, not an estimate
+            if not eligible:
+                state, reason = "not_applicable", "no files in a supported language"
+            elif not reviewed:
+                state, reason = "not_executed", "the analyser read none of the eligible files"
+            else:
+                state, reason = "executed", None
+            coverage_states.append((cap["id"], reason))
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
-                {"p": p, "r": r, "s": scope, "k": cap["id"], "st": "executed" if applicable else "not_applicable",
-                 "re": None if applicable else "no files in a supported language",
-                 "e": sum(1 for f in snap.files if f.language in cap["languages"]),
-                 "rv": sum(1 for f in snap.files if f.language in cap["languages"]) if applicable else 0})
+                {"p": p, "r": r, "s": scope, "k": cap["id"], "st": state, "re": reason,
+                 "e": len(eligible), "rv": len(reviewed)})
+        # A run is partial when a registered check did not actually run. The report says so instead of claiming a
+        # complete review, and the limitations are derived from the coverage records of this run.
+        skipped = [(cid, why) for cid, why in coverage_states if why is not None]
+        partial = bool(skipped)
+        limitations = ["one deterministic rule, no model analysis, risk unassessed"]
+        limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         payload = {"schema_version": "report-0", "run_id": str(r), "snapshot_digest": snap.normalized_digest,
                    "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"])),
-                   "limitations": ["foundation spike: one deterministic rule, no model analysis, risk unassessed"]}
+                   "limitations": limitations, "partial": partial}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing
             text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) VALUES (:p,:r,0,:d,:ref)"),
             {"p": p, "r": r, "d": digest, "ref": "inline:" + body})
-        _set_run(c, job, "completed" if True else "partial", now, terminal=True)
-        c.execute(text("UPDATE review_runs SET manifest_id=NULL WHERE id=:r"), {"r": r})
+        # manifest_id is left as it is: it is the record of the pinned limits and versions this run used.
+        _set_run(c, job, "partial" if partial else "completed", now, terminal=True)
         leases.finish(c, job, "succeeded")
-    return "completed"
+    return "partial" if partial else "completed"

@@ -21,7 +21,6 @@ from tracex.core.errors import (
     Forbidden,
     Malformed,
     NotFound,
-    PayloadTooLarge,
     Unauthenticated,
     Unprocessable,
 )
@@ -132,5 +131,4 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     routes_scans.register(app, d)
     routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
                           scan_view=scan_view, secrets=secrets)
-    _ = NotFound, PayloadTooLarge
     return app

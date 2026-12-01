@@ -16,6 +16,7 @@ from tracex.core.errors import Conflict, Forbidden, Malformed, Unauthenticated, 
 from tracex.modules.identity import passwords, reset, sessions
 from tracex.security import audit
 from tracex.security.authorization import Principal
+from tracex.security.rate_limit import client_key
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, origin_ok
 
 log = logging.getLogger("tracex.api")
@@ -55,7 +56,7 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         if not origin_ok(request.headers.get("origin"), settings.allowed_origins):
             audit_denied("csrf.origin", None)
             raise Forbidden("Origin not allowed.")
-        limiter.check(bucket, request.client.host if request.client else "unknown")
+        limiter.check(bucket, client_key(request))
 
     def _check_password(pw: str) -> None:
         if not settings.password_min_length <= len(pw) <= settings.password_max_length:

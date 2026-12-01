@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import socket
+import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -20,7 +21,6 @@ from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.pipeline import process_job
 
 log = logging.getLogger("tracex.worker")
-LEASE_SECONDS = 120
 
 
 def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
@@ -29,10 +29,29 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     if settings.analyzer_tool_root is None:
         raise RuntimeError("TRACEX_ANALYZER_TOOL_ROOT is required to run the worker")
     with engine.begin() as conn:
-        job = leases.claim_next(conn, worker_id, now(), LEASE_SECONDS)
+        job = leases.claim_next(conn, worker_id, now(), limits.lease_seconds)
     if job is None:
         return None
-    return process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now())
+    # The lease is short on purpose (a crashed worker must not hold a job). A long run therefore has to keep
+    # renewing it, or another worker legitimately reclaims the job and runs it twice.
+    stop = threading.Event()
+
+    def beat() -> None:
+        while not stop.wait(max(1.0, limits.lease_seconds / 3)):
+            try:
+                with engine.begin() as c:
+                    leases.heartbeat(c, job, now(), limits.lease_seconds)
+            except Exception:  # noqa: BLE001 - a lost lease is reported by the pipeline, not here
+                log.warning("heartbeat lost for job %s", job.job_id, exc_info=True)
+                return
+
+    beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
+    beat_thread.start()
+    try:
+        return process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now())
+    finally:
+        stop.set()
+        beat_thread.join(timeout=5.0)
 
 
 def main() -> None:

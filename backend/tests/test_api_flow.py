@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -23,6 +24,11 @@ from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.identity import sessions
 from tracex.modules.reviews.pipeline import process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
+
+TOOL_ROOT = Path("/tmp/sg")
+needs_semgrep = pytest.mark.skipif(
+    not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
+    reason="needs semgrep at /tmp/sg (see README) and bubblewrap")
 
 ORIGIN = "https://localhost"
 SECRET = "y" * 40
@@ -141,6 +147,7 @@ def test_scan_without_artifact_rejected(env):
 
 
 @pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
+@needs_semgrep
 def test_full_flow_through_api_worker_and_back(env):
     eng, store, login = env
     cl, h = login("a")
@@ -154,6 +161,7 @@ def test_full_flow_through_api_worker_and_back(env):
     assert [f["weakness_id"] for f in rep["findings"]] == ["WK-001"]
 
 
+@needs_semgrep
 def test_blueprint_read_endpoints_and_rename(env):
     eng, store, login = env
     cl, h = login("a")

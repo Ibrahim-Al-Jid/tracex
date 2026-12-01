@@ -25,6 +25,11 @@ pip install -c backend/requirements.lock -e "backend[dev]"
 cd backend && python -m pytest tests -q               # backend tests
 cd ../apps/web && npm ci && npm test && npm run build # web tests and build
 ```
+Two test modules run the real analyser in the sandbox (`tests/test_pipeline_e2e.py` and the worker tests in `tests/test_api_flow.py`). They need bubblewrap and Semgrep 1.187.0 at `/tmp/sg`; without them those tests are skipped, not failed, so a fresh clone is green without the tool. To run them:
+```bash
+sudo apt-get install -y bubblewrap                     # Linux only; the sandbox needs namespaces, so use WSL on Windows
+python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0   # exactly what CI does
+```
 Run the API by hand: set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32+ characters) and `TRACEX_COOKIE_SECURE=false` for plain http, run `alembic upgrade head` in `backend/`, then `uvicorn --factory tracex.api.main:create`. `npm run dev` in `apps/web` proxies `/v1` and `/auth` to port 8000.
 
 ## Run on Docker (Windows PowerShell)

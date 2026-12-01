@@ -8,6 +8,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
+from typing import Any
 
 from tracex.core.errors import QuotaExceeded
 
@@ -29,6 +30,18 @@ class RateLimiter:
                 self._buckets[(action, key)] = (tokens, now)
                 raise QuotaExceeded("Too many requests; retry later.")
             self._buckets[(action, key)] = (tokens - 1.0, now)
+
+
+def client_key(request: Any) -> str:
+    """Key pre-session buckets on the caller, not on the proxy.
+
+    nginx overwrites ``X-Forwarded-For`` with ``$remote_addr`` (apps/web/nginx.conf), so the first entry is the
+    real client. Without the header (direct access, tests) the socket peer is the client.
+    """
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 DEFAULT_RULES: dict[str, tuple[int, float]] = {

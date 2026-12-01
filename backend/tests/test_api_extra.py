@@ -23,7 +23,11 @@ def test_connection_never_returns_or_logs_the_key(env, caplog, tmp_path):  # noq
     caplog.set_level(logging.DEBUG)
     r = cl.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
     assert r.status_code == 201, r.text
-    assert r.json()["status"] == "ready"  # Blueprint states: pending_verification, ready, unavailable, revoked
+    assert r.json()["status"] == "pending_verification"  # Blueprint 04: not usable until verified with the provider
+    cid = r.json()["id"]
+    v = cl.post(f"/v1/model-connections/{cid}/verify", headers=h)
+    assert v.status_code == 200 and v.json()["status"] == "ready"
+    assert cl.post(f"/v1/model-connections/{cid}/verify", headers=h).json()["status"] == "ready"  # idempotent
     cid = r.json()["id"]
     listing = cl.get("/v1/model-connections")
     models = cl.get(f"/v1/model-connections/{cid}/models")
