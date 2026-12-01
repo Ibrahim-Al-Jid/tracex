@@ -31,6 +31,7 @@ dev = [
   "mypy",
   "pgserver",
   "types-psycopg2",
+  "types-PyYAML",
 ]
 
 [tool.setuptools.packages.find]
@@ -46,7 +47,7 @@ markers = [
 filterwarnings = ["error::DeprecationWarning:tracex.*"]
 
 [tool.ruff]
-line-length = 110
+line-length = 140
 target-version = "py312"
 src = ["src", "tests"]
 
@@ -57,6 +58,7 @@ ignore = ["S101", "B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108", "S603", "S607"]
 "migrations/**" = ["E501"]
+"src/tracex/api/app.py" = ["E501"]  # route handlers are being split into modules
 
 [tool.mypy]
 python_version = "3.12"

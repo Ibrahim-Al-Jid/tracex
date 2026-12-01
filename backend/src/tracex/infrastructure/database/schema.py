@@ -62,7 +62,9 @@ def _updated() -> sa.Column[Any]:
 
 
 def c(name: str, type_: Any, *, nullable: bool = False, default: Any = None, **kw: Any) -> sa.Column[Any]:
-    server_default = None if default is None else (default if isinstance(default, sa.sql.elements.ClauseElement) else sa.text(str(default)))
+    server_default: Any = None
+    if default is not None:
+        server_default = default if isinstance(default, sa.sql.elements.ClauseElement) else sa.text(str(default))
     return sa.Column(name, type_, nullable=nullable, server_default=server_default, **kw)
 
 

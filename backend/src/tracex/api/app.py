@@ -2,23 +2,38 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, Engine, text
 
-from tracex.core.errors import ApiError, Forbidden, Malformed, NotFound, PayloadTooLarge, Unauthenticated, Unprocessable
+from tracex.core.errors import (
+    ApiError,
+    Conflict,
+    Forbidden,
+    Malformed,
+    NotFound,
+    PayloadTooLarge,
+    QuotaExceeded,
+    Unauthenticated,
+    Unprocessable,
+)
+from tracex.core.ids import new_id, parse_id
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.observability.logging import request_id_var
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore, ObjectStoreError
 from tracex.modules.identity import sessions
+from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
 from tracex.security.rate_limit import DEFAULT_RULES, RateLimiter
@@ -39,11 +54,23 @@ class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
+class AssetIn(BaseModel):
+    identifier: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._ /-]+$")
+
+class IntentIn(BaseModel):
+    expected_size: int = Field(gt=0)
+    expected_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+class ScanIn(BaseModel):
+    asset_id: str
+
+
 def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callable[[], datetime] | None = None,
-               limiter: RateLimiter | None = None) -> FastAPI:
+               limiter: RateLimiter | None = None, store: ObjectStore | None = None) -> FastAPI:
     now = clock or (lambda: datetime.now(UTC))
     limiter = limiter or RateLimiter(DEFAULT_RULES)
     secret = settings.require_session_secret()
+    store = store or LocalObjectStore(settings.object_store_dir)
     app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
 
     @app.middleware("http")
@@ -158,6 +185,190 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
         conn.execute(text("UPDATE projects SET state='deleting', updated_at=:n WHERE id=:i"), {"n": now(), "i": row.id})
         audit.record(conn, event_type="project.delete", outcome="allowed", actor_id=p.account_id, project_id=row.id)
         return {"state": "deleting"}
+
+    def _asset_owned(conn: Connection, project_id: Any, asset_id: str) -> Any:
+        aid = parse_id(asset_id)
+        row = conn.execute(text("SELECT id, identifier FROM assets WHERE id=:a AND project_id=:p"),
+                           {"a": aid, "p": project_id}).first() if aid else None
+        if row is None:
+            raise NotFound()
+        return row
+
+    @app.post("/api/projects/{project_id}/assets", status_code=201)
+    def create_asset(project_id: str, body: AssetIn, p: Principal = Depends(principal_dep),
+                     conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        row = conn.execute(
+            text("INSERT INTO assets(project_id,kind,identifier) VALUES (:p,'source',:i) "
+                 "ON CONFLICT (project_id,kind,identifier) DO NOTHING RETURNING id"),
+            {"p": proj.id, "i": body.identifier},
+        ).first()
+        if row is None:
+            raise Conflict("An asset with this identifier already exists.")
+        return {"id": str(row.id), "identifier": body.identifier, "kind": "source"}
+
+    @app.post("/api/projects/{project_id}/assets/{asset_id}/upload-intents", status_code=201)
+    def create_intent(project_id: str, asset_id: str, body: IntentIn, p: Principal = Depends(principal_dep),
+                      conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        asset = _asset_owned(conn, proj.id, asset_id)
+        limiter.check("upload", str(p.account_id))
+        if body.expected_size > limits.zip_max_compressed_bytes:
+            raise PayloadTooLarge("Archive exceeds the upload size limit.")
+        iid = new_id()
+        conn.execute(
+            text("INSERT INTO upload_intents(id,project_id,asset_id,created_by,artifact_kind,object_key,expected_digest,expected_size,expires_at) "
+                 "VALUES (:i,:p,:a,:c,'zip',:k,:d,:s,:e)"),
+            {"i": iid, "p": proj.id, "a": asset.id, "c": p.account_id, "k": f"projects/{proj.id}/uploads/{iid}.zip",
+             "d": body.expected_digest, "s": body.expected_size,
+             "e": now() + timedelta(seconds=limits.temp_upload_ttl_seconds)},
+        )
+        return {"id": str(iid), "upload_url": f"/api/projects/{proj.id}/upload-intents/{iid}/content"}
+
+    def _intent(conn: Connection, project_id: Any, intent_id: str) -> Any:
+        iid = parse_id(intent_id)
+        row = conn.execute(text("SELECT * FROM upload_intents WHERE id=:i AND project_id=:p FOR UPDATE"),
+                           {"i": iid, "p": project_id}).first() if iid else None
+        if row is None:
+            raise NotFound()
+        return row
+
+    @app.put("/api/projects/{project_id}/upload-intents/{intent_id}/content", status_code=204)
+    async def put_content(project_id: str, intent_id: str, request: Request, p: Principal = Depends(principal_dep),
+                          conn: Connection = Depends(conn_dep)) -> Response:
+        proj = project_for(conn, p, project_id)
+        intent = _intent(conn, proj.id, intent_id)
+        if intent.state != "pending" or intent.expires_at <= now():
+            raise Conflict("Upload intent is not open.")
+        data = b""
+        async for chunk in request.stream():
+            data += chunk
+            if len(data) > intent.expected_size:
+                raise PayloadTooLarge("Upload is larger than declared.")
+        if len(data) != intent.expected_size or hashlib.sha256(data).hexdigest() != intent.expected_digest:
+            raise Unprocessable("Upload does not match the declared size and digest.")
+        key = intent.object_key.split("@")[0]
+        try:
+            stored = store.put(key, data)
+        except ObjectStoreError as exc:
+            raise Unprocessable("Object could not be stored.") from exc
+        conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
+                     {"k": f"{key}@{stored.version}", "n": now(), "i": intent.id})
+        return Response(status_code=204)
+
+    @app.post("/api/projects/{project_id}/upload-intents/{intent_id}/finalize", status_code=201)
+    def finalize(project_id: str, intent_id: str, p: Principal = Depends(principal_dep),
+                 conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        intent = _intent(conn, proj.id, intent_id)
+        if intent.state != "pending" or intent.expires_at <= now():
+            raise Conflict("Upload intent is not open.")  # a finalized intent can never be reused
+        if "@" not in intent.object_key:
+            raise Conflict("No content was uploaded for this intent.")
+        key, version = intent.object_key.split("@", 1)
+        data = store.get(key, version)
+        try:
+            validate_zip(data, limits)
+        except ArchiveRejected as exc:
+            audit_denied("upload.reject", p.account_id, str(intent.id))
+            conn.execute(text("UPDATE upload_intents SET state='rejected', updated_at=:n WHERE id=:i"), {"n": now(), "i": intent.id})
+            conn.commit()
+            raise Unprocessable(f"Archive rejected: {exc.code}") from exc
+        art = conn.execute(
+            text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip',:l) RETURNING id"),
+            {"p": proj.id, "a": intent.asset_id, "l": "upload"}).scalar_one()
+        av = conn.execute(
+            text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+            {"p": proj.id, "a": art, "k": key, "v": version, "d": intent.expected_digest, "s": intent.expected_size}).scalar_one()
+        conn.execute(text("UPDATE upload_intents SET state='finalized', updated_at=:n WHERE id=:i"), {"n": now(), "i": intent.id})
+        return {"artifact_id": str(art), "artifact_version_id": str(av)}
+
+    def _scan_view(conn: Connection, project_id: Any, scan_id: str) -> Any:
+        sid = parse_id(scan_id)
+        row = conn.execute(
+            text("SELECT r.id AS review_id, rr.id AS run_id, rr.state, rr.ended_at FROM reviews r JOIN review_runs rr "
+                 "ON rr.review_id=r.id AND rr.project_id=r.project_id WHERE r.id=:s AND r.project_id=:p "
+                 "ORDER BY rr.attempt DESC LIMIT 1"), {"s": sid, "p": project_id}).first() if sid else None
+        if row is None:
+            raise NotFound()
+        return row
+
+    @app.post("/api/projects/{project_id}/scans")
+    def create_scan(project_id: str, body: ScanIn, response: Response, p: Principal = Depends(principal_dep),
+                    conn: Connection = Depends(conn_dep),
+                    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        if not idempotency_key or not (8 <= len(idempotency_key) <= 128):
+            raise Unprocessable("Idempotency-Key header (8 to 128 characters) is required.")
+        asset = _asset_owned(conn, proj.id, body.asset_id)
+        digest = hashlib.sha256(json.dumps({"asset": str(asset.id)}, sort_keys=True).encode()).hexdigest()
+        existing = conn.execute(
+            text("SELECT id, request_digest FROM reviews WHERE project_id=:p AND requested_by=:a AND idempotency_key=:k"),
+            {"p": proj.id, "a": p.account_id, "k": idempotency_key}).first()
+        if existing is not None:
+            if existing.request_digest != digest:
+                raise Conflict("Idempotency-Key was already used with a different request.")
+            response.status_code = 200
+            return {"scan_id": str(existing.id), "replayed": True}
+        limiter.check("scan", str(p.account_id))
+        active = conn.execute(
+            text("SELECT count(*) FROM review_runs rr JOIN reviews r ON r.id=rr.review_id AND r.project_id=rr.project_id "
+                 "JOIN projects pr ON pr.id=r.project_id WHERE pr.account_id=:a AND rr.state NOT IN "
+                 "('completed','partial','failed','cancelled')"), {"a": p.account_id}).scalar_one()
+        if active >= limits.active_reviews_per_account:
+            raise QuotaExceeded("Too many active scans.")
+        has_artifact = conn.execute(
+            text("SELECT 1 FROM artifacts a JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
+                 "WHERE a.asset_id=:a AND a.project_id=:p LIMIT 1"), {"a": asset.id, "p": proj.id}).first()
+        if has_artifact is None:
+            raise Unprocessable("The asset has no uploaded artifact.")
+        rid = conn.execute(
+            text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) VALUES (:p,:d,:k,:a) "
+                 "ON CONFLICT (project_id,requested_by,idempotency_key) DO NOTHING RETURNING id"),
+            {"p": proj.id, "d": digest, "k": idempotency_key, "a": p.account_id}).scalar()
+        if rid is None:  # lost a race with an identical concurrent request
+            raise Conflict("A request with this Idempotency-Key is in progress.")
+        run = conn.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
+                           {"p": proj.id, "r": rid}).scalar_one()
+        conn.execute(
+            text("INSERT INTO run_manifests(project_id,run_id,schema_version,classifier_version,versions,budgets,config_digest) "
+                 "VALUES (:p,:r,1,'foundation-0',CAST(:v AS jsonb),CAST(:b AS jsonb),:d)"),
+            {"p": proj.id, "r": run, "v": json.dumps({"limits": limits.version}), "b": json.dumps(limits.model_dump(by_alias=True)),
+             "d": hashlib.sha256(limits.model_dump_json().encode()).hexdigest()})
+        conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
+                     {"p": proj.id, "r": run, "a": asset.id})
+        conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,:k)"),
+                     {"p": proj.id, "r": run, "k": f"run:{run}"})
+        audit.record(conn, event_type="scan.create", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(rid))
+        response.status_code = 202
+        return {"scan_id": str(rid), "replayed": False}
+
+    @app.get("/api/projects/{project_id}/scans/{scan_id}")
+    def get_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        v = _scan_view(conn, proj.id, scan_id)
+        return {"scan_id": str(v.review_id), "state": v.state, "ended_at": v.ended_at.isoformat() if v.ended_at else None}
+
+    @app.post("/api/projects/{project_id}/scans/{scan_id}/cancel", status_code=202)
+    def cancel_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, str]:
+        proj = project_for(conn, p, project_id)
+        v = _scan_view(conn, proj.id, scan_id)
+        locked = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": v.run_id}).scalar_one()
+        if locked in ("completed", "partial", "failed", "cancelled"):
+            raise Conflict("The scan already finished.")
+        conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"), {"n": now(), "r": v.run_id})
+        audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(v.review_id))
+        return {"state": "cancelled"}
+
+    @app.get("/api/projects/{project_id}/scans/{scan_id}/report")
+    def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+        proj = project_for(conn, p, project_id)
+        v = _scan_view(conn, proj.id, scan_id)
+        ref = conn.execute(text("SELECT payload_ref FROM reports WHERE run_id=:r AND project_id=:p"), {"r": v.run_id, "p": proj.id}).scalar()
+        if ref is None:
+            raise Conflict("The report is not ready.")
+        return json.loads(ref[len("inline:"):])
 
     _ = NotFound, PayloadTooLarge
     return app

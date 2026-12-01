@@ -6,9 +6,9 @@ from alembic import command
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
-
 from tests.conftest import alembic_config
 from tests.test_foundation_units import NOW
+
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings

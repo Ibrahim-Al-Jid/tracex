@@ -16,7 +16,7 @@ from tracex.core.errors import QuotaExceeded
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import JsonFormatter
-from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStoreError
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.identity import sessions
 from tracex.modules.ingestion.snapshot import extract_zip
@@ -56,7 +56,7 @@ def test_registry_valid_and_dangling_detected(tmp_path):
 
 
 def test_lease_claim_fencing_and_reclaim(engine):
-    w = make_world(engine, with_job=True)
+    make_world(engine, with_job=True)
     with engine.begin() as c:
         a = leases.claim_next(c, "w1", NOW, 60)
     assert a and a.generation == 1
@@ -81,7 +81,10 @@ def test_concurrent_claims_are_exclusive(engine):
     a = leases.claim_next(c1, "w1", NOW, 60)
     b = leases.claim_next(c2, "w2", NOW, 60)  # SKIP LOCKED
     assert a is not None and b is None
-    t1.commit(); t2.rollback(); c1.close(); c2.close()
+    t1.commit()
+    t2.rollback()
+    c1.close()
+    c2.close()
 
 
 def test_sessions_hash_only_expiry_revoke(engine):
@@ -123,10 +126,11 @@ def test_extract_deterministic(tmp_path):
 
 def test_object_store_immutable_versions(tmp_path):
     s = LocalObjectStore(tmp_path)
-    o1 = s.put(K, b"one"); o2 = s.put(K, b"two")
+    o1 = s.put(K, b"one")
+    o2 = s.put(K, b"two")
     assert o1.version != o2.version
     assert s.get(K, o1.version) == b"one" and s.get(K, o2.version) == b"two"
-    with pytest.raises(Exception):
+    with pytest.raises(ObjectStoreError):
         s.put("projects/x/../escape", b"x")
 
 
@@ -140,7 +144,8 @@ def test_log_redaction_canary():
 def test_rate_limiter():
     t = [0.0]
     rl = RateLimiter({"a": (2, 10.0)}, clock=lambda: t[0])
-    rl.check("a", "k"); rl.check("a", "k")
+    rl.check("a", "k")
+    rl.check("a", "k")
     with pytest.raises(QuotaExceeded):
         rl.check("a", "k")
     t[0] = 11.0

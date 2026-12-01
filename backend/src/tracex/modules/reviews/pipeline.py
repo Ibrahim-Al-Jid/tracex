@@ -99,7 +99,7 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime) -> st
     with engine.begin() as c:
         leases.require_current(c, job)
         _check_not_cancelled(c, job)  # last check before publication
-        snapshot_id = c.execute(
+        c.execute(
             text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) VALUES (:p,:a,:d) RETURNING id"),
             {"p": p, "a": ctx.av_id, "d": snap.normalized_digest}).scalar_one()
         stage = c.execute(
@@ -134,7 +134,8 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime) -> st
                 text("INSERT INTO candidates(project_id,run_id,scope_id,weakness_id,origin,rationale,disposition) "
                      "VALUES (:p,:r,:s,:w,'rule',:ra,:d) RETURNING id"),
                 {"p": p, "r": r, "s": scope, "w": wk, "ra": f"rule {obs['rule_id']} matched", "d": status}).scalar_one()
-            c.execute(text("INSERT INTO candidate_evidence(project_id,run_id,candidate_id,evidence_id,role) VALUES (:p,:r,:c,:e,'primary')"),
+            c.execute(text("INSERT INTO candidate_evidence(project_id,run_id,candidate_id,evidence_id,role) "
+                 "VALUES (:p,:r,:c,:e,'primary')"),
                       {"p": p, "r": r, "c": cand, "e": ev_id})
             c.execute(
                 text("INSERT INTO validation_decisions(project_id,run_id,candidate_id,method,policy_version,status,rationale) "
@@ -149,7 +150,8 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime) -> st
                 text("INSERT INTO finding_occurrences(project_id,finding_id,run_id,scope_id,validation_state,observation_state) "
                      "VALUES (:p,:f,:r,:s,:v,'observed') RETURNING id"),
                 {"p": p, "f": fid, "r": r, "s": scope, "v": status}).scalar_one()
-            c.execute(text("INSERT INTO finding_evidence(project_id,run_id,occurrence_id,evidence_id,relation) VALUES (:p,:r,:o,:e,'supports')"),
+            c.execute(text("INSERT INTO finding_evidence(project_id,run_id,occurrence_id,evidence_id,relation) "
+                 "VALUES (:p,:r,:o,:e,'supports')"),
                       {"p": p, "r": r, "o": occ, "e": ev_id})
             c.execute(
                 text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale) "

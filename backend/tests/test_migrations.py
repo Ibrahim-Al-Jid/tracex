@@ -104,7 +104,8 @@ def test_run_scoped_links_reject_other_run(engine) -> None:  # type: ignore[no-u
         "UPDATE jobs SET state='leased'",  # leased requires lease_until
         "INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
         "SELECT project_id,run_id,id,'c2','executed',NULL,1,2 FROM run_scopes",
-        "INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state) SELECT project_id,run_id,id,'c3','skipped' FROM run_scopes",
+        "INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state) SELECT project_id,run_id,id,'c3','skipped' "
+            "FROM run_scopes",
         "UPDATE review_runs SET attempt=0",
         "UPDATE artifact_versions SET digest='x'",  # immutable AND malformed
     ],
