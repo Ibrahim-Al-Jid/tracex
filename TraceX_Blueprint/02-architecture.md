@@ -1,6 +1,6 @@
 # TraceX v3.1 — System architecture
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** System architecture. [Index](../README.md).
+**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** System architecture. [Index](README.md).
 
 ## Architectural decisions
 | ID | Decision | Rationale / rejected alternative |

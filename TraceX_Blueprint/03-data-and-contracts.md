@@ -1,6 +1,6 @@
 # TraceX v3.1 — Data architecture and contracts
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Data architecture and contracts. [Index](../README.md).
+**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Data architecture and contracts. [Index](README.md).
 
 ## Storage principles
 PostgreSQL is the authoritative transactional store; object storage holds private immutable bytes and large outputs; secret store holds key material, never ordinary DB fields. Every project child includes project_id and account scope (direct or via enforced composite relationship). UUID/opaque IDs, timestamptz UTC, immutable version rows, schema version and content digest on artifacts. Prefer restrictive foreign keys and explicit deletion workflows. Index project_id + created_at, run_id + state, finding_id + run_id; enforce unique idempotency and fingerprint keys. Use transaction boundaries and tested migrations; do not rely on UI access checks.

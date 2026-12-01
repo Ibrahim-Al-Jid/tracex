@@ -1,6 +1,6 @@
 # TraceX v3.1 — Delivery, releases and operations
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Delivery, releases and operations. [Index](../README.md).
+**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Delivery, releases and operations. [Index](README.md).
 
 ## Canonical release roadmap
 | Release | Version | Scope | Exit gate |
