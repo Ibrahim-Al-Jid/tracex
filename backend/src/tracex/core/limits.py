@@ -13,6 +13,8 @@ class Limits(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     comment: str | None = Field(default=None, alias="_comment")
+    # Names the values below that are declared and validated but not read anywhere yet (ADR-016).
+    unenforced: str | None = Field(default=None, alias="_unenforced")
     version: str
     zip_max_compressed_bytes: int = Field(gt=0)
     zip_max_expanded_bytes: int = Field(gt=0)

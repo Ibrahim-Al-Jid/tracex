@@ -33,3 +33,26 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 - Memory, process, timeout and archive limits are exercised by tests. Token, model-call, wall-time and retention limits have no real-workload evidence yet.
 - Retention values may change when ADR-019 (privacy) is decided.
 - Changing any value needs this ADR updated and the file version bumped.
+
+## Enforced or only declared (1 Dec 2026)
+
+| Limit | State |
+| --- | --- |
+| zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds | Enforced in code, and covered by tests. |
+| model_eligible_file_bytes | **Declared, not enforced.** Nothing reads it yet. |
+| openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
+| observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
+| observations_max_records | **Declared, not enforced.** Nothing reads it yet. |
+| analyzer_tasks_per_review | **Declared, not enforced.** Nothing reads it yet. |
+| model_calls_per_review | **Declared, not enforced.** Nothing reads it yet. |
+| total_tokens_per_review | **Declared, not enforced.** Nothing reads it yet. |
+| review_wall_seconds | **Declared, not enforced.** Nothing reads it yet. |
+| raw_diagnostic_ttl_seconds | **Declared, not enforced.** Nothing reads it yet. |
+| audit_retention_days | **Declared, not enforced.** Nothing reads it yet. |
+| backup_retention_days | **Declared, not enforced.** Nothing reads it yet. |
+| heartbeat_stale_seconds | **Declared, not enforced.** Nothing reads it yet. |
+| queue_age_alert_seconds | **Declared, not enforced.** Nothing reads it yet. |
+
+Enforcing the declared ones needs work that does not exist yet: purge jobs for retention and temporary uploads, a real
+model gateway for the call and token budgets, the R2 intake for the OpenAPI and observation sizes, and monitoring for
+the alert thresholds. Until then no reader may assume retention or budgets are in force.

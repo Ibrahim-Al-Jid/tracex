@@ -1,5 +1,5 @@
 # REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
-"""FastAPI application factory. Every dependency is passed in, so tests build isolated apps."""
+"""Upload routes: intents, content upload, artifact finalize with size, digest and archive checks."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from sqlalchemy import Connection, text
 
 from tracex.api.deps import Deps
 from tracex.core.errors import (
+    CommitOnError,
     Conflict,
     NotFound,
     PayloadTooLarge,
@@ -58,6 +59,10 @@ def intent_row(conn: Connection, project_id: Any, intent_id: str) -> Any:
     if row is None:
         raise NotFound()
     return row
+
+
+class RejectedArchive(Unprocessable, CommitOnError):
+    """422 that must still commit the intent's new state."""
 
 
 def register(app: FastAPI, d: Deps) -> None:
@@ -150,9 +155,12 @@ def register(app: FastAPI, d: Deps) -> None:
             validate_zip(data, limits)
         except ArchiveRejected as exc:
             audit_denied("upload.reject", p.account_id, str(intent.id))
-            conn.execute(text("UPDATE upload_intents SET state='rejected', updated_at=:n WHERE id=:i"), {"n": now(), "i": intent.id})
-            conn.commit()
-            raise Unprocessable(f"Archive rejected: {exc.code}") from exc
+            # The intent is closed in the same transaction as the check, and the error asks the request
+            # transaction to commit instead of roll back (CommitOnError), so a rejected archive cannot be
+            # retried and nothing needs a second connection or a mid-transaction commit.
+            conn.execute(text("UPDATE upload_intents SET state='rejected', updated_at=:n WHERE id=:i"),
+                         {"n": now(), "i": intent.id})
+            raise RejectedArchive(f"Archive rejected: {exc.code}") from exc
         art = conn.execute(
             text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip',:l) RETURNING id"),
             {"p": proj.id, "a": intent.asset_id, "l": "upload"}).scalar_one()

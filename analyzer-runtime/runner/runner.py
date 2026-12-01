@@ -97,13 +97,19 @@ def tool_binds(tool_root: Path | None) -> list[tuple[str, str]]:
         return []
     binds = {(str(tool_root.resolve()), str(tool_root.resolve()))}
     py = tool_root / "bin" / "python"
-    if py.is_symlink():
+    # A venv python is often a chain (venv -> /usr/bin/python3 -> python3.12), so walk it to the end and bind
+    # every prefix the chain names. One level was enough for the CI image and not for other hosts.
+    for _ in range(8):
+        if not py.is_symlink():
+            break
+        target = os.readlink(py)
+        named = Path(os.path.abspath(os.path.join(py.parent, target)))
         real = py.resolve()
         if not str(real).startswith("/usr/"):
             real_prefix = real.parent.parent
-            named = Path(os.path.abspath(os.path.join(py.parent, os.readlink(py)))).parent.parent
             binds.add((str(real_prefix), str(real_prefix)))
-            binds.add((str(real_prefix), str(named)))
+            binds.add((str(real_prefix), str(named.parent.parent)))
+        py = named
     return sorted(binds)
 
 

@@ -40,6 +40,13 @@ class NotFound(ApiError):
         super().__init__("Resource not found.")
 
 
+class CommitOnError(Exception):
+    """Marker for an error whose request transaction must be committed before the error is returned.
+
+    Used where the failure itself is the record: a rejected upload archive has to leave the intent closed.
+    """
+
+
 class Conflict(ApiError):
     status_code = 409
     code = "conflict"

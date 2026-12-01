@@ -1213,7 +1213,10 @@ export interface operations {
     };
     list_scans_v1_projects__project_id__scans_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 project_id: string;

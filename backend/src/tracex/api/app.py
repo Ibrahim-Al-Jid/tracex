@@ -18,6 +18,7 @@ from tracex.api.deps import Deps
 from tracex.api.routes_scans import scan_view
 from tracex.core.errors import (
     ApiError,
+    CommitOnError,
     Forbidden,
     Malformed,
     NotFound,
@@ -104,7 +105,11 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
 
     def conn_dep() -> Any:
         with engine.begin() as c:
-            yield c
+            try:
+                yield c
+            except CommitOnError:
+                c.commit()  # the failure is itself the record; the route asked for this
+                raise
 
     def principal_dep(request: Request, conn: Connection = Depends(conn_dep)) -> Principal:
         p = sessions.resolve(conn, request.cookies.get(COOKIE_NAME), now())

@@ -10,7 +10,7 @@ import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
-from tests.tex_helpers import make_world
+from tests.helpers import make_world
 
 from tracex.core.errors import QuotaExceeded
 from tracex.core.limits import load_limits

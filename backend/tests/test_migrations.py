@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from conftest import alembic_config
-from tex_helpers import make_world  # noqa: F401  (fixture helpers live next to the tests)
+from helpers import make_world  # noqa: F401  (fixture helpers live next to the tests)
 from tracex.infrastructure.database import schema
 
 

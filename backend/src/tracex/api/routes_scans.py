@@ -1,5 +1,5 @@
 # REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
-"""FastAPI application factory. Every dependency is passed in, so tests build isolated apps."""
+"""Scan routes: create with an Idempotency-Key, list, status, cancel, findings, evidence, report."""
 
 from __future__ import annotations
 
@@ -99,13 +99,15 @@ def register(app: FastAPI, d: Deps) -> None:
         return {"scan_id": str(rid), "replayed": False}
 
     @app.get("/v1/projects/{project_id}/scans")
-    def list_scans(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def list_scans(project_id: str, limit: int | None = None, offset: int = 0,
+                   p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
+        page = min(max(limit or limits.page_size_default, 1), limits.page_size_max)
         rows = conn.execute(
             text("SELECT DISTINCT ON (r.id) r.id AS review_id, rr.state, rr.ended_at, r.created_at FROM reviews r "
                  "JOIN review_runs rr ON rr.review_id=r.id AND rr.project_id=r.project_id WHERE r.project_id=:p "
                  "ORDER BY r.id, rr.attempt DESC"), {"p": proj.id}).all()
-        rows = sorted(rows, key=lambda r: (r.created_at, str(r.review_id)))[: limits.page_size_max]
+        rows = sorted(rows, key=lambda r: (r.created_at, str(r.review_id)))[offset:offset + page]
         return {"items": [{"scan_id": str(r.review_id), "state": r.state,
                            "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in rows]}
 
