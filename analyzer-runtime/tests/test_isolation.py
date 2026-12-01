@@ -106,7 +106,7 @@ def test_full_probe_every_forbidden_action_fails(dirs, tmp_path, monkeypatch) ->
     assert len(probe["visible_pids"]) < 15
     assert probe["nproc_limit"][0] == 256
     assert probe["cpu_limit"][0] == 120
-    assert probe["as_limit"][0] == 4294967296
+    assert probe["as_limit"][0] == 8589934592
     assert not (dirs[0] / "injected.txt").exists() and not (dirs[1] / "injected.txt").exists()
 
 

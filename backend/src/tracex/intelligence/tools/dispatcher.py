@@ -68,7 +68,9 @@ def run_registered_tool(
             # Keep enough of the runner's own report to diagnose a failure. The tail is the tool's stderr: rule and
             # path names, never source snippets from the scanned archive's content beyond what the tool prints.
             detail = str(outcome.get("error", ""))[:200] or (
-                f"exit_code={outcome.get('exit_code')} stderr_tail={str(outcome.get('stderr_tail', ''))[-400:]}")
+                f"exit_code={outcome.get('exit_code')} signal={outcome.get('signal')} elapsed_ms={outcome.get('elapsed_ms')} "
+                f"peak_rss_kb={outcome.get('peak_rss_kb')} memory_limit={outcome.get('limits', {}).get('memory_bytes')} "
+                f"stderr_tail={str(outcome.get('stderr_tail', ''))[-400:]}")
             raise ToolFailure(str(outcome.get("status")), detail)
         output = Path(out_dir) / tool["output_file"]
         if not output.is_file():

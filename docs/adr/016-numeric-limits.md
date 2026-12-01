@@ -20,7 +20,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Tokens per review | 24,000 | About 2,000 per call at 12 calls: a deliberately small first budget so a cost surprise stays small. Raise after the first real runs. |
 | Review wall time | 15 minutes | A user waits for this. Longer needs asynchronous notification, which does not exist. |
 | Analyzer timeout | 120 s | No measurement backs it yet: only the small test trees have been run. |
-| Analyzer memory | 4 GiB | Raised from 1 GiB during the foundation because 1 GiB made Semgrep fail. |
+| Analyzer memory (address-space ceiling, RLIMIT_AS) | 8 GiB | Measured 1 Dec 2026 with Semgrep 1.187.0: it fails at 2.4 GB and passes at 2.6 GB of address space, so the floor is about 2.6 GB. The earlier 4 GiB left too little margin and an intermittent CI failure (exit code 2, empty stderr) matched this failure exactly when reproduced. 8 GiB is about 3 times the measured floor. This is a virtual ceiling, not a cap on resident memory; resident use measured about 0.5 GB per process. |
 | Analyzer processes | 256 | Raised from 64 because 64 stopped the sandbox from starting. |
 | Temp upload TTL | 24 h | Uploads not finalised are deleted after a day. |
 | Raw diagnostics TTL | 7 days | Enough to debug a failed review. |

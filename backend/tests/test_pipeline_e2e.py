@@ -95,3 +95,33 @@ def test_stale_worker_cannot_publish(fresh_db_url, tmp_path):
         process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 0
+
+
+MEASURED_SEMGREP_VIRTUAL_FLOOR = 2_700_000_000  # bytes; measured 1 Dec 2026: 2.4 GB fails, 2.6 GB passes (ADR-016)
+
+
+def test_memory_ceiling_keeps_headroom_over_measured_semgrep_floor() -> None:
+    """The CI flake was Semgrep failing at a marginal address-space ceiling with exit 2 and no explanation."""
+    assert load_limits().analyzer_memory_bytes >= 2 * MEASURED_SEMGREP_VIRTUAL_FLOOR
+
+
+def test_semgrep_memory_starvation_is_reported_with_its_cause(tmp_path) -> None:
+    """Below the floor the run must fail loudly with the tool's own explanation, never a bare exit code."""
+    import json
+    import subprocess
+    import sys
+
+    repo = repo_root()
+    out = tmp_path / "out"
+    out.mkdir()
+    req = tmp_path / "req.json"
+    req.write_text(json.dumps({
+        "profile": "static-offline", "tool_id": "semgrep", "source_dir": str(repo / "rules/configuration/fixtures/positive"),
+        "rules_dir": str(repo / "rules/configuration"), "output_dir": str(out), "tool_root": str(TOOL_ROOT),
+        "limits": {"memory_bytes": 1_073_741_824}}))
+    proc = subprocess.run([sys.executable, str(repo / "analyzer-runtime/runner/runner.py"), "--request", str(req)],
+                          capture_output=True, text=True, check=False, timeout=120)
+    res = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert res["status"] == "failed" and res["exit_code"] == 2
+    assert "semgrep-core exited" in res["stderr_tail"]  # --quiet used to hide this
+    assert res["limits"]["memory_bytes"] == 1_073_741_824 and "peak_rss_kb" in res and "signal" in res

@@ -200,6 +200,7 @@ def run(request: dict) -> dict:
         stdout, stderr = proc.communicate()
     elapsed_ms = int((time.monotonic() - started) * 1000)
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    peak_rss_kb = after.ru_maxrss  # largest child so far (Linux: kilobytes); a diagnostic, not a limit
     cpu_ms = int(((after.ru_utime + after.ru_stime) - (before.ru_utime + before.ru_stime)) * 1000)
     try:  # make sure nothing in the group survives
         os.killpg(proc.pid, signal.SIGKILL)
@@ -228,7 +229,8 @@ def run(request: dict) -> dict:
     return {
         "status": status, "exit_code": proc.returncode, "elapsed_ms": elapsed_ms, "cpu_ms": cpu_ms,
         "output_bytes": scratch, "output_files": files,
-        "stdout_bytes": len(stdout), "stderr_bytes": len(stderr),
+        "stdout_bytes": len(stdout), "stderr_bytes": len(stderr), "peak_rss_kb": peak_rss_kb,
+        "signal": -proc.returncode if proc.returncode < 0 else (proc.returncode - 128 if proc.returncode > 128 else None),
         "stdout_tail": stdout[-2000:].decode("utf-8", "replace"),
         "stderr_tail": stderr[-2000:].decode("utf-8", "replace"),
         "tool_id": tool["id"], "tool_version": tool.get("version", "unknown"),

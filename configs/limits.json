@@ -15,7 +15,7 @@
   "total_tokens_per_review": 24000,
   "review_wall_seconds": 900,
   "analyzer_timeout_seconds": 120,
-  "analyzer_memory_bytes": 4294967296,
+  "analyzer_memory_bytes": 8589934592,
   "analyzer_max_processes": 256,
   "analyzer_max_output_bytes": 10485760,
   "analyzer_scratch_bytes": 268435456,

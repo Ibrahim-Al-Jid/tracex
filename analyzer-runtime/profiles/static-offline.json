@@ -7,7 +7,7 @@
   "limits": {
     "wall_seconds": 120,
     "cpu_seconds": 120,
-    "memory_bytes": 4294967296,
+    "memory_bytes": 8589934592,
     "max_processes": 256,
     "max_open_files": 512,
     "max_file_bytes": 67108864,
