@@ -16,3 +16,5 @@
 - Model connections (fake provider, secrets only through the secret store, never in responses, logs, audit or DB rows), findings and evidence endpoints, JSON export; login and callback routes with session rotation; worker and API entrypoints.
 - OpenAPI contract export with drift test; apps/web shell (Vite, React, TypeScript) with generated types, API client and tests.
 - Pinned Python lock, npm lock, version and licence manifest with drift check; compose.yaml and Dockerfile (unrun); ADR-012, ADR-013.
+- API split into route modules (auth, projects, uploads, scans, extra) with a shared Deps object; OpenAPI output verified byte-identical.
+- Concurrency tests on real PostgreSQL. They found a real race: the active-scan limit could be exceeded by parallel requests (8 admitted, limit 1). Fixed by locking the account row during scan creation.

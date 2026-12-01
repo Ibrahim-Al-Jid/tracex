@@ -58,7 +58,7 @@ ignore = ["S101", "B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108", "S603", "S607"]
 "migrations/**" = ["E501"]
-"src/tracex/api/app.py" = ["E501"]  # route handlers are being split into modules
+"src/tracex/api/*.py" = ["E501"]  # long SQL strings in route handlers
 
 [tool.mypy]
 python_version = "3.12"
