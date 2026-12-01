@@ -8,14 +8,14 @@ Evidence-Driven Hybrid Multi-Agent Security Platform for authorized web applicat
 
 | Document | Owns |
 |---|---|
-| [01-product](docs/01-product.md) | Product scope and requirements |
-| [02-architecture](docs/02-architecture.md) | Architecture, stack and repository layout |
-| [03-data-and-contracts](docs/03-data-and-contracts.md) | Data and interface contracts |
-| [04-intelligence](docs/04-intelligence.md) | Hybrid agents, tools and code intelligence |
-| [05-security-analysis](docs/05-security-analysis.md) | Vulnerability analysis and risk |
-| [06-platform-security](docs/06-platform-security.md) | Platform security and trust |
-| [07-evaluation](docs/07-evaluation.md) | Research, benchmarks and QA |
-| [08-delivery](docs/08-delivery.md) | Release roadmap, implementation and operations |
+| [01-product](01-product.md) | Product scope and requirements |
+| [02-architecture](02-architecture.md) | Architecture, stack and repository layout |
+| [03-data-and-contracts](03-data-and-contracts.md) | Data and interface contracts |
+| [04-intelligence](04-intelligence.md) | Hybrid agents, tools and code intelligence |
+| [05-security-analysis](05-security-analysis.md) | Vulnerability analysis and risk |
+| [06-platform-security](06-platform-security.md) | Platform security and trust |
+| [07-evaluation](07-evaluation.md) | Research, benchmarks and QA |
+| [08-delivery](08-delivery.md) | Release roadmap, implementation and operations |
 
 Read in order for onboarding. Use delivery for work allocation and release scope. Use product for requirements, architecture for stack and ownership, data for schemas, intelligence for execution design, analysis for finding policies, platform security for authority, evaluation for tests and experiments. Refer to the owning section rather than duplicating normative content. All runtime definitions and generated schemas are implementation deliverables, not extra planning documents.
 
