@@ -34,9 +34,10 @@ export class ApiClient {
     return this.csrf;
   }
 
-  async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<T> {
+  /** `anonymous` requests (sign in, register, reset) have no session and so no CSRF token; the browser sends Origin. */
+  async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}, anonymous = false): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
-    if (!SAFE.has(method)) headers["X-CSRF-Token"] = await this.ensureCsrf();
+    if (!SAFE.has(method) && !anonymous) headers["X-CSRF-Token"] = await this.ensureCsrf();
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await this.fetchImpl(path, {
       method, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body),
@@ -61,6 +62,8 @@ export class ApiClient {
 // Request bodies come from the generated OpenAPI types. Response bodies are not yet declared in the OpenAPI
 // document (docs/foundation/known-gaps.md), so their shapes are written here until they are.
 export type ProjectBody = components["schemas"]["ProjectIn"];
+export type LoginBody = components["schemas"]["LoginIn"];
+export type RegisterBody = components["schemas"]["RegisterIn"];
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
@@ -69,6 +72,13 @@ export type ConnectionStatus = "pending_verification" | "ready" | "unavailable" 
 export interface ModelConnection { id: string; provider: string; status: ConnectionStatus; created_at: string }
 
 export const getSession = (c: ApiClient) => c.request<Session>("GET", "/v1/session");
+export const signIn = (c: ApiClient, body: LoginBody) => {
+  c.reset();
+  return c.request<void>("POST", "/auth/login", body, {}, true);
+};
+export const register = (c: ApiClient, body: RegisterBody) => c.request<{ account_id: string }>("POST", "/auth/register", body, {}, true);
+export const requestPasswordReset = (c: ApiClient, email: string) =>
+  c.request<{ status: string }>("POST", "/auth/password-reset/request", { email }, {}, true);
 export const logout = (c: ApiClient) => c.request<void>("POST", "/v1/logout");
 export const listProjects = (c: ApiClient) => c.request<ProjectList>("GET", "/v1/projects");
 export const getProject = (c: ApiClient, id: string) => c.request<Project>("GET", `/v1/projects/${encodeURIComponent(id)}`);

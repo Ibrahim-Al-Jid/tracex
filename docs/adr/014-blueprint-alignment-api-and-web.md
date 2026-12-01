@@ -8,7 +8,7 @@ The first foundation build used `/api/...` paths, a plain React shell and its ow
 ## Decision
 API
 - Account operations are under `/v1`: `GET /v1/session`, `POST /v1/logout`, `/v1/projects`, `/v1/model-connections`. Project operations are under `/v1/projects/{project_id}`.
-- OIDC login and callback are server routes under `/auth/` (`/auth/login`, `/auth/callback`), not under `/v1`. The login cookie path is `/auth`.
+- Authentication routes are server routes under `/auth/`, not under `/v1`. They were OIDC login and callback; ADR-015 replaced them with email and password (`POST /auth/login`, `/auth/register`, `/auth/password-reset/*`).
 - Uploads follow CTR-004: `POST P/upload-intents` (the asset is in the body), `PUT P/upload-intents/{id}/content` (not in the Blueprint; the byte transfer step), `POST P/artifacts/finalize` (the intent is in the body), `GET P/artifacts`.
 - Also added from CTR-002/003/007/008/009: `PATCH P` (rename), `GET P/assets`, `GET P/scans`, `GET P/scans/{id}/status`, `GET P/scans/{id}/evidence/{evidence_id}`.
 - The UI says Reviews. The API path keeps `scans`, which is what the Blueprint writes. Internally the database and code use `review`/`review_run` for the durable object and `scan` for the route handlers.

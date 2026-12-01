@@ -1,6 +1,6 @@
 # ADR-008: Backend-owned OIDC session
 
-Status: accepted (foundation)
+Status: superseded by ADR-015 (email and password) on 2026-12-01. Kept for history.
 
 ## Context
 The browser never stores provider tokens.

@@ -1,6 +1,6 @@
 {
-  "_comment": "Provisional, unmeasured limits from Blueprint 08 'Foundation decisions and provisional limits'. Changing a value requires an ADR (see docs/adr/ADR-012-provisional-limits.md).",
-  "version": "2026-12-01.provisional-1",
+  "_comment": "Starting values, decided in ADR-016 with reasoning. They are not measured on production workloads. Change a value only with an ADR update.",
+  "version": "2026-12-01.starting-1",
   "zip_max_compressed_bytes": 52428800,
   "zip_max_expanded_bytes": 262144000,
   "zip_max_entries": 10000,

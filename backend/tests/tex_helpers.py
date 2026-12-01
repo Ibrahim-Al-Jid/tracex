@@ -18,7 +18,7 @@ def make_world(
     out: dict[str, Any] = {}
     with engine.begin() as c:
         out["account_id"] = c.execute(
-            text("INSERT INTO accounts(issuer,subject) VALUES ('iss', :s) RETURNING id"), {"s": uuid.uuid4().hex}
+            text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"), {"s": uuid.uuid4().hex}
         ).scalar_one()
         out["project_id"] = c.execute(
             text("INSERT INTO projects(account_id,name) VALUES (:a,'p') RETURNING id"), {"a": out["account_id"]}

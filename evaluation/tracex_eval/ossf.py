@@ -1,0 +1,177 @@
+"""OpenSSF CVE Benchmark harness (datasets/ossf-cve-benchmark). `fetch` needs network once; `run` is offline.
+
+Per CVE: run the TraceX Semgrep rules on the vulnerable and the fixed commit. Detection = a finding in the labelled file
+(`file_hit`) and within LINE_WINDOW lines of the labelled line (`line_hit`). Clean = no finding at all in the fixed commit.
+Nothing is estimated: every number in the report comes from a tool run recorded in it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1] / "datasets" / "ossf-cve-benchmark"
+SOURCES = ROOT / "sources"
+DIGESTS = ROOT / "sources.digests.json"
+LINE_WINDOW = 3
+MAX_TAR_BYTES = 200 * 1024 * 1024
+
+
+def load_cases() -> list[dict[str, Any]]:
+    cases = [json.loads(p.read_text()) for p in sorted((ROOT / "CVEs").glob("*.json"))]
+    for c in cases:
+        if not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+\.git", c["repository"]):
+            raise ValueError(f"{c['CVE']}: unexpected repository URL")
+    return cases
+
+
+def _slug(case: dict[str, Any]) -> str:
+    return re.sub(r"^https://github\.com/|\.git$", "", case["repository"])
+
+
+def _dir(case: dict[str, Any], side: str) -> Path:
+    return SOURCES / case["CVE"] / side
+
+
+def tree_digest(root: Path) -> str:
+    h = hashlib.sha256()
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not p.is_symlink():
+            h.update(p.relative_to(root).as_posix().encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def _download(slug: str, commit: str, dest: Path) -> None:
+    url = f"https://codeload.github.com/{slug}/tar.gz/{commit}"
+    with urllib.request.urlopen(url, timeout=120) as r:
+        data = r.read(MAX_TAR_BYTES + 1)
+    if len(data) > MAX_TAR_BYTES:
+        raise ValueError(f"{slug}@{commit}: archive larger than {MAX_TAR_BYTES} bytes")
+    part = dest.with_name(dest.name + ".part")  # extracted aside, then renamed: an interrupted fetch never leaves a half tree
+    shutil.rmtree(part, ignore_errors=True)
+    part.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
+        for m in tf.getmembers():
+            parts = Path(m.name).parts[1:]  # drop the "<repo>-<sha>/" prefix
+            if not parts or ".." in parts or not (m.isfile() or m.isdir()):
+                continue  # links and special files are never extracted
+            target = part.joinpath(*parts)
+            if m.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                f = tf.extractfile(m)
+                if f is not None:
+                    target.write_bytes(f.read())
+    part.rename(dest)
+
+
+def _fetch_one(job: tuple[dict[str, Any], str, str]) -> tuple[str, str, str | None, str | None]:
+    c, side, commit = job
+    d = _dir(c, side)
+    try:
+        if not d.exists():
+            _download(_slug(c), commit, d)
+        return c["CVE"], side, tree_digest(d), None
+    except Exception as e:  # noqa: BLE001  recorded in the report, never silent
+        return c["CVE"], side, None, str(e)
+
+
+def fetch() -> int:
+    digests: dict[str, dict[str, str]] = json.loads(DIGESTS.read_text()) if DIGESTS.exists() else {}
+    jobs = [(c, side, c[key]["commit"]) for c in load_cases() for side, key in (("pre", "prePatch"), ("post", "postPatch"))]
+    failed = 0
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for cve, side, digest, err in pool.map(_fetch_one, jobs):
+            want = digests.get(cve, {}).get(side)
+            if err or (want is not None and want != digest):
+                failed += 1
+                print(f"FAILED {cve} {side}: {err or 'tree digest differs from the recorded one'}", file=sys.stderr)
+            elif digest:
+                digests.setdefault(cve, {})[side] = digest
+    DIGESTS.write_text(json.dumps(digests, indent=1, sort_keys=True) + "\n")
+    print(f"fetched; {failed} failed")
+    return failed
+
+
+def scan(semgrep: str, rules: Path, target: Path) -> tuple[list[dict[str, Any]], str | None]:
+    p = subprocess.run(
+        [semgrep, "scan", "--config", str(rules), "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore",
+         "--quiet", "--timeout", "20", str(target)], capture_output=True, text=True, timeout=900, check=False)
+    if p.returncode not in (0, 1):
+        return [], f"exit {p.returncode}: {p.stderr[-300:]}"
+    out = json.loads(p.stdout)
+    return [{"path": Path(r["path"]).relative_to(target).as_posix(), "line": r["start"]["line"], "rule": r["check_id"]}
+            for r in out["results"]], None
+
+
+def rule_cwes(rules: Path) -> set[str]:
+    text = "\n".join(p.read_text() for p in rules.rglob("*.yml"))
+    return {f"CWE-{int(m):03d}" for m in re.findall(r"CWE-(\d+)", text)}
+
+
+def _case(semgrep: str, rules: Path, scope: set[str], c: dict[str, Any]) -> dict[str, Any]:
+    if not (_dir(c, "pre").exists() and _dir(c, "post").exists()):
+        return {"cve": c["CVE"], "status": "sources_missing"}
+    covered = bool(scope & {f"CWE-{int(x.split('-')[1]):03d}" for x in c["CWEs"]})
+    pre, e1 = scan(semgrep, rules, _dir(c, "pre"))
+    post, e2 = scan(semgrep, rules, _dir(c, "post"))
+    if e1 or e2:
+        return {"cve": c["CVE"], "status": "tool_error", "detail": e1 or e2}
+    locs = c["prePatch"].get("weaknesses", [])
+    file_hit = any(f["path"] == w["location"]["file"] for f in pre for w in locs)
+    line_hit = any(f["path"] == w["location"]["file"] and abs(f["line"] - w["location"]["line"]) <= LINE_WINDOW for f in pre for w in locs)
+    return {"cve": c["CVE"], "status": "ok", "cwe_in_rule_scope": covered, "pre_findings": len(pre), "post_findings": len(post),
+            "file_hit": file_hit, "line_hit": line_hit}
+
+
+def run(semgrep: str, rules: Path, limit: int | None = None, cache: Path | None = None) -> dict[str, Any]:
+    """`cache` (optional) keeps finished cases so an interrupted run resumes; delete it to rescan."""
+    scope = rule_cwes(rules)
+
+    def one(c: dict[str, Any]) -> dict[str, Any]:
+        f = cache / f"{c['CVE']}.json" if cache else None
+        if f is not None and f.exists():
+            return json.loads(f.read_text())
+        r = _case(semgrep, rules, scope, c)
+        if f is not None:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(r))
+        return r
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(one, load_cases()[:limit]))
+    ok = [r for r in results if r["status"] == "ok"]
+    return {
+        "dataset": "ossf-cve-benchmark@91c59fd54b2b768c0f310bb0027d2ac59cdf74d4", "line_window": LINE_WINDOW,
+        "rule_cwes": sorted(scope), "cases_total": len(results), "cases_scanned": len(ok),
+        "cases_sources_missing": sum(r["status"] == "sources_missing" for r in results),
+        "cases_tool_error": sum(r["status"] == "tool_error" for r in results),
+        "cases_with_cwe_in_rule_scope": sum(r.get("cwe_in_rule_scope", False) for r in ok),
+        "line_hits": sum(r["line_hit"] for r in ok), "file_hits": sum(r["file_hit"] for r in ok),
+        "fixed_commits_with_any_finding": sum(r["post_findings"] > 0 for r in ok),
+        "vulnerable_commits_with_any_finding": sum(r["pre_findings"] > 0 for r in ok),
+        "results": results,
+    }
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["fetch"]:
+        sys.exit(1 if fetch() else 0)
+    if sys.argv[1:2] == ["run"]:
+        report = run(sys.argv[2], Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 and sys.argv[4] != "all" else None,
+                     Path(sys.argv[6]) if len(sys.argv) > 6 else None)
+        print(json.dumps({k: v for k, v in report.items() if k != "results"}, indent=1))
+        Path(sys.argv[5] if len(sys.argv) > 5 else "ossf-report.json").write_text(json.dumps(report, indent=1) + "\n")
+    else:
+        sys.exit("usage: python -m tracex_eval.ossf fetch | run <semgrep> <rules-dir> [limit|all] [report.json] [cache-dir]")

@@ -15,8 +15,7 @@ dependencies = [
   "sqlalchemy",
   "alembic",
   "psycopg[binary]",
-  "pyjwt[crypto]",
-  "httpx",
+  "argon2-cffi",
   "opentelemetry-api",
   "opentelemetry-sdk",
   "pyyaml",
@@ -26,6 +25,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest",
+  "httpx",
   "pytest-timeout",
   "ruff",
   "mypy",

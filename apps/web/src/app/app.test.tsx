@@ -30,9 +30,10 @@ const unauth = json(401, { code: "unauthenticated", message: "Sign in required."
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01-01T00:00:00Z" };
 
 describe("routing and session guard", () => {
-  it("shows the public home page with a server-side sign-in link", async () => {
+  it("shows the public home page with the sign-in form", async () => {
     setup("/", {});
-    expect((await screen.findByText("Sign in")).getAttribute("href")).toBe("/auth/login");
+    expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
   });
 
   it("redirects a signed-out deep link to the home page", async () => {
@@ -129,5 +130,72 @@ describe("sign out", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(calls).toContain("POST /v1/logout");
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+});
+
+describe("email and password sign-in", () => {
+  const fill = async (email: string, pw: string) => {
+    await userEvent.type(await screen.findByLabelText("Email"), email);
+    await userEvent.type(screen.getByLabelText("Password"), pw);
+  };
+
+  it("signs in without a CSRF header, then opens the projects page", async () => {
+    let init: RequestInit | null = null;
+    const { router, calls } = setup("/", {
+      "POST /auth/login": (i) => { init = i; return json(204, null); },
+      "GET /v1/projects": json(200, { items: [], limit: 50, offset: 0 }),
+    });
+    await fill("ann@example.test", "correct horse battery");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects"));
+    expect((init as unknown as RequestInit).headers).not.toHaveProperty("X-CSRF-Token");
+    expect(JSON.parse((init as unknown as RequestInit).body as string)).toEqual({ email: "ann@example.test", password: "correct horse battery" });
+    expect((init as unknown as RequestInit).credentials).toBe("same-origin");
+    await waitFor(() => expect(calls).toContain("GET /v1/projects"));
+    expect(calls.indexOf("POST /auth/login")).toBeLessThan(calls.indexOf("GET /v1/projects"));
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("correct horse");
+  });
+
+  it("shows the generic server error and stays on the page when sign-in fails", async () => {
+    const { router } = setup("/", {
+      "POST /auth/login": json(401, { code: "unauthenticated", message: "Email or password is incorrect, or the account is temporarily locked.", request_id: "r1" }),
+    });
+    await fill("ann@example.test", "wrong password");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("incorrect");
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("validates before any request is sent", async () => {
+    const { calls } = setup("/", {});
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Enter your email.")).toBeInTheDocument();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+
+  it("registers, signs in and enforces the 12 character minimum on the client", async () => {
+    const { router, calls } = setup("/", {
+      "POST /auth/register": json(201, { account_id: "a1" }),
+      "POST /auth/login": json(204, null),
+      "GET /v1/projects": json(200, { items: [], limit: 50, offset: 0 }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Create an account" }));
+    await fill("new@example.test", "short");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Use at least 12 characters.")).toBeInTheDocument();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+    await userEvent.clear(screen.getByLabelText("Password"));
+    await userEvent.type(screen.getByLabelText("Password"), "a long enough password");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects"));
+    expect(calls.slice(0, 2)).toEqual(["POST /auth/register", "POST /auth/login"]);
+  });
+
+  it("requests a password reset and says delivery is not set up", async () => {
+    setup("/", { "POST /auth/password-reset/request": json(202, { status: "accepted" }) });
+    await userEvent.click(await screen.findByRole("button", { name: "Forgot password" }));
+    await userEvent.type(screen.getByLabelText("Email"), "ann@example.test");
+    await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    expect((await screen.findByRole("status")).textContent).toContain("not set up");
   });
 });

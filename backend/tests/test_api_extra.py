@@ -124,7 +124,7 @@ def test_model_connection_states_match_blueprint(env):  # noqa: F811
     from sqlalchemy.exc import IntegrityError
     eng = env[0]
     with eng.begin() as c:
-        acc = c.execute(text("INSERT INTO accounts(issuer,subject,display_name) VALUES ('i','s-state','n') RETURNING id")).scalar_one()
+        acc = c.execute(text("INSERT INTO accounts(email,display_name) VALUES ('s-state@x.test','n') RETURNING id")).scalar_one()
         for st in ("pending_verification", "ready", "unavailable", "revoked"):
             c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r',:s)"),
                       {"a": acc, "s": st})

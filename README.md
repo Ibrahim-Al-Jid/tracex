@@ -1,5 +1,41 @@
 # TraceX
 
-Evidence-driven hybrid multi-agent security platform for authorized review of web applications and APIs.
+TraceX is an evidence-first security review tool for source code. You upload a project, TraceX runs registered analysers inside a sandbox, and every finding in the report points to evidence (file, line, digest) and a coverage record that says what was and was not checked.
 
-Status: design phase. No implementation yet. The primary source for the project is the Blueprint in [`TraceX_Blueprint/`](TraceX_Blueprint/README.md).
+**Who it is for:** developers and small teams who want a reviewable security report on a JavaScript or TypeScript codebase and need to know what the tool did not look at.
+
+## Current stage (honest)
+Foundation is built; release R1 has not started. Everything runs on a **fake model provider**. One analyser rule exists (Express session cookie with `secure: false`, CWE-614). GitHub intake returns 501. There is no real model provider, no upload or report screen in the web app, no email delivery (so password reset cannot reach a user) and the worker has not been run in Docker. See `docs/foundation/known-gaps.md` for the full list and `docs/roadmap.md` (PR branch `docs/staged-roadmap`) for the stages.
+
+## What it does not do
+It does not run your code dynamically, does not claim to find every weakness, does not send code to a model provider (none is connected), and does not replace a human review.
+"Express" in the docs is the framework TraceX *analyses*, not the framework TraceX is built with.
+
+## Architecture in one paragraph
+A modular monolith (ADR-001): a FastAPI backend with PostgreSQL (durable jobs, immutable evidence and audit tables), a React single-page app served on the same origin, and a separate worker that runs Semgrep inside a bubblewrap sandbox with no network. Sign-in is email and password with argon2id (ADR-015), an opaque session cookie, CSRF and Origin checks. Artifacts live in a private object store. The OpenAPI file in `contracts/` generates the web client types.
+
+## Run locally
+Prerequisites: Python 3.12, Node 22, PostgreSQL 16 (tests use an embedded one).
+```bash
+python -m venv .venv && . .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -c backend/requirements.lock -e "backend[dev]"
+cd backend && python -m pytest tests -q               # backend tests
+cd ../apps/web && npm ci && npm test && npm run build # web tests and build
+```
+Run the API by hand: set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32+ characters) and `TRACEX_COOKIE_SECURE=false` for plain http, run `alembic upgrade head` in `backend/`, then `uvicorn --factory tracex.api.main:create`. `npm run dev` in `apps/web` proxies `/v1` and `/auth` to port 8000.
+
+## Run on Docker (Windows PowerShell)
+Prerequisite: Docker Desktop running.
+```powershell
+.\start.ps1                # then open http://localhost:8080
+.\stop.ps1                 # keeps your data
+.\stop.ps1 -DeleteData     # deletes the database and uploads after you type DELETE
+```
+These scripts are written but **not yet run**; see `docs/foundation/docker.md` for what is verified and the steps to verify. `start.sh` and `stop.sh` are the shell equivalents.
+
+## Where things are
+- `docs/adr/`: decisions (ADR-017, 018, 019 are drafts that need a human decision)
+- `docs/foundation/`: known gaps, version and licence manifest, Docker status
+- `docs/roadmap.md`: staged roadmap (on the `docs/staged-roadmap` branch until that PR merges)
+- `evaluation/`: benchmark harness (OpenSSF CVE Benchmark, see ADR-020)
+- `CHANGELOG.md`

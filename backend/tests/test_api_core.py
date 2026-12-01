@@ -30,7 +30,7 @@ def env(fresh_db_url, tmp_path):
 
     def login(subject: str):
         with eng.begin() as c:
-            acc = c.execute(text("INSERT INTO accounts(issuer,subject) VALUES ('i',:s) RETURNING id"), {"s": subject}).scalar_one()
+            acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"), {"s": subject}).scalar_one()
             tok = sessions.create_session(c, acc, NOW, 3600)
         client = TestClient(app, base_url=ORIGIN)
         client.cookies.set(COOKIE_NAME, tok)

@@ -1115,6 +1115,14 @@
       "license": "MIT",
       "version": "4.16.0"
     },
+    "argon2-cffi": {
+      "license": "MIT",
+      "version": "25.1.0"
+    },
+    "argon2-cffi-bindings": {
+      "license": "MIT",
+      "version": "26.2.0"
+    },
     "ast-serialize": {
       "license": "MIT",
       "version": "0.13.1"
@@ -1243,10 +1251,6 @@
       "license": "BSD-2-Clause",
       "version": "2.21.0"
     },
-    "pyjwt": {
-      "license": "MIT",
-      "version": "2.15.1"
-    },
     "pytest": {
       "license": "MIT",
       "version": "9.2.0"
@@ -1299,6 +1303,14 @@
   "runtimes": {
     "node": "22",
     "python": "3.12"
+  },
+  "tool_licences": {
+    "semgrep": {
+      "licence": "LGPL-2.1 (Semgrep Community Edition engine)",
+      "rules": "Only rules written by TraceX in rules/ are used (TraceX-authored). Rules from the Semgrep Registry or the semgrep-rules repository are NOT used or bundled: they are under Semgrep Rules License v1.0, which allows internal business use only and forbids use in competing products or SaaS offerings.",
+      "source": "https://docs.semgrep.dev/licensing",
+      "used_as": "unmodified command-line tool run in the sandbox, installed from PyPI with a pinned version"
+    }
   },
   "tools": {
     "semgrep": "1.187.0"
