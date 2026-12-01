@@ -1,0 +1,499 @@
+"""Physical R1 schema (SQLAlchemy Core). Source of truth for ``migrations/versions/0001_r1_core.py``.
+
+Rules from Blueprint 03 'Physical schema conventions':
+* UUID primary keys, ``timestamptz`` UTC, ``bigint`` counters, ``numeric(10,4)`` cost, ``numeric(3,1)`` CVSS.
+* Every project-scoped table carries ``project_id`` and references parents through composite
+  ``(project_id, id)`` keys. Run-scoped links also enforce the same ``run_id``.
+* Unique constraints of the dictionary are mandatory; CHECK constraints cover states, counters,
+  score range and ordered timestamps. Every foreign key is indexed.
+* No cascading deletes. Tables first used after R1 are not created here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+
+NAMING = {
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_N_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+metadata = sa.MetaData(naming_convention=NAMING)
+
+UUID = sa.Uuid(as_uuid=True)
+TS = sa.DateTime(timezone=True)
+JSONB = pg.JSONB()
+
+
+def _in(col: str, values: Sequence[str]) -> str:
+    return f"{col} IN ({', '.join(repr(v) for v in values)})"
+
+
+# --- state vocabularies (single source for CHECKs, services and tests) ---------------------------
+RUN_STATES = ("queued", "preparing", "running", "validating", "publishing", "completed", "partial", "failed", "cancelled")
+RUN_TERMINAL = ("completed", "partial", "failed", "cancelled")
+JOB_STATES = ("queued", "leased", "succeeded", "failed", "cancelled")
+STAGE_STATES = ("queued", "running", "completed", "skipped", "failed", "cancelled")
+COVERAGE_STATES = ("executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited")
+VALIDATION_STATES = ("validated", "needs_review", "rejected")
+CANDIDATE_DISPOSITIONS = ("open", "validated", "needs_review", "rejected")
+UPLOAD_STATES = ("pending", "finalized", "expired", "rejected")
+PROJECT_STATES = ("active", "deleting", "deleted")
+ACCOUNT_STATES = ("active", "disabled")
+CRITICALITY = ("low", "medium", "high", "critical")
+
+
+def _col_id() -> sa.Column[Any]:
+    return sa.Column("id", UUID, primary_key=True, server_default=sa.text("gen_random_uuid()"))
+
+
+def _created() -> sa.Column[Any]:
+    return sa.Column("created_at", TS, nullable=False, server_default=sa.func.now())
+
+
+def _updated() -> sa.Column[Any]:
+    return sa.Column("updated_at", TS, nullable=False, server_default=sa.func.now(), onupdate=sa.func.now())
+
+
+def c(name: str, type_: Any, *, nullable: bool = False, default: Any = None, **kw: Any) -> sa.Column[Any]:
+    server_default = None if default is None else (default if isinstance(default, sa.sql.elements.ClauseElement) else sa.text(str(default)))
+    return sa.Column(name, type_, nullable=nullable, server_default=server_default, **kw)
+
+
+def table(
+    name: str,
+    *items: Any,
+    scoped: bool = True,
+    mutable: bool = False,
+    run_scoped_parent: bool = False,
+    snapshot_scoped_parent: bool = False,
+) -> sa.Table:
+    cols: list[Any] = [_col_id()]
+    if scoped:
+        cols.append(sa.Column("project_id", UUID, nullable=False))
+    cols.extend(items)
+    cols.append(_created())
+    if mutable:
+        cols.append(_updated())
+    extra: list[Any] = []
+    if scoped:
+        extra.append(sa.UniqueConstraint("project_id", "id"))
+        extra.append(sa.ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT"))
+    if run_scoped_parent:
+        extra.append(sa.UniqueConstraint("project_id", "run_id", "id"))
+    if snapshot_scoped_parent:
+        extra.append(sa.UniqueConstraint("project_id", "snapshot_id", "id"))
+    return sa.Table(name, metadata, *cols, *extra)
+
+
+def _fk_name(src: str, cols: Sequence[str], parent: str) -> str:
+    return f"fk_{src}_{'_'.join(cols)}_{parent}"[:63]
+
+
+def project_fk(t: sa.Table, col: str, parent: str) -> None:
+    """Composite (project_id, col) -> parent(project_id, id)."""
+    t.append_constraint(
+        sa.ForeignKeyConstraint(
+            ["project_id", col], [f"{parent}.project_id", f"{parent}.id"], ondelete="RESTRICT",
+            name=_fk_name(t.name, ["project_id", col], parent),
+        )
+    )
+
+
+def run_fk(t: sa.Table, col: str, parent: str) -> None:
+    """Composite (project_id, run_id, col) -> parent(project_id, run_id, id): same project and same run."""
+    t.append_constraint(
+        sa.ForeignKeyConstraint(
+            ["project_id", "run_id", col], [f"{parent}.project_id", f"{parent}.run_id", f"{parent}.id"],
+            ondelete="RESTRICT", name=_fk_name(t.name, ["project_id", "run_id", col], parent),
+        )
+    )
+
+
+def snapshot_fk(t: sa.Table, col: str, parent: str) -> None:
+    t.append_constraint(
+        sa.ForeignKeyConstraint(
+            ["project_id", "snapshot_id", col], [f"{parent}.project_id", f"{parent}.snapshot_id", f"{parent}.id"],
+            ondelete="RESTRICT", name=_fk_name(t.name, ["project_id", "snapshot_id", col], parent),
+        )
+    )
+
+
+def account_fk(col: str = "account_id", nullable: bool = False) -> sa.Column[Any]:
+    return sa.Column(col, UUID, sa.ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=nullable)
+
+
+def check(t: sa.Table, name: str, expr: str) -> None:
+    t.append_constraint(sa.CheckConstraint(expr, name=name))
+
+
+def _index_foreign_keys() -> None:
+    for t in list(metadata.tables.values()):
+        covered = {tuple(ix.columns.keys()) for ix in t.indexes}
+        for fk in t.foreign_key_constraints:
+            cols = tuple(fk.column_keys)
+            if any(tuple(list(u.columns.keys())[: len(cols)]) == cols for u in t.constraints if isinstance(u, sa.UniqueConstraint)):
+                continue
+            if cols in covered:
+                continue
+            sa.Index(f"ix_{t.name}_{'_'.join(cols)}"[:63], *[t.c[k] for k in cols])
+            covered.add(cols)
+
+
+# --- identity -------------------------------------------------------------------------------------
+accounts = table(
+    "accounts", c("issuer", sa.Text), c("subject", sa.Text), c("display_name", sa.Text, nullable=True),
+    c("status", sa.Text, default="'active'"), scoped=False, mutable=True,
+)
+accounts.append_constraint(sa.UniqueConstraint("issuer", "subject"))
+check(accounts, "status", _in("status", ACCOUNT_STATES))
+
+sessions = table(
+    "sessions", account_fk(), c("token_hash", sa.Text), c("expires_at", TS),
+    c("revoked_at", TS, nullable=True), scoped=False,
+)
+sessions.append_constraint(sa.UniqueConstraint("token_hash"))
+check(sessions, "expiry_after_creation", "expires_at > created_at")
+
+model_connections = table(
+    "model_connections", account_fk(), c("provider", sa.Text), c("secret_ref", sa.Text),
+    c("capability", JSONB, default="'{}'::jsonb"), c("status", sa.Text, default="'pending'"),
+    scoped=False, mutable=True,
+)
+check(model_connections, "status", _in("status", ("pending", "verified", "revoked", "failed")))
+
+github_connections = table(
+    "github_connections", account_fk(), c("install_id", sa.Text), c("permissions", JSONB, default="'{}'::jsonb"),
+    c("state", sa.Text, default="'active'"), scoped=False, mutable=True,
+)
+github_connections.append_constraint(sa.UniqueConstraint("account_id", "install_id"))
+check(github_connections, "state", _in("state", ("active", "revoked")))
+
+# --- projects and inputs --------------------------------------------------------------------------
+projects = table(
+    "projects", account_fk(), c("name", sa.Text), c("retention_policy", sa.Text, default="'default'"),
+    c("state", sa.Text, default="'active'"), scoped=False, mutable=True,
+)
+check(projects, "state", _in("state", PROJECT_STATES))
+check(projects, "name_not_blank", "length(btrim(name)) > 0")
+sa.Index("ix_projects_account_id_state", projects.c.account_id, projects.c.state)
+
+assets = table("assets", c("kind", sa.Text), c("identifier", sa.Text), c("criticality", sa.Text, default="'medium'"), mutable=True)
+assets.append_constraint(sa.UniqueConstraint("project_id", "kind", "identifier"))
+check(assets, "criticality", _in("criticality", CRITICALITY))
+check(assets, "kind", _in("kind", ("source",)))  # R2 adds url/openapi through a migration
+
+artifacts = table("artifacts", c("asset_id", UUID), c("kind", sa.Text), c("label", sa.Text))
+project_fk(artifacts, "asset_id", "assets")
+check(artifacts, "kind", _in("kind", ("zip", "github")))
+
+artifact_versions = table(
+    "artifact_versions", c("artifact_id", UUID), c("object_key", sa.Text), c("object_version", sa.Text),
+    c("digest", sa.Text), c("size_bytes", sa.BigInteger), c("provenance", JSONB, default="'{}'::jsonb"),
+)
+project_fk(artifact_versions, "artifact_id", "artifacts")
+artifact_versions.append_constraint(sa.UniqueConstraint("project_id", "object_key", "object_version"))
+check(artifact_versions, "digest_sha256", "digest ~ '^[0-9a-f]{64}$'")
+check(artifact_versions, "size_nonnegative", "size_bytes >= 0")
+
+upload_intents = table(
+    "upload_intents", c("asset_id", UUID), account_fk("created_by"), c("artifact_kind", sa.Text), c("object_key", sa.Text),
+    c("expected_digest", sa.Text), c("expected_size", sa.BigInteger), c("expires_at", TS),
+    c("state", sa.Text, default="'pending'"), mutable=True,
+)
+project_fk(upload_intents, "asset_id", "assets")
+upload_intents.append_constraint(sa.UniqueConstraint("object_key"))
+check(upload_intents, "state", _in("state", UPLOAD_STATES))
+check(upload_intents, "digest_sha256", "expected_digest ~ '^[0-9a-f]{64}$'")
+check(upload_intents, "size_positive", "expected_size > 0")
+
+source_snapshots = table(
+    "source_snapshots", c("artifact_version_id", UUID), c("normalized_digest", sa.Text),
+    c("commit_sha", sa.Text, nullable=True), c("inventory_ref", sa.Text, nullable=True),
+)
+project_fk(source_snapshots, "artifact_version_id", "artifact_versions")
+source_snapshots.append_constraint(sa.UniqueConstraint("project_id", "artifact_version_id", "normalized_digest"))
+check(source_snapshots, "digest_sha256", "normalized_digest ~ '^[0-9a-f]{64}$'")
+
+# --- reviews, runs, jobs --------------------------------------------------------------------------
+reviews = table("reviews", c("request_digest", sa.Text), c("idempotency_key", sa.Text), account_fk("requested_by"))
+reviews.append_constraint(sa.UniqueConstraint("project_id", "requested_by", "idempotency_key"))
+check(reviews, "idempotency_key_len", "length(idempotency_key) BETWEEN 8 AND 128")
+sa.Index("ix_reviews_project_id_created_at", reviews.c.project_id, reviews.c.created_at)
+
+review_runs = table(
+    "review_runs", c("review_id", UUID), c("state", sa.Text, default="'queued'"), c("manifest_id", UUID, nullable=True),
+    c("attempt", sa.Integer, default="1"), c("started_at", TS, nullable=True), c("ended_at", TS, nullable=True),
+    mutable=True,
+)
+project_fk(review_runs, "review_id", "reviews")
+review_runs.append_constraint(sa.UniqueConstraint("project_id", "review_id", "attempt"))
+check(review_runs, "state", _in("state", RUN_STATES))
+check(review_runs, "attempt_positive", "attempt >= 1")
+check(review_runs, "ordered_timestamps", "ended_at IS NULL OR started_at IS NULL OR ended_at >= started_at")
+check(review_runs, "terminal_has_end", f"({_in('state', RUN_TERMINAL)}) = (ended_at IS NOT NULL)")
+sa.Index("ix_review_runs_project_id_state_created_at", review_runs.c.project_id, review_runs.c.state, review_runs.c.created_at)
+
+run_manifests = table(
+    "run_manifests", c("run_id", UUID), c("schema_version", sa.Integer), c("classifier_version", sa.Text),
+    c("versions", JSONB), c("budgets", JSONB), c("config_digest", sa.Text),
+)
+project_fk(run_manifests, "run_id", "review_runs")
+run_manifests.append_constraint(sa.UniqueConstraint("run_id"))
+check(run_manifests, "schema_version_positive", "schema_version >= 1")
+review_runs.append_constraint(
+    sa.ForeignKeyConstraint(
+        ["project_id", "manifest_id"], ["run_manifests.project_id", "run_manifests.id"], ondelete="RESTRICT",
+        deferrable=True, initially="DEFERRED", use_alter=True, name="fk_review_runs_project_id_manifest_id_run_manifests",
+    )
+)
+
+run_scopes = table(
+    "run_scopes", c("run_id", UUID), c("asset_id", UUID), c("snapshot_id", UUID, nullable=True),
+    c("perspective", sa.Text, default="'source'"), c("provenance", JSONB, default="'{}'::jsonb"),
+    run_scoped_parent=True,
+)
+project_fk(run_scopes, "run_id", "review_runs")
+project_fk(run_scopes, "asset_id", "assets")
+project_fk(run_scopes, "snapshot_id", "source_snapshots")
+
+scope_artifacts = table("scope_artifacts", c("run_id", UUID), c("scope_id", UUID), c("artifact_version_id", UUID), c("role", sa.Text))
+run_fk(scope_artifacts, "scope_id", "run_scopes")
+project_fk(scope_artifacts, "artifact_version_id", "artifact_versions")
+scope_artifacts.append_constraint(sa.UniqueConstraint("scope_id", "artifact_version_id"))
+
+jobs = table(
+    "jobs", c("run_id", UUID), c("state", sa.Text, default="'queued'"), c("lease_generation", sa.BigInteger, default="0"),
+    c("lease_until", TS, nullable=True), c("heartbeat_at", TS, nullable=True), c("attempt", sa.Integer, default="1"),
+    c("idempotency_key", sa.Text), c("leased_by", sa.Text, nullable=True), mutable=True,
+)
+project_fk(jobs, "run_id", "review_runs")
+jobs.append_constraint(sa.UniqueConstraint("run_id", "idempotency_key"))
+check(jobs, "state", _in("state", JOB_STATES))
+check(jobs, "lease_generation_nonnegative", "lease_generation >= 0")
+check(jobs, "attempt_positive", "attempt >= 1")
+check(jobs, "lease_state", "(state = 'leased') = (lease_until IS NOT NULL)")
+sa.Index("ix_jobs_run_id_state_lease_until", jobs.c.run_id, jobs.c.state, jobs.c.lease_until)
+sa.Index("ix_jobs_state_lease_until", jobs.c.state, jobs.c.lease_until)
+
+stage_runs = table(
+    "stage_runs", c("run_id", UUID), c("stage_id", sa.Text), c("attempt", sa.Integer, default="1"),
+    c("state", sa.Text, default="'queued'"), c("started_at", TS, nullable=True), c("ended_at", TS, nullable=True),
+    c("reason", sa.Text, nullable=True), mutable=True, run_scoped_parent=True,
+)
+project_fk(stage_runs, "run_id", "review_runs")
+stage_runs.append_constraint(sa.UniqueConstraint("project_id", "run_id", "stage_id", "attempt"))
+check(stage_runs, "state", _in("state", STAGE_STATES))
+check(stage_runs, "attempt_positive", "attempt >= 1")
+check(stage_runs, "ordered_timestamps", "ended_at IS NULL OR started_at IS NULL OR ended_at >= started_at")
+
+agent_runs = table(
+    "agent_runs", c("run_id", UUID), c("stage_run_id", UUID), c("profile_version", sa.Text), c("budget", JSONB),
+    c("state", sa.Text, default="'queued'"), c("usage", JSONB, default="'{}'::jsonb"), mutable=True, run_scoped_parent=True,
+)
+project_fk(agent_runs, "run_id", "review_runs")
+run_fk(agent_runs, "stage_run_id", "stage_runs")
+check(agent_runs, "state", _in("state", STAGE_STATES))
+
+tool_runs = table(
+    "tool_runs", c("run_id", UUID), c("stage_run_id", UUID), c("tool_id", sa.Text), c("tool_version", sa.Text),
+    c("config_digest", sa.Text), c("raw_output_ref", sa.Text, nullable=True), c("state", sa.Text, default="'queued'"),
+    mutable=True, run_scoped_parent=True,
+)
+project_fk(tool_runs, "run_id", "review_runs")
+run_fk(tool_runs, "stage_run_id", "stage_runs")
+check(tool_runs, "state", _in("state", STAGE_STATES))
+
+run_checkpoints = table(
+    "run_checkpoints", c("run_id", UUID), c("stage_id", sa.Text), c("generation", sa.BigInteger), c("state_ref", sa.Text),
+)
+project_fk(run_checkpoints, "run_id", "review_runs")
+run_checkpoints.append_constraint(sa.UniqueConstraint("run_id", "stage_id", "generation"))
+check(run_checkpoints, "generation_nonnegative", "generation >= 0")
+
+# --- observations, evidence, candidates, findings -------------------------------------------------
+observations = table(
+    "observations", c("run_id", UUID), c("scope_id", UUID), c("tool_run_id", UUID, nullable=True), c("kind", sa.Text),
+    c("rule_id", sa.Text), c("locator", JSONB), c("normalized_payload", JSONB), run_scoped_parent=True,
+)
+project_fk(observations, "run_id", "review_runs")
+run_fk(observations, "scope_id", "run_scopes")
+run_fk(observations, "tool_run_id", "tool_runs")
+
+evidence = table(
+    "evidence", c("run_id", UUID), c("scope_id", UUID), c("artifact_version_id", UUID), c("locator", JSONB),
+    c("content_digest", sa.Text), c("redacted_ref", sa.Text, nullable=True), c("provenance", JSONB), c("source_kind", sa.Text),
+    run_scoped_parent=True,
+)
+project_fk(evidence, "run_id", "review_runs")
+run_fk(evidence, "scope_id", "run_scopes")
+project_fk(evidence, "artifact_version_id", "artifact_versions")
+check(evidence, "digest_sha256", "content_digest ~ '^[0-9a-f]{64}$'")
+
+evidence_links = table("evidence_links", c("run_id", UUID), c("observation_id", UUID), c("evidence_id", UUID), c("relation", sa.Text))
+run_fk(evidence_links, "observation_id", "observations")
+run_fk(evidence_links, "evidence_id", "evidence")
+evidence_links.append_constraint(sa.UniqueConstraint("observation_id", "evidence_id", "relation"))
+
+candidates = table(
+    "candidates", c("run_id", UUID), c("scope_id", UUID), c("weakness_id", sa.Text), c("origin", sa.Text),
+    c("rationale", sa.Text), c("disposition", sa.Text, default="'open'"), mutable=True, run_scoped_parent=True,
+)
+project_fk(candidates, "run_id", "review_runs")
+run_fk(candidates, "scope_id", "run_scopes")
+check(candidates, "disposition", _in("disposition", CANDIDATE_DISPOSITIONS))
+
+candidate_evidence = table("candidate_evidence", c("run_id", UUID), c("candidate_id", UUID), c("evidence_id", UUID), c("role", sa.Text))
+run_fk(candidate_evidence, "candidate_id", "candidates")
+run_fk(candidate_evidence, "evidence_id", "evidence")
+candidate_evidence.append_constraint(sa.UniqueConstraint("candidate_id", "evidence_id"))
+
+validation_decisions = table(
+    "validation_decisions", c("run_id", UUID), c("candidate_id", UUID), c("method", sa.Text), c("policy_version", sa.Text),
+    c("status", sa.Text), c("rationale", sa.Text), account_fk("reviewer_id", nullable=True),
+)
+run_fk(validation_decisions, "candidate_id", "candidates")
+check(validation_decisions, "status", _in("status", VALIDATION_STATES))
+
+findings = table(
+    "findings", c("fingerprint_version", sa.Integer), c("fingerprint", sa.Text), c("weakness_id", sa.Text),
+    c("remediation_state", sa.Text, default="'open'"), mutable=True,
+)
+findings.append_constraint(sa.UniqueConstraint("project_id", "fingerprint_version", "fingerprint"))
+check(findings, "remediation_state", _in("remediation_state", ("open",)))  # R4 adds dispositions
+check(findings, "fingerprint_version_positive", "fingerprint_version >= 1")
+
+finding_occurrences = table(
+    "finding_occurrences", c("finding_id", UUID), c("run_id", UUID), c("scope_id", UUID),
+    c("validation_state", sa.Text), c("observation_state", sa.Text, default="'observed'"), run_scoped_parent=True,
+)
+project_fk(finding_occurrences, "finding_id", "findings")
+project_fk(finding_occurrences, "run_id", "review_runs")
+run_fk(finding_occurrences, "scope_id", "run_scopes")
+finding_occurrences.append_constraint(sa.UniqueConstraint("finding_id", "run_id", "scope_id"))
+check(finding_occurrences, "validation_state", _in("validation_state", VALIDATION_STATES))
+check(finding_occurrences, "observation_state", _in("observation_state", ("observed", "not_observed")))
+
+finding_evidence = table("finding_evidence", c("run_id", UUID), c("occurrence_id", UUID), c("evidence_id", UUID), c("relation", sa.Text))
+run_fk(finding_evidence, "occurrence_id", "finding_occurrences")
+run_fk(finding_evidence, "evidence_id", "evidence")
+finding_evidence.append_constraint(sa.UniqueConstraint("occurrence_id", "evidence_id", "relation"))
+
+risk_assessments = table(
+    "risk_assessments", c("occurrence_id", UUID), c("policy_version", sa.Text), c("score", sa.Numeric(3, 1), nullable=True),
+    c("vector", sa.Text, nullable=True), c("cvss_version", sa.Text, nullable=True), c("severity", sa.Text),
+    c("confidence", sa.Text), c("priority", sa.Text), c("rationale", sa.Text),
+)
+project_fk(risk_assessments, "occurrence_id", "finding_occurrences")
+check(risk_assessments, "score_range", "score IS NULL OR (score >= 0 AND score <= 10)")
+check(risk_assessments, "severity", _in("severity", ("none", "low", "medium", "high", "critical", "unassessed")))
+check(risk_assessments, "priority", _in("priority", ("P0", "P1", "P2", "P3", "triage", "excluded")))
+check(risk_assessments, "vector_needs_version", "(vector IS NULL) = (cvss_version IS NULL)")
+risk_assessments.append_constraint(sa.UniqueConstraint("occurrence_id", "policy_version"))
+
+coverage_records = table(
+    "coverage_records", c("run_id", UUID), c("scope_id", UUID), c("check_id", sa.Text), c("state", sa.Text),
+    c("reason", sa.Text, nullable=True), c("eligible_count", sa.Integer, default="0"), c("reviewed_count", sa.Integer, default="0"),
+)
+project_fk(coverage_records, "run_id", "review_runs")
+run_fk(coverage_records, "scope_id", "run_scopes")
+coverage_records.append_constraint(sa.UniqueConstraint("run_id", "scope_id", "check_id"))
+check(coverage_records, "state", _in("state", COVERAGE_STATES))
+check(coverage_records, "counts_nonnegative", "eligible_count >= 0 AND reviewed_count >= 0")
+check(coverage_records, "reviewed_within_eligible", "reviewed_count <= eligible_count")
+check(coverage_records, "non_executed_has_reason", "state = 'executed' OR reason IS NOT NULL")
+
+cache_entries = table(
+    "cache_entries", c("key_digest", sa.Text), c("output_ref", sa.Text), c("versions", JSONB), c("expires_at", TS),
+)
+cache_entries.append_constraint(sa.UniqueConstraint("project_id", "key_digest"))
+
+project_memory = table(
+    "project_memory", c("fact_ref", sa.Text), c("provenance", JSONB), c("expiry", TS, nullable=True),
+    c("trust_state", sa.Text, default="'untrusted'"), mutable=True,
+)
+check(project_memory, "trust_state", _in("trust_state", ("untrusted", "verified", "quarantined")))
+
+reports = table(
+    "reports", c("run_id", UUID), c("schema_version", sa.Integer), c("projection_digest", sa.Text), c("payload_ref", sa.Text),
+)
+project_fk(reports, "run_id", "review_runs")
+reports.append_constraint(sa.UniqueConstraint("run_id"))  # one terminal publication per run
+check(reports, "digest_sha256", "projection_digest ~ '^[0-9a-f]{64}$'")
+
+exports = table("exports", c("report_id", UUID), c("format", sa.Text), c("object_ref", sa.Text), c("digest", sa.Text))
+project_fk(exports, "report_id", "reports")
+exports.append_constraint(sa.UniqueConstraint("report_id", "format"))
+check(exports, "format", _in("format", ("json",)))  # PDF/SARIF added in R4
+
+# --- telemetry and audit --------------------------------------------------------------------------
+model_usage = table(
+    "model_usage", c("run_id", UUID), c("agent_run_id", UUID), c("tokens_in", sa.BigInteger), c("tokens_out", sa.BigInteger),
+    c("cost", sa.Numeric(10, 4), nullable=True), c("provider_request_ref", sa.Text, nullable=True),
+)
+run_fk(model_usage, "agent_run_id", "agent_runs")
+check(model_usage, "tokens_nonnegative", "tokens_in >= 0 AND tokens_out >= 0")
+check(model_usage, "cost_nonnegative", "cost IS NULL OR cost >= 0")
+
+resource_usage = table(
+    "resource_usage", c("run_id", UUID), c("task_id", sa.Text), c("cpu_ms", sa.BigInteger), c("elapsed_ms", sa.BigInteger),
+    c("bytes", sa.BigInteger), c("tool_calls", sa.Integer, default="0"),
+)
+project_fk(resource_usage, "run_id", "review_runs")
+check(resource_usage, "nonnegative", "cpu_ms >= 0 AND elapsed_ms >= 0 AND bytes >= 0 AND tool_calls >= 0")
+
+audit_events = sa.Table(
+    "audit_events", metadata,
+    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True),
+    sa.Column("actor_id", UUID, sa.ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=True),
+    c("event_type", sa.Text), c("target_id", sa.Text, nullable=True), c("request_id", sa.Text), c("outcome", sa.Text),
+    c("policy_version", sa.Text, nullable=True),
+    sa.Column("occurred_at", TS, nullable=False, server_default=sa.func.now()),
+    sa.CheckConstraint(_in("outcome", ("allowed", "denied", "error")), name="outcome"),
+)
+sa.Index("ix_audit_events_project_id_occurred_at", audit_events.c.project_id, audit_events.c.occurred_at)
+
+security_events = sa.Table(
+    "security_events", metadata,
+    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True),
+    c("type", sa.Text), c("safe_details", JSONB, default="'{}'::jsonb"), c("severity", sa.Text), _created(),
+    sa.CheckConstraint(_in("severity", ("info", "low", "medium", "high", "critical")), name="severity"),
+)
+
+# --- code index (R1) ------------------------------------------------------------------------------
+indexed_files = table(
+    "indexed_files", c("snapshot_id", UUID), c("path", sa.Text), c("digest", sa.Text), c("language", sa.Text, nullable=True),
+    c("parse_state", sa.Text, default="'pending'"), snapshot_scoped_parent=True,
+)
+project_fk(indexed_files, "snapshot_id", "source_snapshots")
+indexed_files.append_constraint(sa.UniqueConstraint("snapshot_id", "path"))
+check(indexed_files, "parse_state", _in("parse_state", ("pending", "parsed", "failed", "unsupported")))
+
+indexed_symbols = table(
+    "indexed_symbols", c("snapshot_id", UUID), c("file_id", UUID), c("name", sa.Text), c("kind", sa.Text), c("span", JSONB),
+    snapshot_scoped_parent=True,
+)
+snapshot_fk(indexed_symbols, "file_id", "indexed_files")
+
+code_edges = table(
+    "code_edges", c("snapshot_id", UUID), c("source_id", UUID), c("target_id", UUID, nullable=True), c("relation", sa.Text),
+    c("resolution_state", sa.Text, default="'resolved'"),
+)
+snapshot_fk(code_edges, "source_id", "indexed_symbols")
+snapshot_fk(code_edges, "target_id", "indexed_symbols")
+check(code_edges, "resolution_state", _in("resolution_state", ("resolved", "unresolved")))
+check(code_edges, "unresolved_has_no_target", "(resolution_state = 'resolved') = (target_id IS NOT NULL)")
+
+_index_foreign_keys()
+
+IMMUTABLE_TABLES = (
+    "artifact_versions", "run_manifests", "evidence", "validation_decisions", "reports",
+    "audit_events", "security_events", "model_usage", "finding_evidence", "evidence_links",
+    "candidate_evidence", "scope_artifacts",
+)

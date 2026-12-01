@@ -1,0 +1,106 @@
+"""Private, versioned, immutable object storage port and the local-filesystem adapter.
+
+The production target is a private S3-compatible store (ADR-004). Only this local adapter is
+implemented in the foundation; an S3 adapter must satisfy ``tests/test_object_store_contract.py``.
+Keys are opaque and project-scoped (Blueprint 03): ``projects/{project_id}/...``.
+A put never overwrites: every put creates a new immutable version identified by its content digest
+plus a unique suffix, so a finalized version cannot be replaced by a retried upload.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tempfile
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from tracex.infrastructure.storage.checksums import sha256_bytes
+
+_KEY = re.compile(r"^projects/[0-9a-f-]{36}/(artifacts|runs|uploads)/[A-Za-z0-9._/-]{1,200}$")
+
+
+class ObjectStoreError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class StoredObject:
+    key: str
+    version: str
+    size: int
+    digest: str
+
+
+class ObjectStore(Protocol):
+    def put(self, key: str, data: bytes) -> StoredObject: ...
+    def get(self, key: str, version: str) -> bytes: ...
+    def head(self, key: str, version: str) -> StoredObject: ...
+    def delete_all_versions(self, key: str) -> int: ...
+    def list_keys(self, prefix: str) -> list[str]: ...
+
+
+class LocalObjectStore:
+    def __init__(self, root: Path) -> None:
+        self.root = root.resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+
+    def _dir(self, key: str) -> Path:
+        if not _KEY.match(key) or ".." in key.split("/"):
+            raise ObjectStoreError("invalid object key")
+        path = (self.root / key).resolve()
+        if self.root not in path.parents:
+            raise ObjectStoreError("key escapes store root")
+        return path
+
+    def put(self, key: str, data: bytes) -> StoredObject:
+        directory = self._dir(key)
+        directory.mkdir(parents=True, exist_ok=True)
+        digest = sha256_bytes(data)
+        version = f"{digest[:16]}-{uuid.uuid4().hex[:12]}"
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        final = directory / version
+        os.rename(tmp, final)
+        os.chmod(final, 0o440)
+        return StoredObject(key, version, len(data), digest)
+
+    def _file(self, key: str, version: str) -> Path:
+        if not re.fullmatch(r"[0-9a-f]{16}-[0-9a-f]{12}", version):
+            raise ObjectStoreError("invalid object version")
+        path = self._dir(key) / version
+        if not path.is_file():
+            raise ObjectStoreError("object version not found")
+        return path
+
+    def get(self, key: str, version: str) -> bytes:
+        return self._file(key, version).read_bytes()
+
+    def head(self, key: str, version: str) -> StoredObject:
+        data = self._file(key, version).read_bytes()
+        return StoredObject(key, version, len(data), sha256_bytes(data))
+
+    def delete_all_versions(self, key: str) -> int:
+        directory = self._dir(key)
+        if not directory.is_dir():
+            return 0
+        count = 0
+        for f in directory.iterdir():
+            f.chmod(0o640)
+            f.unlink()
+            count += 1
+        directory.rmdir()
+        return count
+
+    def list_keys(self, prefix: str) -> list[str]:
+        base = self.root / prefix
+        if not base.exists():
+            return []
+        return sorted(
+            str(p.relative_to(self.root)) for p in base.rglob("*") if p.is_dir() and any(c.is_file() for c in p.iterdir())
+        )

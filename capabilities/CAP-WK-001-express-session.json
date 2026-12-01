@@ -1,0 +1,13 @@
+{
+  "id": "CAP-WK-001-express-session",
+  "weakness_id": "WK-001",
+  "languages": ["javascript", "typescript"],
+  "frameworks": ["express"],
+  "tool_id": "semgrep",
+  "rule_pack": "configuration",
+  "rule_id": "tracex.wk-001.session-cookie-secure-false",
+  "applicability": {"requires_languages": ["javascript", "typescript"], "requires_any_file_matching": ["*.js", "*.mjs", "*.cjs", "*.ts"]},
+  "support_state": "experimental",
+  "evidence_requirements": ["file_and_line_locator"],
+  "fixtures": {"positive": "rules/configuration/fixtures/positive", "clean": "rules/configuration/fixtures/clean"}
+}

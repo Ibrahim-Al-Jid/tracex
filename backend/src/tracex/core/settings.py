@@ -1,0 +1,51 @@
+"""Validated settings. Environment names only; no secrets in files (see .env.example)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="TRACEX_", extra="ignore", env_file=None)
+
+    database_url: str = "postgresql+psycopg://tracex:tracex@localhost:5432/tracex"
+    object_store_dir: Path = Path("./.local-objects")
+    object_store_bucket: str = "tracex-local"
+
+    oidc_issuer: str = ""
+    oidc_audience: str = ""
+    oidc_client_secret: SecretStr = SecretStr("")
+    oidc_redirect_uri: str = "https://localhost/auth/callback"
+
+    session_secret: SecretStr = Field(default=SecretStr(""))
+    session_ttl_seconds: int = 8 * 3600
+    cookie_secure: bool = True
+    allowed_origins: list[str] = ["https://localhost"]
+
+    runtime_endpoint: str = "local-bwrap"
+    analyzer_tool_root: Path | None = None
+
+    log_level: str = "INFO"
+    environment: str = "development"
+
+    @field_validator("session_secret")
+    @classmethod
+    def _secret_length(cls, v: SecretStr) -> SecretStr:
+        if v.get_secret_value() and len(v.get_secret_value()) < 32:
+            raise ValueError("TRACEX_SESSION_SECRET must be at least 32 characters")
+        return v
+
+    def require_session_secret(self) -> bytes:
+        value = self.session_secret.get_secret_value()
+        if not value:
+            raise RuntimeError("TRACEX_SESSION_SECRET is required")
+        return value.encode("utf-8")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,12 @@
+{
+  "id": "semgrep",
+  "name": "Semgrep Community Edition",
+  "version": "1.187.0",
+  "license": "LGPL-2.1 (engine); rules in this repository are TraceX-authored",
+  "profile": "static-offline",
+  "argv": ["{tool_root}/bin/semgrep", "scan", "--config", "/work/rules", "--json", "--output", "/work/out/semgrep.json",
+           "--metrics=off", "--disable-version-check", "--no-git-ignore", "--quiet", "--timeout", "20", "/work/src"],
+  "ok_exit_codes": [0, 1],
+  "output_file": "semgrep.json",
+  "notes": "Registry configs, uploaded configs and network are impossible: only /work/rules is read and the sandbox has no network."
+}

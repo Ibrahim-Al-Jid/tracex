@@ -1,0 +1,18 @@
+{
+  "id": "static-offline",
+  "version": 1,
+  "description": "Static analysis of an extracted snapshot. No network, no credentials, read-only inputs and root filesystem, bounded scratch/CPU/memory/processes/time.",
+  "enabled": true,
+  "network": "none",
+  "limits": {
+    "wall_seconds": 120,
+    "cpu_seconds": 120,
+    "memory_bytes": 4294967296,
+    "max_processes": 256,
+    "max_open_files": 512,
+    "max_file_bytes": 67108864,
+    "scratch_bytes": 268435456,
+    "max_output_bytes": 10485760
+  },
+  "env": { "HOME": "/tmp", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8" }
+}

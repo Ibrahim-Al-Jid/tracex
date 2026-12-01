@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tracex"
+version = "0.0.0"
+description = "TraceX backend (foundation, pre-R1)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic",
+  "pydantic-settings",
+  "sqlalchemy",
+  "alembic",
+  "psycopg[binary]",
+  "pyjwt[crypto]",
+  "httpx",
+  "opentelemetry-api",
+  "opentelemetry-sdk",
+  "pyyaml",
+  "cryptography",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
+  "pytest-timeout",
+  "ruff",
+  "mypy",
+  "pgserver",
+  "types-psycopg2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 120
+markers = [
+  "isolation: needs bubblewrap on the host (analyzer isolation spike)",
+  "semgrep: needs the pinned Semgrep tool installed",
+]
+filterwarnings = ["error::DeprecationWarning:tracex.*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S603", "S607"]
+"migrations/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src/tracex"]
+[[tool.mypy.overrides]]
+module = ["pgserver.*", "alembic.*"]
+ignore_missing_imports = true

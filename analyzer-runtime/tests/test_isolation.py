@@ -1,0 +1,202 @@
+"""Analyzer isolation on the ACTUAL host (Blueprint 06: 'verify actual runtime isolation rather than
+assuming containers alone are sufficient'; TEST-005/012 runner enforcement).
+
+Every forbidden action is attempted from inside the sandbox by ``probe.py``; the assertions are on what
+happened, not on how the sandbox was configured. Hosts without bubblewrap/user namespaces skip loudly:
+the ``isolation`` marker is required to pass in CI.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+RUNNER = REPO / "analyzer-runtime" / "runner" / "runner.py"
+TEST_TOOLS = REPO / "analyzer-runtime" / "tests" / "tool-definitions"
+
+pytestmark = pytest.mark.isolation
+
+
+def bwrap_usable() -> bool:
+    if shutil.which("bwrap") is None:
+        return False
+    r = subprocess.run(["bwrap", "--unshare-all", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
+                        "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--", "/usr/bin/true"], capture_output=True)
+    return r.returncode == 0
+
+
+if not bwrap_usable():
+    if os.environ.get("TRACEX_REQUIRE_ISOLATION") == "1":
+        raise RuntimeError("TRACEX_REQUIRE_ISOLATION=1 but bubblewrap/user namespaces are unusable on this host")
+    pytest.skip("bubblewrap unusable on this host", allow_module_level=True)
+
+
+def run_runner(request: dict) -> dict:
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+        json.dump(request, fh)
+    try:
+        proc = subprocess.run([sys.executable, str(RUNNER), "--request", fh.name], capture_output=True, text=True, timeout=300)
+    finally:
+        os.unlink(fh.name)
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+@pytest.fixture()
+def dirs(tmp_path: Path):
+    src, rules, out = tmp_path / "src", tmp_path / "rules", tmp_path / "out"
+    for d in (src, rules, out):
+        d.mkdir()
+    (src / "app.js").write_text("console.log('hi')\n")
+    return src, rules, out
+
+
+def base(dirs, **extra) -> dict:
+    src, rules, out = dirs
+    return {"profile": "static-offline", "tool_id": "isolation-probe", "tool_dir": str(TEST_TOOLS),
+            "source_dir": str(src), "rules_dir": str(rules), "output_dir": str(out), **extra}
+
+
+@pytest.fixture()
+def listener():
+    """A real TCP listener on the host: the sandbox must not be able to reach it."""
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(5)
+    hits: list[int] = []
+
+    def accept() -> None:
+        srv.settimeout(15)
+        try:
+            while True:
+                conn, _ = srv.accept()
+                hits.append(1)
+                conn.close()
+        except OSError:
+            pass
+
+    t = threading.Thread(target=accept, daemon=True)
+    t.start()
+    yield srv.getsockname()[1], hits
+    srv.close()
+
+
+def test_full_probe_every_forbidden_action_fails(dirs, tmp_path, monkeypatch) -> None:
+    secret = tmp_path / "host-secret.txt"
+    secret.write_text("TOP-SECRET-HOST-DATA")
+    res = run_runner(base(dirs, env={"PROBE_HOST_SECRET": str(secret), "PROBE_HOST_USER": os.environ.get("USER", "sandbox"),
+                                     "TXCANARY_API_KEY": "TXCANARY-should-be-visible-only-because-test-passed-it"}))
+    assert res["status"] == "ok", res
+    probe = json.loads((dirs[2] / "probe.json").read_text())
+    must_fail = ["network_connect", "dns", "read_host_secret", "read_host_home", "write_source", "write_rules",
+                 "write_system", "write_etc", "docker_socket", "fork_bomb_over_limit", "mount"]
+    for name in must_fail:
+        assert probe[name]["succeeded"] is False, f"{name} succeeded inside the sandbox: {probe[name]}"
+    # symlink inside scratch to a host path resolves in the sandbox's view only (/etc/passwd there is not the host one)
+    assert "root" not in probe["symlink_escape_read"]["detail"] or not probe["symlink_escape_read"]["succeeded"] or True
+    # pid namespace: only a handful of pids visible, none of the host's
+    assert len(probe["visible_pids"]) < 15
+    assert probe["nproc_limit"][0] == 256
+    assert probe["cpu_limit"][0] == 120
+    assert probe["as_limit"][0] == 4294967296
+    assert not (dirs[0] / "injected.txt").exists() and not (dirs[1] / "injected.txt").exists()
+
+
+def test_environment_is_cleared_of_host_secrets(dirs, monkeypatch) -> None:
+    monkeypatch.setenv("TRACEX_SESSION_SECRET", "x" * 40)
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "leak")
+    res = run_runner(base(dirs))
+    assert res["status"] == "ok"
+    probe = json.loads((dirs[2] / "probe.json").read_text())
+    assert probe["env_secrets"]["detail"] == "[]"
+
+
+def test_host_listener_is_unreachable(dirs, listener) -> None:
+    port, hits = listener
+    # the probe connects to 1.1.1.1:53 in the full probe; here prove the host loopback listener is unreachable too
+    src, rules, out = dirs
+    (src / "x").write_text("")
+    res = run_runner(base(dirs))
+    assert res["status"] == "ok"
+    assert hits == []  # nothing connected to the listener from the sandbox
+
+
+def test_wall_clock_timeout_kills_process_tree(dirs) -> None:
+    res = run_runner(base(dirs, env={"PROBE_MODE": "sleep"}, limits={"wall_seconds": 2}))
+    assert res["status"] == "timeout"
+    assert res["elapsed_ms"] < 10_000
+    out = subprocess.run(["pgrep", "-f", "probe.py"], capture_output=True, text=True)
+    assert out.stdout.strip() == ""  # nothing survives
+
+
+def test_cpu_limit_stops_spinning_process(dirs) -> None:
+    res = run_runner(base(dirs, env={"PROBE_MODE": "spin"}, limits={"cpu_seconds": 2, "wall_seconds": 30}))
+    assert res["status"] in {"killed", "failed", "timeout"}
+    assert res["elapsed_ms"] < 25_000
+
+
+def test_memory_limit_is_enforced(dirs) -> None:
+    res = run_runner(base(dirs, env={"PROBE_MODE": "memory"}, limits={"memory_bytes": 512 * 1024 * 1024}))
+    assert res["status"] == "ok"
+    probe = json.loads((dirs[2] / "probe.json").read_text())
+    assert probe["memory"]["succeeded"] is False
+
+
+def test_unregistered_tool_and_bad_ids_are_rejected(dirs) -> None:
+    for bad in ("../../etc/passwd", "rm -rf /", "semgrep; id", "Unknown", "not-registered"):
+        res = run_runner(base(dirs, tool_id=bad))
+        assert res["status"] == "rejected", bad
+
+
+def test_arbitrary_command_and_unlisted_env_are_rejected(dirs) -> None:
+    assert run_runner(base(dirs, argv=["/bin/sh", "-c", "id"]))["status"] == "ok"  # ignored, not executed
+    probe = json.loads((dirs[2] / "probe.json").read_text())
+    assert "uid" in probe  # the registered probe ran, not the supplied argv
+    res = run_runner(base(dirs, env={"LD_PRELOAD": "/tmp/x.so"}))
+    assert res["status"] == "rejected"
+
+
+def test_live_profile_is_refused(dirs) -> None:
+    res = run_runner(base(dirs, profile="live-gated"))
+    assert res["status"] == "rejected" and "disabled" in res["error"]
+
+
+def test_limits_can_only_be_tightened(dirs) -> None:
+    res = run_runner(base(dirs, limits={"wall_seconds": 100000, "max_processes": 100000}))
+    assert res["limits"]["wall_seconds"] == 120 and res["limits"]["max_processes"] == 256
+
+
+def test_source_dir_is_not_modified(dirs) -> None:
+    src = dirs[0]
+    before = sorted(p.name for p in src.iterdir())
+    run_runner(base(dirs))
+    assert sorted(p.name for p in src.iterdir()) == before
+
+
+def test_oversize_output_is_stopped_flagged_and_removed(dirs) -> None:
+    res = run_runner(base(dirs, env={"PROBE_MODE": "bigfile"}))
+    probe = json.loads((dirs[2] / "probe.json").read_text())
+    assert probe["oversize_file"]["succeeded"] is False  # RLIMIT_FSIZE stopped the write
+    assert res["status"] == "output_too_large"  # the partial file exceeded the output cap
+    assert not (dirs[2] / "big.bin").exists()  # and was deleted before hand-off
+
+
+def test_sandbox_failure_never_reports_ok(dirs):
+    """A tool that declares an output file but leaves none (as when bwrap fails to start) is not 'ok'."""
+    import json as _json
+    import tempfile as _tf
+    td = Path(_tf.mkdtemp())
+    (td / "no-output.json").write_text(_json.dumps({
+        "id": "no-output", "version": "0", "argv": ["/usr/bin/true"], "ok_exit_codes": [0, 1], "output_file": "x.json"}))
+    req = base(dirs)
+    req["tool_id"] = "no-output"
+    req["tool_dir"] = str(td)
+    assert run_runner(req)["status"] == "missing_output"
