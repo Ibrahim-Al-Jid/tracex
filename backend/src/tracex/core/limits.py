@@ -1,0 +1,60 @@
+"""Provisional limits, loaded from the single source ``configs/limits.json``."""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Limits(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    comment: str | None = Field(default=None, alias="_comment")
+    # Names the values below that are declared and validated but not read anywhere yet (ADR-016).
+    unenforced: str | None = Field(default=None, alias="_unenforced")
+    version: str
+    zip_max_compressed_bytes: int = Field(gt=0)
+    zip_max_expanded_bytes: int = Field(gt=0)
+    zip_max_entries: int = Field(gt=0)
+    zip_max_compression_ratio: int = Field(gt=0)
+    model_eligible_file_bytes: int = Field(gt=0)
+    openapi_or_policy_bytes: int = Field(gt=0)
+    observations_max_bytes: int = Field(gt=0)
+    observations_max_records: int = Field(gt=0)
+    active_reviews_per_account: int = Field(gt=0)
+    analyzer_tasks_per_review: int = Field(gt=0)
+    model_calls_per_review: int = Field(gt=0)
+    total_tokens_per_review: int = Field(gt=0)
+    review_wall_seconds: int = Field(gt=0)
+    analyzer_timeout_seconds: int = Field(gt=0)
+    analyzer_memory_bytes: int = Field(gt=0)
+    analyzer_max_processes: int = Field(gt=0)
+    analyzer_max_output_bytes: int = Field(gt=0)
+    analyzer_scratch_bytes: int = Field(gt=0)
+    temp_upload_ttl_seconds: int = Field(gt=0)
+    raw_diagnostic_ttl_seconds: int = Field(gt=0)
+    audit_retention_days: int = Field(gt=0)
+    backup_retention_days: int = Field(gt=0)
+    lease_seconds: int = Field(gt=0)
+    heartbeat_stale_seconds: int = Field(gt=0)
+    queue_age_alert_seconds: int = Field(gt=0)
+    page_size_default: int = Field(gt=0)
+    page_size_max: int = Field(gt=0)
+    max_json_body_bytes: int = Field(gt=0)
+
+
+def repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "configs" / "limits.json").is_file():
+            return parent
+    raise FileNotFoundError("configs/limits.json not found above " + str(here))
+
+
+@lru_cache(maxsize=1)
+def load_limits(path: str | None = None) -> Limits:
+    target = Path(path) if path else repo_root() / "configs" / "limits.json"
+    return Limits.model_validate(json.loads(target.read_text(encoding="utf-8")))
