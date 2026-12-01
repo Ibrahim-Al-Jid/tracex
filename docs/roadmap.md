@@ -66,9 +66,9 @@ Stage counts are chosen per release from its size and content. They are not fixe
 ## Evidence basis for the current status
 
 - Source: draft pull request #1, branch `foundation/engineering-foundation` (unmerged, `main` untouched).
-- Last observed local run: 68 backend tests passing, mypy strict clean on 56 source files, 7 web unit tests passing. Earlier observed: 13 isolation tests and 6 evaluation tests passing.
-- CI (GitHub Actions) on the branch: latest observed run completed successfully (overall status only; individual job logs were not all read). Earlier runs failed once on a CI setup issue, since fixed.
-- The end-to-end path API, upload, scan, worker, Semgrep in sandbox, report was run in CI and returned the expected finding.
+- Last observed local run: 74 backend tests passing (including concurrency tests on real PostgreSQL), 13 isolation tests, 6 evaluation tests, 15 web unit tests, ruff check clean, mypy strict clean on 61 source files, web lint, typecheck, build and generated-types drift check clean.
+- CI (GitHub Actions) on the branch: runs were green on overall status (individual job logs were not all read). Two failures happened and are recorded honestly: one CI setup issue, since fixed, and one unexplained flake (see Stage 0, Not done). A final diagnostics commit was still landing when this was written, so the newest commit has not been observed in CI by this document.
+- The end-to-end path API, upload, scan, worker, Semgrep in sandbox, report ran in CI and returned the expected finding, except for the flake noted above.
 - Everything below that says "tested" refers to the above. Anything not in that list is "written" or "not done".
 
 ---
@@ -90,7 +90,10 @@ Done (tested on the branch):
 - Pinned Python and npm lockfiles, version and licence manifest with drift check.
 - OpenAPI contract export with a drift test, generated TypeScript types.
 - CI enforcing ruff, mypy strict, backend tests, isolation and evaluation jobs, Semgrep installed so the e2e test runs.
-- Architecture decision records ADR-001 to ADR-013 and a known-gaps file.
+- Architecture decision records ADR-001 to ADR-014 and a known-gaps file.
+- HTTP API moved to the Blueprint paths (`/v1`, `/auth`) with the contract shapes CTR-001 to CTR-010 (ADR-014), OpenAPI, generated types, manifest, tests and docs regenerated together.
+- API split into route modules with a shared dependencies object, OpenAPI output verified identical.
+- Concurrency tests on real PostgreSQL for scan creation, finalize and cancel. They found a real race (the active-scan limit could be exceeded by parallel requests), fixed by locking the account row during scan creation.
 
 Written but not tested or not run:
 
@@ -106,6 +109,9 @@ Not done:
 - Dataset feasibility, hosting cost and privacy requirement checks.
 - A real OIDC provider check. The flow is tested only against an in-process fake provider.
 - The lockfile was generated in one environment. CI is its first install elsewhere.
+- Unexplained CI flake: the two real-Semgrep end-to-end tests failed once in CI with an unexpected tool exit code, then passed on re-run with identical code. The cause is not found because tool stderr was not logged. A diagnostics change that logs it is committed but its CI behaviour is not yet observed.
+- Blueprint contract gaps: pagination is limit/offset where the Blueprint says cursor. Idempotency-Key is enforced on scan creation only, the Blueprint asks for it on all side-effect mutations. The upload content PUT step is an addition the Blueprint does not list.
+- Concurrency tests do not cover upload content PUT, project delete or model-connection races. The rate limiter is in-process only.
 - Review and merge of the foundation branch.
 
 Exit condition for this stage: every item under "Not done" is either completed or recorded as an explicit accepted decision, and the branch is reviewed and merged.
@@ -120,8 +126,8 @@ Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch previ
 
 ### R1.1 Private web app, accounts and uploads (P2) - In progress
 
-Done (tested): session auth, CSRF and Origin checks, cross-account access returns 404, project create/list/get/delete (delete makes it inaccessible), assets, upload intents, content upload, finalize with size and digest check and archive validation, no reuse of a used intent, OIDC code flow with PKCE, state and nonce against a fake provider, login and callback routes, web shell (Vite, React, TypeScript, generated API client, 7 unit tests).
-Not done: web screens for upload, scan and report. Real OIDC provider. Route reload and session expiry behaviour in the browser. Accessible forms and mobile drawer. Playwright E2E and accessibility checks (deferred). Project purge job (deferred). The sidebar and project switching experience.
+Done (tested): session auth, CSRF and Origin checks, cross-account access returns 404, project create, list, get, rename, delete (delete makes it inaccessible), assets, upload intents, content upload, artifact finalize with size and digest check and archive validation, no reuse of a used intent, all under `/v1` and `/auth`. OIDC code flow with PKCE, state and nonce against a fake provider, login and callback routes. Web app on the Blueprint stack (React Router, Tailwind, shadcn-style primitives, TanStack Query, React Hook Form, Zod, generated types), with home, project list and create, project overview and model-connection settings screens, 15 unit tests.
+Not done: web screens for upload, scan and report (R1 work, not a foundation gap). Cursor pagination. Idempotency-Key on every side-effect mutation. Accessibility automation (WCAG 2.2 AA is unverified). Real OIDC provider. Route reload and session expiry behaviour in the browser. Accessible forms and mobile drawer. Playwright E2E and accessibility checks (deferred). Project purge job (deferred). The sidebar and project switching experience.
 
 ### R1.2 Deterministic source pipeline (P3) - In progress
 
@@ -130,7 +136,7 @@ Not done: code index (symbols, routes, unknown edges, parser errors), risk scori
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - In progress
 
-Done (tested): model connection endpoints against a fake provider, secrets only through the secret store and never in responses, logs, audit or database rows.
+Done (tested): model connection endpoints against a fake provider with the Blueprint states `pending_verification`, `ready`, `unavailable`, `revoked`, secrets only through the secret store and never in responses, logs, audit or database rows, and a settings screen for connections.
 Not done: any real provider adapter, key verification against a real provider, model selector, profiles, budget enforcement, invalid and revoked key tests, malformed response and rate limit tests against real behaviour. No model-provider calls exist yet.
 
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - In progress
@@ -147,7 +153,7 @@ Not done: everything in the scope above.
 ### R1.6 GitHub read-only intake (G1) - Not started
 
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
-Done: nothing. GitHub intake returns 501 in the API.
+Done: nothing. The GitHub intake routes (installations and repositories listing) are absent, and scan intake from GitHub returns 501.
 Not done: everything in the scope above.
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
