@@ -1,0 +1,47 @@
+import { ApiClient, ApiError } from "./client";
+
+function res(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
+}
+
+describe("ApiClient", () => {
+  it("does not send a CSRF header on GET", async () => {
+    const f = vi.fn().mockResolvedValue(res(200, { items: [] }));
+    await new ApiClient(f).request("GET", "/v1/projects");
+    expect(f.mock.calls[0]![1].headers["X-CSRF-Token"]).toBeUndefined();
+    expect(f.mock.calls[0]![1].credentials).toBe("same-origin");
+  });
+
+  it("fetches the session token once and sends it on mutations", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "tok1" }))
+      .mockResolvedValue(res(201, { id: "1" }));
+    const c = new ApiClient(f);
+    await c.request("POST", "/v1/projects", { name: "a" });
+    await c.request("POST", "/v1/projects", { name: "b" });
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(f.mock.calls[1]![1].headers["X-CSRF-Token"]).toBe("tok1");
+    expect(f.mock.calls[2]![1].headers["X-CSRF-Token"]).toBe("tok1");
+  });
+
+  it("turns error envelopes into ApiError", async () => {
+    const f = vi.fn().mockResolvedValue(res(409, { code: "conflict", message: "Nope", request_id: "r1", retryable: false }));
+    await expect(new ApiClient(f).request("GET", "/x")).rejects.toMatchObject({ status: 409, code: "conflict", requestId: "r1" });
+  });
+
+  it("handles non-JSON errors safely and forgets the token on 401", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValueOnce(new Response("<html>", { status: 502, headers: { "X-Request-Id": "hdr" } }))
+      .mockResolvedValueOnce(res(401, { code: "unauthenticated", message: "Sign in required." }))
+      .mockResolvedValueOnce(res(200, { csrf_token: "t2" }))
+      .mockResolvedValue(res(204, undefined));
+    const c = new ApiClient(f);
+    const err = await c.request("POST", "/a", {}).catch((e) => e as ApiError);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 502, code: "unknown_error", requestId: "hdr" });
+    await c.request("GET", "/b").catch(() => undefined);
+    await c.request("POST", "/c", {});
+    expect(f.mock.calls[3]![0]).toBe("/v1/session");
+  });
+});
