@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/auth/callback": {
+    "/auth/callback": {
         parameters: {
             query?: never;
             header?: never;
@@ -12,7 +12,7 @@ export interface paths {
             cookie?: never;
         };
         /** Callback */
-        get: operations["callback_api_auth_callback_get"];
+        get: operations["callback_auth_callback_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21,7 +21,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/login": {
+    "/auth/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -29,7 +29,7 @@ export interface paths {
             cookie?: never;
         };
         /** Login */
-        get: operations["login_api_auth_login_get"];
+        get: operations["login_auth_login_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -38,7 +38,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/health": {
+    "/v1/health": {
         parameters: {
             query?: never;
             header?: never;
@@ -46,7 +46,7 @@ export interface paths {
             cookie?: never;
         };
         /** Health */
-        get: operations["health_api_health_get"];
+        get: operations["health_v1_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -55,7 +55,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/model-connections": {
+    "/v1/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_v1_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/model-connections": {
         parameters: {
             query?: never;
             header?: never;
@@ -63,17 +80,17 @@ export interface paths {
             cookie?: never;
         };
         /** List Connections */
-        get: operations["list_connections_api_model_connections_get"];
+        get: operations["list_connections_v1_model_connections_get"];
         put?: never;
         /** Create Connection */
-        post: operations["create_connection_api_model_connections_post"];
+        post: operations["create_connection_v1_model_connections_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/model-connections/{connection_id}": {
+    "/v1/model-connections/{connection_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -84,13 +101,13 @@ export interface paths {
         put?: never;
         post?: never;
         /** Revoke Connection */
-        delete: operations["revoke_connection_api_model_connections__connection_id__delete"];
+        delete: operations["revoke_connection_v1_model_connections__connection_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/model-connections/{connection_id}/models": {
+    "/v1/model-connections/{connection_id}/models": {
         parameters: {
             query?: never;
             header?: never;
@@ -98,7 +115,7 @@ export interface paths {
             cookie?: never;
         };
         /** Models */
-        get: operations["models_api_model_connections__connection_id__models_get"];
+        get: operations["models_v1_model_connections__connection_id__models_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -107,7 +124,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects": {
+    "/v1/projects": {
         parameters: {
             query?: never;
             header?: never;
@@ -115,17 +132,17 @@ export interface paths {
             cookie?: never;
         };
         /** List Projects */
-        get: operations["list_projects_api_projects_get"];
+        get: operations["list_projects_v1_projects_get"];
         put?: never;
         /** Create Project */
-        post: operations["create_project_api_projects_post"];
+        post: operations["create_project_v1_projects_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}": {
+    "/v1/projects/{project_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -133,76 +150,26 @@ export interface paths {
             cookie?: never;
         };
         /** Get Project */
-        get: operations["get_project_api_projects__project_id__get"];
+        get: operations["get_project_v1_projects__project_id__get"];
         put?: never;
         post?: never;
         /** Delete Project */
-        delete: operations["delete_project_api_projects__project_id__delete"];
+        delete: operations["delete_project_v1_projects__project_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Rename Project */
+        patch: operations["rename_project_v1_projects__project_id__patch"];
         trace?: never;
     };
-    "/api/projects/{project_id}/assets": {
+    "/v1/projects/{project_id}/artifacts": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Create Asset */
-        post: operations["create_asset_api_projects__project_id__assets_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/assets/{asset_id}/upload-intents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Intent */
-        post: operations["create_intent_api_projects__project_id__assets__asset_id__upload_intents_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/scans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Scan */
-        post: operations["create_scan_api_projects__project_id__scans_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/scans/{scan_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Scan */
-        get: operations["get_scan_api_projects__project_id__scans__scan_id__get"];
+        /** List Artifacts */
+        get: operations["list_artifacts_v1_projects__project_id__artifacts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -211,109 +178,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}/scans/{scan_id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel Scan */
-        post: operations["cancel_scan_api_projects__project_id__scans__scan_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/scans/{scan_id}/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Export Json */
-        get: operations["export_json_api_projects__project_id__scans__scan_id__export_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/scans/{scan_id}/findings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Findings */
-        get: operations["list_findings_api_projects__project_id__scans__scan_id__findings_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/scans/{scan_id}/findings/{finding_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Finding */
-        get: operations["get_finding_api_projects__project_id__scans__scan_id__findings__finding_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/scans/{scan_id}/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Report */
-        get: operations["get_report_api_projects__project_id__scans__scan_id__report_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/upload-intents/{intent_id}/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Put Content */
-        put: operations["put_content_api_projects__project_id__upload_intents__intent_id__content_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/upload-intents/{intent_id}/finalize": {
+    "/v1/projects/{project_id}/artifacts/finalize": {
         parameters: {
             query?: never;
             header?: never;
@@ -323,22 +188,58 @@ export interface paths {
         get?: never;
         put?: never;
         /** Finalize */
-        post: operations["finalize_api_projects__project_id__upload_intents__intent_id__finalize_post"];
+        post: operations["finalize_v1_projects__project_id__artifacts_finalize_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/session": {
+    "/v1/projects/{project_id}/assets": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Session */
-        get: operations["get_session_api_session_get"];
+        /** List Assets */
+        get: operations["list_assets_v1_projects__project_id__assets_get"];
+        put?: never;
+        /** Create Asset */
+        post: operations["create_asset_v1_projects__project_id__assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scans */
+        get: operations["list_scans_v1_projects__project_id__scans_get"];
+        put?: never;
+        /** Create Scan */
+        post: operations["create_scan_v1_projects__project_id__scans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Scan */
+        get: operations["get_scan_v1_projects__project_id__scans__scan_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -347,7 +248,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/session/logout": {
+    "/v1/projects/{project_id}/scans/{scan_id}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -356,8 +257,161 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logout */
-        post: operations["logout_api_session_logout_post"];
+        /** Cancel Scan */
+        post: operations["cancel_scan_v1_projects__project_id__scans__scan_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Evidence */
+        get: operations["get_evidence_v1_projects__project_id__scans__scan_id__evidence__evidence_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Json */
+        get: operations["export_json_v1_projects__project_id__scans__scan_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Findings */
+        get: operations["list_findings_v1_projects__project_id__scans__scan_id__findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Finding */
+        get: operations["get_finding_v1_projects__project_id__scans__scan_id__findings__finding_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_v1_projects__project_id__scans__scan_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Scan Status */
+        get: operations["get_scan_status_v1_projects__project_id__scans__scan_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Intent */
+        post: operations["create_intent_v1_projects__project_id__upload_intents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/upload-intents/{intent_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Content */
+        put: operations["put_content_v1_projects__project_id__upload_intents__intent_id__content_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_v1_session_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -383,6 +437,11 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /** FinalizeIn */
+        FinalizeIn: {
+            /** Intent Id */
+            intent_id: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -390,6 +449,8 @@ export interface components {
         };
         /** IntentIn */
         IntentIn: {
+            /** Asset Id */
+            asset_id: string;
             /** Expected Digest */
             expected_digest: string;
             /** Expected Size */
@@ -427,7 +488,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    callback_api_auth_callback_get: {
+    callback_auth_callback_get: {
         parameters: {
             query?: {
                 code?: string;
@@ -459,7 +520,7 @@ export interface operations {
             };
         };
     };
-    login_api_auth_login_get: {
+    login_auth_login_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -479,7 +540,7 @@ export interface operations {
             };
         };
     };
-    health_api_health_get: {
+    health_v1_health_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -501,7 +562,25 @@ export interface operations {
             };
         };
     };
-    list_connections_api_model_connections_get: {
+    logout_v1_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_connections_v1_model_connections_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -523,7 +602,7 @@ export interface operations {
             };
         };
     };
-    create_connection_api_model_connections_post: {
+    create_connection_v1_model_connections_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -558,7 +637,7 @@ export interface operations {
             };
         };
     };
-    revoke_connection_api_model_connections__connection_id__delete: {
+    revoke_connection_v1_model_connections__connection_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -587,7 +666,7 @@ export interface operations {
             };
         };
     };
-    models_api_model_connections__connection_id__models_get: {
+    models_v1_model_connections__connection_id__models_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -620,7 +699,7 @@ export interface operations {
             };
         };
     };
-    list_projects_api_projects_get: {
+    list_projects_v1_projects_get: {
         parameters: {
             query?: {
                 limit?: number;
@@ -654,7 +733,7 @@ export interface operations {
             };
         };
     };
-    create_project_api_projects_post: {
+    create_project_v1_projects_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -689,7 +768,7 @@ export interface operations {
             };
         };
     };
-    get_project_api_projects__project_id__get: {
+    get_project_v1_projects__project_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -722,7 +801,7 @@ export interface operations {
             };
         };
     };
-    delete_project_api_projects__project_id__delete: {
+    delete_project_v1_projects__project_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -755,7 +834,147 @@ export interface operations {
             };
         };
     };
-    create_asset_api_projects__project_id__assets_post: {
+    rename_project_v1_projects__project_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_artifacts_v1_projects__project_id__artifacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finalize_v1_projects__project_id__artifacts_finalize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assets_v1_projects__project_id__assets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_asset_v1_projects__project_id__assets_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -792,24 +1011,19 @@ export interface operations {
             };
         };
     };
-    create_intent_api_projects__project_id__assets__asset_id__upload_intents_post: {
+    list_scans_v1_projects__project_id__scans_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 project_id: string;
-                asset_id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["IntentIn"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -830,7 +1044,7 @@ export interface operations {
             };
         };
     };
-    create_scan_api_projects__project_id__scans_post: {
+    create_scan_v1_projects__project_id__scans_post: {
         parameters: {
             query?: never;
             header?: {
@@ -869,7 +1083,7 @@ export interface operations {
             };
         };
     };
-    get_scan_api_projects__project_id__scans__scan_id__get: {
+    get_scan_v1_projects__project_id__scans__scan_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -903,7 +1117,7 @@ export interface operations {
             };
         };
     };
-    cancel_scan_api_projects__project_id__scans__scan_id__cancel_post: {
+    cancel_scan_v1_projects__project_id__scans__scan_id__cancel_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -937,7 +1151,42 @@ export interface operations {
             };
         };
     };
-    export_json_api_projects__project_id__scans__scan_id__export_get: {
+    get_evidence_v1_projects__project_id__scans__scan_id__evidence__evidence_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                scan_id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_json_v1_projects__project_id__scans__scan_id__export_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -969,7 +1218,7 @@ export interface operations {
             };
         };
     };
-    list_findings_api_projects__project_id__scans__scan_id__findings_get: {
+    list_findings_v1_projects__project_id__scans__scan_id__findings_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1003,7 +1252,7 @@ export interface operations {
             };
         };
     };
-    get_finding_api_projects__project_id__scans__scan_id__findings__finding_id__get: {
+    get_finding_v1_projects__project_id__scans__scan_id__findings__finding_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1038,7 +1287,7 @@ export interface operations {
             };
         };
     };
-    get_report_api_projects__project_id__scans__scan_id__report_get: {
+    get_report_v1_projects__project_id__scans__scan_id__report_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1070,24 +1319,28 @@ export interface operations {
             };
         };
     };
-    put_content_api_projects__project_id__upload_intents__intent_id__content_put: {
+    get_scan_status_v1_projects__project_id__scans__scan_id__status_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 project_id: string;
-                intent_id: string;
+                scan_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1100,17 +1353,20 @@ export interface operations {
             };
         };
     };
-    finalize_api_projects__project_id__upload_intents__intent_id__finalize_post: {
+    create_intent_v1_projects__project_id__upload_intents_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 project_id: string;
-                intent_id: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntentIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -1134,7 +1390,37 @@ export interface operations {
             };
         };
     };
-    get_session_api_session_get: {
+    put_content_v1_projects__project_id__upload_intents__intent_id__content_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                intent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_v1_session_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1153,24 +1439,6 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
-            };
-        };
-    };
-    logout_api_session_logout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

@@ -28,7 +28,7 @@ def project_view(row: Any) -> dict[str, Any]:
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, project_for, principal_dep, conn_dep = d.limits, d.now, d.project_for, d.principal_dep, d.conn_dep
 
-    @app.post("/api/projects", status_code=201)
+    @app.post("/v1/projects", status_code=201)
     def create_project(body: ProjectIn, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         row = conn.execute(
             text("INSERT INTO projects(account_id,name) VALUES (:a,:n) RETURNING id,name,state,created_at"),
@@ -37,7 +37,7 @@ def register(app: FastAPI, d: Deps) -> None:
         audit.record(conn, event_type="project.create", outcome="allowed", actor_id=p.account_id, project_id=row.id)
         return project_view(row)
 
-    @app.get("/api/projects")
+    @app.get("/v1/projects")
     def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep), limit: int = 0,
                       offset: int = 0) -> dict[str, Any]:
         size = min(limit or limits.page_size_default, limits.page_size_max)
@@ -48,11 +48,20 @@ def register(app: FastAPI, d: Deps) -> None:
         ).all()
         return {"items": [project_view(r) for r in rows], "limit": size, "offset": max(offset, 0)}
 
-    @app.get("/api/projects/{project_id}")
+    @app.patch("/v1/projects/{project_id}")
+    def rename_project(project_id: str, body: ProjectIn, p: Principal = Depends(principal_dep),
+                       conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        row = conn.execute(text("UPDATE projects SET name=:n, updated_at=:t WHERE id=:i RETURNING id,name,state,created_at"),
+                           {"n": body.name.strip(), "t": now(), "i": proj.id}).one()
+        audit.record(conn, event_type="project.update", outcome="allowed", actor_id=p.account_id, project_id=proj.id)
+        return project_view(row)
+
+    @app.get("/v1/projects/{project_id}")
     def get_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         return project_view(project_for(conn, p, project_id))
 
-    @app.delete("/api/projects/{project_id}", status_code=202)
+    @app.delete("/v1/projects/{project_id}", status_code=202)
     def delete_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, str]:
         row = project_for(conn, p, project_id)
         # Becomes inaccessible immediately; the purge job is deferred (docs/foundation/known-gaps.md).

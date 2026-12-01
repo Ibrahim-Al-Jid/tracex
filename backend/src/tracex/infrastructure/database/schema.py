@@ -165,10 +165,10 @@ check(sessions, "expiry_after_creation", "expires_at > created_at")
 
 model_connections = table(
     "model_connections", account_fk(), c("provider", sa.Text), c("secret_ref", sa.Text),
-    c("capability", JSONB, default="'{}'::jsonb"), c("status", sa.Text, default="'pending'"),
+    c("capability", JSONB, default="'{}'::jsonb"), c("status", sa.Text, default="'pending_verification'"),
     scoped=False, mutable=True,
 )
-check(model_connections, "status", _in("status", ("pending", "verified", "revoked", "failed")))
+check(model_connections, "status", _in("status", ("pending_verification", "ready", "unavailable", "revoked")))
 
 github_connections = table(
     "github_connections", account_fk(), c("install_id", sa.Text), c("permissions", JSONB, default="'{}'::jsonb"),

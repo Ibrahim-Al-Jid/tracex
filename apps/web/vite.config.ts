@@ -1,9 +1,11 @@
 /// <reference types="vitest/config" />
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react()],
-  server: { proxy: { "/api": "http://localhost:8000" } },
-  test: { environment: "jsdom", globals: true },
+  plugins: [react(), tailwindcss()],
+  // Same-origin in production: the gateway sends /v1 and /auth to the API and serves the SPA for everything else.
+  server: { proxy: { "/v1": "http://localhost:8000", "/auth": "http://localhost:8000" } },
+  test: { environment: "jsdom", globals: true, setupFiles: ["./src/test-setup.ts"] },
 });

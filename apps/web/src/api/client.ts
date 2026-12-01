@@ -1,4 +1,5 @@
-/** Minimal API client: same-origin, CSRF header on mutations, structured errors. No tokens are kept in storage. */
+/** API client: same-origin, CSRF header on mutations, structured errors. No tokens are kept in browser storage. */
+import type { components } from "../generated/schema";
 
 export class ApiError extends Error {
   constructor(
@@ -20,9 +21,14 @@ export class ApiClient {
 
   constructor(private readonly fetchImpl: typeof fetch = (...a) => fetch(...a)) {}
 
+  /** Forget the cached CSRF token (logout, identity switch). */
+  reset(): void {
+    this.csrf = null;
+  }
+
   private async ensureCsrf(): Promise<string> {
     if (this.csrf === null) {
-      const session = await this.request<{ csrf_token: string }>("GET", "/api/session");
+      const session = await this.request<Session>("GET", "/v1/session");
       this.csrf = session.csrf_token;
     }
     return this.csrf;
@@ -52,8 +58,21 @@ export class ApiClient {
   }
 }
 
+// Request bodies come from the generated OpenAPI types. Response bodies are not yet declared in the OpenAPI
+// document (docs/foundation/known-gaps.md), so their shapes are written here until they are.
+export type ProjectBody = components["schemas"]["ProjectIn"];
+export type ConnectionBody = components["schemas"]["ConnectionIn"];
+export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
 export interface ProjectList { items: Project[]; limit: number; offset: number }
+export type ConnectionStatus = "pending_verification" | "ready" | "unavailable" | "revoked";
+export interface ModelConnection { id: string; provider: string; status: ConnectionStatus; created_at: string }
 
-export const listProjects = (c: ApiClient) => c.request<ProjectList>("GET", "/api/projects");
-export const createProject = (c: ApiClient, name: string) => c.request<Project>("POST", "/api/projects", { name });
+export const getSession = (c: ApiClient) => c.request<Session>("GET", "/v1/session");
+export const logout = (c: ApiClient) => c.request<void>("POST", "/v1/logout");
+export const listProjects = (c: ApiClient) => c.request<ProjectList>("GET", "/v1/projects");
+export const getProject = (c: ApiClient, id: string) => c.request<Project>("GET", `/v1/projects/${encodeURIComponent(id)}`);
+export const createProject = (c: ApiClient, name: string) => c.request<Project>("POST", "/v1/projects", { name } satisfies ProjectBody);
+export const listConnections = (c: ApiClient) => c.request<{ items: ModelConnection[] }>("GET", "/v1/model-connections");
+export const createConnection = (c: ApiClient, body: ConnectionBody) => c.request<ModelConnection>("POST", "/v1/model-connections", body);
+export const revokeConnection = (c: ApiClient, id: string) => c.request<void>("DELETE", `/v1/model-connections/${encodeURIComponent(id)}`);

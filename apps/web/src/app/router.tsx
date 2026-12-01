@@ -1,0 +1,34 @@
+import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
+import { RequireSession } from "../features/auth/session";
+import { AppLayout } from "../layouts/AppLayout";
+import { HomePage } from "../pages/HomePage";
+import { NotFoundPage } from "../pages/NotFoundPage";
+import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
+import { ProjectsPage } from "../pages/ProjectsPage";
+import { SettingsPage } from "../pages/SettingsPage";
+
+/**
+ * The single route registry. Public: "/". Private: "/projects", "/projects/:projectId/overview", "/settings".
+ * "/auth/*" is served by the API, never by this router. Later releases add their routes here, behind their feature gate.
+ */
+export const routes: RouteObject[] = [
+  { path: "/", element: <HomePage /> },
+  {
+    element: <RequireSession />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          { path: "/projects", element: <ProjectsPage /> },
+          { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
+          { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
+          { path: "/settings", element: <SettingsPage /> },
+        ],
+      },
+    ],
+  },
+  { path: "*", element: <NotFoundPage /> },
+];
+
+export const createAppRouter = () => createBrowserRouter(routes);
+export const createTestRouter = (initial: string) => createMemoryRouter(routes, { initialEntries: [initial] });

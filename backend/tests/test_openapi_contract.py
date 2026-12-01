@@ -16,6 +16,6 @@ def test_contract_is_current():
 
 def test_contract_documents_the_security_relevant_routes():
     spec = json.loads(mod.TARGET.read_text())
-    for path in ("/api/auth/login", "/api/auth/callback", "/api/model-connections", "/api/projects/{project_id}/scans/{scan_id}/export"):
+    for path in ("/auth/login", "/auth/callback", "/v1/model-connections", "/v1/projects/{project_id}/scans/{scan_id}/export"):
         assert path in spec["paths"]
     assert "secret_ref" not in json.dumps(spec)

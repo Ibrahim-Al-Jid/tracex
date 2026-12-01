@@ -7,7 +7,7 @@ function res(status: number, body: unknown, headers: Record<string, string> = {}
 describe("ApiClient", () => {
   it("does not send a CSRF header on GET", async () => {
     const f = vi.fn().mockResolvedValue(res(200, { items: [] }));
-    await new ApiClient(f).request("GET", "/api/projects");
+    await new ApiClient(f).request("GET", "/v1/projects");
     expect(f.mock.calls[0]![1].headers["X-CSRF-Token"]).toBeUndefined();
     expect(f.mock.calls[0]![1].credentials).toBe("same-origin");
   });
@@ -17,8 +17,8 @@ describe("ApiClient", () => {
       .mockResolvedValueOnce(res(200, { csrf_token: "tok1" }))
       .mockResolvedValue(res(201, { id: "1" }));
     const c = new ApiClient(f);
-    await c.request("POST", "/api/projects", { name: "a" });
-    await c.request("POST", "/api/projects", { name: "b" });
+    await c.request("POST", "/v1/projects", { name: "a" });
+    await c.request("POST", "/v1/projects", { name: "b" });
     expect(f).toHaveBeenCalledTimes(3);
     expect(f.mock.calls[1]![1].headers["X-CSRF-Token"]).toBe("tok1");
     expect(f.mock.calls[2]![1].headers["X-CSRF-Token"]).toBe("tok1");
@@ -42,6 +42,6 @@ describe("ApiClient", () => {
     expect(err).toMatchObject({ status: 502, code: "unknown_error", requestId: "hdr" });
     await c.request("GET", "/b").catch(() => undefined);
     await c.request("POST", "/c", {});
-    expect(f.mock.calls[3]![0]).toBe("/api/session");
+    expect(f.mock.calls[3]![0]).toBe("/v1/session");
   });
 });

@@ -56,7 +56,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     secret = settings.require_session_secret()
     store = store or LocalObjectStore(settings.object_store_dir)
     secrets = secrets or LocalSecretStore(settings.secret_store_dir, secret)
-    app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
+    app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/v1/openapi.json")
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -120,7 +120,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
                 raise Forbidden("CSRF token missing or invalid.")
             limiter.check("mutation", str(p.account_id))
         return p
-    @app.get("/api/health")
+    @app.get("/v1/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 

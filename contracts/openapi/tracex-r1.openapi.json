@@ -41,6 +41,19 @@
         "title": "ConnectionIn",
         "type": "object"
       },
+      "FinalizeIn": {
+        "properties": {
+          "intent_id": {
+            "title": "Intent Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent_id"
+        ],
+        "title": "FinalizeIn",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -56,6 +69,10 @@
       },
       "IntentIn": {
         "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
           "expected_digest": {
             "pattern": "^[0-9a-f]{64}$",
             "title": "Expected Digest",
@@ -68,6 +85,7 @@
           }
         },
         "required": [
+          "asset_id",
           "expected_size",
           "expected_digest"
         ],
@@ -150,9 +168,9 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/auth/callback": {
+    "/auth/callback": {
       "get": {
-        "operationId": "callback_api_auth_callback_get",
+        "operationId": "callback_auth_callback_get",
         "parameters": [
           {
             "in": "query",
@@ -198,9 +216,9 @@
         "summary": "Callback"
       }
     },
-    "/api/auth/login": {
+    "/auth/login": {
       "get": {
-        "operationId": "login_api_auth_login_get",
+        "operationId": "login_auth_login_get",
         "responses": {
           "302": {
             "content": {
@@ -214,9 +232,9 @@
         "summary": "Login"
       }
     },
-    "/api/health": {
+    "/v1/health": {
       "get": {
-        "operationId": "health_api_health_get",
+        "operationId": "health_v1_health_get",
         "responses": {
           "200": {
             "content": {
@@ -225,7 +243,7 @@
                   "additionalProperties": {
                     "type": "string"
                   },
-                  "title": "Response Health Api Health Get",
+                  "title": "Response Health V1 Health Get",
                   "type": "object"
                 }
               }
@@ -236,16 +254,27 @@
         "summary": "Health"
       }
     },
-    "/api/model-connections": {
+    "/v1/logout": {
+      "post": {
+        "operationId": "logout_v1_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout"
+      }
+    },
+    "/v1/model-connections": {
       "get": {
-        "operationId": "list_connections_api_model_connections_get",
+        "operationId": "list_connections_v1_model_connections_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response List Connections Api Model Connections Get",
+                  "title": "Response List Connections V1 Model Connections Get",
                   "type": "object"
                 }
               }
@@ -256,7 +285,7 @@
         "summary": "List Connections"
       },
       "post": {
-        "operationId": "create_connection_api_model_connections_post",
+        "operationId": "create_connection_v1_model_connections_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -273,7 +302,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Create Connection Api Model Connections Post",
+                  "title": "Response Create Connection V1 Model Connections Post",
                   "type": "object"
                 }
               }
@@ -294,9 +323,9 @@
         "summary": "Create Connection"
       }
     },
-    "/api/model-connections/{connection_id}": {
+    "/v1/model-connections/{connection_id}": {
       "delete": {
-        "operationId": "revoke_connection_api_model_connections__connection_id__delete",
+        "operationId": "revoke_connection_v1_model_connections__connection_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -326,9 +355,9 @@
         "summary": "Revoke Connection"
       }
     },
-    "/api/model-connections/{connection_id}/models": {
+    "/v1/model-connections/{connection_id}/models": {
       "get": {
-        "operationId": "models_api_model_connections__connection_id__models_get",
+        "operationId": "models_v1_model_connections__connection_id__models_get",
         "parameters": [
           {
             "in": "path",
@@ -346,7 +375,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Models Api Model Connections  Connection Id  Models Get",
+                  "title": "Response Models V1 Model Connections  Connection Id  Models Get",
                   "type": "object"
                 }
               }
@@ -367,9 +396,9 @@
         "summary": "Models"
       }
     },
-    "/api/projects": {
+    "/v1/projects": {
       "get": {
-        "operationId": "list_projects_api_projects_get",
+        "operationId": "list_projects_v1_projects_get",
         "parameters": [
           {
             "in": "query",
@@ -398,7 +427,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response List Projects Api Projects Get",
+                  "title": "Response List Projects V1 Projects Get",
                   "type": "object"
                 }
               }
@@ -419,7 +448,7 @@
         "summary": "List Projects"
       },
       "post": {
-        "operationId": "create_project_api_projects_post",
+        "operationId": "create_project_v1_projects_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -436,7 +465,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Create Project Api Projects Post",
+                  "title": "Response Create Project V1 Projects Post",
                   "type": "object"
                 }
               }
@@ -457,9 +486,9 @@
         "summary": "Create Project"
       }
     },
-    "/api/projects/{project_id}": {
+    "/v1/projects/{project_id}": {
       "delete": {
-        "operationId": "delete_project_api_projects__project_id__delete",
+        "operationId": "delete_project_v1_projects__project_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -479,7 +508,7 @@
                   "additionalProperties": {
                     "type": "string"
                   },
-                  "title": "Response Delete Project Api Projects  Project Id  Delete",
+                  "title": "Response Delete Project V1 Projects  Project Id  Delete",
                   "type": "object"
                 }
               }
@@ -500,7 +529,7 @@
         "summary": "Delete Project"
       },
       "get": {
-        "operationId": "get_project_api_projects__project_id__get",
+        "operationId": "get_project_v1_projects__project_id__get",
         "parameters": [
           {
             "in": "path",
@@ -518,7 +547,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Get Project Api Projects  Project Id  Get",
+                  "title": "Response Get Project V1 Projects  Project Id  Get",
                   "type": "object"
                 }
               }
@@ -537,11 +566,191 @@
           }
         },
         "summary": "Get Project"
+      },
+      "patch": {
+        "operationId": "rename_project_v1_projects__project_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rename Project V1 Projects  Project Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Project"
       }
     },
-    "/api/projects/{project_id}/assets": {
+    "/v1/projects/{project_id}/artifacts": {
+      "get": {
+        "operationId": "list_artifacts_v1_projects__project_id__artifacts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Artifacts V1 Projects  Project Id  Artifacts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Artifacts"
+      }
+    },
+    "/v1/projects/{project_id}/artifacts/finalize": {
       "post": {
-        "operationId": "create_asset_api_projects__project_id__assets_post",
+        "operationId": "finalize_v1_projects__project_id__artifacts_finalize_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finalize V1 Projects  Project Id  Artifacts Finalize Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finalize"
+      }
+    },
+    "/v1/projects/{project_id}/assets": {
+      "get": {
+        "operationId": "list_assets_v1_projects__project_id__assets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Assets V1 Projects  Project Id  Assets Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Assets"
+      },
+      "post": {
+        "operationId": "create_asset_v1_projects__project_id__assets_post",
         "parameters": [
           {
             "in": "path",
@@ -569,7 +778,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Create Asset Api Projects  Project Id  Assets Post",
+                  "title": "Response Create Asset V1 Projects  Project Id  Assets Post",
                   "type": "object"
                 }
               }
@@ -590,9 +799,9 @@
         "summary": "Create Asset"
       }
     },
-    "/api/projects/{project_id}/assets/{asset_id}/upload-intents": {
-      "post": {
-        "operationId": "create_intent_api_projects__project_id__assets__asset_id__upload_intents_post",
+    "/v1/projects/{project_id}/scans": {
+      "get": {
+        "operationId": "list_scans_v1_projects__project_id__scans_get",
         "parameters": [
           {
             "in": "path",
@@ -602,34 +811,15 @@
               "title": "Project Id",
               "type": "string"
             }
-          },
-          {
-            "in": "path",
-            "name": "asset_id",
-            "required": true,
-            "schema": {
-              "title": "Asset Id",
-              "type": "string"
-            }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IntentIn"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
-          "201": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Create Intent Api Projects  Project Id  Assets  Asset Id  Upload Intents Post",
+                  "title": "Response List Scans V1 Projects  Project Id  Scans Get",
                   "type": "object"
                 }
               }
@@ -647,12 +837,10 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Create Intent"
-      }
-    },
-    "/api/projects/{project_id}/scans": {
+        "summary": "List Scans"
+      },
       "post": {
-        "operationId": "create_scan_api_projects__project_id__scans_post",
+        "operationId": "create_scan_v1_projects__project_id__scans_post",
         "parameters": [
           {
             "in": "path",
@@ -696,7 +884,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Create Scan Api Projects  Project Id  Scans Post",
+                  "title": "Response Create Scan V1 Projects  Project Id  Scans Post",
                   "type": "object"
                 }
               }
@@ -717,9 +905,9 @@
         "summary": "Create Scan"
       }
     },
-    "/api/projects/{project_id}/scans/{scan_id}": {
+    "/v1/projects/{project_id}/scans/{scan_id}": {
       "get": {
-        "operationId": "get_scan_api_projects__project_id__scans__scan_id__get",
+        "operationId": "get_scan_v1_projects__project_id__scans__scan_id__get",
         "parameters": [
           {
             "in": "path",
@@ -746,7 +934,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Get Scan Api Projects  Project Id  Scans  Scan Id  Get",
+                  "title": "Response Get Scan V1 Projects  Project Id  Scans  Scan Id  Get",
                   "type": "object"
                 }
               }
@@ -767,9 +955,9 @@
         "summary": "Get Scan"
       }
     },
-    "/api/projects/{project_id}/scans/{scan_id}/cancel": {
+    "/v1/projects/{project_id}/scans/{scan_id}/cancel": {
       "post": {
-        "operationId": "cancel_scan_api_projects__project_id__scans__scan_id__cancel_post",
+        "operationId": "cancel_scan_v1_projects__project_id__scans__scan_id__cancel_post",
         "parameters": [
           {
             "in": "path",
@@ -798,7 +986,7 @@
                   "additionalProperties": {
                     "type": "string"
                   },
-                  "title": "Response Cancel Scan Api Projects  Project Id  Scans  Scan Id  Cancel Post",
+                  "title": "Response Cancel Scan V1 Projects  Project Id  Scans  Scan Id  Cancel Post",
                   "type": "object"
                 }
               }
@@ -819,9 +1007,68 @@
         "summary": "Cancel Scan"
       }
     },
-    "/api/projects/{project_id}/scans/{scan_id}/export": {
+    "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}": {
       "get": {
-        "operationId": "export_json_api_projects__project_id__scans__scan_id__export_get",
+        "operationId": "get_evidence_v1_projects__project_id__scans__scan_id__evidence__evidence_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Evidence V1 Projects  Project Id  Scans  Scan Id  Evidence  Evidence Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Evidence"
+      }
+    },
+    "/v1/projects/{project_id}/scans/{scan_id}/export": {
+      "get": {
+        "operationId": "export_json_v1_projects__project_id__scans__scan_id__export_get",
         "parameters": [
           {
             "in": "path",
@@ -865,9 +1112,9 @@
         "summary": "Export Json"
       }
     },
-    "/api/projects/{project_id}/scans/{scan_id}/findings": {
+    "/v1/projects/{project_id}/scans/{scan_id}/findings": {
       "get": {
-        "operationId": "list_findings_api_projects__project_id__scans__scan_id__findings_get",
+        "operationId": "list_findings_v1_projects__project_id__scans__scan_id__findings_get",
         "parameters": [
           {
             "in": "path",
@@ -894,7 +1141,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response List Findings Api Projects  Project Id  Scans  Scan Id  Findings Get",
+                  "title": "Response List Findings V1 Projects  Project Id  Scans  Scan Id  Findings Get",
                   "type": "object"
                 }
               }
@@ -915,9 +1162,9 @@
         "summary": "List Findings"
       }
     },
-    "/api/projects/{project_id}/scans/{scan_id}/findings/{finding_id}": {
+    "/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}": {
       "get": {
-        "operationId": "get_finding_api_projects__project_id__scans__scan_id__findings__finding_id__get",
+        "operationId": "get_finding_v1_projects__project_id__scans__scan_id__findings__finding_id__get",
         "parameters": [
           {
             "in": "path",
@@ -953,7 +1200,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Get Finding Api Projects  Project Id  Scans  Scan Id  Findings  Finding Id  Get",
+                  "title": "Response Get Finding V1 Projects  Project Id  Scans  Scan Id  Findings  Finding Id  Get",
                   "type": "object"
                 }
               }
@@ -974,9 +1221,9 @@
         "summary": "Get Finding"
       }
     },
-    "/api/projects/{project_id}/scans/{scan_id}/report": {
+    "/v1/projects/{project_id}/scans/{scan_id}/report": {
       "get": {
-        "operationId": "get_report_api_projects__project_id__scans__scan_id__report_get",
+        "operationId": "get_report_v1_projects__project_id__scans__scan_id__report_get",
         "parameters": [
           {
             "in": "path",
@@ -1002,7 +1249,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Report Api Projects  Project Id  Scans  Scan Id  Report Get"
+                  "title": "Response Get Report V1 Projects  Project Id  Scans  Scan Id  Report Get"
                 }
               }
             },
@@ -1022,9 +1269,110 @@
         "summary": "Get Report"
       }
     },
-    "/api/projects/{project_id}/upload-intents/{intent_id}/content": {
+    "/v1/projects/{project_id}/scans/{scan_id}/status": {
+      "get": {
+        "operationId": "get_scan_status_v1_projects__project_id__scans__scan_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Scan Status V1 Projects  Project Id  Scans  Scan Id  Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Scan Status"
+      }
+    },
+    "/v1/projects/{project_id}/upload-intents": {
+      "post": {
+        "operationId": "create_intent_v1_projects__project_id__upload_intents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Intent V1 Projects  Project Id  Upload Intents Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Intent"
+      }
+    },
+    "/v1/projects/{project_id}/upload-intents/{intent_id}/content": {
       "put": {
-        "operationId": "put_content_api_projects__project_id__upload_intents__intent_id__content_put",
+        "operationId": "put_content_v1_projects__project_id__upload_intents__intent_id__content_put",
         "parameters": [
           {
             "in": "path",
@@ -1063,66 +1411,16 @@
         "summary": "Put Content"
       }
     },
-    "/api/projects/{project_id}/upload-intents/{intent_id}/finalize": {
-      "post": {
-        "operationId": "finalize_api_projects__project_id__upload_intents__intent_id__finalize_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project_id",
-            "required": true,
-            "schema": {
-              "title": "Project Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "intent_id",
-            "required": true,
-            "schema": {
-              "title": "Intent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Finalize Api Projects  Project Id  Upload Intents  Intent Id  Finalize Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Finalize"
-      }
-    },
-    "/api/session": {
+    "/v1/session": {
       "get": {
-        "operationId": "get_session_api_session_get",
+        "operationId": "get_session_v1_session_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Get Session Api Session Get",
+                  "title": "Response Get Session V1 Session Get",
                   "type": "object"
                 }
               }
@@ -1131,17 +1429,6 @@
           }
         },
         "summary": "Get Session"
-      }
-    },
-    "/api/session/logout": {
-      "post": {
-        "operationId": "logout_api_session_logout_post",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Logout"
       }
     }
   }

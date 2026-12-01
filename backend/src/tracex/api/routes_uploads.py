@@ -31,7 +31,12 @@ class AssetIn(BaseModel):
     identifier: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._ /-]+$")
 
 
+class FinalizeIn(BaseModel):
+    intent_id: str
+
+
 class IntentIn(BaseModel):
+    asset_id: str
     expected_size: int = Field(gt=0)
     expected_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -57,7 +62,7 @@ def intent_row(conn: Connection, project_id: Any, intent_id: str) -> Any:
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, limiter, store, audit_denied, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.store, d.audit_denied, d.project_for, d.principal_dep, d.conn_dep
 
-    @app.post("/api/projects/{project_id}/assets", status_code=201)
+    @app.post("/v1/projects/{project_id}/assets", status_code=201)
     def create_asset(project_id: str, body: AssetIn, p: Principal = Depends(principal_dep),
                      conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
@@ -70,11 +75,29 @@ def register(app: FastAPI, d: Deps) -> None:
             raise Conflict("An asset with this identifier already exists.")
         return {"id": str(row.id), "identifier": body.identifier, "kind": "source"}
 
-    @app.post("/api/projects/{project_id}/assets/{asset_id}/upload-intents", status_code=201)
-    def create_intent(project_id: str, asset_id: str, body: IntentIn, p: Principal = Depends(principal_dep),
+    @app.get("/v1/projects/{project_id}/assets")
+    def list_assets(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        rows = conn.execute(text("SELECT id,kind,identifier FROM assets WHERE project_id=:p ORDER BY created_at,id LIMIT :l"),
+                            {"p": proj.id, "l": limits.page_size_max}).all()
+        return {"items": [{"id": str(r.id), "kind": r.kind, "identifier": r.identifier} for r in rows]}
+
+    @app.get("/v1/projects/{project_id}/artifacts")
+    def list_artifacts(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        rows = conn.execute(
+            text("SELECT a.id AS artifact_id, a.asset_id, a.kind, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
+                 "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
+                 "WHERE a.project_id=:p ORDER BY v.created_at, v.id LIMIT :l"), {"p": proj.id, "l": limits.page_size_max}).all()
+        return {"items": [{"artifact_id": str(r.artifact_id), "asset_id": str(r.asset_id), "kind": r.kind,
+                           "artifact_version_id": str(r.version_id), "digest": r.digest, "size_bytes": r.size_bytes,
+                           "created_at": r.created_at.isoformat()} for r in rows]}
+
+    @app.post("/v1/projects/{project_id}/upload-intents", status_code=201)
+    def create_intent(project_id: str, body: IntentIn, p: Principal = Depends(principal_dep),
                       conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
-        asset = asset_owned(conn, proj.id, asset_id)
+        asset = asset_owned(conn, proj.id, body.asset_id)
         limiter.check("upload", str(p.account_id))
         if body.expected_size > limits.zip_max_compressed_bytes:
             raise PayloadTooLarge("Archive exceeds the upload size limit.")
@@ -86,9 +109,9 @@ def register(app: FastAPI, d: Deps) -> None:
              "d": body.expected_digest, "s": body.expected_size,
              "e": now() + timedelta(seconds=limits.temp_upload_ttl_seconds)},
         )
-        return {"id": str(iid), "upload_url": f"/api/projects/{proj.id}/upload-intents/{iid}/content"}
+        return {"id": str(iid), "upload_url": f"/v1/projects/{proj.id}/upload-intents/{iid}/content"}
 
-    @app.put("/api/projects/{project_id}/upload-intents/{intent_id}/content", status_code=204)
+    @app.put("/v1/projects/{project_id}/upload-intents/{intent_id}/content", status_code=204)
     async def put_content(project_id: str, intent_id: str, request: Request, p: Principal = Depends(principal_dep),
                           conn: Connection = Depends(conn_dep)) -> Response:
         proj = project_for(conn, p, project_id)
@@ -111,11 +134,11 @@ def register(app: FastAPI, d: Deps) -> None:
                      {"k": f"{key}@{stored.version}", "n": now(), "i": intent.id})
         return Response(status_code=204)
 
-    @app.post("/api/projects/{project_id}/upload-intents/{intent_id}/finalize", status_code=201)
-    def finalize(project_id: str, intent_id: str, p: Principal = Depends(principal_dep),
+    @app.post("/v1/projects/{project_id}/artifacts/finalize", status_code=201)
+    def finalize(project_id: str, body: FinalizeIn, p: Principal = Depends(principal_dep),
                  conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
-        intent = intent_row(conn, proj.id, intent_id)
+        intent = intent_row(conn, proj.id, body.intent_id)
         if intent.state != "pending" or intent.expires_at <= now():
             raise Conflict("Upload intent is not open.")  # a finalized intent can never be reused
         if "@" not in intent.object_key:

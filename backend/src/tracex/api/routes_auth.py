@@ -36,17 +36,17 @@ def register(app: FastAPI, d: Deps, oidc: OidcClient | None = None) -> None:
     def _cookie(resp: Response, name: str, value: str, max_age: int, path: str = "/") -> None:
         resp.set_cookie(name, value, max_age=max_age, path=path, httponly=True, secure=settings.cookie_secure, samesite="lax")
 
-    @app.get("/api/auth/login", status_code=302)
+    @app.get("/auth/login", status_code=302)
     def login(request: Request) -> Response:
         if oidc is None:
             raise Unavailable("Sign-in is not configured.")
         limiter.check("login", request.client.host if request.client else "unknown")
         url, sealed = oidc.begin()
         resp = RedirectResponse(url, status_code=302)
-        _cookie(resp, login_cookie, sealed, 600, "/api/auth")
+        _cookie(resp, login_cookie, sealed, 600, "/auth")
         return resp
 
-    @app.get("/api/auth/callback", status_code=302)
+    @app.get("/auth/callback", status_code=302)
     def callback(request: Request, code: str = "", state: str = "") -> Response:
         if oidc is None:
             raise Unavailable("Sign-in is not configured.")
@@ -70,14 +70,14 @@ def register(app: FastAPI, d: Deps, oidc: OidcClient | None = None) -> None:
             audit.record(c, event_type="auth.login", outcome="allowed", actor_id=acc.id)
         resp = RedirectResponse("/", status_code=302)
         _cookie(resp, COOKIE_NAME, token, settings.session_ttl_seconds)
-        resp.delete_cookie(login_cookie, path="/api/auth")
+        resp.delete_cookie(login_cookie, path="/auth")
         return resp
 
-    @app.get("/api/session")
+    @app.get("/v1/session")
     def get_session(p: Principal = Depends(principal_dep)) -> dict[str, Any]:
         return {"account_id": str(p.account_id), "csrf_token": csrf_for(secret, p.token_hash)}
 
-    @app.post("/api/session/logout", status_code=204)
+    @app.post("/v1/logout", status_code=204)
     def logout(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> JSONResponse:
         sessions.revoke(conn, p.token_hash, now())
         r = JSONResponse(status_code=204, content=None)

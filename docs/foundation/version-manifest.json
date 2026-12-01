@@ -1,6 +1,10 @@
 {
   "format": 1,
   "npm": {
+    "@adobe/css-tools": {
+      "license": "MIT",
+      "version": "4.5.0"
+    },
     "@babel/code-frame": {
       "license": "MIT",
       "version": "7.29.7"
@@ -20,6 +24,18 @@
     "@cacheable/utils": {
       "license": "MIT",
       "version": "2.5.0"
+    },
+    "@emnapi/core": {
+      "license": "MIT",
+      "version": "1.11.3"
+    },
+    "@emnapi/runtime": {
+      "license": "MIT",
+      "version": "1.11.3"
+    },
+    "@emnapi/wasi-threads": {
+      "license": "MIT",
+      "version": "1.2.3"
     },
     "@eslint-community/eslint-utils": {
       "license": "MIT",
@@ -57,6 +73,10 @@
       "license": "MIT",
       "version": "1.16.0"
     },
+    "@hookform/resolvers": {
+      "license": "MIT",
+      "version": "7.0.10"
+    },
     "@humanfs/core": {
       "license": "Apache-2.0",
       "version": "0.19.2"
@@ -81,6 +101,14 @@
       "license": "BlueOak-1.0.0",
       "version": "1.1.0"
     },
+    "@jridgewell/gen-mapping": {
+      "license": "MIT",
+      "version": "0.3.13"
+    },
+    "@jridgewell/remapping": {
+      "license": "MIT",
+      "version": "2.3.5"
+    },
     "@jridgewell/resolve-uri": {
       "license": "MIT",
       "version": "3.1.3"
@@ -101,9 +129,21 @@
       "license": "MIT",
       "version": "1.1.1"
     },
+    "@napi-rs/wasm-runtime": {
+      "license": "MIT",
+      "version": "1.2.2"
+    },
     "@oxc-project/types": {
       "license": "MIT",
       "version": "0.160.0"
+    },
+    "@radix-ui/react-compose-refs": {
+      "license": "MIT",
+      "version": "1.1.5"
+    },
+    "@radix-ui/react-slot": {
+      "license": "MIT",
+      "version": "1.5.0"
     },
     "@redocly/ajv": {
       "license": "MIT",
@@ -116,6 +156,10 @@
     "@redocly/openapi-core": {
       "license": "MIT",
       "version": "1.34.24"
+    },
+    "@remix-run/route-pattern": {
+      "license": "MIT",
+      "version": "0.22.1"
     },
     "@rolldown/binding-android-arm-eabi": {
       "license": "MIT",
@@ -185,13 +229,97 @@
       "license": "MIT",
       "version": "1.1.1"
     },
+    "@standard-schema/utils": {
+      "license": "MIT",
+      "version": "0.3.0"
+    },
+    "@tailwindcss/node": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-android-arm64": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-darwin-arm64": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-darwin-x64": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-freebsd-x64": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-linux-arm-gnueabihf": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-linux-arm64-gnu": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-linux-arm64-musl": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-linux-x64-gnu": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-linux-x64-musl": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-wasm32-wasi": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-win32-arm64-msvc": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/oxide-win32-x64-msvc": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tailwindcss/vite": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "@tanstack/query-core": {
+      "license": "MIT",
+      "version": "5.108.4"
+    },
+    "@tanstack/react-query": {
+      "license": "MIT",
+      "version": "5.108.4"
+    },
     "@testing-library/dom": {
       "license": "MIT",
       "version": "10.4.2"
     },
+    "@testing-library/jest-dom": {
+      "license": "MIT",
+      "version": "8.0.0"
+    },
     "@testing-library/react": {
       "license": "MIT",
       "version": "16.3.3"
+    },
+    "@testing-library/user-event": {
+      "license": "MIT",
+      "version": "14.6.13"
+    },
+    "@tybys/wasm-util": {
+      "license": "MIT",
+      "version": "0.10.3"
     },
     "@types/aria-query": {
       "license": "MIT",
@@ -345,13 +473,29 @@
       "license": "MIT",
       "version": "5.4.4"
     },
+    "class-variance-authority": {
+      "license": "Apache-2.0",
+      "version": "0.7.1"
+    },
+    "clsx": {
+      "license": "MIT",
+      "version": "2.1.1"
+    },
     "colorette": {
       "license": "MIT",
       "version": "1.4.0"
     },
+    "cookie-es": {
+      "license": "MIT",
+      "version": "3.1.1"
+    },
     "cross-spawn": {
       "license": "MIT",
       "version": "7.1.2"
+    },
+    "css.escape": {
+      "license": "MIT",
+      "version": "1.5.1"
     },
     "csstype": {
       "license": "MIT",
@@ -384,6 +528,10 @@
     "dom-accessibility-api": {
       "license": "MIT",
       "version": "0.5.16"
+    },
+    "enhanced-resolve": {
+      "license": "MIT",
+      "version": "5.27.1"
     },
     "entities": {
       "license": "BSD-2-Clause",
@@ -449,6 +597,10 @@
       "license": "MIT",
       "version": "2.0.6"
     },
+    "fast-uri": {
+      "license": "BSD-3-Clause",
+      "version": "3.1.9"
+    },
     "fdir": {
       "license": "MIT",
       "version": "6.5.0"
@@ -477,6 +629,10 @@
       "license": "ISC",
       "version": "6.0.2"
     },
+    "graceful-fs": {
+      "license": "BlueOak-1.0.0",
+      "version": "4.2.12"
+    },
     "hashery": {
       "license": "MIT",
       "version": "1.5.1"
@@ -500,6 +656,10 @@
     "imurmurhash": {
       "license": "MIT",
       "version": "0.1.4"
+    },
+    "indent-string": {
+      "license": "MIT",
+      "version": "4.0.0"
     },
     "index-to-position": {
       "license": "MIT",
@@ -533,6 +693,10 @@
       "license": "ISC",
       "version": "2.0.0"
     },
+    "jiti": {
+      "license": "MIT",
+      "version": "2.7.0"
+    },
     "js-levenshtein": {
       "license": "MIT",
       "version": "1.1.6"
@@ -551,7 +715,7 @@
     },
     "json-schema-traverse": {
       "license": "MIT",
-      "version": "0.4.1"
+      "version": "1.0.0"
     },
     "json-stable-stringify-without-jsonify": {
       "license": "MIT",
@@ -621,6 +785,10 @@
       "license": "BlueOak-1.0.0",
       "version": "11.5.4"
     },
+    "lucide-react": {
+      "license": "ISC",
+      "version": "1.85.0"
+    },
     "lz-string": {
       "license": "MIT",
       "version": "1.5.0"
@@ -628,6 +796,10 @@
     "magic-string": {
       "license": "MIT",
       "version": "1.4.5"
+    },
+    "min-indent": {
+      "license": "MIT",
+      "version": "1.0.1"
     },
     "minimatch": {
       "license": "BlueOak-1.0.0",
@@ -729,9 +901,21 @@
       "license": "MIT",
       "version": "19.3.1"
     },
+    "react-hook-form": {
+      "license": "MIT",
+      "version": "7.92.0"
+    },
     "react-is": {
       "license": "MIT",
       "version": "17.0.2"
+    },
+    "react-router": {
+      "license": "MIT",
+      "version": "8.5.3"
+    },
+    "redent": {
+      "license": "MIT",
+      "version": "3.0.0"
     },
     "require-from-string": {
       "license": "MIT",
@@ -769,9 +953,25 @@
       "license": "MIT",
       "version": "4.3.0"
     },
+    "strip-indent": {
+      "license": "MIT",
+      "version": "3.0.0"
+    },
     "supports-color": {
       "license": "MIT",
       "version": "10.2.2"
+    },
+    "tailwind-merge": {
+      "license": "MIT",
+      "version": "3.7.2"
+    },
+    "tailwindcss": {
+      "license": "MIT",
+      "version": "4.3.5"
+    },
+    "tapable": {
+      "license": "MIT",
+      "version": "2.3.4"
     },
     "tinybench": {
       "license": "MIT",
@@ -804,6 +1004,10 @@
     "ts-api-utils": {
       "license": "MIT",
       "version": "2.5.0"
+    },
+    "tslib": {
+      "license": "0BSD",
+      "version": "2.8.1"
     },
     "type-check": {
       "license": "MIT",
@@ -888,6 +1092,10 @@
     "yocto-queue": {
       "license": "MIT",
       "version": "0.1.0"
+    },
+    "zod": {
+      "license": "MIT",
+      "version": "4.6.7"
     }
   },
   "python": {

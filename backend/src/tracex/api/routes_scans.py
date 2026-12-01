@@ -45,7 +45,7 @@ def scan_view(conn: Connection, project_id: Any, scan_id: str) -> Any:
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, limiter, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.project_for, d.principal_dep, d.conn_dep
 
-    @app.post("/api/projects/{project_id}/scans")
+    @app.post("/v1/projects/{project_id}/scans")
     def create_scan(project_id: str, body: ScanIn, response: Response, p: Principal = Depends(principal_dep),
                     conn: Connection = Depends(conn_dep),
                     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")) -> dict[str, Any]:
@@ -97,13 +97,47 @@ def register(app: FastAPI, d: Deps) -> None:
         response.status_code = 202
         return {"scan_id": str(rid), "replayed": False}
 
-    @app.get("/api/projects/{project_id}/scans/{scan_id}")
+    @app.get("/v1/projects/{project_id}/scans")
+    def list_scans(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        rows = conn.execute(
+            text("SELECT DISTINCT ON (r.id) r.id AS review_id, rr.state, rr.ended_at, r.created_at FROM reviews r "
+                 "JOIN review_runs rr ON rr.review_id=r.id AND rr.project_id=r.project_id WHERE r.project_id=:p "
+                 "ORDER BY r.id, rr.attempt DESC"), {"p": proj.id}).all()
+        rows = sorted(rows, key=lambda r: (r.created_at, str(r.review_id)))[: limits.page_size_max]
+        return {"items": [{"scan_id": str(r.review_id), "state": r.state,
+                           "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in rows]}
+
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/status")
+    def get_scan_status(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
+                        conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        v = scan_view(conn, proj.id, scan_id)
+        stages = conn.execute(text("SELECT stage_id,state FROM stage_runs WHERE project_id=:p AND run_id=:r "
+                                   "ORDER BY created_at,id"), {"p": proj.id, "r": v.run_id}).all()
+        # Public activity projection: states only, no internal identifiers or raw output.
+        return {"scan_id": str(v.review_id), "state": v.state, "stages": [{"stage": s.stage_id, "state": s.state} for s in stages]}
+
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}")
+    def get_evidence(project_id: str, scan_id: str, evidence_id: str, p: Principal = Depends(principal_dep),
+                     conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        v = scan_view(conn, proj.id, scan_id)
+        eid = parse_id(evidence_id)
+        row = conn.execute(text("SELECT id,locator,content_digest,source_kind FROM evidence WHERE project_id=:p AND run_id=:r AND id=:e"),
+                           {"p": proj.id, "r": v.run_id, "e": eid}).first() if eid else None
+        if row is None:
+            raise NotFound()
+        # Locators and digests only; source snippets are never stored or returned.
+        return {"id": str(row.id), "locator": row.locator, "content_digest": row.content_digest, "source_kind": row.source_kind}
+
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}")
     def get_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         return {"scan_id": str(v.review_id), "state": v.state, "ended_at": v.ended_at.isoformat() if v.ended_at else None}
 
-    @app.post("/api/projects/{project_id}/scans/{scan_id}/cancel", status_code=202)
+    @app.post("/v1/projects/{project_id}/scans/{scan_id}/cancel", status_code=202)
     def cancel_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, str]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
@@ -114,7 +148,7 @@ def register(app: FastAPI, d: Deps) -> None:
         audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(v.review_id))
         return {"state": "cancelled"}
 
-    @app.get("/api/projects/{project_id}/scans/{scan_id}/report")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/report")
     def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)

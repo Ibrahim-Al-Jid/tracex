@@ -21,11 +21,12 @@ def test_connection_never_returns_or_logs_the_key(env, caplog, tmp_path):  # noq
     eng, _, login = env
     cl, h = login("a")
     caplog.set_level(logging.DEBUG)
-    r = cl.post("/api/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
+    r = cl.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
     assert r.status_code == 201, r.text
+    assert r.json()["status"] == "ready"  # Blueprint states: pending_verification, ready, unavailable, revoked
     cid = r.json()["id"]
-    listing = cl.get("/api/model-connections")
-    models = cl.get(f"/api/model-connections/{cid}/models")
+    listing = cl.get("/v1/model-connections")
+    models = cl.get(f"/v1/model-connections/{cid}/models")
     assert models.json()["items"] == ["fake-small", "fake-large"]
     for body in (r.text, listing.text, models.text, caplog.text):
         assert "TXCANARY" not in body and "secret://" not in body
@@ -40,28 +41,28 @@ def test_connection_validation_ownership_and_revoke(env):  # noqa: F811
     eng, _, login = env
     a, ha = login("a")
     b, hb = login("b")
-    assert a.post("/api/model-connections", json={"provider": "openai", "api_key": KEY}, headers=ha).status_code == 422
-    assert a.post("/api/model-connections", json={"provider": "fake", "api_key": "short"}, headers=ha).status_code == 422
-    cid = a.post("/api/model-connections", json={"provider": "fake", "api_key": KEY}, headers=ha).json()["id"]
-    assert b.get(f"/api/model-connections/{cid}/models").status_code == 404
-    assert b.delete(f"/api/model-connections/{cid}", headers=hb).status_code == 404
-    assert b.get("/api/model-connections").json()["items"] == []
-    assert a.delete(f"/api/model-connections/{cid}", headers=ha).status_code == 204
-    assert a.get(f"/api/model-connections/{cid}/models").status_code == 404
-    assert a.post("/api/model-connections", json={"provider": "fake", "api_key": KEY}).status_code == 403  # no CSRF
+    assert a.post("/v1/model-connections", json={"provider": "openai", "api_key": KEY}, headers=ha).status_code == 422
+    assert a.post("/v1/model-connections", json={"provider": "fake", "api_key": "short"}, headers=ha).status_code == 422
+    cid = a.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=ha).json()["id"]
+    assert b.get(f"/v1/model-connections/{cid}/models").status_code == 404
+    assert b.delete(f"/v1/model-connections/{cid}", headers=hb).status_code == 404
+    assert b.get("/v1/model-connections").json()["items"] == []
+    assert a.delete(f"/v1/model-connections/{cid}", headers=ha).status_code == 204
+    assert a.get(f"/v1/model-connections/{cid}/models").status_code == 404
+    assert a.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}).status_code == 403  # no CSRF
 
 
 def test_secret_roundtrip_and_deletion(env):  # noqa: F811
     eng, objstore, login = env
     cl, h = login("a")
-    cl.post("/api/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
+    cl.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
     with eng.connect() as c:
         ref = c.execute(text("SELECT secret_ref FROM model_connections")).scalar_one()
     from tracex.infrastructure.secrets.store import LocalSecretStore
     store = LocalSecretStore(objstore.root.parent / "sec", b"y" * 40)
     assert store.get(ref) == KEY
-    cid = cl.get("/api/model-connections").json()["items"][0]["id"]
-    cl.delete(f"/api/model-connections/{cid}", headers=h)
+    cid = cl.get("/v1/model-connections").json()["items"][0]["id"]
+    cl.delete(f"/v1/model-connections/{cid}", headers=h)
     with pytest.raises(KeyError):
         store.get(ref)
 
@@ -70,10 +71,10 @@ def test_export_requires_finished_scan(env):  # noqa: F811
     _, _, login = env
     cl, h = login("a")
     pid, aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
-    sid = cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-ex-0001"}).json()["scan_id"]
-    assert cl.get(f"/api/projects/{pid}/scans/{sid}/export").status_code == 409
-    assert cl.get(f"/api/projects/{pid}/scans/{sid}/findings").json()["items"] == []
-    assert cl.get(f"/api/projects/{pid}/scans/{sid}/findings/not-an-id").status_code == 404
+    sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-ex-0001"}).json()["scan_id"]
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/export").status_code == 409
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"] == []
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/findings/not-an-id").status_code == 404
 
 
 @pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
@@ -82,22 +83,22 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     a, ha = login("a")
     b, hb = login("b")
     pid, aid, _, _ = setup_project(a, ha, fixture_zip("positive"))
-    sid = a.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers={**ha, "Idempotency-Key": "key-ex-0002"}).json()["scan_id"]
+    sid = a.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**ha, "Idempotency-Key": "key-ex-0002"}).json()["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
-    items = a.get(f"/api/projects/{pid}/scans/{sid}/findings").json()["items"]
+    items = a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"]
     assert [i["weakness_id"] for i in items] == ["WK-001"]
     f = items[0]
     assert f["severity"] == "unassessed" and f["evidence"]
     ev = f["evidence"][0]
     assert set(ev) == {"id", "locator", "content_digest", "source_kind"} and len(ev["content_digest"]) == 64
-    assert a.get(f"/api/projects/{pid}/scans/{sid}/findings/{f['finding_id']}").json() == f
-    exp = a.get(f"/api/projects/{pid}/scans/{sid}/export")
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings/{f['finding_id']}").json() == f
+    exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     assert exp.status_code == 200 and "attachment" in exp.headers["content-disposition"]
     assert exp.json()["format"] == "tracex-export-1" and exp.json()["findings"] == items and exp.json()["coverage"]
     for path in ("findings", "export", f"findings/{f['finding_id']}"):
-        assert b.get(f"/api/projects/{pid}/scans/{sid}/{path}").status_code == 404
+        assert b.get(f"/v1/projects/{pid}/scans/{sid}/{path}").status_code == 404
 
 
 @pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
@@ -111,8 +112,23 @@ def test_worker_entrypoint_run_once(env):  # noqa: F811
     settings = Settings(session_secret=SecretStr("y" * 40), analyzer_tool_root=Path("/tmp/sg"))
     assert run_once(eng, settings, load_limits(), store, "w1", lambda: NOW) is None
     pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
-    sid = cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-wk-0001"}).json()["scan_id"]
+    sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-wk-0001"}).json()["scan_id"]
     assert run_once(eng, settings, load_limits(), store, "w1", lambda: NOW) == "completed"
-    assert cl.get(f"/api/projects/{pid}/scans/{sid}").json()["state"] == "completed"
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "completed"
     with pytest.raises(RuntimeError):
         run_once(eng, Settings(session_secret=SecretStr("y" * 40)), load_limits(), store, "w1", lambda: NOW)
+
+
+def test_model_connection_states_match_blueprint(env):  # noqa: F811
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+    eng = env[0]
+    with eng.begin() as c:
+        acc = c.execute(text("INSERT INTO accounts(issuer,subject,display_name) VALUES ('i','s-state','n') RETURNING id")).scalar_one()
+        for st in ("pending_verification", "ready", "unavailable", "revoked"):
+            c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r',:s)"),
+                      {"a": acc, "s": st})
+    for bad in ("pending", "verified", "failed"):
+        with pytest.raises(IntegrityError), eng.begin() as c:
+            c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r',:s)"),
+                      {"a": acc, "s": bad})
