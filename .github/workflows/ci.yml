@@ -26,7 +26,7 @@ jobs:
       - run: cd backend && mypy src
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: python -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
+      - run: /usr/bin/python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
       - run: cd backend && python -m pytest tests -q
   evaluation:
     runs-on: ubuntu-24.04
