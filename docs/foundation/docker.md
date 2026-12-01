@@ -1,0 +1,32 @@
+# Docker: what is verified and what is not
+
+## Run (PowerShell on Windows, Docker Desktop running)
+```powershell
+.\start.ps1                 # builds, starts, waits until healthy. Opens nothing; browse to http://localhost:8080
+.\stop.ps1                  # containers and network removed, database and uploads KEPT
+.\stop.ps1 -DeleteData      # also deletes database and uploads, after you type DELETE
+docker compose logs api     # when something fails
+```
+`start.sh` and `stop.sh` are the same scripts for macOS, Linux, WSL and Git Bash (`./stop.sh --delete-data`).
+`start.ps1` creates `.env` with a random `TRACEX_SESSION_SECRET` once and never overwrites it.
+
+## Verified in CI (Linux runner)
+The `docker` job in `.github/workflows/ci.yml` exercises the stack end to end on every pull request and push:
+
+1. `docker compose build` for the API image and the web image (Dockerfile steps, the Python install from the lockfile, `npm ci` and the web build inside the image, the nginx config).
+2. `docker compose up --detach --wait`: PostgreSQL healthy, the `migrate` one-shot exits 0, the API starts under uvicorn and passes its healthcheck, nginx serves the web app.
+3. Over HTTP through the web container at `http://localhost:8080`, with `Origin: http://localhost:8080`: `GET /v1/health`, register, log in with a cookie jar, then `GET /v1/session` with the cookie. That covers the Origin check, the session cookie and the nginx proxy to `api:8000`.
+4. `docker compose down --remove-orphans`, then `up --detach --wait` again and log in again: the account survived, so stopping does not lose the database volume.
+5. `docker compose down --volumes --remove-orphans` at the end, and on failure the job prints `docker compose ps -a` and the last 200 log lines.
+
+Result: passed on 1 Dec 2026 (CI run 17, job `docker`, 1m 16s): build 22s, `up --wait` 24s, smoke test, stop and start again with the data check 18s, teardown 1s. The first attempt (run 16) failed on a real defect, described below.
+
+The defect it caught: the API Dockerfile copied a `policies/` directory that existed only as empty folders on the authoring host and was never committed, so the image build failed with `"/policies": not found`. Nothing reads that directory; the copy was removed and the build passed.
+
+## NOT verified
+- `start.ps1` and `stop.ps1` on Windows: never executed. PowerShell is not available on the authoring host or on the CI runner, so the Windows behaviour of those two scripts is unverified.
+- `start.sh` and `stop.sh` themselves: the CI job runs the same `docker compose` commands, not the scripts.
+- Volume ownership when the named volume already exists with different ownership (first create is covered by the CI run).
+
+## Not in the stack
+The worker. The sandbox needs bubblewrap with unprivileged user namespaces on the host, or a rootless OCI runner that is not built. Without it no review runs through Docker.

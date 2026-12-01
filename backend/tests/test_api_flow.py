@@ -47,7 +47,7 @@ def env(fresh_db_url, tmp_path):
 
     def login(subject):
         with eng.begin() as c:
-            acc = c.execute(text("INSERT INTO accounts(issuer,subject) VALUES ('i',:s) RETURNING id"), {"s": subject}).scalar_one()
+            acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"), {"s": subject}).scalar_one()
             tok = sessions.create_session(c, acc, NOW, 3600)
         cl = TestClient(app, base_url=ORIGIN)
         cl.cookies.set(COOKIE_NAME, tok)
@@ -58,17 +58,17 @@ def env(fresh_db_url, tmp_path):
 
 
 def upload(cl, h, pid, aid, data):
-    r = cl.post(f"/api/projects/{pid}/assets/{aid}/upload-intents", headers=h,
-                json={"expected_size": len(data), "expected_digest": hashlib.sha256(data).hexdigest()})
+    r = cl.post(f"/v1/projects/{pid}/upload-intents", headers=h,
+                json={"asset_id": aid, "expected_size": len(data), "expected_digest": hashlib.sha256(data).hexdigest()})
     assert r.status_code == 201, r.text
     iid = r.json()["id"]
     assert cl.put(r.json()["upload_url"], headers=h, content=data).status_code == 204
-    return iid, cl.post(f"/api/projects/{pid}/upload-intents/{iid}/finalize", headers=h)
+    return iid, cl.post(f"/v1/projects/{pid}/artifacts/finalize", headers=h, json={"intent_id": iid})
 
 
 def setup_project(cl, h, data):
-    pid = cl.post("/api/projects", json={"name": "p"}, headers=h).json()["id"]
-    aid = cl.post(f"/api/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
+    pid = cl.post("/v1/projects", json={"name": "p"}, headers=h).json()["id"]
+    aid = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
     iid, fin = upload(cl, h, pid, aid, data)
     return pid, aid, iid, fin
 
@@ -83,23 +83,23 @@ def test_upload_finalize_and_no_reuse(env):
     cl, h = login("a")
     pid, aid, iid, fin = setup_project(cl, h, zip_bytes({"a.js": b"x=1"}))
     assert fin.status_code == 201
-    assert cl.post(f"/api/projects/{pid}/upload-intents/{iid}/finalize", headers=h).status_code == 409
-    assert cl.put(f"/api/projects/{pid}/upload-intents/{iid}/content", headers=h, content=b"x").status_code == 409
+    assert cl.post(f"/v1/projects/{pid}/artifacts/finalize", headers=h, json={"intent_id": iid}).status_code == 409
+    assert cl.put(f"/v1/projects/{pid}/upload-intents/{iid}/content", headers=h, content=b"x").status_code == 409
 
 
 def test_upload_digest_mismatch_and_bad_archive(env):
     _, _, login = env
     cl, h = login("a")
-    pid = cl.post("/api/projects", json={"name": "p"}, headers=h).json()["id"]
-    aid = cl.post(f"/api/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
+    pid = cl.post("/v1/projects", json={"name": "p"}, headers=h).json()["id"]
+    aid = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
     good = zip_bytes({"a.js": b"1"})
-    r = cl.post(f"/api/projects/{pid}/assets/{aid}/upload-intents", headers=h,
-                json={"expected_size": len(good), "expected_digest": hashlib.sha256(good).hexdigest()}).json()
+    r = cl.post(f"/v1/projects/{pid}/upload-intents", headers=h,
+                json={"asset_id": aid, "expected_size": len(good), "expected_digest": hashlib.sha256(good).hexdigest()}).json()
     assert cl.put(r["upload_url"], headers=h, content=b"A" * len(good)).status_code == 422
     evil = zip_bytes({"../x.js": b"1"})
     iid, fin = upload(cl, h, pid, aid, evil)
     assert fin.status_code == 422 and "rejected" in fin.json()["message"]
-    assert cl.post(f"/api/projects/{pid}/upload-intents/{iid}/finalize", headers=h).status_code == 409
+    assert cl.post(f"/v1/projects/{pid}/artifacts/finalize", headers=h, json={"intent_id": iid}).status_code == 409
 
 
 def test_cross_account_cannot_touch_assets_or_scans(env):
@@ -107,8 +107,8 @@ def test_cross_account_cannot_touch_assets_or_scans(env):
     a, ha = login("a")
     b, hb = login("b")
     pid, aid, _, _ = setup_project(a, ha, zip_bytes({"a.js": b"1"}))
-    assert b.post(f"/api/projects/{pid}/assets", json={"identifier": "z"}, headers=hb).status_code == 404
-    assert b.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers={**hb, "Idempotency-Key": "k" * 12}).status_code == 404
+    assert b.post(f"/v1/projects/{pid}/assets", json={"identifier": "z"}, headers=hb).status_code == 404
+    assert b.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**hb, "Idempotency-Key": "k" * 12}).status_code == 404
 
 
 def test_scan_idempotency_and_cancel(env):
@@ -116,28 +116,28 @@ def test_scan_idempotency_and_cancel(env):
     cl, h = login("a")
     pid, aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
     hk = {**h, "Idempotency-Key": "key-0000001"}
-    r1 = cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers=hk)
+    r1 = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=hk)
     assert r1.status_code == 202 and not r1.json()["replayed"]
-    r2 = cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers=hk)
+    r2 = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=hk)
     assert r2.status_code == 200 and r2.json()["scan_id"] == r1.json()["scan_id"] and r2.json()["replayed"]
-    aid2 = cl.post(f"/api/projects/{pid}/assets", json={"identifier": "other"}, headers=h).json()["id"]
-    assert cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid2}, headers=hk).status_code == 409
-    assert cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers=h).status_code == 422  # no key
+    aid2 = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "other"}, headers=h).json()["id"]
+    assert cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid2}, headers=hk).status_code == 409
+    assert cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=h).status_code == 422  # no key
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM jobs")).scalar_one() == 1
     sid = r1.json()["scan_id"]
-    assert cl.get(f"/api/projects/{pid}/scans/{sid}").json()["state"] == "queued"
-    assert cl.post(f"/api/projects/{pid}/scans/{sid}/cancel", headers=h).status_code == 202
-    assert cl.post(f"/api/projects/{pid}/scans/{sid}/cancel", headers=h).status_code == 409  # terminal
-    assert cl.get(f"/api/projects/{pid}/scans/{sid}/report").status_code == 409
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "queued"
+    assert cl.post(f"/v1/projects/{pid}/scans/{sid}/cancel", headers=h).status_code == 202
+    assert cl.post(f"/v1/projects/{pid}/scans/{sid}/cancel", headers=h).status_code == 409  # terminal
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/report").status_code == 409
 
 
 def test_scan_without_artifact_rejected(env):
     _, _, login = env
     cl, h = login("a")
-    pid = cl.post("/api/projects", json={"name": "p"}, headers=h).json()["id"]
-    aid = cl.post(f"/api/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
-    assert cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "k" * 12}).status_code == 422
+    pid = cl.post("/v1/projects", json={"name": "p"}, headers=h).json()["id"]
+    aid = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
+    assert cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "k" * 12}).status_code == 422
 
 
 @pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
@@ -145,10 +145,34 @@ def test_full_flow_through_api_worker_and_back(env):
     eng, store, login = env
     cl, h = login("a")
     pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
-    sid = cl.post(f"/api/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-e2e-001"}).json()["scan_id"]
+    sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-e2e-001"}).json()["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
-    assert cl.get(f"/api/projects/{pid}/scans/{sid}").json()["state"] == "completed"
-    rep = cl.get(f"/api/projects/{pid}/scans/{sid}/report").json()
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "completed"
+    rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert [f["weakness_id"] for f in rep["findings"]] == ["WK-001"]
+
+
+def test_blueprint_read_endpoints_and_rename(env):
+    eng, store, login = env
+    cl, h = login("a")
+    pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
+    assert cl.patch(f"/v1/projects/{pid}", json={"name": "renamed"}, headers=h).json()["name"] == "renamed"
+    assert [a["id"] for a in cl.get(f"/v1/projects/{pid}/assets").json()["items"]] == [aid]
+    arts = cl.get(f"/v1/projects/{pid}/artifacts").json()["items"]
+    assert len(arts) == 1 and arts[0]["asset_id"] == aid
+    sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-read-001"}).json()["scan_id"]
+    assert [s["scan_id"] for s in cl.get(f"/v1/projects/{pid}/scans").json()["items"]] == [sid]
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["state"] == "queued"
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
+    fs = cl.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"]
+    eid = fs[0]["evidence"][0]["id"]
+    ev = cl.get(f"/v1/projects/{pid}/scans/{sid}/evidence/{eid}").json()
+    assert set(ev) == {"id", "locator", "content_digest", "source_kind"}
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/evidence/{aid}").status_code == 404
+    b, hb = login("b")
+    assert b.get(f"/v1/projects/{pid}/scans/{sid}/evidence/{eid}").status_code == 404
+    assert b.get(f"/v1/projects/{pid}/artifacts").status_code == 404

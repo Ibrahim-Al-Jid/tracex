@@ -1,0 +1,71 @@
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+"""FastAPI application factory. Every dependency is passed in, so tests build isolated apps."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from fastapi import Depends, FastAPI
+from pydantic import BaseModel, Field
+from sqlalchemy import Connection, text
+
+from tracex.api.deps import Deps
+from tracex.security import audit
+from tracex.security.authorization import Principal
+
+log = logging.getLogger("tracex.api")
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+def project_view(row: Any) -> dict[str, Any]:
+    return {"id": str(row.id), "name": row.name, "state": row.state, "created_at": row.created_at.isoformat()}
+
+
+def register(app: FastAPI, d: Deps) -> None:
+    limits, now, project_for, principal_dep, conn_dep = d.limits, d.now, d.project_for, d.principal_dep, d.conn_dep
+
+    @app.post("/v1/projects", status_code=201)
+    def create_project(body: ProjectIn, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        row = conn.execute(
+            text("INSERT INTO projects(account_id,name) VALUES (:a,:n) RETURNING id,name,state,created_at"),
+            {"a": p.account_id, "n": body.name.strip()},
+        ).one()
+        audit.record(conn, event_type="project.create", outcome="allowed", actor_id=p.account_id, project_id=row.id)
+        return project_view(row)
+
+    @app.get("/v1/projects")
+    def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep), limit: int = 0,
+                      offset: int = 0) -> dict[str, Any]:
+        size = min(limit or limits.page_size_default, limits.page_size_max)
+        rows = conn.execute(
+            text("SELECT id,name,state,created_at FROM projects WHERE account_id=:a AND state='active' "
+                 "ORDER BY created_at, id LIMIT :l OFFSET :o"),
+            {"a": p.account_id, "l": size, "o": max(offset, 0)},
+        ).all()
+        return {"items": [project_view(r) for r in rows], "limit": size, "offset": max(offset, 0)}
+
+    @app.patch("/v1/projects/{project_id}")
+    def rename_project(project_id: str, body: ProjectIn, p: Principal = Depends(principal_dep),
+                       conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        proj = project_for(conn, p, project_id)
+        row = conn.execute(text("UPDATE projects SET name=:n, updated_at=:t WHERE id=:i RETURNING id,name,state,created_at"),
+                           {"n": body.name.strip(), "t": now(), "i": proj.id}).one()
+        audit.record(conn, event_type="project.update", outcome="allowed", actor_id=p.account_id, project_id=proj.id)
+        return project_view(row)
+
+    @app.get("/v1/projects/{project_id}")
+    def get_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        return project_view(project_for(conn, p, project_id))
+
+    @app.delete("/v1/projects/{project_id}", status_code=202)
+    def delete_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, str]:
+        row = project_for(conn, p, project_id)
+        # Becomes inaccessible immediately; the purge job is deferred (docs/foundation/known-gaps.md).
+        conn.execute(text("UPDATE projects SET state='deleting', updated_at=:n WHERE id=:i"), {"n": now(), "i": row.id})
+        audit.record(conn, event_type="project.delete", outcome="allowed", actor_id=p.account_id, project_id=row.id)
+        return {"state": "deleting"}

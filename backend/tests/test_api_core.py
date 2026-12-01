@@ -30,7 +30,7 @@ def env(fresh_db_url, tmp_path):
 
     def login(subject: str):
         with eng.begin() as c:
-            acc = c.execute(text("INSERT INTO accounts(issuer,subject) VALUES ('i',:s) RETURNING id"), {"s": subject}).scalar_one()
+            acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"), {"s": subject}).scalar_one()
             tok = sessions.create_session(c, acc, NOW, 3600)
         client = TestClient(app, base_url=ORIGIN)
         client.cookies.set(COOKIE_NAME, tok)
@@ -43,7 +43,7 @@ def env(fresh_db_url, tmp_path):
 
 def test_unauthenticated_is_401_with_error_shape(env):
     _, app, _ = env
-    r = TestClient(app).get("/api/projects")
+    r = TestClient(app).get("/v1/projects")
     assert r.status_code == 401
     assert set(r.json()) == {"code", "message", "request_id", "retryable"}
     assert r.headers["x-request-id"] == r.json()["request_id"]
@@ -53,23 +53,23 @@ def test_unauthenticated_is_401_with_error_shape(env):
 def test_csrf_and_origin_enforced(env):
     _, _, login = env
     c, hdr = login("a")
-    assert c.post("/api/projects", json={"name": "p"}).status_code == 403  # no origin, no csrf
-    assert c.post("/api/projects", json={"name": "p"}, headers={"Origin": ORIGIN}).status_code == 403  # no csrf
-    assert c.post("/api/projects", json={"name": "p"}, headers={**hdr, "Origin": "https://evil.example"}).status_code == 403
-    assert c.post("/api/projects", json={"name": "p"}, headers={"Origin": ORIGIN, "X-CSRF-Token": "bad"}).status_code == 403
-    assert c.post("/api/projects", json={"name": "p"}, headers=hdr).status_code == 201
+    assert c.post("/v1/projects", json={"name": "p"}).status_code == 403  # no origin, no csrf
+    assert c.post("/v1/projects", json={"name": "p"}, headers={"Origin": ORIGIN}).status_code == 403  # no csrf
+    assert c.post("/v1/projects", json={"name": "p"}, headers={**hdr, "Origin": "https://evil.example"}).status_code == 403
+    assert c.post("/v1/projects", json={"name": "p"}, headers={"Origin": ORIGIN, "X-CSRF-Token": "bad"}).status_code == 403
+    assert c.post("/v1/projects", json={"name": "p"}, headers=hdr).status_code == 201
 
 
 def test_cross_account_access_is_404_not_403(env):
     eng, _, login = env
     a, ha = login("a")
     b, hb = login("b")
-    pid = a.post("/api/projects", json={"name": "mine"}, headers=ha).json()["id"]
-    assert a.get(f"/api/projects/{pid}").status_code == 200
-    for r in (b.get(f"/api/projects/{pid}"), b.delete(f"/api/projects/{pid}", headers=hb),
-              b.get("/api/projects/not-a-uuid")):
+    pid = a.post("/v1/projects", json={"name": "mine"}, headers=ha).json()["id"]
+    assert a.get(f"/v1/projects/{pid}").status_code == 200
+    for r in (b.get(f"/v1/projects/{pid}"), b.delete(f"/v1/projects/{pid}", headers=hb),
+              b.get("/v1/projects/not-a-uuid")):
         assert r.status_code == 404 and r.json()["code"] == "not_found"
-    assert b.get("/api/projects").json()["items"] == []
+    assert b.get("/v1/projects").json()["items"] == []
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM audit_events WHERE outcome='denied'")).scalar_one() >= 2
 
@@ -77,24 +77,24 @@ def test_cross_account_access_is_404_not_403(env):
 def test_delete_makes_project_inaccessible(env):
     _, _, login = env
     a, ha = login("a")
-    pid = a.post("/api/projects", json={"name": "x"}, headers=ha).json()["id"]
-    assert a.delete(f"/api/projects/{pid}", headers=ha).status_code == 202
-    assert a.get(f"/api/projects/{pid}").status_code == 404
-    assert a.get("/api/projects").json()["items"] == []
+    pid = a.post("/v1/projects", json={"name": "x"}, headers=ha).json()["id"]
+    assert a.delete(f"/v1/projects/{pid}", headers=ha).status_code == 202
+    assert a.get(f"/v1/projects/{pid}").status_code == 404
+    assert a.get("/v1/projects").json()["items"] == []
 
 
 def test_validation_and_malformed_json(env):
     _, _, login = env
     a, ha = login("a")
-    assert a.post("/api/projects", json={"name": ""}, headers=ha).status_code == 422
-    r = a.post("/api/projects", content=b"{bad", headers={**ha, "Content-Type": "application/json"})
+    assert a.post("/v1/projects", json={"name": ""}, headers=ha).status_code == 422
+    r = a.post("/v1/projects", content=b"{bad", headers={**ha, "Content-Type": "application/json"})
     assert r.status_code == 400 and r.json()["code"] == "malformed_request"
-    big = a.post("/api/projects", content=b"{" + b" " * 2_000_000 + b"}", headers={**ha, "Content-Type": "application/json"})
+    big = a.post("/v1/projects", content=b"{" + b" " * 2_000_000 + b"}", headers={**ha, "Content-Type": "application/json"})
     assert big.status_code == 413
 
 
 def test_expired_and_revoked_sessions_rejected(env):
     eng, app, login = env
     a, ha = login("a")
-    assert a.post("/api/session/logout", headers=ha).status_code == 204
-    assert a.get("/api/session").status_code == 401
+    assert a.post("/v1/logout", headers=ha).status_code == 204
+    assert a.get("/v1/session").status_code == 401

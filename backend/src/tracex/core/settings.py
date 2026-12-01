@@ -17,10 +17,12 @@ class Settings(BaseSettings):
     secret_store_dir: Path = Path("./.local-secrets")
     object_store_bucket: str = "tracex-local"
 
-    oidc_issuer: str = ""
-    oidc_audience: str = ""
-    oidc_client_secret: SecretStr = SecretStr("")
-    oidc_redirect_uri: str = "https://localhost/auth/callback"
+    # Email and password sign-in (ADR-015). Values are the foundation defaults, not approved limits.
+    password_min_length: int = 12
+    password_max_length: int = 128
+    lockout_threshold: int = 5
+    lockout_seconds: int = 15 * 60
+    reset_token_ttl_seconds: int = 30 * 60
 
     session_secret: SecretStr = Field(default=SecretStr(""))
     session_ttl_seconds: int = 8 * 3600

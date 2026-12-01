@@ -9,17 +9,31 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "gen:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o src/api/schema.d.ts",
-    "check:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o /tmp/schema.check.d.ts && diff -q /tmp/schema.check.d.ts src/api/schema.d.ts"
+    "gen:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o src/generated/schema.d.ts",
+    "check:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o /tmp/schema.check.d.ts && diff -q /tmp/schema.check.d.ts src/generated/schema.d.ts"
   },
   "dependencies": {
+    "@hookform/resolvers": "7.0.10",
+    "@radix-ui/react-slot": "1.5.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/react-query": "5.108.4",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.85.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.92.0",
+    "react-router": "8.5.3",
+    "tailwind-merge": "3.7.2",
+    "tailwindcss": "4.3.5",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",

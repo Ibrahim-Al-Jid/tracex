@@ -1,6 +1,6 @@
 # ADR-010: Provisional limits in configs/limits.json
 
-Status: accepted (foundation)
+Status: superseded by ADR-016, which keeps the values and records the reasoning.
 
 ## Context
 The Blueprint gives limits that must not be truncated silently.

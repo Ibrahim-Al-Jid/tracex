@@ -66,3 +66,28 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pip install pytest
       - run: python -m pytest analyzer-runtime/tests -q
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
+      - run: docker compose build
+      - run: docker compose up --detach --wait
+      - name: Smoke test through the web proxy (health, register, sign in, session)
+        run: |
+          set -e
+          O='Origin: http://localhost:8080'
+          curl -fsS http://localhost:8080/v1/health
+          curl -fsS -X POST http://localhost:8080/auth/register -H "$O" -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
+          curl -fsS -c /tmp/jar -X POST http://localhost:8080/auth/login -H "$O" -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
+          curl -fsS -b /tmp/jar http://localhost:8080/v1/session
+      - name: Stop keeps data (what stop.ps1 does without -DeleteData), then start again and sign in
+        run: |
+          set -e
+          docker compose down --remove-orphans
+          docker compose up --detach --wait
+          curl -fsS -X POST http://localhost:8080/auth/login -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --no-color | tail -200
+      - if: always()
+        run: docker compose down --volumes --remove-orphans

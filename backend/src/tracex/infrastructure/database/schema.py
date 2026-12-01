@@ -150,11 +150,21 @@ def _index_foreign_keys() -> None:
 
 # --- identity -------------------------------------------------------------------------------------
 accounts = table(
-    "accounts", c("issuer", sa.Text), c("subject", sa.Text), c("display_name", sa.Text, nullable=True),
-    c("status", sa.Text, default="'active'"), scoped=False, mutable=True,
+    "accounts", c("email", sa.Text), c("password_hash", sa.Text, nullable=True), c("display_name", sa.Text, nullable=True),
+    c("status", sa.Text, default="'active'"), c("failed_login_count", sa.Integer, default="0"),
+    c("locked_until", TS, nullable=True), scoped=False, mutable=True,
 )
-accounts.append_constraint(sa.UniqueConstraint("issuer", "subject"))
+accounts.append_constraint(sa.UniqueConstraint("email"))
 check(accounts, "status", _in("status", ACCOUNT_STATES))
+check(accounts, "email_normalised", "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254")
+check(accounts, "failed_login_count_nonnegative", "failed_login_count >= 0")
+
+# Only a SHA-256 hash of the reset token is stored. A token is single use and expires.
+password_reset_tokens = table(
+    "password_reset_tokens", account_fk(), c("token_hash", sa.Text), c("expires_at", TS), c("used_at", TS, nullable=True),
+    scoped=False,
+)
+password_reset_tokens.append_constraint(sa.UniqueConstraint("token_hash"))
 
 sessions = table(
     "sessions", account_fk(), c("token_hash", sa.Text), c("expires_at", TS),
@@ -165,10 +175,10 @@ check(sessions, "expiry_after_creation", "expires_at > created_at")
 
 model_connections = table(
     "model_connections", account_fk(), c("provider", sa.Text), c("secret_ref", sa.Text),
-    c("capability", JSONB, default="'{}'::jsonb"), c("status", sa.Text, default="'pending'"),
+    c("capability", JSONB, default="'{}'::jsonb"), c("status", sa.Text, default="'pending_verification'"),
     scoped=False, mutable=True,
 )
-check(model_connections, "status", _in("status", ("pending", "verified", "revoked", "failed")))
+check(model_connections, "status", _in("status", ("pending_verification", "ready", "unavailable", "revoked")))
 
 github_connections = table(
     "github_connections", account_fk(), c("install_id", sa.Text), c("permissions", JSONB, default="'{}'::jsonb"),

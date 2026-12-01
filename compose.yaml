@@ -1,5 +1,6 @@
-# Local development stack. UNRUN: this file was written but never started (no Docker daemon on the authoring host).
-# Credentials below are local-only placeholders. Real secrets are never committed (.env is git-ignored).
+# Local stack: PostgreSQL, one-shot migration, API, web. The worker is not included (needs bubblewrap on the host).
+# Credentials below are local-only placeholders. Real secrets live in .env (git-ignored).
+# Verification status: see docs/foundation/docker.md (written, config checked in CI, not yet run on a Docker host).
 services:
   postgres:
     image: postgres:16
@@ -9,7 +10,7 @@ services:
       POSTGRES_DB: tracex
     ports: ["127.0.0.1:5432:5432"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tracex"]
+      test: ["CMD-SHELL", "pg_isready -U tracex -d tracex"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,8 +24,9 @@ services:
       TRACEX_SESSION_SECRET: ${TRACEX_SESSION_SECRET:?set a 32+ character secret in .env}
       TRACEX_OBJECT_STORE_DIR: /data/objects
       TRACEX_SECRET_STORE_DIR: /data/secrets
-      TRACEX_COOKIE_SECURE: "false"
-      TRACEX_ALLOWED_ORIGINS: '["http://localhost:8000"]'
+      TRACEX_ENVIRONMENT: development   # enables the dev-only reset-token log line (ADR-015); never set in production
+      TRACEX_COOKIE_SECURE: "false"   # local http only; must be true behind https
+      TRACEX_ALLOWED_ORIGINS: '["http://localhost:8080"]'
     depends_on:
       postgres: {condition: service_healthy}
 
@@ -32,13 +34,20 @@ services:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: ["uvicorn", "--factory", "tracex.api.main:create", "--host", "0.0.0.0", "--port", "8000"]
     environment: *backend-env
-    ports: ["127.0.0.1:8000:8000"]
     volumes: [data:/data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     depends_on:
       migrate: {condition: service_completed_successfully}
 
-  # The worker needs a host with bubblewrap and the pinned Semgrep tool root. The sandbox cannot run
-  # unprivileged inside a default container, so the worker is not part of this compose stack yet (known gap).
+  web:
+    build: {context: ., dockerfile: apps/web/Dockerfile}
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
 
 volumes:
   pgdata:

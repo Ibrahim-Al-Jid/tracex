@@ -1,3 +1,4 @@
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 """Thin vertical spike: queued job -> isolated static analysis -> evidence -> findings -> published report.
 
 Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls.
@@ -84,7 +85,7 @@ def process_job(
     except leases.StaleLease:
         raise
     except Exception as exc:  # noqa: BLE001 - recorded as failed run with a safe reason code
-        log.error("run failed: %s", type(exc).__name__, exc_info=True)
+        log.error("run failed: %s detail=%s", type(exc).__name__, getattr(exc, "detail", ""), exc_info=True)
         reason = getattr(exc, "status", None) or getattr(exc, "code", None) or type(exc).__name__
         with engine.begin() as c:
             leases.require_current(c, job)

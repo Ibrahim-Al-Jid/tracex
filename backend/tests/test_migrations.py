@@ -97,7 +97,7 @@ def test_run_scoped_links_reject_other_run(engine) -> None:  # type: ignore[no-u
 @pytest.mark.parametrize(
     "sql",
     [
-        "INSERT INTO accounts(issuer,subject) SELECT issuer,subject FROM accounts",  # duplicate issuer+subject
+        "INSERT INTO accounts(email) SELECT email FROM accounts",  # duplicate email
         "UPDATE review_runs SET state='running', ended_at=now()",  # non-terminal with end time
         "UPDATE review_runs SET state='bogus'",
         "UPDATE jobs SET lease_generation=-1",

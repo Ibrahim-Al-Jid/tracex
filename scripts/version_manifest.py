@@ -93,6 +93,7 @@ def generate() -> None:
         "python": {n: {"version": v, "license": py_licence(n)} for n, v in sorted(py.items())},
         "npm": npm_packages(),
         "tools": ci_tool_pins(),
+        "tool_licences": json.loads(POLICY.read_text())["tools"],
         "runtimes": {"python": "3.12", "node": "22"},
     }
     MANIFEST.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
@@ -115,6 +116,9 @@ def check() -> list[str]:
         errors.append("manifest npm versions differ from apps/web/package-lock.json")
     if data["tools"] != ci_tool_pins():
         errors.append("manifest tool pins differ from .github/workflows/ci.yml")
+    if data.get("tool_licences") != policy["tools"]:
+        errors.append("manifest tool licences differ from configs/licence-policy.json")
+    errors += [f"tool {t} has no recorded licence" for t in data["tools"] if t not in policy["tools"]]
     reviewed = policy["reviewed_exceptions"]
     for eco in ("python", "npm"):
         for name, info in data[eco].items():

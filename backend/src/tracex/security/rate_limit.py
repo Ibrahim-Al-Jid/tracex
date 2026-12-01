@@ -32,5 +32,6 @@ class RateLimiter:
 
 
 DEFAULT_RULES: dict[str, tuple[int, float]] = {
-    "login": (10, 6.0), "upload": (30, 2.0), "scan": (10, 6.0), "model_connection": (10, 6.0), "mutation": (120, 0.5),
+    "login": (10, 6.0), "register": (10, 6.0), "password_reset": (5, 12.0), "upload": (30, 2.0), "scan": (10, 6.0),
+    "model_connection": (10, 6.0), "mutation": (120, 0.5),
 }

@@ -1,3 +1,4 @@
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 """Model connections, findings, evidence and export routes. Registered by ``create_app``."""
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
                 "created_at": row.created_at.isoformat()}
 
 
-    @app.post("/api/model-connections", status_code=201)
+    @app.post("/v1/model-connections", status_code=201)
     def create_connection(body: ConnectionIn, p: Principal = Depends(principal_dep),
                           conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         spec = PROVIDERS.get(body.provider)
@@ -43,12 +44,12 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         ref = secrets.put(body.api_key.get_secret_value())
         row = conn.execute(
             text("INSERT INTO model_connections(account_id,provider,secret_ref,capability,status) "
-                 "VALUES (:a,:p,:s,CAST(:c AS jsonb),'verified') RETURNING id,provider,status,capability,created_at"),
+                 "VALUES (:a,:p,:s,CAST(:c AS jsonb),'ready') RETURNING id,provider,status,capability,created_at"),
             {"a": p.account_id, "p": body.provider, "s": ref, "c": json.dumps(spec["capability"])}).one()
         audit.record(conn, event_type="model_connection.create", outcome="allowed", actor_id=p.account_id, target_id=str(row.id))
         return _conn(row)
 
-    @app.get("/api/model-connections")
+    @app.get("/v1/model-connections")
     def list_connections(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         rows = conn.execute(text("SELECT id,provider,status,capability,created_at FROM model_connections "
                                  "WHERE account_id=:a AND status<>'revoked' "
@@ -64,12 +65,12 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
             raise NotFound()
         return row
 
-    @app.get("/api/model-connections/{connection_id}/models")
+    @app.get("/v1/model-connections/{connection_id}/models")
     def models(connection_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         row = _owned(conn, p, connection_id)
         return {"items": PROVIDERS[row.provider]["models"]}
 
-    @app.delete("/api/model-connections/{connection_id}", status_code=204)
+    @app.delete("/v1/model-connections/{connection_id}", status_code=204)
     def revoke_connection(connection_id: str, p: Principal = Depends(principal_dep),
                           conn: Connection = Depends(conn_dep)) -> JSONResponse:
         row = _owned(conn, p, connection_id)
@@ -103,14 +104,14 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
             })
         return out
 
-    @app.get("/api/projects/{project_id}/scans/{scan_id}/findings")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings")
     def list_findings(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
                       conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         return {"items": _findings(conn, proj.id, v.run_id), "scan_state": v.state}
 
-    @app.get("/api/projects/{project_id}/scans/{scan_id}/findings/{finding_id}")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}")
     def get_finding(project_id: str, scan_id: str, finding_id: str, p: Principal = Depends(principal_dep),
                     conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
@@ -120,7 +121,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
                 return f
         raise NotFound()
 
-    @app.get("/api/projects/{project_id}/scans/{scan_id}/export")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/export")
     def export_json(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
                     conn: Connection = Depends(conn_dep)) -> JSONResponse:
         proj = project_for(conn, p, project_id)

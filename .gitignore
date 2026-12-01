@@ -9,3 +9,4 @@ node_modules/
 .mypy_cache/
 .local-secrets/
 dist/
+evaluation/datasets/ossf-cve-benchmark/sources/

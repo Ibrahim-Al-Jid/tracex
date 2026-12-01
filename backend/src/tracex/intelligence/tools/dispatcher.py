@@ -65,7 +65,11 @@ def run_registered_tool(
         except (IndexError, json.JSONDecodeError) as exc:
             raise ToolFailure("runner_protocol_error") from exc
         if outcome.get("status") != "ok":
-            raise ToolFailure(str(outcome.get("status")), str(outcome.get("error", ""))[:200])
+            # Keep enough of the runner's own report to diagnose a failure. The tail is the tool's stderr: rule and
+            # path names, never source snippets from the scanned archive's content beyond what the tool prints.
+            detail = str(outcome.get("error", ""))[:200] or (
+                f"exit_code={outcome.get('exit_code')} stderr_tail={str(outcome.get('stderr_tail', ''))[-400:]}")
+            raise ToolFailure(str(outcome.get("status")), detail)
         output = Path(out_dir) / tool["output_file"]
         if not output.is_file():
             raise ToolFailure("missing_output")
