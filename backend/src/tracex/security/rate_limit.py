@@ -38,10 +38,11 @@ def client_key(request: Any) -> str:
     nginx overwrites ``X-Forwarded-For`` with ``$remote_addr`` (apps/web/nginx.conf), so the first entry is the
     real client. Without the header (direct access, tests) the socket peer is the client.
     """
-    forwarded = request.headers.get("x-forwarded-for", "")
+    forwarded = str(request.headers.get("x-forwarded-for", "") or "")
     if forwarded:
         return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    host = getattr(request.client, "host", None)
+    return str(host) if host else "unknown"
 
 
 DEFAULT_RULES: dict[str, tuple[int, float]] = {
