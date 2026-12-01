@@ -1,4 +1,4 @@
-# TraceX — Master Engineering Blueprint 
+# TraceX Blueprint
 
 Evidence-Driven Hybrid Multi-Agent Security Platform for authorized web application and API review.
 
@@ -23,9 +23,6 @@ Read in order for onboarding. Use delivery for work allocation and release scope
 Complete P1 foundation gates in delivery before claiming the MVP is ready. Create a product repository and independent evaluation repository; add actual code and configuration progressively. No tested setup commands are available yet. Do not commit customer data, credentials or private reports. Only review authorized artifacts/targets.
 
 ## Review status
-This edition consolidates the supplied v2 and subsequent design review into nine English Markdown files. Static package checks cover file count, internal relative file links, Arabic characters, requirement-to-task/test coverage, and obsolete frontend technology references. They do not prove absence of technical errors or implementation feasibility. Exact versions, executable API/DDL, rule packs, licenses, evaluation data, and runtime security need implementation and validation. No benchmark results or implementation status are invented. License and contributors are to be selected by the project owners.
-
-## Consolidation revision v3.1
-This revision retains the nine-document structure, React SPA decision, six product releases and seven evaluation arms. It expands module ownership, specialist profiles, tool onboarding, weakness planning, stage acceptance, threat mapping, scoring and detailed delivery stories. The previous v2 stories were reconciled to the v3 release allocation; the v2 frontend and live-review release allocation are superseded. The source archives remain separate from the active blueprint.
+The nine English Markdown files have been checked for file count, internal relative file links, Arabic characters, requirement-to-task/test coverage, and obsolete frontend technology references. These checks do not prove absence of technical errors or implementation feasibility. Exact versions, executable API/DDL, rule packs, licenses, evaluation data, and runtime security need implementation and validation. No benchmark results or implementation status are invented. License and contributors are to be selected by the project owners.
 
 Foundation still owns executable DDL/OpenAPI, final rule and capability manifests, actual pinned versions and licenses, runtime isolation verification, dataset construction and measured thresholds. This is a design baseline, not a claim of complete implementation, proven research novelty or exhaustive vulnerability coverage.
