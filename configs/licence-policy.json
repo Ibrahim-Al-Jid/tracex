@@ -1,0 +1,38 @@
+{
+  "allowed_markers": [
+    "MIT",
+    "BSD",
+    "Apache",
+    "ISC",
+    "PSF",
+    "Python Software Foundation",
+    "Python-2.0",
+    "MPL",
+    "Mozilla Public License",
+    "0BSD",
+    "Unlicense",
+    "CC0",
+    "Zlib",
+    "BlueOak",
+    "Public Domain"
+  ],
+  "reviewed_exceptions": {
+    "python:psycopg": "LGPL-3.0-only. Unmodified, dynamically used database driver. Recorded as accepted for development only; a human licence decision is required before any distribution (open item).",
+    "python:pgserver": "Metadata declares no licence. Test-only dependency (embedded Postgres for tests), never shipped. Licence not verified; open item."
+  },
+  "tools": {
+    "semgrep": {
+      "licence": "LGPL-2.1 (Semgrep Community Edition engine)",
+      "used_as": "unmodified command-line tool run in the sandbox, installed from PyPI with a pinned version",
+      "rules": "Only rules written by TraceX in rules/ are used (TraceX-authored). Rules from the Semgrep Registry or the semgrep-rules repository are NOT used or bundled: they are under Semgrep Rules License v1.0, which allows internal business use only and forbids use in competing products or SaaS offerings.",
+      "source": "https://docs.semgrep.dev/licensing"
+    }
+  },
+  "datasets": {
+    "ossf-cve-benchmark": {
+      "licence": "MIT",
+      "use": "metadata copied unchanged into evaluation/datasets/ossf-cve-benchmark; analysed source code is downloaded from the upstream projects (each under its own licence) and is not committed",
+      "source": "https://github.com/ossf-cve-benchmark/ossf-cve-benchmark"
+    }
+  }
+}

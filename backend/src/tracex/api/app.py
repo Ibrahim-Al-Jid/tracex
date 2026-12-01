@@ -1,0 +1,139 @@
+"""FastAPI application factory. Every dependency is passed in, so tests build isolated apps."""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import Connection, Engine
+
+from tracex.api import routes_auth, routes_extra, routes_projects, routes_scans, routes_uploads
+from tracex.api.deps import Deps
+from tracex.api.routes_scans import scan_view
+from tracex.core.errors import (
+    ApiError,
+    CommitOnError,
+    Forbidden,
+    Malformed,
+    NotFound,
+    Unauthenticated,
+    Unprocessable,
+)
+from tracex.core.limits import Limits
+from tracex.core.settings import Settings
+from tracex.infrastructure.observability.logging import request_id_var
+from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
+from tracex.modules.identity import sessions
+from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
+from tracex.security import audit
+from tracex.security.authorization import Principal, require_project
+from tracex.security.rate_limit import DEFAULT_RULES, RateLimiter
+from tracex.security.session_policy import COOKIE_NAME, CSRF_HEADER, csrf_ok, origin_ok
+
+log = logging.getLogger("tracex.api")
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _err(status: int, code: str, message: str, retryable: bool = False) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        content={"code": code, "message": message, "request_id": request_id_var.get(), "retryable": retryable},
+    )
+
+
+def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callable[[], datetime] | None = None,
+               limiter: RateLimiter | None = None, store: ObjectStore | None = None,
+               secrets: SecretStore | None = None, reset_delivery: ResetDelivery | None = None) -> FastAPI:
+    now = clock or (lambda: datetime.now(UTC))
+    limiter = limiter or RateLimiter(DEFAULT_RULES)
+    secret = settings.require_session_secret()
+    store = store or LocalObjectStore(settings.object_store_dir)
+    secrets = secrets or LocalSecretStore(settings.secret_store_dir, secret)
+    app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/v1/openapi.json")
+
+    @app.middleware("http")
+    async def envelope(request: Request, call_next):  # type: ignore[no-untyped-def]
+        rid = uuid.uuid4().hex
+        request_id_var.set(rid)
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > limits.max_json_body_bytes and not request.url.path.endswith("/content"):
+            return _err(413, "limit_exceeded", "Request body is too large.")
+        try:
+            response = await call_next(request)
+        except ApiError as exc:  # raised inside dependencies/middleware-level code
+            response = _err(exc.status_code, exc.code, exc.message, exc.retryable)
+        except Exception:  # noqa: BLE001
+            log.error("unhandled error", exc_info=True)
+            response = _err(500, "internal_error", "Something went wrong.")
+        response.headers["X-Request-Id"] = rid
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        return response
+
+    @app.exception_handler(ApiError)
+    async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
+        return _err(exc.status_code, exc.code, exc.message, exc.retryable)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        if any(e.get("type") == "json_invalid" for e in exc.errors()):
+            return _err(400, Malformed.code, "Malformed JSON body.")
+        fields = sorted({".".join(str(p) for p in e["loc"][1:]) for e in exc.errors()})
+        return _err(422, Unprocessable.code, "Invalid fields: " + ", ".join(fields))
+
+    def audit_denied(event_type: str, actor_id: uuid.UUID | None, target: str | None = None) -> None:
+        """Denials are written in their own transaction: the request transaction rolls back on the error."""
+        with engine.begin() as c2:
+            audit.record(c2, event_type=event_type, outcome="denied", actor_id=actor_id, target_id=target)
+
+    def project_for(conn: Connection, p: Principal, project_id: str) -> Any:
+        try:
+            return require_project(conn, p, project_id, audit_denial=False)
+        except NotFound:
+            audit_denied("project.access", p.account_id, project_id[:64])
+            raise
+
+    def conn_dep() -> Any:
+        with engine.begin() as c:
+            try:
+                yield c
+            except CommitOnError:
+                c.commit()  # the failure is itself the record; the route asked for this
+                raise
+
+    def principal_dep(request: Request, conn: Connection = Depends(conn_dep)) -> Principal:
+        p = sessions.resolve(conn, request.cookies.get(COOKIE_NAME), now())
+        if p is None:
+            raise Unauthenticated("Sign in required.")
+        if request.method not in SAFE_METHODS:
+            if not origin_ok(request.headers.get("origin"), settings.allowed_origins):
+                audit_denied("csrf.origin", p.account_id)
+                raise Forbidden("Origin not allowed.")
+            if not csrf_ok(secret, p.token_hash, request.headers.get(CSRF_HEADER)):
+                audit_denied("csrf.token", p.account_id)
+                raise Forbidden("CSRF token missing or invalid.")
+            limiter.check("mutation", str(p.account_id))
+        return p
+    @app.get("/v1/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+
+    d = Deps(engine, settings, limits, now, limiter, secret, store, audit_denied, project_for, principal_dep, conn_dep)
+    routes_auth.register(app, d, reset_delivery or delivery_from_settings(settings))
+    routes_projects.register(app, d)
+    routes_uploads.register(app, d)
+    routes_scans.register(app, d)
+    routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
+                          scan_view=scan_view, secrets=secrets)
+    return app
