@@ -1,0 +1,8 @@
+{
+  "id": "isolation-probe",
+  "version": "1",
+  "argv": ["/usr/bin/python3", "/work/probe/probe.py"],
+  "allowed_env": ["PROBE_MODE", "PROBE_HOST_SECRET", "PROBE_HOST_USER", "TXCANARY_API_KEY"],
+  "extra_ro_binds": [["analyzer-runtime/tests/probe.py", "/work/probe/probe.py"]],
+  "ok_exit_codes": [0]
+}

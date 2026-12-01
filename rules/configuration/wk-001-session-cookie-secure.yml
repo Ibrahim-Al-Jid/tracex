@@ -1,0 +1,13 @@
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+rules:
+  - id: tracex.wk-001.session-cookie-secure-false
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "Express session cookie is configured with secure: false (WK-001, CWE-614)."
+    metadata:
+      weakness_id: WK-001
+      cwe: ["CWE-614"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern: |
+      session({..., cookie: {..., secure: false, ...}, ...})
