@@ -232,13 +232,16 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
         ("POST", "/v1/model-connections"): {"provider": "fake", "api_key": "matrix-key-0001"},
+        ("POST", "/v1/model-connections/{connection_id}/rotate"): {"api_key": "matrix-key-rotated-0001"},
     }
     return bodies.get((policy.method, policy.path))
 
 
 def _extra_headers(policy: RoutePolicy) -> dict[str, str]:
-    if (policy.method, policy.path) == ("POST", "/v1/projects/{project_id}/scans"):
-        return {"Idempotency-Key": "authz-matrix-0001"}
+    # Every side-effect mutation requires an Idempotency-Key (ADR-026), so the matrix sends one on every mutating
+    # row. It is per row, and the database is truncated between tests, so no case can replay another's response.
+    if policy.mutating:
+        return {"Idempotency-Key": f"authz-{policy.method.lower()}-{policy.path}"[:120]}
     return {}
 
 

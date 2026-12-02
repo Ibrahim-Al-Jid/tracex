@@ -135,5 +135,5 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     routes_uploads.register(app, d)
     routes_scans.register(app, d)
     routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
-                          scan_view=scan_view, secrets=secrets, limits=limits, cursor_secret=secret)
+                          scan_view=scan_view, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret)
     return app

@@ -27,3 +27,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 023 Code index built on a small lexer, not a full parser
 - 024 Stable finding identity and rule-based risk policy
 - 025 Secret findings deferred (gate not met)
+- 026 Idempotency-Key on every side-effect mutation
