@@ -25,5 +25,6 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 021 Password reset delivery over SMTP
 - 022 Cursor pagination on every list endpoint
 - 023 Code index built on a small lexer, not a full parser
-- 024 Project purge, and the audit trail outliving the project
-- 025 Digest pinning and reuse of stored bytes at upload finalize
+- 024 Stable finding identity and rule-based risk policy
+- 025 Project purge, and the audit trail outliving the project
+- 026 Digest pinning and reuse of stored bytes at upload finalize

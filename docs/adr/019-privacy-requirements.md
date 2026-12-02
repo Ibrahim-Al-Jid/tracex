@@ -10,7 +10,7 @@ What must TraceX promise about uploaded source code and account data?
 - Model-provider keys go only through the secret store.
 - Audit events keep ids, event type, decision and request id, no code and no passwords.
 - Retention starting values (ADR-016): temp uploads 24 h, raw diagnostics 7 days, audit 90 days, backups 30 days.
-- A project can be deleted, and the purge job that removes its rows and stored objects is built (ADR-024): it runs after
+- A project can be deleted, and the purge job that removes its rows and stored objects is built (ADR-025): it runs after
   `project_purge_grace_seconds` (24 h) and keeps audit and security events with the project reference cleared. Backups are
   not touched by it.
 - Accounts hold an email address and a password hash (ADR-015).
