@@ -51,5 +51,12 @@
       "use": "10 reviewed records copied unchanged into knowledge/advisories/osv-snapshot and pinned by SHA-256; attribution is kept in each record. Licence per source is a first filter, not legal review; widening the snapshot needs a per-source check.",
       "source": "https://osv.dev/docs/ and https://github.com/github/advisory-database"
     }
+  },
+  "exploit_signals": {
+    "cisa-kev": {
+      "licence": "CC0-1.0 (CISA: 'The KEV database is distributed under the Creative Commons 0 1.0 License')",
+      "use": "KEV membership for the CVEs in the pinned advisory snapshot, copied into knowledge/advisories/exploit-signals/SIGNALS.json and pinned by SHA-256. CISA's own terms also say that third-party links inside a KEV record are bound by those third parties' policies, and that using the data does not authorise use of the CISA logo or the DHS seal or imply CISA/DHS endorsement. TraceX does neither.",
+      "source": "https://www.cisa.gov/sites/default/files/licenses/kev/license.txt"
+    }
   }
 }
