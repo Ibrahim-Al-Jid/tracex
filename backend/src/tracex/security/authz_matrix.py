@@ -77,6 +77,8 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("POST", "/v1/model-connections/{connection_id}/verify", ACCOUNT, ACCOUNT_SCOPE, "Verify a connection with the provider"),
     RoutePolicy("POST", "/v1/model-connections/{connection_id}/rotate", ACCOUNT, ACCOUNT_SCOPE, "Replace a connection's stored key"),
     RoutePolicy("GET", "/v1/model-connections/{connection_id}/models", ACCOUNT, ACCOUNT_SCOPE, "Models a connection offers"),
+    RoutePolicy("GET", "/v1/model-connections/{connection_id}/history", ACCOUNT, ACCOUNT_SCOPE,
+                "Safe verification history of a connection"),
     RoutePolicy("DELETE", "/v1/model-connections/{connection_id}", ACCOUNT, ACCOUNT_SCOPE, "Revoke a connection"),
     # Projects
     RoutePolicy("GET", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Read one project"),
