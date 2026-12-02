@@ -46,6 +46,15 @@ network-less namespace and inside the analysis sandbox. The integration is not b
 - CI downloads the osv-scanner binary and checks its SHA-256. Local tests that need it skip when it is absent
   (`/tmp/sg/bin/osv-scanner`).
 
+## Exploit signals (ADR-030)
+
+Each dependency finding can carry a CISA KEV flag and a FIRST EPSS score, taken from the pinned file
+`knowledge/advisories/exploit-signals/SIGNALS.json`. The file is keyed by CVE. `python scripts/exploit_signals.py verify` runs offline and fails when the file no longer
+covers exactly the CVEs of the committed advisory snapshot or its own digest line does not match. Nothing is
+fetched at scan time. Under `risk-policy-2` a signal only raises the risk of a finding that already matched an advisory.
+It never creates one. KEV is CC0. The EPSS terms are not stated as a licence, so the report limitations carry the
+attribution FIRST asks for and the gap is listed in `known-gaps.md`.
+
 ## Found while doing this
 
 The coverage code wrote the state `not_executed`, which the database CHECK does not allow. It now writes `skipped`.
