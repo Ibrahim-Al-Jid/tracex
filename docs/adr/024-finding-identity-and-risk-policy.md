@@ -1,4 +1,4 @@
-# ADR-023: Finding identity v2 and rule-based risk policy
+# ADR-024: Finding identity v2 and rule-based risk policy
 
 Status: **proposed** (needs review by the tech lead).
 
