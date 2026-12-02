@@ -28,15 +28,27 @@ def eligible_files(cap: dict[str, Any], files: list[SnapshotFile]) -> list[Snaps
     return [f for f in files if f.language in cap["languages"]]
 
 
-def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile], scanned: set[str]) -> list[CoverageRecord]:
+def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile], scanned: set[str],
+                     plan: Any = None) -> list[CoverageRecord]:
+    """One record per capability. With a scan plan (R1.2 C6), eligibility and the not_applicable reason come from the
+    plan, so framework applicability, excluded dependency directories and minified bundles are honoured; without one,
+    language alone decides, as in the foundation spike."""
     records = []
     for cap_id in sorted(capabilities):
         cap = capabilities[cap_id]
-        eligible = eligible_files(cap, files)
+        planned = plan.capabilities.get(cap_id) if plan is not None else None
+        if planned is not None:
+            eligible = [f for f in files if f.path in set(planned.eligible)]
+            if planned.state == "not_applicable":
+                records.append(CoverageRecord(cap["id"], "not_applicable", planned.reason, 0, 0))
+                continue
+        else:
+            eligible = eligible_files(cap, files)
+            if not eligible:
+                records.append(CoverageRecord(cap["id"], "not_applicable", "no files in a supported language", 0, 0))
+                continue
         reviewed = [f for f in eligible if f.path in scanned]
-        if not eligible:
-            records.append(CoverageRecord(cap["id"], "not_applicable", "no files in a supported language", 0, 0))
-        elif not reviewed:
+        if not reviewed:
             records.append(CoverageRecord(cap["id"], "not_executed", "the analyser read none of the eligible files", len(eligible), 0))
         else:
             records.append(CoverageRecord(cap["id"], "executed", None, len(eligible), len(reviewed)))

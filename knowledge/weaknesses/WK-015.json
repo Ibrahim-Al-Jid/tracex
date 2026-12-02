@@ -1,0 +1,27 @@
+{
+  "id": "WK-015",
+  "name": "Development error handler registered without a condition",
+  "cwe": [
+    "CWE-215"
+  ],
+  "family": "configuration",
+  "description": "The errorhandler middleware, which sends stack traces to the client, is registered with app.use(...) and nothing around it limits it to development.",
+  "evidence_predicates": [
+    "errorhandler is imported or required in the same file",
+    "the app.use(errorhandler(...)) call is not inside an if statement"
+  ],
+  "rule_refs": [
+    "tracex.wk-015.errorhandler-unconditional"
+  ],
+  "capability_refs": [
+    "CAP-WK-015-errorhandler-unconditional"
+  ],
+  "remediation": "Register errorhandler only when NODE_ENV is development, and use a generic error handler otherwise.",
+  "limitations": [
+    "Deployment impact is unknown: the environment may set NODE_ENV or replace the handler elsewhere.",
+    "Any enclosing if statement suppresses the finding, even a condition that is always true.",
+    "Only a direct import or require in the same file is followed."
+  ],
+  "source_version": "r1.2-1",
+  "status": "experimental"
+}

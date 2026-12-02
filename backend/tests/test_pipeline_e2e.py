@@ -65,7 +65,16 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "succeeded"
         risk = c.execute(text("SELECT severity, priority, confidence, policy_version FROM risk_assessments")).one()
         assert tuple(risk) == ("medium", "triage", "low", "risk-policy-1")  # experimental capability: a person confirms first
-        assert c.execute(text("SELECT count(*) FROM coverage_records WHERE state='executed'")).scalar_one() == 1
+        cov = {r.check_id: (r.state, r.reason) for r in c.execute(text("SELECT check_id, state, reason FROM coverage_records"))}
+        # the fixture imports express-session and nothing else: both session-cookie checks ran, and the checks for the
+        # other middleware are not applicable, each with the package it would need named in the reason (R1.2 C6)
+        executed = {check for check, (state, _) in cov.items() if state == "executed"}
+        assert executed == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly"}
+        assert cov["CAP-WK-001-express-session"] == ("executed", None)
+        assert cov["CAP-WK-015-errorhandler-unconditional"][0] == "not_applicable"
+        assert "errorhandler" in cov["CAP-WK-015-errorhandler-unconditional"][1]
+        assert cov["CAP-WK-016-cors-any-origin-credentials"][0] == "not_applicable"
+        assert "cors" in cov["CAP-WK-016-cors-any-origin-credentials"][1]
         ev = c.execute(text("SELECT locator, content_digest FROM evidence")).one()
         assert "snippet" not in json.dumps(ev.locator) and len(ev.content_digest) == 64
         # the code index is stored for the snapshot and summarised in the report (TRX-24)
@@ -79,7 +88,7 @@ def test_clean_fixture_has_no_findings_but_coverage(fresh_db_url, tmp_path):
     assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM findings")).scalar_one() == 0
-        assert c.execute(text("SELECT count(*) FROM coverage_records")).scalar_one() == 1
+        assert c.execute(text("SELECT count(*) FROM coverage_records")).scalar_one() == len(load_registry().capabilities)
 
 
 def test_cancelled_run_is_not_published(fresh_db_url, tmp_path):
@@ -123,7 +132,7 @@ def test_semgrep_memory_starvation_is_reported_with_its_cause(tmp_path) -> None:
     req.write_text(json.dumps({
         "profile": "static-offline", "tool_id": "semgrep", "source_dir": str(repo / "rules/configuration/fixtures/positive"),
         "rules_dir": str(repo / "rules/configuration"), "output_dir": str(out), "tool_root": str(TOOL_ROOT),
-        "limits": {"memory_bytes": 1_073_741_824}}))
+        "targets": ["app.js"], "limits": {"memory_bytes": 1_073_741_824}}))
     proc = subprocess.run([sys.executable, str(repo / "analyzer-runtime/runner/runner.py"), "--request", str(req)],
                           capture_output=True, text=True, check=False, timeout=120)
     res = json.loads(proc.stdout.strip().splitlines()[-1])

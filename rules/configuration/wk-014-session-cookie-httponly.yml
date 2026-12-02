@@ -1,0 +1,13 @@
+# TraceX-authored rule. Part of the R1.2 rule pack "configuration" (see manifest.json).
+rules:
+  - id: tracex.wk-014.session-cookie-httponly-false
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "Express session cookie is configured with httpOnly: false (WK-014, CWE-1004)."
+    metadata:
+      weakness_id: WK-014
+      cwe: ["CWE-1004"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern: |
+      session({..., cookie: {..., httpOnly: false, ...}, ...})
