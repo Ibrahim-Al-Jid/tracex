@@ -20,6 +20,8 @@ from tracex.modules.findings.identity import cluster_observations
 from tracex.modules.reviews.pipeline import process_job
 
 REPO = repo_root()
+# Advisories in the pinned snapshot that cover lodash 4.17.20 (ranges read from the records, see SNAPSHOT.json)
+LODASH_4_17_20 = {"GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm", "GHSA-r5fr-rjxr-66jc", "GHSA-xxjr-mmjv-4gpg"}
 needs_tools = pytest.mark.skipif(
     not (TOOL_ROOT / "bin" / "osv-scanner").exists() or shutil.which("bwrap") is None,
     reason="needs osv-scanner at /tmp/sg/bin/osv-scanner and bubblewrap")
@@ -145,8 +147,8 @@ def test_vulnerable_lockfile_gives_one_dependency_finding_with_evidence(fresh_db
     assert state == "completed"
     rep = _report(eng)
     deps = [f for f in rep["findings"] if f["weakness_id"] == "WK-002"]
-    assert len(deps) == 2  # lodash 4.17.20 matches two advisories in the pinned snapshot
-    assert {f["locator"]["advisory_id"] for f in deps} == {"GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"}
+    assert len(deps) == 4  # lodash 4.17.20 matches four advisories in the pinned snapshot
+    assert {f["locator"]["advisory_id"] for f in deps} == LODASH_4_17_20
     assert all(f["locator"]["path"] == "package-lock.json" and f["validation_state"] == "needs_review" for f in deps)
     assert any("1 resolved packages from 1 lockfile" in x for x in rep["limitations"])
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
@@ -213,7 +215,7 @@ def test_finding_identity_is_stable_across_runs_and_unrelated_edits(fresh_db_url
     second, _ = _run(_swap_db(pg_admin_url, name), tmp_path / "b", d)
     with second.connect() as c:
         after = sorted(r[0] for r in c.execute(text("SELECT fingerprint FROM findings WHERE weakness_id='WK-002'")))
-    assert before == after and len(before) == 2
+    assert before == after and len(before) == 4
 
 
 # ---- yarn.lock and pnpm-lock.yaml inventory (R1.2 C4 follow-up) ---------------------------------------------------
@@ -308,7 +310,7 @@ def test_yarn_and_pnpm_lockfiles_are_matched_against_the_snapshot(fresh_db_url, 
     assert state == "completed"
     rep = _report(eng)
     deps = [f for f in rep["findings"] if f["weakness_id"] == "WK-002"]
-    assert {f["locator"]["advisory_id"] for f in deps} == {"GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"}
+    assert {f["locator"]["advisory_id"] for f in deps} == LODASH_4_17_20
     assert all(f["locator"]["path"] == name for f in deps)
     assert any("1 resolved packages from 1 lockfile" in x for x in rep["limitations"])
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
@@ -318,8 +320,8 @@ def test_yarn_and_pnpm_lockfiles_are_matched_against_the_snapshot(fresh_db_url, 
 def test_patched_yarn_lockfile_is_clean(fresh_db_url, tmp_path):
     fx = tmp_path / "fx"
     fx.mkdir()
-    (fx / "package.json").write_text('{"name": "fx", "version": "1.0.0", "dependencies": {"lodash": "4.17.21"}}\n')
-    (fx / "yarn.lock").write_text(YARN_VULN.replace("4.17.20", "4.17.21"))
+    (fx / "package.json").write_text('{"name": "fx", "version": "1.0.0", "dependencies": {"lodash": "4.18.1"}}\n')
+    (fx / "yarn.lock").write_text(YARN_VULN.replace("4.17.20", "4.18.1"))
     eng, state = _run(fresh_db_url, tmp_path / "run", fx)
     assert state == "completed" and [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-002"] == []
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
@@ -329,3 +331,18 @@ def test_berry_workspace_only_lockfile_has_no_dependencies():
     """A Berry lockfile whose only entry is the workspace project itself inventories nothing."""
     only_workspace = '__metadata:\n  version: 6\n\n"app@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "app@workspace:."\n'
     assert parse_yarn_lock("yarn.lock", only_workspace).packages == ()
+
+
+
+def test_widened_snapshot_covers_the_package_list_and_skips_malware_records():
+    import importlib.util
+    import zipfile
+    spec = importlib.util.spec_from_file_location("advisory_snapshot", REPO / "scripts" / "advisory_snapshot.py")
+    mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    meta = json.loads(mod.META.read_text())
+    assert meta["record_count"] >= 500 and meta["packages"] == sorted(mod.SEED_PACKAGES)
+    assert all(r.startswith("GHSA-") for r in meta["records"])  # reviewed advisories only, no MAL- malware reports
+    with zipfile.ZipFile(mod.ZIP) as z:
+        names = {json.loads(z.read(n))["affected"][0]["package"]["name"] for n in z.namelist() if json.loads(z.read(n)).get("affected")}
+    assert {"express", "lodash", "jsonwebtoken", "qs"} <= names
