@@ -27,7 +27,9 @@ in `stage_runs.reason` or returned. Codes: `no_applicable_files`, `upstream_fail
 **The stored report is the only source.** Report `report-1` (stored `schema_version` 1) is written once in the publish
 transaction and holds everything: status, scopes, coverage (counts and records), findings with their evidence entries (locator,
 digest, source kind), risk fields, `needs_review`, `suggested_resolution` from the weakness record, limitations and the code
-index summary. `GET .../export` returns `{format: "tracex-export-2", report_digest, report}` where `report` is that stored body
+index summary. The named inapplicable checks are carried over from `report-0` as `not_applicable` (`check_id`, `reason`), derived
+from the same coverage records, so a consumer that only wants to know what was not checked does not have to filter the full
+coverage list. `GET .../export` returns `{format: "tracex-export-2", report_digest, report}` where `report` is that stored body
 as it is. `build_export` is a pure function with no database access, and a test records the SQL of an export request and
 asserts no findings, evidence, risk or coverage table is read. Changing live rows afterwards does not change the export.
 

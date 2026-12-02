@@ -323,7 +323,12 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                "no_applicable_files" if no_files else None)
         _stage(c, job, "report", "completed", now)
         # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
-        # this body and never recomputes it from live tables.
+        # this body and never recomputes it from live tables. The named inapplicable checks are kept from report-0 next
+        # to the coverage records: a consumer that only wants to know what was not checked should not have to filter them
+        # out of the full coverage list, and the two views are derived from the same records so they cannot disagree.
+        inapplicable = [{"check_id": rec["check_id"], "reason": rec["reason"]}
+                        for rec in sorted(coverage_records, key=lambda x: x["check_id"])
+                        if rec["state"] == "not_applicable"]
         payload = {"schema_version": REPORT_SCHEMA, "run_id": str(r), "scan_id": str(scan_id),
                    "status": "partial" if partial else "completed", "generated_at": now.isoformat(),
                    "snapshot_digest": snap.normalized_digest,
@@ -332,6 +337,7 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                                                                   o["locator"].get("start_line", 0), o["fingerprint"])),
                    "coverage": {"counts": dict(sorted(counts.items())),
                                 "records": sorted(coverage_records, key=lambda x: x["check_id"])},
+                   "not_applicable": inapplicable,
                    "exclusions": plan.exclusions + list(snap.exclusions),
                    "limitations": limitations, "partial": partial, "code_index": index.summary()}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
