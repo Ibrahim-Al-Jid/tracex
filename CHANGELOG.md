@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: R1.1 (owner 1)
+- A1, cursor pagination (ADR-022): every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. `limit` and `offset` paging is gone. New `GET /v1/projects/{id}/scans/{id}/evidence` list. OpenAPI contract and generated TypeScript types regenerated; the web client's `ProjectList` type follows.
+
 ## Unreleased: engineering foundation
 - Password reset delivery over SMTP (ADR-021): `TRACEX_SMTP_*` configuration, one plain-text message carrying the link, the development log channel kept for local work, and a refusal to start outside development when no relay is configured. Tested against a real local SMTP server; 8 new tests.
 - R1 database schema (42 tables) with frozen migrations, immutability triggers and tests.
