@@ -47,6 +47,10 @@ def load_registry(root: Path | None = None) -> Registry:
         for f in sorted(pack.glob("*.yml")):
             for rule in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("rules", []):
                 reg.rules[rule["id"]] = {"pack": pack.name, "metadata": rule.get("metadata", {}), "file": str(f.relative_to(root))}
+    for tool in reg.tools.values():  # rules built into a reviewed tool (no rule file), e.g. advisory matching
+        for rid, wid in tool.get("builtin_rules", {}).items():
+            reg.rules[rid] = {"pack": f"builtin:{tool['id']}", "metadata": {"weakness_id": wid},
+                              "file": f"tool-definitions/{tool['id']}.json"}
     validate(reg, root)
     return reg
 
