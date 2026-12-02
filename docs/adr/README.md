@@ -23,3 +23,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 019 Privacy requirements (DRAFT, needs human decision)
 - 020 Public benchmark dataset and tool licences
 - 021 Password reset delivery over SMTP
+- 022 Code index: a zero-dependency JS/TS lexer for R1
