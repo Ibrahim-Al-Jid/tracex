@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import uuid
 import zipfile
 from datetime import timedelta
@@ -14,7 +13,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 from tests.conftest import alembic_config
-from tests.helpers import KeyedClient
+from tests.helpers import KeyedClient, seed_report
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -87,7 +86,7 @@ def fill_run(eng, pid: str, scan_id: str) -> None:
         scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"), {"p": pid, "r": run}).scalar_one()
         version = c.execute(text("SELECT id FROM artifact_versions WHERE project_id=:p"), {"p": pid}).scalar_one()
         stage = c.execute(
-            text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,'static_analysis','completed') "
+            text("UPDATE stage_runs SET state='completed' WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis' "
                  "RETURNING id"), {"p": pid, "r": run}).scalar_one()
         tool = c.execute(
             text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
@@ -115,9 +114,7 @@ def fill_run(eng, pid: str, scan_id: str) -> None:
                        "VALUES (:p,:o,'foundation-0','medium','high','P2','r')"), {"p": pid, "o": occurrence})
         c.execute(text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,eligible_count,reviewed_count) "
                        "VALUES (:p,:r,:s,'CWE-614','executed',1,1)"), {"p": pid, "r": run, "s": scope})
-        c.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
-                       "VALUES (:p,:r,1,:d,:ref)"),
-                  {"p": pid, "r": run, "d": "f" * 64, "ref": "inline:" + json.dumps({"findings": [], "scan_id": scan_id})})
+        seed_report(c, pid, run, {"findings": [], "scan_id": scan_id})
         c.execute(text("INSERT INTO cache_entries(project_id,key_digest,output_ref,versions,expires_at) "
                        "VALUES (:p,:k,'projects/x','{}',:e)"), {"p": pid, "k": "a" * 64, "e": NOW + timedelta(days=1)})
         c.execute(text("INSERT INTO project_memory(project_id,fact_ref,provenance) VALUES (:p,'fact','{}')"), {"p": pid})

@@ -531,6 +531,37 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /** CoverageOut */
+        CoverageOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Records */
+            records: components["schemas"]["CoverageRecordOut"][];
+        };
+        /** CoverageRecordOut */
+        CoverageRecordOut: {
+            /** Check Id */
+            check_id: string;
+            /** Eligible Count */
+            eligible_count: number;
+            /** Reason */
+            reason: string | null;
+            /** Reviewed Count */
+            reviewed_count: number;
+            /** State */
+            state: string;
+        };
+        /** FailureOut */
+        FailureOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Stage */
+            stage: string;
+        };
         /** FinalizeIn */
         FinalizeIn: {
             /** Intent Id */
@@ -595,6 +626,44 @@ export interface components {
         ScanIn: {
             /** Asset Id */
             asset_id: string;
+        };
+        /** StageOut */
+        StageOut: {
+            /** Ended At */
+            ended_at: string | null;
+            /** Label */
+            label: string;
+            /** Message */
+            message: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Stage */
+            stage: string;
+            /** Started At */
+            started_at: string | null;
+            /** State */
+            state: string;
+        };
+        /** StatusOut */
+        StatusOut: {
+            coverage: components["schemas"]["CoverageOut"] | null;
+            /** Ended At */
+            ended_at: string | null;
+            failure: components["schemas"]["FailureOut"] | null;
+            /** Message */
+            message: string;
+            /** Partial */
+            partial: boolean;
+            /** Report Available */
+            report_available: boolean;
+            /** Scan Id */
+            scan_id: string;
+            /** Stages */
+            stages: components["schemas"]["StageOut"][];
+            /** Started At */
+            started_at: string | null;
+            /** State */
+            state: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1689,9 +1758,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["StatusOut"];
                 };
             };
             /** @description Validation Error */
