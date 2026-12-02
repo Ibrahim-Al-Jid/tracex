@@ -28,11 +28,14 @@ from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
+from tracex.modules.findings import lifecycle
 from tracex.modules.findings.identity import FP_VERSION, cluster_observations
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
+from tracex.modules.risk import overrides as risk_overrides
+from tracex.modules.risk import signals as risk_signals
 from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK
 from tracex.modules.risk.policy import assess
 
@@ -212,6 +215,7 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
             known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap,
                               "tool_run": tool_runs[res.tool_id]})
         occurrences: list[dict[str, Any]] = []
+        history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
         for cluster in cluster_observations(known_obs, index):
             wk = cluster.weakness_id
             ev_ids: list[Any] = []
@@ -266,7 +270,10 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                 c.execute(text("INSERT INTO finding_evidence(project_id,run_id,occurrence_id,evidence_id,relation) "
                                "VALUES (:p,:r,:o,:e,'supports')"), {"p": p, "r": r, "o": occ, "e": ev_id})
             stored = c.execute(text("SELECT count(*) FROM finding_evidence WHERE occurrence_id=:o"), {"o": occ}).scalar_one()
-            risk = assess(reg.weaknesses.get(wk), status, stored)
+            aliases = sorted({a for o in cluster.observations for a in o.get("payload", {}).get("aliases", [])}
+                             | {o["locator"].get("advisory_id", "") for o in cluster.observations})
+            risk = assess(reg.weaknesses.get(wk), status, stored, risk_signals.lookup(aliases),
+                          risk_overrides.current(c, p, fid))
             c.execute(
                 text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale) "
                      "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
@@ -280,6 +287,7 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                                 "merged_observations": len(cluster.observations), "severity": risk.severity,
                                 "confidence": risk.confidence, "priority": risk.priority,
                                 "occurrence_id": str(occ), "needs_review": status == "needs_review",
+                                "lifecycle": lifecycle.state_of(history, fp),
                                 "evidence": sorted(ev_entries, key=lambda e: (json.dumps(e["locator"], sort_keys=True), e["id"])),
                                 "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
         scanned = {pth for res in results for pth in res.scanned_paths}
@@ -299,12 +307,24 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
                 {"p": p, "r": r, "s": scope, "k": rec.check_id, "st": rec.state, "re": rec.reason,
                  "e": rec.eligible, "rv": rec.reviewed})
+        executed_weaknesses = {reg.capabilities[rec.check_id]["weakness_id"] for rec in records
+                               if rec.state == "executed" and rec.check_id in reg.capabilities}
+        missing = lifecycle.record_missing(c, p, r, scope, history, {o["fingerprint"] for o in occurrences}, scanned,
+                                           executed_weaknesses)
+        by_state: dict[str, int] = {"new": 0, "persisting": 0, "reopened": 0}
+        for o_ in occurrences:
+            by_state[o_["lifecycle"]] += 1
+        comparison = {"previous_run_id": str(previous_run) if previous_run else None, **by_state,
+                      "not_observed": missing["not_observed"], "not_comparable": missing["not_comparable"]}
         # A run is partial when a registered check did not actually run. The report says so instead of claiming a
         # complete review, and the limitations are derived from the coverage records of this run.
         skipped = [(cid, why) for cid, why in coverage_states if why is not None]
         partial = bool(skipped)
         limitations = ["no model analysis: deterministic rules only",
-                       "risk is a rule-based policy: severity comes from the reviewed weakness record, no CVSS vector or exposure data"]
+                       "risk is a rule-based policy: severity comes from the reviewed weakness record, plus KEV and EPSS signals from a "
+                       "pinned snapshot for dependency advisories and an owner override when one is set; no CVSS vector or exposure data",
+                       "exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
+                       "no formal licence text exists as of 2026-12-02) from pinned snapshots"]
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         if inventory_note:
             limitations.append(inventory_note)
@@ -344,6 +364,7 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                                 "records": sorted(coverage_records, key=lambda x: x["check_id"])},
                    "not_applicable": inapplicable,
                    "exclusions": plan.exclusions + list(snap.exclusions),
+                   "comparison": comparison,
                    "limitations": limitations, "partial": partial, "code_index": index.summary()}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()

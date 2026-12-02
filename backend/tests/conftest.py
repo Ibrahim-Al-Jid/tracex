@@ -1,4 +1,4 @@
-"""Shared fixtures. A real PostgreSQL is required (embedded via pgserver locally; a service in CI)."""
+"""Shared fixtures. A real PostgreSQL is required (embedded via pgserver locally; a service in CI).""" 
 
 from __future__ import annotations
 
