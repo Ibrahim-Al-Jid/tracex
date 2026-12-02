@@ -1,4 +1,4 @@
-# ADR-022: Code index built on a small lexer, not a full parser
+# ADR-023: Code index built on a small lexer, not a full parser
 
 Status: **proposed** (needs review by the tech lead). It changes no dependency.
 
