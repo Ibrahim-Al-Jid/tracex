@@ -10,6 +10,7 @@ Licences here come from package metadata. They are a first filter, not legal adv
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import sys
@@ -77,7 +78,12 @@ def npm_packages() -> dict[str, dict[str, str]]:
 
 
 def ci_tool_pins() -> dict[str, str]:
-    return {m.group(1): m.group(2) for m in re.finditer(r"pip install ([A-Za-z0-9_-]+)==([0-9][^\s]*)", CI.read_text())}
+    text = CI.read_text()
+    pins = {m.group(1): m.group(2) for m in re.finditer(r"pip install ([A-Za-z0-9_-]+)==([0-9][^\s]*)", text)}
+    # binary tools fetched from a GitHub release (checksummed in CI): osv-scanner
+    for m in re.finditer(r"google/osv-scanner/releases/download/v([0-9][0-9.]*)/", text):
+        pins["osv-scanner"] = m.group(1)
+    return pins
 
 
 def write_lock(py: dict[str, str]) -> None:
@@ -119,6 +125,19 @@ def check() -> list[str]:
     if data.get("tool_licences") != policy["tools"]:
         errors.append("manifest tool licences differ from configs/licence-policy.json")
     errors += [f"tool {t} has no recorded licence" for t in data["tools"] if t not in policy["tools"]]
+    for tool_file in sorted((ROOT / "tool-definitions").glob("*.json")):
+        tool = json.loads(tool_file.read_text())
+        if tool["id"] not in policy["tools"]:
+            errors.append(f"tool definition {tool['id']} has no recorded licence in configs/licence-policy.json")
+        if tool["id"] in data["tools"] and tool["version"] != data["tools"][tool["id"]]:
+            errors.append(f"tool definition {tool['id']} version {tool['version']} differs from the CI pin {data['tools'][tool['id']]}")
+    snapshot = ROOT / "scripts" / "advisory_snapshot.py"
+    spec = importlib.util.spec_from_file_location("advisory_snapshot", snapshot)
+    mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    errors += mod.verify()
+    if "advisory_snapshots" not in policy or "osv-npm" not in policy["advisory_snapshots"]:
+        errors.append("advisory snapshot has no recorded licence in configs/licence-policy.json")
     reviewed = policy["reviewed_exceptions"]
     for eco in ("python", "npm"):
         for name, info in data[eco].items():

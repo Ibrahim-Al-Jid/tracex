@@ -33,7 +33,7 @@ NA_NO_LANGUAGE = "no files in a supported language"
 @dataclass(frozen=True)
 class CapabilityPlan:
     capability_id: str
-    state: str  # "applicable" or "not_applicable"
+    state: str  # "applicable", "not_applicable" or "skipped" (a documented skip, e.g. no lockfile)
     reason: str | None
     eligible: tuple[str, ...]  # paths this check should read
 
@@ -105,19 +105,32 @@ def plan_scan(reg: Registry, files: list[Any], root: Path) -> ScanPlan:
     targets: set[str] = set()
     for cap_id, cap in sorted(reg.capabilities.items()):
         app = cap.get("applicability", {})
+        named = app.get("requires_any_file_named", [])
         langs = set(app.get("requires_languages", cap.get("languages", [])))
         globs = app.get("requires_any_file_matching", [])
-        eligible = tuple(
-            f.path for f in analysable
-            if f.language in langs and (not globs or any(fnmatch(PurePosixPath(f.path).name, g) for g in globs)))
+        if named:
+            # a capability that names its files (lockfiles, package.json) is not a source-file check: it is eligible
+            # when one of those files is in the snapshot, and it never adds a target to a source scanner
+            eligible = tuple(f.path for f in files
+                             if PurePosixPath(f.path).name in named and "node_modules" not in PurePosixPath(f.path).parts)
+        else:
+            eligible = tuple(
+                f.path for f in analysable
+                if f.language in langs and (not globs or any(fnmatch(PurePosixPath(f.path).name, g) for g in globs)))
         deps = app.get("requires_any_dependency", [])
+        missing = app.get("when_missing", {})
         if not eligible:
-            plan.capabilities[cap_id] = CapabilityPlan(cap_id, "not_applicable", NA_NO_LANGUAGE, ())
+            if missing.get("state") == "skipped":
+                plan.capabilities[cap_id] = CapabilityPlan(cap_id, "skipped", missing["reason"], ())
+            else:
+                plan.capabilities[cap_id] = CapabilityPlan(
+                    cap_id, "not_applicable", app.get("not_applicable_reason", NA_NO_LANGUAGE), ())
         elif deps and not any(d in declared or d in imported for d in deps):
             plan.capabilities[cap_id] = CapabilityPlan(
                 cap_id, "not_applicable", f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file", ())
         else:
             plan.capabilities[cap_id] = CapabilityPlan(cap_id, "applicable", None, eligible)
-            targets.update(eligible)
+            if cap.get("tool_id") == "semgrep":
+                targets.update(eligible)  # the source scanner's explicit targets; other tools read the files themselves
     plan.targets = sorted(targets)
     return plan

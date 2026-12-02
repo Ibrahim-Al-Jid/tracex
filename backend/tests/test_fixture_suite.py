@@ -115,7 +115,9 @@ def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, f
     if kind == "positive":
         assert mine, f"{cap_id}: positive fixture produced no finding"
         for f in mine:
-            assert len(f["evidence_digest"]) == 64 and f["locator"]["start_line"] >= 1
+            assert len(f["evidence_digest"]) == 64
+            # a dependency finding is located by lockfile, package and version; the others by line
+            assert f["locator"].get("start_line", 1) >= 1 and ("start_line" in f["locator"] or f["locator"]["package"])
             assert (repo_root() / fixture / f["locator"]["path"]).is_file()
     else:
         assert not mine, f"{cap_id}: clean fixture produced {len(mine)} finding(s)"

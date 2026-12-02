@@ -200,3 +200,30 @@ def test_sandbox_failure_never_reports_ok(dirs):
     req["tool_id"] = "no-output"
     req["tool_dir"] = str(td)
     assert run_runner(req)["status"] == "missing_output"
+
+
+def test_advisory_snapshot_is_read_only_and_network_stays_closed(dirs) -> None:
+    """R1.2 negative test: the OSV snapshot bind is the only new capability and it can be read, not changed,
+    and the scanner's usual route to api.osv.dev stays closed."""
+    res = run_runner(base(dirs, tool_id="isolation-probe-db"))
+    assert res["status"] == "ok", res
+    probe = json.loads((dirs[2] / "probe-db.json").read_text())
+    assert probe["db_visible"] is True and probe["db_env"] == "/work/db"  # fixed_env came from the tool definition
+    assert probe["write_db"] is False and probe["delete_db"] is False
+    assert probe["net"] is False
+    assert not (REPO / "knowledge/advisories/osv-snapshot/osv-scalibr/npm/injected").exists()
+
+
+def test_request_cannot_redirect_the_advisory_database(dirs) -> None:
+    """A request may not set the OSV database location: only variables a tool definition allows are accepted."""
+    res = run_runner(base(dirs, tool_id="osv-scanner", tool_root="/nonexistent", tool_dir=str(REPO / "tool-definitions"),
+                          env={"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/tmp/attacker-db"}))
+    assert res["status"] == "rejected" and "not allowed" in res["error"]
+
+
+def test_malformed_fixed_env_in_tool_definition_is_rejected(dirs, tmp_path) -> None:
+    tool_dir = tmp_path / "tools"
+    tool_dir.mkdir()
+    (tool_dir / "bad.json").write_text(json.dumps({"id": "bad", "argv": ["/usr/bin/true"], "fixed_env": {"lower": "x"}}))
+    res = run_runner(base(dirs, tool_id="bad", tool_dir=str(tool_dir)))
+    assert res["status"] == "rejected" and "fixed_env" in res["error"]

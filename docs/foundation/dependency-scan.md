@@ -1,0 +1,51 @@
+# Dependency scan and second tool (R1.2, tasks C4 and C3)
+
+## What exists
+
+| Part | Where | State |
+|---|---|---|
+| OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `tool-definitions/osv-scanner.json` | written and tested with the real binary in the sandbox |
+| Pinned advisory snapshot | `knowledge/advisories/osv-snapshot/` | 10 npm records (curated seed), SHA-256 pinned, verified in CI |
+| Snapshot build and verify | `scripts/advisory_snapshot.py` | `build` needs network and is run by a person; `verify` is offline |
+| npm lockfile inventory (v1, v2, v3) | `backend/src/tracex/modules/dependencies/lockfiles.py` | written and unit-tested |
+| Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | detected by name; NOT tested here, no fixtures yet |
+| Per-tool normalizer map | `NORMALIZERS` in `intelligence/tools/dispatcher.py` | tested; a registered tool without one fails with `no_normalizer` |
+| Second deterministic tool (TOOL-003 internal checks) | `tool-definitions/internal-checks.json`, `analyzer-runtime/checks/internal_checks.py` | two checks, positive and clean fixtures, tested through the sandbox |
+| Weaknesses and capabilities | WK-002, WK-003, three `CAP-*` files | experimental |
+
+## Offline support check (Blueprint 04: "verify the chosen scanner version supports that mode or block the integration")
+
+Verified on 2 Dec 2026, not assumed. osv-scanner 2.7.1 supports `--offline` with a local database laid out as
+`<dir>/osv-scalibr/<ecosystem>/all.zip` and `OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY`
+(https://github.com/google/osv-scanner/blob/main/docs/offline-mode.md). It matched a lockfile to the snapshot inside a
+network-less namespace and inside the analysis sandbox. The integration is not blocked.
+
+## How a run uses it
+
+1. The pipeline lists the capabilities whose files are present. A tool runs only when one of its capabilities has
+   something to check.
+2. No supported lockfile: the dependency capability gets coverage state `skipped` with the reason "no supported
+   lockfile found, so the dependency task was skipped". The tool never runs, the report limitations repeat the reason,
+   and the run is not marked partial (the skip is declared, not a failure).
+3. With a lockfile, osv-scanner runs in the `static-offline` profile. The snapshot is bound read-only at `/work/db`;
+   the database location comes from the tool definition (`fixed_env`), never from a request.
+4. The normalizer turns the raw JSON into observations: one per (lockfile, package version, advisory group); aliases
+   are folded into one group. Locators hold path, package, version and advisory id. No snippets.
+5. Finding identity for a dependency is `ecosystem:name@version|advisory-id` plus the lockfile path. It does not
+   depend on line numbers or file order, so it is stable across runs (tested). Rule matches keep the old identity.
+
+## Limits, stated plainly
+
+- The snapshot is a 10-record seed, not the npm advisory database. A clean result means "no match in this snapshot".
+  Widening it needs a reviewed `build` and a licence check per source (see `configs/licence-policy.json`).
+- A match is not exploitability. Reachability is not analysed. Findings are `needs_review` while the capability is
+  experimental.
+- Only npm lockfiles are inventoried by TraceX itself. OSV-Scanner reads yarn and pnpm lockfiles; that path has no test yet.
+- The internal checks read package.json only: install-time lifecycle scripts, and dependency ranges `*`, `latest`,
+  `x` or empty.
+- CI downloads the osv-scanner binary and checks its SHA-256. Local tests that need it skip when it is absent
+  (`/tmp/sg/bin/osv-scanner`).
+
+## Found while doing this
+
+The coverage code wrote the state `not_executed`, which the database CHECK does not allow. It now writes `skipped`.

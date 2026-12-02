@@ -213,7 +213,10 @@ def run(request: dict) -> dict:
         if key not in tool.get("allowed_env", []) or not re.fullmatch(r"[A-Z_]{1,40}", key) or not isinstance(val, str):
             raise RunnerError(f"environment variable {key!r} is not allowed for this tool")
         env_extra[key] = val
-    profile = {**profile, "env": {**profile.get("env", {}), **env_extra}}
+    fixed_env = tool.get("fixed_env", {})  # set by the reviewed tool definition, never by a request
+    if not all(isinstance(k, str) and isinstance(v, str) and re.fullmatch(r"[A-Z_]{1,40}", k) for k, v in fixed_env.items()):
+        raise RunnerError("malformed fixed_env in tool definition")
+    profile = {**profile, "env": {**profile.get("env", {}), **fixed_env, **env_extra}}
     cmd = bwrap_command(profile, tool, src, rules, out, tool_root, extra_ro, request.get("args", {}), request.get("targets"))
     started = time.monotonic()
     before = resource.getrusage(resource.RUSAGE_CHILDREN)

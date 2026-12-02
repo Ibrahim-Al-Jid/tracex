@@ -3,7 +3,7 @@
 Stated plainly so nothing is assumed to work.
 
 - Rootless OCI isolation backend: not built or tested (no Docker on the build host). Only bubblewrap is tested. 
-- Offline OSV-Scanner: not tried. Semgrep is the only registered tool.
+- Offline OSV-Scanner: verified and integrated on branch r1.2/dependency-scan (seed snapshot only, see docs/foundation/dependency-scan.md).
 - S3 object store adapter: not implemented (local adapter only).
 - HTTP API (Blueprint paths: /v1, /auth; ADR-014) implemented and tested: health, session, register, login (email and password), password reset request and confirm, logout, projects (create, list, get, rename, delete), assets (create, list), upload intents, artifacts (finalize, list), scans (create with Idempotency-Key, list, get, status, cancel, report), findings, evidence (locators and digests only), findings and evidence (locators and digests only), JSON export, model connections (provider "fake" only). Not implemented: GitHub intake (returns 501), real model providers, S3.
 - Authentication (ADR-015) is email and password: argon2id, lockout, reset tokens and session rotation are implemented and tested. Password reset delivery is SMTP (ADR-021): configured relay outside development, server log in development, and the app refuses to start outside development without a relay. Gaps: no retry queue, no bounce handling, no DKIM/SPF setup, no web reset-confirm screen, no email verification, registration reveals whether an email exists (409), per-account lockout allows a 15-minute denial of service on a known address, rate limiter is in-process, no MFA, no breached-password check, the web app has no reset-confirm screen.
