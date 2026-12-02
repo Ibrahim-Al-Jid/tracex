@@ -169,7 +169,8 @@ def test_exclusions_and_inapplicable_checks_are_reported_with_reasons(fresh_db_u
     state_, reason, eligible, reviewed = cov["CAP-WK-016-cors-any-origin-credentials"]
     assert (state_, eligible, reviewed) == ("not_applicable", 0, 0) and "cors" in reason
     assert {n["check_id"] for n in rep["not_applicable"]} == {
-        "CAP-WK-015-errorhandler-unconditional", "CAP-WK-016-cors-any-origin-credentials"}
+        "CAP-WK-015-errorhandler-unconditional", "CAP-WK-016-cors-any-origin-credentials",
+        "CAP-WK-018-npm-insecure-lockfile-source", "CAP-WK-019-npm-insecure-npmrc"}
 
 
 @needs_tool
@@ -186,6 +187,9 @@ def test_repository_without_javascript_runs_no_tool_and_every_check_is_not_appli
         "CAP-WK-002-npm-lockfile": "skipped",
         "CAP-WK-003-npm-lifecycle-script": "not_applicable",
         "CAP-WK-003-npm-unpinned-range": "not_applicable",
+        "CAP-WK-017-npm-non-registry-dependency": "not_applicable",
+        "CAP-WK-018-npm-insecure-lockfile-source": "not_applicable",
+        "CAP-WK-019-npm-insecure-npmrc": "not_applicable",
     }
     assert cov["CAP-WK-001-express-session"][1] == "no files in a supported language"
     assert cov["CAP-WK-003-npm-lifecycle-script"][1] == "no package.json in the snapshot"
