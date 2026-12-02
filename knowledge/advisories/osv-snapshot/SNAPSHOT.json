@@ -1,0 +1,23 @@
+{
+  "ecosystem": "npm",
+  "format": 1,
+  "latest_record_modified": "2026-10-17T02:55:38.085813876Z",
+  "licence": "CC-BY-4.0 (GitHub Advisory Database records); see configs/licence-policy.json",
+  "record_count": 10,
+  "records": [
+    "GHSA-29mw-wpgm-hmr9",
+    "GHSA-35jh-r3h4-6jhm",
+    "GHSA-93q8-gq69-wqmw",
+    "GHSA-c2qf-rxjj-qqgw",
+    "GHSA-hrpp-h998-j3pp",
+    "GHSA-p6mc-m468-83gw",
+    "GHSA-qw6h-vgh9-j6wx",
+    "GHSA-rv95-896h-c2vc",
+    "GHSA-vh95-rmgr-6w4m",
+    "GHSA-xvch-5gv4-984h"
+  ],
+  "source": "https://api.osv.dev/v1/vulns/<id>",
+  "version": "npm-2026-10-17",
+  "zip_path": "osv-scalibr/npm/all.zip",
+  "zip_sha256": "45424fbcf1d9c3df2064b74cdd0c168220a427c97679c16d4f2bb391df796d7a"
+}
