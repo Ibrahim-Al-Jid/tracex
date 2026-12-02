@@ -61,6 +61,10 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
 
     Each observation needs ``weakness_id`` and ``locator`` (path, start_line, end_line). Output order is deterministic.
     """
+    # An observation with an ``identity`` (a dependency advisory on a package version) is its own finding: it has no
+    # line to overlap with, and its anchor is the identity, so it is stable when the lockfile is reordered.
+    keyed = [o for o in observations if o.get("identity")]
+    observations = [o for o in observations if not o.get("identity")]
     ordered = sorted(observations, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"],
                                                   o["locator"]["end_line"], o.get("rule_id", "")))
     clusters: list[Cluster] = []
@@ -73,7 +77,11 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
             continue
         clusters.append(Cluster(o["weakness_id"], loc["path"], loc["start_line"], loc["end_line"], [o]))
     seen: dict[tuple[str, str, str], int] = {}
+    for o in sorted(keyed, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["identity"])):
+        clusters.append(Cluster(o["weakness_id"], o["locator"]["path"], 0, 0, [o], anchor=f"dep:{o['identity']}"))
     for c in clusters:
+        if c.anchor != "module":
+            continue
         c.anchor = _anchor(index, c.path, c.start_line)
         key = (c.weakness_id, c.path, c.anchor)
         c.ordinal = seen.get(key, 0)

@@ -1,0 +1,17 @@
+{
+  "pack": "configuration",
+  "version": "1",
+  "tool_id": "semgrep",
+  "files": {
+    "wk-001-session-cookie-secure.yml": "ebc9f48c83e15a4287f00598758bea96b76154ec4d98bcba1302975b5eaa2a25",
+    "wk-014-session-cookie-httponly.yml": "4414558023d1d600983aaa516b506b6c44d185fdcb7ed119728b32dd96e6d38f",
+    "wk-015-errorhandler-unconditional.yml": "1bc33ae551dc0d51fe2f4ab99d867139ccfd7a4495eba52ab9e42b631696ad26",
+    "wk-016-cors-reflect-with-credentials.yml": "c8d502895ef263adb99babad3e94937fa220909e4555d5d271fd6aa740f6ff9a"
+  },
+  "rules": [
+    "tracex.wk-001.session-cookie-secure-false",
+    "tracex.wk-014.session-cookie-httponly-false",
+    "tracex.wk-015.errorhandler-unconditional",
+    "tracex.wk-016.cors-any-origin-with-credentials"
+  ]
+}

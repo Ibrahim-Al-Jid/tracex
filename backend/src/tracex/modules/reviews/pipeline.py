@@ -21,16 +21,18 @@ from sqlalchemy import Connection, Engine, text
 from tracex.core.limits import Limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
 from tracex.intelligence.tools.dispatcher import ToolFailure, run_registered_tool
-from tracex.intelligence.tools.registry import Registry, require_valid
+from tracex.intelligence.tools.registry import Registry, pack_digest, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
+from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
 from tracex.modules.findings.identity import FP_VERSION, cluster_observations
-from tracex.modules.ingestion.snapshot import extract_zip
+from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.coverage import compute_coverage
+from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK
 from tracex.modules.risk.policy import assess
 
@@ -126,15 +128,18 @@ def process_job(
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
             snap = extract_zip(data, Path(td) / "src", limits)
             index = index_snapshot(snap, limits.code_index_max_file_bytes)  # reads text only, executes nothing
+            plan = plan_scan(reg, snap.files, snap.root)  # what applies and what is left out, with reasons
             with engine.begin() as c:
                 leases.require_current(c, job)
                 _check_not_cancelled(c, job)
                 _stage(c, job, "ingest", "completed", now)
                 _stage(c, job, "static_analysis", "running", now)
-            stage = "static_analysis"
-            tool_id = "semgrep"
-            result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits)
-        return _publish(engine, job, ctx, snap, result, reg, now, index)
+            stage = "static_analysis"  # the stage a failure inside this block is recorded against
+            results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
+                                           targets=plan.targets if tool_id == "semgrep" else None)
+                       for tool_id in _tools_to_run(reg, snap.files)]
+            inventory_note = _inventory_note(snap)
+        return _publish(engine, job, ctx, snap, results, reg, now, index, plan, inventory_note)
     except RunCancelled:
         with engine.begin() as c:
             _close_open_stages(c, job, now, None, None)
@@ -154,7 +159,28 @@ def process_job(
         return f"failed:{reason}"
 
 
-def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index: CodeIndex) -> str:  # type: ignore[no-untyped-def]
+def _tools_to_run(reg: Registry, files: list[SnapshotFile]) -> list[str]:
+    """A tool runs only when at least one of its capabilities has something to check; never run for nothing."""
+    return sorted({c["tool_id"] for c in reg.capabilities.values() if eligible_files(c, files)})
+
+
+def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
+    """What the dependency task read, from our own parser: a count, no package contents in the report."""
+    npm = [p for p in find_lockfiles([f.path for f in snap.files]) if p.rsplit("/", 1)[-1] in ("package-lock.json", "npm-shrinkwrap.json")]
+    if not npm:
+        return None
+    total, bad = 0, 0
+    for path in npm:
+        try:
+            total += len(parse_npm_lock(path, (snap.root / path).read_text(encoding="utf-8", errors="replace")).packages)
+        except LockfileError:
+            bad += 1
+    note = f"dependency inventory: {total} resolved npm packages from {len(npm) - bad} lockfile(s)"
+    return note + (f"; {bad} lockfile(s) could not be parsed" if bad else "")
+
+
+def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
+             plan: ScanPlan, inventory_note: str | None = None) -> str:
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         leases.require_current(c, job)
@@ -165,18 +191,26 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
         persist_index(c, p, snapshot_id, index)
         stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
                           {"p": p, "r": r}).scalar_one()
-        tool_run = c.execute(
-            text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
-                 "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
-            {"p": p, "r": r, "s": stage, "t": result.tool_id, "v": result.tool_version,
-             "cd": hashlib.sha256(b"rules/configuration").hexdigest()}).scalar_one()
+        tool_runs: dict[str, Any] = {}
+        for res in results:
+            pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
+            # the config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2)
+            tool_runs[res.tool_id] = c.execute(
+                text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
+                     "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
+                {"p": p, "r": r, "s": stage, "t": res.tool_id, "v": res.tool_version,
+                 "cd": pack_digest(reg, pack)}).scalar_one()
         files = {f.path: f for f in snap.files}
         known_obs: list[dict[str, Any]] = []
-        for obs in result.observations:
-            cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"]), None)
+        for res, obs in ((tr, o) for tr in results for o in tr.observations):
+            cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"] and x["tool_id"] == res.tool_id), None)
             if cap is None or obs["locator"]["path"] not in files:
                 continue  # unknown rule or path outside the snapshot: never publish
-            known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap})
+            planned = plan.capabilities.get(cap["id"])
+            if planned is not None and obs["locator"]["path"] not in planned.eligible:
+                continue  # the check was not applicable to this file (excluded or not eligible): never publish
+            known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap,
+                              "tool_run": tool_runs[res.tool_id]})
         occurrences: list[dict[str, Any]] = []
         for cluster in cluster_observations(known_obs, index):
             wk = cluster.weakness_id
@@ -187,14 +221,14 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
                 obs_id = c.execute(
                     text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,normalized_payload) "
                          "VALUES (:p,:r,:s,:t,'rule_match',:rule,CAST(:loc AS jsonb),CAST(:pl AS jsonb)) RETURNING id"),
-                    {"p": p, "r": r, "s": scope, "t": tool_run, "rule": obs["rule_id"], "loc": json.dumps(loc),
-                     "pl": json.dumps({"weakness_id": wk})}).scalar_one()
+                    {"p": p, "r": r, "s": scope, "t": obs["tool_run"], "rule": obs["rule_id"], "loc": json.dumps(loc),
+                     "pl": json.dumps({"weakness_id": wk, **obs.get("payload", {})})}).scalar_one()
                 ev_row = c.execute(
                     text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,"
                          "provenance,source_kind) VALUES (:p,:r,:s,:a,CAST(:loc AS jsonb),:d,CAST(:pv AS jsonb),"
                          "'tool_observation') RETURNING id"),
                     {"p": p, "r": r, "s": scope, "a": ctx.av_id, "loc": json.dumps(loc), "d": files[loc["path"]].digest,
-                     "pv": json.dumps({"tool_run_id": str(tool_run), "observation_id": str(obs_id),
+                     "pv": json.dumps({"tool_run_id": str(obs["tool_run"]), "observation_id": str(obs_id),
                                       "rule_id": obs["rule_id"]})}
                 ).scalar_one()
                 ev_ids.append(ev_row)
@@ -238,7 +272,9 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
                      "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
                 {"p": p, "o": occ, "v": POLICY_VERSION_RISK, "s": risk.severity, "c": risk.confidence, "pr": risk.priority,
                  "ra": risk.rationale})
-            loc0 = {"path": cluster.path, "start_line": cluster.start_line, "end_line": cluster.end_line}
+            first = cluster.observations[0]["locator"]
+            loc0 = ({"path": cluster.path, "start_line": cluster.start_line, "end_line": cluster.end_line}
+                    if "start_line" in first else dict(first))  # dependency findings have no line, only a package version
             occurrences.append({"finding_id": str(fid), "fingerprint": fp, "weakness_id": wk, "validation_state": status,
                                 "locator": loc0, "evidence_digest": files[cluster.path].digest,
                                 "merged_observations": len(cluster.observations), "severity": risk.severity,
@@ -246,13 +282,16 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
                                 "occurrence_id": str(occ), "needs_review": status == "needs_review",
                                 "evidence": sorted(ev_entries, key=lambda e: (json.dumps(e["locator"], sort_keys=True), e["id"])),
                                 "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
-        scanned = set(result.scanned_paths)
+        scanned = {pth for res in results for pth in res.scanned_paths}
         coverage_states: list[tuple[str, str | None]] = []
-        coverage_records: list[dict[str, Any]] = []
-        for rec in compute_coverage(reg.capabilities, snap.files, scanned):
-            coverage_states.append((rec.check_id, rec.reason if rec.state != "not_applicable" else None))
-            coverage_records.append({"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
-                                     "eligible_count": rec.eligible, "reviewed_count": rec.reviewed})
+        records = compute_coverage(reg.capabilities, snap.files, scanned, plan)
+        coverage_records: list[dict[str, Any]] = [
+            {"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
+             "eligible_count": rec.eligible, "reviewed_count": rec.reviewed} for rec in records]
+        for rec in records:
+            # not_applicable and declared skips (no lockfile) carry their reason but do not make a run partial; a
+            # check whose eligible files were not read does, so the report says what was not looked at
+            coverage_states.append((rec.check_id, rec.reason if rec.state == "skipped" and not rec.declared else None))
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
@@ -265,6 +304,9 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
         limitations = ["no model analysis: deterministic rules only",
                        "risk is a rule-based policy: severity comes from the reviewed weakness record, no CVSS vector or exposure data"]
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
+        if inventory_note:
+            limitations.append(inventory_note)
+        limitations += [f"check {rec.check_id} skipped: {rec.reason}" for rec in records if rec.declared]
         for f in index.files:
             if f.parse_state == "failed":
                 limitations.append(f"code index: {f.path} could not be parsed ({f.reason})")
@@ -275,7 +317,8 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
         for rec_ in coverage_records:
             counts[rec_["state"]] = counts.get(rec_["state"], 0) + 1
         scan_id = c.execute(text("SELECT review_id FROM review_runs WHERE id=:r"), {"r": r}).scalar_one()
-        no_files = all(rec_["state"] == "not_applicable" for rec_ in coverage_records)
+        # nothing had anything to run on: every check was not applicable, or declared its own skip (no lockfile)
+        no_files = all(rec.state == "not_applicable" or rec.declared for rec in records)
         _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
                "no_applicable_files" if no_files else None)
         _stage(c, job, "report", "completed", now)
@@ -285,9 +328,11 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
                    "status": "partial" if partial else "completed", "generated_at": now.isoformat(),
                    "snapshot_digest": snap.normalized_digest,
                    "scopes": [{"scope_id": str(scope), "asset_id": str(ctx.asset_id), "perspective": "source"}],
-                   "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"])),
+                   "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"],
+                                                                  o["locator"].get("start_line", 0), o["fingerprint"])),
                    "coverage": {"counts": dict(sorted(counts.items())),
                                 "records": sorted(coverage_records, key=lambda x: x["check_id"])},
+                   "exclusions": plan.exclusions + list(snap.exclusions),
                    "limitations": limitations, "partial": partial, "code_index": index.summary()}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()

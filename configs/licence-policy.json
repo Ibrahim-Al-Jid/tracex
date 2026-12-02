@@ -26,6 +26,16 @@
       "used_as": "unmodified command-line tool run in the sandbox, installed from PyPI with a pinned version",
       "rules": "Only rules written by TraceX in rules/ are used (TraceX-authored). Rules from the Semgrep Registry or the semgrep-rules repository are NOT used or bundled: they are under Semgrep Rules License v1.0, which allows internal business use only and forbids use in competing products or SaaS offerings.",
       "source": "https://docs.semgrep.dev/licensing"
+    },
+    "osv-scanner": {
+      "licence": "Apache-2.0",
+      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
+      "source": "https://github.com/google/osv-scanner/blob/main/LICENSE"
+    },
+    "internal-checks": {
+      "licence": "TraceX-authored (analyzer-runtime/checks/internal_checks.py)",
+      "used_as": "standard-library Python script run in the sandbox",
+      "source": "this repository"
     }
   },
   "datasets": {
@@ -33,6 +43,13 @@
       "licence": "MIT",
       "use": "metadata copied unchanged into evaluation/datasets/ossf-cve-benchmark; analysed source code is downloaded from the upstream projects (each under its own licence) and is not committed",
       "source": "https://github.com/ossf-cve-benchmark/ossf-cve-benchmark"
+    }
+  },
+  "advisory_snapshots": {
+    "osv-npm": {
+      "licence": "CC-BY-4.0 for GitHub Advisory Database records (each record keeps its own id and origin)",
+      "use": "10 reviewed records copied unchanged into knowledge/advisories/osv-snapshot and pinned by SHA-256; attribution is kept in each record. Licence per source is a first filter, not legal review; widening the snapshot needs a per-source check.",
+      "source": "https://osv.dev/docs/ and https://github.com/github/advisory-database"
     }
   }
 }

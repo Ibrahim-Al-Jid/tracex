@@ -27,9 +27,14 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: /usr/bin/python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
+      - run: |
+          curl -fsSL -o /tmp/sg/bin/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/sg/bin/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/sg/bin/osv-scanner
       - run: cd backend && python -m pytest tests -q
       - run: python backend/scripts/export_openapi.py --check
       - run: python scripts/version_manifest.py
+      - run: python scripts/advisory_snapshot.py
       - run: TRACEX_SESSION_SECRET=0123456789012345678901234567890123456789 docker compose config -q
   web:
     runs-on: ubuntu-24.04

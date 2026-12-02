@@ -1,0 +1,17 @@
+{
+  "id": "osv-scanner",
+  "name": "OSV-Scanner (offline lockfile matching)",
+  "version": "2.7.1",
+  "license": "Apache-2.0",
+  "profile": "static-offline",
+  "argv": ["{tool_root}/bin/osv-scanner", "scan", "source", "--offline", "--format", "json", "--all-packages",
+           "--output-file", "/work/out/osv.json", "--verbosity", "error", "-r", "/work/src"],
+  "ok_exit_codes": [0, 1],
+  "output_file": "osv.json",
+  "fixed_env": {"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/work/db"},
+  "extra_ro_binds": [["knowledge/advisories/osv-snapshot", "/work/db"]],
+  "rule_pack": "dependency",
+  "builtin_rules": {"osv.npm.advisory-match": "WK-002"},
+  "accepted_lockfiles": ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"],
+  "notes": "--offline reads only the pinned advisory snapshot bound at /work/db and sends nothing anywhere (verified on osv-scanner 2.7.1 inside a network-less namespace). Exit 1 means vulnerabilities were found. A snapshot with no supported lockfile is skipped by the dispatcher before the tool runs."
+}

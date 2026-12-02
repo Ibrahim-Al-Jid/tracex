@@ -1,0 +1,14 @@
+{
+  "id": "internal-checks",
+  "name": "TraceX internal reviewed checks (TOOL-003)",
+  "version": "1",
+  "license": "TraceX-authored",
+  "profile": "static-offline",
+  "argv": ["/usr/bin/python3", "/work/checks/internal_checks.py", "/work/src", "/work/out/internal-checks.json"],
+  "ok_exit_codes": [0],
+  "output_file": "internal-checks.json",
+  "extra_ro_binds": [["analyzer-runtime/checks/internal_checks.py", "/work/checks/internal_checks.py"]],
+  "rule_pack": "internal-checks",
+  "builtin_rules": {"ic.npm.lifecycle-script": "WK-003", "ic.npm.unpinned-dependency-range": "WK-003"},
+  "notes": "Deterministic, standard-library-only reads of package.json. Never executes anything from the scanned source."
+}
