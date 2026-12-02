@@ -6,9 +6,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from fastapi import Depends, FastAPI, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
@@ -23,6 +26,8 @@ from tracex.core.errors import (
 )
 from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
+from tracex.modules.reviews import status as pub
+from tracex.modules.reviews.report import load_report
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -34,15 +39,80 @@ class ScanIn(BaseModel):
     asset_id: str
 
 
-def scan_view(conn: Connection, project_id: Any, scan_id: str) -> Any:
+class StageOut(BaseModel):
+    stage: str
+    label: str
+    state: str  # queued | running | completed | skipped | failed | cancelled
+    message: str | None
+    reason_code: str | None
+    started_at: str | None
+    ended_at: str | None
+
+
+class FailureOut(BaseModel):
+    stage: str
+    code: str
+    message: str
+
+
+class CoverageRecordOut(BaseModel):
+    check_id: str
+    state: str
+    reason: str | None
+    eligible_count: int
+    reviewed_count: int
+
+
+class CoverageOut(BaseModel):
+    counts: dict[str, int]
+    records: list[CoverageRecordOut]
+
+
+class ScanOut(BaseModel):
+    scan_id: str
+    state: str  # queued | running | completed | partial | failed | cancelled
+    message: str
+    ended_at: str | None
+
+
+class StatusOut(BaseModel):
+    scan_id: str
+    state: str  # queued | running | completed | partial | failed | cancelled
+    message: str
+    partial: bool
+    started_at: str | None
+    ended_at: str | None
+    failure: FailureOut | None
+    stages: list[StageOut]
+    coverage: CoverageOut | None  # null until a report is published
+    report_available: bool
+
+
+@dataclass(frozen=True)
+class ScanRow:
+    """One scan as the API sees it. ``state`` is already the public state; ``raw_state`` never leaves the server."""
+
+    review_id: Any
+    run_id: Any
+    state: str
+    raw_state: str
+    started_at: datetime | None
+    ended_at: datetime | None
+
+
+def scan_view(conn: Connection, project_id: Any, scan_id: str) -> ScanRow:
     sid = parse_id(scan_id)
     row = conn.execute(
-        text("SELECT r.id AS review_id, rr.id AS run_id, rr.state, rr.ended_at FROM reviews r JOIN review_runs rr "
+        text("SELECT r.id AS review_id, rr.id AS run_id, rr.state, rr.started_at, rr.ended_at FROM reviews r JOIN review_runs rr "
              "ON rr.review_id=r.id AND rr.project_id=r.project_id WHERE r.id=:s AND r.project_id=:p "
              "ORDER BY rr.attempt DESC LIMIT 1"), {"s": sid, "p": project_id}).first() if sid else None
     if row is None:
         raise NotFound()
-    return row
+    return ScanRow(row.review_id, row.run_id, pub.public_run_state(row.state), row.state, row.started_at, row.ended_at)
+
+
+def _iso(v: datetime | None) -> str | None:
+    return v.isoformat() if v else None
 
 
 def register(app: FastAPI, d: Deps) -> None:
@@ -89,6 +159,9 @@ def register(app: FastAPI, d: Deps) -> None:
              "d": hashlib.sha256(limits.model_dump_json().encode()).hexdigest()})
         conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
                      {"p": proj.id, "r": run, "a": asset.id})
+        for sid_, _label in pub.STAGES:  # every stage is visible as queued from the moment the scan exists
+            conn.execute(text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,:g,'queued')"),
+                         {"p": proj.id, "r": run, "g": sid_})
         conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,:k)"),
                      {"p": proj.id, "r": run, "k": f"run:{run}"})
         audit.record(conn, event_type="scan.create", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(rid))
@@ -111,19 +184,30 @@ def register(app: FastAPI, d: Deps) -> None:
                  "ORDER BY r.created_at, r.id LIMIT :l"),
             {"p": proj.id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
         page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.review_id)])
-        return {"items": [{"scan_id": str(r.review_id), "state": r.state,
-                           "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in page.rows],
+        return {"items": [{"scan_id": str(r.review_id), "state": pub.public_run_state(r.state),
+                           "message": pub.run_message(r.state), "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in page.rows],
                 "next_cursor": page.next_cursor}
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/status")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/status", response_model=StatusOut)
     def get_scan_status(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
                         conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        stages = conn.execute(text("SELECT stage_id,state FROM stage_runs WHERE project_id=:p AND run_id=:r "
-                                   "ORDER BY created_at,id"), {"p": proj.id, "r": v.run_id}).all()
-        # Public activity projection: states only, no internal identifiers or raw output.
-        return {"scan_id": str(v.review_id), "state": v.state, "stages": [{"stage": s.stage_id, "state": s.state} for s in stages]}
+        rows = conn.execute(text("SELECT stage_id,state,reason,started_at,ended_at FROM stage_runs "
+                                 "WHERE project_id=:p AND run_id=:r"), {"p": proj.id, "r": v.run_id}).all()
+        order = {sid_: n for n, sid_ in enumerate(pub.STAGE_IDS)}
+        stages = [pub.stage_view(r) for r in sorted(rows, key=lambda r: order.get(r.stage_id, 99))]
+        # Coverage comes from the stored report (the same body the report and export return), not from live tables.
+        cov = None
+        report = conn.execute(text("SELECT payload_ref FROM reports WHERE run_id=:r AND project_id=:p"),
+                              {"r": v.run_id, "p": proj.id}).scalar()
+        if report is not None:
+            cov = json.loads(report[len("inline:"):]).get("coverage")
+        # Public activity projection: fixed vocabulary and allowlisted messages, no internal identifiers or raw output.
+        return {"scan_id": str(v.review_id), "state": v.state, "message": pub.run_message(v.state),
+                "partial": v.state == "partial", "started_at": _iso(v.started_at), "ended_at": _iso(v.ended_at),
+                "failure": pub.failure_view(stages) if v.state == "failed" else None, "stages": stages,
+                "coverage": cov, "report_available": report is not None}
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}")
     def get_evidence(project_id: str, scan_id: str, evidence_id: str, p: Principal = Depends(principal_dep),
@@ -142,7 +226,7 @@ def register(app: FastAPI, d: Deps) -> None:
     def get_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        return {"scan_id": str(v.review_id), "state": v.state, "ended_at": v.ended_at.isoformat() if v.ended_at else None}
+        return {"scan_id": str(v.review_id), "state": v.state, "message": pub.run_message(v.state), "ended_at": _iso(v.ended_at)}
 
     @app.post("/v1/projects/{project_id}/scans/{scan_id}/cancel", status_code=202)
     def cancel_scan(project_id: str, scan_id: str, idempotency_key: idempotency.IdempotencyKey,
@@ -157,6 +241,10 @@ def register(app: FastAPI, d: Deps) -> None:
         if locked in ("completed", "partial", "failed", "cancelled"):
             raise Conflict("The scan already finished.")
         conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"), {"n": now(), "r": v.run_id})
+        # The stages say the same thing as the run: nothing that has not finished is left queued or running.
+        conn.execute(text("UPDATE stage_runs SET state='cancelled', ended_at=:n, updated_at=:n "
+                          "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
+                     {"n": now(), "p": proj.id, "r": v.run_id})
         audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(v.review_id))
         view = {"state": "cancelled"}
         done.record(status_code=202, body=view)
@@ -166,7 +254,6 @@ def register(app: FastAPI, d: Deps) -> None:
     def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        ref = conn.execute(text("SELECT payload_ref FROM reports WHERE run_id=:r AND project_id=:p"), {"r": v.run_id, "p": proj.id}).scalar()
-        if ref is None:
-            raise Conflict("The report is not ready.")
-        return json.loads(ref[len("inline:"):])
+        body, _digest = load_report(conn, proj.id, v.run_id, v.state, audit_denied=d.audit_denied,
+                                    actor_id=p.account_id, target=str(v.review_id))
+        return JSONResponse(content=json.loads(body))

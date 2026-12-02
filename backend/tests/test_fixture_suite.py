@@ -95,8 +95,12 @@ def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict
 def parity_projection(payload: dict) -> dict:
     """The report without the ids that are generated per run."""
     out = dict(payload)
-    out.pop("run_id", None)
+    for k in ("run_id", "scan_id", "scopes", "generated_at"):
+        out.pop(k, None)
     out["findings"] = [{k: v for k, v in f.items() if k != "finding_id"} for f in payload["findings"]]
+    for f in out["findings"]:
+        f.pop("occurrence_id", None)
+        f["evidence"] = [{k: v for k, v in e.items() if k != "id"} for e in f["evidence"]]
     return out
 
 

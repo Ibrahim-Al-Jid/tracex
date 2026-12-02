@@ -100,7 +100,10 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings/{f['finding_id']}").json() == f
     exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     assert exp.status_code == 200 and "attachment" in exp.headers["content-disposition"]
-    assert exp.json()["format"] == "tracex-export-1" and exp.json()["findings"] == items and exp.json()["coverage"]
+    assert exp.json()["format"] == "tracex-export-2"
+    rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
+    assert exp.json()["report"] == rep and exp.json()["report"]["coverage"]["records"]
+    assert [x["finding_id"] for x in rep["findings"]] == [x["finding_id"] for x in items]
     for path in ("findings", "export", f"findings/{f['finding_id']}"):
         assert b.get(f"/v1/projects/{pid}/scans/{sid}/{path}").status_code == 404
 
