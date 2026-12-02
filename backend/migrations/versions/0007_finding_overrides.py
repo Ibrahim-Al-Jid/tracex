@@ -31,6 +31,12 @@ def upgrade() -> None:
     )
     op.execute("CREATE INDEX ix_finding_overrides_project_id_finding_id ON finding_overrides (project_id, finding_id)")
     op.execute("CREATE INDEX ix_finding_overrides_actor_id ON finding_overrides (actor_id)")
+    # Append-only is enforced, not just intended: the same function 0002 installed, which the purge job may bypass only
+    # for the project it is purging (0005), so the history cannot be edited or dropped by any other path.
+    op.execute(
+        "CREATE TRIGGER trg_finding_overrides_immutable BEFORE UPDATE OR DELETE ON finding_overrides "
+        "FOR EACH ROW EXECUTE FUNCTION tracex_forbid_mutation()"
+    )
 
 
 def downgrade() -> None:

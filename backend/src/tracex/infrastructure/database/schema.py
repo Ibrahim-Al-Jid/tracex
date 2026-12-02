@@ -557,5 +557,5 @@ _index_foreign_keys()
 IMMUTABLE_TABLES = (
     "artifact_versions", "run_manifests", "evidence", "validation_decisions", "reports",
     "audit_events", "security_events", "model_usage", "finding_evidence", "evidence_links",
-    "candidate_evidence", "scope_artifacts",
+    "candidate_evidence", "scope_artifacts", "finding_overrides",
 )
