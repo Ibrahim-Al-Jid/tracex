@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
+from tracex.api import idempotency
 from tracex.api.deps import Deps
 from tracex.core.errors import (
     CommitOnError,
@@ -68,6 +69,7 @@ class RejectedArchive(Unprocessable, CommitOnError):
 
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, limiter, store, audit_denied, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.store, d.audit_denied, d.project_for, d.principal_dep, d.conn_dep
+    secret = d.secret
 
     @app.post("/v1/projects/{project_id}/assets", status_code=201)
     def create_asset(project_id: str, body: AssetIn, p: Principal = Depends(principal_dep),
@@ -119,10 +121,16 @@ def register(app: FastAPI, d: Deps) -> None:
                 "next_cursor": page.next_cursor}
 
     @app.post("/v1/projects/{project_id}/upload-intents", status_code=201)
-    def create_intent(project_id: str, body: IntentIn, p: Principal = Depends(principal_dep),
-                      conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def create_intent(project_id: str, body: IntentIn, idempotency_key: idempotency.IdempotencyKey,
+                      p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
         asset = asset_owned(conn, proj.id, body.asset_id)
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="upload_intent.create",
+                                 key=idempotency_key, project_id=proj.id,
+                                 payload={"asset_id": str(asset.id), "expected_size": body.expected_size,
+                                          "expected_digest": body.expected_digest})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         limiter.check("upload", str(p.account_id))
         if body.expected_size > limits.zip_max_compressed_bytes:
             raise PayloadTooLarge("Archive exceeds the upload size limit.")
@@ -134,36 +142,52 @@ def register(app: FastAPI, d: Deps) -> None:
              "d": body.expected_digest, "s": body.expected_size,
              "e": now() + timedelta(seconds=limits.temp_upload_ttl_seconds)},
         )
-        return {"id": str(iid), "upload_url": f"/v1/projects/{proj.id}/upload-intents/{iid}/content"}
+        view = {"id": str(iid), "upload_url": f"/v1/projects/{proj.id}/upload-intents/{iid}/content"}
+        done.record(status_code=201, body=view)
+        return view
 
     @app.put("/v1/projects/{project_id}/upload-intents/{intent_id}/content", status_code=204)
-    async def put_content(project_id: str, intent_id: str, request: Request, p: Principal = Depends(principal_dep),
-                          conn: Connection = Depends(conn_dep)) -> Response:
+    async def put_content(project_id: str, intent_id: str, request: Request,
+                          idempotency_key: idempotency.IdempotencyKey,
+                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Response:
         proj = project_for(conn, p, project_id)
         intent = intent_row(conn, proj.id, intent_id)
-        if intent.state != "pending" or intent.expires_at <= now():
-            raise Conflict("Upload intent is not open.")
         data = b""
         async for chunk in request.stream():
             data += chunk
             if len(data) > intent.expected_size:
                 raise PayloadTooLarge("Upload is larger than declared.")
+        # The bytes are the payload, so the digest is taken after reading them. A retry of a completed upload
+        # replays the 204 before the intent-state check, which is why the state is checked after this point.
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="upload_content.put",
+                                 key=idempotency_key, project_id=proj.id,
+                                 payload={"intent_id": str(intent.id), "size": len(data),
+                                          "sha256": hashlib.sha256(data).hexdigest()})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
+        if intent.state != "pending" or intent.expires_at <= now():
+            raise Conflict("Upload intent is not open.")
         if len(data) != intent.expected_size or hashlib.sha256(data).hexdigest() != intent.expected_digest:
             raise Unprocessable("Upload does not match the declared size and digest.")
         key = intent.object_key.split("@")[0]
         try:
-            stored = store.put(key, data)
+            stored_object = store.put(key, data)
         except ObjectStoreError as exc:
             raise Unprocessable("Object could not be stored.") from exc
         conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
-                     {"k": f"{key}@{stored.version}", "n": now(), "i": intent.id})
+                     {"k": f"{key}@{stored_object.version}", "n": now(), "i": intent.id})
+        done.record(status_code=204)
         return Response(status_code=204)
 
     @app.post("/v1/projects/{project_id}/artifacts/finalize", status_code=201)
-    def finalize(project_id: str, body: FinalizeIn, p: Principal = Depends(principal_dep),
-                 conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def finalize(project_id: str, body: FinalizeIn, idempotency_key: idempotency.IdempotencyKey,
+                 p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
         intent = intent_row(conn, proj.id, body.intent_id)
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="artifact.finalize",
+                                 key=idempotency_key, project_id=proj.id, payload={"intent_id": str(intent.id)})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         if intent.state != "pending" or intent.expires_at <= now():
             raise Conflict("Upload intent is not open.")  # a finalized intent can never be reused
         if "@" not in intent.object_key:
@@ -188,4 +212,6 @@ def register(app: FastAPI, d: Deps) -> None:
                  "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
             {"p": proj.id, "a": art, "k": key, "v": version, "d": intent.expected_digest, "s": intent.expected_size}).scalar_one()
         conn.execute(text("UPDATE upload_intents SET state='finalized', updated_at=:n WHERE id=:i"), {"n": now(), "i": intent.id})
-        return {"artifact_id": str(art), "artifact_version_id": str(av)}
+        view = {"artifact_id": str(art), "artifact_version_id": str(av)}
+        done.record(status_code=201, body=view)
+        return view

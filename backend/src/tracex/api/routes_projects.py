@@ -10,7 +10,10 @@ from fastapi import Depends, FastAPI, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
+from tracex.api import idempotency
 from tracex.api.deps import Deps
+from tracex.core.errors import NotFound
+from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.security import audit
 from tracex.security.authorization import Principal
@@ -29,15 +32,24 @@ def project_view(row: Any) -> dict[str, Any]:
 
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, project_for, principal_dep, conn_dep = d.limits, d.now, d.project_for, d.principal_dep, d.conn_dep
+    secret = d.secret
 
     @app.post("/v1/projects", status_code=201)
-    def create_project(body: ProjectIn, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def create_project(body: ProjectIn, idempotency_key: idempotency.IdempotencyKey,
+                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+        name = body.name.strip()
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="project.create",
+                                 key=idempotency_key, payload={"name": name})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         row = conn.execute(
             text("INSERT INTO projects(account_id,name) VALUES (:a,:n) RETURNING id,name,state,created_at"),
-            {"a": p.account_id, "n": body.name.strip()},
+            {"a": p.account_id, "n": name},
         ).one()
         audit.record(conn, event_type="project.create", outcome="allowed", actor_id=p.account_id, project_id=row.id)
-        return project_view(row)
+        view = project_view(row)
+        done.record(status_code=201, body=view)
+        return view
 
     @app.get("/v1/projects")
     def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
@@ -55,22 +67,43 @@ def register(app: FastAPI, d: Deps) -> None:
         return {"items": [project_view(r) for r in page.rows], "next_cursor": page.next_cursor}
 
     @app.patch("/v1/projects/{project_id}")
-    def rename_project(project_id: str, body: ProjectIn, p: Principal = Depends(principal_dep),
-                       conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def rename_project(project_id: str, body: ProjectIn, idempotency_key: idempotency.IdempotencyKey,
+                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
+        name = body.name.strip()
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="project.rename",
+                                 key=idempotency_key, project_id=proj.id,
+                                 payload={"project_id": str(proj.id), "name": name})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         row = conn.execute(text("UPDATE projects SET name=:n, updated_at=:t WHERE id=:i RETURNING id,name,state,created_at"),
-                           {"n": body.name.strip(), "t": now(), "i": proj.id}).one()
+                           {"n": name, "t": now(), "i": proj.id}).one()
         audit.record(conn, event_type="project.update", outcome="allowed", actor_id=p.account_id, project_id=proj.id)
-        return project_view(row)
+        view = project_view(row)
+        done.record(status_code=200, body=view)
+        return view
 
     @app.get("/v1/projects/{project_id}")
     def get_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         return project_view(project_for(conn, p, project_id))
 
     @app.delete("/v1/projects/{project_id}", status_code=202)
-    def delete_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, str]:
+    def delete_project(project_id: str, idempotency_key: idempotency.IdempotencyKey,
+                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+        # The replay is answered before the project lookup: a deleted project is no longer active, so a retry
+        # of a successful delete returns the first result rather than a 404. Records are per account, so this
+        # read reveals nothing about another account's project.
+        target = parse_id(project_id)
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="project.delete",
+                                 key=idempotency_key, project_id=target,
+                                 payload={"project_id": str(target)}) if target else None
+        if done is not None and (stored := done.stored()) is not None:
+            return done.replay(stored)
         row = project_for(conn, p, project_id)
+        if done is None:  # an unparseable id can only be a 404, raised above
+            raise NotFound()
         # Becomes inaccessible immediately; the purge job is deferred (docs/foundation/known-gaps.md).
         conn.execute(text("UPDATE projects SET state='deleting', updated_at=:n WHERE id=:i"), {"n": now(), "i": row.id})
         audit.record(conn, event_type="project.delete", outcome="allowed", actor_id=p.account_id, project_id=row.id)
+        done.record(status_code=202, body={"state": "deleting"})
         return {"state": "deleting"}

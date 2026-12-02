@@ -10,6 +10,7 @@ Stage 0 (foundation) contains a **reference spike**: a thin, working slice throu
 | Projects, assets | create, list, get, rename, delete; asset create and list | `backend/src/tracex/api/routes_projects.py` |
 | Uploads | upload intents, content PUT, finalize with archive validation | `routes_uploads.py` |
 | Scans | create with Idempotency-Key, list, status, cancel, report | `routes_scans.py` |
+| Idempotency-Key | required on every side-effect mutation, replay and 409 conflict (ADR-025) | `api/idempotency.py` |
 | Findings, evidence, export, model connections | read endpoints, JSON export, provider "fake" only | `routes_extra.py` |
 | Pipeline and worker | ZIP to sandboxed Semgrep to evidence, finding, coverage, report; one job at a time | `modules/reviews/pipeline.py`, `worker/main.py` |
 | Analyser rule | one Semgrep rule: Express session cookie `secure: false` (CWE-614) | `rules/configuration/`, `capabilities/`, `knowledge/` |
@@ -24,7 +25,7 @@ Stage 0 (foundation) contains a **reference spike**: a thin, working slice throu
 - OpenAPI contract export, generated TypeScript types, drift tests; version and licence manifest; CI; ADR-001 to 020.
 
 ## Does not exist at all (R1 must build it)
-GitHub intake (returns 501), real model provider, S3 adapter, rootless OCI isolation backend, offline OSV scanning, upload, scan and report screens in the web app, cursor pagination, Idempotency-Key on all mutations, project purge job, accessibility and browser E2E tests, email delivery, email verification, MFA, additional weakness rules.
+GitHub intake (returns 501), real model provider, S3 adapter, rootless OCI isolation backend, offline OSV scanning, upload, scan and report screens in the web app, cursor pagination, project purge job, accessibility and browser E2E tests, email delivery, email verification, MFA, additional weakness rules.
 
 ## Decisions R1 depends on (still open)
 ADR-017 framework scope, ADR-018 hosting cost, ADR-019 privacy (drafts, needs human decision); psycopg LGPL-3.0 before distribution.
