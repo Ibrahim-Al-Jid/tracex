@@ -14,7 +14,7 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 class KeyedClient(TestClient):
     """A test client that behaves like a correct caller.
 
-    Every side-effect mutation carries a fresh Idempotency-Key (ADR-022), so a test that is not about
+    Every side-effect mutation carries a fresh Idempotency-Key (ADR-026), so a test that is not about
     idempotency does not have to invent one. A test that is about idempotency passes its own key in
     ``headers``, which is kept as it is.
     """
