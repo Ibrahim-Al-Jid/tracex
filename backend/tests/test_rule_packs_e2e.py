@@ -1,0 +1,175 @@
+"""R1.2 rule packs against real Semgrep in the sandbox: every capability's positive and clean fixture, files the
+uploaded repository tries to hide from the scanner, and real exclusions. No mocks of the tool."""
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import shutil
+import zipfile
+from pathlib import Path
+
+import pytest
+from alembic import command
+from sqlalchemy import create_engine, text
+from tests.conftest import alembic_config
+from tests.helpers import make_world
+from tests.test_pipeline_e2e import NOW, TOOL_ROOT
+
+from tracex.core.limits import load_limits, repo_root
+from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.intelligence.tools.dispatcher import run_registered_tool
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.reviews.pipeline import process_job
+
+needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
+                                reason="needs semgrep at /tmp/sg (see docs/foundation) and bubblewrap")
+
+_spec = importlib.util.spec_from_file_location("tx_runner", repo_root() / "analyzer-runtime" / "runner" / "runner.py")
+runner = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
+_spec.loader.exec_module(runner)  # type: ignore[union-attr]
+
+
+def _all_files(d: Path) -> list[str]:
+    return sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file())
+
+
+def _zip_tree(files: dict[str, str]) -> bytes:
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for name, body in sorted(files.items()):
+            z.writestr(name, body)
+    return b.getvalue()
+
+
+def _run_zip(fresh_db_url, tmp_path, files: dict[str, str]):  # type: ignore[no-untyped-def]
+    command.upgrade(alembic_config(fresh_db_url), "head")
+    eng = create_engine(fresh_db_url)
+    w = make_world(eng, with_job=True)
+    store = LocalObjectStore(tmp_path / "obj")
+    key = f"projects/{w['project_id']}/artifacts/a.zip"
+    so = store.put(key, _zip_tree(files))
+    with eng.begin() as c:
+        art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
+                        {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
+        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                       "VALUES (:p,:a,:k,:v,:d,:s)"),
+                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        job = leases.claim_next(c, "w1", NOW, 60)
+    state = process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
+    with eng.connect() as c:
+        rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
+        cov = {r.check_id: (r.state, r.reason, r.eligible_count, r.reviewed_count)
+               for r in c.execute(text("SELECT check_id, state, reason, eligible_count, reviewed_count FROM coverage_records"))}
+    return state, rep, cov
+
+
+# ---- runner: explicit targets -------------------------------------------------------------------------------
+
+def test_runner_names_every_target_and_never_the_whole_tree() -> None:
+    tool = json.loads((repo_root() / "tool-definitions" / "semgrep.json").read_text())
+    argv = runner.expand_argv(tool["argv"], {"{tool_root}": "/t"}, ["a.js", "src/b.ts"])
+    assert argv[-2:] == ["/work/src/a.js", "/work/src/src/b.ts"] and "/work/src" not in argv
+    assert "--disable-nosem" in argv and "--no-git-ignore" in argv and "--metrics=off" in argv
+
+
+@pytest.mark.parametrize("bad", [None, [], ["../x.js"], ["/etc/passwd"], ["-f"], ["a//b.js"], ["./a.js"], ["a\0b.js"], [3]])
+def test_runner_rejects_missing_or_unsafe_targets(bad) -> None:  # type: ignore[no-untyped-def]
+    with pytest.raises(runner.RunnerError):
+        runner.expand_targets(bad)
+
+
+def test_dispatcher_does_not_scan_the_tree_when_nothing_is_eligible(tmp_path: Path) -> None:
+    (tmp_path / "a.js").write_text("x\n")
+    res = run_registered_tool(load_registry(), "semgrep", tmp_path, "configuration", TOOL_ROOT, load_limits(), targets=[])
+    assert res.status == "no_targets" and res.observations == []
+
+
+# ---- every capability's fixtures, run through the real tool ----------------------------------------------------
+
+@needs_tool
+@pytest.mark.parametrize("cap_id", sorted(load_registry().capabilities))
+def test_capability_positive_fixture_fires_only_its_rule_and_clean_fixture_is_silent(cap_id: str) -> None:
+    reg = load_registry()
+    cap = reg.capabilities[cap_id]
+    repo = repo_root()
+    pos, clean = repo / cap["fixtures"]["positive"], repo / cap["fixtures"]["clean"]
+    hit = run_registered_tool(reg, "semgrep", pos, cap["rule_pack"], TOOL_ROOT, load_limits(), targets=_all_files(pos))
+    assert {o["rule_id"] for o in hit.observations} == {cap["rule_id"]}
+    assert {o["locator"]["path"] for o in hit.observations} == {p for p in _all_files(pos) if p.endswith((".js", ".ts"))}
+    assert {o["weakness_id"] for o in hit.observations} == {cap["weakness_id"]}
+    none = run_registered_tool(reg, "semgrep", clean, cap["rule_pack"], TOOL_ROOT, load_limits(), targets=_all_files(clean))
+    assert none.observations == [] and set(none.scanned_paths) == set(_all_files(clean))  # read, and found nothing
+
+
+# ---- ignored repository scanner settings ---------------------------------------------------------------------
+
+POSITIVE = (repo_root() / "rules/configuration/fixtures/wk-014/positive/app.js").read_text()  # weak setting on line 4
+HOSTILE = {
+    ".semgrepignore": "*\n!.semgrepignore\n",  # tries to hide everything
+    ".gitignore": "app.js\nsrc/\n",
+    ".semgrep.yml": "rules: []\n",
+    ".semgrep/settings.yml": "anonymous_user_id: x\n",
+    "src/.semgrepignore": "*.js\n",
+}
+
+
+def _findings(rep: dict) -> list[tuple[str, str, int]]:
+    return sorted((f["weakness_id"], f["locator"]["path"], f["locator"]["start_line"]) for f in rep["findings"])
+
+
+SESSION_HEAD = "const express = require('express');\nconst session = require('express-session');\nconst app = express();\n"
+
+
+@needs_tool
+def test_scanner_settings_inside_the_uploaded_repository_do_not_change_the_result(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """The same two weak configurations, once as uploaded plainly and once wrapped in everything a repository can use
+    to steer Semgrep: ignore files at the root and in a subfolder, .gitignore, a config file, a settings folder and
+    inline suppression comments. The findings must be identical."""
+    call = "app.use(session({%s\n  secret: 'k',\n  cookie: { secure: true, httpOnly: false },\n}));\n"
+    expected = [("WK-014", "app.js", 4), ("WK-014", "src/server.js", 4)]
+    hostile = {"app.js": SESSION_HEAD + call % " // nosemgrep", "src/server.js": SESSION_HEAD + call % " // nosem", **HOSTILE}
+    state, rep, cov = _run_zip(fresh_db_url, tmp_path, hostile)
+    assert state == "completed"
+    assert _findings(rep) == expected
+    assert cov["CAP-WK-014-express-session-httponly"] == ("executed", None, 2, 2)
+    assert rep["exclusions"] == []  # nothing the repository asked to hide became an exclusion
+
+
+@needs_tool
+def test_a_nosemgrep_comment_alone_cannot_suppress_a_finding(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    body = ("const session = require('express-session');\napp.use(session({ // nosemgrep\n  secret: 'k',\n"
+            "  cookie: { httpOnly: false },\n}));\n")
+    state, rep, _ = _run_zip(fresh_db_url, tmp_path, {"app.js": body})
+    assert state == "completed" and [f["weakness_id"] for f in rep["findings"]] == ["WK-014"]
+
+
+# ---- real exclusions and inapplicable checks --------------------------------------------------------------------
+
+@needs_tool
+def test_exclusions_and_inapplicable_checks_are_reported_with_reasons(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    files = {
+        "package.json": json.dumps({"dependencies": {"express": "4.19.2", "express-session": "1.18.0"}}),
+        "app.js": POSITIVE,
+        "node_modules/vendor/index.js": POSITIVE,  # dependency code: would match, must not be analysed or reported
+        "public/bundle.min.js": POSITIVE,
+        "scripts/tool.py": "print(1)\n",
+    }
+    state, rep, cov = _run_zip(fresh_db_url, tmp_path, files)
+    assert state == "completed"  # inapplicable checks are not gaps
+    assert _findings(rep) == [("WK-014", "app.js", 4)]
+    assert rep["exclusions"] == [{"path": "node_modules/vendor/index.js", "reason": "dependency_directory"},
+                                 {"path": "public/bundle.min.js", "reason": "minified_bundle"}]
+    assert cov["CAP-WK-014-express-session-httponly"] == ("executed", None, 1, 1)
+    state_, reason, eligible, reviewed = cov["CAP-WK-016-cors-any-origin-credentials"]
+    assert (state_, eligible, reviewed) == ("not_applicable", 0, 0) and "cors" in reason
+    assert {n["check_id"] for n in rep["not_applicable"]} == {
+        "CAP-WK-015-errorhandler-unconditional", "CAP-WK-016-cors-any-origin-credentials"}
+
+
+@needs_tool
+def test_repository_without_javascript_runs_no_tool_and_every_check_is_not_applicable(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    state, rep, cov = _run_zip(fresh_db_url, tmp_path, {"main.py": "print(1)\n", "README.md": "x\n"})
+    assert state == "completed" and rep["findings"] == []
+    assert {v[0] for v in cov.values()} == {"not_applicable"} and {v[1] for v in cov.values()} == {"no files in a supported language"}

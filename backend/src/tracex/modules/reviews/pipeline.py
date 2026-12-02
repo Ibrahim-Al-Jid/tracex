@@ -21,8 +21,9 @@ from sqlalchemy import Connection, Engine, text
 from tracex.core.limits import Limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
 from tracex.intelligence.tools.dispatcher import ToolFailure, run_registered_tool
-from tracex.intelligence.tools.registry import Registry, require_valid
+from tracex.intelligence.tools.registry import Registry, pack_digest, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
@@ -79,8 +80,9 @@ def process_job(
             snap = extract_zip(data, Path(td) / "src", limits)
             index = index_snapshot(snap, limits.code_index_max_file_bytes)  # reads text only, executes nothing
             tool_id = "semgrep"
-            result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits)
-        return _publish(engine, job, ctx, snap, result, reg, now, index)
+            plan = plan_scan(reg, snap.files, snap.root)  # what applies and what is left out, with reasons
+            result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits, targets=plan.targets)
+        return _publish(engine, job, ctx, snap, result, reg, now, index, plan)
     except RunCancelled:
         with engine.begin() as c:
             leases.finish(c, job, "cancelled")
@@ -98,7 +100,7 @@ def process_job(
         return f"failed:{reason}"
 
 
-def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index: CodeIndex) -> str:  # type: ignore[no-untyped-def]
+def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index: CodeIndex, plan: ScanPlan) -> str:  # type: ignore[no-untyped-def]
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         leases.require_current(c, job)
@@ -114,13 +116,15 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
             text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
                  "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
             {"p": p, "r": r, "s": stage, "t": result.tool_id, "v": result.tool_version,
-             "cd": hashlib.sha256(b"rules/configuration").hexdigest()}).scalar_one()
+             "cd": pack_digest(reg, "configuration")}).scalar_one()
         files = {f.path: f for f in snap.files}
         known_obs: list[dict[str, Any]] = []
         for obs in result.observations:
             cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"]), None)
             if cap is None or obs["locator"]["path"] not in files:
                 continue  # unknown rule or path outside the snapshot: never publish
+            if obs["locator"]["path"] not in plan.capabilities[cap["id"]].eligible:
+                continue  # the check was not applicable to this file (excluded or not eligible): never publish
             known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap})
         occurrences: list[dict[str, Any]] = []
         for cluster in cluster_observations(known_obs, index):
@@ -186,7 +190,8 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
                                 "confidence": risk.confidence, "priority": risk.priority})
         scanned = set(result.scanned_paths)
         coverage_states: list[tuple[str, str | None]] = []
-        for rec in compute_coverage(reg.capabilities, snap.files, scanned):
+        for rec in compute_coverage(reg.capabilities, snap.files, scanned, plan):
+            # not_applicable is a disposition, not a gap: it does not make the run partial
             coverage_states.append((rec.check_id, rec.reason if rec.state != "not_applicable" else None))
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
@@ -208,7 +213,10 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
             limitations.append(f"code index: {unresolved} import, route or handler links could not be resolved inside the snapshot")
         payload = {"schema_version": "report-0", "run_id": str(r), "snapshot_digest": snap.normalized_digest,
                    "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"])),
-                   "limitations": limitations, "partial": partial, "code_index": index.summary()}
+                   "limitations": limitations, "partial": partial, "code_index": index.summary(),
+                   "exclusions": plan.exclusions + list(snap.exclusions),
+                   "not_applicable": [{"check_id": k, "reason": v.reason}
+                                      for k, v in sorted(plan.capabilities.items()) if v.state == "not_applicable"]}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing
