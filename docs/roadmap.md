@@ -217,6 +217,7 @@ Done: nothing. Not done: everything in the scope above.
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
 Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. Depends on R1.5, R1.6 and R1.4.
+Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder): `docs/releases/r1-release-manifest.md`.
 Done: nothing. Not done: everything in the scope above.
 
 ---
