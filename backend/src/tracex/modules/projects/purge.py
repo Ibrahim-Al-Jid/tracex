@@ -50,6 +50,7 @@ PROJECT_TABLES_IN_PURGE_ORDER: tuple[str, ...] = (
     "resource_usage",
     "finding_evidence",
     "risk_assessments",
+    "finding_overrides",
     "finding_occurrences",
     "findings",
     "candidate_evidence",

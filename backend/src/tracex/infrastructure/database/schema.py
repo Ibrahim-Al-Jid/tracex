@@ -421,6 +421,16 @@ findings.append_constraint(sa.UniqueConstraint("project_id", "fingerprint_versio
 check(findings, "remediation_state", _in("remediation_state", ("open",)))  # R4 adds dispositions
 check(findings, "fingerprint_version_positive", "fingerprint_version >= 1")
 
+# Owner override of one finding's priority (R1.2 C5, risk-policy-2). Append-only: a change or a removal is a new row, the
+# newest row wins, and a NULL priority means "override removed". The reason is required, the actor is an account.
+finding_overrides = table(
+    "finding_overrides", c("finding_id", UUID), c("priority", sa.Text, nullable=True), c("reason", sa.Text),
+    account_fk("actor_id"),
+)
+project_fk(finding_overrides, "finding_id", "findings")
+check(finding_overrides, "priority", "priority IS NULL OR priority IN ('P0', 'P1', 'P2', 'P3', 'excluded')")
+check(finding_overrides, "reason_len", "length(reason) BETWEEN 3 AND 500")
+
 finding_occurrences = table(
     "finding_occurrences", c("finding_id", UUID), c("run_id", UUID), c("scope_id", UUID),
     c("validation_state", sa.Text), c("observation_state", sa.Text, default="'observed'"), run_scoped_parent=True,
@@ -547,5 +557,5 @@ _index_foreign_keys()
 IMMUTABLE_TABLES = (
     "artifact_versions", "run_manifests", "evidence", "validation_decisions", "reports",
     "audit_events", "security_events", "model_usage", "finding_evidence", "evidence_links",
-    "candidate_evidence", "scope_artifacts",
+    "candidate_evidence", "scope_artifacts", "finding_overrides",
 )

@@ -64,7 +64,7 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "completed"
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "succeeded"
         risk = c.execute(text("SELECT severity, priority, confidence, policy_version FROM risk_assessments")).one()
-        assert tuple(risk) == ("medium", "triage", "low", "risk-policy-1")  # experimental capability: a person confirms first
+        assert tuple(risk) == ("medium", "triage", "low", "risk-policy-2")  # experimental capability: a person confirms first
         cov = {r.check_id: (r.state, r.reason) for r in c.execute(text("SELECT check_id, state, reason FROM coverage_records"))}
         # the fixture imports express-session and nothing else: both session-cookie checks ran, and the checks for the
         # other middleware are not applicable, each with the package it would need named in the reason (R1.2 C6)
