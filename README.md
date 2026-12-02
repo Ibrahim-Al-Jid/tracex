@@ -47,9 +47,10 @@ Prerequisite: Docker Desktop running.
 These scripts are written but **not yet run**; see `docs/foundation/docker.md` for what is verified and the steps to verify. `start.sh` and `stop.sh` are the shell equivalents.
 
 ## Where things are
-- `docs/adr/`: decisions (ADR-017, 018, 019 are drafts that need a human decision)
+- `docs/adr/`: decisions (ADR-017 accepted, ADR-019 partly decided and ADR-018 deferred on 2 Dec 2026; the rest are accepted)
 - `docs/foundation/`: known gaps, version and licence manifest, Docker status
 - `docs/security/`: the authorization matrix, one row per route, generated from the policy table
+- `docs/releases/`: release manifests and sign-off packs (R1 is a draft skeleton, not a release)
 - `docs/roadmap.md`: the staged roadmap, R1 to R6
 - `evaluation/`: benchmark harness (OpenSSF CVE Benchmark, see ADR-020). A committed 14-case subset runs in about 90 seconds
   without the 2.9 GB download: `cd evaluation && PYTHONPATH=. python -m tracex_eval.ossf fetch subset` once, then
