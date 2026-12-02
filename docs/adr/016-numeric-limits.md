@@ -56,5 +56,5 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | queue_age_alert_seconds | **Declared, not enforced.** Nothing reads it yet. |
 
 Enforcing the declared ones needs work that does not exist yet: a retention job for temporary uploads and audit rows (the project
-purge job in ADR-024 is built), a real model gateway for the call and token budgets, the R2 intake for the OpenAPI and observation sizes, and monitoring for
+purge job in ADR-025 is built), a real model gateway for the call and token budgets, the R2 intake for the OpenAPI and observation sizes, and monitoring for
 the alert thresholds. Until then no reader may assume retention or budgets are in force.

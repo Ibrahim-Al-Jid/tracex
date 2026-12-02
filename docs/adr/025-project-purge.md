@@ -1,4 +1,4 @@
-# ADR-024: Project purge, and the audit trail outliving the project
+# ADR-025: Project purge, and the audit trail outliving the project
 
 Status: accepted. R1.1 A3 (project purge job). Schema change in migration 0004.
 

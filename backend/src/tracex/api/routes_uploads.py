@@ -157,7 +157,7 @@ def register(app: FastAPI, d: Deps) -> None:
             return Response(status_code=204)
         # Bytes this project already holds are reused instead of written again. The digest identifies the
         # content and the stored version is immutable, so one copy serves every artifact with those bytes
-        # (ADR-025). The lookup is project-scoped: bytes never cross a project boundary.
+        # (ADR-026). The lookup is project-scoped: bytes never cross a project boundary.
         existing = conn.execute(
             text("SELECT object_key, object_version FROM artifact_versions "
                  "WHERE project_id=:p AND digest=:d ORDER BY created_at, id LIMIT 1"),

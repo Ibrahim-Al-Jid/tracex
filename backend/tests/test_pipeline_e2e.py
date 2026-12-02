@@ -39,7 +39,7 @@ def _setup(fresh_db_url, tmp_path, fixture: str):
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     w = make_world(eng, with_job=True)
-    data = _zip_dir(repo_root() / "rules" / "configuration" / "fixtures" / fixture)
+    data = _zip_dir(Path(fixture) if "/" in str(fixture) else repo_root() / "rules" / "configuration" / "fixtures" / fixture)
     store = LocalObjectStore(tmp_path / "obj")
     key = f"projects/{w['project_id']}/artifacts/a.zip"
     so = store.put(key, data)
@@ -63,7 +63,8 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         assert rep["findings"][0]["validation_state"] == "needs_review"
         assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "completed"
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "succeeded"
-        assert c.execute(text("SELECT severity FROM risk_assessments")).scalar_one() == "unassessed"
+        risk = c.execute(text("SELECT severity, priority, confidence, policy_version FROM risk_assessments")).one()
+        assert tuple(risk) == ("medium", "triage", "low", "risk-policy-1")  # experimental capability: a person confirms first
         assert c.execute(text("SELECT count(*) FROM coverage_records WHERE state='executed'")).scalar_one() == 1
         ev = c.execute(text("SELECT locator, content_digest FROM evidence")).one()
         assert "snippet" not in json.dumps(ev.locator) and len(ev.content_digest) == 64
@@ -129,3 +130,21 @@ def test_semgrep_memory_starvation_is_reported_with_its_cause(tmp_path) -> None:
     assert res["status"] == "failed" and res["exit_code"] == 2
     assert "semgrep-core exited" in res["stderr_tail"]  # --quiet used to hide this
     assert res["limits"]["memory_bytes"] == 1_073_741_824 and "peak_rss_kb" in res and "signal" in res
+
+
+def test_two_distinct_problems_in_one_file_are_two_findings_with_stable_identity(fresh_db_url, tmp_path):
+    fixture = Path(__file__).parent / "fixtures" / "pipeline" / "two_sessions"
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, str(fixture))
+    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    with eng.connect() as c:
+        rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
+        assert len(rep["findings"]) == 2
+        assert len({f["fingerprint"] for f in rep["findings"]}) == 2
+        assert all(f["merged_observations"] == 1 for f in rep["findings"])
+        assert c.execute(text("SELECT count(*) FROM findings")).scalar_one() == 2
+        assert c.execute(text("SELECT count(*) FROM finding_occurrences")).scalar_one() == 2
+    # identity is derived from weakness, file and enclosing function, so it can be recomputed without the run
+    from tracex.modules.findings.identity import fingerprint
+
+    expected = {fingerprint("WK-001", "app.js", "function:adminApp", 0), fingerprint("WK-001", "app.js", "function:publicApp", 0)}
+    assert {f["fingerprint"] for f in rep["findings"]} == expected

@@ -14,7 +14,7 @@ Two phases, both idempotent, so a crash or a second worker cannot corrupt anythi
    can read it (access was revoked at delete time) and the next run finishes the job.
 
 Immutable tables (artifact_versions, evidence, reports, audit_events, ...) reject deletes unless the
-transaction sets ``tracex.purge_project`` to the row's own project id (migration 0004, ADR-024). The
+transaction sets ``tracex.purge_project`` to the row's own project id (migration 0004, ADR-025). The
 setting is transaction-local and this module is its only caller. Audit and security events are not
 deleted: their project reference is cleared instead, so the record of what happened outlives the data.
 """

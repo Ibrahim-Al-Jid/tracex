@@ -1,4 +1,4 @@
-# ADR-025: Digest pinning and reuse of stored bytes at upload finalize
+# ADR-026: Digest pinning and reuse of stored bytes at upload finalize
 
 Status: accepted. R1.1 A4 (upload finalize hardening). Schema change in migration 0004.
 

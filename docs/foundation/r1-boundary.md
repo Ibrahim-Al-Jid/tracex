@@ -27,7 +27,7 @@ Stage 0 (foundation) contains a **reference spike**: a thin, working slice throu
 GitHub intake (returns 501), real model provider, S3 adapter, rootless OCI isolation backend, offline OSV scanning, upload, scan and report screens in the web app, cursor pagination, Idempotency-Key on all mutations, accessibility and browser E2E tests, email delivery, email verification, MFA, additional weakness rules.
 
 ## Built in R1.1 (not foundation)
-- Project purge job (A3, ADR-024) and upload finalize hardening (A4, ADR-025) with migration 0004: `modules/projects/purge.py`,
+- Project purge job (A3, ADR-025) and upload finalize hardening (A4, ADR-026) with migration 0004: `modules/projects/purge.py`,
   `worker/purge.py`, `api/routes_uploads.py`.
 
 ## Decisions R1 depends on (still open)

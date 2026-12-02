@@ -7,15 +7,15 @@ Four schema changes, each with its decision record:
 
 * audit_events and security_events keep their rows when a project is purged: the project reference is
   cleared (ON DELETE SET NULL) instead of blocking the delete, because the audit trail has to outlive the
-  data it describes (ADR-024).
+  data it describes (ADR-025).
 * tracex_forbid_mutation still rejects every UPDATE, and rejects every DELETE except a delete inside a
   transaction that sets ``tracex.purge_project`` to the row's own project id. The purge job is the only
-  caller, and the setting is transaction-local (ADR-024).
+  caller, and the setting is transaction-local (ADR-025).
 * artifact_versions is unique per artifact instead of per project, so two artifacts in one project can
-  reference the same immutable object version when the bytes are identical (ADR-025).
+  reference the same immutable object version when the bytes are identical (ADR-026).
 * upload_intents gains reuse_object_key and reuse_object_version: an upload whose digest is already
   stored in the project records where the bytes already are instead of writing them a second time
-  (ADR-025).
+  (ADR-026).
 """
 from alembic import op
 

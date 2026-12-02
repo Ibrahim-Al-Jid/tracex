@@ -72,10 +72,12 @@ Stage counts are chosen per release from its size and content. They are not fixe
 - CI (GitHub Actions) on the branch: run #14 was green on all four jobs (backend, web, evaluation, isolation). A Docker job was added afterwards; its result is recorded in the Stage 0 section and in `docs/foundation/docker.md`.
 - Earlier failures are recorded honestly rather than dropped: a CI setup issue, since fixed, and one unexplained Semgrep end-to-end flake (see Stage 0, accepted gaps).
 - Everything below that says "tested" refers to the above. Anything not in that list is "written" or "not done".
-- R1.1 work in progress on its own branches, verified by running: the project purge job and upload finalize hardening (ADR-024,
-  ADR-025) on `r1-1/a3-a4-purge-and-upload-hardening`: backend 127 tests passing on real PostgreSQL (pgserver), ruff clean,
-  mypy strict clean on 64 source files, OpenAPI export check and version manifest check clean. The purge test shows the rows and
-  objects removed and the old report answering 404; the upload tests cover one negative case per rejection.
+- R1.1 work in progress on its own branches, verified by running: the project purge job and upload finalize hardening (ADR-025,
+  ADR-026) on `r1-1/a3-a4-purge-and-upload-hardening`, merged with `main` at `6c75007` and renumbered to 025/026 because 024
+  went to the finding identity ADR: backend 170 tests passing on real PostgreSQL (pgserver), ruff clean, mypy strict clean on
+  73 source files, OpenAPI export check and version manifest check clean. The purge test shows the rows and objects removed and
+  the old report answering 404; the upload tests cover one negative case per rejection. GitHub Actions created no run for this
+  branch, so the evidence is the local run above, not CI.
 
 ---
 
@@ -162,19 +164,19 @@ Done (merged in pull request #8, tested locally):
   Observed on 2 Dec 2026 at the branch head: backend 107 passed and 10 skipped (the skips need Semgrep or bubblewrap), including 10 new tests in `backend/tests/test_pagination.py`; ruff clean, mypy strict clean on 63 files, `export_openapi.py --check` clean, version manifest check clean; web lint, typecheck, generated-types drift check and 20 unit tests clean. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence for this stage.
 
 Built on `r1-1/a3-a4-purge-and-upload-hardening` (pull request #12, not merged yet):
-- A3, project purge job (ADR-024, migration 0004): `modules/projects/purge.py` removes a deleted project's stored objects and
+- A3, project purge job (ADR-025, migration 0004): `modules/projects/purge.py` removes a deleted project's stored objects and
   then its rows children-first, writes a `project.purge` audit entry and deletes the project row; one pass per invocation with
   `python -m tracex.worker.purge`. Deleting a project also cancels its queued and leased jobs and its non-terminal runs.
   Immutable tables accept a delete only inside a transaction that sets `tracex.purge_project` to that project's id, and audit
   and security events keep their rows with the project reference cleared. New limit `project_purge_grace_seconds` (24 h).
-- A4, upload finalize hardening (ADR-025, migration 0004): the digest and size are recomputed from the stored object version
+- A4, upload finalize hardening (ADR-026, migration 0004): the digest and size are recomputed from the stored object version
   instead of trusted from the intent, every rejection closes the intent with an `upload.reject` reason code, an intent from
   another project or account answers 404, and identical bytes are stored once per project and reused. `artifact_versions` is
   unique per artifact instead of per project.
-  Observed on 2 Dec 2026 at the branch head merged with `main`: backend 159 passed and 10 skipped (the skips need Semgrep or
-  bubblewrap), including 30 new tests in `backend/tests/test_project_purge.py` and `backend/tests/test_upload_hardening.py`;
-  ruff clean, mypy strict clean, `export_openapi.py --check` clean, version manifest check clean. GitHub Actions did not run
-  for that branch, so CI is not the evidence.
+  Observed on 2 Dec 2026 at the branch head merged with `main` at `6c75007`: backend 170 passed and 11 skipped (the skips need
+  Semgrep or bubblewrap), including 30 new tests in `backend/tests/test_project_purge.py` and
+  `backend/tests/test_upload_hardening.py`; ruff clean, mypy strict clean on 73 files, `export_openapi.py --check` clean,
+  version manifest check clean. GitHub Actions did not run for that branch, so CI is not the evidence.
 
 Not done: Idempotency-Key on every side-effect mutation (A2), authorization matrix (A5), status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
@@ -186,9 +188,10 @@ Status: **In progress.** One task is merged; two more are built and awaiting rev
 
 Done (merged in pull request #6, tested locally):
 - C1, code index (TRX-24, ADR-023): every snapshot file gets a parse state and a reason; symbols carry exact spans; static imports, Express routes and middleware on known router objects, and handler and mount edges are extracted; anything that cannot be tied to a symbol inside the snapshot is stored as an unresolved edge with a reason (dynamic specifier, alias path, target missing, computed route path, unknown handler); parser errors are recorded and listed in the report limitations; customer code is never executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges`, summarised in the report, and bounded by `code_index_max_file_bytes`.
+- C5, findings, coverage and risk (partly, ADR-024): stable finding identity v2 built from the weakness, the file, the enclosing code unit and an ordinal, so a shifted line or a second tool does not change a finding's identity; overlapping observations of one weakness in one file merge into one candidate carrying all their evidence, while distinct root causes stay separate; rule-based risk policy `risk-policy-1` with severity from the reviewed weakness record and priority per Blueprint 05; coverage computed in `modules/reviews/coverage.py`, where a capability with no eligible file is `not_applicable` and no longer makes a run partial. Still open in C5: cross-run comparison states, KEV/EPSS and exposure escalation, owner override.
   Observed on 2 Dec 2026 at the branch head after merging `main`: backend 139 passed, 0 skipped, with the pinned Semgrep 1.187.0 installed so the real end-to-end tests ran; ruff clean, mypy strict clean, OpenAPI export check and version manifest check clean; a 382-case lexer fuzz pass raised no exception. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence here.
 
-Not done: rule packs and manifests (C2), a second tool (C3), offline dependency scanning (C4), stable finding identity, candidate merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), the parity suite in CI (C7), the secret findings decision (C8).
+Not done: rule packs and manifests (C2), a second tool (C3), offline dependency scanning (C4), the rest of C5 (cross-run comparison states, KEV/EPSS and exposure escalation, owner override), exclusions on real fixtures and the ignored-settings test (C6), the parity suite in CI (C7), the secret findings decision (C8).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 
