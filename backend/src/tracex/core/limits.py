@@ -33,6 +33,7 @@ class Limits(BaseModel):
     analyzer_memory_bytes: int = Field(gt=0)
     analyzer_max_processes: int = Field(gt=0)
     analyzer_max_output_bytes: int = Field(gt=0)
+    code_index_max_file_bytes: int = Field(gt=0)
     analyzer_scratch_bytes: int = Field(gt=0)
     temp_upload_ttl_seconds: int = Field(gt=0)
     raw_diagnostic_ttl_seconds: int = Field(gt=0)
