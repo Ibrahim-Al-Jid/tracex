@@ -4,9 +4,27 @@
   "version": "1.187.0",
   "license": "LGPL-2.1 (engine); rules in this repository are TraceX-authored",
   "profile": "static-offline",
-  "argv": ["{tool_root}/bin/semgrep", "scan", "--config", "/work/rules", "--json", "--output", "/work/out/semgrep.json",
-           "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "20", "/work/src"],
-  "ok_exit_codes": [0, 1],
+  "argv": [
+    "{tool_root}/bin/semgrep",
+    "scan",
+    "--config",
+    "/work/rules",
+    "--json",
+    "--output",
+    "/work/out/semgrep.json",
+    "--metrics=off",
+    "--disable-version-check",
+    "--no-git-ignore",
+    "--disable-nosem",
+    "--timeout",
+    "20",
+    "{targets}"
+  ],
+  "ok_exit_codes": [
+    0,
+    1
+  ],
   "output_file": "semgrep.json",
-  "notes": "Registry configs, uploaded configs and network are impossible: only /work/rules is read and the sandbox has no network."
+  "notes": "Registry configs, uploaded configs and network are impossible: only /work/rules is read and the sandbox has no network. Targets are named file by file, so a .semgrepignore, .gitignore or the scanner's default ignore list inside the uploaded repository cannot hide a file. --disable-nosem keeps in-source nosemgrep comments from suppressing findings.",
+  "target_mode": "explicit_files"
 }

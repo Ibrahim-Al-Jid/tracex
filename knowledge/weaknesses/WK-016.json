@@ -1,0 +1,27 @@
+{
+  "id": "WK-016",
+  "name": "Permissive CORS policy with credentials",
+  "cwe": [
+    "CWE-942"
+  ],
+  "family": "configuration",
+  "description": "The cors middleware is configured with origin: true (any requesting origin is reflected) together with credentials: true, so any website can make credentialed cross-origin requests.",
+  "evidence_predicates": [
+    "exact supported setting present at a resolvable file and line",
+    "origin: true and credentials: true in the same cors(...) options object"
+  ],
+  "rule_refs": [
+    "tracex.wk-016.cors-any-origin-with-credentials"
+  ],
+  "capability_refs": [
+    "CAP-WK-016-cors-any-origin-credentials"
+  ],
+  "remediation": "Replace origin: true with an explicit allow-list of origins, or drop credentials: true.",
+  "limitations": [
+    "A wildcard origin alone is not reported.",
+    "Origin functions, regular expressions and headers set by hand are not analysed.",
+    "Whether the API relies on cookies or other ambient credentials is not established."
+  ],
+  "source_version": "r1.2-1",
+  "status": "experimental"
+}

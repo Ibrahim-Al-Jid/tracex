@@ -1,0 +1,44 @@
+{
+  "id": "CAP-WK-014-express-session-httponly",
+  "version": "1",
+  "weakness_id": "WK-014",
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "frameworks": [
+    "express"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rule_pack": "configuration",
+  "rule_id": "tracex.wk-014.session-cookie-httponly-false",
+  "applicability": {
+    "requires_languages": [
+      "javascript",
+      "typescript"
+    ],
+    "requires_any_file_matching": [
+      "*.js",
+      "*.mjs",
+      "*.cjs",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "requires_any_dependency": [
+      "express-session"
+    ]
+  },
+  "support_state": "experimental",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/configuration/fixtures/wk-014/positive",
+    "clean": "rules/configuration/fixtures/wk-014/clean"
+  },
+  "limitations": [
+    "Only the literal httpOnly: false setting inside a session(...) options object is detected."
+  ]
+}

@@ -1,0 +1,24 @@
+# TraceX-authored rule. Part of the R1.2 rule pack "configuration" (see manifest.json).
+rules:
+  - id: tracex.wk-015.errorhandler-unconditional
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "The development-only errorhandler middleware is registered without any condition around it (WK-015, CWE-215)."
+    metadata:
+      weakness_id: WK-015
+      cwe: ["CWE-215"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              $ERR = require("errorhandler");
+              ...
+          - pattern-inside: |
+              import $ERR from "errorhandler";
+              ...
+      - pattern: $APP.use($ERR(...))
+      - pattern-not-inside: |
+          if (...) { ... }
+      - pattern-not-inside: |
+          if (...) $STMT
