@@ -196,6 +196,26 @@ check(projects, "state", _in("state", PROJECT_STATES))
 check(projects, "name_not_blank", "length(btrim(name)) > 0")
 sa.Index("ix_projects_account_id_state", projects.c.account_id, projects.c.state)
 
+# Idempotency-Key records (ADR-026). One row per (actor, action, scope, key) that replays the response of the
+# first successful mutation. ``scope_id`` is the project for project-scoped actions and the account for
+# account-scoped ones, so the unique constraint can stay a plain one (a nullable ``project_id`` would let a
+# duplicate through: PostgreSQL treats NULLs as distinct).
+idempotency_records = sa.Table(
+    "idempotency_records", metadata,
+    _col_id(),
+    sa.Column("account_id", UUID, sa.ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True),
+    sa.Column("scope_id", UUID, nullable=False),
+    c("action", sa.Text), c("idempotency_key", sa.Text), c("request_digest", sa.Text),
+    c("status_code", sa.Integer), c("response_body", JSONB),
+    _created(),
+    sa.UniqueConstraint("account_id", "action", "scope_id", "idempotency_key", name="uq_idempotency_records_scope_key"),
+)
+check(idempotency_records, "key_len", "length(idempotency_key) BETWEEN 8 AND 128")
+check(idempotency_records, "action_len", "length(action) BETWEEN 1 AND 64")
+check(idempotency_records, "digest_sha256", "request_digest ~ '^[0-9a-f]{64}$'")
+check(idempotency_records, "status_range", "status_code BETWEEN 100 AND 599")
+
 assets = table("assets", c("kind", sa.Text), c("identifier", sa.Text), c("criticality", sa.Text, default="'medium'"), mutable=True)
 assets.append_constraint(sa.UniqueConstraint("project_id", "kind", "identifier"))
 check(assets, "criticality", _in("criticality", CRITICALITY))

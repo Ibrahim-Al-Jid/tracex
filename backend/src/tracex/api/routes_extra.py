@@ -8,11 +8,12 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import Connection, text
 
+from tracex.api import idempotency
 from tracex.core.errors import Conflict, NotFound, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
@@ -29,9 +30,13 @@ class ConnectionIn(BaseModel):
     api_key: SecretStr = Field(min_length=8, max_length=512)  # never echoed back or logged
 
 
+class RotateIn(BaseModel):
+    api_key: SecretStr = Field(min_length=8, max_length=512)  # replaces the stored key; never echoed back
+
+
 def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep: Callable[..., Any],
              project_for: Callable[..., Any], scan_view: Callable[..., Any], secrets: SecretStore, limits: Limits,
-             cursor_secret: bytes) -> None:
+             cursor_secret: bytes, secret: bytes) -> None:
     def _conn(row: Any) -> dict[str, Any]:
         # No secret_ref and no key material in any response.
         return {"id": str(row.id), "provider": row.provider, "status": row.status, "capability": row.capability,
@@ -39,11 +44,16 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
 
 
     @app.post("/v1/model-connections", status_code=201)
-    def create_connection(body: ConnectionIn, p: Principal = Depends(principal_dep),
-                          conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def create_connection(body: ConnectionIn, idempotency_key: idempotency.IdempotencyKey,
+                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         spec = PROVIDERS.get(body.provider)
         if spec is None:
             raise Unprocessable("Unsupported provider.")
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="model_connection.create",
+                                 key=idempotency_key,
+                                 payload={"provider": body.provider, "api_key": body.api_key.get_secret_value()})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         ref = secrets.put(body.api_key.get_secret_value())
         row = conn.execute(
             text("INSERT INTO model_connections(account_id,provider,secret_ref,capability,status) "
@@ -51,7 +61,31 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
                  "RETURNING id,provider,status,capability,created_at"),
             {"a": p.account_id, "p": body.provider, "s": ref, "c": json.dumps(spec["capability"])}).one()
         audit.record(conn, event_type="model_connection.create", outcome="allowed", actor_id=p.account_id, target_id=str(row.id))
-        return _conn(row)
+        view = _conn(row)
+        done.record(status_code=201, body=view)
+        return view
+
+    @app.post("/v1/model-connections/{connection_id}/rotate")
+    def rotate_connection(connection_id: str, body: RotateIn, idempotency_key: idempotency.IdempotencyKey,
+                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+        """Replace the stored key. The connection goes back to pending_verification and must be verified again."""
+        row = _owned(conn, p, connection_id)
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="model_connection.rotate",
+                                 key=idempotency_key,
+                                 payload={"connection_id": str(row.id), "api_key": body.api_key.get_secret_value()})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
+        new_ref = secrets.put(body.api_key.get_secret_value())
+        secrets.delete(row.secret_ref)
+        updated = conn.execute(
+            text("UPDATE model_connections SET secret_ref=:s, status='pending_verification', updated_at=now() "
+                 "WHERE id=:i AND account_id=:a RETURNING id,provider,status,capability,created_at"),
+            {"s": new_ref, "i": row.id, "a": p.account_id}).one()
+        audit.record(conn, event_type="model_connection.rotate", outcome="allowed", actor_id=p.account_id,
+                     target_id=str(row.id))
+        view = _conn(updated)
+        done.record(status_code=200, body=view)
+        return view
 
     @app.post("/v1/model-connections/{connection_id}/verify")
     def verify_connection(connection_id: str, p: Principal = Depends(principal_dep),
@@ -101,12 +135,20 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         return {"items": PROVIDERS[row.provider]["models"]}
 
     @app.delete("/v1/model-connections/{connection_id}", status_code=204)
-    def revoke_connection(connection_id: str, p: Principal = Depends(principal_dep),
-                          conn: Connection = Depends(conn_dep)) -> JSONResponse:
+    def revoke_connection(connection_id: str, idempotency_key: idempotency.IdempotencyKey,
+                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Response:
+        # The replay is answered before the ownership lookup: a revoked connection is no longer returned by
+        # _owned, so a retry of a successful delete replays the 204 instead of 404ing.
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="model_connection.delete",
+                                 key=idempotency_key,
+                                 payload={"connection_id": str(parse_id(connection_id) or connection_id)})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         row = _owned(conn, p, connection_id)
         secrets.delete(row.secret_ref)
         conn.execute(text("UPDATE model_connections SET status='revoked', updated_at=now() WHERE id=:i"), {"i": row.id})
         audit.record(conn, event_type="model_connection.revoke", outcome="allowed", actor_id=p.account_id, target_id=str(row.id))
+        done.record(status_code=204)
         return JSONResponse(status_code=204, content=None)
 
     def _findings(conn: Connection, project_id: Any, run_id: Any, *, after: list[str] | None = None,
