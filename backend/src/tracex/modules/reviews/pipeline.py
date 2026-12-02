@@ -21,8 +21,9 @@ from sqlalchemy import Connection, Engine, text
 from tracex.core.limits import Limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
 from tracex.intelligence.tools.dispatcher import ToolFailure, run_registered_tool
-from tracex.intelligence.tools.registry import Registry, require_valid
+from tracex.intelligence.tools.registry import Registry, pack_digest, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
@@ -79,10 +80,12 @@ def process_job(
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
             snap = extract_zip(data, Path(td) / "src", limits)
             index = index_snapshot(snap, limits.code_index_max_file_bytes)  # reads text only, executes nothing
-            results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits)
+            plan = plan_scan(reg, snap.files, snap.root)  # what applies and what is left out, with reasons
+            results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
+                                           targets=plan.targets if tool_id == "semgrep" else None)
                        for tool_id in _tools_to_run(reg, snap.files)]
             inventory_note = _inventory_note(snap)
-        return _publish(engine, job, ctx, snap, results, reg, now, index, inventory_note)
+        return _publish(engine, job, ctx, snap, results, reg, now, index, plan, inventory_note)
     except RunCancelled:
         with engine.begin() as c:
             leases.finish(c, job, "cancelled")
@@ -121,7 +124,7 @@ def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
 
 
 def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
-             inventory_note: str | None = None) -> str:
+             plan: ScanPlan, inventory_note: str | None = None) -> str:
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         leases.require_current(c, job)
@@ -136,18 +139,23 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
         tool_runs: dict[str, Any] = {}
         for res in results:
             pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
+            # the config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2)
             tool_runs[res.tool_id] = c.execute(
                 text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
                      "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
                 {"p": p, "r": r, "s": stage, "t": res.tool_id, "v": res.tool_version,
-                 "cd": hashlib.sha256(f"rules/{pack}".encode()).hexdigest()}).scalar_one()
+                 "cd": pack_digest(reg, pack)}).scalar_one()
         files = {f.path: f for f in snap.files}
         known_obs: list[dict[str, Any]] = []
         for res, obs in ((tr, o) for tr in results for o in tr.observations):
             cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"] and x["tool_id"] == res.tool_id), None)
             if cap is None or obs["locator"]["path"] not in files:
                 continue  # unknown rule or path outside the snapshot: never publish
-            known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap, "tool_run": tool_runs[res.tool_id]})
+            planned = plan.capabilities.get(cap["id"])
+            if planned is not None and obs["locator"]["path"] not in planned.eligible:
+                continue  # the check was not applicable to this file (excluded or not eligible): never publish
+            known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap,
+                              "tool_run": tool_runs[res.tool_id]})
         occurrences: list[dict[str, Any]] = []
         for cluster in cluster_observations(known_obs, index):
             wk = cluster.weakness_id
@@ -214,9 +222,10 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                                 "confidence": risk.confidence, "priority": risk.priority})
         scanned = {pth for res in results for pth in res.scanned_paths}
         coverage_states: list[tuple[str, str | None]] = []
-        coverage_records = compute_coverage(reg.capabilities, snap.files, scanned)
+        coverage_records = compute_coverage(reg.capabilities, snap.files, scanned, plan)
         for rec in coverage_records:
-            # not_applicable and declared skips (no lockfile) are listed with their reason but do not make a run partial
+            # not_applicable and declared skips (no lockfile) carry their reason but do not make a run partial; a
+            # check whose eligible files were not read does, so the report says what was not looked at
             coverage_states.append((rec.check_id, rec.reason if rec.state == "skipped" and not rec.declared else None))
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
@@ -242,7 +251,10 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
         payload = {"schema_version": "report-0", "run_id": str(r), "snapshot_digest": snap.normalized_digest,
                    "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"],
                                                                   o["locator"].get("start_line", 0), o["fingerprint"])),
-                   "limitations": limitations, "partial": partial, "code_index": index.summary()}
+                   "limitations": limitations, "partial": partial, "code_index": index.summary(),
+                   "exclusions": plan.exclusions + list(snap.exclusions),
+                   "not_applicable": [{"check_id": k, "reason": v.reason}
+                                      for k, v in sorted(plan.capabilities.items()) if v.state == "not_applicable"]}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing

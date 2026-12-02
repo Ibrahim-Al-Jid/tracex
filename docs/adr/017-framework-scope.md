@@ -18,5 +18,7 @@ Which application frameworks should release R1 claim to analyse?
 - Only one rule exists today (CWE-614, session cookie `secure: false`).
 - The OpenSSF CVE Benchmark (ADR-020) has 0 cases in that rule's CWE in the first 40 scanned, so no benchmark evidence exists yet for any option.
 
+- R1.2 rule packs (branch `r1.2/rule-packs`) assume option 1, Express only. This is an assumption to keep work moving, not a decision.
+
 ## Decision
 _Not made._ Fill in: chosen option, date, who decided.

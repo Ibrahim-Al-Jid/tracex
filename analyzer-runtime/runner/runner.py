@@ -74,11 +74,33 @@ def load_tool(tool_id: str, tool_dir: Path | None = None) -> dict:
     return tool
 
 
-def expand_argv(argv: list[str], extra: dict[str, str]) -> list[str]:
+MAX_TARGET_BYTES = 1_500_000  # stays well under the kernel's total argument limit
+
+
+def expand_targets(targets: list[str] | None) -> list[str]:
+    """Explicit scan targets as sandbox paths. Naming files one by one is what keeps repository-supplied ignore
+    files and the scanner's default ignore list from deciding what gets analysed; the caller owns that decision."""
+    if not isinstance(targets, list) or not targets:
+        raise RunnerError("this tool needs an explicit, non-empty targets list")
+    out = []
+    for t in targets:
+        parts = t.split("/") if isinstance(t, str) else []
+        if (not parts or "\0" in t or t.startswith(("/", "-")) or any(x in ("", ".", "..") for x in parts)):
+            raise RunnerError("invalid scan target path")
+        out.append("/work/src/" + t)
+    if sum(len(x) + 1 for x in out) > MAX_TARGET_BYTES:
+        raise RunnerError("too many scan targets for one invocation")
+    return out
+
+
+def expand_argv(argv: list[str], extra: dict[str, str], targets: list[str] | None = None) -> list[str]:
     out = []
     for arg in argv:
         if not isinstance(arg, str):
             raise RunnerError("argv entries must be strings")
+        if arg == "{targets}":
+            out += expand_targets(targets)
+            continue
         for key, val in {**PLACEHOLDERS, **extra}.items():
             arg = arg.replace(key, val)
         if re.search(r"\{[a-z_]+\}", arg):
@@ -114,7 +136,7 @@ def tool_binds(tool_root: Path | None) -> list[tuple[str, str]]:
 
 
 def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out: Path, tool_root: Path | None,
-                  extra_ro: list[tuple[str, str]], extra_args: dict[str, str]) -> list[str]:
+                  extra_ro: list[tuple[str, str]], extra_args: dict[str, str], targets: list[str] | None = None) -> list[str]:
     cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--cap-drop", "ALL"]
     for path in SYSTEM_BINDS:
         if os.path.exists(path):
@@ -137,7 +159,7 @@ def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out:
     placeholders = dict(extra_args)
     if tool_root is not None:
         placeholders["{tool_root}"] = str(tool_root)
-    cmd += expand_argv(tool["argv"], placeholders)
+    cmd += expand_argv(tool["argv"], placeholders, targets)
     return cmd
 
 
@@ -195,7 +217,7 @@ def run(request: dict) -> dict:
     if not all(isinstance(k, str) and isinstance(v, str) and re.fullmatch(r"[A-Z_]{1,40}", k) for k, v in fixed_env.items()):
         raise RunnerError("malformed fixed_env in tool definition")
     profile = {**profile, "env": {**profile.get("env", {}), **fixed_env, **env_extra}}
-    cmd = bwrap_command(profile, tool, src, rules, out, tool_root, extra_ro, request.get("args", {}))
+    cmd = bwrap_command(profile, tool, src, rules, out, tool_root, extra_ro, request.get("args", {}), request.get("targets"))
     started = time.monotonic()
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

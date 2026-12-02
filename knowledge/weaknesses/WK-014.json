@@ -1,0 +1,26 @@
+{
+  "id": "WK-014",
+  "name": "Session cookie without the HttpOnly attribute",
+  "cwe": [
+    "CWE-1004"
+  ],
+  "family": "configuration",
+  "description": "An Express session middleware configuration sets cookie.httpOnly to false, so page scripts can read the session cookie.",
+  "evidence_predicates": [
+    "exact supported setting present at a resolvable file and line",
+    "setting is inside a session(...) options object"
+  ],
+  "rule_refs": [
+    "tracex.wk-014.session-cookie-httponly-false"
+  ],
+  "capability_refs": [
+    "CAP-WK-014-express-session-httponly"
+  ],
+  "remediation": "Remove httpOnly: false (express-session defaults to true) or set cookie.httpOnly to true.",
+  "limitations": [
+    "Only the literal httpOnly: false setting is detected; computed values and a missing setting are not.",
+    "Whether the cookie is the authentication session cookie is not established."
+  ],
+  "source_version": "r1.2-1",
+  "status": "experimental"
+}

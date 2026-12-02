@@ -30,5 +30,7 @@
     "positive": "rules/dependency/fixtures/positive",
     "clean": "rules/dependency/fixtures/clean",
     "no_lockfile": "rules/dependency/fixtures/no-lockfile"
-  }
+  },
+  "version": "1",
+  "tool_version": "2.7.1"
 }

@@ -23,5 +23,7 @@
   "fixtures": {
     "positive": "rules/internal-checks/fixtures/lifecycle-positive",
     "clean": "rules/internal-checks/fixtures/clean"
-  }
+  },
+  "version": "1",
+  "tool_version": "1"
 }

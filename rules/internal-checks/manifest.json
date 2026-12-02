@@ -1,0 +1,10 @@
+{
+  "pack": "internal-checks",
+  "version": "1",
+  "tool_id": "internal-checks",
+  "files": {},
+  "rules": [
+    "ic.npm.lifecycle-script",
+    "ic.npm.unpinned-dependency-range"
+  ]
+}

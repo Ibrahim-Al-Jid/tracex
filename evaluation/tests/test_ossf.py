@@ -20,8 +20,14 @@ def test_vendored_metadata_is_complete_and_well_formed():
     assert sorted(c["CVE"] for c in cases if len(c["postPatch"]["commit"]) != 40) == ["CVE-2017-18352", "CVE-2018-11093"]
 
 
-def test_rule_scope_comes_from_the_rules_not_a_constant():
-    assert ossf.rule_cwes(RULES) == {"CWE-614"}
+def test_rule_scope_comes_from_the_rules_not_a_constant(tmp_path):
+    # The pack's four Express checks, one weakness each: session cookie without `secure` (WK-001), without `httpOnly`
+    # (WK-014), unconditional errorhandler (WK-015), CORS reflecting any origin with credentials (WK-016).
+    assert ossf.rule_cwes(RULES) == {"CWE-614", "CWE-1004", "CWE-215", "CWE-942"}
+    # And the scope is read from the rule files rather than hardcoded: a rule with a CWE the pack does not have yet
+    # widens it without touching this harness.
+    (tmp_path / "wk-999.yml").write_text("    metadata:\n      cwe: 'CWE-079'\n")
+    assert ossf.rule_cwes(tmp_path) == {"CWE-079"}
 
 
 def test_scoring_requires_file_and_line_and_checks_the_fixed_commit(tmp_path, monkeypatch):
