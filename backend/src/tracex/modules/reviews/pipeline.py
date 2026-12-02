@@ -28,12 +28,15 @@ from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.findings.identity import FP_VERSION, cluster_observations
 from tracex.modules.ingestion.snapshot import extract_zip
+from tracex.modules.ingestion.validators.archive import ArchiveRejected
+from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import compute_coverage
 from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK
 from tracex.modules.risk.policy import assess
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
+REPORT_SCHEMA = "report-1"
 
 
 class RunCancelled(Exception):
@@ -54,17 +57,62 @@ def _set_run(conn: Connection, job: leases.ClaimedJob, state: str, now: datetime
     )
 
 
+def _stage(conn: Connection, job: leases.ClaimedJob, stage_id: str, state: str, now: datetime,
+           reason: str | None = None) -> None:
+    """Move one stage row. Only a non-terminal stage moves, so a finished stage is never rewritten."""
+    terminal = state in ("completed", "skipped", "failed", "cancelled")
+    conn.execute(
+        text("UPDATE stage_runs SET state=:s, reason=:re, started_at=CASE WHEN :s IN ('queued') THEN started_at "
+             "ELSE COALESCE(started_at,:n) END, ended_at=CASE WHEN :t THEN :n ELSE ended_at END, updated_at=:n "
+             "WHERE project_id=:p AND run_id=:r AND stage_id=:g AND state IN ('queued','running')"),
+        {"s": state, "re": reason, "n": now, "t": terminal, "p": job.project_id, "r": job.run_id, "g": stage_id})
+
+
+def _ensure_stages(conn: Connection, job: leases.ClaimedJob) -> None:
+    """Scans created before stage rows existed (or by tests that insert runs directly) get their queued stages here."""
+    for sid in pub.STAGE_IDS:
+        conn.execute(
+            text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,:g,'queued') "
+                 "ON CONFLICT (project_id,run_id,stage_id,attempt) DO NOTHING"),
+            {"p": job.project_id, "r": job.run_id, "g": sid})
+
+
+def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, failed_stage: str | None,
+                       reason: str | None) -> None:
+    """On failure the current stage is failed and every later stage skipped; on cancel all open ones are cancelled."""
+    if failed_stage is None:
+        conn.execute(
+            text("UPDATE stage_runs SET state='cancelled', ended_at=:n, updated_at=:n "
+                 "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
+            {"n": now, "p": job.project_id, "r": job.run_id})
+        return
+    _stage(conn, job, failed_stage, "failed", now, reason)
+    later = pub.STAGE_IDS[pub.STAGE_IDS.index(failed_stage) + 1:]
+    for sid in later:
+        _stage(conn, job, sid, "skipped", now, "upstream_failed")
+
+
+def failure_reason(exc: BaseException) -> str:
+    """Public reason code for an exception. Only allowlisted codes come out; exception text never does."""
+    if isinstance(exc, ArchiveRejected):
+        return "archive_rejected"
+    return pub.reason_code(getattr(exc, "status", None) or getattr(exc, "code", None))
+
+
 def process_job(
     engine: Engine, job: leases.ClaimedJob, store: ObjectStore, reg: Registry, limits: Limits, tool_root: Path,
     now: datetime,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state."""
     require_valid(reg)
+    stage = "ingest"
     try:
         with engine.begin() as c:
             leases.require_current(c, job)
             _check_not_cancelled(c, job)
             _set_run(c, job, "running", now)
+            _ensure_stages(c, job)
+            _stage(c, job, "ingest", "running", now)
             ctx = c.execute(
                 text("SELECT s.id AS scope_id, s.asset_id, av.id AS av_id, av.object_key, av.object_version, av.digest "
                      "FROM run_scopes s JOIN artifacts a ON a.asset_id=s.asset_id AND a.project_id=s.project_id "
@@ -78,22 +126,30 @@ def process_job(
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
             snap = extract_zip(data, Path(td) / "src", limits)
             index = index_snapshot(snap, limits.code_index_max_file_bytes)  # reads text only, executes nothing
+            with engine.begin() as c:
+                leases.require_current(c, job)
+                _check_not_cancelled(c, job)
+                _stage(c, job, "ingest", "completed", now)
+                _stage(c, job, "static_analysis", "running", now)
+            stage = "static_analysis"
             tool_id = "semgrep"
             result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits)
         return _publish(engine, job, ctx, snap, result, reg, now, index)
     except RunCancelled:
         with engine.begin() as c:
+            _close_open_stages(c, job, now, None, None)
             leases.finish(c, job, "cancelled")
         return "cancelled"
     except leases.StaleLease:
         raise
     except Exception as exc:  # noqa: BLE001 - recorded as failed run with a safe reason code
         log.error("run failed: %s detail=%s", type(exc).__name__, getattr(exc, "detail", ""), exc_info=True)
-        reason = getattr(exc, "status", None) or getattr(exc, "code", None) or type(exc).__name__
+        reason = failure_reason(exc)
         with engine.begin() as c:
             leases.require_current(c, job)
-            c.execute(text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n WHERE id=:r AND ended_at IS NULL"),
-                      {"n": now, "r": job.run_id})
+            if c.execute(text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n "
+                              "WHERE id=:r AND ended_at IS NULL"), {"n": now, "r": job.run_id}).rowcount:
+                _close_open_stages(c, job, now, stage, reason)
             leases.finish(c, job, "failed")
         return f"failed:{reason}"
 
@@ -107,9 +163,8 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
             text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) VALUES (:p,:a,:d) RETURNING id"),
             {"p": p, "a": ctx.av_id, "d": snap.normalized_digest}).scalar_one()
         persist_index(c, p, snapshot_id, index)
-        stage = c.execute(
-            text("INSERT INTO stage_runs(project_id,run_id,stage_id,state,started_at,ended_at) "
-                 "VALUES (:p,:r,'static_analysis','completed',:n,:n) RETURNING id"), {"p": p, "r": r, "n": now}).scalar_one()
+        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
+                          {"p": p, "r": r}).scalar_one()
         tool_run = c.execute(
             text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
                  "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
@@ -126,6 +181,7 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
         for cluster in cluster_observations(known_obs, index):
             wk = cluster.weakness_id
             ev_ids: list[Any] = []
+            ev_entries: list[dict[str, Any]] = []
             for obs in cluster.observations:
                 loc = obs["locator"]
                 obs_id = c.execute(
@@ -133,14 +189,17 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
                          "VALUES (:p,:r,:s,:t,'rule_match',:rule,CAST(:loc AS jsonb),CAST(:pl AS jsonb)) RETURNING id"),
                     {"p": p, "r": r, "s": scope, "t": tool_run, "rule": obs["rule_id"], "loc": json.dumps(loc),
                      "pl": json.dumps({"weakness_id": wk})}).scalar_one()
-                ev_ids.append(c.execute(
+                ev_row = c.execute(
                     text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,"
                          "provenance,source_kind) VALUES (:p,:r,:s,:a,CAST(:loc AS jsonb),:d,CAST(:pv AS jsonb),"
                          "'tool_observation') RETURNING id"),
                     {"p": p, "r": r, "s": scope, "a": ctx.av_id, "loc": json.dumps(loc), "d": files[loc["path"]].digest,
                      "pv": json.dumps({"tool_run_id": str(tool_run), "observation_id": str(obs_id),
                                       "rule_id": obs["rule_id"]})}
-                ).scalar_one())
+                ).scalar_one()
+                ev_ids.append(ev_row)
+                ev_entries.append({"id": str(ev_row), "locator": loc, "content_digest": files[loc["path"]].digest,
+                                   "source_kind": "tool_observation"})
             caps = [o["capability"] for o in cluster.observations]
             # experimental capability => a person must still confirm: needs_review, never auto-validated
             supported = all(cap["support_state"] == "supported" for cap in caps)
@@ -183,11 +242,17 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
             occurrences.append({"finding_id": str(fid), "fingerprint": fp, "weakness_id": wk, "validation_state": status,
                                 "locator": loc0, "evidence_digest": files[cluster.path].digest,
                                 "merged_observations": len(cluster.observations), "severity": risk.severity,
-                                "confidence": risk.confidence, "priority": risk.priority})
+                                "confidence": risk.confidence, "priority": risk.priority,
+                                "occurrence_id": str(occ), "needs_review": status == "needs_review",
+                                "evidence": sorted(ev_entries, key=lambda e: (json.dumps(e["locator"], sort_keys=True), e["id"])),
+                                "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
         scanned = set(result.scanned_paths)
         coverage_states: list[tuple[str, str | None]] = []
+        coverage_records: list[dict[str, Any]] = []
         for rec in compute_coverage(reg.capabilities, snap.files, scanned):
             coverage_states.append((rec.check_id, rec.reason if rec.state != "not_applicable" else None))
+            coverage_records.append({"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
+                                     "eligible_count": rec.eligible, "reviewed_count": rec.reviewed})
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
@@ -206,13 +271,28 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
         unresolved = sum(1 for e in index.edges if e.state == "unresolved")
         if unresolved:
             limitations.append(f"code index: {unresolved} import, route or handler links could not be resolved inside the snapshot")
-        payload = {"schema_version": "report-0", "run_id": str(r), "snapshot_digest": snap.normalized_digest,
+        counts: dict[str, int] = {}
+        for rec_ in coverage_records:
+            counts[rec_["state"]] = counts.get(rec_["state"], 0) + 1
+        scan_id = c.execute(text("SELECT review_id FROM review_runs WHERE id=:r"), {"r": r}).scalar_one()
+        no_files = all(rec_["state"] == "not_applicable" for rec_ in coverage_records)
+        _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
+               "no_applicable_files" if no_files else None)
+        _stage(c, job, "report", "completed", now)
+        # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
+        # this body and never recomputes it from live tables.
+        payload = {"schema_version": REPORT_SCHEMA, "run_id": str(r), "scan_id": str(scan_id),
+                   "status": "partial" if partial else "completed", "generated_at": now.isoformat(),
+                   "snapshot_digest": snap.normalized_digest,
+                   "scopes": [{"scope_id": str(scope), "asset_id": str(ctx.asset_id), "perspective": "source"}],
                    "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"])),
+                   "coverage": {"counts": dict(sorted(counts.items())),
+                                "records": sorted(coverage_records, key=lambda x: x["check_id"])},
                    "limitations": limitations, "partial": partial, "code_index": index.summary()}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing
-            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) VALUES (:p,:r,0,:d,:ref)"),
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) VALUES (:p,:r,1,:d,:ref)"),
             {"p": p, "r": r, "d": digest, "ref": "inline:" + body})
         # manifest_id is left as it is: it is the record of the pinned limits and versions this run used.
         _set_run(c, job, "partial" if partial else "completed", now, terminal=True)

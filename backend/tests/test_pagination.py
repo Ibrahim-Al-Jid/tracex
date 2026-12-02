@@ -183,9 +183,10 @@ def test_scans_findings_and_evidence_paginate(env):  # noqa: F811
     assert pages == 3 and len({e["id"] for e in ev}) == 5 and set(ev[0]) == {"id", "locator", "content_digest", "source_kind"}
     one = cl.get(f"/v1/projects/{pid}/scans/{scan}/evidence/{ev[0]['id']}")
     assert one.status_code == 200
-    # the single-object export keeps returning everything: it is a file, not a list
+    # the export is built from the stored report only: this seeded run has findings but no stored report, so it
+    # answers 409 no_report instead of recomputing the findings from live tables
     exp = cl.get(f"/v1/projects/{pid}/scans/{scan}/export")
-    assert exp.status_code == 200 and len(exp.json()["findings"]) == 5
+    assert exp.status_code == 409 and exp.json()["code"] == "no_report"
 
 
 def test_findings_and_evidence_cursors_do_not_cross_scans_or_accounts(env):  # noqa: F811

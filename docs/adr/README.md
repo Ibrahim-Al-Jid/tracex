@@ -30,3 +30,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 026 Idempotency-Key on every side-effect mutation
 - 027 Project purge, and the audit trail outliving the project
 - 028 Digest pinning and reuse of stored bytes at upload finalize
+- 029 Status, report and export contracts

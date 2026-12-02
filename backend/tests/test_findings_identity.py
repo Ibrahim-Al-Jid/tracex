@@ -96,6 +96,6 @@ def test_coverage_comes_from_eligible_and_scanned_files():
     done = compute_coverage(caps, files, {"a.js"})[0]
     assert (done.state, done.eligible, done.reviewed, done.reason) == ("executed", 2, 1, None)
     none_read = compute_coverage(caps, files, set())[0]
-    assert none_read.state == "not_executed" and none_read.reason
+    assert none_read.state == "skipped" and none_read.reason
     na = compute_coverage(caps, [files[2]], set())[0]
     assert na.state == "not_applicable" and na.reason

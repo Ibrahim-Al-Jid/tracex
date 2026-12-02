@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from typing import Any
 
@@ -84,3 +86,12 @@ def make_world(
                 {"p": p, "a": art, "d": "b" * 64},
             ).scalar_one()
     return out
+
+
+def seed_report(conn: Any, project_id: Any, run_id: Any, payload: dict[str, Any]) -> str:
+    """Insert a stored report the way the publish step does: canonical JSON body and its real sha256."""
+    body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    conn.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
+                      "VALUES (:p,:r,1,:d,:ref)"), {"p": project_id, "r": run_id, "d": digest, "ref": "inline:" + body})
+    return digest

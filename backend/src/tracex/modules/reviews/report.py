@@ -1,0 +1,52 @@
+"""Stored report access and the JSON export (A6, TRX-05).
+
+The report row is written once, in the publish transaction, and is immutable. Both the report route and the export
+route read that row and nothing else: ``build_export`` is a pure function of the stored body and its digest, so an
+export can never differ from the report the customer saw, and later changes to live tables cannot reach it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+from sqlalchemy import Connection, text
+
+from tracex.core.errors import ApiError, Conflict
+
+EXPORT_FORMAT = "tracex-export-2"
+_PREFIX = "inline:"
+
+
+class ReportIntegrity(ApiError):
+    status_code = 500
+    code = "report_integrity"
+
+
+def _not_available(public_state: str) -> Conflict:
+    if public_state in ("queued", "running"):
+        return Conflict("The report is not ready yet.", code="report_not_ready")
+    return Conflict("This scan finished without a report.", code="no_report")
+
+
+def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: str, *,
+                audit_denied: Callable[..., None], actor_id: uuid.UUID | None, target: str) -> tuple[str, str]:
+    """Return ``(stored body, digest)``. Raises 409 with a stable code when there is no report, and a safe 500 when
+    the stored body no longer matches its digest (never recomputed, never served)."""
+    row = conn.execute(text("SELECT payload_ref, projection_digest FROM reports WHERE run_id=:r AND project_id=:p"),
+                       {"r": run_id, "p": project_id}).first()
+    if row is None:
+        raise _not_available(public_state)
+    body = row.payload_ref[len(_PREFIX):] if row.payload_ref.startswith(_PREFIX) else None
+    if body is None or hashlib.sha256(body.encode()).hexdigest() != row.projection_digest:
+        audit_denied("report.integrity", actor_id, target)
+        raise ReportIntegrity("The stored report failed its integrity check and was not served.")
+    return body, row.projection_digest
+
+
+def build_export(body: str, digest: str) -> dict[str, Any]:
+    """The export document. No database access: it wraps the stored report as it is."""
+    return {"format": EXPORT_FORMAT, "report_digest": digest, "report": json.loads(body)}

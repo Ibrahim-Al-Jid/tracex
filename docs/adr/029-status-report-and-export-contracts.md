@@ -1,0 +1,51 @@
+# ADR-029: Status, report and export contracts
+
+Status: accepted. R1.1 A6 (TRX-05). No schema change: it uses the existing `stage_runs` and `reports` tables.
+
+## Context
+The spike showed the raw run state (`preparing`, `validating`, `publishing` ...), stage rows that only appeared at publish, no
+reason for a failure, and a cancelled run whose stages looked unchanged. The export was recomputed from live tables in a
+different shape than the report, so the two could disagree, and a later change to a row could change an old export.
+
+## Decision
+**One public state, in one place** (`modules/reviews/status.py`). A customer sees `queued`, `running`, `completed`, `partial`,
+`failed` or `cancelled`. The internal `preparing`, `validating` and `publishing` are `running`; an unknown stored value shows as
+`failed`, never as itself. Get scan, list scans, status, the findings page (`scan_state`), report and export all use it.
+
+**Three stages, visible from the start.** `ingest`, `static_analysis`, `report`, each `queued`, `running`, `completed`,
+`skipped`, `failed` or `cancelled`. The rows are created `queued` when the scan is created. The worker moves them in short
+fenced transactions (lease check, then the cancel check that locks the run row). A failed stage carries a reason code, every
+later stage is `skipped` with `upstream_failed`, and a cancelled run (API or worker) cancels every stage that is not finished.
+`static_analysis` is `skipped` with `no_applicable_files` when no capability applies to any file. A run started before this
+change gets its queued rows when the worker picks it up.
+
+**Safe messages are an allowlist.** Messages are keyed by run state, stage state and reason code. A reason that is not in the
+list is stored and shown as `internal_error`. Exception text, tool output and paths are logged on the server and never stored
+in `stage_runs.reason` or returned. Codes: `no_applicable_files`, `upstream_failed`, `artifact_digest_mismatch`,
+`archive_rejected`, `tool_timeout`, `tool_resource_limit`, `tool_unavailable`, `tool_failed`, `internal_error`.
+
+**The stored report is the only source.** Report `report-1` (stored `schema_version` 1) is written once in the publish
+transaction and holds everything: status, scopes, coverage (counts and records), findings with their evidence entries (locator,
+digest, source kind), risk fields, `needs_review`, `suggested_resolution` from the weakness record, limitations and the code
+index summary. `GET .../export` returns `{format: "tracex-export-2", report_digest, report}` where `report` is that stored body
+as it is. `build_export` is a pure function with no database access, and a test records the SQL of an export request and
+asserts no findings, evidence, risk or coverage table is read. Changing live rows afterwards does not change the export.
+
+**Integrity is checked, not assumed.** Report and export recompute the sha256 of the stored body and compare it with
+`projection_digest`. On a mismatch they answer a safe 500 `report_integrity`, write a `report.integrity` audit entry (separate
+transaction) and serve nothing. They never fall back to recomputing.
+
+**Stable 409 codes.** `report_not_ready` while `queued` or `running`; `no_report` for a finished scan with no stored report
+(failed, cancelled).
+
+## Also fixed
+`compute_coverage` produced the state `not_executed`, which the `coverage_records` check constraint does not allow, so the
+insert would have failed the whole run the first time an eligible file was not read. It now produces `skipped`.
+
+## Consequences
+- The export shape changed from `tracex-export-1` (flat `findings`, `coverage`) to `tracex-export-2` (wrapper with the report).
+  Nothing outside the repository consumed it.
+- Runs published before this change hold a `report-0` body (schema_version 0). They still serve through report and export if
+  their digest matches; they have no coverage records or evidence entries.
+- Not done: a purge or project delete cancels the run in SQL but does not touch its stage rows. The project is already
+  inaccessible, so it is only visible to the purge job.

@@ -19,6 +19,7 @@ from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.secrets.store import SecretStore
+from tracex.modules.reviews.report import build_export, load_report
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -36,7 +37,7 @@ class RotateIn(BaseModel):
 
 def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep: Callable[..., Any],
              project_for: Callable[..., Any], scan_view: Callable[..., Any], secrets: SecretStore, limits: Limits,
-             cursor_secret: bytes, secret: bytes) -> None:
+             cursor_secret: bytes, secret: bytes, audit_denied: Callable[..., None]) -> None:
     def _conn(row: Any) -> dict[str, Any]:
         # No secret_ref and no key material in any response.
         return {"id": str(row.id), "provider": row.provider, "status": row.status, "capability": row.capability,
@@ -230,14 +231,10 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
                     conn: Connection = Depends(conn_dep)) -> JSONResponse:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        if v.state not in ("completed", "partial"):
-            raise Conflict("The scan has no exportable result.")
-        cov = conn.execute(text("SELECT check_id,state,reason,eligible_count,reviewed_count FROM coverage_records "
-                                "WHERE project_id=:p AND run_id=:r ORDER BY check_id"), {"p": proj.id, "r": v.run_id}).all()
+        # Built from the stored report only: no findings or coverage table is read here.
+        body, digest = load_report(conn, proj.id, v.run_id, v.state, audit_denied=audit_denied,
+                                   actor_id=p.account_id, target=str(v.review_id))
         audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=p.account_id, project_id=proj.id,
                      target_id=str(v.review_id))
-        body = {"format": "tracex-export-1", "scan_id": str(v.review_id), "state": v.state,
-                "findings": _findings(conn, proj.id, v.run_id),
-                "coverage": [{"check_id": c.check_id, "state": c.state, "reason": c.reason,
-                              "eligible_count": c.eligible_count, "reviewed_count": c.reviewed_count} for c in cov]}
-        return JSONResponse(content=body, headers={"Content-Disposition": f'attachment; filename="tracex-{v.review_id}.json"'})
+        return JSONResponse(content=build_export(body, digest),
+                            headers={"Content-Disposition": f'attachment; filename="tracex-{v.review_id}.json"'})

@@ -2,7 +2,7 @@
 
 One record per registered capability. Eligible files are the snapshot files a capability applies to. Reviewed
 files are the eligible files the analyser reported as scanned, never an estimate. A capability with no eligible
-file is `not_applicable` with a reason; one whose eligible files were not read is `not_executed` with a reason.
+file is `not_applicable` with a reason; one whose eligible files were not read is `skipped` with a reason.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 @dataclass(frozen=True)
 class CoverageRecord:
     check_id: str
-    state: str  # executed | not_applicable | not_executed
+    state: str  # executed | not_applicable | skipped
     reason: str | None
     eligible: int
     reviewed: int
@@ -37,7 +37,7 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
         if not eligible:
             records.append(CoverageRecord(cap["id"], "not_applicable", "no files in a supported language", 0, 0))
         elif not reviewed:
-            records.append(CoverageRecord(cap["id"], "not_executed", "the analyser read none of the eligible files", len(eligible), 0))
+            records.append(CoverageRecord(cap["id"], "skipped", "the analyser read none of the eligible files", len(eligible), 0))
         else:
             records.append(CoverageRecord(cap["id"], "executed", None, len(eligible), len(reviewed)))
     return records
