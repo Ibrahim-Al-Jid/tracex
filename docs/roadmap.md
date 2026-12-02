@@ -14,12 +14,12 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1 to R6 are Not started, with nothing done in them.**
+- **Stage 0 (foundation) is Done. R1.1 and R1.2 are In progress. R1.3 to R1.7 and R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
 - No release is claimed before the previous release's cumulative gate has passed. Foundation is not a release.
-- Nothing is merged to `main` yet: `main` is untouched and the foundation branch is still an open pull request. Merging is a separate decision and is not what makes a stage Done.
+- Merged and tested work is what moves a stage forward. Stage zero is on `main` (pull requests #1 to #5); the R1 work below counts only once its pull request is merged, and a stage is Done only when its gate evidence is merged.
 - No dates, owners or team assignments appear here. The Blueprint states that none are assumed.
 
 ## Summary
@@ -27,7 +27,7 @@ Rules this document follows:
 | Stage group | Stages | Status |
 |---|---|---|
 | Stage 0: Foundation (not a release) | 1 | Done |
-| R1 / v0.1 Hybrid Security MVP | 7 | Not started |
+| R1 / v0.1 Hybrid Security MVP | 7 | In progress |
 | R2 / v0.2 API Security | 2 | Not started |
 | R3 / v0.3 Contextual Intelligence | 3 | Not started |
 | R4 / v0.4 Vulnerability Lifecycle | 4 | Not started |
@@ -41,7 +41,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | Stage | Name | Blueprint package | Status |
 |---|---|---|---|
 | 0 | Foundation (not a release) | P1 | Done |
-| R1.1 | Private web app, accounts and uploads | P2 | Not started |
+| R1.1 | Private web app, accounts and uploads | P2 | In progress |
 | R1.2 | Deterministic source pipeline | P3 | In progress |
 | R1.3 | Model gateway and bring-your-own-key | P4 | Not started |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
@@ -138,7 +138,7 @@ Exit condition for this stage: every gap above is either completed or recorded a
 
 ---
 
-## R1 / v0.1: Hybrid Security MVP (7 stages) - Not started
+## R1 / v0.1: Hybrid Security MVP (7 stages) - In progress
 
 Scope (Blueprint): private React UI, ZIP and GitHub read-only intake, JS/TS Express/npm, code inventory, tools, specialists, evidence and risk, JSON export, BYOK.
 Release gate: end-to-end source pilot, seven arms, isolation and parity.
@@ -146,110 +146,57 @@ Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch previ
 
 Every stage in R1 starts clean: nothing built during stage zero is counted here, and no stage-zero work is listed under these headings.
 
-### R1.1 Private web app, accounts and uploads (P2) - Not started
+### R1.1 Private web app, accounts and uploads (P2) - In progress
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
-Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
 
-Done (merged and tested):
-- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+Status: **In progress.** One task is merged; the rest of the scope is not built.
 
-- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+Done (merged in pull request #8, tested locally):
+- A1, cursor pagination (ADR-022): every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. Keyset paging on `(created_at, id)`, and on `(weakness_id, finding_id, occurrence_id)` for findings, so a walk has no gaps or repeats while rows arrive or share a timestamp. The cursor is opaque, HMAC-signed and bound to its list and owner; a tampered, foreign or cross-list cursor is `400 invalid_cursor`. `limit` below 1 is 422, above 200 is clamped. New `GET /v1/projects/{project_id}/scans/{scan_id}/evidence` list. The OpenAPI contract and the generated TypeScript types are regenerated, and the web client type follows.
+  Observed on 2 Dec 2026 at the branch head: backend 107 passed and 10 skipped (the skips need Semgrep or bubblewrap), including 10 new tests in `backend/tests/test_pagination.py`; ruff clean, mypy strict clean on 63 files, `export_openapi.py --check` clean, version manifest check clean; web lint, typecheck, generated-types drift check and 20 unit tests clean. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence for this stage.
 
-- Deterministic parity suite (task C7): `backend/tests/test_fixture_suite.py` runs the positive and clean fixture of every registered capability through the real pipeline and runs each twice in separate databases; it fails instead of skipping when `CI=true` or `TRACEX_REQUIRE_SEMGREP=1`.
-- Secret findings (task C8): recorded as deferred with the gate check in ADR-024.
+Not done: Idempotency-Key on every side-effect mutation (A2), project purge job (A3), upload finalize hardening (A4), authorization matrix (A5), status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6).
-
-### R1.2 Deterministic source pipeline (P3) - Not started
+### R1.2 Deterministic source pipeline (P3) - In progress
 
 Scope: code index (symbols, routes, unknown edges, parser errors), deterministic analysis tools, evidence, findings, coverage, risk scoring, capability registry applied to real inapplicable-check exclusions, offline dependency scanning (OSV), more than one tool, rule packs for JS/TS Express/npm beyond the single test rule, stable finding identities across runs, ignored-repository-scanner-settings test, experimental redacted secret findings only if licence, redaction and quality gates pass.
-Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
 
-Done (merged and tested):
-- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+Status: **In progress.** One task is merged; the rest of the scope is not built.
 
-- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+Done (merged in pull request #6, tested locally):
+- C1, code index (TRX-24, ADR-023): every snapshot file gets a parse state and a reason; symbols carry exact spans; static imports, Express routes and middleware on known router objects, and handler and mount edges are extracted; anything that cannot be tied to a symbol inside the snapshot is stored as an unresolved edge with a reason (dynamic specifier, alias path, target missing, computed route path, unknown handler); parser errors are recorded and listed in the report limitations; customer code is never executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges`, summarised in the report, and bounded by `code_index_max_file_bytes`.
+- C5, findings, coverage and risk (partly, ADR-024): stable finding identity v2 built from the weakness, the file, the enclosing code unit and an ordinal, so a shifted line or a second tool does not change a finding's identity; overlapping observations of one weakness in one file merge into one candidate carrying all their evidence, while distinct root causes stay separate; rule-based risk policy `risk-policy-1` with severity from the reviewed weakness record and priority per Blueprint 05; coverage computed in `modules/reviews/coverage.py`, where a capability with no eligible file is `not_applicable` and no longer makes a run partial. Still open in C5: cross-run comparison states, KEV/EPSS and exposure escalation, owner override.
+- C7, deterministic parity: `backend/tests/test_fixture_suite.py` runs the positive and the clean fixture of every registered capability through the real pipeline and runs each case twice in two separate databases, comparing the report with only the per-run ids removed. A missing Semgrep or bubblewrap fails the suite under `CI=true` or `TRACEX_REQUIRE_SEMGREP=1` instead of skipping.
+- C8, secret findings: recorded as deferred in ADR-025 with the gate that would have to pass first.
+  Observed on 2 Dec 2026 at the branch head after merging `main`: backend 139 passed, 0 skipped, with the pinned Semgrep 1.187.0 installed so the real end-to-end tests ran; ruff clean, mypy strict clean, OpenAPI export check and version manifest check clean; a 382-case lexer fuzz pass raised no exception. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence here.
 
-- Deterministic parity suite (task C7): `backend/tests/test_fixture_suite.py` runs the positive and clean fixture of every registered capability through the real pipeline and runs each twice in separate databases; it fails instead of skipping when `CI=true` or `TRACEX_REQUIRE_SEMGREP=1`.
-- Secret findings (task C8): recorded as deferred with the gate check in ADR-024.
-
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6).
+Not done: rule packs and manifests (C2), a second tool (C3), offline dependency scanning (C4), the rest of C5 (cross-run comparison states, KEV/EPSS and exposure escalation, owner override), exclusions on real fixtures and the ignored-settings test (C6).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 
 Scope: model gateway, real provider adapters, key verification against a real provider, model selector and profiles, budget enforcement, bring-your-own-key storage rules, invalid and revoked key tests, malformed response and rate limit tests against real behaviour.
-Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
-
-Done (merged and tested):
-- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
-
-- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
-
-- Deterministic parity suite (task C7): `backend/tests/test_fixture_suite.py` runs the positive and clean fixture of every registered capability through the real pipeline and runs each twice in separate databases; it fails instead of skipping when `CI=true` or `TRACEX_REQUIRE_SEMGREP=1`.
-- Secret findings (task C8): recorded as deferred with the gate check in ADR-024.
-
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6).
+Done: nothing. Not done: everything in the scope above.
 
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
-Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
-
-Done (merged and tested):
-- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
-
-- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
-
-- Deterministic parity suite (task C7): `backend/tests/test_fixture_suite.py` runs the positive and clean fixture of every registered capability through the real pipeline and runs each twice in separate databases; it fails instead of skipping when `CI=true` or `TRACEX_REQUIRE_SEMGREP=1`.
-- Secret findings (task C8): recorded as deferred with the gate check in ADR-024.
-
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6).
+Done: nothing. Not done: everything in the scope above.
 
 ### R1.5 Controlled specialists and activity (P5) - Not started
 
 Scope: specialist profiles, conditional reviewer, validation, persisted activity and checkpoints, static fallback, bounded model calls (12 calls and 24,000 tokens as provisional limits), partial recovery. Depends on R1.2, R1.3 and R1.4.
-Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
-
-Done (merged and tested):
-- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
-
-- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
-
-- Deterministic parity suite (task C7): `backend/tests/test_fixture_suite.py` runs the positive and clean fixture of every registered capability through the real pipeline and runs each twice in separate databases; it fails instead of skipping when `CI=true` or `TRACEX_REQUIRE_SEMGREP=1`.
-- Secret findings (task C8): recorded as deferred with the gate check in ADR-024.
-
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6).
+Done: nothing. Not done: everything in the scope above.
 
 ### R1.6 GitHub read-only intake (G1) - Not started
 
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
-Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
-
-Done (merged and tested):
-- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
-
-- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
-
-- Deterministic parity suite (task C7): `backend/tests/test_fixture_suite.py` runs the positive and clean fixture of every registered capability through the real pipeline and runs each twice in separate databases; it fails instead of skipping when `CI=true` or `TRACEX_REQUIRE_SEMGREP=1`.
-- Secret findings (task C8): recorded as deferred with the gate check in ADR-024.
-
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6).
+Done: nothing. Not done: everything in the scope above.
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
 Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. Depends on R1.5, R1.6 and R1.4.
-Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
-
-Done (merged and tested):
-- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
-
-- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
-
-- Deterministic parity suite (task C7): `backend/tests/test_fixture_suite.py` runs the positive and clean fixture of every registered capability through the real pipeline and runs each twice in separate databases; it fails instead of skipping when `CI=true` or `TRACEX_REQUIRE_SEMGREP=1`.
-- Secret findings (task C8): recorded as deferred with the gate check in ADR-024.
-
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6).
+Done: nothing. Not done: everything in the scope above.
 
 ---
 

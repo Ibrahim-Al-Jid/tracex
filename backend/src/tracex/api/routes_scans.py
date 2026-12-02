@@ -8,7 +8,7 @@ import json
 import logging
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, Response
+from fastapi import Depends, FastAPI, Header, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
@@ -21,6 +21,7 @@ from tracex.core.errors import (
     Unprocessable,
 )
 from tracex.core.ids import parse_id
+from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -99,17 +100,23 @@ def register(app: FastAPI, d: Deps) -> None:
         return {"scan_id": str(rid), "replayed": False}
 
     @app.get("/v1/projects/{project_id}/scans")
-    def list_scans(project_id: str, limit: int | None = None, offset: int = 0,
+    def list_scans(project_id: str, limit: int | None = Query(default=None, ge=1), cursor: str | None = None,
                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
-        page = min(max(limit or limits.page_size_default, 1), limits.page_size_max)
+        size = page_size(limits, limit)
+        scope = f"scans:{proj.id}"
+        after = decode_cursor(d.secret, scope, cursor, 2) if cursor else None
         rows = conn.execute(
-            text("SELECT DISTINCT ON (r.id) r.id AS review_id, rr.state, rr.ended_at, r.created_at FROM reviews r "
-                 "JOIN review_runs rr ON rr.review_id=r.id AND rr.project_id=r.project_id WHERE r.project_id=:p "
-                 "ORDER BY r.id, rr.attempt DESC"), {"p": proj.id}).all()
-        rows = sorted(rows, key=lambda r: (r.created_at, str(r.review_id)))[offset:offset + page]
+            text("SELECT r.id AS review_id, r.created_at, rr.state, rr.ended_at FROM reviews r "
+                 "JOIN LATERAL (SELECT state, ended_at FROM review_runs x WHERE x.review_id=r.id AND x.project_id=r.project_id "
+                 "ORDER BY x.attempt DESC LIMIT 1) rr ON true WHERE r.project_id=:p "
+                 "AND (CAST(:ts AS timestamptz) IS NULL OR (r.created_at, r.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+                 "ORDER BY r.created_at, r.id LIMIT :l"),
+            {"p": proj.id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
+        page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.review_id)])
         return {"items": [{"scan_id": str(r.review_id), "state": r.state,
-                           "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in rows]}
+                           "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in page.rows],
+                "next_cursor": page.next_cursor}
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/status")
     def get_scan_status(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),

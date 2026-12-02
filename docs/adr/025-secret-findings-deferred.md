@@ -1,4 +1,4 @@
-# ADR-024: Experimental redacted secret findings are deferred (R1.2, C8, TRX-20)
+# ADR-025: Experimental redacted secret findings are deferred (R1.2, C8, TRX-20)
 
 Status: **proposed** (needs the product owner's agreement; it changes no code).
 
