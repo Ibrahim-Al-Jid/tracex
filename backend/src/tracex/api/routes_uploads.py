@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from datetime import timedelta
 from typing import Any
@@ -131,6 +132,24 @@ def register(app: FastAPI, d: Deps) -> None:
                 raise PayloadTooLarge("Upload is larger than declared.")
         if len(data) != intent.expected_size or hashlib.sha256(data).hexdigest() != intent.expected_digest:
             raise Unprocessable("Upload does not match the declared size and digest.")
+        if "@" in intent.object_key or intent.reuse_object_key is not None:
+            # A retried PUT for the same intent: the bytes are already stored (or already reused) and immutable,
+            # so nothing is written twice. Finalize re-verifies them against the pinned digest.
+            return Response(status_code=204)
+        # Bytes this project already holds are reused instead of written again. The digest identifies the
+        # content and the stored version is immutable, so one copy serves every artifact with those bytes
+        # (ADR-025). The lookup is project-scoped: bytes never cross a project boundary.
+        existing = conn.execute(
+            text("SELECT object_key, object_version FROM artifact_versions "
+                 "WHERE project_id=:p AND digest=:d ORDER BY created_at, id LIMIT 1"),
+            {"p": proj.id, "d": intent.expected_digest},
+        ).first()
+        if existing is not None:
+            conn.execute(
+                text("UPDATE upload_intents SET reuse_object_key=:k, reuse_object_version=:v, updated_at=:n WHERE id=:i"),
+                {"k": existing.object_key, "v": existing.object_version, "n": now(), "i": intent.id},
+            )
+            return Response(status_code=204)
         key = intent.object_key.split("@")[0]
         try:
             stored = store.put(key, data)
@@ -144,29 +163,47 @@ def register(app: FastAPI, d: Deps) -> None:
     def finalize(project_id: str, body: FinalizeIn, p: Principal = Depends(principal_dep),
                  conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
+        # A project id that does not own the intent answers 404: an intent is never usable from another project.
         intent = intent_row(conn, proj.id, body.intent_id)
         if intent.state != "pending" or intent.expires_at <= now():
             raise Conflict("Upload intent is not open.")  # a finalized intent can never be reused
-        if "@" not in intent.object_key:
-            raise Conflict("No content was uploaded for this intent.")
-        key, version = intent.object_key.split("@", 1)
-        data = store.get(key, version)
-        try:
-            validate_zip(data, limits)
-        except ArchiveRejected as exc:
-            audit_denied("upload.reject", p.account_id, str(intent.id))
+
+        def reject(code: str) -> RejectedArchive:
+            audit_denied("upload.reject", p.account_id, f"{intent.id}:{code}")
             # The intent is closed in the same transaction as the check, and the error asks the request
             # transaction to commit instead of roll back (CommitOnError), so a rejected archive cannot be
             # retried and nothing needs a second connection or a mid-transaction commit.
             conn.execute(text("UPDATE upload_intents SET state='rejected', updated_at=:n WHERE id=:i"),
                          {"n": now(), "i": intent.id})
-            raise RejectedArchive(f"Archive rejected: {exc.code}") from exc
+            return RejectedArchive(f"Archive rejected: {code}")
+
+        reused = intent.reuse_object_key is not None
+        if reused:
+            key, version = intent.reuse_object_key, intent.reuse_object_version
+        elif "@" in intent.object_key:
+            key, version = intent.object_key.split("@", 1)
+        else:
+            raise Conflict("No content was uploaded for this intent.")
+        try:
+            data = store.get(key, version)
+        except ObjectStoreError as exc:
+            raise reject("object_missing") from exc
+        # Digest pinning: the bytes that get reviewed are the stored ones, and their digest is recomputed
+        # here instead of trusted from the intent (REQ-003; Blueprint 06, upload version race).
+        digest = hashlib.sha256(data).hexdigest()
+        if len(data) != intent.expected_size or digest != intent.expected_digest:
+            raise reject("digest_mismatch")
+        try:
+            validate_zip(data, limits)
+        except ArchiveRejected as exc:
+            raise reject(exc.code) from exc
         art = conn.execute(
             text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip',:l) RETURNING id"),
             {"p": proj.id, "a": intent.asset_id, "l": "upload"}).scalar_one()
         av = conn.execute(
-            text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
-            {"p": proj.id, "a": art, "k": key, "v": version, "d": intent.expected_digest, "s": intent.expected_size}).scalar_one()
+            text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes,provenance) "
+                 "VALUES (:p,:a,:k,:v,:d,:s,CAST(:prov AS jsonb)) RETURNING id"),
+            {"p": proj.id, "a": art, "k": key, "v": version, "d": digest, "s": len(data),
+             "prov": json.dumps({"upload_intent_id": str(intent.id), "reused": reused})}).scalar_one()
         conn.execute(text("UPDATE upload_intents SET state='finalized', updated_at=:n WHERE id=:i"), {"n": now(), "i": intent.id})
-        return {"artifact_id": str(art), "artifact_version_id": str(av)}
+        return {"artifact_id": str(art), "artifact_version_id": str(av), "reused": reused}
