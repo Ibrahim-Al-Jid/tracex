@@ -67,7 +67,7 @@ export type RegisterBody = components["schemas"]["RegisterIn"];
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
-export interface ProjectList { items: Project[]; limit: number; offset: number }
+export interface ProjectList { items: Project[]; next_cursor: string | null }
 export type ConnectionStatus = "pending_verification" | "ready" | "unavailable" | "revoked";
 export interface ModelConnection { id: string; provider: string; status: ConnectionStatus; created_at: string }
 
