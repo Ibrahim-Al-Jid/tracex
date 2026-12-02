@@ -27,7 +27,7 @@ from tracex.intelligence.tools.registry import Registry, pack_digest, require_va
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
-from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
+from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
 from tracex.modules.findings import lifecycle
 from tracex.modules.findings.identity import FP_VERSION, cluster_observations
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
@@ -169,16 +169,16 @@ def _tools_to_run(reg: Registry, files: list[SnapshotFile]) -> list[str]:
 
 def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     """What the dependency task read, from our own parser: a count, no package contents in the report."""
-    npm = [p for p in find_lockfiles([f.path for f in snap.files]) if p.rsplit("/", 1)[-1] in ("package-lock.json", "npm-shrinkwrap.json")]
+    npm = find_lockfiles([f.path for f in snap.files])
     if not npm:
         return None
     total, bad = 0, 0
     for path in npm:
         try:
-            total += len(parse_npm_lock(path, (snap.root / path).read_text(encoding="utf-8", errors="replace")).packages)
+            total += len(parse_lockfile(path, (snap.root / path).read_text(encoding="utf-8", errors="replace")).packages)
         except LockfileError:
             bad += 1
-    note = f"dependency inventory: {total} resolved npm packages from {len(npm) - bad} lockfile(s)"
+    note = f"dependency inventory: {total} resolved packages from {len(npm) - bad} lockfile(s)"
     return note + (f"; {bad} lockfile(s) could not be parsed" if bad else "")
 
 

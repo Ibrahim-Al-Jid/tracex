@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: R1.2 yarn.lock and pnpm-lock.yaml inventory (owner 3)
+- C4 follow-up: the dependency inventory now reads `yarn.lock` (classic and Berry) and `pnpm-lock.yaml` (v5 to v9, peer suffixes stripped, git and tarball sources skipped) as well as `package-lock.json`, so the report counts packages from every lockfile OSV-Scanner matches. Malformed or unsupported files are counted as unparsable instead of failing the run. The report limitation now reads "resolved packages" (was "resolved npm packages").
+
 ## Unreleased: R1.2 wider advisory snapshot (owner 3)
 - C4 follow-up: the pinned OSV snapshot grew from a 10-record seed to 531 reviewed GHSA advisories for 80 Express-relevant packages (`npm-2026-12-02`, 1.1 MB zip, digest in `SNAPSHOT.json`), built with `scripts/advisory_snapshot.py build` from api.osv.dev and verified offline in CI. Real data changed two fixtures: lodash 4.17.20 now matches four advisories (was two) and the clean fixture is lodash 4.18.1, because 4.17.21 still matches two newer lodash advisories.
 
