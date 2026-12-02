@@ -3,6 +3,7 @@
   "name": "Session cookie without the Secure attribute",
   "cwe": ["CWE-614"],
   "family": "configuration",
+  "default_severity": "medium",
   "description": "An Express session middleware configuration sets cookie.secure to false, so the session cookie may be sent over unencrypted connections.",
   "evidence_predicates": ["exact supported setting present at a resolvable file and line", "setting is inside a session(...) options object"],
   "rule_refs": ["tracex.wk-001.session-cookie-secure-false"],
