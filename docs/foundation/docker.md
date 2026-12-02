@@ -1,4 +1,4 @@
-# Docker: what is verified and what is not
+# Docker: what is verified and what is not 
 
 ## Run (PowerShell on Windows, Docker Desktop running)
 ```powershell
