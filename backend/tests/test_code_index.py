@@ -47,7 +47,6 @@ def test_inventory_keeps_every_file_with_a_state_and_reason(index):
     assert states["src/server.ts"] == ("parsed", None)
     assert states["package.json"] == ("unsupported", "not_javascript_or_typescript")
     assert states["bundle.min.js"] == ("unsupported", "generated_or_vendored")
-    assert states["node_modules/dep/index.js"] == ("unsupported", "generated_or_vendored")
     assert len(index.files) == len(list(p for p in FIXTURE.rglob("*") if p.is_file()))
 
 
@@ -116,6 +115,15 @@ def test_duplicate_symbols_are_both_indexed(index):
 def test_index_is_deterministic(index):
     again = index_snapshot(_snapshot(FIXTURE), MAX)
     assert again.digest() == index.digest()
+
+
+@pytest.mark.parametrize("folder", ["node_modules/dep", "dist", "build"])
+def test_vendored_and_build_folders_are_excluded_with_reason(tmp_path, folder):
+    # created here: .gitignore keeps these folders out of the repository, so they cannot live in a committed fixture
+    (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / folder / "index.js").write_text("module.exports = 1;\n")
+    ix = index_snapshot(_snapshot(tmp_path), MAX)
+    assert [(f.parse_state, f.reason) for f in ix.files] == [("unsupported", "generated_or_vendored")]
 
 
 def test_oversized_file_is_excluded_with_reason(tmp_path):
