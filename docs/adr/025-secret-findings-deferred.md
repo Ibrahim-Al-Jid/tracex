@@ -1,0 +1,19 @@
+# ADR-025: Experimental redacted secret findings are deferred (R1.2, C8, TRX-20)
+
+Status: **proposed** (needs the product owner's agreement; it changes no code).
+
+## Context
+The plan and Blueprint 08 allow redacted secret findings in R1 only if three gates pass: licence, redaction and quality. Otherwise the capability is recorded as deferred (to X1). The candidate tool is Gitleaks (TOOL-004).
+
+## Gate check (2 Dec 2026)
+| Gate | Result | Evidence |
+|---|---|---|
+| Licence | Passes for the engine: Gitleaks is MIT licensed. Its default rules would still need a rule-licence review before bundling, as with Semgrep rules (see `configs/licence-policy.json`). | https://github.com/gitleaks/gitleaks (LICENSE, MIT) |
+| Redaction | **Not met.** A secret value must stay redacted in evidence, logs, model requests and exports. Evidence already stores locators and digests only and log redaction exists, but there is no model gateway yet (R1.3), so the "model requests" path cannot be tested, and no export test covers a secret value. | `docs/foundation/known-gaps.md`, roadmap R1.3 not started |
+| Quality | **Not met.** No labelled corpus with secrets exists, so false-positive and miss rates are unmeasured. The R1.4 corpus does not include secrets. | `evaluation/`, ADR-020 |
+
+## Decision
+Record secret findings as **deferred**. No Gitleaks tool definition, rule or capability is added in R1.2. No report text may claim secret scanning. Coverage reports must not list a secrets check.
+
+## Revisit when
+R1.3 delivers redaction of model requests and a test with planted test values passes through evidence, logs, model requests and JSON export, and R1.4 (or a small dedicated set of test values) gives a measured false-positive rate. Then add a Gitleaks tool definition with a pinned version and a capability with positive and clean fixtures through the normal registry path.
