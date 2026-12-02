@@ -27,19 +27,18 @@ from tracex.intelligence.tools.registry import Registry, pack_digest, require_va
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
+from tracex.modules.findings.identity import FP_VERSION, cluster_observations
 from tracex.modules.ingestion.snapshot import extract_zip
+from tracex.modules.reviews.coverage import compute_coverage
+from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK
+from tracex.modules.risk.policy import assess
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
-FP_VERSION = 1
 
 
 class RunCancelled(Exception):
     pass
-
-
-def _fingerprint(weakness_id: str, path: str, rule_id: str) -> str:
-    return hashlib.sha256(f"fp{FP_VERSION}|{weakness_id}|{rule_id}|{path}".encode()).hexdigest()
 
 
 def _check_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
@@ -119,80 +118,92 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index
             {"p": p, "r": r, "s": stage, "t": result.tool_id, "v": result.tool_version,
              "cd": pack_digest(reg, "configuration")}).scalar_one()
         files = {f.path: f for f in snap.files}
-        occurrences: list[dict[str, Any]] = []
+        known_obs: list[dict[str, Any]] = []
         for obs in result.observations:
             cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"]), None)
             if cap is None or obs["locator"]["path"] not in files:
                 continue  # unknown rule or path outside the snapshot: never publish
             if obs["locator"]["path"] not in plan.capabilities[cap["id"]].eligible:
                 continue  # the check was not applicable to this file (excluded or not eligible): never publish
-            wk = cap["weakness_id"]
-            loc = obs["locator"]
-            obs_id = c.execute(
-                text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,normalized_payload) "
-                     "VALUES (:p,:r,:s,:t,'rule_match',:rule,CAST(:loc AS jsonb),CAST(:pl AS jsonb)) RETURNING id"),
-                {"p": p, "r": r, "s": scope, "t": tool_run, "rule": obs["rule_id"], "loc": json.dumps(loc),
-                 "pl": json.dumps({"weakness_id": wk})}).scalar_one()
-            ev_id = c.execute(
-                text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,provenance,source_kind) "
-                     "VALUES (:p,:r,:s,:a,CAST(:loc AS jsonb),:d,CAST(:pv AS jsonb),'tool_observation') RETURNING id"),
-                {"p": p, "r": r, "s": scope, "a": ctx.av_id, "loc": json.dumps(loc), "d": files[loc["path"]].digest,
-                 "pv": json.dumps({"tool_run_id": str(tool_run), "observation_id": str(obs_id)})}).scalar_one()
+            known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap})
+        occurrences: list[dict[str, Any]] = []
+        for cluster in cluster_observations(known_obs, index):
+            wk = cluster.weakness_id
+            ev_ids: list[Any] = []
+            for obs in cluster.observations:
+                loc = obs["locator"]
+                obs_id = c.execute(
+                    text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,normalized_payload) "
+                         "VALUES (:p,:r,:s,:t,'rule_match',:rule,CAST(:loc AS jsonb),CAST(:pl AS jsonb)) RETURNING id"),
+                    {"p": p, "r": r, "s": scope, "t": tool_run, "rule": obs["rule_id"], "loc": json.dumps(loc),
+                     "pl": json.dumps({"weakness_id": wk})}).scalar_one()
+                ev_ids.append(c.execute(
+                    text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,"
+                         "provenance,source_kind) VALUES (:p,:r,:s,:a,CAST(:loc AS jsonb),:d,CAST(:pv AS jsonb),"
+                         "'tool_observation') RETURNING id"),
+                    {"p": p, "r": r, "s": scope, "a": ctx.av_id, "loc": json.dumps(loc), "d": files[loc["path"]].digest,
+                     "pv": json.dumps({"tool_run_id": str(tool_run), "observation_id": str(obs_id),
+                                      "rule_id": obs["rule_id"]})}
+                ).scalar_one())
+            caps = [o["capability"] for o in cluster.observations]
             # experimental capability => a person must still confirm: needs_review, never auto-validated
-            status = "validated" if cap["support_state"] == "supported" else "needs_review"
+            supported = all(cap["support_state"] == "supported" for cap in caps)
+            status = "validated" if supported else "needs_review"
             cand = c.execute(
                 text("INSERT INTO candidates(project_id,run_id,scope_id,weakness_id,origin,rationale,disposition) "
                      "VALUES (:p,:r,:s,:w,'rule',:ra,:d) RETURNING id"),
-                {"p": p, "r": r, "s": scope, "w": wk, "ra": f"rule {obs['rule_id']} matched", "d": status}).scalar_one()
-            c.execute(text("INSERT INTO candidate_evidence(project_id,run_id,candidate_id,evidence_id,role) "
-                 "VALUES (:p,:r,:c,:e,'primary')"),
-                      {"p": p, "r": r, "c": cand, "e": ev_id})
+                {"p": p, "r": r, "s": scope, "w": wk, "d": status,
+                 "ra": "rules " + ", ".join(sorted({o["rule_id"] for o in cluster.observations})) + " matched"}).scalar_one()
+            for n, ev_id in enumerate(ev_ids):
+                c.execute(text("INSERT INTO candidate_evidence(project_id,run_id,candidate_id,evidence_id,role) "
+                               "VALUES (:p,:r,:c,:e,:role)"),
+                          {"p": p, "r": r, "c": cand, "e": ev_id, "role": "primary" if n == 0 else "supporting"})
             c.execute(
                 text("INSERT INTO validation_decisions(project_id,run_id,candidate_id,method,policy_version,status,rationale) "
                      "VALUES (:p,:r,:c,'deterministic_rule',:v,:s,:ra)"),
-                {"p": p, "r": r, "c": cand, "v": POLICY_VERSION, "s": status, "ra": f"capability {cap['id']} is {cap['support_state']}"})
-            fp = _fingerprint(wk, loc["path"], obs["rule_id"])
+                {"p": p, "r": r, "c": cand, "v": POLICY_VERSION, "s": status,
+                 "ra": "capability " + ", ".join(sorted({cap["id"] for cap in caps}))
+                       + (" is supported" if supported else " is not supported")})
+            fp = cluster.fingerprint
             fid = c.execute(
                 text("INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES (:p,:v,:f,:w) "
-                     "ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=EXCLUDED.updated_at RETURNING id"),
+                     "ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() RETURNING id"),
                 {"p": p, "v": FP_VERSION, "f": fp, "w": wk}).scalar_one()
             occ = c.execute(
                 text("INSERT INTO finding_occurrences(project_id,finding_id,run_id,scope_id,validation_state,observation_state) "
                      "VALUES (:p,:f,:r,:s,:v,'observed') RETURNING id"),
                 {"p": p, "f": fid, "r": r, "s": scope, "v": status}).scalar_one()
-            c.execute(text("INSERT INTO finding_evidence(project_id,run_id,occurrence_id,evidence_id,relation) "
-                 "VALUES (:p,:r,:o,:e,'supports')"),
-                      {"p": p, "r": r, "o": occ, "e": ev_id})
+            for ev_id in ev_ids:
+                c.execute(text("INSERT INTO finding_evidence(project_id,run_id,occurrence_id,evidence_id,relation) "
+                               "VALUES (:p,:r,:o,:e,'supports')"), {"p": p, "r": r, "o": occ, "e": ev_id})
+            stored = c.execute(text("SELECT count(*) FROM finding_evidence WHERE occurrence_id=:o"), {"o": occ}).scalar_one()
+            risk = assess(reg.weaknesses.get(wk), status, stored)
             c.execute(
                 text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale) "
-                     "VALUES (:p,:o,:v,'unassessed','low','triage','Risk scoring is not part of the foundation spike')"),
-                {"p": p, "o": occ, "v": POLICY_VERSION})
-            occurrences.append({"finding_id": str(fid), "weakness_id": wk, "validation_state": status, "locator": loc,
-                                "evidence_digest": files[loc["path"]].digest})
+                     "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
+                {"p": p, "o": occ, "v": POLICY_VERSION_RISK, "s": risk.severity, "c": risk.confidence, "pr": risk.priority,
+                 "ra": risk.rationale})
+            loc0 = {"path": cluster.path, "start_line": cluster.start_line, "end_line": cluster.end_line}
+            occurrences.append({"finding_id": str(fid), "fingerprint": fp, "weakness_id": wk, "validation_state": status,
+                                "locator": loc0, "evidence_digest": files[cluster.path].digest,
+                                "merged_observations": len(cluster.observations), "severity": risk.severity,
+                                "confidence": risk.confidence, "priority": risk.priority})
         scanned = set(result.scanned_paths)
         coverage_states: list[tuple[str, str | None]] = []
-        for cap in reg.capabilities.values():
-            cp = plan.capabilities[cap["id"]]
-            eligible = list(cp.eligible)
-            reviewed = [p_ for p_ in eligible if p_ in scanned]  # what the tool actually read, not an estimate
-            if cp.state == "not_applicable":
-                state, reason = "not_applicable", cp.reason
-            elif not reviewed:
-                state, reason = "failed", "the analyser read none of the eligible files"
-            else:
-                state, reason = "executed", None
+        for rec in compute_coverage(reg.capabilities, snap.files, scanned, plan):
             # not_applicable is a disposition, not a gap: it does not make the run partial
-            coverage_states.append((cap["id"], reason if state == "failed" else None))
+            coverage_states.append((rec.check_id, rec.reason if rec.state != "not_applicable" else None))
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
-                {"p": p, "r": r, "s": scope, "k": cap["id"], "st": state, "re": reason,
-                 "e": len(eligible), "rv": len(reviewed)})
+                {"p": p, "r": r, "s": scope, "k": rec.check_id, "st": rec.state, "re": rec.reason,
+                 "e": rec.eligible, "rv": rec.reviewed})
         # A run is partial when a registered check did not actually run. The report says so instead of claiming a
         # complete review, and the limitations are derived from the coverage records of this run.
         skipped = [(cid, why) for cid, why in coverage_states if why is not None]
         partial = bool(skipped)
-        limitations = [f"{len(reg.rules)} deterministic rules, no model analysis, risk unassessed"]
+        limitations = ["no model analysis: deterministic rules only",
+                       "risk is a rule-based policy: severity comes from the reviewed weakness record, no CVSS vector or exposure data"]
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         for f in index.files:
             if f.parse_state == "failed":

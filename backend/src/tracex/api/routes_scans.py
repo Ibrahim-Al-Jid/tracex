@@ -8,10 +8,11 @@ import json
 import logging
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, Response
+from fastapi import Depends, FastAPI, Query
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
+from tracex.api import idempotency
 from tracex.api.deps import Deps
 from tracex.api.routes_uploads import asset_owned
 from tracex.core.errors import (
@@ -21,6 +22,7 @@ from tracex.core.errors import (
     Unprocessable,
 )
 from tracex.core.ids import parse_id
+from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -45,26 +47,21 @@ def scan_view(conn: Connection, project_id: Any, scan_id: str) -> Any:
 
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, limiter, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.project_for, d.principal_dep, d.conn_dep
+    secret = d.secret
 
-    @app.post("/v1/projects/{project_id}/scans")
-    def create_scan(project_id: str, body: ScanIn, response: Response, p: Principal = Depends(principal_dep),
-                    conn: Connection = Depends(conn_dep),
-                    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")) -> dict[str, Any]:
+    @app.post("/v1/projects/{project_id}/scans", status_code=202)
+    def create_scan(project_id: str, body: ScanIn, idempotency_key: idempotency.IdempotencyKey,
+                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
-        if not idempotency_key or not (8 <= len(idempotency_key) <= 128):
-            raise Unprocessable("Idempotency-Key header (8 to 128 characters) is required.")
+        key = idempotency_key
         asset = asset_owned(conn, proj.id, body.asset_id)
         # Serialise scan creation per account so the active-scan limit and idempotency hold under concurrency.
         conn.execute(text("SELECT id FROM accounts WHERE id=:a FOR UPDATE"), {"a": p.account_id})
-        digest = hashlib.sha256(json.dumps({"asset": str(asset.id)}, sort_keys=True).encode()).hexdigest()
-        existing = conn.execute(
-            text("SELECT id, request_digest FROM reviews WHERE project_id=:p AND requested_by=:a AND idempotency_key=:k"),
-            {"p": proj.id, "a": p.account_id, "k": idempotency_key}).first()
-        if existing is not None:
-            if existing.request_digest != digest:
-                raise Conflict("Idempotency-Key was already used with a different request.")
-            response.status_code = 200
-            return {"scan_id": str(existing.id), "replayed": True}
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.create",
+                                 key=key, project_id=proj.id, payload={"asset_id": str(asset.id)})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
+        digest = done.digest
         limiter.check("scan", str(p.account_id))
         active = conn.execute(
             text("SELECT count(*) FROM review_runs rr JOIN reviews r ON r.id=rr.review_id AND r.project_id=rr.project_id "
@@ -80,8 +77,8 @@ def register(app: FastAPI, d: Deps) -> None:
         rid = conn.execute(
             text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) VALUES (:p,:d,:k,:a) "
                  "ON CONFLICT (project_id,requested_by,idempotency_key) DO NOTHING RETURNING id"),
-            {"p": proj.id, "d": digest, "k": idempotency_key, "a": p.account_id}).scalar()
-        if rid is None:  # lost a race with an identical concurrent request
+            {"p": proj.id, "d": digest, "k": key, "a": p.account_id}).scalar()
+        if rid is None:  # defensive: the advisory lock above already serialises this key
             raise Conflict("A request with this Idempotency-Key is in progress.")
         run = conn.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
                            {"p": proj.id, "r": rid}).scalar_one()
@@ -95,21 +92,28 @@ def register(app: FastAPI, d: Deps) -> None:
         conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,:k)"),
                      {"p": proj.id, "r": run, "k": f"run:{run}"})
         audit.record(conn, event_type="scan.create", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(rid))
-        response.status_code = 202
-        return {"scan_id": str(rid), "replayed": False}
+        view = {"scan_id": str(rid)}
+        done.record(status_code=202, body=view)
+        return view
 
     @app.get("/v1/projects/{project_id}/scans")
-    def list_scans(project_id: str, limit: int | None = None, offset: int = 0,
+    def list_scans(project_id: str, limit: int | None = Query(default=None, ge=1), cursor: str | None = None,
                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
-        page = min(max(limit or limits.page_size_default, 1), limits.page_size_max)
+        size = page_size(limits, limit)
+        scope = f"scans:{proj.id}"
+        after = decode_cursor(d.secret, scope, cursor, 2) if cursor else None
         rows = conn.execute(
-            text("SELECT DISTINCT ON (r.id) r.id AS review_id, rr.state, rr.ended_at, r.created_at FROM reviews r "
-                 "JOIN review_runs rr ON rr.review_id=r.id AND rr.project_id=r.project_id WHERE r.project_id=:p "
-                 "ORDER BY r.id, rr.attempt DESC"), {"p": proj.id}).all()
-        rows = sorted(rows, key=lambda r: (r.created_at, str(r.review_id)))[offset:offset + page]
+            text("SELECT r.id AS review_id, r.created_at, rr.state, rr.ended_at FROM reviews r "
+                 "JOIN LATERAL (SELECT state, ended_at FROM review_runs x WHERE x.review_id=r.id AND x.project_id=r.project_id "
+                 "ORDER BY x.attempt DESC LIMIT 1) rr ON true WHERE r.project_id=:p "
+                 "AND (CAST(:ts AS timestamptz) IS NULL OR (r.created_at, r.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+                 "ORDER BY r.created_at, r.id LIMIT :l"),
+            {"p": proj.id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
+        page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.review_id)])
         return {"items": [{"scan_id": str(r.review_id), "state": r.state,
-                           "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in rows]}
+                           "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in page.rows],
+                "next_cursor": page.next_cursor}
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/status")
     def get_scan_status(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
@@ -141,15 +145,22 @@ def register(app: FastAPI, d: Deps) -> None:
         return {"scan_id": str(v.review_id), "state": v.state, "ended_at": v.ended_at.isoformat() if v.ended_at else None}
 
     @app.post("/v1/projects/{project_id}/scans/{scan_id}/cancel", status_code=202)
-    def cancel_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, str]:
+    def cancel_scan(project_id: str, scan_id: str, idempotency_key: idempotency.IdempotencyKey,
+                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.cancel",
+                                 key=idempotency_key, project_id=proj.id, payload={"scan_id": str(v.review_id)})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         locked = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": v.run_id}).scalar_one()
         if locked in ("completed", "partial", "failed", "cancelled"):
             raise Conflict("The scan already finished.")
         conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"), {"n": now(), "r": v.run_id})
         audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(v.review_id))
-        return {"state": "cancelled"}
+        view = {"state": "cancelled"}
+        done.record(status_code=202, body=view)
+        return view
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/report")
     def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:

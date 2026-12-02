@@ -23,4 +23,10 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 019 Privacy requirements (DRAFT, needs human decision)
 - 020 Public benchmark dataset and tool licences
 - 021 Password reset delivery over SMTP
-- 022 Code index: a zero-dependency JS/TS lexer for R1
+- 022 Cursor pagination on every list endpoint
+- 023 Code index built on a small lexer, not a full parser
+- 024 Stable finding identity and rule-based risk policy
+- 025 Secret findings deferred (gate not met)
+- 026 Idempotency-Key on every side-effect mutation
+- 027 Project purge, and the audit trail outliving the project
+- 028 Digest pinning and reuse of stored bytes at upload finalize
