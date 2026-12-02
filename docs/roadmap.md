@@ -76,8 +76,8 @@ Stage counts are chosen per release from its size and content. They are not fixe
   ADR-026) on `r1-1/a3-a4-purge-and-upload-hardening`, merged with `main` at `6c75007` and renumbered to 025/026 because 024
   went to the finding identity ADR: backend 170 tests passing on real PostgreSQL (pgserver), ruff clean, mypy strict clean on
   73 source files, OpenAPI export check and version manifest check clean. The purge test shows the rows and objects removed and
-  the old report answering 404; the upload tests cover one negative case per rejection. GitHub Actions created no run for this
-  branch, so the evidence is the local run above, not CI.
+  the old report answering 404; the upload tests cover one negative case per rejection. GitHub Actions run 46893797663 was green
+  on all five jobs (backend, web, evaluation, isolation, docker) at that head, which matches the local run above.
 
 ---
 
@@ -176,7 +176,7 @@ Built on `r1-1/a3-a4-purge-and-upload-hardening` (pull request #12, not merged y
   Observed on 2 Dec 2026 at the branch head merged with `main` at `6c75007`: backend 170 passed and 11 skipped (the skips need
   Semgrep or bubblewrap), including 30 new tests in `backend/tests/test_project_purge.py` and
   `backend/tests/test_upload_hardening.py`; ruff clean, mypy strict clean on 73 files, `export_openapi.py --check` clean,
-  version manifest check clean. GitHub Actions did not run for that branch, so CI is not the evidence.
+  version manifest check clean. GitHub Actions run 46893797663 was green on all five jobs at that head.
 
 Not done: Idempotency-Key on every side-effect mutation (A2), authorization matrix (A5), status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
