@@ -24,7 +24,11 @@ Stage 0 (foundation) contains a **reference spike**: a thin, working slice throu
 - OpenAPI contract export, generated TypeScript types, drift tests; version and licence manifest; CI; ADR-001 to 020.
 
 ## Does not exist at all (R1 must build it)
-GitHub intake (returns 501), real model provider, S3 adapter, rootless OCI isolation backend, offline OSV scanning, upload, scan and report screens in the web app, cursor pagination, Idempotency-Key on all mutations, project purge job, accessibility and browser E2E tests, email delivery, email verification, MFA, additional weakness rules.
+GitHub intake (returns 501), real model provider, S3 adapter, rootless OCI isolation backend, offline OSV scanning, upload, scan and report screens in the web app, cursor pagination, Idempotency-Key on all mutations, accessibility and browser E2E tests, email delivery, email verification, MFA, additional weakness rules.
+
+## Built in R1.1 (not foundation)
+- Project purge job (A3, ADR-024) and upload finalize hardening (A4, ADR-025) with migration 0004: `modules/projects/purge.py`,
+  `worker/purge.py`, `api/routes_uploads.py`.
 
 ## Decisions R1 depends on (still open)
 ADR-017 framework scope, ADR-018 hosting cost, ADR-019 privacy (drafts, needs human decision); psycopg LGPL-3.0 before distribution.
