@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1 and R1.2 are In progress. R1.3 to R1.7 and R2 to R6 are Not started.**
+- **Stage 0 (foundation) is Done. R1.1 to R1.3 are In progress. R1.4 to R1.7 and R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -43,7 +43,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | 0 | Foundation (not a release) | P1 | Done |
 | R1.1 | Private web app, accounts and uploads | P2 | In progress |
 | R1.2 | Deterministic source pipeline | P3 | In progress |
-| R1.3 | Model gateway and bring-your-own-key | P4 | Not started |
+| R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
 | R1.5 | Controlled specialists and activity | P5 | Not started |
 | R1.6 | GitHub read-only intake | G1 | Not started |
@@ -133,7 +133,7 @@ Accepted gaps and open decisions (each is a recorded decision, not an oversight)
 - Numeric limits are decided but unmeasured (ADR-016). They get revised by ADR before the pilot.
 - Framework scope (ADR-017) decided 2026-12-02: Express only. Deletion in the privacy requirements (ADR-019) decided 2026-12-02: 48-hour restore window, then permanent deletion; the rest of ADR-019 is open. Hosting and cost (ADR-018) deferred by the product owner until the project is complete.
 - Dataset feasibility is measured but not yet favourable: the rules cover none of the scanned cases' weakness classes. Recorded, not hidden.
-- No real model provider exists; every run uses the fake provider. Open by design until R1.3.
+- The review worker runs static analysis. Model connections and adapters are tracked under R1.3.
 - Blueprint contract gaps: the upload content PUT step is an addition the Blueprint does not list. Idempotency-Key is enforced on every side-effect mutation (ADR-026), with no expiry on the records yet.
 - Concurrency tests do not cover upload content PUT, project delete or model-connection races. The rate limiter now keeps its counters in PostgreSQL (ADR-016).
 - One unexplained CI flake remains on record: the two real-Semgrep end-to-end tests failed once with an unexpected tool exit code, then passed on re-run with identical code. Stderr is logged now, so a repeat would be diagnosable; the cause is still unknown.
@@ -194,10 +194,10 @@ Done (merged, tested locally):
 
 Not done: the rest of C5 (cross-run comparison states, KEV/EPSS and exposure escalation, owner override), npm-specific rules beyond the four Express checks, and the full advisory database rather than the pinned snapshot.
 
-### R1.3 Model gateway and bring-your-own-key (P4) - Not started
+### R1.3 Model gateway and bring-your-own-key (P4) - In progress
 
 Scope: model gateway, real provider adapters, key verification against a real provider, model selector and profiles, budget enforcement, bring-your-own-key storage rules, invalid and revoked key tests, malformed response and rate limit tests against real behaviour.
-Done: nothing. Not done: everything in the scope above.
+Implemented: [model gateway, provider adapters, connection verification and shared review budgets](foundation/model-gateway.md). Pending: live provider and AWS verification, and model settings UI.
 
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
 
