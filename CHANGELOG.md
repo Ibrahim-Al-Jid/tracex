@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: R1.2 npm checks beyond Express (owner 3)
+- C6 follow-up: three more reviewed checks in the internal-checks tool (now version 2), each with a weakness record, a capability, positive and clean fixtures, and coverage: WK-017 dependency from a git, URL, path or shorthand source (package.json), WK-018 a lockfile that resolves a package over http:// or git:// (package-lock, npm-shrinkwrap, yarn.lock, pnpm-lock), WK-019 `.npmrc` with strict-ssl=false or an http:// registry. Results carry a file and line only, never the line itself (so a token next to a flagged setting is never copied). All are `experimental`, so findings are `needs_review`.
+
 ## Unreleased: R1.1 decisions, restore window and shared rate limiter (owner 1)
 - Privacy (ADR-019), deletion decided on 2026-12-02: a deleted project can be restored for 48 hours, then its code, stored objects and reports are deleted permanently. `project_purge_grace_seconds` is now 172,800 (limits version `2026-12-02.starting-4`). New `POST /v1/projects/{project_id}/restore` (owner only, Idempotency-Key, matrix row): `200` with the project inside the window, `410 restore_window_closed` after it, `404` for anything else including a purged project. Jobs and runs the delete cancelled stay cancelled. New error class `Gone`, audit event `project.restore`. OpenAPI contract and the generated TypeScript types (`apps/web/src/generated/schema.d.ts`, generated file only) regenerated.
 - Framework scope (ADR-017) decided: Express only for R1. Coverage records now mark any other detected server framework `unsupported` (`framework:<name>`) and the run is partial.

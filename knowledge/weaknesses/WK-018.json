@@ -1,0 +1,26 @@
+{
+  "id": "WK-018",
+  "name": "Lockfile resolves a package without TLS",
+  "cwe": [
+    "CWE-319",
+    "CWE-494"
+  ],
+  "family": "configuration",
+  "description": "A lockfile resolves a package from an http:// or git:// URL, so the download can be read or replaced on the network path.",
+  "evidence_predicates": [
+    "exact http:// or git:// source present at a resolvable file and line in a lockfile"
+  ],
+  "rule_refs": [
+    "ic.npm.insecure-lockfile-source"
+  ],
+  "capability_refs": [
+    "CAP-WK-018-npm-insecure-lockfile-source"
+  ],
+  "remediation": "Re-resolve the package from an https:// registry and regenerate the lockfile.",
+  "limitations": [
+    "Integrity hashes in the lockfile limit but do not remove the exposure for a package without one.",
+    "Only the resolved and tarball fields are read."
+  ],
+  "source_version": "internal-checks-2",
+  "status": "experimental"
+}
