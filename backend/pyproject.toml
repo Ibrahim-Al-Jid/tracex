@@ -20,12 +20,17 @@ dependencies = [
   "opentelemetry-sdk",
   "pyyaml",
   "cryptography",
+  "openai",
+  "anthropic",
+  "google-genai",
+  "boto3",
+  "httpx",
+  "httpx2",
 ]
 
 [project.optional-dependencies]
 dev = [
   "pytest",
-  "httpx",
   "pytest-timeout",
   "ruff",
   "mypy",
@@ -66,5 +71,5 @@ strict = true
 plugins = ["pydantic.mypy"]
 files = ["src/tracex"]
 [[tool.mypy.overrides]]
-module = ["pgserver.*", "alembic.*"]
+module = ["pgserver.*", "alembic.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true

@@ -6,6 +6,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
@@ -28,10 +29,14 @@ from tracex.core.errors import (
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.observability.logging import request_id_var
+from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
+from tracex.intelligence.models.gateway import ModelGateway, create_gateway
+from tracex.intelligence.models.selector import ModelSelector
 from tracex.modules.identity import sessions
 from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
+from tracex.modules.model_connections.verification import is_current_ready
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
 from tracex.security.rate_limit import DEFAULT_RULES, Limiter, PostgresRateLimiter
@@ -50,12 +55,20 @@ def _err(status: int, code: str, message: str, retryable: bool = False) -> JSONR
 
 def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callable[[], datetime] | None = None,
                limiter: Limiter | None = None, store: ObjectStore | None = None,
-               secrets: SecretStore | None = None, reset_delivery: ResetDelivery | None = None) -> FastAPI:
+               secrets: SecretStore | None = None, reset_delivery: ResetDelivery | None = None,
+               model_gateway: ModelGateway | None = None) -> FastAPI:
     now = clock or (lambda: datetime.now(UTC))
     limiter = limiter or PostgresRateLimiter(engine, DEFAULT_RULES)
     secret = settings.require_session_secret()
     store = store or LocalObjectStore(settings.object_store_dir)
-    secrets = secrets or LocalSecretStore(settings.secret_store_dir, secret)
+    development = settings.environment == "development"
+    if secrets is None:
+        secrets = (LocalSecretStore(settings.secret_store_dir, secret) if development else
+                   AwsSecretStore(settings.secret_store_aws_region, settings.secret_store_aws_prefix))
+    model_gateway = model_gateway or create_gateway(
+        ModelSelector.load(settings.model_profiles_path), secrets, limits, development=development,
+        verification_timeout=settings.model_verification_timeout_seconds, is_current_ready=partial(is_current_ready, engine),
+    )
     app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/v1/openapi.json")
 
     @app.middleware("http")
@@ -104,14 +117,21 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             raise
 
     def conn_dep() -> Any:
-        with engine.begin() as c:
+        with engine.connect() as c:
+            committed = False
             try:
-                yield c
-            except CommitOnError:
-                c.commit()  # the failure is itself the record; the route asked for this
-                raise
+                with c.begin():
+                    try:
+                        yield c
+                    except CommitOnError:
+                        c.commit()  # the failure is itself the record; the route asked for this
+                        committed = True
+                        raise
+                committed = True
+            finally:
+                routes_extra.finish_secret_changes(c, secrets, committed=committed)
 
-    def principal_dep(request: Request, conn: Connection = Depends(conn_dep)) -> Principal:
+    def check_principal(request: Request, conn: Connection) -> Principal:
         p = sessions.resolve(conn, request.cookies.get(COOKIE_NAME), now())
         if p is None:
             raise Unauthenticated("Sign in required.")
@@ -124,6 +144,14 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
                 raise Forbidden("CSRF token missing or invalid.")
             limiter.check("mutation", str(p.account_id))
         return p
+
+    def principal_dep(request: Request, conn: Connection = Depends(conn_dep)) -> Principal:
+        return check_principal(request, conn)
+
+    def verify_principal_dep(request: Request) -> Principal:
+        with engine.connect() as conn:
+            return check_principal(request, conn)
+
     @app.get("/v1/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -135,5 +163,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     routes_uploads.register(app, d)
     routes_scans.register(app, d)
     routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
-                          scan_view=scan_view, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret, audit_denied=audit_denied)
+                          scan_view=scan_view, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret,
+                          audit_denied=audit_denied, gateway=model_gateway, engine=engine, verify_principal_dep=verify_principal_dep,
+                          check_verify_rate=lambda p: limiter.check("model_connection", str(p.account_id)))
     return app

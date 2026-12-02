@@ -1,9 +1,15 @@
 """Model connections (secret handling), findings, evidence and export."""
 from __future__ import annotations
 
+import asyncio
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
+from unittest.mock import AsyncMock
 
+import httpx2
+import openai
 import pytest
 from sqlalchemy import text
 from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
@@ -11,6 +17,7 @@ from tests.test_foundation_units import NOW
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
+from tracex.intelligence.models.providers import OpenAIProvider, OpenRouterProvider
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.pipeline import process_job
 
@@ -45,7 +52,7 @@ def test_connection_validation_ownership_and_revoke(env):  # noqa: F811
     eng, _, login = env
     a, ha = login("a")
     b, hb = login("b")
-    assert a.post("/v1/model-connections", json={"provider": "openai", "api_key": KEY}, headers=ha).status_code == 422
+    assert a.post("/v1/model-connections", json={"provider": "unsupported", "api_key": KEY}, headers=ha).status_code == 422
     assert a.post("/v1/model-connections", json={"provider": "fake", "api_key": "short"}, headers=ha).status_code == 422
     cid = a.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=ha).json()["id"]
     assert b.get(f"/v1/model-connections/{cid}/models").status_code == 404
@@ -69,6 +76,90 @@ def test_secret_roundtrip_and_deletion(env):  # noqa: F811
     cl.delete(f"/v1/model-connections/{cid}", headers=h)
     with pytest.raises(KeyError):
         store.get(ref)
+
+
+@pytest.mark.parametrize(("provider", "adapter"), [("openai", OpenAIProvider), ("openrouter", OpenRouterProvider)])
+def test_real_provider_verification_controls_readiness(env, monkeypatch, caplog, provider, adapter):  # noqa: F811
+    eng, _, login = env
+    cl, h = login("a")
+    response = httpx2.Response(401, request=httpx2.Request("GET", "https://api.openai.com/v1/models/test"))
+    verify = AsyncMock(side_effect=[openai.APIStatusError(KEY, response=response, body=None), None])
+    monkeypatch.setattr(adapter, "verify", verify)
+    created = cl.post("/v1/model-connections", json={"provider": provider, "api_key": KEY}, headers=h)
+    assert created.status_code == 201
+    cid = created.json()["id"]
+    assert created.json()["status"] == "pending_verification"
+    verify.assert_not_awaited()
+    invalid = cl.post(f"/v1/model-connections/{cid}/verify", headers=h)
+    assert invalid.status_code == 200 and invalid.json()["status"] == "invalid"
+    assert invalid.json()["error_code"] == "authentication_failed"
+    assert invalid.json()["verified_at"] is not None and invalid.json()["duration_ms"] >= 0
+    assert KEY not in invalid.json()["message"]
+    listed = cl.get("/v1/model-connections").json()["items"][0]
+    assert listed["status"] == "invalid" and listed["verified_at"] is not None
+    rotated_key = "rotated-synthetic-value"
+    rotated = cl.post(f"/v1/model-connections/{cid}/rotate", json={"api_key": rotated_key}, headers=h)
+    assert rotated.status_code == 200 and rotated.json()["status"] == "pending_verification"
+    assert rotated.json()["verified_at"] is None and rotated.json()["error_code"] is None
+    ready = cl.post(f"/v1/model-connections/{cid}/verify", headers=h)
+    assert ready.status_code == 200 and ready.json()["status"] == "ready"
+    assert verify.await_args.args[0] == rotated_key
+    assert cl.get("/v1/model-connections").json()["items"][0]["status"] == "ready"
+    assert not any(value in invalid.text + ready.text + caplog.text for value in (KEY, rotated_key, "secret://"))
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT status FROM model_connections")).scalar_one() == "ready"
+
+
+def test_in_flight_verification_cannot_survive_rotation(env, monkeypatch):  # noqa: F811
+    eng, _, login = env
+    client, headers = login("a")
+    started, release = Event(), Event()
+    replacement = "synthetic-replacement-value"
+
+    async def verify(self, key, model, timeout):
+        if key == KEY:
+            started.set()
+            assert await asyncio.to_thread(release.wait, 8)
+        else:
+            assert key == replacement
+
+    monkeypatch.setattr(OpenRouterProvider, "verify", verify)
+    created = client.post("/v1/model-connections", json={"provider": "openrouter", "api_key": KEY}, headers=headers)
+    cid = created.json()["id"]
+    path = f"/v1/model-connections/{cid}"
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(client.post, f"{path}/verify", headers=headers)
+        try:
+            assert started.wait(5)
+            listed = client.get("/v1/model-connections").json()["items"][0]
+            assert listed["status"] == "verifying" and listed["verified_at"] is None
+            overlap = client.post(f"{path}/verify", headers=headers)
+            assert overlap.status_code == 409 and "already in progress" in overlap.json()["message"]
+            rotated = client.post(f"{path}/rotate", json={"api_key": replacement}, headers=headers)
+            assert rotated.status_code == 200 and rotated.json()["status"] == "pending_verification"
+            current = client.post(f"{path}/verify", headers=headers)
+            assert current.status_code == 200 and current.json()["status"] == "ready"
+        finally:
+            release.set()
+        assert pending.result(timeout=5).status_code == 409
+
+    with eng.connect() as conn:
+        row = conn.execute(text("SELECT status, verification_attempt_id, verification_deadline FROM model_connections")).one()
+    assert (row.status, row.verification_attempt_id, row.verification_deadline) == ("ready", None, None)
+
+
+def test_expired_verification_can_be_reclaimed(env):  # noqa: F811
+    eng, _, login = env
+    client, headers = login("a")
+    cid = client.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=headers).json()["id"]
+    with eng.begin() as conn:
+        conn.execute(text(
+            "UPDATE model_connections SET status='verifying', verification_attempt_id=gen_random_uuid(), "
+            "verification_deadline=clock_timestamp()-interval '1 second'"
+        ))
+    response = client.post(f"/v1/model-connections/{cid}/verify", headers=headers)
+    assert response.status_code == 200 and response.json()["status"] == "ready"
 
 
 def test_export_requires_finished_scan(env):  # noqa: F811
@@ -127,15 +218,16 @@ def test_worker_entrypoint_run_once(env):  # noqa: F811
 
 
 def test_model_connection_states_match_blueprint(env):  # noqa: F811
-    import pytest
     from sqlalchemy.exc import IntegrityError
     eng = env[0]
     with eng.begin() as c:
         acc = c.execute(text("INSERT INTO accounts(email,display_name) VALUES ('s-state@x.test','n') RETURNING id")).scalar_one()
-        for st in ("pending_verification", "ready", "unavailable", "revoked"):
+        states = ("pending_verification", "ready", "unavailable", "revoked", "invalid",
+                  "rate_limited", "timeout", "malformed_response", "error")
+        for st in states:
             c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r',:s)"),
                       {"a": acc, "s": st})
-    for bad in ("pending", "verified", "failed"):
+    for bad in ("pending", "verified", "failed", "verifying"):
         with pytest.raises(IntegrityError), eng.begin() as c:
             c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r',:s)"),
                       {"a": acc, "s": bad})

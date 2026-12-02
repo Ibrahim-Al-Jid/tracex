@@ -176,9 +176,35 @@ check(sessions, "expiry_after_creation", "expires_at > created_at")
 model_connections = table(
     "model_connections", account_fk(), c("provider", sa.Text), c("secret_ref", sa.Text),
     c("capability", JSONB, default="'{}'::jsonb"), c("status", sa.Text, default="'pending_verification'"),
+    c("verification_attempt_id", UUID, nullable=True), c("verification_deadline", TS, nullable=True),
+    c("verified_at", TS, nullable=True), c("verification_error_code", sa.Text, nullable=True),
+    c("verification_duration_ms", sa.Integer, nullable=True), c("revoked_at", TS, nullable=True),
     scoped=False, mutable=True,
 )
-check(model_connections, "status", _in("status", ("pending_verification", "ready", "unavailable", "revoked")))
+check(model_connections, "status", _in("status", (
+    "pending_verification", "verifying", "ready", "invalid", "revoked", "rate_limited", "unavailable",
+    "timeout", "malformed_response", "error",
+)))
+check(model_connections, "verification_claim",
+      "(status = 'verifying') = (verification_attempt_id IS NOT NULL) AND (status = 'verifying') = (verification_deadline IS NOT NULL)")
+check(model_connections, "verification_duration", "verification_duration_ms >= 0")
+check(model_connections, "revocation", "revoked_at IS NULL OR status = 'revoked'")
+
+# Verification history: an append-only audit trail of every verification attempt.
+# model_connections holds only the latest state; this table preserves prior attempts.
+model_connection_verification_history = sa.Table(
+    "model_connection_verification_history", metadata,
+    _col_id(),
+    sa.Column("model_connection_id", UUID, sa.ForeignKey("model_connections.id", ondelete="RESTRICT"), nullable=False),
+    c("provider", sa.Text),
+    c("status", sa.Text),
+    c("error_code", sa.Text, nullable=True),
+    c("verified_at", TS, nullable=True),
+    c("duration_ms", sa.Integer, nullable=True),
+    c("attempt_id", UUID, nullable=True),
+    _created(),
+)
+sa.Index("ix_model_connection_verification_history_conn_id", model_connection_verification_history.c.model_connection_id)
 
 github_connections = table(
     "github_connections", account_fk(), c("install_id", sa.Text), c("permissions", JSONB, default="'{}'::jsonb"),

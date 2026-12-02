@@ -24,7 +24,13 @@ export function ConnectionForm() {
     })}>
       <div>
         <Label htmlFor="provider">Provider</Label>
-        <Input id="provider" {...register("provider")} />
+        <Input id="provider" list="model-providers" {...register("provider")} />
+        <datalist id="model-providers">
+          <option value="openrouter">OpenRouter</option>
+          <option value="openai">OpenAI</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="gemini">Google Gemini</option>
+        </datalist>
         {errors.provider && <p role="alert" className="mt-1 text-sm text-danger">{errors.provider.message}</p>}
       </div>
       <div>
