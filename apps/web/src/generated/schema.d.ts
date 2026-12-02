@@ -141,6 +141,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/model-connections/{connection_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verification History */
+        get: operations["verification_history_v1_model_connections__connection_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/model-connections/{connection_id}/models": {
         parameters: {
             query?: never;
@@ -187,13 +204,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Verify Connection
-         * @description Blueprint 04: a connection is only usable after it has been verified with the provider.
-         *
-         *     The foundation has one provider ("fake"), so verification here is a call to that fake: it records the
-         *     state change and nothing else. A real provider check arrives with the first real adapter (R1.3).
-         */
+        /** Verify Connection */
         post: operations["verify_connection_v1_model_connections__connection_id__verify_post"];
         delete?: never;
         options?: never;
@@ -575,6 +586,41 @@ export interface components {
             api_key: string;
             /** Provider */
             provider: string;
+        };
+        /** ConnectionVerification */
+        ConnectionVerification: {
+            /** Capability */
+            capability: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Error Code */
+            error_code: ("authentication_failed" | "credential_expired" | "credential_revoked" | "rate_limited" | "provider_unavailable" | "verification_timeout" | "malformed_response" | "verification_failed" | "credential_unavailable" | "unsupported_provider") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string;
+            /** Provider */
+            provider: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_verification" | "verifying" | "ready" | "invalid" | "revoked" | "rate_limited" | "unavailable" | "timeout" | "malformed_response" | "error";
+            /**
+             * Verified At
+             * Format: date-time
+             */
+            verified_at: string;
         };
         /** CoverageOut */
         CoverageOut: {
@@ -1015,6 +1061,39 @@ export interface operations {
             };
         };
     };
+    verification_history_v1_model_connections__connection_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     models_v1_model_connections__connection_id__models_get: {
         parameters: {
             query?: never;
@@ -1103,9 +1182,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ConnectionVerification"];
                 };
             };
             /** @description Validation Error */
