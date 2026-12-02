@@ -241,7 +241,7 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
             limitations.append(f"code index: {unresolved} import, route or handler links could not be resolved inside the snapshot")
         payload = {"schema_version": "report-0", "run_id": str(r), "snapshot_digest": snap.normalized_digest,
                    "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"],
-                                                                  o["locator"].get("start_line", 0), o["finding_id"])),
+                                                                  o["locator"].get("start_line", 0), o["fingerprint"])),
                    "limitations": limitations, "partial": partial, "code_index": index.summary()}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
