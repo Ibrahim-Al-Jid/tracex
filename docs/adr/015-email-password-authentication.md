@@ -22,7 +22,7 @@ TraceX now owns credential security. That means: a database leak exposes passwor
 - **Superseded 2026-12-01 by ADR-021:** reset links now go out over SMTP, and the app refuses to start outside development without a relay. The original gap, kept for the record: **password reset has no production delivery channel.** No email or messaging channel exists and no provider is chosen. The token flow is built and tested with a capturing fake. Default delivery (the product owner's call on 2026-12-01, he can overrule it): when `TRACEX_ENVIRONMENT` is exactly `development` the token is written to the server log as a WARNING marked DEV ONLY; in any other environment (including unset or misspelled values that are not "development") the token is discarded and nobody can complete a reset. Production needs a real delivery channel before launch.
 - No email verification: anyone can register any address.
 - Registration answers 409 for an existing email, so registration reveals which emails have accounts. Login and reset do not.
-- Per-account lockout lets someone lock a known address out for 15 minutes at a time (denial of service). Per-address rate limiting is in-process only.
+- Per-account lockout lets someone lock a known address out for 15 minutes at a time (denial of service). Per-address rate limiting is shared through PostgreSQL since 2026-12-02 (ADR-016).
 - No MFA, no breached-password check, no password change screen while signed in, no reset screen in the web app (the web form can request a reset, which cannot be delivered).
 
 ## Consequences

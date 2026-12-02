@@ -20,7 +20,7 @@ Stage 0 (foundation) contains a **reference spike**: a thin, working slice throu
 ## Foundation (keep and build on; not spike)
 - Database schema (42 tables), frozen migrations 0001 to 0003, immutability triggers, migration tests.
 - Authentication and sessions: email and password, lockout, reset tokens, session rotation, CSRF and Origin checks, audit of denials (ADR-015). Password reset delivery is SMTP (ADR-021) with a development log channel and a startup refusal outside development without a relay.
-- Authorization (cross-account 404s), error shape, request ids, security headers, rate limiter (in-process), log redaction, limits loader.
+- Authorization (cross-account 404s), error shape, request ids, security headers, rate limiter (counters in PostgreSQL since R1.1, ADR-016), log redaction, limits loader.
 - Sandbox runner (bubblewrap) with negative tests, durable job leases with fencing, object and secret stores (local adapters only), ZIP validation and snapshots.
 - OpenAPI contract export, generated TypeScript types, drift tests; version and licence manifest; CI; ADR-001 to 020.
 
@@ -30,5 +30,9 @@ GitHub intake (returns 501), real model provider, S3 adapter, rootless OCI isola
 ## Built in R1.1 (not foundation)
 - Cursor pagination (A1, ADR-022), the authorization matrix (A5), Idempotency-Key on every side-effect mutation (A2, ADR-026), the project purge job (A3, ADR-027) and upload finalize hardening (A4, ADR-028), with migration 0005: `api/idempotency.py`, `security/authz_matrix.py`, `modules/projects/purge.py`, `worker/purge.py`, `api/routes_uploads.py`.
 
-## Decisions R1 depends on (still open)
-ADR-017 framework scope, ADR-018 hosting cost, ADR-019 privacy (drafts, needs human decision); psycopg LGPL-3.0 before distribution.
+## Decisions R1 depends on (state on 2 Dec 2026)
+- ADR-017 framework scope: **decided**, Express only for R1.
+- ADR-019 privacy: deletion **decided** (48-hour restore window, then permanent deletion); model-provider data flow, other retention periods, backups, region and privacy rules are still open.
+- ADR-018 hosting and cost: **deferred** by the product owner until the project is complete; its questions stay open.
+- psycopg LGPL-3.0: **accepted** (ADR-012), re-review before any distribution.
+- Rate limiter: counters moved to PostgreSQL (ADR-016).

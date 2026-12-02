@@ -52,6 +52,13 @@ class Conflict(ApiError):
     code = "conflict"
 
 
+class Gone(ApiError):
+    """The object existed and is no longer available: a deleted project asked for after its restore window."""
+
+    status_code = 410
+    code = "gone"
+
+
 class PayloadTooLarge(ApiError):
     status_code = 413
     code = "limit_exceeded"

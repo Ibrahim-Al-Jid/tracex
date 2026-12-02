@@ -17,7 +17,7 @@
     "Public Domain"
   ],
   "reviewed_exceptions": {
-    "python:psycopg": "LGPL-3.0-only. Unmodified, dynamically used database driver. Recorded as accepted for development only; a human licence decision is required before any distribution (open item).",
+    "python:psycopg": "LGPL-3.0-only. ACCEPTED on 2026-12-02 (ADR-012), closed: used unmodified as a separate, pinned library, and TraceX is run as a service and not distributed, so the relink and replace obligation is not triggered today. If TraceX is ever distributed (any copy given to a third party), or psycopg is patched or vendored, this must be re-reviewed before that happens.",
     "python:pgserver": "Metadata declares no licence. Test-only dependency (embedded Postgres for tests), never shipped. Licence not verified; open item."
   },
   "tools": {

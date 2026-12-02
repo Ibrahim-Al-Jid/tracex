@@ -39,6 +39,9 @@ class RoutePolicy:
     access: Access
     scope: Scope
     purpose: str
+    #: Overrides the generated "Ownership check" wording when a route proves something other than the default for
+    #: its scope. The restore route needs a project that is deleted, where every other project route needs an active one.
+    ownership: str | None = None
 
     @property
     def mutating(self) -> bool:
@@ -79,6 +82,8 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("GET", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Read one project"),
     RoutePolicy("PATCH", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Rename a project"),
     RoutePolicy("DELETE", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Mark a project for deletion"),
+    RoutePolicy("POST", "/v1/projects/{project_id}/restore", ACCOUNT, PROJECT_SCOPE, "Restore a deleted project inside its window",
+                ownership="Project belongs to the caller and is deleted, inside its restore window (410 after it, 404 once purged)"),
     # Assets, uploads and artifacts
     RoutePolicy("POST", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "Register a source asset"),
     RoutePolicy("GET", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "List assets"),

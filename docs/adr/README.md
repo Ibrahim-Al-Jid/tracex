@@ -13,14 +13,14 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 009 Feature-based modules
 - 010 Provisional limits (superseded by 016)
 - 011 Schema changes only through migrations
-- 012 Pinned dependencies and licence policy
+- 012 Pinned dependencies and licence policy (psycopg LGPL-3.0 accepted 2026-12-02)
 - 013 OpenAPI contract and generated types
 - 014 Align the API shape and the web stack with the Blueprint
 - 015 Email and password authentication (deviation from the Blueprint)
-- 016 Starting numeric limits
-- 017 Framework scope (DRAFT, needs human decision)
-- 018 Hosting and running cost (DRAFT, needs human decision)
-- 019 Privacy requirements (DRAFT, needs human decision)
+- 016 Starting numeric limits (and the rate limiter decision, 2026-12-02)
+- 017 Framework scope (accepted 2026-12-02: Express only for R1)
+- 018 Hosting and running cost (deferred 2026-12-02 until the project is complete)
+- 019 Privacy requirements (partly decided 2026-12-02: 48-hour restore window, then permanent deletion)
 - 020 Public benchmark dataset and tool licences
 - 021 Password reset delivery over SMTP
 - 022 Cursor pagination on every list endpoint

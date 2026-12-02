@@ -1,6 +1,11 @@
-# ADR-018: Hosting and running cost (DRAFT, needs human decision)
+# ADR-018: Hosting and running cost
 
-Status: **draft, needs human decision**. This costs money, so it is not decided or assumed.
+Status: **deferred** on 2026-12-02. This costs money, so it is not decided or assumed.
+
+Deferred by the product owner on 2026-12-02 until the project is complete. Reason: nothing needs a hosting decision before
+then. Development and testing run locally with Docker Compose, and picking a host, a region and a budget now would commit
+money for a system that is not finished. The questions below are left open on purpose and are to be answered when the
+project is complete. Until then no option here is chosen, no provider account is assumed and nothing may be provisioned.
 
 ## Question
 Where does TraceX run after local development, and who pays?
@@ -21,4 +26,7 @@ Where does TraceX run after local development, and who pays?
 No prices are given here because none were quoted. Needed from the decision maker: monthly budget ceiling, region, whether a provider account already exists.
 
 ## Decision
-_Not made._ Fill in: option, budget, region, who decided.
+**Deferred, not made** (2026-12-02, see Status). Still to fill in when the project is complete: option, budget, region, who decided.
+
+What the deferral does not change: the rate limiter no longer depends on the deployment shape (ADR-016), so choosing more
+than one API instance later needs no limiter work.
