@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi.testclient import TestClient
 from sqlalchemy import text
+from tests.helpers import KeyedClient
 from tests.test_api_flow import ORIGIN, env, setup_project, upload, zip_bytes  # noqa: F401
 
 from tracex.security.session_policy import COOKIE_NAME
@@ -15,7 +15,7 @@ N = 8
 def clients(cl, n=N):
     out = []
     for _ in range(n):
-        c = TestClient(cl.app, base_url=ORIGIN)
+        c = KeyedClient(cl.app, base_url=ORIGIN)
         c.cookies.set(COOKIE_NAME, cl.cookies.get(COOKIE_NAME))
         out.append(c)
     return out
@@ -38,8 +38,9 @@ def test_same_idempotency_key_creates_one_scan(env):  # noqa: F811
     hk = {**h, "Idempotency-Key": "key-race-0001"}
     rs = fan(lambda c: c.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=hk), clients(cl))
     codes = sorted(r.status_code for r in rs)
-    assert all(c in (200, 202, 409) for c in codes), codes
-    assert codes.count(202) == 1, codes
+    # One write, and every other identical retry replays it (ADR-025), so all of them are 202.
+    assert set(codes) == {202}, codes
+    assert sum(1 for r in rs if "Idempotency-Replayed" in r.headers) == N - 1
     assert count(eng, "SELECT count(*) FROM reviews") == 1
     assert count(eng, "SELECT count(*) FROM review_runs") == 1
     assert count(eng, "SELECT count(*) FROM jobs") == 1
@@ -83,3 +84,26 @@ def test_concurrent_cancel_is_single_winner(env):  # noqa: F811
     codes = sorted(x.status_code for x in rs)
     assert codes.count(202) == 1 and set(codes) <= {202, 409}, codes
     assert count(eng, "SELECT count(*) FROM audit_events WHERE event_type='scan.cancel'") == 1
+
+
+def test_same_key_creates_one_project(env):  # noqa: F811
+    """Project creation is one of the mutations the foundation left without a race test (known-gaps)."""
+    eng, _, login = env
+    cl, h = login("a")
+    hk = {**h, "Idempotency-Key": "key-project-race"}
+    rs = fan(lambda c: c.post("/v1/projects", json={"name": "p"}, headers=hk), clients(cl))
+    codes = sorted(r.status_code for r in rs)
+    assert set(codes) == {201}, codes
+    assert len({r.json()["id"] for r in rs}) == 1
+    assert count(eng, "SELECT count(*) FROM projects") == 1
+    assert count(eng, "SELECT count(*) FROM idempotency_records") == 1
+
+
+def test_same_key_deletes_one_connection(env):  # noqa: F811
+    eng, _, login = env
+    cl, h = login("a")
+    cid = cl.post("/v1/model-connections", json={"provider": "fake", "api_key": "TXCANARY-race-key"}, headers=h).json()["id"]
+    hk = {**h, "Idempotency-Key": "key-connection-race"}
+    rs = fan(lambda c: c.delete(f"/v1/model-connections/{cid}", headers=hk), clients(cl))
+    assert {r.status_code for r in rs} == {204}, [r.status_code for r in rs]
+    assert count(eng, "SELECT count(*) FROM audit_events WHERE event_type='model_connection.revoke'") == 1
