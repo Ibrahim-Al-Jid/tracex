@@ -132,7 +132,7 @@ What exists on `main` is foundation feasibility data. It is not a quality score 
 
 Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-gaps.md`, `docs/roadmap.md`. Update this section from those files at the release commit, since they change.
 
-- Everything runs on the fake model provider; no real provider, no key verification against a real service, no model budget enforcement (R1.3). `README.md`, `known-gaps.md`.
+- Reviews make no model calls (specialists are R1.5). The R1.3 gateway, four provider adapters, key verification and shared review budgets are built and tested only against mocked providers; no verification against a live provider or AWS Secrets Manager has run. `docs/foundation/model-gateway.md`, `known-gaps.md`.
 - GitHub intake: no route exists yet, so `/v1/github/installations` and the repository routes answer 404 (R1.6). The
   `NotImplementedYet` (501) class in `backend/src/tracex/core/errors.py` is defined but nothing raises it. `known-gaps.md`.
 - Ten checks, all `experimental`: the Express checks, the package.json checks and three npm supply-chain checks (a dependency from a git, URL, path or shorthand source; a lockfile that resolves over http or git; an .npmrc with strict-ssl off or a plain-http registry). Precision on real code is not measured. `roadmap.md` (C2).

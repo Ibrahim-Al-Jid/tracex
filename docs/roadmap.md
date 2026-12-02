@@ -199,7 +199,7 @@ Not done: exposure escalation (deferred, ADR-030); redacted secret findings (def
 ### R1.3 Model gateway and bring-your-own-key (P4) - In progress
 
 Scope: model gateway, real provider adapters, key verification against a real provider, model selector and profiles, budget enforcement, bring-your-own-key storage rules, invalid and revoked key tests, malformed response and rate limit tests against real behaviour.
-Implemented: [model gateway, provider adapters, connection verification and shared review budgets](foundation/model-gateway.md). Pending: live provider and AWS verification, and model settings UI.
+Implemented: [model gateway, provider adapters, connection verification and shared review budgets](foundation/model-gateway.md). Pending: live provider and AWS verification.
 
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
 
