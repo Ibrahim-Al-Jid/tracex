@@ -23,6 +23,9 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.tools.dispatcher import ToolFailure, run_registered_tool
 from tracex.intelligence.tools.registry import Registry, require_valid
+from tracex.modules.code_intelligence.indexer import index_snapshot
+from tracex.modules.code_intelligence.model import CodeIndex
+from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.ingestion.snapshot import extract_zip
 
 log = logging.getLogger(__name__)
@@ -75,9 +78,10 @@ def process_job(
             raise ToolFailure("artifact_digest_mismatch")
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
             snap = extract_zip(data, Path(td) / "src", limits)
+            index = index_snapshot(snap, limits.code_index_max_file_bytes)  # reads text only, executes nothing
             tool_id = "semgrep"
             result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits)
-        return _publish(engine, job, ctx, snap, result, reg, now)
+        return _publish(engine, job, ctx, snap, result, reg, now, index)
     except RunCancelled:
         with engine.begin() as c:
             leases.finish(c, job, "cancelled")
@@ -95,14 +99,15 @@ def process_job(
         return f"failed:{reason}"
 
 
-def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime) -> str:  # type: ignore[no-untyped-def]
+def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime, index: CodeIndex) -> str:  # type: ignore[no-untyped-def]
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         leases.require_current(c, job)
         _check_not_cancelled(c, job)  # last check before publication
-        c.execute(
+        snapshot_id = c.execute(
             text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) VALUES (:p,:a,:d) RETURNING id"),
             {"p": p, "a": ctx.av_id, "d": snap.normalized_digest}).scalar_one()
+        persist_index(c, p, snapshot_id, index)
         stage = c.execute(
             text("INSERT INTO stage_runs(project_id,run_id,stage_id,state,started_at,ended_at) "
                  "VALUES (:p,:r,'static_analysis','completed',:n,:n) RETURNING id"), {"p": p, "r": r, "n": now}).scalar_one()
@@ -183,9 +188,15 @@ def _publish(engine, job, ctx, snap, result, reg: Registry, now: datetime) -> st
         partial = bool(skipped)
         limitations = ["one deterministic rule, no model analysis, risk unassessed"]
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
+        for f in index.files:
+            if f.parse_state == "failed":
+                limitations.append(f"code index: {f.path} could not be parsed ({f.reason})")
+        unresolved = sum(1 for e in index.edges if e.state == "unresolved")
+        if unresolved:
+            limitations.append(f"code index: {unresolved} import, route or handler links could not be resolved inside the snapshot")
         payload = {"schema_version": "report-0", "run_id": str(r), "snapshot_digest": snap.normalized_digest,
                    "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"])),
-                   "limitations": limitations, "partial": partial}
+                   "limitations": limitations, "partial": partial, "code_index": index.summary()}
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing
