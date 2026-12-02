@@ -38,7 +38,7 @@ def test_same_idempotency_key_creates_one_scan(env):  # noqa: F811
     hk = {**h, "Idempotency-Key": "key-race-0001"}
     rs = fan(lambda c: c.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=hk), clients(cl))
     codes = sorted(r.status_code for r in rs)
-    # One write, and every other identical retry replays it (ADR-025), so all of them are 202.
+    # One write, and every other identical retry replays it (ADR-026), so all of them are 202.
     assert set(codes) == {202}, codes
     assert sum(1 for r in rs if "Idempotency-Replayed" in r.headers) == N - 1
     assert count(eng, "SELECT count(*) FROM reviews") == 1

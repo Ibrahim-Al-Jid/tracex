@@ -16,7 +16,7 @@ export class ApiError extends Error {
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** A fresh key per mutation: the API replays the first result if the same key arrives twice (ADR-025). */
+/** A fresh key per mutation: the API replays the first result if the same key arrives twice (ADR-026). */
 function newIdempotencyKey(): string {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === "function") return c.randomUUID();
