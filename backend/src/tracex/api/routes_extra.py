@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Query, Response
 from fastapi.responses import JSONResponse
@@ -20,6 +20,7 @@ from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.secrets.store import SecretStore
 from tracex.modules.reviews.report import build_export, load_report
+from tracex.modules.risk.overrides import OverrideError, set_override
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -29,6 +30,11 @@ PROVIDERS = {"fake": {"models": ["fake-small", "fake-large"], "capability": {"st
 class ConnectionIn(BaseModel):
     provider: str = Field(min_length=1, max_length=40)
     api_key: SecretStr = Field(min_length=8, max_length=512)  # never echoed back or logged
+
+
+class OverrideIn(BaseModel):
+    priority: Literal["P0", "P1", "P2", "P3", "excluded"] | None  # null removes the override
+    reason: str = Field(min_length=3, max_length=500)
 
 
 class RotateIn(BaseModel):
@@ -195,6 +201,32 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         page = paginate(rows, size, cursor_secret, scope,
                         lambda f: [f["weakness_id"], f["finding_id"], f["occurrence_id"]])
         return {"items": page.rows, "next_cursor": page.next_cursor, "scan_state": v.state}
+
+    @app.put("/v1/projects/{project_id}/findings/{finding_id}/override")
+    def override_finding(project_id: str, finding_id: str, body: OverrideIn, idempotency_key: idempotency.IdempotencyKey,
+                         p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+        """The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-2).
+
+        It is recorded as a new row and applies to the assessments of later scans. A stored assessment is never edited.
+        """
+        proj = project_for(conn, p, project_id)
+        fid = parse_id(finding_id)
+        if fid is None:
+            raise NotFound()
+        reason = body.reason.strip()
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="finding.override", key=idempotency_key,
+                                 project_id=proj.id, payload={"finding_id": str(fid), "priority": body.priority, "reason": reason})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
+        try:
+            set_override(conn, proj.id, fid, body.priority, reason, p.account_id)
+        except OverrideError as exc:
+            if "not found" in str(exc):
+                raise NotFound() from exc
+            raise Unprocessable(str(exc)) from exc
+        view = {"finding_id": str(fid), "priority": body.priority, "reason": reason, "applies_from": "next_scan"}
+        done.record(status_code=200, body=view)
+        return view
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence")
     def list_evidence(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),

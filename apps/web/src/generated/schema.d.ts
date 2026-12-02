@@ -290,6 +290,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/findings/{finding_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Override Finding
+         * @description The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-2).
+         *
+         *     It is recorded as a new row and applies to the assessments of later scans. A stored assessment is never edited.
+         */
+        put: operations["override_finding_v1_projects__project_id__findings__finding_id__override_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/restore": {
         parameters: {
             query?: never;
@@ -610,6 +632,13 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** OverrideIn */
+        OverrideIn: {
+            /** Priority */
+            priority: ("P0" | "P1" | "P2" | "P3" | "excluded") | null;
+            /** Reason */
+            reason: string;
         };
         /** ProjectIn */
         ProjectIn: {
@@ -1399,6 +1428,45 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    override_finding_v1_projects__project_id__findings__finding_id__override_put: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

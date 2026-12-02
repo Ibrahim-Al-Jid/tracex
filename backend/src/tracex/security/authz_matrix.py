@@ -84,6 +84,9 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("DELETE", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Mark a project for deletion"),
     RoutePolicy("POST", "/v1/projects/{project_id}/restore", ACCOUNT, PROJECT_SCOPE, "Restore a deleted project inside its window",
                 ownership="Project belongs to the caller and is deleted, inside its restore window (410 after it, 404 once purged)"),
+    RoutePolicy("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override", ACCOUNT, PROJECT_SCOPE,
+                "Set or remove the owner override of one finding's priority",
+                ownership="Project belongs to the caller and the finding belongs to that project (404 otherwise)"),
     # Assets, uploads and artifacts
     RoutePolicy("POST", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "Register a source asset"),
     RoutePolicy("GET", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "List assets"),
