@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1 is In progress. R1.2 to R1.7 and R2 to R6 are Not started.**
+- **Stage 0 (foundation) is Done. R1.1 and R1.2 are In progress. R1.3 to R1.7 and R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -42,7 +42,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 |---|---|---|---|
 | 0 | Foundation (not a release) | P1 | Done |
 | R1.1 | Private web app, accounts and uploads | P2 | In progress |
-| R1.2 | Deterministic source pipeline | P3 | Not started |
+| R1.2 | Deterministic source pipeline | P3 | In progress |
 | R1.3 | Model gateway and bring-your-own-key | P4 | Not started |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
 | R1.5 | Controlled specialists and activity | P5 | Not started |
@@ -158,10 +158,17 @@ Done (merged in pull request #8, tested locally):
 
 Not done: Idempotency-Key on every side-effect mutation (A2), project purge job (A3), upload finalize hardening (A4), authorization matrix (A5), status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
-### R1.2 Deterministic source pipeline (P3) - Not started
+### R1.2 Deterministic source pipeline (P3) - In progress
 
 Scope: code index (symbols, routes, unknown edges, parser errors), deterministic analysis tools, evidence, findings, coverage, risk scoring, capability registry applied to real inapplicable-check exclusions, offline dependency scanning (OSV), more than one tool, rule packs for JS/TS Express/npm beyond the single test rule, stable finding identities across runs, ignored-repository-scanner-settings test, experimental redacted secret findings only if licence, redaction and quality gates pass.
-Done: nothing. Not done: everything in the scope above.
+
+Status: **In progress.** One task is merged; the rest of the scope is not built.
+
+Done (merged in pull request #6, tested locally):
+- C1, code index (TRX-24, ADR-023): every snapshot file gets a parse state and a reason; symbols carry exact spans; static imports, Express routes and middleware on known router objects, and handler and mount edges are extracted; anything that cannot be tied to a symbol inside the snapshot is stored as an unresolved edge with a reason (dynamic specifier, alias path, target missing, computed route path, unknown handler); parser errors are recorded and listed in the report limitations; customer code is never executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges`, summarised in the report, and bounded by `code_index_max_file_bytes`.
+  Observed on 2 Dec 2026 at the branch head after merging `main`: backend 139 passed, 0 skipped, with the pinned Semgrep 1.187.0 installed so the real end-to-end tests ran; ruff clean, mypy strict clean, OpenAPI export check and version manifest check clean; a 382-case lexer fuzz pass raised no exception. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence here.
+
+Not done: rule packs and manifests (C2), a second tool (C3), offline dependency scanning (C4), stable finding identity, candidate merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), the parity suite in CI (C7), the secret findings decision (C8).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 

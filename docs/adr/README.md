@@ -24,3 +24,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 020 Public benchmark dataset and tool licences
 - 021 Password reset delivery over SMTP
 - 022 Cursor pagination on every list endpoint
+- 023 Code index built on a small lexer, not a full parser
