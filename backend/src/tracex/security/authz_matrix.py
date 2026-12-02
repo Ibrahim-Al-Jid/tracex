@@ -1,0 +1,159 @@
+"""The declared authorization policy for every route, and the check that the declaration matches the app.
+
+Enforcement lives where requests are handled: ``tracex.api.app.principal_dep`` resolves the session and applies
+the CSRF and Origin checks, ``tracex.security.authorization`` scopes every object to the calling account. This
+module is the written record of what that enforcement has to produce, route by route, and the single source the
+generated document (``docs/security/authorization-matrix.md``) and ``tests/test_authorization_matrix.py`` read.
+A route registered without a row here fails the drift check, and so does a row without a route.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+from fastapi import FastAPI
+
+Access = Literal["public", "pre-session", "account"]
+Scope = Literal["none", "account", "project"]
+
+PUBLIC: Access = "public"
+PRE_SESSION: Access = "pre-session"
+ACCOUNT: Access = "account"
+
+NO_SCOPE: Scope = "none"
+ACCOUNT_SCOPE: Scope = "account"
+PROJECT_SCOPE: Scope = "project"
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+# The only routes answered without a session. Everything else under /v1 needs one, and everything under /auth
+# runs before one exists.
+PUBLIC_PATHS = frozenset({"/v1/health", "/v1/openapi.json"})
+
+
+@dataclass(frozen=True)
+class RoutePolicy:
+    method: str
+    path: str
+    access: Access
+    scope: Scope
+    purpose: str
+
+    @property
+    def mutating(self) -> bool:
+        return self.method not in SAFE_METHODS
+
+    @property
+    def origin_required(self) -> bool:
+        """Every mutation needs an allowed Origin, with or without a session."""
+        return self.mutating
+
+    @property
+    def csrf_required(self) -> bool:
+        """A signed-in mutation also needs the CSRF token bound to the session; there is none before a session."""
+        return self.access == ACCOUNT and self.mutating
+
+
+POLICY: tuple[RoutePolicy, ...] = (
+    # Public
+    RoutePolicy("GET", "/v1/health", PUBLIC, NO_SCOPE, "Liveness probe"),
+    RoutePolicy("GET", "/v1/openapi.json", PUBLIC, NO_SCOPE, "OpenAPI contract document"),
+    # Before a session exists (ADR-015): Origin checked, no CSRF token yet, rate limited per client address
+    RoutePolicy("POST", "/auth/register", PRE_SESSION, NO_SCOPE, "Create an account"),
+    RoutePolicy("POST", "/auth/login", PRE_SESSION, NO_SCOPE, "Sign in and issue a session"),
+    RoutePolicy("POST", "/auth/password-reset/request", PRE_SESSION, NO_SCOPE, "Start a password reset"),
+    RoutePolicy("POST", "/auth/password-reset/confirm", PRE_SESSION, NO_SCOPE, "Set a new password from a reset token"),
+    # Session and account
+    RoutePolicy("GET", "/v1/session", ACCOUNT, NO_SCOPE, "Caller's account id and CSRF token"),
+    RoutePolicy("POST", "/v1/logout", ACCOUNT, NO_SCOPE, "Revoke the presented session"),
+    RoutePolicy("POST", "/v1/projects", ACCOUNT, NO_SCOPE, "Create a project"),
+    RoutePolicy("GET", "/v1/projects", ACCOUNT, NO_SCOPE, "List the caller's projects"),
+    RoutePolicy("GET", "/v1/model-connections", ACCOUNT, NO_SCOPE, "List the caller's model connections"),
+    RoutePolicy("POST", "/v1/model-connections", ACCOUNT, NO_SCOPE, "Store a provider key"),
+    RoutePolicy("POST", "/v1/model-connections/{connection_id}/verify", ACCOUNT, ACCOUNT_SCOPE, "Verify a connection with the provider"),
+    RoutePolicy("GET", "/v1/model-connections/{connection_id}/models", ACCOUNT, ACCOUNT_SCOPE, "Models a connection offers"),
+    RoutePolicy("DELETE", "/v1/model-connections/{connection_id}", ACCOUNT, ACCOUNT_SCOPE, "Revoke a connection"),
+    # Projects
+    RoutePolicy("GET", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Read one project"),
+    RoutePolicy("PATCH", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Rename a project"),
+    RoutePolicy("DELETE", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Mark a project for deletion"),
+    # Assets, uploads and artifacts
+    RoutePolicy("POST", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "Register a source asset"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "List assets"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/artifacts", ACCOUNT, PROJECT_SCOPE, "List artifact versions"),
+    RoutePolicy("POST", "/v1/projects/{project_id}/upload-intents", ACCOUNT, PROJECT_SCOPE, "Open an upload intent"),
+    RoutePolicy("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content", ACCOUNT, PROJECT_SCOPE, "Write upload bytes"),
+    RoutePolicy("POST", "/v1/projects/{project_id}/artifacts/finalize", ACCOUNT, PROJECT_SCOPE, "Validate and record the artifact"),
+    # Scans
+    RoutePolicy("POST", "/v1/projects/{project_id}/scans", ACCOUNT, PROJECT_SCOPE, "Queue a scan"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans", ACCOUNT, PROJECT_SCOPE, "List scans"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}", ACCOUNT, PROJECT_SCOPE, "Scan state"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/status", ACCOUNT, PROJECT_SCOPE, "Scan state and stages"),
+    RoutePolicy("POST", "/v1/projects/{project_id}/scans/{scan_id}/cancel", ACCOUNT, PROJECT_SCOPE, "Cancel a scan"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/report", ACCOUNT, PROJECT_SCOPE, "Stored report"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/export", ACCOUNT, PROJECT_SCOPE, "JSON export of the stored report"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence", ACCOUNT, PROJECT_SCOPE, "Evidence for a run (cursor page)"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}", ACCOUNT, PROJECT_SCOPE,
+                "Evidence locator and digest"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/findings", ACCOUNT, PROJECT_SCOPE, "Findings for a run"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}", ACCOUNT, PROJECT_SCOPE, "One finding"),
+)
+
+
+def declared() -> dict[tuple[str, str], RoutePolicy]:
+    return {(p.method, p.path): p for p in POLICY}
+
+
+def registered(app: FastAPI) -> set[tuple[str, str]]:
+    """Every method and path the app answers. HEAD is answered from GET, so it is not a row of its own."""
+    out: set[tuple[str, str]] = set()
+    for route in app.routes:
+        path = getattr(route, "path", None)
+        if not path:
+            continue
+        for method in getattr(route, "methods", None) or ():
+            if method != "HEAD":
+                out.add((method, path))
+    return out
+
+
+def _shape_problems(p: RoutePolicy) -> list[str]:
+    """Invariants that stop a new route from being declared with a weaker shape than its path implies."""
+    out: list[str] = []
+    where = f"{p.method} {p.path}"
+    if "{project_id}" in p.path and p.scope != PROJECT_SCOPE:
+        out.append(f"{where}: carries a project id but is not scoped to a project")
+    if p.scope == PROJECT_SCOPE and "{project_id}" not in p.path:
+        out.append(f"{where}: claims project scope without a project id in the path")
+    if "{connection_id}" in p.path and p.scope != ACCOUNT_SCOPE:
+        out.append(f"{where}: carries a connection id but is not account scoped")
+    if p.scope == ACCOUNT_SCOPE and "{connection_id}" not in p.path:
+        out.append(f"{where}: claims account scope without a connection id in the path")
+    if p.path.startswith("/auth/") and p.access != PRE_SESSION:
+        out.append(f"{where}: /auth routes run before a session exists")
+    if p.access == PRE_SESSION and not p.path.startswith("/auth/"):
+        out.append(f"{where}: only /auth routes run before a session exists")
+    if p.access == PUBLIC and p.path not in PUBLIC_PATHS:
+        out.append(f"{where}: only the health and contract routes are answered without a session")
+    if p.path in PUBLIC_PATHS and p.access != PUBLIC:
+        out.append(f"{where}: the health and contract routes take no session")
+    if p.path.startswith("/v1/") and p.path not in PUBLIC_PATHS and p.access != ACCOUNT:
+        out.append(f"{where}: /v1 routes need a session unless they are public")
+    return out
+
+
+def drift(app: FastAPI) -> list[str]:
+    """Everything that makes the declaration untrue. Empty means the table, the app and its shape agree."""
+    problems: list[str] = []
+    table = declared()
+    if len(table) != len(POLICY):
+        problems.append("POLICY lists the same method and path more than once")
+    live = registered(app)
+    for method, path in sorted(live - set(table)):
+        problems.append(f"{method} {path} is registered but has no authorization row")
+    for method, path in sorted(set(table) - live):
+        problems.append(f"{method} {path} has an authorization row but is not registered")
+    for p in POLICY:
+        problems.extend(_shape_problems(p))
+    return problems
