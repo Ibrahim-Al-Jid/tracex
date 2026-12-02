@@ -27,7 +27,7 @@ Rules this document follows:
 | Stage group | Stages | Status |
 |---|---|---|
 | Stage 0: Foundation (not a release) | 1 | Done |
-| R1 / v0.1 Hybrid Security MVP | 7 | Not started |
+| R1 / v0.1 Hybrid Security MVP | 7 | In progress |
 | R2 / v0.2 API Security | 2 | Not started |
 | R3 / v0.3 Contextual Intelligence | 3 | Not started |
 | R4 / v0.4 Vulnerability Lifecycle | 4 | Not started |
@@ -41,7 +41,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | Stage | Name | Blueprint package | Status |
 |---|---|---|---|
 | 0 | Foundation (not a release) | P1 | Done |
-| R1.1 | Private web app, accounts and uploads | P2 | Not started |
+| R1.1 | Private web app, accounts and uploads | P2 | In progress |
 | R1.2 | Deterministic source pipeline | P3 | Not started |
 | R1.3 | Model gateway and bring-your-own-key | P4 | Not started |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
@@ -72,6 +72,10 @@ Stage counts are chosen per release from its size and content. They are not fixe
 - CI (GitHub Actions) on the branch: run #14 was green on all four jobs (backend, web, evaluation, isolation). A Docker job was added afterwards; its result is recorded in the Stage 0 section and in `docs/foundation/docker.md`.
 - Earlier failures are recorded honestly rather than dropped: a CI setup issue, since fixed, and one unexplained Semgrep end-to-end flake (see Stage 0, accepted gaps).
 - Everything below that says "tested" refers to the above. Anything not in that list is "written" or "not done".
+- R1.1 work in progress on its own branches, verified by running: the project purge job and upload finalize hardening (ADR-024,
+  ADR-025) on `r1-1/a3-a4-purge-and-upload-hardening`: backend 127 tests passing on real PostgreSQL (pgserver), ruff clean,
+  mypy strict clean on 64 source files, OpenAPI export check and version manifest check clean. The purge test shows the rows and
+  objects removed and the old report answering 404; the upload tests cover one negative case per rejection.
 
 ---
 
@@ -146,10 +150,13 @@ Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch previ
 
 Every stage in R1 starts clean: nothing built during stage zero is counted here, and no stage-zero work is listed under these headings.
 
-### R1.1 Private web app, accounts and uploads (P2) - Not started
+### R1.1 Private web app, accounts and uploads (P2) - In progress
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
-Done: nothing. Not done: everything in the scope above.
+Done: the project purge job and upload finalize hardening (ADR-024, ADR-025, migration 0004), each with its tests on the
+branch that carries it. Not done: everything else in the scope above, in flight on its own branch (cursor pagination,
+Idempotency-Key on every mutation, the authorization matrix, status/report/export contracts, accessibility and browser
+tests).
 
 ### R1.2 Deterministic source pipeline (P3) - Not started
 

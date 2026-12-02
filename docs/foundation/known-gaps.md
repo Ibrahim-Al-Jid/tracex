@@ -16,9 +16,18 @@ Stated plainly so nothing is assumed to work.
 - Web has no accessibility automation or browser E2E. NFR-004 (WCAG 2.2 AA) is not verified; only labelled forms and alert roles are covered by unit tests.
 - Licence review: psycopg (LGPL-3.0) needs a human decision before distribution; pgserver declares no licence (test-only). See ADR-012.
 - Python lockfile was generated from one environment (Python 3.12, Linux); CI is the first install of it elsewhere.
-- Concurrency tests cover scan creation (same key, active limit), finalize and cancel on real PostgreSQL. Upload content PUT, project delete and model-connection races are not covered.
+- Concurrency tests cover scan creation (same key, active limit), finalize and cancel on real PostgreSQL. Upload content PUT, project delete and model-connection races are not covered. Two purge workers racing one project are serialised by the row lock, but that race has no test of its own.
 - Playwright E2E and accessibility checks: deferred.
-- Project purge job: deferred. Rate limiter is in-process only.
+- Upload finalize (ADR-025): the digest and size are recomputed from the stored bytes, the approved ZIP limits are enforced
+  with one negative test per rejection, an intent from another project or account answers 404, and identical bytes are stored
+  once per project and reused. Not covered: an upload abandoned between the content PUT and finalize keeps its bytes until
+  the project is purged, because nothing sweeps expired intents (`temp_upload_ttl_seconds` only stops an expired intent
+  from being used).
+- Rate limiter is in-process only. Project purge: built (`modules/projects/purge.py`, one pass per invocation with
+  `python -m tracex.worker.purge`), but the schedule that runs it is the operator's: nothing in `compose.yaml` calls it yet.
+  The grace period before a deleted project is purged is `project_purge_grace_seconds` (24 h, ADR-016) and the privacy
+  decision (ADR-019) still owns the real deletion period. Audit and security events survive a purge with their project
+  reference cleared, so `audit_retention_days` (still unenforced) also applies to them.
 - No model-provider calls. GitHub intake returns 501 once the API exists.
 - Dedicated-host verification of the sandbox: not done.
 - Isolation tests depend on kernel settings: on Ubuntu 24.04 CI the unprivileged user namespace restriction must be relaxed.
