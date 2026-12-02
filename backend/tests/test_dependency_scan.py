@@ -323,3 +323,9 @@ def test_patched_yarn_lockfile_is_clean(fresh_db_url, tmp_path):
     eng, state = _run(fresh_db_url, tmp_path / "run", fx)
     assert state == "completed" and [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-002"] == []
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
+
+
+def test_berry_workspace_only_lockfile_has_no_dependencies():
+    """A Berry lockfile whose only entry is the workspace project itself inventories nothing."""
+    only_workspace = '__metadata:\n  version: 6\n\n"app@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "app@workspace:."\n'
+    assert parse_yarn_lock("yarn.lock", only_workspace).packages == ()
