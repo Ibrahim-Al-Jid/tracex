@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: R1.2 npm checks beyond Express (owner 3)
+- C6 follow-up: three more reviewed checks in the internal-checks tool (now version 2), each with a weakness record, a capability, positive and clean fixtures, and coverage: WK-017 dependency from a git, URL, path or shorthand source (package.json), WK-018 a lockfile that resolves a package over http:// or git:// (package-lock, npm-shrinkwrap, yarn.lock, pnpm-lock), WK-019 `.npmrc` with strict-ssl=false or an http:// registry. Results carry a file and line only, never the line itself (so a token next to a flagged setting is never copied). All are `experimental`, so findings are `needs_review`.
+
 ## Unreleased: R1.2 yarn.lock and pnpm-lock.yaml inventory (owner 3)
 - C4 follow-up: the dependency inventory now reads `yarn.lock` (classic and Berry) and `pnpm-lock.yaml` (v5 to v9, peer suffixes stripped, git and tarball sources skipped) as well as `package-lock.json`, so the report counts packages from every lockfile OSV-Scanner matches. Malformed or unsupported files are counted as unparsable instead of failing the run. The report limitation now reads "resolved packages" (was "resolved npm packages").
 

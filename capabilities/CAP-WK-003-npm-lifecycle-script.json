@@ -25,5 +25,5 @@
     "clean": "rules/internal-checks/fixtures/clean"
   },
   "version": "1",
-  "tool_version": "1"
+  "tool_version": "2"
 }
