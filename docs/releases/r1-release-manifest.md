@@ -62,7 +62,7 @@ Rules and knowledge:
 | Rule packs | `configuration` 1, `dependency` 1, `internal-checks` 1 | `rules/*/manifest.json`; `python scripts/rules_manifest.py --check` exits 0 |
 | Weakness records | WK-001 `foundation-spike-1`, WK-002 `osv-snapshot-npm`, WK-003 `internal-checks-1`, WK-014, WK-015, WK-016 `r1.2-1` | `source_version` in `knowledge/weaknesses/*.json` |
 | Offline advisory snapshot | `npm-2026-12-02`, 531 reviewed GHSA advisories for the 80 packages in `scripts/advisory_snapshot.py` (a reviewed subset, not the full npm advisory database; malware records are excluded), zip SHA-256 `0cbd3b69007e01e839d1a87477dc50fb88fc389c13f9ea9e3d7865dd555b0735` | `knowledge/advisories/osv-snapshot/SNAPSHOT.json`; `python scripts/advisory_snapshot.py` exits 0 |
-| Risk policy | `risk-policy-1` | `POLICY_VERSION` in `backend/src/tracex/modules/risk/policy.py` |
+| Risk policy | `risk-policy-2` | `POLICY_VERSION` in `backend/src/tracex/modules/risk/policy.py` |
 | Starting limits | `2026-12-02.starting-4` | `configs/limits.json` |
 | Run manifest classifier version | `foundation-0` (hard-coded) | `backend/src/tracex/api/routes_scans.py` |
 | Report and export schemas | `report-1` (stored schema_version 1), `tracex-export-2` | ADR-029, `CHANGELOG.md` |

@@ -229,6 +229,7 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/upload-intents"): {"asset_id": i["asset"], "expected_size": 7, "expected_digest": "a" * 64},
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
+        ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override"): {"priority": "P3", "reason": "matrix override"},
         ("POST", "/v1/model-connections"): {"provider": "fake", "api_key": "matrix-key-0001"},
         ("POST", "/v1/model-connections/{connection_id}/rotate"): {"api_key": "matrix-key-rotated-0001"},
     }
