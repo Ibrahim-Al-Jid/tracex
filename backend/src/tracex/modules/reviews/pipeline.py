@@ -284,14 +284,16 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                                 "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
         scanned = {pth for res in results for pth in res.scanned_paths}
         coverage_states: list[tuple[str, str | None]] = []
-        records = compute_coverage(reg.capabilities, snap.files, scanned, plan)
+        records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
+                                   {str(m["specifier"]) for m in index.external_modules})
         coverage_records: list[dict[str, Any]] = [
             {"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
              "eligible_count": rec.eligible, "reviewed_count": rec.reviewed} for rec in records]
         for rec in records:
             # not_applicable and declared skips (no lockfile) carry their reason but do not make a run partial; a
-            # check whose eligible files were not read does, so the report says what was not looked at
-            coverage_states.append((rec.check_id, rec.reason if rec.state == "skipped" and not rec.declared else None))
+            # check whose eligible files were not read does, and so does a framework that is not supported (ADR-017),
+            # so the report says what was not looked at
+            coverage_states.append((rec.check_id, rec.reason if rec.state in ("skipped", "unsupported") and not rec.declared else None))
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
@@ -317,8 +319,11 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
         for rec_ in coverage_records:
             counts[rec_["state"]] = counts.get(rec_["state"], 0) + 1
         scan_id = c.execute(text("SELECT review_id FROM review_runs WHERE id=:r"), {"r": r}).scalar_one()
-        # nothing had anything to run on: every check was not applicable, or declared its own skip (no lockfile)
-        no_files = all(rec.state == "not_applicable" or rec.declared for rec in records)
+        # nothing had anything to run on: every registered check was not applicable, or declared its own skip (no
+        # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
+        # an empty static-analysis stage into a completed one.
+        no_files = all(rec.state == "not_applicable" or rec.declared
+                       for rec in records if not rec.check_id.startswith("framework:"))
         _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
                "no_applicable_files" if no_files else None)
         _stage(c, job, "report", "completed", now)

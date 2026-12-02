@@ -13,7 +13,7 @@ from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.security.authorization import Principal
-from tracex.security.rate_limit import RateLimiter
+from tracex.security.rate_limit import Limiter
 
 
 @dataclass(frozen=True)
@@ -22,7 +22,7 @@ class Deps:
     settings: Settings
     limits: Limits
     now: Callable[[], datetime]
-    limiter: RateLimiter
+    limiter: Limiter
     secret: bytes
     store: ObjectStore
     audit_denied: Callable[..., None]

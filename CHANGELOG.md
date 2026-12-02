@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: R1.1 decisions, restore window and shared rate limiter (owner 1)
+- Privacy (ADR-019), deletion decided on 2026-12-02: a deleted project can be restored for 48 hours, then its code, stored objects and reports are deleted permanently. `project_purge_grace_seconds` is now 172,800 (limits version `2026-12-02.starting-4`). New `POST /v1/projects/{project_id}/restore` (owner only, Idempotency-Key, matrix row): `200` with the project inside the window, `410 restore_window_closed` after it, `404` for anything else including a purged project. Jobs and runs the delete cancelled stay cancelled. New error class `Gone`, audit event `project.restore`. OpenAPI contract and the generated TypeScript types (`apps/web/src/generated/schema.d.ts`, generated file only) regenerated.
+- Framework scope (ADR-017) decided: Express only for R1. Coverage records now mark any other detected server framework `unsupported` (`framework:<name>`) and the run is partial.
+- Hosting and cost (ADR-018) deferred until the project is complete; questions kept open.
+- psycopg LGPL-3.0 (ADR-012) accepted: unmodified separate library, run as a service and not distributed; re-review before any distribution. `configs/licence-policy.json` exception closed.
+- Rate limiter (ADR-016): counters moved from process memory to PostgreSQL (`rate_limit_buckets`, UNLOGGED, migration 0006). One atomic statement per check, own transaction, database clock, fails closed with `503 rate_limit_unavailable`. The in-process `RateLimiter` remains as the test reference.
+
 ## Unreleased: R1.2 deterministic source pipeline (owner 3)
 - Code index (TRX-24, ADR-023): zero-dependency JS/TS lexer, file inventory with parse state and reason, symbols with spans, imports, Express routes and middleware, handler and mount edges, unresolved edges with reasons, parser errors recorded; persisted per snapshot and summarised in the report. New limit `code_index_max_file_bytes`.
 

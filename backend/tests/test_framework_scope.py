@@ -1,0 +1,79 @@
+"""ADR-017: Express only in R1. Every other framework a snapshot imports is recorded as unsupported."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from tracex.modules.ingestion.snapshot import SnapshotFile
+from tracex.modules.reviews.coverage import compute_coverage, detected_frameworks
+
+CAP = json.loads((Path(__file__).parents[2] / "capabilities" / "CAP-WK-001-express-session.json").read_text())
+FILES = [SnapshotFile("app.js", "0" * 64, 1, "javascript")]
+
+
+def test_the_registered_capability_claims_express_and_nothing_else() -> None:
+    assert [f.lower() for f in CAP["frameworks"]] == ["express"]
+
+
+def test_the_reason_names_only_express_with_every_registered_capability() -> None:
+    caps = {c["id"]: c for c in (json.loads(f.read_text()) for f in sorted((Path(__file__).parents[2] / "capabilities").glob("*.json")))}
+    rec = {r.check_id: r for r in compute_coverage(caps, FILES, {"app.js"}, modules={"koa"})}["framework:koa"]
+    assert rec.reason == "Koa is not supported; only Express is analysed in this release"
+
+
+def test_express_alone_adds_no_unsupported_record() -> None:
+    records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"}, modules={"express", "express-session", "lodash"})
+    assert [r.check_id for r in records] == [CAP["id"]]
+    assert records[0].state == "executed"
+
+
+def test_other_frameworks_are_recorded_unsupported_with_a_reason() -> None:
+    modules = {"fastify", "@fastify/cookie", "koa", "@koa/router", "@nestjs/core", "express", "left-pad"}
+    records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"}, modules=modules)
+    by_id = {r.check_id: r for r in records}
+    assert set(by_id) == {CAP["id"], "framework:fastify", "framework:koa", "framework:nestjs"}
+    for check in ("framework:fastify", "framework:koa", "framework:nestjs"):
+        rec = by_id[check]
+        assert rec.state == "unsupported" and rec.eligible == rec.reviewed == 0
+        assert "only Express is analysed" in (rec.reason or "")
+    assert by_id[CAP["id"]].state == "executed"  # Express itself is still covered
+
+
+def test_detection_matches_package_names_not_substrings() -> None:
+    assert detected_frameworks({"koa-router-like", "nextjs-helper", "fastify-plugin-thing"}) == set()
+    assert detected_frameworks({"@hapi/hapi", "next/server", "@koa/cors"}) == {"hapi", "Next.js", "Koa"}
+
+
+def test_no_modules_means_no_framework_records() -> None:
+    assert [r.check_id for r in compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"})] == [CAP["id"]]
+
+
+# --- through the real pipeline ---------------------------------------------------------------------------------
+
+import shutil  # noqa: E402
+
+import pytest  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup  # noqa: E402
+
+from tracex.core.limits import load_limits  # noqa: E402
+from tracex.intelligence.tools.registry import load_registry  # noqa: E402
+from tracex.modules.reviews.pipeline import process_job  # noqa: E402
+
+needs_tools = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
+                                 reason="needs semgrep at /tmp/sg and bubblewrap")
+
+
+@needs_tools
+def test_a_fastify_project_gets_an_unsupported_record_and_a_partial_report(fresh_db_url, tmp_path) -> None:
+    src = tmp_path / "proj"
+    src.mkdir()
+    (src / "app.js").write_text("const fastify = require('fastify')()\nfastify.get('/', async () => 'ok')\n")
+    eng, _, store, job = _setup(fresh_db_url, tmp_path, str(src))
+    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "partial"
+    with eng.connect() as c:
+        row = c.execute(text("SELECT state, reason FROM coverage_records WHERE check_id='framework:fastify'")).one()
+        report = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
+    assert row.state == "unsupported" and "only Express is analysed" in row.reason
+    assert report["partial"] is True
+    assert any("framework:fastify" in item for item in report["limitations"])

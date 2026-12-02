@@ -216,6 +216,19 @@ check(idempotency_records, "action_len", "length(action) BETWEEN 1 AND 64")
 check(idempotency_records, "digest_sha256", "request_digest ~ '^[0-9a-f]{64}$'")
 check(idempotency_records, "status_range", "status_code BETWEEN 100 AND 599")
 
+# Shared rate limit buckets (R1.1, ADR-016): one row per (action, bucket key). Not project data, so it has no
+# project_id and the purge never touches it. The migration creates it UNLOGGED; that is a storage choice the
+# metadata comparison does not see.
+rate_limit_buckets = sa.Table(
+    "rate_limit_buckets", metadata,
+    c("action", sa.Text, primary_key=True), c("bucket_key", sa.Text, primary_key=True),
+    c("tokens", sa.Float), sa.Column("refilled_at", TS, nullable=False),
+)
+check(rate_limit_buckets, "action_len", "length(action) BETWEEN 1 AND 64")
+check(rate_limit_buckets, "key_len", "length(bucket_key) BETWEEN 1 AND 128")
+check(rate_limit_buckets, "tokens_nonneg", "tokens >= 0")
+sa.Index("ix_rate_limit_buckets_refilled_at", rate_limit_buckets.c.refilled_at)
+
 assets = table("assets", c("kind", sa.Text), c("identifier", sa.Text), c("criticality", sa.Text, default="'medium'"), mutable=True)
 assets.append_constraint(sa.UniqueConstraint("project_id", "kind", "identifier"))
 check(assets, "criticality", _in("criticality", CRITICALITY))
