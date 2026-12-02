@@ -67,6 +67,10 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         assert c.execute(text("SELECT count(*) FROM coverage_records WHERE state='executed'")).scalar_one() == 1
         ev = c.execute(text("SELECT locator, content_digest FROM evidence")).one()
         assert "snippet" not in json.dumps(ev.locator) and len(ev.content_digest) == 64
+        # the code index is stored for the snapshot and summarised in the report (TRX-24)
+        assert c.execute(text("SELECT count(*) FROM indexed_files WHERE parse_state='parsed'")).scalar_one() == 1
+        assert c.execute(text("SELECT count(*) FROM indexed_symbols WHERE kind='module'")).scalar_one() == 1
+        assert rep["code_index"]["files_by_state"] == {"parsed": 1}
 
 
 def test_clean_fixture_has_no_findings_but_coverage(fresh_db_url, tmp_path):
