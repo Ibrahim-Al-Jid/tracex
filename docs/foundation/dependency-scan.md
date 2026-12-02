@@ -7,8 +7,8 @@
 | OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `tool-definitions/osv-scanner.json` | written and tested with the real binary in the sandbox |
 | Pinned advisory snapshot | `knowledge/advisories/osv-snapshot/` | 10 npm records (curated seed), SHA-256 pinned, verified in CI |
 | Snapshot build and verify | `scripts/advisory_snapshot.py` | `build` needs network and is run by a person; `verify` is offline |
-| npm lockfile inventory (v1, v2, v3) | `backend/src/tracex/modules/dependencies/lockfiles.py` | written and unit-tested |
-| Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | detected by name; NOT tested here, no fixtures yet |
+| Lockfile inventory: package-lock v1-v3, yarn.lock classic and Berry, pnpm-lock v5-v9 | `backend/src/tracex/modules/dependencies/lockfiles.py` | written and unit-tested |
+| Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | tested with the real binary: yarn classic, yarn Berry and pnpm v9 vulnerable cases, and a patched yarn clean case |
 | Per-tool normalizer map | `NORMALIZERS` in `intelligence/tools/dispatcher.py` | tested; a registered tool without one fails with `no_normalizer` |
 | Second deterministic tool (TOOL-003 internal checks) | `tool-definitions/internal-checks.json`, `analyzer-runtime/checks/internal_checks.py` | two checks, positive and clean fixtures, tested through the sandbox |
 | Weaknesses and capabilities | WK-002, WK-003, three `CAP-*` files | experimental |
@@ -40,7 +40,7 @@ network-less namespace and inside the analysis sandbox. The integration is not b
   Widening it needs a reviewed `build` and a licence check per source (see `configs/licence-policy.json`).
 - A match is not exploitability. Reachability is not analysed. Findings are `needs_review` while the capability is
   experimental.
-- Only npm lockfiles are inventoried by TraceX itself. OSV-Scanner reads yarn and pnpm lockfiles; that path has no test yet.
+- TraceX inventories npm, yarn and pnpm lockfiles itself for the report count. pnpm v5 to v9 key forms are covered by unit tests; only v9 is run through OSV-Scanner. Yarn plug-and-play, `resolutions` overrides and workspace protocol packages are not interpreted.
 - The internal checks read package.json only: install-time lifecycle scripts, and dependency ranges `*`, `latest`,
   `x` or empty.
 - CI downloads the osv-scanner binary and checks its SHA-256. Local tests that need it skip when it is absent

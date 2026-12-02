@@ -148,7 +148,7 @@ def test_vulnerable_lockfile_gives_one_dependency_finding_with_evidence(fresh_db
     assert len(deps) == 2  # lodash 4.17.20 matches two advisories in the pinned snapshot
     assert {f["locator"]["advisory_id"] for f in deps} == {"GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"}
     assert all(f["locator"]["path"] == "package-lock.json" and f["validation_state"] == "needs_review" for f in deps)
-    assert any("1 resolved npm packages from 1 lockfile" in x for x in rep["limitations"])
+    assert any("1 resolved packages from 1 lockfile" in x for x in rep["limitations"])
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
     with eng.connect() as c:
         assert c.execute(text("SELECT count(DISTINCT tool_id) FROM tool_runs")).scalar_one() == 2  # osv-scanner + internal-checks
@@ -214,3 +214,108 @@ def test_finding_identity_is_stable_across_runs_and_unrelated_edits(fresh_db_url
     with second.connect() as c:
         after = sorted(r[0] for r in c.execute(text("SELECT fingerprint FROM findings WHERE weakness_id='WK-002'")))
     assert before == after and len(before) == 2
+
+
+# ---- yarn.lock and pnpm-lock.yaml inventory (R1.2 C4 follow-up) ---------------------------------------------------
+
+from tracex.modules.dependencies.lockfiles import parse_lockfile, parse_pnpm_lock, parse_yarn_lock  # noqa: E402
+
+YARN_V1 = '''# yarn lockfile v1
+
+
+"@scope/pkg@^1.0.0", "@scope/pkg@^1.1.0":
+  version "1.2.0"
+  resolved "https://registry.yarnpkg.com/@scope/pkg/-/pkg-1.2.0.tgz#abc"
+
+lodash@^4.17.0, lodash@~4.17.10:
+  version "4.17.15"
+  dependencies:
+    other "^1.0.0"
+'''
+YARN_BERRY = '''__metadata:
+  version: 6
+
+"lodash@npm:^4.17.0":
+  version: 4.17.21
+  resolution: "lodash@npm:4.17.21"
+
+"app@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "app@workspace:."
+'''
+PNPM_V9 = """lockfileVersion: '9.0'
+packages:
+  lodash@4.17.21:
+    resolution: {integrity: sha512-x}
+  '@scope/pkg@1.2.0(react@18.2.0)':
+    resolution: {integrity: sha512-y}
+snapshots:
+  lodash@4.17.21: {}
+"""
+PNPM_V6 = ("lockfileVersion: '6.0'\npackages:\n  /lodash@4.17.21:\n    resolution: {integrity: x}\n"
+           "  /@scope/pkg@1.2.0(react@18.2.0):\n    resolution: {integrity: y}\n")
+PNPM_V5 = ("lockfileVersion: 5.4\npackages:\n  /lodash/4.17.21:\n    resolution: {integrity: x}\n"
+           "  /@scope/pkg/1.2.0_react@18.2.0:\n    resolution: {integrity: y}\n")
+WANT = (("@scope/pkg", "1.2.0"), ("lodash", "4.17.21"))
+
+
+def test_yarn_classic_and_berry_inventory():
+    assert parse_yarn_lock("yarn.lock", YARN_V1).packages == (("@scope/pkg", "1.2.0"), ("lodash", "4.17.15"))
+    inv = parse_yarn_lock("yarn.lock", YARN_BERRY)
+    assert inv.packages == (("lodash", "4.17.21"),) and inv.lockfile_version == 2  # workspace package is not a dependency
+
+
+def test_pnpm_v5_v6_v9_inventory_strips_peer_suffix():
+    for text_ in (PNPM_V9, PNPM_V6, PNPM_V5):
+        assert parse_pnpm_lock("pnpm-lock.yaml", text_).packages == WANT
+
+
+def test_parse_lockfile_picks_parser_by_name():
+    assert parse_lockfile("a/yarn.lock", YARN_V1).packages[1] == ("lodash", "4.17.15")
+    assert parse_lockfile("pnpm-lock.yaml", PNPM_V9).packages == WANT
+    assert parse_lockfile("package-lock.json", V1).packages == (("a", "1.0.0"), ("b", "2.0.0"))
+
+
+def test_malformed_and_unsupported_lockfiles_fail_cleanly():
+    for bad in ("lockfileVersion: 3\n", "a: [", "- 1\n- 2\n", "lockfileVersion: '9.0'\npackages: [1]\n"):
+        with pytest.raises(LockfileError):
+            parse_pnpm_lock("pnpm-lock.yaml", bad)
+    with pytest.raises(LockfileError):
+        parse_yarn_lock("yarn.lock", "this is not a lockfile\n")
+    assert parse_yarn_lock("yarn.lock", "").packages == ()
+    # a git or tarball source is not an npm version and must not become an inventory row
+    odd = "lockfileVersion: '9.0'\npackages:\n  'pkg@https://example.com/x.tgz':\n    resolution: {tarball: x}\n"
+    assert parse_pnpm_lock("pnpm-lock.yaml", odd).packages == ()
+
+
+YARN_VULN = '# yarn lockfile v1\n\n\nlodash@4.17.20:\n  version "4.17.20"\n  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.17.20.tgz#x"\n'
+YARN_BERRY_VULN = '__metadata:\n  version: 6\n\n"lodash@npm:4.17.20":\n  version: 4.17.20\n  resolution: "lodash@npm:4.17.20"\n'
+PNPM_VULN = "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    dependencies:\n      lodash:\n        specifier: 4.17.20\n        version: 4.17.20\n\npackages:\n  lodash@4.17.20:\n    resolution: {integrity: sha512-x}\n"
+
+
+@needs_tools
+@pytest.mark.parametrize("name,body", [("yarn.lock", YARN_VULN), ("yarn.lock", YARN_BERRY_VULN), ("pnpm-lock.yaml", PNPM_VULN)])
+def test_yarn_and_pnpm_lockfiles_are_matched_against_the_snapshot(fresh_db_url, tmp_path, name, body):
+    fx = tmp_path / "fx"
+    fx.mkdir()
+    (fx / "package.json").write_text('{"name": "fx", "version": "1.0.0", "dependencies": {"lodash": "4.17.20"}}\n')
+    (fx / name).write_text(body)
+    eng, state = _run(fresh_db_url, tmp_path / "run", fx)
+    assert state == "completed"
+    rep = _report(eng)
+    deps = [f for f in rep["findings"] if f["weakness_id"] == "WK-002"]
+    assert {f["locator"]["advisory_id"] for f in deps} == {"GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"}
+    assert all(f["locator"]["path"] == name for f in deps)
+    assert any("1 resolved packages from 1 lockfile" in x for x in rep["limitations"])
+    assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
+
+
+@needs_tools
+def test_patched_yarn_lockfile_is_clean(fresh_db_url, tmp_path):
+    fx = tmp_path / "fx"
+    fx.mkdir()
+    (fx / "package.json").write_text('{"name": "fx", "version": "1.0.0", "dependencies": {"lodash": "4.17.21"}}\n')
+    (fx / "yarn.lock").write_text(YARN_VULN.replace("4.17.20", "4.17.21"))
+    eng, state = _run(fresh_db_url, tmp_path / "run", fx)
+    assert state == "completed" and [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-002"] == []
+    assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
