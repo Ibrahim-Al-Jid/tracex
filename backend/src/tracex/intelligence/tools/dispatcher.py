@@ -9,6 +9,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -53,7 +54,8 @@ def run_registered_tool(
         json.dump(
             {
                 "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(snapshot_root),
-                "rules_dir": str(repo / "rules" / rule_pack), "output_dir": out_dir, "tool_root": str(tool_root), "targets": targets,
+                "rules_dir": str(repo / "rules" / tool.get("rule_pack", rule_pack)), "output_dir": out_dir,
+                "tool_root": str(tool_root), "targets": targets,
                 "limits": {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
                            "max_processes": limits.analyzer_max_processes},
             },
@@ -82,11 +84,62 @@ def run_registered_tool(
         data = json.loads(output.read_text(encoding="utf-8"))
         if data.get("errors"):
             raise ToolFailure("tool_reported_errors", f"{len(data['errors'])} errors")
-        observations = [_normalize_semgrep(r) for r in data.get("results", [])]
-        scanned = [p[len("/work/src/"):] if p.startswith("/work/src/") else p
-                   for p in data.get("paths", {}).get("scanned", [])]
+        normalizer = NORMALIZERS.get(tool_id)
+        if normalizer is None:
+            raise ToolFailure("no_normalizer")  # a registered tool without a normalizer must fail loudly, never publish nothing
+        observations, scanned = normalizer(data)
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned)
+
+
+def _strip_src(path: str) -> str:
+    return path[len("/work/src/"):] if path.startswith("/work/src/") else path
+
+
+def _semgrep(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    return ([_normalize_semgrep(r) for r in data.get("results", [])],
+            [_strip_src(p) for p in data.get("paths", {}).get("scanned", [])])
+
+
+def _osv(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    """One observation per (lockfile, package version, advisory group). Aliases of one advisory are one group."""
+    observations: list[dict[str, Any]] = []
+    scanned: list[str] = []
+    for res in data.get("results", []):
+        path = _strip_src(str(res.get("source", {}).get("path", "")))
+        if "node_modules" in path.split("/"):
+            continue  # vendored copies are not the project's own inventory
+        scanned.append(path)
+        for pkg in res.get("packages", []):
+            info = pkg["package"]
+            vulns = {v["id"]: v for v in pkg.get("vulnerabilities", [])}
+            for group in pkg.get("groups", []):
+                ids = sorted(group.get("ids", []))
+                if not ids or ids[0] not in vulns:
+                    continue
+                observations.append({
+                    "kind": "dependency_advisory", "rule_id": "osv.npm.advisory-match", "weakness_id": "WK-002",
+                    "locator": {"path": path, "package": info["name"], "version": info["version"],
+                                "ecosystem": info["ecosystem"], "advisory_id": ids[0]},
+                    "identity": f"{info['ecosystem']}:{info['name']}@{info['version']}|{ids[0]}",
+                    "payload": {"aliases": sorted(set(group.get("aliases", [])) - {ids[0]}),
+                                "max_severity": group.get("max_severity")},
+                })
+    observations.sort(key=lambda o: (o["locator"]["path"], o["identity"]))
+    return observations, sorted(set(scanned))
+
+
+def _internal(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    observations = [{"kind": "rule_match", "rule_id": r["check_id"], "weakness_id": None,
+                     "locator": {"path": r["path"], "start_line": r["start"], "end_line": r["end"]}}
+                    for r in data.get("results", [])]
+    return observations, list(data.get("scanned", []))
+
+
+# One normalizer per registered tool: raw tool output -> (observations, scanned paths). The pipeline never sees raw output.
+NORMALIZERS: dict[str, Callable[[dict[str, Any]], tuple[list[dict[str, Any]], list[str]]]] = {
+    "semgrep": _semgrep, "osv-scanner": _osv, "internal-checks": _internal,
+}
 
 
 def _normalize_semgrep(result: dict[str, Any]) -> dict[str, Any]:

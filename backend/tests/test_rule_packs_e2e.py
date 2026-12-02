@@ -89,7 +89,11 @@ def test_dispatcher_does_not_scan_the_tree_when_nothing_is_eligible(tmp_path: Pa
 # ---- every capability's fixtures, run through the real tool ----------------------------------------------------
 
 @needs_tool
-@pytest.mark.parametrize("cap_id", sorted(load_registry().capabilities))
+# Only the Semgrep capabilities: this test runs a capability's fixtures through Semgrep with its own rule pack, and
+# the dependency capabilities' rules are built into other tools (their fixtures run through the whole pipeline in
+# tests/test_dependency_scan.py).
+@pytest.mark.parametrize("cap_id", sorted(
+    cid for cid, c in load_registry().capabilities.items() if c["tool_id"] == "semgrep"))
 def test_capability_positive_fixture_fires_only_its_rule_and_clean_fixture_is_silent(cap_id: str) -> None:
     reg = load_registry()
     cap = reg.capabilities[cap_id]
@@ -172,4 +176,17 @@ def test_exclusions_and_inapplicable_checks_are_reported_with_reasons(fresh_db_u
 def test_repository_without_javascript_runs_no_tool_and_every_check_is_not_applicable(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
     state, rep, cov = _run_zip(fresh_db_url, tmp_path, {"main.py": "print(1)\n", "README.md": "x\n"})
     assert state == "completed" and rep["findings"] == []
-    assert {v[0] for v in cov.values()} == {"not_applicable"} and {v[1] for v in cov.values()} == {"no files in a supported language"}
+    # a repository with no JavaScript: the Semgrep checks have nothing in a supported language, the package.json
+    # check has no package.json, and the dependency task is skipped for want of a lockfile (R1.2 C3/C4, C6)
+    assert {cid: v[0] for cid, v in cov.items()} == {
+        "CAP-WK-001-express-session": "not_applicable",
+        "CAP-WK-014-express-session-httponly": "not_applicable",
+        "CAP-WK-015-errorhandler-unconditional": "not_applicable",
+        "CAP-WK-016-cors-any-origin-credentials": "not_applicable",
+        "CAP-WK-002-npm-lockfile": "skipped",
+        "CAP-WK-003-npm-lifecycle-script": "not_applicable",
+        "CAP-WK-003-npm-unpinned-range": "not_applicable",
+    }
+    assert cov["CAP-WK-001-express-session"][1] == "no files in a supported language"
+    assert cov["CAP-WK-003-npm-lifecycle-script"][1] == "no package.json in the snapshot"
+    assert "lockfile" in cov["CAP-WK-002-npm-lockfile"][1]
