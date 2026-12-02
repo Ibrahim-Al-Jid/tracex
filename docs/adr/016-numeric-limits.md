@@ -46,8 +46,8 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_records | **Declared, not enforced.** Nothing reads it yet. |
 | analyzer_tasks_per_review | **Declared, not enforced.** Nothing reads it yet. |
-| model_calls_per_review | **Declared, not enforced.** Nothing reads it yet. |
-| total_tokens_per_review | **Declared, not enforced.** Nothing reads it yet. |
+| model_calls_per_review | Enforced by the model gateway's shared review budget. Worker integration is pending. |
+| total_tokens_per_review | The gateway reserves tokens before generation and reconciles provider-reported usage. Worker integration is pending. |
 | review_wall_seconds | **Declared, not enforced.** Nothing reads it yet. |
 | raw_diagnostic_ttl_seconds | **Declared, not enforced.** Nothing reads it yet. |
 | audit_retention_days | **Declared, not enforced.** Nothing reads it yet. |
@@ -56,8 +56,8 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | queue_age_alert_seconds | **Declared, not enforced.** Nothing reads it yet. |
 
 Enforcing the declared ones needs work that does not exist yet: a retention job for temporary uploads and audit rows (the project
-purge job in ADR-027 is built), a real model gateway for the call and token budgets, the R2 intake for the OpenAPI and observation sizes, and monitoring for
-the alert thresholds. Until then no reader may assume retention or budgets are in force.
+purge job in ADR-027 is built), the R2 intake for the OpenAPI and observation sizes, and monitoring for
+the alert thresholds. See [model gateway](../foundation/model-gateway.md) for budget behavior and worker integration status.
 
 ## Rate limiter (2026-12-02)
 
