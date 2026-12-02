@@ -322,7 +322,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
         partial = bool(skipped)
         limitations = ["no model analysis: deterministic rules only",
                        "risk is a rule-based policy: severity comes from the reviewed weakness record, plus KEV and EPSS signals from a "
-                       "pinned snapshot for dependency advisories and an owner override when one is set; no CVSS vector or exposure data"]
+                       "pinned snapshot for dependency advisories and an owner override when one is set; no CVSS vector or exposure data",
+                       "exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
+                       "no formal licence text exists as of 2026-12-02) from pinned snapshots"]
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         if inventory_note:
             limitations.append(inventory_note)

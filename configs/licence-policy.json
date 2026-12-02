@@ -57,6 +57,11 @@
       "licence": "CC0-1.0 (CISA: 'The KEV database is distributed under the Creative Commons 0 1.0 License')",
       "use": "KEV membership for the CVEs in the pinned advisory snapshot, copied into knowledge/advisories/exploit-signals/SIGNALS.json and pinned by SHA-256. CISA's own terms also say that third-party links inside a KEV record are bound by those third parties' policies, and that using the data does not authorise use of the CISA logo or the DHS seal or imply CISA/DHS endorsement. TraceX does neither.",
       "source": "https://www.cisa.gov/sites/default/files/licenses/kev/license.txt"
+    },
+    "first-epss": {
+      "licence": "No formal licence text as of 2026-12-02. FIRST states the data is published free of charge with no registration required, and asks for attribution when EPSS data is used in publications or products.",
+      "use": "EPSS score and percentile for the CVEs in the pinned advisory snapshot, copied into knowledge/advisories/exploit-signals/SIGNALS.json and pinned by SHA-256, with the score date recorded. Attribution is given in the report's limitations and in docs/foundation/known-gaps.md. Searched for a licence on 2026-12-02: https://www.first.org/epss/ (no licence), https://www.first.org/epss/faq (free, attribution requested), https://www.first.org/epss/data (free, no registration), the scores repository https://github.com/empiricalsec/epss_scores (no LICENSE file), and https://api.first.org/epss. No licence text was found, so use rests on the publisher's stated free-use policy, not on a licence grant. Re-review if FIRST publishes terms or changes them.",
+      "source": "https://www.first.org/epss/"
     }
   }
 }
