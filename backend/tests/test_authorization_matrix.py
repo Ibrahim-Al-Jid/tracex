@@ -24,6 +24,7 @@ from pydantic import SecretStr
 from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from tests.conftest import alembic_config
+from tests.helpers import seed_report
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -126,10 +127,7 @@ def _seed_project(c: Connection, account_id: Any, name: str, prefix: str) -> dic
         text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,score,severity,confidence,priority,rationale) "
              "VALUES (:p,:o,'policy-1',7.5,'high','high','P1','seed')"),
         {"p": p, "o": occurrence})
-    c.execute(
-        text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) VALUES (:p,:r,1,:d,:ref)"),
-        {"p": p, "r": run, "d": "c" * 64,
-         "ref": "inline:" + json.dumps({"format": "tracex-report-1", "scan_id": str(review), "findings": []})})
+    seed_report(c, p, run, {"schema_version": "report-1", "scan_id": str(review), "findings": []})
     c.execute(
         text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,eligible_count,reviewed_count) "
              "VALUES (:p,:r,:s,'cwe-614','executed',3,3)"),

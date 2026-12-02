@@ -165,7 +165,9 @@ Done (merged, tested locally):
 - A4, upload finalize hardening (ADR-028, migration 0005), merged in pull request #12: the digest and size are recomputed from the stored object version instead of trusted from the intent, every rejection closes the intent with an `upload.reject` reason code, an intent from another project or account answers 404, and identical bytes are stored once per project and reused. `artifact_versions` is unique per artifact instead of per project.
   Observed on 2 Dec 2026 at the head of pull request #12 merged with `main`: backend 393+ passed, 0 skipped with the pinned Semgrep installed, including 30 new tests in `backend/tests/test_project_purge.py` and `backend/tests/test_upload_hardening.py`; ruff clean, mypy strict clean, `export_openapi.py --check` clean, version manifest check clean.
 
-Not done: status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
+- A6, status, report and export contracts (ADR-029), backend and contract half, pull request pending review: one public run state across the API, three stages visible from creation with safe reason codes, report `report-1` with coverage and evidence, and a JSON export (`tracex-export-2`) built only from the stored report with a digest check. Web half (status and report screens) is owner 2's.
+
+Not done: the web half of A6 (owner 2), and the rest of the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
 ### R1.2 Deterministic source pipeline (P3) - In progress
 

@@ -1,0 +1,208 @@
+"""A6: run and stage states, safe messages, coverage, and the export built only from the stored report."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from sqlalchemy import event, text
+from tests.helpers import seed_report
+from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
+from tests.test_foundation_units import NOW
+
+from tracex.core.limits import load_limits
+from tracex.infrastructure.jobs import leases
+from tracex.intelligence.tools.dispatcher import ToolFailure
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.reviews import pipeline
+from tracex.modules.reviews import status as pub
+from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.report import build_export
+
+SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
+SECRET_TEXT = "boom /etc/shadow TOKEN-123 Traceback"
+
+
+def _scan(env, data, key):  # noqa: F811
+    eng, store, login = env
+    a, ha = login("a")
+    pid, aid, _, _ = setup_project(a, ha, data)
+    sid = a.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**ha, "Idempotency-Key": key}).json()["scan_id"]
+    return eng, store, a, ha, pid, sid
+
+
+def _work(eng, store):
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    return job, lambda: process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW)
+
+
+def _status(a, pid, sid):
+    r = a.get(f"/v1/projects/{pid}/scans/{sid}/status")
+    assert r.status_code == 200
+    return r.json()
+
+
+def _consistent(a, pid, sid, state):
+    """The scan, the list, the status and the findings page all say the same state."""
+    st = _status(a, pid, sid)
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == state == st["state"]
+    assert [i["state"] for i in a.get(f"/v1/projects/{pid}/scans").json()["items"]] == [state]
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["scan_state"] == state
+    return st
+
+
+def test_public_state_vocabulary_hides_internal_states():
+    assert {pub.public_run_state(s) for s in ("preparing", "running", "validating", "publishing")} == {"running"}
+    assert pub.public_run_state("something_new") == "failed"
+    assert set(pub.PUBLIC_RUN_STATES) == {pub.public_run_state(s) for s in (
+        "queued", "running", "completed", "partial", "failed", "cancelled")}
+    assert pub.reason_code("anything with /etc/passwd") == "internal_error"
+    assert pub.reason_message("nope") == pub.REASON_MESSAGES["internal_error"]
+
+
+def test_queued_scan_shows_every_stage_queued(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0001")
+    st = _consistent(a, pid, sid, "queued")
+    assert [s["stage"] for s in st["stages"]] == ["ingest", "static_analysis", "report"]
+    assert {s["state"] for s in st["stages"]} == {"queued"}
+    assert st["coverage"] is None and st["report_available"] is False and st["failure"] is None
+    r = a.get(f"/v1/projects/{pid}/scans/{sid}/report")
+    assert r.status_code == 409 and r.json()["code"] == "report_not_ready"
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/export").json()["code"] == "report_not_ready"
+
+
+def test_cancel_marks_every_open_stage_cancelled(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0002")
+    assert a.post(f"/v1/projects/{pid}/scans/{sid}/cancel", headers=ha).status_code == 202
+    st = _consistent(a, pid, sid, "cancelled")
+    assert {s["state"] for s in st["stages"]} == {"cancelled"} and st["failure"] is None
+    assert all(s["message"] for s in st["stages"])
+    r = a.get(f"/v1/projects/{pid}/scans/{sid}/report")
+    assert r.status_code == 409 and r.json()["code"] == "no_report"
+
+
+def test_worker_sees_a_cancel_and_leaves_no_stage_open(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0003")
+    job, run = _work(eng, store)
+    with eng.begin() as c:  # cancelled after the claim, before the worker started
+        c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n WHERE id=:r"), {"n": NOW, "r": job.run_id})
+    assert run() == "cancelled"
+    assert {s["state"] for s in _status(a, pid, sid)["stages"]} == {"cancelled"}
+
+
+def test_failure_has_a_safe_message_and_marks_later_stages(env, monkeypatch):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0004")
+    job, run = _work(eng, store)
+    monkeypatch.setattr(store, "get", lambda *_: (_ for _ in ()).throw(RuntimeError(SECRET_TEXT)))
+    assert run() == "failed:internal_error"
+    st = _consistent(a, pid, sid, "failed")
+    states = {s["stage"]: s for s in st["stages"]}
+    assert states["ingest"]["state"] == "failed" and states["ingest"]["reason_code"] == "internal_error"
+    assert states["static_analysis"]["state"] == "skipped" and states["static_analysis"]["reason_code"] == "upstream_failed"
+    assert states["report"]["state"] == "skipped"
+    assert st["failure"] == {"stage": "ingest", "code": "internal_error", "message": pub.REASON_MESSAGES["internal_error"]}
+    blob = a.get(f"/v1/projects/{pid}/scans/{sid}/status").text + a.get(f"/v1/projects/{pid}/scans/{sid}").text
+    assert "shadow" not in blob and "TOKEN-123" not in blob and "RuntimeError" not in blob and "Traceback" not in blob
+    with eng.connect() as c:  # the raw text is not stored in the stage row either
+        assert "shadow" not in str(c.execute(text("SELECT reason FROM stage_runs")).all())
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()["code"] == "no_report"
+
+
+def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, fixture_zip("positive"), "key-st-0005")
+    job, run = _work(eng, store)
+    monkeypatch.setattr(pipeline, "run_registered_tool", lambda *a_, **k: (_ for _ in ()).throw(ToolFailure("timeout", SECRET_TEXT)))
+    assert run() == "failed:tool_timeout"
+    st = _status(a, pid, sid)
+    states = {s["stage"]: s for s in st["stages"]}
+    assert states["ingest"]["state"] == "completed"
+    assert states["static_analysis"]["state"] == "failed" and states["static_analysis"]["reason_code"] == "tool_timeout"
+    assert "TOKEN-123" not in str(st) and st["failure"]["code"] == "tool_timeout"
+
+
+def test_digest_mismatch_is_reported_with_its_own_code(env, monkeypatch):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0006")
+    job, run = _work(eng, store)
+    monkeypatch.setattr(store, "get", lambda *_: b"different bytes")
+    assert run() == "failed:artifact_digest_mismatch"
+    assert _status(a, pid, sid)["failure"]["code"] == "artifact_digest_mismatch"
+
+
+@SEMGREP
+def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, fixture_zip("positive"), "key-st-0007")
+    job, run = _work(eng, store)
+    assert run() == "completed"
+    st = _consistent(a, pid, sid, "completed")
+    assert {s["state"] for s in st["stages"]} == {"completed"} and st["report_available"] and st["partial"] is False
+    report = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
+    assert report["schema_version"] == "report-1" and report["status"] == "completed"
+    assert st["coverage"] == report["coverage"] and report["coverage"]["records"]
+    f = report["findings"][0]
+    assert f["evidence"] and f["suggested_resolution"] and f["needs_review"] == (f["validation_state"] == "needs_review")
+    items = a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"]
+    assert [x["finding_id"] for x in items] == [x["finding_id"] for x in report["findings"]]
+    # The export is the stored report, verbatim, and does not read the findings or coverage tables.
+    seen: list[str] = []
+    listener = lambda conn, cur, stmt, *_: seen.append(stmt)  # noqa: E731
+    event.listen(eng, "before_cursor_execute", listener)
+    try:
+        exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
+    finally:
+        event.remove(eng, "before_cursor_execute", listener)
+    assert exp.status_code == 200 and exp.json()["format"] == "tracex-export-2" and exp.json()["report"] == report
+    live = ("finding_occurrences", "coverage_records", "evidence", "findings", "risk_assessments")
+    assert not [s for s in seen if any(f" {t} " in s.lower() or f" {t}\n" in s.lower() for t in live)]
+    # Changing live rows afterwards does not change the export.
+    with eng.begin() as c:
+        c.execute(text("UPDATE finding_occurrences SET observation_state='not_observed'"))
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/export").json()["report"] == report
+
+
+@SEMGREP
+def test_clean_run_skips_static_analysis_with_a_reason_or_completes(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"README.md": b"# nothing to analyse\n"}), "key-st-0008")
+    job, run = _work(eng, store)
+    assert run() in ("completed", "partial")
+    st = _status(a, pid, sid)
+    sa = {s["stage"]: s for s in st["stages"]}["static_analysis"]
+    assert sa["state"] == "skipped" and sa["reason_code"] == "no_applicable_files" and sa["message"]
+    assert st["coverage"]["counts"].get("not_applicable")
+
+
+def test_export_is_a_pure_function_of_the_stored_report():
+    body = '{"a":1}'
+    assert build_export(body, "d" * 64) == {"format": "tracex-export-2", "report_digest": "d" * 64, "report": {"a": 1}}
+
+
+def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0009")
+    with eng.begin() as c:
+        run = c.execute(text("SELECT id FROM review_runs LIMIT 1")).scalar_one()
+        c.execute(text("UPDATE review_runs SET state='completed', ended_at=now() WHERE id=:r"), {"r": run})
+        seed_report(c, pid, run, {"schema_version": "report-1", "scan_id": sid, "findings": []})
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/export").status_code == 200
+    with eng.begin() as c:
+        c.execute(text("ALTER TABLE reports DISABLE TRIGGER USER"))
+        c.execute(text("UPDATE reports SET payload_ref='inline:{\"findings\":[1]}'"))
+        c.execute(text("ALTER TABLE reports ENABLE TRIGGER USER"))
+    for path in ("report", "export"):
+        r = a.get(f"/v1/projects/{pid}/scans/{sid}/{path}")
+        assert r.status_code == 500 and r.json()["code"] == "report_integrity" and "findings" not in r.text
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM audit_events WHERE event_type='report.integrity'")).scalar_one() == 2
+
+
+def test_partial_state_is_flagged_and_explained(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0010")
+    with eng.begin() as c:
+        c.execute(text("UPDATE review_runs SET state='partial', ended_at=now()"))
+    st = _consistent(a, pid, sid, "partial")
+    assert st["partial"] is True and "did not run" in st["message"]
+
+
+def test_other_account_cannot_read_status_report_or_export(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0011")
+    b, hb = env[2]("b")
+    for path in ("status", "report", "export", ""):
+        assert b.get(f"/v1/projects/{pid}/scans/{sid}/{path}".rstrip("/")).status_code == 404
