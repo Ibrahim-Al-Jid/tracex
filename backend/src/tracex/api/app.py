@@ -34,7 +34,7 @@ from tracex.modules.identity import sessions
 from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
-from tracex.security.rate_limit import DEFAULT_RULES, RateLimiter
+from tracex.security.rate_limit import DEFAULT_RULES, Limiter, PostgresRateLimiter
 from tracex.security.session_policy import COOKIE_NAME, CSRF_HEADER, csrf_ok, origin_ok
 
 log = logging.getLogger("tracex.api")
@@ -49,10 +49,10 @@ def _err(status: int, code: str, message: str, retryable: bool = False) -> JSONR
 
 
 def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callable[[], datetime] | None = None,
-               limiter: RateLimiter | None = None, store: ObjectStore | None = None,
+               limiter: Limiter | None = None, store: ObjectStore | None = None,
                secrets: SecretStore | None = None, reset_delivery: ResetDelivery | None = None) -> FastAPI:
     now = clock or (lambda: datetime.now(UTC))
-    limiter = limiter or RateLimiter(DEFAULT_RULES)
+    limiter = limiter or PostgresRateLimiter(engine, DEFAULT_RULES)
     secret = settings.require_session_secret()
     store = store or LocalObjectStore(settings.object_store_dir)
     secrets = secrets or LocalSecretStore(settings.secret_store_dir, secret)

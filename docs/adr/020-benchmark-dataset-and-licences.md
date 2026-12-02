@@ -19,6 +19,6 @@ Model-assisted analysis, evidence and report quality, cost, or weaknesses nobody
 ## Licences
 - Semgrep Community Edition engine: LGPL-2.1, pinned 1.187.0, run unmodified as a separate tool.
 - Rules: only TraceX-authored rules in `rules/`. Semgrep Registry and semgrep-rules rules are not used: they are under Semgrep Rules License v1.0 (internal business use only, no competing products or SaaS). If registry rules are wanted later this needs a new decision.
-- psycopg (LGPL-3.0) stays an open human decision before distribution (ADR-012). It does not block development.
+- psycopg (LGPL-3.0) is accepted (ADR-012, 2026-12-02): used unmodified as a separate library and run as a service, not distributed. Re-review before any distribution.
 - The manifest records tool and dataset licences (`docs/foundation/version-manifest.json`, from `configs/licence-policy.json`); `scripts/version_manifest.py` fails if a pinned tool has no recorded licence.
 - Licences come from package metadata and vendor pages. This is not legal advice.

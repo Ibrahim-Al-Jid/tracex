@@ -23,7 +23,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Analyzer memory (address-space ceiling, RLIMIT_AS) | 8 GiB | Measured 1 Dec 2026 with Semgrep 1.187.0: it fails at 2.4 GB and passes at 2.6 GB of address space, so the floor is about 2.6 GB. The earlier 4 GiB left too little margin and an intermittent CI failure (exit code 2, empty stderr) matched this failure exactly when reproduced. 8 GiB is about 3 times the measured floor. This is a virtual ceiling, not a cap on resident memory; resident use measured about 0.5 GB per process. |
 | Analyzer processes | 256 | Raised from 64 because 64 stopped the sandbox from starting. |
 | Temp upload TTL | 24 h | Uploads not finalised are deleted after a day. |
-| Project purge grace | 24 h | How long a deleted project waits before the purge job removes its rows and bytes. A starting value: ADR-019 owns the real deletion period. |
+| Project purge grace | 48 h | The restore window: how long a deleted project can be brought back, and how long it waits before the purge job removes its rows and bytes. Decided by the product owner on 2026-12-02 (ADR-019); it was 24 h as a starting value. |
 | Raw diagnostics TTL | 7 days | Enough to debug a failed review. |
 | Audit retention | 90 days | Starting value. It depends on the privacy decision in ADR-019. |
 | Backup retention | 30 days | Starting value. Same dependency. |
@@ -58,3 +58,53 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 Enforcing the declared ones needs work that does not exist yet: a retention job for temporary uploads and audit rows (the project
 purge job in ADR-027 is built), a real model gateway for the call and token budgets, the R2 intake for the OpenAPI and observation sizes, and monitoring for
 the alert thresholds. Until then no reader may assume retention or budgets are in force.
+
+## Rate limiter (2026-12-02)
+
+The request limits (per action and key: `login`, `register`, `password_reset`, `upload`, `scan`, `model_connection`,
+`mutation`; the bursts and refill times are `DEFAULT_RULES` in `security/rate_limit.py`) are token buckets. Until now the
+buckets lived in the memory of one API process. Two ways to make that safe without a new infrastructure service were weighed.
+
+**Option A: keep it in process, with a guard that fails loudly when more than one API worker or instance runs.**
+- For: no extra work per request, no new failure mode, nothing to clean up.
+- Against: the guard cannot see the thing it guards against. A process can read its own worker count (`--workers`,
+  `WEB_CONCURRENCY`), but it cannot see a second container or a second host, and a second instance is exactly the likely way the
+  deployment grows (ADR-018). So the guard would catch the least likely mistake and stay silent on the likely one. A check
+  that only passes because it cannot look is false comfort on a control that protects sign-in. The buckets also reset on every
+  restart or deploy, which hands an attacker a fresh burst.
+
+**Option B: keep the counters in PostgreSQL, which the stack already runs.**
+- For: correct for any number of workers and instances, with no guard to maintain and nothing to forget when the topology
+  changes. One atomic statement spends a token, so concurrent callers cannot overspend. No new service.
+- Against: one extra database round trip and write on each limited request (measured about 0.7 ms sequentially against a local
+  test PostgreSQL, against about 0.002 ms in process; the real figure on a hosted database depends on network distance); a
+  second pooled connection held briefly next to the request's own; requests for one hot key serialise on its row; and a
+  database that cannot be reached now also stops limited routes (they would fail on their own queries anyway).
+
+**Decision: option B**, chosen by the engineering lead on 2026-12-02 after the product owner delegated the choice ("do what is best"). The limiter is a security control, and a control that is only correct under a topology it cannot verify
+is not one to ship. The cost is small next to what the request already does, and it is paid on every request in return for the
+property that matters. The deciding point is that A's guard is unable to detect the case it exists for.
+
+How it works (`PostgresRateLimiter`, table `rate_limit_buckets`, migration 0006):
+- One row per (action, key). A single `INSERT ... ON CONFLICT DO UPDATE ... WHERE` statement refills from elapsed time, caps at
+  the burst and spends one token; a refused call updates nothing and returns no row. A refused call keeps the refill it would
+  have earned.
+- Each check runs in its own short transaction, apart from the request's. A failed login rolls its request back, and the
+  attempt still counts.
+- Time is the database's `clock_timestamp()`, so processes on different hosts agree. Tests inject a clock.
+- **Fails closed.** If the database cannot be reached the request gets `503 rate_limit_unavailable` (retryable). Failing open
+  would remove the guard exactly when the system is struggling.
+- The table is `UNLOGGED`: no write-ahead log, so a check is cheaper, and a crash empties it, which only refills every bucket.
+  It holds no customer data and the project purge does not touch it.
+- Idle buckets that would be full again are deleted by a sweep that runs by itself every 256 checks per process. A key longer
+  than 128 characters is stored as its SHA-256.
+- The in-process `RateLimiter` stays in the code as the reference the tests compare against; the application no longer uses it.
+
+Tests: `tests/test_rate_limit_postgres.py`. They show two limiter objects on one database sharing one bucket (the case option A
+cannot cover), 16 threads unable to overspend, a step-by-step match with the in-process reference, failed requests still
+counting through two API instances, fail-closed on an unreachable database, the sweep, and long keys.
+
+Not done, on purpose: the pre-session keys still depend on `apps/web/nginx.conf` writing the real client address into
+`X-Forwarded-For`, and the sweep runs inside request handling rather than as a scheduled job. Per-route limits are still per
+action, not per route.
+

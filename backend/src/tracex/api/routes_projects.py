@@ -15,6 +15,7 @@ from tracex.api.deps import Deps
 from tracex.core.errors import NotFound
 from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
+from tracex.modules.projects.restore import restore_project
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -120,3 +121,28 @@ def register(app: FastAPI, d: Deps) -> None:
         audit.record(conn, event_type="project.delete", outcome="allowed", actor_id=p.account_id, project_id=row.id)
         done.record(status_code=202, body={"state": "deleting"})
         return {"state": "deleting"}
+
+    @app.post("/v1/projects/{project_id}/restore")
+    def restore_deleted_project(project_id: str, idempotency_key: idempotency.IdempotencyKey,
+                                p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+        """Bring a deleted project back while its restore window is open (ADR-019).
+
+        A project that is not the caller's, never existed or is already purged is the same 404 every project
+        route gives. The caller's own deleted project whose window has closed is 410 ``restore_window_closed``.
+        """
+        target = parse_id(project_id)
+        if target is None:
+            raise NotFound()
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="project.restore",
+                                 key=idempotency_key, project_id=target, payload={"project_id": str(target)})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
+        try:
+            row = restore_project(conn, p.account_id, target, now(), grace_seconds=limits.project_purge_grace_seconds)
+        except NotFound:
+            d.audit_denied("project.access", p.account_id, project_id[:64])
+            raise
+        audit.record(conn, event_type="project.restore", outcome="allowed", actor_id=p.account_id, project_id=row.id)
+        view = project_view(row)
+        done.record(status_code=200, body=view)
+        return view

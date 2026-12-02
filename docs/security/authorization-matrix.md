@@ -55,6 +55,7 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | POST | `/v1/projects/{project_id}/artifacts/finalize` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Validate and record the artifact |
 | GET | `/v1/projects/{project_id}/assets` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List assets |
 | POST | `/v1/projects/{project_id}/assets` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Register a source asset |
+| POST | `/v1/projects/{project_id}/restore` | Signed-in account | Project belongs to the caller and is deleted, inside its restore window (410 after it, 404 once purged) | Required | 401 | 404 | Restore a deleted project inside its window |
 | GET | `/v1/projects/{project_id}/scans` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List scans |
 | POST | `/v1/projects/{project_id}/scans` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Queue a scan |
 | GET | `/v1/projects/{project_id}/scans/{scan_id}` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Scan state |
@@ -70,19 +71,17 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | PUT | `/v1/projects/{project_id}/upload-intents/{intent_id}/content` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Write upload bytes |
 | GET | `/v1/session` | Signed-in account | - | - | 401 | - | Caller's account id and CSRF token |
 
-## Rate limiting stays in process
+## Rate limiting is shared through PostgreSQL
 
-`tracex.security.rate_limit.RateLimiter` keeps its token buckets in the API process. That matches the deployment
-shape as it is configured today: `compose.yaml` runs one `api` service and its `uvicorn` command has no
-`--workers`, so a single process answers every request, and the topology ADR-018 describes first is one virtual
-machine running Docker Compose. Moving the buckets to a shared store would add a dependency and a new way to fail
-(the store being unavailable) to support a second instance that does not exist.
+`tracex.security.rate_limit.PostgresRateLimiter` keeps the token buckets in the `rate_limit_buckets` table, one row
+per action and key, updated by a single atomic statement. Every API process and instance sees the same buckets, so
+running more than one of them does not multiply a limit. Each check runs in its own short transaction, so a request
+that fails and rolls back still counts. The clock is the database's. If the database cannot be reached the request is
+refused with `503 rate_limit_unavailable` instead of being let through. The decision, the alternative that was
+rejected and the cost are recorded in ADR-016 ("Rate limiter").
 
-That reasoning expires with the first second instance. Two processes would each admit the full burst, so every
-limit would quietly double. When that happens the buckets move to a shared store, and the pre-session buckets
-(which key on the first `X-Forwarded-For` entry, set by `apps/web/nginx.conf` to `$remote_addr`) must keep
-trusting only that proxy. The change needs its own ADR; this paragraph is the record of the decision to leave
-the limiter where it is.
+The pre-session buckets key on the first `X-Forwarded-For` entry, set by `apps/web/nginx.conf` to `$remote_addr`, and
+must keep trusting only that proxy.
 
 ## What this matrix does not cover
 

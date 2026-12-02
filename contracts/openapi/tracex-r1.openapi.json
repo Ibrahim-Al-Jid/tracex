@@ -1533,6 +1533,59 @@
         "summary": "Create Asset"
       }
     },
+    "/v1/projects/{project_id}/restore": {
+      "post": {
+        "description": "Bring a deleted project back while its restore window is open (ADR-019).\n\nA project that is not the caller's, never existed or is already purged is the same 404 every project\nroute gives. The caller's own deleted project whose window has closed is 410 ``restore_window_closed``.",
+        "operationId": "restore_deleted_project_v1_projects__project_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Restore Deleted Project V1 Projects  Project Id  Restore Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Deleted Project"
+      }
+    },
     "/v1/projects/{project_id}/scans": {
       "get": {
         "operationId": "list_scans_v1_projects__project_id__scans_get",
