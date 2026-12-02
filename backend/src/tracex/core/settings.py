@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://tracex:tracex@localhost:5432/tracex"
     object_store_dir: Path = Path("./.local-objects")
     secret_store_dir: Path = Path("./.local-secrets")
+    secret_store_aws_region: str | None = None
+    secret_store_aws_prefix: str = Field(default="tracex/model-connections", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9/_-]+$")
+    model_profiles_path: Path | None = None
+    model_verification_timeout_seconds: float = Field(default=10, gt=0, le=120)
     object_store_bucket: str = "tracex-local"
 
     # Email and password sign-in (ADR-015). Values are the foundation defaults, not approved limits.
@@ -47,6 +51,21 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     environment: str = "development"
+
+    @field_validator("secret_store_aws_region", "model_profiles_path", mode="before")
+    @classmethod
+    def _optional_config(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("secret_store_aws_prefix", mode="before")
+    @classmethod
+    def _aws_prefix(cls, value: object) -> object:
+        return "tracex/model-connections" if value == "" else value
+
+    @field_validator("model_verification_timeout_seconds", mode="before")
+    @classmethod
+    def _verify_timeout(cls, value: object) -> object:
+        return 10 if value == "" else value
 
     @field_validator("session_secret")
     @classmethod
