@@ -1,6 +1,6 @@
-# ADR-025: Project purge, and the audit trail outliving the project
+# ADR-027: Project purge, and the audit trail outliving the project
 
-Status: accepted. R1.1 A3 (project purge job). Schema change in migration 0004.
+Status: accepted. R1.1 A3 (project purge job). Schema change in migration 0005.
 
 ## Context
 Deleting a project only changed its state: `DELETE /v1/projects/{id}` set `state='deleting'`, and every project-scoped route
@@ -33,7 +33,7 @@ bytes nobody has a record of.
 non-terminal runs become `cancelled` with an end time. The pipeline already re-checks the run before publication, so a worker
 that is mid-run stops instead of publishing into a deleted project.
 
-**The immutable trigger gets one narrow exception** (migration 0004). A transaction that sets the local setting
+**The immutable trigger gets one narrow exception** (migration 0005). A transaction that sets the local setting
 `tracex.purge_project` to a project id may delete that project's immutable rows, and may let the foreign key clear a project
 reference (`project_id` becoming NULL, nothing else changed). Every other UPDATE and DELETE is still rejected, and the setting
 is transaction-local and set only by the purge. `tests/test_project_purge.py` proves the exception does not reach a second

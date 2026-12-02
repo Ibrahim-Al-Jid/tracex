@@ -158,6 +158,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/model-connections/{connection_id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Connection
+         * @description Replace the stored key. The connection goes back to pending_verification and must be verified again.
+         */
+        post: operations["rotate_connection_v1_model_connections__connection_id__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/model-connections/{connection_id}/verify": {
         parameters: {
             query?: never;
@@ -563,6 +583,14 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** RotateIn */
+        RotateIn: {
+            /**
+             * Api Key
+             * Format: password
+             */
+            api_key: string;
+        };
         /** ScanIn */
         ScanIn: {
             /** Asset Id */
@@ -801,7 +829,10 @@ export interface operations {
     create_connection_v1_model_connections_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -817,9 +848,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -836,7 +865,10 @@ export interface operations {
     revoke_connection_v1_model_connections__connection_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path: {
                 connection_id: string;
             };
@@ -882,6 +914,44 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_connection_v1_model_connections__connection_id__rotate_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RotateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -965,7 +1035,10 @@ export interface operations {
     create_project_v1_projects_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -981,9 +1054,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1033,7 +1104,10 @@ export interface operations {
     delete_project_v1_projects__project_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path: {
                 project_id: string;
             };
@@ -1047,9 +1121,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1066,7 +1138,10 @@ export interface operations {
     rename_project_v1_projects__project_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path: {
                 project_id: string;
             };
@@ -1084,9 +1159,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1139,7 +1212,10 @@ export interface operations {
     finalize_v1_projects__project_id__artifacts_finalize_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path: {
                 project_id: string;
             };
@@ -1157,9 +1233,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1285,8 +1359,9 @@ export interface operations {
     create_scan_v1_projects__project_id__scans_post: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: string | null;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
             };
             path: {
                 project_id: string;
@@ -1300,14 +1375,12 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1358,7 +1431,10 @@ export interface operations {
     cancel_scan_v1_projects__project_id__scans__scan_id__cancel_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path: {
                 project_id: string;
                 scan_id: string;
@@ -1373,9 +1449,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1634,7 +1708,10 @@ export interface operations {
     create_intent_v1_projects__project_id__upload_intents_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path: {
                 project_id: string;
             };
@@ -1652,9 +1729,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1671,7 +1746,10 @@ export interface operations {
     put_content_v1_projects__project_id__upload_intents__intent_id__content_put: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
             path: {
                 project_id: string;
                 intent_id: string;

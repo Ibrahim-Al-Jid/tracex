@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
+from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -32,7 +33,7 @@ def env(fresh_db_url, tmp_path):
         with eng.begin() as c:
             acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"), {"s": subject}).scalar_one()
             tok = sessions.create_session(c, acc, NOW, 3600)
-        client = TestClient(app, base_url=ORIGIN)
+        client = KeyedClient(app, base_url=ORIGIN)
         client.cookies.set(COOKIE_NAME, tok)
         hdr = {"Origin": ORIGIN, "X-CSRF-Token": csrf_for(SECRET.encode(), hash_token(tok))}
         return client, hdr

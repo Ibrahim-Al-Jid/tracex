@@ -193,6 +193,23 @@
         "title": "ResetRequestIn",
         "type": "object"
       },
+      "RotateIn": {
+        "properties": {
+          "api_key": {
+            "format": "password",
+            "maxLength": 512,
+            "minLength": 8,
+            "title": "Api Key",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "title": "RotateIn",
+        "type": "object"
+      },
       "ScanIn": {
         "properties": {
           "asset_id": {
@@ -504,6 +521,21 @@
       },
       "post": {
         "operationId": "create_connection_v1_model_connections_post",
+        "parameters": [
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -519,9 +551,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Connection V1 Model Connections Post",
-                  "type": "object"
+                  "title": "Response Create Connection V1 Model Connections Post"
                 }
               }
             },
@@ -551,6 +581,19 @@
             "required": true,
             "schema": {
               "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
@@ -612,6 +655,69 @@
           }
         },
         "summary": "Models"
+      }
+    },
+    "/v1/model-connections/{connection_id}/rotate": {
+      "post": {
+        "description": "Replace the stored key. The connection goes back to pending_verification and must be verified again.",
+        "operationId": "rotate_connection_v1_model_connections__connection_id__rotate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Rotate Connection V1 Model Connections  Connection Id  Rotate Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Connection"
       }
     },
     "/v1/model-connections/{connection_id}/verify": {
@@ -722,6 +828,21 @@
       },
       "post": {
         "operationId": "create_project_v1_projects_post",
+        "parameters": [
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -737,9 +858,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Project V1 Projects Post",
-                  "type": "object"
+                  "title": "Response Create Project V1 Projects Post"
                 }
               }
             },
@@ -771,6 +890,19 @@
               "title": "Project Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -778,11 +910,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Delete Project V1 Projects  Project Id  Delete",
-                  "type": "object"
+                  "title": "Response Delete Project V1 Projects  Project Id  Delete"
                 }
               }
             },
@@ -851,6 +979,19 @@
               "title": "Project Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -868,9 +1009,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Rename Project V1 Projects  Project Id  Patch",
-                  "type": "object"
+                  "title": "Response Rename Project V1 Projects  Project Id  Patch"
                 }
               }
             },
@@ -976,6 +1115,19 @@
               "title": "Project Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -993,9 +1145,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Finalize V1 Projects  Project Id  Artifacts Finalize Post",
-                  "type": "object"
+                  "title": "Response Finalize V1 Projects  Project Id  Artifacts Finalize Post"
                 }
               }
             },
@@ -1224,19 +1374,16 @@
             }
           },
           {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
             "in": "header",
             "name": "Idempotency-Key",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idempotency-Key"
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
             }
           }
         ],
@@ -1251,13 +1398,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Scan V1 Projects  Project Id  Scans Post",
-                  "type": "object"
+                  "title": "Response Create Scan V1 Projects  Project Id  Scans Post"
                 }
               }
             },
@@ -1348,6 +1493,19 @@
               "title": "Scan Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1355,11 +1513,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Cancel Scan V1 Projects  Project Id  Scans  Scan Id  Cancel Post",
-                  "type": "object"
+                  "title": "Response Cancel Scan V1 Projects  Project Id  Scans  Scan Id  Cancel Post"
                 }
               }
             },
@@ -1819,6 +1973,19 @@
               "title": "Project Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1836,9 +2003,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Intent V1 Projects  Project Id  Upload Intents Post",
-                  "type": "object"
+                  "title": "Response Create Intent V1 Projects  Project Id  Upload Intents Post"
                 }
               }
             },
@@ -1877,6 +2042,19 @@
             "required": true,
             "schema": {
               "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
