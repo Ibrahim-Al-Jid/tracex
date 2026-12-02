@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased: R1.1 (in progress)
+## Unreleased: R1.2 deterministic source pipeline (owner 3)
+- Code index (TRX-24, ADR-023): zero-dependency JS/TS lexer, file inventory with parse state and reason, symbols with spans, imports, Express routes and middleware, handler and mount edges, unresolved edges with reasons, parser errors recorded; persisted per snapshot and summarised in the report. New limit `code_index_max_file_bytes`.
+
+## Unreleased: R1.1 (owner 1)
+- A1, cursor pagination (ADR-022): every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. `limit` and `offset` paging is gone. New `GET /v1/projects/{id}/scans/{id}/evidence` list. OpenAPI contract and generated TypeScript types regenerated; the web client's `ProjectList` type follows.
 - R1.1 A3 project purge job (ADR-024): `modules/projects/purge.py` removes a deleted project's stored objects first and then
   its rows children-first in one transaction, writes a `project.purge` audit entry, and deletes the project row. One pass per
   invocation: `python -m tracex.worker.purge`. Deleting a project now also cancels its queued and leased jobs and its
@@ -17,7 +21,7 @@
 - Migration 0004: audit/security event project references become ON DELETE SET NULL, the immutability trigger gains the
   purge-only exception, `artifact_versions` is unique per artifact instead of per project, and `upload_intents` gains
   `reuse_object_key` / `reuse_object_version`.
-- Limits: `project_purge_grace_seconds` (24 h) added and enforced; `configs/limits.json` version `2026-12-02.purge-1` (ADR-016).
+- Limits: `project_purge_grace_seconds` (24 h) added and enforced; `configs/limits.json` version `2026-12-02.starting-3` (ADR-016).
 - Docs: ADR-024, ADR-025, roadmap R1.1 marked in progress with the evidence from this branch, known gaps updated.
 
 ## Unreleased: engineering foundation

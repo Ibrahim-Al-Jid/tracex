@@ -1,6 +1,6 @@
 # ADR-016: Starting numeric limits
 
-Status: accepted. Decided by the engineering lead under the product owner's instruction of 2026-12-01 ("pick the best values"). Supersedes the "provisional" status of ADR-010. The numbers have not been measured on production workloads, so they are starting values, kept in `configs/limits.json` (version `2026-12-01.starting-1`).
+Status: accepted. Decided by the engineering lead under the product owner's instruction of 2026-12-01 ("pick the best values"). Supersedes the "provisional" status of ADR-010. The numbers have not been measured on production workloads, so they are starting values, kept in `configs/limits.json` (version `2026-12-02.starting-2`).
 
 ## Decision and reasoning
 We kept the Blueprint's initial values. No data justifies a different number, and each one has a reason that is cheap to state.
@@ -29,6 +29,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Backup retention | 30 days | Starting value. Same dependency. |
 | Page size | 50 default, 200 max | Keeps responses small. |
 | JSON body | 1 MiB | No JSON endpoint needs more. |
+| Code index file size | 1 MiB | A single JS/TS file above this is indexed as `unsupported` with a reason; minified bundles are excluded by name anyway. Added with the code index (ADR-023). |
 
 ## Consequences
 - Memory, process, timeout and archive limits are exercised by tests. Token, model-call, wall-time and retention limits have no real-workload evidence yet.
@@ -39,7 +40,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 
 | Limit | State |
 | --- | --- |
-| zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, project_purge_grace_seconds | Enforced in code, and covered by tests. |
+| zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, code_index_max_file_bytes, project_purge_grace_seconds | Enforced in code, and covered by tests. |
 | model_eligible_file_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |

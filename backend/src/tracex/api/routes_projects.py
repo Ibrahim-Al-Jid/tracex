@@ -6,11 +6,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from tracex.api.deps import Deps
+from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -39,15 +40,19 @@ def register(app: FastAPI, d: Deps) -> None:
         return project_view(row)
 
     @app.get("/v1/projects")
-    def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep), limit: int = 0,
-                      offset: int = 0) -> dict[str, Any]:
-        size = min(limit or limits.page_size_default, limits.page_size_max)
+    def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+                      limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
+        size = page_size(limits, limit)
+        scope = f"projects:{p.account_id}"
+        after = decode_cursor(d.secret, scope, cursor, 2) if cursor else None
         rows = conn.execute(
             text("SELECT id,name,state,created_at FROM projects WHERE account_id=:a AND state='active' "
-                 "ORDER BY created_at, id LIMIT :l OFFSET :o"),
-            {"a": p.account_id, "l": size, "o": max(offset, 0)},
+                 "AND (CAST(:ts AS timestamptz) IS NULL OR (created_at, id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+                 "ORDER BY created_at, id LIMIT :l"),
+            {"a": p.account_id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None},
         ).all()
-        return {"items": [project_view(r) for r in rows], "limit": size, "offset": max(offset, 0)}
+        page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
+        return {"items": [project_view(r) for r in page.rows], "next_cursor": page.next_cursor}
 
     @app.patch("/v1/projects/{project_id}")
     def rename_project(project_id: str, body: ProjectIn, p: Principal = Depends(principal_dep),

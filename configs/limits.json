@@ -1,7 +1,7 @@
 {
   "_comment": "Starting values, decided in ADR-016 with reasoning. They are not measured on production workloads. Change a value only with an ADR update.",
   "_unenforced": "Declared but NOT enforced yet, so do not assume any of it happens: model_eligible_file_bytes, openapi_or_policy_bytes, observations_max_bytes, observations_max_records, analyzer_tasks_per_review, model_calls_per_review, total_tokens_per_review, review_wall_seconds, raw_diagnostic_ttl_seconds, audit_retention_days, backup_retention_days, heartbeat_stale_seconds, queue_age_alert_seconds. They are loaded and validated and nothing reads them: retention needs purge jobs, the model budgets need a real model gateway, the intake sizes belong to R2, and the alert thresholds need monitoring.",
-  "version": "2026-12-02.purge-1",
+  "version": "2026-12-02.starting-3",
   "zip_max_compressed_bytes": 52428800,
   "zip_max_expanded_bytes": 262144000,
   "zip_max_entries": 10000,
@@ -19,6 +19,7 @@
   "analyzer_memory_bytes": 8589934592,
   "analyzer_max_processes": 256,
   "analyzer_max_output_bytes": 10485760,
+  "code_index_max_file_bytes": 1048576,
   "analyzer_scratch_bytes": 268435456,
   "temp_upload_ttl_seconds": 86400,
   "project_purge_grace_seconds": 86400,

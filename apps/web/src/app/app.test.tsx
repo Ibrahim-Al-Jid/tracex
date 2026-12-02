@@ -66,7 +66,7 @@ describe("projects", () => {
   it("lists projects and creates one with the CSRF header", async () => {
     let created: RequestInit | null = null;
     const { calls } = setup("/projects", {
-      "GET /v1/projects": json(200, { items: [project], limit: 50, offset: 0 }),
+      "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
       "POST /v1/projects": (init) => { created = init; return json(201, { ...project, id: "p2", name: "Beta" }); },
     });
     expect(await screen.findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
@@ -79,7 +79,7 @@ describe("projects", () => {
   });
 
   it("validates the name before any request is sent", async () => {
-    const { calls } = setup("/projects", { "GET /v1/projects": json(200, { items: [], limit: 50, offset: 0 }) });
+    const { calls } = setup("/projects", { "GET /v1/projects": json(200, { items: [], next_cursor: null }) });
     await screen.findByText(/No projects yet/);
     await userEvent.click(screen.getByRole("button", { name: "New Project" }));
     expect(await screen.findByText("Enter a project name.")).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe("settings and model connections", () => {
 describe("sign out", () => {
   it("revokes the session, clears the cache and returns to the home page", async () => {
     const { router, queryClient, calls } = setup("/projects", {
-      "GET /v1/projects": json(200, { items: [project], limit: 50, offset: 0 }),
+      "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
       "POST /v1/logout": json(204, null),
     });
     await screen.findByRole("link", { name: "Alpha" });
@@ -143,7 +143,7 @@ describe("email and password sign-in", () => {
     let init: RequestInit | null = null;
     const { router, calls } = setup("/", {
       "POST /auth/login": (i) => { init = i; return json(204, null); },
-      "GET /v1/projects": json(200, { items: [], limit: 50, offset: 0 }),
+      "GET /v1/projects": json(200, { items: [], next_cursor: null }),
     });
     await fill("ann@example.test", "correct horse battery");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -177,7 +177,7 @@ describe("email and password sign-in", () => {
     const { router, calls } = setup("/", {
       "POST /auth/register": json(201, { account_id: "a1" }),
       "POST /auth/login": json(204, null),
-      "GET /v1/projects": json(200, { items: [], limit: 50, offset: 0 }),
+      "GET /v1/projects": json(200, { items: [], next_cursor: null }),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Create an account" }));
     await fill("new@example.test", "short");
