@@ -16,6 +16,13 @@ export class ApiError extends Error {
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/** A fresh key per mutation: the API replays the first result if the same key arrives twice (ADR-025). */
+function newIdempotencyKey(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export class ApiClient {
   private csrf: string | null = null;
 
@@ -37,7 +44,10 @@ export class ApiClient {
   /** `anonymous` requests (sign in, register, reset) have no session and so no CSRF token; the browser sends Origin. */
   async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}, anonymous = false): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
-    if (!SAFE.has(method) && !anonymous) headers["X-CSRF-Token"] = await this.ensureCsrf();
+    if (!SAFE.has(method) && !anonymous) {
+      headers["X-CSRF-Token"] = await this.ensureCsrf();
+      headers["Idempotency-Key"] = newIdempotencyKey();
+    }
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await this.fetchImpl(path, {
       method, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body),

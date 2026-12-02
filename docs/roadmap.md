@@ -129,7 +129,7 @@ Accepted gaps and open decisions (each is a recorded decision, not an oversight)
 - Hosting cost (ADR-017), privacy requirements (ADR-018) and framework scope (ADR-019) are recorded as draft decisions that need a human decision. ADR-017 spends money, so it cannot be accepted by the agent.
 - Dataset feasibility is measured but not yet favourable: the rules cover none of the scanned cases' weakness classes. Recorded, not hidden.
 - No real model provider exists; every run uses the fake provider. Open by design until R1.3.
-- Blueprint contract gaps: pagination is limit/offset where the Blueprint says cursor; Idempotency-Key is enforced on scan creation only; the upload content PUT step is an addition the Blueprint does not list.
+- Blueprint contract gaps: the upload content PUT step is an addition the Blueprint does not list. Idempotency-Key is enforced on every side-effect mutation (ADR-025), with no expiry on the records yet.
 - Concurrency tests do not cover upload content PUT, project delete or model-connection races. The rate limiter is in-process only.
 - One unexplained CI flake remains on record: the two real-Semgrep end-to-end tests failed once with an unexpected tool exit code, then passed on re-run with identical code. Stderr is logged now, so a repeat would be diagnosable; the cause is still unknown.
 - Merge of the foundation pull request. `main` is untouched; this is a separate decision.
