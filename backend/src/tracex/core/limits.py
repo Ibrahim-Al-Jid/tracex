@@ -35,6 +35,7 @@ class Limits(BaseModel):
     analyzer_max_output_bytes: int = Field(gt=0)
     analyzer_scratch_bytes: int = Field(gt=0)
     temp_upload_ttl_seconds: int = Field(gt=0)
+    project_purge_grace_seconds: int = Field(ge=0)
     raw_diagnostic_ttl_seconds: int = Field(gt=0)
     audit_retention_days: int = Field(gt=0)
     backup_retention_days: int = Field(gt=0)
