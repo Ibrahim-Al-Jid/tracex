@@ -61,7 +61,7 @@ Rules and knowledge:
 |---|---|---|
 | Rule packs | `configuration` 1, `dependency` 1, `internal-checks` 1 | `rules/*/manifest.json`; `python scripts/rules_manifest.py --check` exits 0 |
 | Weakness records | WK-001 `foundation-spike-1`, WK-002 `osv-snapshot-npm`, WK-003 `internal-checks-1`, WK-014, WK-015, WK-016 `r1.2-1` | `source_version` in `knowledge/weaknesses/*.json` |
-| Offline advisory snapshot | `npm-2026-10-17`, 10 npm records (a curated seed, not the full advisory database), zip SHA-256 `45424fbcf1d9c3df2064b74cdd0c168220a427c97679c16d4f2bb391df796d7a` | `knowledge/advisories/osv-snapshot/SNAPSHOT.json`; `python scripts/advisory_snapshot.py` exits 0 |
+| Offline advisory snapshot | `npm-2026-12-02`, 531 reviewed GHSA advisories for the 80 packages in `scripts/advisory_snapshot.py` (a reviewed subset, not the full npm advisory database; malware records are excluded), zip SHA-256 `0cbd3b69007e01e839d1a87477dc50fb88fc389c13f9ea9e3d7865dd555b0735` | `knowledge/advisories/osv-snapshot/SNAPSHOT.json`; `python scripts/advisory_snapshot.py` exits 0 |
 | Risk policy | `risk-policy-2` | `POLICY_VERSION` in `backend/src/tracex/modules/risk/policy.py` |
 | Starting limits | `2026-12-02.starting-4` | `configs/limits.json` |
 | Run manifest classifier version | `foundation-0` (hard-coded) | `backend/src/tracex/api/routes_scans.py` |
@@ -133,7 +133,7 @@ Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-
 - GitHub intake: no route exists yet, so `/v1/github/installations` and the repository routes answer 404 (R1.6). The
   `NotImplementedYet` (501) class in `backend/src/tracex/core/errors.py` is defined but nothing raises it. `known-gaps.md`.
 - Seven checks, all `experimental`, Express and npm only; precision on real code is not measured. `roadmap.md` (C2).
-- Offline dependency scan matches only a 10-record seed snapshot, so a clean result means no match in that snapshot. yarn.lock and pnpm-lock.yaml have no fixtures. `docs/foundation/dependency-scan.md`.
+- Offline dependency scan matches only the pinned snapshot: 531 GHSA advisories for a fixed package list, so a package outside that list is never matched and a clean result means no match in that snapshot. Malware records are excluded. `docs/foundation/dependency-scan.md`.
 - Secret findings are deferred (ADR-025). The rest of C5 (cross-run comparison, KEV/EPSS, owner override) is not built. `roadmap.md`.
 - Thirteen limits are declared and not enforced (`_unenforced` in `configs/limits.json`), including model budgets, wall time, audit and backup retention. `known-gaps.md`.
 - The web app has no upload, scan, status, report or export screen, no accessibility automation (NFR-004 not verified) and no browser E2E. `known-gaps.md`, `roadmap.md` ("Not done" under R1.1).
