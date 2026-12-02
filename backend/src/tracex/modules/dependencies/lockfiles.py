@@ -111,15 +111,13 @@ def parse_yarn_lock(path: str, text: str) -> Inventory:
             continue
         m = _YARN_VERSION.match(raw)
         if m and names:
-            for n in names:
-                if "@workspace:" in raw or not m.group(1):
-                    continue
-                found.add((n, m.group(1)))
+            # a Berry workspace package carries `version: 0.0.0-use.local` and is the project itself, not a dependency
+            if "use.local" not in m.group(1):
+                for n in names:
+                    found.add((n, m.group(1)))
             names = []
     if not found and entries == 0 and text.strip() and not berry:
         raise LockfileError(f"{path}: not a yarn.lock")
-    # Berry workspace packages carry `version: 0.0.0-use.local` and are the project itself, not a dependency
-    found = {(n, v) for n, v in found if "use.local" not in v}
     return Inventory(path, 2 if berry else 1, tuple(sorted(found)))
 
 
