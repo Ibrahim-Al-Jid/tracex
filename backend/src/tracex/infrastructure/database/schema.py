@@ -211,7 +211,7 @@ artifact_versions = table(
 )
 project_fk(artifact_versions, "artifact_id", "artifacts")
 # Unique per artifact, not per project: two artifacts whose bytes are identical reference one stored object
-# version, so the same (object_key, object_version) legitimately appears on more than one row (ADR-025).
+# version, so the same (object_key, object_version) legitimately appears on more than one row (ADR-026).
 artifact_versions.append_constraint(
     sa.UniqueConstraint("project_id", "artifact_id", "object_key", "object_version",
                         name="uq_artifact_versions_project_artifact_object_version")

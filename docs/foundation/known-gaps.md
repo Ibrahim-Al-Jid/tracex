@@ -18,7 +18,7 @@ Stated plainly so nothing is assumed to work.
 - Python lockfile was generated from one environment (Python 3.12, Linux); CI is the first install of it elsewhere.
 - Concurrency tests cover scan creation (same key, active limit), finalize and cancel on real PostgreSQL. Upload content PUT, project delete and model-connection races are not covered. Two purge workers racing one project are serialised by the row lock, but that race has no test of its own.
 - Playwright E2E and accessibility checks: deferred.
-- Upload finalize (ADR-025): the digest and size are recomputed from the stored bytes, the approved ZIP limits are enforced
+- Upload finalize (ADR-026): the digest and size are recomputed from the stored bytes, the approved ZIP limits are enforced
   with one negative test per rejection, an intent from another project or account answers 404, and identical bytes are stored
   once per project and reused. Not covered: an upload abandoned between the content PUT and finalize keeps its bytes until
   the project is purged, because nothing sweeps expired intents (`temp_upload_ttl_seconds` only stops an expired intent

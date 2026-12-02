@@ -3,16 +3,19 @@
 ## Unreleased: R1.2 deterministic source pipeline (owner 3)
 - Code index (TRX-24, ADR-023): zero-dependency JS/TS lexer, file inventory with parse state and reason, symbols with spans, imports, Express routes and middleware, handler and mount edges, unresolved edges with reasons, parser errors recorded; persisted per snapshot and summarised in the report. New limit `code_index_max_file_bytes`.
 
+## Unreleased: R1.2 findings, coverage and risk (owner 3)
+- C5 (part): stable finding identity v2 (ADR-024), a fingerprint from weakness, file, enclosing code unit and an ordinal, so lines and rule ids can move without changing identity; overlapping observations of one weakness in one file merge into one candidate with all their evidence, distinct root causes stay separate. Rule-based risk policy `risk-policy-1` (severity from the weakness record, priority per Blueprint 05). Coverage moved to `modules/reviews/coverage.py`; a capability with no eligible file is `not_applicable` and no longer makes a run partial. Report findings carry fingerprint, severity, priority, confidence and merged observation count.
+
 ## Unreleased: R1.1 (owner 1)
 - A1, cursor pagination (ADR-022): every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. `limit` and `offset` paging is gone. New `GET /v1/projects/{id}/scans/{id}/evidence` list. OpenAPI contract and generated TypeScript types regenerated; the web client's `ProjectList` type follows.
-- R1.1 A3 project purge job (ADR-024): `modules/projects/purge.py` removes a deleted project's stored objects first and then
+- R1.1 A3 project purge job (ADR-025): `modules/projects/purge.py` removes a deleted project's stored objects first and then
   its rows children-first in one transaction, writes a `project.purge` audit entry, and deletes the project row. One pass per
   invocation: `python -m tracex.worker.purge`. Deleting a project now also cancels its queued and leased jobs and its
   non-terminal runs in the same transaction. Immutable tables accept a delete only inside a transaction that sets
   `tracex.purge_project` to that project's id, and audit/security events keep their rows with the project reference cleared.
   Test: rows and objects gone, the old report answering 404, the audit entry present, a second pass idempotent, an active
   project and a second project untouched.
-- R1.1 A4 upload finalize hardening (ADR-025): the digest and size are recomputed from the stored object version instead of
+- R1.1 A4 upload finalize hardening (ADR-026): the digest and size are recomputed from the stored object version instead of
   trusted from the intent (a substituted or missing object is rejected), every rejection closes the intent with an
   `upload.reject` audit row naming the reason code, an intent from another project or account answers 404 at both the content
   PUT and finalize, and identical bytes are stored once per project and reused (`reused` in the finalize response and in the
@@ -22,7 +25,7 @@
   purge-only exception, `artifact_versions` is unique per artifact instead of per project, and `upload_intents` gains
   `reuse_object_key` / `reuse_object_version`.
 - Limits: `project_purge_grace_seconds` (24 h) added and enforced; `configs/limits.json` version `2026-12-02.starting-3` (ADR-016).
-- Docs: ADR-024, ADR-025, roadmap R1.1 marked in progress with the evidence from this branch, known gaps updated.
+- Docs: ADR-025, ADR-026, roadmap R1.1 marked in progress with the evidence from this branch, known gaps updated.
 
 ## Unreleased: engineering foundation
 - Password reset delivery over SMTP (ADR-021): `TRACEX_SMTP_*` configuration, one plain-text message carrying the link, the development log channel kept for local work, and a refusal to start outside development when no relay is configured. Tested against a real local SMTP server; 8 new tests.
