@@ -1,0 +1,135 @@
+"""Fixture suite and deterministic parity (R1.2 C7, TEST-005, TEST-006).
+
+For every registered capability the suite runs its positive fixture and its clean fixture through the real pipeline
+(ZIP, sandboxed Semgrep, evidence, findings, coverage, report):
+  * positive: at least one finding for the capability's weakness, with a locator inside the fixture and evidence digests
+  * clean: no findings, and the run completes (an empty result is only trusted together with coverage)
+  * parity: the same snapshot analysed twice, in two separate databases, gives the same report (run and finding ids
+    are generated per run and are the only fields that may differ)
+New capabilities are picked up automatically from the registry. When CI=true (GitHub Actions) or
+TRACEX_REQUIRE_SEMGREP=1, a missing tool fails the suite instead of skipping it.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import shutil
+import uuid
+import zipfile
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from alembic import command
+from sqlalchemy import create_engine, text
+from tests.conftest import _swap_db, alembic_config
+from tests.helpers import make_world
+
+from tracex.core.limits import load_limits, repo_root
+from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.reviews.pipeline import process_job
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+TOOL_ROOT = Path("/tmp/sg")
+HAVE_TOOLS = (TOOL_ROOT / "bin" / "semgrep").exists() and shutil.which("bwrap") is not None
+# GitHub Actions sets CI=true, and the backend job installs both tools, so there a missing tool is a failure.
+if (os.environ.get("TRACEX_REQUIRE_SEMGREP") == "1" or os.environ.get("CI") == "true") and not HAVE_TOOLS:
+    raise RuntimeError("Semgrep at /tmp/sg or bubblewrap is missing but this run must not skip the fixture suite")
+pytestmark = pytest.mark.skipif(not HAVE_TOOLS, reason="needs semgrep at /tmp/sg and bubblewrap")
+
+REGISTRY = load_registry()
+CASES = [(cap["id"], kind, cap["fixtures"][kind]) for cap in sorted(REGISTRY.capabilities.values(), key=lambda c: c["id"])
+         for kind in ("positive", "clean") if kind in cap.get("fixtures", {})]
+
+
+def _zip_dir(d: Path) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for f in sorted(d.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(d).as_posix())
+    return buf.getvalue()
+
+
+@contextmanager
+def _database(pg_admin_url: str):
+    name = "tx_" + uuid.uuid4().hex[:12]
+    admin = create_engine(pg_admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    url = _swap_db(pg_admin_url, name)
+    try:
+        yield url
+    finally:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
+def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict]:
+    command.upgrade(alembic_config(db_url), "head")
+    eng = create_engine(db_url)
+    w = make_world(eng, with_job=True)
+    data = _zip_dir(repo_root() / fixture_rel)
+    store = LocalObjectStore(workdir / "obj")
+    key = f"projects/{w['project_id']}/artifacts/a.zip"
+    so = store.put(key, data)
+    with eng.begin() as c:
+        art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
+                        {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
+        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                       "VALUES (:p,:a,:k,:v,:d,:s)"),
+                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        job = leases.claim_next(c, "w1", NOW, 60)
+    state = process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
+    with eng.connect() as c:
+        payload = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
+    eng.dispose()
+    return state, payload
+
+
+def parity_projection(payload: dict) -> dict:
+    """The report without the ids that are generated per run."""
+    out = dict(payload)
+    out.pop("run_id", None)
+    out["findings"] = [{k: v for k, v in f.items() if k != "finding_id"} for f in payload["findings"]]
+    return out
+
+
+def test_every_capability_has_both_fixtures():
+    for cap in REGISTRY.capabilities.values():
+        assert {"positive", "clean"} <= set(cap.get("fixtures", {})), f"{cap['id']} needs a positive and a clean fixture"
+
+
+@pytest.mark.parametrize(("cap_id", "kind", "fixture"), CASES, ids=[f"{c}:{k}" for c, k, _ in CASES])
+def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, fixture):
+    cap = REGISTRY.capabilities[cap_id]
+    with _database(pg_admin_url) as url:
+        state, payload = run_fixture(url, tmp_path, fixture)
+    assert state == "completed", payload.get("limitations")
+    mine = [f for f in payload["findings"] if f["weakness_id"] == cap["weakness_id"]]
+    if kind == "positive":
+        assert mine, f"{cap_id}: positive fixture produced no finding"
+        for f in mine:
+            assert len(f["evidence_digest"]) == 64 and f["locator"]["start_line"] >= 1
+            assert (repo_root() / fixture / f["locator"]["path"]).is_file()
+    else:
+        assert not mine, f"{cap_id}: clean fixture produced {len(mine)} finding(s)"
+    assert payload["code_index"]["files"] >= 1  # an empty result always comes with an inventory
+
+
+@pytest.mark.parametrize(("cap_id", "kind", "fixture"), CASES, ids=[f"{c}:{k}" for c, k, _ in CASES])
+def test_same_snapshot_gives_the_same_report(pg_admin_url, tmp_path, cap_id, kind, fixture):
+    results = []
+    for n in range(2):
+        with _database(pg_admin_url) as url:
+            (tmp_path / str(n)).mkdir()
+            results.append(run_fixture(url, tmp_path / str(n), fixture))
+    (s1, p1), (s2, p2) = results
+    assert s1 == s2
+    assert parity_projection(p1) == parity_projection(p2)
+    assert p1["snapshot_digest"] == p2["snapshot_digest"]
