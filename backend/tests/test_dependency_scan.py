@@ -290,7 +290,11 @@ def test_malformed_and_unsupported_lockfiles_fail_cleanly():
 
 YARN_VULN = '# yarn lockfile v1\n\n\nlodash@4.17.20:\n  version "4.17.20"\n  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.17.20.tgz#x"\n'
 YARN_BERRY_VULN = '__metadata:\n  version: 6\n\n"lodash@npm:4.17.20":\n  version: 4.17.20\n  resolution: "lodash@npm:4.17.20"\n'
-PNPM_VULN = "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    dependencies:\n      lodash:\n        specifier: 4.17.20\n        version: 4.17.20\n\npackages:\n  lodash@4.17.20:\n    resolution: {integrity: sha512-x}\n"
+PNPM_VULN = (
+    "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    dependencies:\n      lodash:\n"
+    "        specifier: 4.17.20\n        version: 4.17.20\n\n"
+    "packages:\n  lodash@4.17.20:\n    resolution: {integrity: sha512-x}\n"
+)
 
 
 @needs_tools
