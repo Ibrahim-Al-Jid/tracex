@@ -26,8 +26,8 @@ from tracex.intelligence.tools.registry import Registry, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
-from tracex.modules.findings.identity import FP_VERSION, cluster_observations
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
+from tracex.modules.findings.identity import FP_VERSION, cluster_observations
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK

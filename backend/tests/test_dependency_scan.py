@@ -16,7 +16,8 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.intelligence.tools import dispatcher
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
-from tracex.modules.reviews.pipeline import _fingerprint, process_job
+from tracex.modules.findings.identity import cluster_observations
+from tracex.modules.reviews.pipeline import process_job
 
 REPO = repo_root()
 needs_tools = pytest.mark.skipif(
@@ -105,10 +106,17 @@ def test_advisory_snapshot_matches_its_pin_and_detects_tampering(tmp_path, monke
     assert any("digest" in e for e in mod.verify())
 
 
-def test_fingerprint_identity_is_backward_compatible_and_distinguishes_advisories():
-    base = _fingerprint("WK-001", "a.js", "r")
-    assert base == _fingerprint("WK-001", "a.js", "r", "")
-    assert _fingerprint("WK-002", "p.json", "r", "npm:a@1|X") != _fingerprint("WK-002", "p.json", "r", "npm:a@1|Y")
+def _dep(identity, adv):
+    return {"weakness_id": "WK-002", "rule_id": "osv.npm.advisory-match", "identity": identity,
+            "locator": {"path": "package-lock.json", "package": "a", "version": "1", "advisory_id": adv}}
+
+
+def test_dependency_observations_are_separate_findings_with_order_independent_identity():
+    one, two = _dep("npm:a@1|X", "X"), _dep("npm:a@1|Y", "Y")
+    forward, backward = cluster_observations([one, two], None), cluster_observations([two, one], None)
+    assert len(forward) == 2  # never merged on weakness and file alone
+    assert [c.fingerprint for c in forward] == [c.fingerprint for c in backward]
+    assert forward[0].fingerprint != forward[1].fingerprint
 
 
 # ---- real tools through the sandbox -----------------------------------------------------------------------------
