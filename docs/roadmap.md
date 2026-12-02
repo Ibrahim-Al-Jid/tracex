@@ -72,12 +72,11 @@ Stage counts are chosen per release from its size and content. They are not fixe
 - CI (GitHub Actions) on the branch: run #14 was green on all four jobs (backend, web, evaluation, isolation). A Docker job was added afterwards; its result is recorded in the Stage 0 section and in `docs/foundation/docker.md`.
 - Earlier failures are recorded honestly rather than dropped: a CI setup issue, since fixed, and one unexplained Semgrep end-to-end flake (see Stage 0, accepted gaps).
 - Everything below that says "tested" refers to the above. Anything not in that list is "written" or "not done".
-- R1.1 work in progress on its own branches, verified by running: the project purge job and upload finalize hardening (ADR-025,
-  ADR-026) on `r1-1/a3-a4-purge-and-upload-hardening`, merged with `main` at `6c75007` and renumbered to 025/026 because 024
-  went to the finding identity ADR: backend 170 tests passing on real PostgreSQL (pgserver), ruff clean, mypy strict clean on
-  73 source files, OpenAPI export check and version manifest check clean. The purge test shows the rows and objects removed and
-  the old report answering 404; the upload tests cover one negative case per rejection. GitHub Actions run 46893797663 was green
-  on all five jobs (backend, web, evaluation, isolation, docker) at that head, which matches the local run above.
+- R1.1 A3 and A4 (ADR-027, ADR-028) merged in pull request #12 on `r1-1/a3-a4-purge-and-upload-hardening`, with the migration
+  renumbered to 0005 because A2's idempotency migration landed as 0004 first: verified by running the full backend suite on real
+  PostgreSQL (pgserver) with the pinned Semgrep installed, ruff, mypy strict, the OpenAPI export check and the version manifest
+  check. The purge test shows the rows and objects removed and the old report answering 404; the upload tests cover one negative
+  case per rejection.
 
 ---
 
@@ -135,7 +134,7 @@ Accepted gaps and open decisions (each is a recorded decision, not an oversight)
 - Hosting cost (ADR-017), privacy requirements (ADR-018) and framework scope (ADR-019) are recorded as draft decisions that need a human decision. ADR-017 spends money, so it cannot be accepted by the agent.
 - Dataset feasibility is measured but not yet favourable: the rules cover none of the scanned cases' weakness classes. Recorded, not hidden.
 - No real model provider exists; every run uses the fake provider. Open by design until R1.3.
-- Blueprint contract gaps: pagination is limit/offset where the Blueprint says cursor; Idempotency-Key is enforced on scan creation only; the upload content PUT step is an addition the Blueprint does not list.
+- Blueprint contract gaps: the upload content PUT step is an addition the Blueprint does not list. Idempotency-Key is enforced on every side-effect mutation (ADR-026), with no expiry on the records yet.
 - Concurrency tests do not cover upload content PUT, project delete or model-connection races. The rate limiter is in-process only.
 - One unexplained CI flake remains on record: the two real-Semgrep end-to-end tests failed once with an unexpected tool exit code, then passed on re-run with identical code. Stderr is logged now, so a repeat would be diagnosable; the cause is still unknown.
 - Merge of the foundation pull request. `main` is untouched; this is a separate decision.
@@ -156,29 +155,17 @@ Every stage in R1 starts clean: nothing built during stage zero is counted here,
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
 
+Status: **In progress.** Five tasks are merged; the rest of the scope is not built.
 
-Status: **In progress.** One task is merged; two more are built and awaiting review; the rest of the scope is not built.
+Done (merged, tested locally):
+- A1, cursor pagination (ADR-022), merged in pull request #8: every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. Keyset paging on `(created_at, id)`, and on `(weakness_id, finding_id, occurrence_id)` for findings, so a walk has no gaps or repeats while rows arrive or share a timestamp. The cursor is opaque, HMAC-signed and bound to its list and owner; a tampered, foreign or cross-list cursor is `400 invalid_cursor`. `limit` below 1 is 422, above 200 is clamped. New `GET /v1/projects/{project_id}/scans/{scan_id}/evidence` list. The OpenAPI contract and the generated TypeScript types are regenerated, and the web client type follows. Tested by `backend/tests/test_pagination.py`.
+- A5, authorization matrix, merged in pull request #11: every route carries a declared row in `backend/src/tracex/security/authz_matrix.py` (access, scope, purpose, whether Origin and CSRF are required), the generated document `docs/security/authorization-matrix.md`, and a drift test that fails both when a route has no row and when a row has no route. `backend/tests/test_authorization_matrix.py` exercises every row: cross-account access returns 404 and is indistinguishable from a missing object, CSRF and Origin denials on every mutation, an invalid or expired session rejected on every account route, and reads stable on reload. The rate limiter stays in-process; moving it out is only needed when the pilot runs more than one API instance, and that is recorded rather than done.
+- A2, Idempotency-Key on every side-effect mutation (ADR-026), merged in pull request #15: project create, rename and delete; upload intent, content PUT and finalize; scan create and cancel; model connection create, rotate and delete. One `idempotency_records` table (migration 0004) holds a keyed payload digest and the first response per (account, action, scope, key); a retry with the same key and payload replays it with `Idempotency-Replayed: true`, a different payload under the same key is a 409, a failed attempt leaves the key unused, and concurrent retries serialise on a transaction-scoped advisory lock. Scan creation moves onto the shared mechanism, so its replay is now 202 with the same body instead of 200 with `replayed: true`. `POST /v1/model-connections/{id}/rotate` is new, because A2 names rotation and no route existed. Records have no expiry yet; that belongs to the purge job (A3) and the retention decision (ADR-019).
+- A3, project purge job (ADR-027, migration 0005), merged in pull request #12: `modules/projects/purge.py` removes a deleted project's stored objects and then its rows children-first, writes a `project.purge` audit entry and deletes the project row; one pass per invocation with `python -m tracex.worker.purge`. Deleting a project also cancels its queued and leased jobs and its non-terminal runs. Immutable tables accept a delete only inside a transaction that sets `tracex.purge_project` to that project's id, and audit and security events keep their rows with the project reference cleared. The project's Idempotency-Key records go with it (they name the project with `ON DELETE RESTRICT`). New limit `project_purge_grace_seconds` (24 h). Nothing schedules the job yet: `compose.yaml` has no entry that calls it, recorded as a follow-up rather than hidden.
+- A4, upload finalize hardening (ADR-028, migration 0005), merged in pull request #12: the digest and size are recomputed from the stored object version instead of trusted from the intent, every rejection closes the intent with an `upload.reject` reason code, an intent from another project or account answers 404, and identical bytes are stored once per project and reused. `artifact_versions` is unique per artifact instead of per project.
+  Observed on 2 Dec 2026 at the head of pull request #12 merged with `main`: backend 393+ passed, 0 skipped with the pinned Semgrep installed, including 30 new tests in `backend/tests/test_project_purge.py` and `backend/tests/test_upload_hardening.py`; ruff clean, mypy strict clean, `export_openapi.py --check` clean, version manifest check clean.
 
-Done (merged in pull request #8, tested locally):
-- A1, cursor pagination (ADR-022): every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. Keyset paging on `(created_at, id)`, and on `(weakness_id, finding_id, occurrence_id)` for findings, so a walk has no gaps or repeats while rows arrive or share a timestamp. The cursor is opaque, HMAC-signed and bound to its list and owner; a tampered, foreign or cross-list cursor is `400 invalid_cursor`. `limit` below 1 is 422, above 200 is clamped. New `GET /v1/projects/{project_id}/scans/{scan_id}/evidence` list. The OpenAPI contract and the generated TypeScript types are regenerated, and the web client type follows.
-  Observed on 2 Dec 2026 at the branch head: backend 107 passed and 10 skipped (the skips need Semgrep or bubblewrap), including 10 new tests in `backend/tests/test_pagination.py`; ruff clean, mypy strict clean on 63 files, `export_openapi.py --check` clean, version manifest check clean; web lint, typecheck, generated-types drift check and 20 unit tests clean. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence for this stage.
-
-Built on `r1-1/a3-a4-purge-and-upload-hardening` (pull request #12, not merged yet):
-- A3, project purge job (ADR-025, migration 0004): `modules/projects/purge.py` removes a deleted project's stored objects and
-  then its rows children-first, writes a `project.purge` audit entry and deletes the project row; one pass per invocation with
-  `python -m tracex.worker.purge`. Deleting a project also cancels its queued and leased jobs and its non-terminal runs.
-  Immutable tables accept a delete only inside a transaction that sets `tracex.purge_project` to that project's id, and audit
-  and security events keep their rows with the project reference cleared. New limit `project_purge_grace_seconds` (24 h).
-- A4, upload finalize hardening (ADR-026, migration 0004): the digest and size are recomputed from the stored object version
-  instead of trusted from the intent, every rejection closes the intent with an `upload.reject` reason code, an intent from
-  another project or account answers 404, and identical bytes are stored once per project and reused. `artifact_versions` is
-  unique per artifact instead of per project.
-  Observed on 2 Dec 2026 at the branch head merged with `main` at `6c75007`: backend 170 passed and 11 skipped (the skips need
-  Semgrep or bubblewrap), including 30 new tests in `backend/tests/test_project_purge.py` and
-  `backend/tests/test_upload_hardening.py`; ruff clean, mypy strict clean on 73 files, `export_openapi.py --check` clean,
-  version manifest check clean. GitHub Actions run 46893797663 was green on all five jobs at that head.
-
-Not done: Idempotency-Key on every side-effect mutation (A2), authorization matrix (A5), status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
+Not done: status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
 ### R1.2 Deterministic source pipeline (P3) - In progress
 
@@ -189,9 +176,11 @@ Status: **In progress.** One task is merged; two more are built and awaiting rev
 Done (merged in pull request #6, tested locally):
 - C1, code index (TRX-24, ADR-023): every snapshot file gets a parse state and a reason; symbols carry exact spans; static imports, Express routes and middleware on known router objects, and handler and mount edges are extracted; anything that cannot be tied to a symbol inside the snapshot is stored as an unresolved edge with a reason (dynamic specifier, alias path, target missing, computed route path, unknown handler); parser errors are recorded and listed in the report limitations; customer code is never executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges`, summarised in the report, and bounded by `code_index_max_file_bytes`.
 - C5, findings, coverage and risk (partly, ADR-024): stable finding identity v2 built from the weakness, the file, the enclosing code unit and an ordinal, so a shifted line or a second tool does not change a finding's identity; overlapping observations of one weakness in one file merge into one candidate carrying all their evidence, while distinct root causes stay separate; rule-based risk policy `risk-policy-1` with severity from the reviewed weakness record and priority per Blueprint 05; coverage computed in `modules/reviews/coverage.py`, where a capability with no eligible file is `not_applicable` and no longer makes a run partial. Still open in C5: cross-run comparison states, KEV/EPSS and exposure escalation, owner override.
+- C7, deterministic parity: `backend/tests/test_fixture_suite.py` runs the positive and the clean fixture of every registered capability through the real pipeline and runs each case twice in two separate databases, comparing the report with only the per-run ids removed. A missing Semgrep or bubblewrap fails the suite under `CI=true` or `TRACEX_REQUIRE_SEMGREP=1` instead of skipping.
+- C8, secret findings: recorded as deferred in ADR-025 with the gate that would have to pass first.
   Observed on 2 Dec 2026 at the branch head after merging `main`: backend 139 passed, 0 skipped, with the pinned Semgrep 1.187.0 installed so the real end-to-end tests ran; ruff clean, mypy strict clean, OpenAPI export check and version manifest check clean; a 382-case lexer fuzz pass raised no exception. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence here.
 
-Not done: rule packs and manifests (C2), a second tool (C3), offline dependency scanning (C4), the rest of C5 (cross-run comparison states, KEV/EPSS and exposure escalation, owner override), exclusions on real fixtures and the ignored-settings test (C6), the parity suite in CI (C7), the secret findings decision (C8).
+Not done: rule packs and manifests (C2), a second tool (C3), offline dependency scanning (C4), the rest of C5 (cross-run comparison states, KEV/EPSS and exposure escalation, owner override), exclusions on real fixtures and the ignored-settings test (C6).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 

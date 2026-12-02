@@ -10,10 +10,10 @@ import zipfile
 
 import pytest
 from alembic import command
-from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
+from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -77,7 +77,8 @@ def env(fresh_db_url, tmp_path):
             acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"),
                             {"s": subject}).scalar_one()
             token = sessions.create_session(c, acc, NOW, 3600)
-        client = TestClient(app, base_url=ORIGIN)
+        # KeyedClient: A2 requires an Idempotency-Key on every side-effect mutation, and these tests are not about that.
+        client = KeyedClient(app, base_url=ORIGIN)
         client.cookies.set(COOKIE_NAME, token)
         return client, {"Origin": ORIGIN, "X-CSRF-Token": csrf_for(SECRET.encode(), hash_token(token))}
 
@@ -85,13 +86,13 @@ def env(fresh_db_url, tmp_path):
     eng.dispose()
 
 
-def project_with_asset(client: TestClient, headers: dict[str, str], name: str = "p") -> tuple[str, str]:
+def project_with_asset(client: KeyedClient, headers: dict[str, str], name: str = "p") -> tuple[str, str]:
     pid = client.post("/v1/projects", json={"name": name}, headers=headers).json()["id"]
     aid = client.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=headers).json()["id"]
     return pid, aid
 
 
-def start_upload(client: TestClient, headers: dict[str, str], pid: str, aid: str, data: bytes) -> str:
+def start_upload(client: KeyedClient, headers: dict[str, str], pid: str, aid: str, data: bytes) -> str:
     r = client.post(f"/v1/projects/{pid}/upload-intents", headers=headers,
                     json={"asset_id": aid, "expected_size": len(data), "expected_digest": hashlib.sha256(data).hexdigest()})
     assert r.status_code == 201, r.text
@@ -100,7 +101,7 @@ def start_upload(client: TestClient, headers: dict[str, str], pid: str, aid: str
     return intent_id
 
 
-def upload_and_finalize(client: TestClient, headers: dict[str, str], pid: str, aid: str, data: bytes):
+def upload_and_finalize(client: KeyedClient, headers: dict[str, str], pid: str, aid: str, data: bytes):
     intent_id = start_upload(client, headers, pid, aid, data)
     return intent_id, client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
 
