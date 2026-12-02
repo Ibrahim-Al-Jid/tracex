@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
+from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -55,7 +55,7 @@ def env(fresh_db_url, tmp_path):
         with eng.begin() as c:
             acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"), {"s": subject}).scalar_one()
             tok = sessions.create_session(c, acc, NOW, 3600)
-        cl = TestClient(app, base_url=ORIGIN)
+        cl = KeyedClient(app, base_url=ORIGIN)
         cl.cookies.set(COOKIE_NAME, tok)
         return cl, {"Origin": ORIGIN, "X-CSRF-Token": csrf_for(SECRET.encode(), hash_token(tok))}
 
@@ -123,12 +123,13 @@ def test_scan_idempotency_and_cancel(env):
     pid, aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
     hk = {**h, "Idempotency-Key": "key-0000001"}
     r1 = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=hk)
-    assert r1.status_code == 202 and not r1.json()["replayed"]
+    assert r1.status_code == 202 and "Idempotency-Replayed" not in r1.headers
     r2 = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=hk)
-    assert r2.status_code == 200 and r2.json()["scan_id"] == r1.json()["scan_id"] and r2.json()["replayed"]
+    assert r2.status_code == 202 and r2.json() == r1.json()  # same result, no second scan
+    assert r2.headers["Idempotency-Replayed"] == "true"
     aid2 = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "other"}, headers=h).json()["id"]
     assert cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid2}, headers=hk).status_code == 409
-    assert cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers=h).status_code == 422  # no key
+    # A missing Idempotency-Key is a 422 on every mutation; tests/test_idempotency.py covers each route.
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM jobs")).scalar_one() == 1
     sid = r1.json()["scan_id"]
