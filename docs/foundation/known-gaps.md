@@ -18,7 +18,7 @@ Stated plainly so nothing is assumed to work.
 - Python lockfile was generated from one environment (Python 3.12, Linux); CI is the first install of it elsewhere.
 - Concurrency tests cover scan creation (same key, active limit), finalize and cancel on real PostgreSQL. Upload content PUT, project delete and model-connection races are not covered.
 - Playwright E2E and accessibility checks: deferred.
-- Project purge job: deferred. Rate limiter is in-process only.
+- Project purge job: deferred. Rate limiter is in-process only, which is correct while the API is one process: `compose.yaml` runs a single `api` service with no `--workers`, so a shared bucket store would buy nothing. It has to move to a shared store before a second API instance or a second worker process exists, because each process would otherwise admit the full burst. The reasoning and the trigger are recorded in `docs/security/authorization-matrix.md`.
 - No model-provider calls. GitHub intake returns 501 once the API exists.
 - Dedicated-host verification of the sandbox: not done.
 - Isolation tests depend on kernel settings: on Ubuntu 24.04 CI the unprivileged user namespace restriction must be relaxed.

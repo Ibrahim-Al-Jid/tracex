@@ -1,0 +1,415 @@
+"""A5: every route held to the authorization matrix.
+
+Each test walks the rows of ``tracex.security.authz_matrix`` and asks the running application for the answer the
+row promises: 401 with no session, with an expired session and with a revoked one; 404 for another account's
+object, with the same body a nonexistent object gets; 403 for a mutation without the Origin header or the CSRF
+token; and the same answer when a read is repeated or the page is reloaded.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from alembic import command
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy.engine import make_url
+from tests.conftest import alembic_config
+from tests.test_foundation_units import NOW
+
+from tracex.api.app import create_app
+from tracex.core.limits import load_limits
+from tracex.core.settings import Settings
+from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.modules.identity import sessions
+from tracex.security.authz_matrix import (
+    ACCOUNT,
+    NO_SCOPE,
+    POLICY,
+    PRE_SESSION,
+    PUBLIC,
+    RoutePolicy,
+    declared,
+    drift,
+)
+from tracex.security.rate_limit import DEFAULT_RULES, RateLimiter
+from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
+
+SPEC = importlib.util.spec_from_file_location(
+    "export_authorization_matrix", Path(__file__).parents[1] / "scripts" / "export_authorization_matrix.py"
+)
+export = importlib.util.module_from_spec(SPEC)  # type: ignore[arg-type]
+SPEC.loader.exec_module(export)  # type: ignore[union-attr]
+
+ORIGIN = "https://localhost"
+SECRET = "m" * 40
+
+ACCOUNT_ROWS = [p for p in POLICY if p.access == ACCOUNT]
+SCOPED_ROWS = [p for p in POLICY if p.scope != NO_SCOPE]
+MUTATIONS = [p for p in ACCOUNT_ROWS if p.mutating]
+READS = [p for p in POLICY if not p.mutating]
+PRE_SESSION_ROWS = [p for p in POLICY if p.access == PRE_SESSION]
+PUBLIC_ROWS = [p for p in POLICY if p.access == PUBLIC]
+
+# One id per row, so a failing parametrisation names the route it is about.
+def _id(p: RoutePolicy) -> str:
+    return f"{p.method} {p.path}"
+
+
+@dataclass
+class World:
+    engine: Engine
+    app: FastAPI
+    ids: dict[str, str]
+    tokens: dict[str, str]
+
+    def client(self, who: str) -> TestClient:
+        client = TestClient(self.app, base_url=ORIGIN)
+        client.cookies.set(COOKIE_NAME, self.tokens[who])
+        return client
+
+    def headers(self, who: str, *, origin: str | None = ORIGIN, csrf: str = "valid") -> dict[str, str]:
+        out: dict[str, str] = {}
+        if origin is not None:
+            out["Origin"] = origin
+        if csrf == "valid":
+            out["X-CSRF-Token"] = csrf_for(SECRET.encode(), hash_token(self.tokens[who]))
+        elif csrf == "bad":
+            out["X-CSRF-Token"] = "0" * 64
+        return out
+
+
+# --- the world each row is exercised against ---------------------------------------------------------------
+
+
+def _seed_project(c: Connection, account_id: Any, name: str, prefix: str) -> dict[str, str]:
+    p = c.execute(text("INSERT INTO projects(account_id,name) VALUES (:a,:n) RETURNING id"), {"a": account_id, "n": name}).scalar_one()
+    asset = c.execute(
+        text("INSERT INTO assets(project_id,kind,identifier) VALUES (:p,'source','repo') RETURNING id"), {"p": p}).scalar_one()
+    artifact = c.execute(
+        text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:s,'zip','upload') RETURNING id"),
+        {"p": p, "s": asset}).scalar_one()
+    version = c.execute(
+        text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+             "VALUES (:p,:a,:k,'v1',:d,10) RETURNING id"),
+        {"p": p, "a": artifact, "k": f"projects/{p}/seed-{name}.zip", "d": "a" * 64}).scalar_one()
+    review = c.execute(
+        text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) "
+             "VALUES (:p,'digest','seed-key-0001',:a) RETURNING id"),
+        {"p": p, "a": account_id}).scalar_one()
+    run = c.execute(
+        text("INSERT INTO review_runs(project_id,review_id,state,started_at,ended_at) VALUES (:p,:r,'completed',:t,:t) RETURNING id"),
+        {"p": p, "r": review, "t": NOW}).scalar_one()
+    scope = c.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:s) RETURNING id"),
+                      {"p": p, "r": run, "s": asset}).scalar_one()
+    evidence = c.execute(
+        text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,provenance,source_kind) "
+             "VALUES (:p,:r,:s,:v,CAST(:l AS jsonb),:d,CAST('{}' AS jsonb),'source') RETURNING id"),
+        {"p": p, "r": run, "s": scope, "v": version, "l": json.dumps({"file": "src/app.js", "line": 3}), "d": "b" * 64}).scalar_one()
+    finding = c.execute(
+        text("INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES (:p,1,:f,'WK-001') RETURNING id"),
+        {"p": p, "f": f"fingerprint-{name}"}).scalar_one()
+    occurrence = c.execute(
+        text("INSERT INTO finding_occurrences(project_id,finding_id,run_id,scope_id,validation_state) "
+             "VALUES (:p,:f,:r,:s,'validated') RETURNING id"),
+        {"p": p, "f": finding, "r": run, "s": scope}).scalar_one()
+    c.execute(
+        text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,score,severity,confidence,priority,rationale) "
+             "VALUES (:p,:o,'policy-1',7.5,'high','high','P1','seed')"),
+        {"p": p, "o": occurrence})
+    c.execute(
+        text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) VALUES (:p,:r,1,:d,:ref)"),
+        {"p": p, "r": run, "d": "c" * 64,
+         "ref": "inline:" + json.dumps({"format": "tracex-report-1", "scan_id": str(review), "findings": []})})
+    c.execute(
+        text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,eligible_count,reviewed_count) "
+             "VALUES (:p,:r,:s,'cwe-614','executed',3,3)"),
+        {"p": p, "r": run, "s": scope})
+    intent = c.execute(
+        text("INSERT INTO upload_intents(project_id,asset_id,created_by,artifact_kind,object_key,expected_digest,expected_size,expires_at) "
+             "VALUES (:p,:s,:a,'zip',:k,:d,7,:e) RETURNING id"),
+        {"p": p, "s": asset, "a": account_id, "k": f"projects/{p}/uploads/seed-{name}.zip", "d": "a" * 64,
+         "e": NOW + timedelta(seconds=600)}).scalar_one()
+    return {
+        f"{prefix}project": str(p), f"{prefix}asset": str(asset), f"{prefix}artifact_version": str(version),
+        f"{prefix}scan": str(review), f"{prefix}evidence": str(evidence), f"{prefix}finding": str(finding),
+        f"{prefix}intent": str(intent),
+    }
+
+
+def _seed(engine: Engine) -> tuple[dict[str, str], dict[str, str]]:
+    with engine.begin() as c:
+        c.execute(text("TRUNCATE TABLE accounts CASCADE"))
+        a = c.execute(text("INSERT INTO accounts(email) VALUES ('owner@x.test') RETURNING id")).scalar_one()
+        b = c.execute(text("INSERT INTO accounts(email) VALUES ('other@x.test') RETURNING id")).scalar_one()
+        ids: dict[str, str] = {"account_a": str(a), "account_b": str(b)}
+        ids.update(_seed_project(c, a, "main", ""))
+        ids.update(_seed_project(c, a, "second", "second_"))
+        connection = c.execute(
+            text("INSERT INTO model_connections(account_id,provider,secret_ref,status) "
+                 "VALUES (:a,'fake','secret://authz','ready') RETURNING id"),
+            {"a": a}).scalar_one()
+        ids["connection"] = str(connection)
+        revoked_token = sessions.create_session(c, a, NOW, 3600)
+        sessions.revoke(c, hash_token(revoked_token), NOW)
+        tokens = {
+            "a": sessions.create_session(c, a, NOW, 3600),
+            "b": sessions.create_session(c, b, NOW, 3600),
+            "expired": sessions.create_session(c, a, NOW - timedelta(seconds=7200), 3600),
+            "revoked": revoked_token,
+        }
+    return ids, tokens
+
+
+@pytest.fixture(scope="module")
+def matrix_db_url(pg_admin_url: str) -> Iterator[str]:
+    """One migrated database for this module; each test truncates and seeds it, which keeps the matrix fast."""
+    name = "tx_authz_" + uuid.uuid4().hex[:10]
+    admin = create_engine(pg_admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    url = make_url(pg_admin_url).set(database=name).render_as_string(hide_password=False)
+    command.upgrade(alembic_config(url), "head")
+    try:
+        yield url
+    finally:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
+@pytest.fixture()
+def world(matrix_db_url: str, tmp_path: Path) -> Iterator[World]:
+    engine = create_engine(matrix_db_url)
+    # Generous buckets: this suite is about authorization, and rate limits have their own tests.
+    limiter = RateLimiter({action: (100_000, 0.001) for action in DEFAULT_RULES})
+    settings = Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
+                        secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj")
+    app = create_app(engine, settings, load_limits(), clock=lambda: NOW, limiter=limiter,
+                     store=LocalObjectStore(tmp_path / "obj"))
+    ids, tokens = _seed(engine)
+    try:
+        yield World(engine=engine, app=app, ids=ids, tokens=tokens)
+    finally:
+        engine.dispose()
+
+
+# --- requests, one per row --------------------------------------------------------------------------------
+
+
+def _path_values(world: World) -> dict[str, str]:
+    i = world.ids
+    return {
+        "project_id": i["project"],
+        "scan_id": i["scan"],
+        "evidence_id": i["evidence"],
+        "finding_id": i["finding"],
+        "intent_id": i["intent"],
+        "connection_id": i["connection"],
+    }
+
+
+def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
+    i = world.ids
+    bodies: dict[tuple[str, str], dict[str, Any]] = {
+        ("POST", "/auth/register"): {"email": "newcomer@x.test", "password": "correct-horse-battery"},
+        ("POST", "/auth/login"): {"email": "owner@x.test", "password": "not-the-password"},
+        ("POST", "/auth/password-reset/request"): {"email": "owner@x.test"},
+        ("POST", "/auth/password-reset/confirm"): {"token": "not-a-token", "new_password": "correct-horse-battery"},
+        ("POST", "/v1/projects"): {"name": "created by the matrix"},
+        ("PATCH", "/v1/projects/{project_id}"): {"name": "renamed by the matrix"},
+        ("POST", "/v1/projects/{project_id}/assets"): {"identifier": "second"},
+        ("POST", "/v1/projects/{project_id}/upload-intents"): {"asset_id": i["asset"], "expected_size": 7, "expected_digest": "a" * 64},
+        ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
+        ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
+        ("POST", "/v1/model-connections"): {"provider": "fake", "api_key": "matrix-key-0001"},
+    }
+    return bodies.get((policy.method, policy.path))
+
+
+def _extra_headers(policy: RoutePolicy) -> dict[str, str]:
+    if (policy.method, policy.path) == ("POST", "/v1/projects/{project_id}/scans"):
+        return {"Idempotency-Key": "authz-matrix-0001"}
+    return {}
+
+
+def call(world: World, policy: RoutePolicy, variant: str = "own") -> tuple[str, dict[str, Any]]:
+    """The request for one row. ``variant`` swaps the ids: unknown (never existed), malformed, or gate (own
+    project, unknown child), which is how the suite separates "the gate passed" from "the object exists"."""
+    values = _path_values(world)
+    if variant == "unknown":
+        values = {key: str(uuid.uuid4()) for key in values}
+    elif variant == "malformed":
+        values = {key: "not-a-uuid" for key in values}
+    elif variant == "gate":
+        values = {key: value if key == "project_id" else str(uuid.uuid4()) for key, value in values.items()}
+    kwargs: dict[str, Any] = {}
+    body = _body(world, policy)
+    if body is not None:
+        kwargs["json"] = body
+    if (policy.method, policy.path) == ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"):
+        kwargs["content"] = b"payload"
+    extra = _extra_headers(policy)
+    if extra:
+        kwargs["headers"] = extra
+    return policy.path.format(**values), kwargs
+
+
+def _request(world: World, policy: RoutePolicy, who: str | None = None, *, variant: str = "own",
+             origin: str | None = ORIGIN, csrf: str = "valid") -> Any:
+    url, kwargs = call(world, policy, variant)
+    headers = dict(kwargs.pop("headers", {}))
+    if who is None:
+        if origin is not None:
+            headers["Origin"] = origin
+        client = TestClient(world.app, base_url=ORIGIN)
+    else:
+        headers.update(world.headers(who, origin=origin, csrf=csrf))
+        client = world.client(who)
+    return client.request(policy.method, url, headers=headers, **kwargs)
+
+
+# --- the matrix itself ------------------------------------------------------------------------------------
+
+
+def test_matrix_covers_every_registered_route(world: World) -> None:
+    assert drift(world.app) == []
+
+
+def test_generated_document_is_current() -> None:
+    assert export.TARGET.read_text() == export.render()
+
+
+@pytest.mark.parametrize("policy", POLICY, ids=_id)
+def test_every_row_has_a_request(world: World, policy: RoutePolicy) -> None:
+    url, _ = call(world, policy)
+    assert "{" not in url and url.startswith("/")
+
+
+@pytest.mark.parametrize("policy", PUBLIC_ROWS, ids=_id)
+def test_public_routes_answer_without_a_session(world: World, policy: RoutePolicy) -> None:
+    assert _request(world, policy).status_code == 200
+
+
+@pytest.mark.parametrize("policy", ACCOUNT_ROWS, ids=_id)
+def test_account_route_requires_a_session(world: World, policy: RoutePolicy) -> None:
+    r = _request(world, policy)
+    assert r.status_code == 401
+    assert r.json()["code"] == "unauthenticated"
+    assert set(r.json()) == {"code", "message", "request_id", "retryable"}
+
+
+@pytest.mark.parametrize("who", ["expired", "revoked"])
+@pytest.mark.parametrize("policy", ACCOUNT_ROWS, ids=_id)
+def test_invalid_session_is_rejected_everywhere(world: World, policy: RoutePolicy, who: str) -> None:
+    r = _request(world, policy, who)
+    assert r.status_code == 401
+    assert r.json()["code"] == "unauthenticated"
+
+
+@pytest.mark.parametrize("policy", SCOPED_ROWS, ids=_id)
+def test_cross_account_is_404_and_indistinguishable(world: World, policy: RoutePolicy) -> None:
+    foreign = _request(world, policy, "b")
+    assert foreign.status_code == 404
+    assert foreign.json()["code"] == "not_found"
+    # The same answer an id that never existed gets: no enumeration of other accounts' objects.
+    missing = _request(world, policy, "a", variant="unknown")
+    assert missing.status_code == foreign.status_code
+    assert missing.json()["code"] == foreign.json()["code"]
+    assert missing.json()["message"] == foreign.json()["message"]
+
+
+@pytest.mark.parametrize("policy", SCOPED_ROWS, ids=_id)
+def test_malformed_identifier_is_404(world: World, policy: RoutePolicy) -> None:
+    assert _request(world, policy, "a", variant="malformed").status_code == 404
+
+
+def test_body_validation_says_nothing_about_the_ids(world: World) -> None:
+    """The body is validated before the handler runs, so a malformed body is answered the same way whether the
+    project in the path is the caller's or another account's. That is why the ordering is safe."""
+    create_scan = declared()[("POST", "/v1/projects/{project_id}/scans")]
+    url, _ = call(world, create_scan)
+    foreign = world.client("b").post(url, json={}, headers=world.headers("b"))
+    own = world.client("a").post(url, json={}, headers=world.headers("a"))
+    assert foreign.status_code == own.status_code == 422
+    assert foreign.json()["message"] == own.json()["message"]
+
+
+@pytest.mark.parametrize("policy", MUTATIONS, ids=_id)
+def test_mutation_requires_origin_and_csrf(world: World, policy: RoutePolicy) -> None:
+    assert _request(world, policy, "a", origin=None).status_code == 403
+    assert _request(world, policy, "a", origin="https://evil.example").status_code == 403
+    assert _request(world, policy, "a", csrf="missing").status_code == 403
+    assert _request(world, policy, "a", csrf="bad").status_code == 403
+    for r in (_request(world, policy, "a", origin=None), _request(world, policy, "a", csrf="bad")):
+        assert r.json()["code"] == "forbidden"
+    # With both present the request reaches the handler: the gate is not a blanket refusal.
+    gate = _request(world, policy, "a", variant="gate")
+    assert gate.status_code not in (401, 403)
+
+
+@pytest.mark.parametrize("policy", PRE_SESSION_ROWS, ids=_id)
+def test_pre_session_route_requires_origin(world: World, policy: RoutePolicy) -> None:
+    assert _request(world, policy, origin=None).status_code == 403
+    assert _request(world, policy, origin="https://evil.example").status_code == 403
+    assert _request(world, policy).status_code != 403
+
+
+@pytest.mark.parametrize("policy", READS, ids=_id)
+def test_reads_are_stable_on_reload(world: World, policy: RoutePolicy) -> None:
+    who = "a" if policy.access == ACCOUNT else None
+    first = _request(world, policy, who)
+    second = _request(world, policy, who)
+    assert first.status_code == second.status_code
+    assert first.json() == second.json()
+    if who is None:
+        return
+    # A reload keeps the cookie and sends neither Origin nor a CSRF token; a read must not need them.
+    url, kwargs = call(world, policy)
+    reloaded = world.client(who).request(policy.method, url, **kwargs)
+    assert reloaded.status_code == first.status_code
+    assert reloaded.json() == first.json()
+
+
+def test_listings_only_show_the_callers_own_rows(world: World) -> None:
+    projects = declared()[("GET", "/v1/projects")]
+    connections = declared()[("GET", "/v1/model-connections")]
+    mine = _request(world, projects, "a").json()["items"]
+    assert {p["id"] for p in mine} >= {world.ids["project"], world.ids["second_project"]}
+    assert _request(world, projects, "b").json()["items"] == []
+    assert [c["id"] for c in _request(world, connections, "a").json()["items"]] == [world.ids["connection"]]
+    assert _request(world, connections, "b").json()["items"] == []
+
+
+def test_denials_are_audited(world: World) -> None:
+    def denied(event_type: str) -> int:
+        with world.engine.connect() as c:
+            return c.execute(text("SELECT count(*) FROM audit_events WHERE outcome='denied' AND event_type=:e"),
+                             {"e": event_type}).scalar_one()
+
+    project_create = declared()[("POST", "/v1/projects")]
+    before = denied("csrf.origin")
+    assert _request(world, project_create, "a", origin=None).status_code == 403
+    assert denied("csrf.origin") == before + 1
+
+    before = denied("csrf.token")
+    assert _request(world, project_create, "a", csrf="missing").status_code == 403
+    assert denied("csrf.token") == before + 1
+
+    read_project = declared()[("GET", "/v1/projects/{project_id}")]
+    before = denied("project.access")
+    assert _request(world, read_project, "b").status_code == 404
+    with world.engine.connect() as c:
+        actor = c.execute(text("SELECT actor_id FROM audit_events WHERE outcome='denied' AND event_type='project.access' "
+                               "ORDER BY occurred_at DESC, id DESC LIMIT 1")).scalar_one()
+    assert denied("project.access") == before + 1
+    assert str(actor) == world.ids["account_b"]
