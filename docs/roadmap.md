@@ -174,8 +174,6 @@ Decisions and follow-ups recorded on 2 Dec 2026 (merged in pull request #19):
 - psycopg LGPL-3.0 accepted (ADR-012): unmodified separate library, service not distributed; re-review before any distribution. `configs/licence-policy.json` exception closed.
 - Rate limiter (ADR-016): counters moved to PostgreSQL (migration 0006, `rate_limit_buckets`), shared by every process, fails closed. Chosen over an in-process limiter with a worker-count guard because such a guard cannot see a second instance. Tests in `backend/tests/test_rate_limit_postgres.py`.
 
-- npm checks beyond Express (`r1.2/npm-checks`): WK-017 non-registry dependency, WK-018 lockfile source without TLS, WK-019 insecure `.npmrc`, in internal-checks version 2. Experimental.
-
 Not done: the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
 ### R1.2 Deterministic source pipeline (P3) - In progress
@@ -194,7 +192,7 @@ Done (merged, tested locally):
 - C6, applicability and exclusions on real fixtures, merged in pull request #10: a check is `not_applicable`, with a stable reason code, when its package is neither declared in a `package.json` nor imported by a source file; `node_modules` and `*.min.js` are excluded with their own reason codes; the plan names the tool's targets explicitly, so a `.semgrepignore` or a `nosemgrep` comment in the uploaded repository cannot change the outcome, which `backend/tests/test_rule_packs_e2e.py` checks against real Semgrep. Coverage takes the plan, so exclusions and framework applicability show up as coverage states and exclusions in the report rather than as silence.
 - C3 and C4, second tool and offline dependency scan, merged in pull request #16: offline dependency scanning with OSV-Scanner against a pinned 10-record seed snapshot (not the full advisory database), npm lockfile v1/v2/v3 inventory, dependency task skipped with a reason when no lockfile exists, stable dependency finding identities, a normalizer per tool, a second tool (internal reviewed checks), isolation negative tests. yarn.lock and pnpm-lock.yaml are matched by OSV-Scanner but have no fixtures yet, and the advisory snapshot is a 10-record seed, so a clean result means no match in that snapshot. See `docs/foundation/dependency-scan.md`.
 
-Not done: the rest of C5 (cross-run comparison states, KEV/EPSS and exposure escalation, owner override), dependency fixtures for yarn.lock and pnpm-lock.yaml, and the full advisory database rather than the pinned seed.
+Not done: the rest of C5 (cross-run comparison states, KEV/EPSS and exposure escalation, owner override), npm-specific rules beyond the four Express checks, dependency fixtures for yarn.lock and pnpm-lock.yaml, and the full advisory database rather than the pinned seed.
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 
