@@ -1,0 +1,9 @@
+{
+  "name": "fixture-wk-017",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "4.21.2",
+    "left-pad": "git+https://github.com/example/left-pad.git#main",
+    "local-lib": "file:../local-lib"
+  }
+}

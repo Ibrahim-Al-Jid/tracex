@@ -1,0 +1,9 @@
+{
+  "name": "fixture-wk-017-clean",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "4.21.2",
+    "@scope/pkg": "^1.2.3",
+    "alias": "npm:express@4.21.2"
+  }
+}

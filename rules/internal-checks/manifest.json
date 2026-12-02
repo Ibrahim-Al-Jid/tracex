@@ -4,7 +4,10 @@
   "tool_id": "internal-checks",
   "files": {},
   "rules": [
+    "ic.npm.insecure-lockfile-source",
+    "ic.npm.insecure-npmrc",
     "ic.npm.lifecycle-script",
+    "ic.npm.non-registry-dependency",
     "ic.npm.unpinned-dependency-range"
   ]
 }

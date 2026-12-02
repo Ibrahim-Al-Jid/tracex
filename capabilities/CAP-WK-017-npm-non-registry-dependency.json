@@ -1,0 +1,32 @@
+{
+  "id": "CAP-WK-017-npm-non-registry-dependency",
+  "weakness_id": "WK-017",
+  "languages": [
+    "json"
+  ],
+  "frameworks": [
+    "npm"
+  ],
+  "tool_id": "internal-checks",
+  "rule_pack": "internal-checks",
+  "rule_id": "ic.npm.non-registry-dependency",
+  "applicability": {
+    "requires_any_file_named": [
+      "package.json"
+    ],
+    "not_applicable_reason": "no package.json in the snapshot"
+  },
+  "support_state": "experimental",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/internal-checks/fixtures/wk-017/positive",
+    "clean": "rules/internal-checks/fixtures/wk-017/clean"
+  },
+  "version": "1",
+  "tool_version": "2",
+  "limitations": [
+    "Only package.json dependency specs are read; a lockfile that resolves a registry name to a git source is not."
+  ]
+}
