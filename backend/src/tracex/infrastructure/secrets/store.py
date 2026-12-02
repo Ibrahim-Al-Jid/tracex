@@ -15,6 +15,10 @@ from typing import Protocol
 from cryptography.fernet import Fernet, InvalidToken
 
 
+class SecretStoreUnavailable(Exception):
+    """Secret operation failed. The original SDK error may contain credentials."""
+
+
 class SecretStore(Protocol):
     def put(self, value: str) -> str: ...
     def get(self, ref: str) -> str: ...
