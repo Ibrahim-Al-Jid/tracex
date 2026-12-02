@@ -98,6 +98,48 @@ describe("settings and model connections", () => {
     await waitFor(() => expect(calls).toContain("DELETE /v1/model-connections/c1"));
   });
 
+  it("verifies a saved OpenRouter connection in Settings", async () => {
+    const connection = { id: "router1", provider: "openrouter", created_at: "" };
+    let status = "pending_verification";
+    const { calls } = setup("/settings", {
+      "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
+      "POST /v1/model-connections/router1/verify": () => {
+        status = "ready";
+        return json(200, { ...connection, status, capability: {} });
+      },
+    });
+    const verify = await screen.findByRole("button", { name: "Verify openrouter connection" });
+    await userEvent.click(verify);
+    expect(await screen.findByText("ready")).toBeInTheDocument();
+    expect(calls).toContain("POST /v1/model-connections/router1/verify");
+  });
+
+  it("rotates an OpenRouter key and verifies the replacement", async () => {
+    const connection = { id: "router1", provider: "openrouter", created_at: "" };
+    let status = "invalid";
+    let rotationBody: unknown;
+    const { calls } = setup("/settings", {
+      "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
+      "POST /v1/model-connections/router1/rotate": (init) => {
+        rotationBody = JSON.parse(init.body as string);
+        status = "pending_verification";
+        return json(200, { ...connection, status });
+      },
+      "POST /v1/model-connections/router1/verify": () => {
+        status = "ready";
+        return json(200, { ...connection, status, capability: {} });
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Rotate openrouter key" }));
+    await userEvent.type(screen.getByLabelText("New API key"), "synthetic-d2-replacement");
+    await userEvent.click(screen.getByRole("button", { name: "Save and verify" }));
+    expect(await screen.findByText("ready")).toBeInTheDocument();
+    expect(rotationBody).toEqual({ api_key: "synthetic-d2-replacement" });
+    expect(calls.indexOf("POST /v1/model-connections/router1/rotate"))
+      .toBeLessThan(calls.indexOf("POST /v1/model-connections/router1/verify"));
+    expect(screen.queryByLabelText("New API key")).not.toBeInTheDocument();
+  });
+
   it("validates the key client-side and never stores it in browser storage", async () => {
     let body = "";
     setup("/settings", {
