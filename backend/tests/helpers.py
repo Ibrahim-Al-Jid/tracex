@@ -5,7 +5,26 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+class KeyedClient(TestClient):
+    """A test client that behaves like a correct caller.
+
+    Every side-effect mutation carries a fresh Idempotency-Key (ADR-026), so a test that is not about
+    idempotency does not have to invent one. A test that is about idempotency passes its own key in
+    ``headers``, which is kept as it is.
+    """
+
+    def request(self, method: str, url: str, **kwargs: Any) -> Any:  # noqa: ANN401
+        if method.upper() not in SAFE_METHODS:
+            headers = dict(kwargs.pop("headers", None) or {})
+            headers.setdefault("Idempotency-Key", uuid.uuid4().hex)
+            kwargs["headers"] = headers
+        return super().request(method, url, **kwargs)
 
 
 def make_world(

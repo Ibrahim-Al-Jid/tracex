@@ -10,11 +10,11 @@ from datetime import timedelta
 
 import pytest
 from alembic import command
-from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 from tests.conftest import alembic_config
+from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -53,7 +53,8 @@ def env(fresh_db_url, tmp_path):
             acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@x.test') RETURNING id"),
                             {"s": subject}).scalar_one()
             token = sessions.create_session(c, acc, NOW, 3600)
-        client = TestClient(app, base_url=ORIGIN)
+        # KeyedClient: A2 requires an Idempotency-Key on every side-effect mutation, and these tests are not about that.
+        client = KeyedClient(app, base_url=ORIGIN)
         client.cookies.set(COOKIE_NAME, token)
         return client, {"Origin": ORIGIN, "X-CSRF-Token": csrf_for(SECRET.encode(), hash_token(token))}
 
@@ -61,7 +62,7 @@ def env(fresh_db_url, tmp_path):
     eng.dispose()
 
 
-def project_with_upload(client: TestClient, headers: dict[str, str], name: str) -> tuple[str, str]:
+def project_with_upload(client: KeyedClient, headers: dict[str, str], name: str) -> tuple[str, str]:
     """A project with a finalized artifact, one queued scan, and a report-shaped run."""
     pid = client.post("/v1/projects", json={"name": name}, headers=headers).json()["id"]
     aid = client.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=headers).json()["id"]

@@ -1,6 +1,6 @@
-# ADR-026: Digest pinning and reuse of stored bytes at upload finalize
+# ADR-028: Digest pinning and reuse of stored bytes at upload finalize
 
-Status: accepted. R1.1 A4 (upload finalize hardening). Schema change in migration 0004.
+Status: accepted. R1.1 A4 (upload finalize hardening). Schema change in migration 0005.
 
 ## Context
 The reference spike already checked size and digest on the content PUT and validated the archive on finalize, but three things
@@ -28,7 +28,7 @@ version with the same digest, the intent records where those bytes already are (
 nothing is written. Finalize then pins the existing object version and marks the artifact version `reused: true` in its
 provenance. The lookup is scoped by `project_id`, so one project's bytes never satisfy another project's upload.
 
-**`artifact_versions` is unique per artifact instead of per project** (migration 0004). Two artifacts whose bytes are identical
+**`artifact_versions` is unique per artifact instead of per project** (migration 0005). Two artifacts whose bytes are identical
 now reference one stored object version, so the same `(object_key, object_version)` legitimately appears on more than one row.
 The uniqueness that matters - one version row per artifact and object version - is kept.
 

@@ -24,6 +24,22 @@ describe("ApiClient", () => {
     expect(f.mock.calls[2]![1].headers["X-CSRF-Token"]).toBe("tok1");
   });
 
+  it("sends a fresh Idempotency-Key on mutations and none on GET", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValue(res(201, { id: "1" }));
+    const c = new ApiClient(f);
+    await c.request("POST", "/v1/projects", { name: "a" });
+    await c.request("POST", "/v1/projects", { name: "b" });
+    await c.request("GET", "/v1/projects");
+    const first = f.mock.calls[1]![1].headers["Idempotency-Key"];
+    const second = f.mock.calls[2]![1].headers["Idempotency-Key"];
+    expect(typeof first).toBe("string");
+    expect(first).toHaveLength(36);
+    expect(first).not.toBe(second);
+    expect(f.mock.calls[3]![1].headers["Idempotency-Key"]).toBeUndefined();
+  });
+
   it("turns error envelopes into ApiError", async () => {
     const f = vi.fn().mockResolvedValue(res(409, { code: "conflict", message: "Nope", request_id: "r1", retryable: false }));
     await expect(new ApiClient(f).request("GET", "/x")).rejects.toMatchObject({ status: 409, code: "conflict", requestId: "r1" });
