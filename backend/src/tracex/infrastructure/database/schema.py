@@ -196,7 +196,7 @@ check(projects, "state", _in("state", PROJECT_STATES))
 check(projects, "name_not_blank", "length(btrim(name)) > 0")
 sa.Index("ix_projects_account_id_state", projects.c.account_id, projects.c.state)
 
-# Idempotency-Key records (ADR-025). One row per (actor, action, scope, key) that replays the response of the
+# Idempotency-Key records (ADR-026). One row per (actor, action, scope, key) that replays the response of the
 # first successful mutation. ``scope_id`` is the project for project-scoped actions and the account for
 # account-scoped ones, so the unique constraint can stay a plain one (a nullable ``project_id`` would let a
 # duplicate through: PostgreSQL treats NULLs as distinct).

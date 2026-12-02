@@ -10,7 +10,7 @@ Stage 0 (foundation) contains a **reference spike**: a thin, working slice throu
 | Projects, assets | create, list, get, rename, delete; asset create and list | `backend/src/tracex/api/routes_projects.py` |
 | Uploads | upload intents, content PUT, finalize with archive validation | `routes_uploads.py` |
 | Scans | create with Idempotency-Key, list, status, cancel, report | `routes_scans.py` |
-| Idempotency-Key | required on every side-effect mutation, replay and 409 conflict (ADR-025) | `api/idempotency.py` |
+| Idempotency-Key | required on every side-effect mutation, replay and 409 conflict (ADR-026) | `api/idempotency.py` |
 | Findings, evidence, export, model connections | read endpoints, JSON export, provider "fake" only | `routes_extra.py` |
 | Pipeline and worker | ZIP to sandboxed Semgrep to evidence, finding, coverage, report; one job at a time | `modules/reviews/pipeline.py`, `worker/main.py` |
 | Analyser rule | one Semgrep rule: Express session cookie `secure: false` (CWE-614) | `rules/configuration/`, `capabilities/`, `knowledge/` |

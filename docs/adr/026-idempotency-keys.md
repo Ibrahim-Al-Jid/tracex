@@ -1,4 +1,4 @@
-# ADR-025: Idempotency-Key on every side-effect mutation
+# ADR-026: Idempotency-Key on every side-effect mutation
 
 Status: accepted. Closes the foundation gap "Idempotency-Key is enforced on scan creation only" and implements the
 Blueprint 03 rule that every mutation with side effects carries an Idempotency-Key and a payload digest.
