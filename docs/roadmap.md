@@ -164,7 +164,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+In progress, branch `r1.2/rule-packs` (tasks C2 and C6, stacked on the code index; written and tested, not merged): four Express rules with weakness records, pinned capabilities, fixtures and a pack manifest checked by the registry; capability digest including the tool version; applicability and exclusions with reasons on real fixtures; the ignored-repository-scanner-settings test (`backend/tests/test_rule_packs_e2e.py`, real Semgrep). Not measured: precision on real code (no benchmark case covers these weakness classes); all four checks stay `experimental`. npm-specific rules are not written.
+
+Not done: second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 
