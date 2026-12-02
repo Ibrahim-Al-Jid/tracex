@@ -25,3 +25,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 021 Password reset delivery over SMTP
 - 022 Code index: a zero-dependency JS/TS lexer for R1
 - 023 Finding identity v2 and rule-based risk policy
+- 024 Experimental redacted secret findings deferred

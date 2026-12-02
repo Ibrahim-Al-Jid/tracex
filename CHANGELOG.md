@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased: R1.2 deterministic source pipeline
+- Fixture suite and deterministic parity test over every registered capability (positive, clean, and two runs in separate databases); it fails instead of skipping when CI=true. Secret findings recorded as deferred (ADR-024).
 - Code index (TRX-24, ADR-022): zero-dependency JS/TS lexer, file inventory with parse state and reason, symbols with spans, imports, Express routes and middleware, handler and mount edges, unresolved edges with reasons, parser errors recorded; persisted per snapshot and summarised in the report. New limit `code_index_max_file_bytes`.
 - Stable finding identity v2 (ADR-023): fingerprint from weakness, file, enclosing code unit and ordinal, no run id, snapshot digest, line or rule id; overlapping observations merged into one candidate; fixes a crash when one file produced two matches of the same rule (duplicate occurrence). Risk policy `risk-policy-1`, `default_severity` on WK-001, coverage moved to `modules/reviews/coverage.py`; reports now carry fingerprint, severity, priority and confidence per finding.
 
