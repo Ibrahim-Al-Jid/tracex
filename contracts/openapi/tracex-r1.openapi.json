@@ -41,6 +41,96 @@
         "title": "ConnectionIn",
         "type": "object"
       },
+      "ConnectionVerification": {
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "additionalProperties": true,
+            "title": "Capability",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "minimum": 0.0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "authentication_failed",
+                  "credential_expired",
+                  "credential_revoked",
+                  "rate_limited",
+                  "provider_unavailable",
+                  "verification_timeout",
+                  "malformed_response",
+                  "verification_failed",
+                  "credential_unavailable",
+                  "unsupported_provider"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_verification",
+              "verifying",
+              "ready",
+              "invalid",
+              "revoked",
+              "rate_limited",
+              "unavailable",
+              "timeout",
+              "malformed_response",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "verified_at": {
+            "format": "date-time",
+            "title": "Verified At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "status",
+          "verified_at",
+          "error_code",
+          "message",
+          "duration_ms",
+          "id",
+          "capability",
+          "created_at"
+        ],
+        "title": "ConnectionVerification",
+        "type": "object"
+      },
       "CoverageOut": {
         "properties": {
           "counts": {
@@ -895,6 +985,47 @@
         "summary": "Revoke Connection"
       }
     },
+    "/v1/model-connections/{connection_id}/history": {
+      "get": {
+        "operationId": "verification_history_v1_model_connections__connection_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Verification History V1 Model Connections  Connection Id  History Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verification History"
+      }
+    },
     "/v1/model-connections/{connection_id}/models": {
       "get": {
         "operationId": "models_v1_model_connections__connection_id__models_get",
@@ -1001,7 +1132,6 @@
     },
     "/v1/model-connections/{connection_id}/verify": {
       "post": {
-        "description": "Blueprint 04: a connection is only usable after it has been verified with the provider.\n\nThe foundation has one provider (\"fake\"), so verification here is a call to that fake: it records the\nstate change and nothing else. A real provider check arrives with the first real adapter (R1.3).",
         "operationId": "verify_connection_v1_model_connections__connection_id__verify_post",
         "parameters": [
           {
@@ -1019,9 +1149,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Verify Connection V1 Model Connections  Connection Id  Verify Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConnectionVerification"
                 }
               }
             },

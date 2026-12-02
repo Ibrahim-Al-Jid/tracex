@@ -75,11 +75,20 @@ export type ProjectBody = components["schemas"]["ProjectIn"];
 export type LoginBody = components["schemas"]["LoginIn"];
 export type RegisterBody = components["schemas"]["RegisterIn"];
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
+export type ConnectionVerification = components["schemas"]["ConnectionVerification"];
+export type RotateConnectionBody = components["schemas"]["RotateIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
 export interface ProjectList { items: Project[]; next_cursor: string | null }
-export type ConnectionStatus = "pending_verification" | "ready" | "unavailable" | "revoked";
-export interface ModelConnection { id: string; provider: string; status: ConnectionStatus; created_at: string }
+export type ConnectionStatus = ConnectionVerification["status"];
+export interface ModelConnection {
+  id: string;
+  provider: string;
+  status: ConnectionStatus;
+  created_at: string;
+  error_code?: ConnectionVerification["error_code"];
+  message?: string;
+}
 
 export const getSession = (c: ApiClient) => c.request<Session>("GET", "/v1/session");
 export const signIn = (c: ApiClient, body: LoginBody) => {
@@ -95,4 +104,8 @@ export const getProject = (c: ApiClient, id: string) => c.request<Project>("GET"
 export const createProject = (c: ApiClient, name: string) => c.request<Project>("POST", "/v1/projects", { name } satisfies ProjectBody);
 export const listConnections = (c: ApiClient) => c.request<{ items: ModelConnection[] }>("GET", "/v1/model-connections");
 export const createConnection = (c: ApiClient, body: ConnectionBody) => c.request<ModelConnection>("POST", "/v1/model-connections", body);
+export const verifyConnection = (c: ApiClient, id: string) =>
+  c.request<ConnectionVerification>("POST", `/v1/model-connections/${encodeURIComponent(id)}/verify`);
+export const rotateConnection = (c: ApiClient, id: string, body: RotateConnectionBody) =>
+  c.request<ModelConnection>("POST", `/v1/model-connections/${encodeURIComponent(id)}/rotate`, body);
 export const revokeConnection = (c: ApiClient, id: string) => c.request<void>("DELETE", `/v1/model-connections/${encodeURIComponent(id)}`);

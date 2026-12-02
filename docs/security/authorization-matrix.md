@@ -42,6 +42,7 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | GET | `/v1/model-connections` | Signed-in account | - | - | 401 | - | List the caller's model connections |
 | POST | `/v1/model-connections` | Signed-in account | - | Required | 401 | - | Store a provider key |
 | DELETE | `/v1/model-connections/{connection_id}` | Signed-in account | Connection belongs to the caller and is not revoked | Required | 401 | 404 | Revoke a connection |
+| GET | `/v1/model-connections/{connection_id}/history` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Safe verification history of a connection |
 | GET | `/v1/model-connections/{connection_id}/models` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Models a connection offers |
 | POST | `/v1/model-connections/{connection_id}/rotate` | Signed-in account | Connection belongs to the caller and is not revoked | Required | 401 | 404 | Replace a connection's stored key |
 | POST | `/v1/model-connections/{connection_id}/verify` | Signed-in account | Connection belongs to the caller and is not revoked | Required | 401 | 404 | Verify a connection with the provider |
