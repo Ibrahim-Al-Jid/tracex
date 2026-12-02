@@ -125,6 +125,7 @@ def fetch(subset: bool = False) -> int:
 
 
 def scan(semgrep: str, rules: Path, target: Path) -> tuple[list[dict[str, Any]], str | None]:
+    # The semgrep binary and paths are this tool's own arguments, not customer input: it is a local evaluation run.
     p = subprocess.run(
         [semgrep, "scan", "--config", str(rules), "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore",
          "--timeout", "20", str(target)], capture_output=True, text=True, timeout=900, check=False)
@@ -199,4 +200,5 @@ if __name__ == "__main__":
         print(json.dumps({k: v for k, v in report.items() if k != "results"}, indent=1))
         Path(sys.argv[5] if len(sys.argv) > 5 else "ossf-report.json").write_text(json.dumps(report, indent=1) + "\n")
     else:
-        sys.exit("usage: python -m tracex_eval.ossf fetch [subset] | run <semgrep> <rules-dir> [limit|all|subset] [report.json] [cache-dir]")
+        sys.exit("usage: python -m tracex_eval.ossf fetch [subset] | run <semgrep> <rules-dir> "
+                 "[limit|all|subset] [report.json] [cache-dir]")
