@@ -7,7 +7,8 @@ build   NETWORK, run by a person, never by the worker or CI. Fetches the listed 
 verify  Offline. Fails when the committed zip no longer matches the digest and record list in SNAPSHOT.json.
 
 Layout matches what `osv-scanner --offline` reads: <dir>/osv-scalibr/<ecosystem>/all.zip.
-This is a small curated seed, not a mirror of the npm advisory database: see docs/foundation/dependency-scan.md.
+The snapshot is the GitHub-reviewed advisories (GHSA ids) for a curated package list that matters to Express applications,
+not a mirror of the npm advisory database: see docs/foundation/dependency-scan.md.
 """
 from __future__ import annotations
 
@@ -38,6 +39,39 @@ SEED_IDS = [
 ]
 
 
+# Packages an Express application is likely to depend on, directly or through common middleware. Widening this list is a
+# reviewed change: run `build`, read the diff in SNAPSHOT.json, commit.
+SEED_PACKAGES = [
+    "express", "body-parser", "cookie", "cookie-parser", "cookie-session", "express-session", "path-to-regexp", "qs", "send",
+    "serve-static", "cors", "helmet", "multer", "express-fileupload", "csurf", "morgan", "http-proxy-middleware",
+    "jsonwebtoken", "jws", "jose", "passport", "bcrypt", "lodash", "underscore", "minimist", "semver", "ansi-regex", "axios",
+    "node-fetch", "follow-redirects", "debug", "ms", "moment", "mongoose", "mongodb", "sequelize", "pg", "mysql", "mysql2",
+    "ejs", "pug", "handlebars", "marked", "tar", "glob-parent", "minimatch", "braces", "micromatch", "json5", "yargs-parser",
+    "ws", "socket.io", "engine.io", "nodemailer", "dotenv", "validator", "xml2js", "js-yaml", "uuid", "request", "tough-cookie",
+    "cross-spawn", "shell-quote", "set-value", "mixin-deep", "y18n", "ini", "nth-check", "postcss", "ajv", "decode-uri-component",
+    "serialize-javascript", "fresh", "mime", "negotiator", "ip", "protobufjs", "vm2", "async", "express-validator", "xmldom",
+]
+
+
+def _post(url: str, body: dict) -> dict:  # type: ignore[type-arg]
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})  # noqa: S310
+    with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310
+        return json.loads(r.read())  # type: ignore[no-any-return]
+
+
+def _package_records(name: str) -> dict[str, dict]:  # type: ignore[type-arg]
+    out: dict[str, dict] = {}  # type: ignore[type-arg]
+    body: dict = {"package": {"name": name, "ecosystem": "npm"}}  # type: ignore[type-arg]
+    while True:
+        doc = _post("https://api.osv.dev/v1/query", body)
+        for v in doc.get("vulns", []):
+            if v["id"].startswith("GHSA-"):  # reviewed advisories only; malware reports (MAL-) are not part of this scope
+                out[v["id"]] = v
+        if not doc.get("next_page_token"):
+            return out
+        body = {**body, "page_token": doc["next_page_token"]}
+
+
 def build_zip(records: dict[str, bytes]) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -54,12 +88,15 @@ def build() -> None:
         with urllib.request.urlopen(f"https://api.osv.dev/v1/vulns/{vid}", timeout=30) as r:  # noqa: S310
             doc = json.loads(r.read())
         records[vid] = (json.dumps(doc, sort_keys=True, indent=1) + "\n").encode()
+    for name in SEED_PACKAGES:
+        for vid, doc in _package_records(name).items():
+            records[vid] = (json.dumps(doc, sort_keys=True, indent=1) + "\n").encode()
     data = build_zip(records)
     ZIP.parent.mkdir(parents=True, exist_ok=True)
     ZIP.write_bytes(data)
     modified = max(json.loads(v)["modified"] for v in records.values())
     META.write_text(json.dumps({
-        "format": 1, "ecosystem": ECOSYSTEM, "source": "https://api.osv.dev/v1/vulns/<id>",
+        "format": 1, "ecosystem": ECOSYSTEM, "packages": sorted(SEED_PACKAGES), "source": "https://api.osv.dev/v1/vulns/<id>",
         "licence": "CC-BY-4.0 (GitHub Advisory Database records); see configs/licence-policy.json",
         "latest_record_modified": modified, "record_count": len(records), "records": sorted(records),
         "zip_path": str(ZIP.relative_to(SNAP_DIR)), "zip_sha256": hashlib.sha256(data).hexdigest(),

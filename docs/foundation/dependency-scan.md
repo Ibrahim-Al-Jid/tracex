@@ -5,7 +5,7 @@
 | Part | Where | State |
 |---|---|---|
 | OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `tool-definitions/osv-scanner.json` | written and tested with the real binary in the sandbox |
-| Pinned advisory snapshot | `knowledge/advisories/osv-snapshot/` | 10 npm records (curated seed), SHA-256 pinned, verified in CI |
+| Pinned advisory snapshot | `knowledge/advisories/osv-snapshot/` | 531 reviewed npm advisories (GHSA) for 80 Express-relevant packages, SHA-256 pinned, verified in CI |
 | Snapshot build and verify | `scripts/advisory_snapshot.py` | `build` needs network and is run by a person; `verify` is offline |
 | npm lockfile inventory (v1, v2, v3) | `backend/src/tracex/modules/dependencies/lockfiles.py` | written and unit-tested |
 | Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | detected by name; NOT tested here, no fixtures yet |
@@ -36,7 +36,7 @@ network-less namespace and inside the analysis sandbox. The integration is not b
 
 ## Limits, stated plainly
 
-- The snapshot is a 10-record seed, not the npm advisory database. A clean result means "no match in this snapshot".
+- The snapshot holds the GitHub-reviewed advisories (ids starting GHSA-) for the package list in `scripts/advisory_snapshot.py` (`SEED_PACKAGES`, 80 packages around Express). It is not the whole npm advisory database, malware reports (MAL-) are left out, and any package outside the list is never matched. A clean result means "no match in this snapshot", not "no known advisory".
   Widening it needs a reviewed `build` and a licence check per source (see `configs/licence-policy.json`).
 - A match is not exploitability. Reachability is not analysed. Findings are `needs_review` while the capability is
   experimental.
