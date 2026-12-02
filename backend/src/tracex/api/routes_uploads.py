@@ -8,7 +8,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
@@ -21,6 +21,7 @@ from tracex.core.errors import (
     Unprocessable,
 )
 from tracex.core.ids import new_id, parse_id
+from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.storage.objects import ObjectStoreError
 from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
 from tracex.security.authorization import Principal
@@ -82,22 +83,40 @@ def register(app: FastAPI, d: Deps) -> None:
         return {"id": str(row.id), "identifier": body.identifier, "kind": "source"}
 
     @app.get("/v1/projects/{project_id}/assets")
-    def list_assets(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def list_assets(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+                    limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
-        rows = conn.execute(text("SELECT id,kind,identifier FROM assets WHERE project_id=:p ORDER BY created_at,id LIMIT :l"),
-                            {"p": proj.id, "l": limits.page_size_max}).all()
-        return {"items": [{"id": str(r.id), "kind": r.kind, "identifier": r.identifier} for r in rows]}
+        size = page_size(limits, limit)
+        scope = f"assets:{proj.id}"
+        after = decode_cursor(d.secret, scope, cursor, 2) if cursor else None
+        rows = conn.execute(
+            text("SELECT id,kind,identifier,created_at FROM assets WHERE project_id=:p "
+                 "AND (CAST(:ts AS timestamptz) IS NULL OR (created_at, id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+                 "ORDER BY created_at,id LIMIT :l"),
+            {"p": proj.id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
+        page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
+        return {"items": [{"id": str(r.id), "kind": r.kind, "identifier": r.identifier} for r in page.rows],
+                "next_cursor": page.next_cursor}
 
     @app.get("/v1/projects/{project_id}/artifacts")
-    def list_artifacts(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def list_artifacts(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+                       limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
+        size = page_size(limits, limit)
+        scope = f"artifacts:{proj.id}"
+        after = decode_cursor(d.secret, scope, cursor, 2) if cursor else None
         rows = conn.execute(
             text("SELECT a.id AS artifact_id, a.asset_id, a.kind, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
                  "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
-                 "WHERE a.project_id=:p ORDER BY v.created_at, v.id LIMIT :l"), {"p": proj.id, "l": limits.page_size_max}).all()
+                 "WHERE a.project_id=:p "
+                 "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+                 "ORDER BY v.created_at, v.id LIMIT :l"),
+            {"p": proj.id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
+        page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.version_id)])
         return {"items": [{"artifact_id": str(r.artifact_id), "asset_id": str(r.asset_id), "kind": r.kind,
                            "artifact_version_id": str(r.version_id), "digest": r.digest, "size_bytes": r.size_bytes,
-                           "created_at": r.created_at.isoformat()} for r in rows]}
+                           "created_at": r.created_at.isoformat()} for r in page.rows],
+                "next_cursor": page.next_cursor}
 
     @app.post("/v1/projects/{project_id}/upload-intents", status_code=201)
     def create_intent(project_id: str, body: IntentIn, p: Principal = Depends(principal_dep),

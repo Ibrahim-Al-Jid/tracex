@@ -14,12 +14,12 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1 to R6 are Not started, with nothing done in them.**
+- **Stage 0 (foundation) is Done. R1.1 is In progress. R1.2 to R1.7 and R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
 - No release is claimed before the previous release's cumulative gate has passed. Foundation is not a release.
-- Nothing is merged to `main` yet: `main` is untouched and the foundation branch is still an open pull request. Merging is a separate decision and is not what makes a stage Done.
+- Merged and tested work is what moves a stage forward. Stage zero is on `main` (pull requests #1 to #5); the R1 work below counts only once its pull request is merged, and a stage is Done only when its gate evidence is merged.
 - No dates, owners or team assignments appear here. The Blueprint states that none are assumed.
 
 ## Summary
@@ -27,7 +27,7 @@ Rules this document follows:
 | Stage group | Stages | Status |
 |---|---|---|
 | Stage 0: Foundation (not a release) | 1 | Done |
-| R1 / v0.1 Hybrid Security MVP | 7 | Not started |
+| R1 / v0.1 Hybrid Security MVP | 7 | In progress |
 | R2 / v0.2 API Security | 2 | Not started |
 | R3 / v0.3 Contextual Intelligence | 3 | Not started |
 | R4 / v0.4 Vulnerability Lifecycle | 4 | Not started |
@@ -41,7 +41,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | Stage | Name | Blueprint package | Status |
 |---|---|---|---|
 | 0 | Foundation (not a release) | P1 | Done |
-| R1.1 | Private web app, accounts and uploads | P2 | Not started |
+| R1.1 | Private web app, accounts and uploads | P2 | In progress |
 | R1.2 | Deterministic source pipeline | P3 | Not started |
 | R1.3 | Model gateway and bring-your-own-key | P4 | Not started |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
@@ -138,7 +138,7 @@ Exit condition for this stage: every gap above is either completed or recorded a
 
 ---
 
-## R1 / v0.1: Hybrid Security MVP (7 stages) - Not started
+## R1 / v0.1: Hybrid Security MVP (7 stages) - In progress
 
 Scope (Blueprint): private React UI, ZIP and GitHub read-only intake, JS/TS Express/npm, code inventory, tools, specialists, evidence and risk, JSON export, BYOK.
 Release gate: end-to-end source pilot, seven arms, isolation and parity.
@@ -146,10 +146,17 @@ Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch previ
 
 Every stage in R1 starts clean: nothing built during stage zero is counted here, and no stage-zero work is listed under these headings.
 
-### R1.1 Private web app, accounts and uploads (P2) - Not started
+### R1.1 Private web app, accounts and uploads (P2) - In progress
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
-Done: nothing. Not done: everything in the scope above.
+
+Status: **In progress.** One task is merged; the rest of the scope is not built.
+
+Done (merged in pull request #8, tested locally):
+- A1, cursor pagination (ADR-022): every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. Keyset paging on `(created_at, id)`, and on `(weakness_id, finding_id, occurrence_id)` for findings, so a walk has no gaps or repeats while rows arrive or share a timestamp. The cursor is opaque, HMAC-signed and bound to its list and owner; a tampered, foreign or cross-list cursor is `400 invalid_cursor`. `limit` below 1 is 422, above 200 is clamped. New `GET /v1/projects/{project_id}/scans/{scan_id}/evidence` list. The OpenAPI contract and the generated TypeScript types are regenerated, and the web client type follows.
+  Observed on 2 Dec 2026 at the branch head: backend 107 passed and 10 skipped (the skips need Semgrep or bubblewrap), including 10 new tests in `backend/tests/test_pagination.py`; ruff clean, mypy strict clean on 63 files, `export_openapi.py --check` clean, version manifest check clean; web lint, typecheck, generated-types drift check and 20 unit tests clean. GitHub Actions did not run (the account's Actions minutes are exhausted), so CI is not the evidence for this stage.
+
+Not done: Idempotency-Key on every side-effect mutation (A2), project purge job (A3), upload finalize hardening (A4), authorization matrix (A5), status, report and export contracts (A6); and the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
 
 ### R1.2 Deterministic source pipeline (P3) - Not started
 
