@@ -44,9 +44,21 @@ that a project was deleted, and by whom, survives the data it describes. The pur
 `project_id` NULL and the purged project id in `target_id`.
 
 ## Retention
-`project_purge_grace_seconds` (default 24 h, in `configs/limits.json`, ADR-016) is how long a deleted project waits before the
-purge touches it. The grace period is a starting value: the privacy decision (ADR-019) is still open and owns the real answer
-for deletion and backup retention. Setting it to 0 purges on the next pass.
+`project_purge_grace_seconds` (48 h, in `configs/limits.json`, ADR-016) is how long a deleted project waits before the purge
+touches it. It is also the restore window: the product owner decided on 2026-12-02 (ADR-019) that the owner can restore a deleted
+project for 48 hours (`POST /v1/projects/{project_id}/restore`, `modules/projects/restore.py`), and after that the code, objects
+and reports are deleted permanently. The purge and the restore read the same stamp under the same row lock, so they cannot both
+succeed. ADR-019 still owns backup retention. Setting the value to 0 purges on the next pass.
+
+## Restore inside the window (2026-12-02)
+Delete moves the project to `deleting` and stamps `updated_at`; the purge acts when `updated_at <= now - grace`. Restore returns
+the project to `active` while `now < updated_at + grace`, and writes a `project.restore` audit event. The two conditions are
+exact complements, and both take `FOR UPDATE` on the project row. After the window, restore answers `410 restore_window_closed`;
+after the purge, `404`. Restore does not revive the jobs and runs the delete cancelled. A retry of an earlier delete with the
+same Idempotency-Key replays the first answer and does not delete again.
+
+Clock caveat: the window is judged with each process's own clock (`now()` of the API and of the purge worker). If those clocks
+differ by more than a few seconds a restore could be accepted just as the purge starts. Run both on hosts with synchronised time.
 
 ## Consequences
 - A deleted project's bytes and rows disappear within one purge interval of the grace period, and a report for it returns 404

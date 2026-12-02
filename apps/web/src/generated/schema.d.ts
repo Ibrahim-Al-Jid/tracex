@@ -290,6 +290,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Deleted Project
+         * @description Bring a deleted project back while its restore window is open (ADR-019).
+         *
+         *     A project that is not the caller's, never existed or is already purged is the same 404 every project
+         *     route gives. The caller's own deleted project whose window has closed is 410 ``restore_window_closed``.
+         */
+        post: operations["restore_deleted_project_v1_projects__project_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/scans": {
         parameters: {
             query?: never;
@@ -1376,6 +1399,40 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_deleted_project_v1_projects__project_id__restore_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
