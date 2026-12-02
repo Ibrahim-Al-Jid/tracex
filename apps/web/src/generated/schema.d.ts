@@ -322,6 +322,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/scans/{scan_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Evidence */
+        get: operations["list_evidence_v1_projects__project_id__scans__scan_id__evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}": {
         parameters: {
             query?: never;
@@ -749,7 +766,10 @@ export interface operations {
     };
     list_connections_v1_model_connections_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -765,6 +785,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -902,8 +931,8 @@ export interface operations {
     list_projects_v1_projects_get: {
         parameters: {
             query?: {
-                limit?: number;
-                offset?: number;
+                limit?: number | null;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -1073,7 +1102,10 @@ export interface operations {
     };
     list_artifacts_v1_projects__project_id__artifacts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -1143,7 +1175,10 @@ export interface operations {
     };
     list_assets_v1_projects__project_id__assets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -1215,7 +1250,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number | null;
-                offset?: number;
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -1354,6 +1389,43 @@ export interface operations {
             };
         };
     };
+    list_evidence_v1_projects__project_id__scans__scan_id__evidence_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_evidence_v1_projects__project_id__scans__scan_id__evidence__evidence_id__get: {
         parameters: {
             query?: never;
@@ -1423,7 +1495,10 @@ export interface operations {
     };
     list_findings_v1_projects__project_id__scans__scan_id__findings_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
