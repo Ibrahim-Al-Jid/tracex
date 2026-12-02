@@ -21,9 +21,17 @@ ROOT = Path(__file__).resolve().parents[1]
 def build(pack: Path) -> dict:
     old = json.loads((pack / "manifest.json").read_text()) if (pack / "manifest.json").is_file() else {}
     files = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(pack.glob("*.yml"))}
-    rules = sorted(r["id"] for f in sorted(pack.glob("*.yml")) for r in (yaml.safe_load(f.read_text()) or {}).get("rules", []))
-    return {"pack": pack.name, "version": old.get("version", "1"), "tool_id": old.get("tool_id", "semgrep"),
-            "files": files, "rules": rules}
+    rules = [r["id"] for f in sorted(pack.glob("*.yml")) for r in (yaml.safe_load(f.read_text()) or {}).get("rules", [])]
+    # A pack can also hold rules built into its tool (no rule file): the tool definition declares them, so they are
+    # part of the manifest and change with it.
+    tool_id = old.get("tool_id")
+    for tool_file in sorted((ROOT / "tool-definitions").glob("*.json")):
+        tool = json.loads(tool_file.read_text())
+        if tool.get("rule_pack") == pack.name:
+            tool_id = tool["id"]
+            rules += list(tool.get("builtin_rules", {}))
+    return {"pack": pack.name, "version": old.get("version", "1"), "tool_id": tool_id or "semgrep",
+            "files": files, "rules": sorted(rules)}
 
 
 def main(argv: list[str]) -> int:

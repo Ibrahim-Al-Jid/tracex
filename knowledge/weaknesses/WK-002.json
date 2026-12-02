@@ -1,0 +1,27 @@
+{
+  "id": "WK-002",
+  "name": "Vulnerable dependency",
+  "cwe": [
+    "CWE-1395"
+  ],
+  "family": "dependency",
+  "description": "A resolved npm package version in a lockfile matches a published advisory in the pinned offline advisory snapshot.",
+  "evidence_predicates": [
+    "resolved package name and version read from a committed lockfile",
+    "advisory record present in the pinned snapshot version used by the run"
+  ],
+  "rule_refs": [
+    "osv.npm.advisory-match"
+  ],
+  "capability_refs": [
+    "CAP-WK-002-npm-lockfile"
+  ],
+  "remediation": "Upgrade to a version outside the affected range named by the advisory, then regenerate the lockfile.",
+  "limitations": [
+    "A match is not exploitability: reachability is not analysed.",
+    "Only advisories in the pinned snapshot are known; newer advisories are missed until the snapshot is refreshed.",
+    "Packages absent from the lockfile (not installed from the registry, vendored code) are not inventoried."
+  ],
+  "source_version": "osv-snapshot-npm",
+  "status": "experimental"
+}

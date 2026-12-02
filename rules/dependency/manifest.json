@@ -1,0 +1,9 @@
+{
+  "pack": "dependency",
+  "version": "1",
+  "tool_id": "osv-scanner",
+  "files": {},
+  "rules": [
+    "osv.npm.advisory-match"
+  ]
+}

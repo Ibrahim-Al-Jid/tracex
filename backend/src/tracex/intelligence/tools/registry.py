@@ -54,6 +54,15 @@ def load_registry(root: Path | None = None) -> Registry:
                 if rule["id"] in reg.rules:
                     reg.errors.append(f"rule {rule['id']}: defined twice ({reg.rules[rule['id']]['file']} and {f.name})")
                 reg.rules[rule["id"]] = {"pack": pack.name, "metadata": rule.get("metadata", {}), "file": str(f.relative_to(root))}
+    for tool in reg.tools.values():  # rules built into a reviewed tool (no rule file), e.g. advisory matching
+        for rid, wid in tool.get("builtin_rules", {}).items():
+            # A builtin rule has no rule file of its own: the tool definition is its declaration, so its pack is the
+            # tool's pack, its version is the tool version, and its CWE is the one the weakness record owns.
+            reg.rules[rid] = {"pack": tool.get("rule_pack", f"builtin:{tool['id']}"), "builtin": True,
+                              "metadata": {"weakness_id": wid, "rule_pack": tool.get("rule_pack"),
+                                           "rule_version": tool.get("version"),
+                                           "cwe": list(reg.weaknesses.get(wid, {}).get("cwe", []))},
+                              "file": f"tool-definitions/{tool['id']}.json"}
     validate(reg, root)
     return reg
 

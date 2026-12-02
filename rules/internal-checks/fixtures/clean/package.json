@@ -1,0 +1,10 @@
+{
+  "name": "fixture-clean",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "express": "4.21.2"
+  }
+}

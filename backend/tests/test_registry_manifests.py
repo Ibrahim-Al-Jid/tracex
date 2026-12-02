@@ -30,7 +30,10 @@ def test_shipped_registry_is_valid_and_covers_every_rule() -> None:
     reg = load_registry()
     assert reg.errors == []
     assert {"WK-001", "WK-014", "WK-015", "WK-016"} <= set(reg.weaknesses)
-    assert set(reg.rules) == set(reg.packs["configuration"]["rules"])
+    # the semgrep pack, plus the rules built into the other two tools: every rule is listed by the pack it runs from
+    assert set(reg.packs["configuration"]["rules"]) <= set(reg.rules)
+    for pack in ("configuration", "dependency", "internal-checks"):
+        assert set(reg.packs[pack]["rules"]) == {rid for rid, r in reg.rules.items() if r["pack"] == pack}
     for cap in reg.capabilities.values():  # every check ships a positive and a clean fixture that exist and are not empty
         for kind in ("positive", "clean"):
             assert any(p.is_file() for p in (repo_root() / cap["fixtures"][kind]).rglob("*")), (cap["id"], kind)
@@ -139,4 +142,8 @@ def test_import_alone_makes_a_check_applicable_and_other_languages_do_not(tmp_pa
     assert plan.capabilities["CAP-WK-016-cors-any-origin-credentials"].state == "not_applicable"
     (tmp_path / "py").mkdir()
     only_py = plan_scan(load_registry(), _tree(tmp_path / "py", {"m.py": "x = 1\n"}), tmp_path / "py")
-    assert only_py.targets == [] and {c.reason for c in only_py.capabilities.values()} == {"no files in a supported language"}
+    assert only_py.targets == []
+    # the source checks say why they have nothing to read; the two dependency checks name what they would need instead
+    assert only_py.capabilities["CAP-WK-001-express-session"].reason == "no files in a supported language"
+    assert only_py.capabilities["CAP-WK-003-npm-lifecycle-script"].reason == "no package.json in the snapshot"
+    assert only_py.capabilities["CAP-WK-002-npm-lockfile"].state == "skipped"
