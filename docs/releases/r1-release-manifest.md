@@ -134,7 +134,7 @@ Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-
   `NotImplementedYet` (501) class in `backend/src/tracex/core/errors.py` is defined but nothing raises it. `known-gaps.md`.
 - Seven checks, all `experimental`, Express and npm only; precision on real code is not measured. `roadmap.md` (C2).
 - Offline dependency scan matches only a 10-record seed snapshot, so a clean result means no match in that snapshot. yarn.lock and pnpm-lock.yaml have no fixtures. `docs/foundation/dependency-scan.md`.
-- Secret findings are deferred (ADR-025). C5 is built (ADR-030): KEV/EPSS signals, owner override, cross-run finding states. Exposure escalation is not. `roadmap.md`.
+- Secret findings are deferred (ADR-025). The rest of C5 (cross-run comparison, KEV/EPSS, owner override) is not built. `roadmap.md`.
 - Thirteen limits are declared and not enforced (`_unenforced` in `configs/limits.json`), including model budgets, wall time, audit and backup retention. `known-gaps.md`.
 - The web app has no upload, scan, status, report or export screen, no accessibility automation (NFR-004 not verified) and no browser E2E. `known-gaps.md`, `roadmap.md` ("Not done" under R1.1).
 - Privacy (ADR-019): only deletion is decided (48-hour restore window, then permanent deletion). Model-provider data flow, other retention periods, backups, region and privacy rules are open. Nothing schedules the purge job, so 48 hours is a minimum. `known-gaps.md`.
