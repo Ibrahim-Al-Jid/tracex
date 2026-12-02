@@ -1,0 +1,28 @@
+{
+  "id": "WK-003",
+  "name": "Reviewed configuration",
+  "cwe": [
+    "CWE-829",
+    "CWE-1104"
+  ],
+  "family": "configuration",
+  "description": "Reviewed package.json settings that weaken supply-chain control: install-time lifecycle scripts and unpinned dependency ranges.",
+  "evidence_predicates": [
+    "exact setting present at a resolvable file and line in package.json"
+  ],
+  "rule_refs": [
+    "ic.npm.lifecycle-script",
+    "ic.npm.unpinned-dependency-range"
+  ],
+  "capability_refs": [
+    "CAP-WK-003-npm-lifecycle-script",
+    "CAP-WK-003-npm-unpinned-range"
+  ],
+  "remediation": "Remove install-time scripts that are not required and pin dependency ranges to reviewed versions backed by a lockfile.",
+  "limitations": [
+    "A lifecycle script is a prompt for review, not proof of malicious behaviour.",
+    "Only literal '*', 'latest', 'x' and empty ranges are flagged; wide ranges such as '^1.0.0' are not."
+  ],
+  "source_version": "internal-checks-1",
+  "status": "experimental"
+}

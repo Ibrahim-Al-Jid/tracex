@@ -35,7 +35,7 @@ def _zip_dir(d: Path) -> bytes:
     return b.getvalue()
 
 
-def _setup(fresh_db_url, tmp_path, fixture: str):
+def _setup(fresh_db_url, tmp_path, fixture: str | Path):
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     w = make_world(eng, with_job=True)
@@ -79,7 +79,11 @@ def test_clean_fixture_has_no_findings_but_coverage(fresh_db_url, tmp_path):
     assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM findings")).scalar_one() == 0
-        assert c.execute(text("SELECT count(*) FROM coverage_records")).scalar_one() == 1
+        # one record per registered capability: WK-001 executed, the package.json checks not applicable, and the
+        # dependency task skipped with a reason because this fixture has no lockfile (see test_dependency_scan.py)
+        rows = {r.check_id: (r.state, r.reason) for r in c.execute(text("SELECT check_id,state,reason FROM coverage_records"))}
+        assert len(rows) == len(load_registry().capabilities)
+        assert rows["CAP-WK-001-express-session"] == ("executed", None)
 
 
 def test_cancelled_run_is_not_published(fresh_db_url, tmp_path):
