@@ -22,25 +22,28 @@ How to read the markers:
 
 ## 2. Capability digest
 
-Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, computed on `main` at `db0b33f` after `require_valid(load_registry())` passed. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
+Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, computed from `load_registry()` + `require_valid()` on the R1.2 npm-checks branch, which is the last change to a capability or pack before this draft; they change again with any later capability, tool definition, rule or weakness edit. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
 
 | Capability (file in `capabilities/`) | Weakness | Capability version | Support state | Capability digest |
 |---|---|---|---|---|
 | `CAP-WK-001-express-session` | WK-001 | 1 | experimental | `7add3e7584a0a0e5b6a0fa06b0fbfc73ad3c5fc6b19d7d1e0ee34d05bddca242` |
 | `CAP-WK-002-npm-lockfile` | WK-002 | 1 | experimental | `92aaef30cfd2fcb5de88b071d79e6a19ddb21e3cae2b1cfc8d5c777d17f4a6bb` |
-| `CAP-WK-003-npm-lifecycle-script` | WK-003 | 1 | experimental | `760fae71f704f53de21ba46b0bd3193d98308373de6b98c51e8e48dd3bdfc533` |
-| `CAP-WK-003-npm-unpinned-range` | WK-003 | 1 | experimental | `801fea4d7258f05ebc92bffbf7ee8a72005825c002223f0be3d3bf67e5230b4d` |
+| `CAP-WK-003-npm-lifecycle-script` | WK-003 | 2 | experimental | `08cd929969f83584c2c528577f81d4c080f72eb3030978ba1e199783a0d0c4ea` |
+| `CAP-WK-003-npm-unpinned-range` | WK-003 | 2 | experimental | `2772748572dd2343805c7edd47db7042f4b1e73d169c1f8b2b5b9b1156cfb25a` |
 | `CAP-WK-014-express-session-httponly` | WK-014 | 1 | experimental | `27c24c665a6269a7eff08b9719fd2a536660f0ff9ff757a2423b3800c15e06fb` |
 | `CAP-WK-015-errorhandler-unconditional` | WK-015 | 1 | experimental | `59aed214dccdcea019d2d70d88e99cd615cd8204219282c8277e0f4b32f8fe10` |
 | `CAP-WK-016-cors-any-origin-credentials` | WK-016 | 1 | experimental | `8b9369769226f4096663f5eca3265d6017f89cdf8fff3283c48c954863d8b3e6` |
+| `CAP-WK-017-npm-non-registry-dependency` | WK-017 | 1 | experimental | `76710b0974e2e060d149a119d68c1bafafb0605dce6b903ccb08bda8945c33a6` |
+| `CAP-WK-018-npm-insecure-lockfile-source` | WK-018 | 1 | experimental | `de945f2fd4243bc3f57b9fc9f9d1323f6d1df361b9f8db8de649aaa47aa47064` |
+| `CAP-WK-019-npm-insecure-npmrc` | WK-019 | 1 | experimental | `8d251b8476f80a72ba693bded782ae9ca584de8308306022f476b9c9632278d1` |
 
 | Rule pack (`rules/<pack>/manifest.json`) | Version | Tool | Pack digest |
 |---|---|---|---|
 | `configuration` | 1 | semgrep | `afa638dfc991e7f5456a7a50ead7b373eb43c1cfc3f5dc72b6cfb7a4f3899ba0` |
 | `dependency` | 1 | osv-scanner | `1e654ff5f189e7d7db183c3914e2fbbad49bc24fee1b90e4404d5771b94defdf` |
-| `internal-checks` | 1 | internal-checks | `f7e8d37cbd85c4ba503b124651d0344ee2ec8b16c9bfed3ba98b47fe777d1d54` |
+| `internal-checks` | 1 | internal-checks | `e0a0f6a8b1252f9bd279c16f5e3cc494f34a29559886b0838390f201ff18e626` |
 
-- Supported capability set today: all seven capabilities are `experimental`. None is `supported`. Source: the `support_state` field in each `capabilities/*.json`; `docs/roadmap.md` (C2) says the same.
+- Supported capability set today: all ten capabilities are `experimental`. None is `supported`. Source: the `support_state` field in each `capabilities/*.json`; `docs/roadmap.md` (C2) says the same.
 - Scope limits that bound the claim: Express only for R1 (ADR-017, `docs/adr/017-framework-scope.md`); JavaScript and TypeScript only (`languages` in the capability files).
 - These digests are for `db0b33f`. They change if R1.3 to R1.7 touch a capability, tool definition, rule or weakness file. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
 - To reproduce (needs the backend dependencies installed): from `backend/src`, load with `load_registry()`, check with `require_valid()`, and print `capability_digest(reg, id)` and `pack_digest(reg, pack)`.
@@ -132,7 +135,7 @@ Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-
 - Everything runs on the fake model provider; no real provider, no key verification against a real service, no model budget enforcement (R1.3). `README.md`, `known-gaps.md`.
 - GitHub intake: no route exists yet, so `/v1/github/installations` and the repository routes answer 404 (R1.6). The
   `NotImplementedYet` (501) class in `backend/src/tracex/core/errors.py` is defined but nothing raises it. `known-gaps.md`.
-- Seven checks, all `experimental`, Express and npm only; precision on real code is not measured. `roadmap.md` (C2).
+- Ten checks, all `experimental`: the Express checks, the package.json checks and three npm supply-chain checks (a dependency from a git, URL, path or shorthand source; a lockfile that resolves over http or git; an .npmrc with strict-ssl off or a plain-http registry). Precision on real code is not measured. `roadmap.md` (C2).
 - Offline dependency scan matches only the pinned snapshot: 531 GHSA advisories for a fixed package list, so a package outside that list is never matched and a clean result means no match in that snapshot. Malware records are excluded. `docs/foundation/dependency-scan.md`.
 - Secret findings are deferred (ADR-025). The rest of C5 (cross-run comparison, KEV/EPSS, owner override) is not built. `roadmap.md`.
 - Thirteen limits are declared and not enforced (`_unenforced` in `configs/limits.json`), including model budgets, wall time, audit and backup retention. `known-gaps.md`.

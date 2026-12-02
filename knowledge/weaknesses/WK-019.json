@@ -1,0 +1,25 @@
+{
+  "id": "WK-019",
+  "name": "npm configuration weakens transport security",
+  "cwe": [
+    "CWE-295",
+    "CWE-319"
+  ],
+  "family": "configuration",
+  "description": "An .npmrc in the repository turns TLS certificate checking off (strict-ssl=false) or points the registry at an http:// URL.",
+  "evidence_predicates": [
+    "exact setting present at a resolvable file and line in .npmrc"
+  ],
+  "rule_refs": [
+    "ic.npm.insecure-npmrc"
+  ],
+  "capability_refs": [
+    "CAP-WK-019-npm-insecure-npmrc"
+  ],
+  "remediation": "Remove strict-ssl=false, fix the certificate problem instead, and use an https:// registry.",
+  "limitations": [
+    "Only the repository's own .npmrc is read, not the developer's or CI's global npm configuration."
+  ],
+  "source_version": "internal-checks-2",
+  "status": "experimental"
+}
