@@ -230,17 +230,24 @@ artifact_versions = table(
     c("digest", sa.Text), c("size_bytes", sa.BigInteger), c("provenance", JSONB, default="'{}'::jsonb"),
 )
 project_fk(artifact_versions, "artifact_id", "artifacts")
-artifact_versions.append_constraint(sa.UniqueConstraint("project_id", "object_key", "object_version"))
+# Unique per artifact, not per project: two artifacts whose bytes are identical reference one stored object
+# version, so the same (object_key, object_version) legitimately appears on more than one row (ADR-028).
+artifact_versions.append_constraint(
+    sa.UniqueConstraint("project_id", "artifact_id", "object_key", "object_version",
+                        name="uq_artifact_versions_project_artifact_object_version")
+)
 check(artifact_versions, "digest_sha256", "digest ~ '^[0-9a-f]{64}$'")
 check(artifact_versions, "size_nonnegative", "size_bytes >= 0")
 
 upload_intents = table(
     "upload_intents", c("asset_id", UUID), account_fk("created_by"), c("artifact_kind", sa.Text), c("object_key", sa.Text),
     c("expected_digest", sa.Text), c("expected_size", sa.BigInteger), c("expires_at", TS),
-    c("state", sa.Text, default="'pending'"), mutable=True,
+    c("state", sa.Text, default="'pending'"), c("reuse_object_key", sa.Text, nullable=True),
+    c("reuse_object_version", sa.Text, nullable=True), mutable=True,
 )
 project_fk(upload_intents, "asset_id", "assets")
 upload_intents.append_constraint(sa.UniqueConstraint("object_key"))
+check(upload_intents, "reuse_pair", "(reuse_object_key IS NULL) = (reuse_object_version IS NULL)")
 check(upload_intents, "state", _in("state", UPLOAD_STATES))
 check(upload_intents, "digest_sha256", "expected_digest ~ '^[0-9a-f]{64}$'")
 check(upload_intents, "size_positive", "expected_size > 0")
@@ -482,7 +489,7 @@ check(resource_usage, "nonnegative", "cpu_ms >= 0 AND elapsed_ms >= 0 AND bytes 
 
 audit_events = sa.Table(
     "audit_events", metadata,
-    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True),
+    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="SET NULL"), nullable=True),
     sa.Column("actor_id", UUID, sa.ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=True),
     c("event_type", sa.Text), c("target_id", sa.Text, nullable=True), c("request_id", sa.Text), c("outcome", sa.Text),
     c("policy_version", sa.Text, nullable=True),
@@ -493,7 +500,7 @@ sa.Index("ix_audit_events_project_id_occurred_at", audit_events.c.project_id, au
 
 security_events = sa.Table(
     "security_events", metadata,
-    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True),
+    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="SET NULL"), nullable=True),
     c("type", sa.Text), c("safe_details", JSONB, default="'{}'::jsonb"), c("severity", sa.Text), _created(),
     sa.CheckConstraint(_in("severity", ("info", "low", "medium", "high", "critical")), name="severity"),
 )

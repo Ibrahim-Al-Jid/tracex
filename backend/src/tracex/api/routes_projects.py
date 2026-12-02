@@ -102,8 +102,21 @@ def register(app: FastAPI, d: Deps) -> None:
         row = project_for(conn, p, project_id)
         if done is None:  # an unparseable id can only be a 404, raised above
             raise NotFound()
-        # Becomes inaccessible immediately; the purge job is deferred (docs/foundation/known-gaps.md).
+        # Access is revoked here: the project row leaves 'active' before this transaction commits, so every
+        # project-scoped route answers 404 from then on. Work already queued or running is stopped in the same
+        # transaction (Blueprint 06: delete stops jobs), and the purge job removes the rows and bytes later
+        # (modules/projects/purge.py).
         conn.execute(text("UPDATE projects SET state='deleting', updated_at=:n WHERE id=:i"), {"n": now(), "i": row.id})
+        conn.execute(
+            text("UPDATE jobs SET state='cancelled', lease_until=NULL, updated_at=:n "
+                 "WHERE project_id=:i AND state IN ('queued','leased')"),
+            {"n": now(), "i": row.id},
+        )
+        conn.execute(
+            text("UPDATE review_runs SET state='cancelled', ended_at=COALESCE(ended_at,:n), updated_at=:n "
+                 "WHERE project_id=:i AND state NOT IN ('completed','partial','failed','cancelled')"),
+            {"n": now(), "i": row.id},
+        )
         audit.record(conn, event_type="project.delete", outcome="allowed", actor_id=p.account_id, project_id=row.id)
         done.record(status_code=202, body={"state": "deleting"})
         return {"state": "deleting"}

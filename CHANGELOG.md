@@ -12,6 +12,25 @@
 
 ## Unreleased: R1.1 (owner 1)
 - A1, cursor pagination (ADR-022): every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. `limit` and `offset` paging is gone. New `GET /v1/projects/{id}/scans/{id}/evidence` list. OpenAPI contract and generated TypeScript types regenerated; the web client's `ProjectList` type follows.
+- R1.1 A3 project purge job (ADR-027): `modules/projects/purge.py` removes a deleted project's stored objects first and then
+  its rows children-first in one transaction, writes a `project.purge` audit entry, and deletes the project row. One pass per
+  invocation: `python -m tracex.worker.purge`. Deleting a project now also cancels its queued and leased jobs and its
+  non-terminal runs in the same transaction. Immutable tables accept a delete only inside a transaction that sets
+  `tracex.purge_project` to that project's id, and audit/security events keep their rows with the project reference cleared.
+  The project's Idempotency-Key records go with it, because they name the project with `ON DELETE RESTRICT`.
+  Test: rows and objects gone, the old report answering 404, the audit entry present, a second pass idempotent, an active
+  project and a second project untouched.
+- R1.1 A4 upload finalize hardening (ADR-028): the digest and size are recomputed from the stored object version instead of
+  trusted from the intent (a substituted or missing object is rejected), every rejection closes the intent with an
+  `upload.reject` audit row naming the reason code, an intent from another project or account answers 404 at both the content
+  PUT and finalize, and identical bytes are stored once per project and reused (`reused` in the finalize response and in the
+  artifact version's provenance). The approved ZIP limits (50 MiB compressed, 250 MiB expanded, 10,000 entries) are asserted
+  as the config values, with one negative test per rejection code.
+- Migration 0005: audit/security event project references become ON DELETE SET NULL, the immutability trigger gains the
+  purge-only exception, `artifact_versions` is unique per artifact instead of per project, and `upload_intents` gains
+  `reuse_object_key` / `reuse_object_version`.
+- Limits: `project_purge_grace_seconds` (24 h) added and enforced; `configs/limits.json` version `2026-12-02.starting-3` (ADR-016).
+- Docs: ADR-027, ADR-028, roadmap R1.1 marked in progress with the evidence from this branch, known gaps updated.
 
 ## Unreleased: engineering foundation
 - Idempotency-Key on every side-effect mutation (ADR-026, docs/foundation/idempotency.md): project create, rename and delete; upload intent, content PUT and finalize; scan create and cancel; model connection create, rotate and delete. One `idempotency_records` table (migration 0004) stores a keyed payload digest and the first response; a retry with the same key and payload replays it with `Idempotency-Replayed: true`, a retry with a different payload is a 409, a failed attempt leaves the key unused, and concurrent retries serialise on an advisory lock. Scan creation moves onto the shared mechanism (its replay is now 202 with the same body instead of 200 with `replayed: true`). New `POST /v1/model-connections/{id}/rotate` because A2 names rotation and no route existed. The web client sends a fresh key per mutation. 20 new tests; OpenAPI contract and generated types regenerated.
