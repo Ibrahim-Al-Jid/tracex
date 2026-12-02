@@ -154,7 +154,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.2 Deterministic source pipeline (P3) - Not started
 
@@ -164,7 +166,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 
@@ -174,7 +178,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
 
@@ -184,7 +190,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.5 Controlled specialists and activity (P5) - Not started
 
@@ -194,7 +202,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.6 GitHub read-only intake (G1) - Not started
 
@@ -204,7 +214,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
@@ -214,7 +226,9 @@ Status: **In progress** (work is on branches and in pull requests; a stage is Do
 Done (merged and tested):
 - Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
 
-Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
+- Findings, coverage and risk (task C5, partly): stable finding identity v2 (ADR-023), merging of overlapping observations into one candidate with all evidence, distinct root causes kept separate, a rule-based risk policy `risk-policy-1`, and coverage computed in `modules/reviews/coverage.py`. Tested by `backend/tests/test_findings_identity.py` and the end-to-end test. Not done in C5: cross-run comparison states (new/existing/not_observed), KEV/EPSS and exposure escalation, owner override.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ---
 

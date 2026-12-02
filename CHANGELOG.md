@@ -2,6 +2,7 @@
 
 ## Unreleased: R1.2 deterministic source pipeline
 - Code index (TRX-24, ADR-022): zero-dependency JS/TS lexer, file inventory with parse state and reason, symbols with spans, imports, Express routes and middleware, handler and mount edges, unresolved edges with reasons, parser errors recorded; persisted per snapshot and summarised in the report. New limit `code_index_max_file_bytes`.
+- Stable finding identity v2 (ADR-023): fingerprint from weakness, file, enclosing code unit and ordinal, no run id, snapshot digest, line or rule id; overlapping observations merged into one candidate; fixes a crash when one file produced two matches of the same rule (duplicate occurrence). Risk policy `risk-policy-1`, `default_severity` on WK-001, coverage moved to `modules/reviews/coverage.py`; reports now carry fingerprint, severity, priority and confidence per finding.
 
 ## Unreleased: engineering foundation
 - Password reset delivery over SMTP (ADR-021): `TRACEX_SMTP_*` configuration, one plain-text message carrying the link, the development log channel kept for local work, and a refusal to start outside development when no relay is configured. Tested against a real local SMTP server; 8 new tests.
