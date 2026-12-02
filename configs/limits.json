@@ -19,6 +19,7 @@
   "analyzer_memory_bytes": 8589934592,
   "analyzer_max_processes": 256,
   "analyzer_max_output_bytes": 10485760,
+  "code_index_max_file_bytes": 1048576,
   "analyzer_scratch_bytes": 268435456,
   "temp_upload_ttl_seconds": 86400,
   "raw_diagnostic_ttl_seconds": 604800,

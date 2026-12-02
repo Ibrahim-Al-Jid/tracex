@@ -42,7 +42,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 |---|---|---|---|
 | 0 | Foundation (not a release) | P1 | Done |
 | R1.1 | Private web app, accounts and uploads | P2 | Not started |
-| R1.2 | Deterministic source pipeline | P3 | Not started |
+| R1.2 | Deterministic source pipeline | P3 | In progress |
 | R1.3 | Model gateway and bring-your-own-key | P4 | Not started |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
 | R1.5 | Controlled specialists and activity | P5 | Not started |
@@ -149,37 +149,72 @@ Every stage in R1 starts clean: nothing built during stage zero is counted here,
 ### R1.1 Private web app, accounts and uploads (P2) - Not started
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
-Done: nothing. Not done: everything in the scope above.
+Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
+
+Done (merged and tested):
+- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.2 Deterministic source pipeline (P3) - Not started
 
 Scope: code index (symbols, routes, unknown edges, parser errors), deterministic analysis tools, evidence, findings, coverage, risk scoring, capability registry applied to real inapplicable-check exclusions, offline dependency scanning (OSV), more than one tool, rule packs for JS/TS Express/npm beyond the single test rule, stable finding identities across runs, ignored-repository-scanner-settings test, experimental redacted secret findings only if licence, redaction and quality gates pass.
-Done: nothing. Not done: everything in the scope above.
+Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
+
+Done (merged and tested):
+- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - Not started
 
 Scope: model gateway, real provider adapters, key verification against a real provider, model selector and profiles, budget enforcement, bring-your-own-key storage rules, invalid and revoked key tests, malformed response and rate limit tests against real behaviour.
-Done: nothing. Not done: everything in the scope above.
+Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
+
+Done (merged and tested):
+- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
-Done: nothing. Not done: everything in the scope above.
+Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
+
+Done (merged and tested):
+- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.5 Controlled specialists and activity (P5) - Not started
 
 Scope: specialist profiles, conditional reviewer, validation, persisted activity and checkpoints, static fallback, bounded model calls (12 calls and 24,000 tokens as provisional limits), partial recovery. Depends on R1.2, R1.3 and R1.4.
-Done: nothing. Not done: everything in the scope above.
+Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
+
+Done (merged and tested):
+- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.6 GitHub read-only intake (G1) - Not started
 
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
-Done: nothing. Not done: everything in the scope above.
+Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
+
+Done (merged and tested):
+- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
 Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. Depends on R1.5, R1.6 and R1.4.
-Done: nothing. Not done: everything in the scope above.
+Status: **In progress** (work is on branches and in pull requests; a stage is Done only when its gate evidence is merged).
+
+Done (merged and tested):
+- Code index (TRX-24, task C1): see ADR-022. File inventory with a parse state and reason for every file, symbols with exact spans, static imports, Express routes and middleware on known router objects, handler and mount edges, unresolved edges with a reason, parser errors visible, nothing executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges` and summarised in the report. Tested by `backend/tests/test_code_index.py` and the end-to-end test.
+
+Not done: rule packs and manifests (C2), second tool (C3), offline dependency scanning (C4), stable finding identity, merging and risk (C5), exclusions on real fixtures and the ignored-settings test (C6), parity suite in CI (C7), secret findings decision (C8).
 
 ---
 

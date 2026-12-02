@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: R1.2 deterministic source pipeline
+- Code index (TRX-24, ADR-022): zero-dependency JS/TS lexer, file inventory with parse state and reason, symbols with spans, imports, Express routes and middleware, handler and mount edges, unresolved edges with reasons, parser errors recorded; persisted per snapshot and summarised in the report. New limit `code_index_max_file_bytes`.
+
 ## Unreleased: engineering foundation
 - Password reset delivery over SMTP (ADR-021): `TRACEX_SMTP_*` configuration, one plain-text message carrying the link, the development log channel kept for local work, and a refusal to start outside development when no relay is configured. Tested against a real local SMTP server; 8 new tests.
 - R1 database schema (42 tables) with frozen migrations, immutability triggers and tests.
