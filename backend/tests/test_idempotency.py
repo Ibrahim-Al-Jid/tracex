@@ -1,4 +1,4 @@
-"""Idempotency-Key behaviour on every side-effect mutation (ADR-025, Blueprint 03).
+"""Idempotency-Key behaviour on every side-effect mutation (ADR-026, Blueprint 03).
 
 One case per endpoint, each with both halves of the contract:
 

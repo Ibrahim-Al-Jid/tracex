@@ -49,6 +49,7 @@ These scripts are written but **not yet run**; see `docs/foundation/docker.md` f
 ## Where things are
 - `docs/adr/`: decisions (ADR-017, 018, 019 are drafts that need a human decision)
 - `docs/foundation/`: known gaps, version and licence manifest, Docker status
+- `docs/security/`: the authorization matrix, one row per route, generated from the policy table
 - `docs/roadmap.md`: the staged roadmap, R1 to R6
 - `evaluation/`: benchmark harness (OpenSSF CVE Benchmark, see ADR-020). A committed 14-case subset runs in about 90 seconds
   without the 2.9 GB download: `cd evaluation && PYTHONPATH=. python -m tracex_eval.ossf fetch subset` once, then

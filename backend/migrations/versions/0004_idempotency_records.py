@@ -1,4 +1,4 @@
-"""Idempotency-Key records for every side-effect mutation (ADR-025).
+"""Idempotency-Key records for every side-effect mutation (ADR-026).
 
 Revision ID: 0004
 Revises: 0003

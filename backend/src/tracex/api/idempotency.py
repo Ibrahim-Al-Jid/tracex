@@ -1,4 +1,4 @@
-"""Idempotency-Key handling shared by every side-effect mutation (ADR-025).
+"""Idempotency-Key handling shared by every side-effect mutation (ADR-026).
 
 Blueprint 03 (REST interface baseline) asks every mutation with side effects to carry an ``Idempotency-Key``
 and a payload digest, and to answer 409 when the same key arrives with a different payload. This module
