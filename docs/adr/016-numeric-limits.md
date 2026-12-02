@@ -23,6 +23,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Analyzer memory (address-space ceiling, RLIMIT_AS) | 8 GiB | Measured 1 Dec 2026 with Semgrep 1.187.0: it fails at 2.4 GB and passes at 2.6 GB of address space, so the floor is about 2.6 GB. The earlier 4 GiB left too little margin and an intermittent CI failure (exit code 2, empty stderr) matched this failure exactly when reproduced. 8 GiB is about 3 times the measured floor. This is a virtual ceiling, not a cap on resident memory; resident use measured about 0.5 GB per process. |
 | Analyzer processes | 256 | Raised from 64 because 64 stopped the sandbox from starting. |
 | Temp upload TTL | 24 h | Uploads not finalised are deleted after a day. |
+| Project purge grace | 24 h | How long a deleted project waits before the purge job removes its rows and bytes. A starting value: ADR-019 owns the real deletion period. |
 | Raw diagnostics TTL | 7 days | Enough to debug a failed review. |
 | Audit retention | 90 days | Starting value. It depends on the privacy decision in ADR-019. |
 | Backup retention | 30 days | Starting value. Same dependency. |
@@ -39,7 +40,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 
 | Limit | State |
 | --- | --- |
-| zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, code_index_max_file_bytes | Enforced in code, and covered by tests. |
+| zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, code_index_max_file_bytes, project_purge_grace_seconds | Enforced in code, and covered by tests. |
 | model_eligible_file_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
@@ -54,6 +55,6 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | heartbeat_stale_seconds | **Declared, not enforced.** Nothing reads it yet. |
 | queue_age_alert_seconds | **Declared, not enforced.** Nothing reads it yet. |
 
-Enforcing the declared ones needs work that does not exist yet: purge jobs for retention and temporary uploads, a real
-model gateway for the call and token budgets, the R2 intake for the OpenAPI and observation sizes, and monitoring for
+Enforcing the declared ones needs work that does not exist yet: a retention job for temporary uploads and audit rows (the project
+purge job in ADR-027 is built), a real model gateway for the call and token budgets, the R2 intake for the OpenAPI and observation sizes, and monitoring for
 the alert thresholds. Until then no reader may assume retention or budgets are in force.
