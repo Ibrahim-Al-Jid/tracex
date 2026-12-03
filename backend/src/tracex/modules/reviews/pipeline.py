@@ -218,7 +218,12 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                               "tool_run": tool_runs[res.tool_id]})
         occurrences: list[dict[str, Any]] = []
         history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
-        for cluster in cluster_observations(known_obs, index):
+        clusters = cluster_observations(known_obs, index)
+        wanted: dict[str, str] = {}
+        for cluster in clusters:
+            wanted.setdefault(cluster.fingerprint, cluster.weakness_id)  # one row per fingerprint, as the unique key says
+        finding_ids = service.upsert_findings(c, p, wanted)
+        for cluster in clusters:
             wk = cluster.weakness_id
             ev_ids: list[Any] = []
             ev_entries: list[dict[str, Any]] = []
@@ -261,7 +266,8 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                        + (" is supported" if supported else " is not supported")})
             fp = cluster.fingerprint
             stored_finding = service.record_occurrence(c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk,
-                                                       fingerprint=fp, validation_state=status, evidence_ids=ev_ids)
+                                                       fingerprint=fp, validation_state=status, evidence_ids=ev_ids,
+                                                       finding_id=finding_ids[fp])
             fid, occ, stored = stored_finding.finding_id, stored_finding.occurrence_id, stored_finding.evidence_count
             aliases = sorted({a for o in cluster.observations for a in o.get("payload", {}).get("aliases", [])}
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})
