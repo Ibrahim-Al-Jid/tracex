@@ -215,6 +215,30 @@ def test_validator_enforces_tightened_limits() -> None:
 # --- digest pinning ------------------------------------------------------------------------------
 
 
+def test_an_upload_never_hands_the_whole_body_to_the_store(env, monkeypatch) -> None:
+    """The content PUT stores through ``put_stream``; a store whose ``put`` refuses must not stop an upload.
+
+    Before the spool change the route built the body in memory and called ``store.put(key, body)``. This is the
+    route-level evidence for that change: with ``put`` disabled the same upload succeeds, and finalize pins the digest
+    it recomputes from the stored bytes.
+    """
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project_with_asset(client, headers)
+    data = zip_bytes({"app.js": b"const a = 1;\n"})
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("the upload route called put() with the whole body")
+
+    monkeypatch.setattr(LocalObjectStore, "put", refuse)
+    _, final = upload_and_finalize(client, headers, pid, aid, data)
+    assert final.status_code == 201, final.text
+    with eng.connect() as c:
+        row = c.execute(text("SELECT object_key, object_version, digest, size_bytes FROM artifact_versions")).one()
+    assert row.digest == hashlib.sha256(data).hexdigest() and row.size_bytes == len(data)
+    assert store.get(row.object_key, row.object_version) == data
+
+
 def test_finalize_pins_the_digest_of_the_stored_bytes(env) -> None:
     eng, store, login = env
     client, headers = login("a")
