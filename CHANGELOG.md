@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: the findings reads move into the findings service (owner 1)
+- `api/routes_extra.py` read a run's findings, one finding and the evidence page itself: the occurrence query, the one-query evidence join, the keyset cursors and the public shape. `modules/findings/service.py` reads them now, next to the writes it already owned: `page`, `find`, `page_evidence`, with `Finding` and `Evidence` as what a reader gets back.
+- The route module keeps what is transport: the principal and project lookup, the scan the request means, the query parameters and the body it answers with. `routes_extra.py` still holds model connections, the finding override and the export; those are their own changes.
+- The two properties that made the reads worth keeping are unchanged and now sit next to the queries that hold them. The evidence of a whole page is one query (`_occurrences`), and one finding's read names the finding in the query instead of reading the run and filtering in Python. `backend/tests/test_finding_read_cost.py` already pins both from the outside and still passes.
+- `backend/tests/test_findings_scoping.py` pins the scoping the move had to keep: a scan lists only its own run's findings, a finding that belongs to another project's run is not found through it, and the evidence page holds only its own run's evidence. Checked that it fails when the scoping goes: with neither the project nor the run filter on the occurrence query, the list returns both projects' findings (8 where 3 are expected).
+- No behaviour change: same statements in the same order, same cursors, same bodies.
+
 ## Unreleased: risk assessments move to the findings service (owner 1)
 - The last table group of the findings service: the pipeline wrote `risk_assessments` inline, one statement after the policy call. `modules/findings/service.py:record_risk_assessment` writes it now, next to the occurrence it describes, with the `policy_version` stored beside the severity it produced.
 - The judgement did not move: `modules/risk/policy.py` still decides severity, confidence and priority from the reviewed weakness, the evidence count and the exploit signals, and the pipeline still resolves the signals, the override and the evidence count it passes in.
