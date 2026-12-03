@@ -72,10 +72,11 @@ Rules and knowledge:
 | Runtimes | Python 3.12, Node 22 | `runtimes` in `docs/foundation/version-manifest.json` |
 | Dependency lock files | 50 Python packages and 274 npm packages. SHA-256: `version-manifest.json` `fe4f6dc4f4644eb86e10b1e68f0f050b9a20e3422ba77a209d10f24d58225286`, `requirements.lock` `bfe506a5809c0a6617b24cdcba889c0eff66facb4d4d21737fa692e27e5f6fab`, `package-lock.json` `f72d7a92c7f3a8b0504aacee79398b6f9b16ced7c39e28dd5b6c4c6ac5ac0b03` | files named |
 
-Model (nothing real exists yet):
+Model (adapters exist; no review calls a model yet):
 
-- Provider: only `fake`, with models `fake-small` and `fake-large` (`PROVIDERS` in `backend/src/tracex/api/routes_extra.py`). No real provider adapter exists and no model call is made. Source: `docs/foundation/known-gaps.md`, `README.md`.
-- **PLACEHOLDER (R1.3)**: real provider, model identifiers and model versions that the pilot used.
+- Providers: `openai`, `anthropic`, `gemini` and `openrouter`, plus the development-only `fake` provider. Real provider adapters exist for all four (`backend/src/tracex/intelligence/models/providers.py`) and every connection is verified against the provider before use. No review calls a model yet: specialist dispatch is R1.5. Source: `docs/foundation/model-gateway.md`, `known-gaps.md`.
+- Models: the server catalogue `configs/model-profiles.json` currently names `gpt-5.4-mini` (OpenAI), `claude-haiku-5-5` (Anthropic), `gemini-3.5-flash-lite` (Gemini) and `openai/gpt-5.4-mini` through OpenRouter, with a 2,048-token output cap and a 30-second timeout each. They are configuration, not measured choices.
+- **PLACEHOLDER (R1.3)**: the provider, model identifiers and model versions the pilot actually used.
 - **PLACEHOLDER (R1.5)**: prompt and profile versions. None exist at `db0b33f`; the Blueprint requires them in the run manifest.
 - **PLACEHOLDER (R1.7)**: the effective configuration digest of the pilot runs.
 - Container images: `compose.yaml` uses `postgres:16` by tag, and the API and web images are built locally from the Dockerfiles. No image digest is pinned and no registry or image tag exists. **PLACEHOLDER (R1.7)**: image digests for the released build.
@@ -132,13 +133,13 @@ What exists on `main` is foundation feasibility data. It is not a quality score 
 
 Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-gaps.md`, `docs/roadmap.md`. Update this section from those files at the release commit, since they change.
 
-- Reviews make no model calls (specialists are R1.5). The R1.3 gateway, four provider adapters, key verification and shared review budgets are built and tested in this repository only against mocked providers. Live key verification was reported done by the team on 2 Dec 2026, according to the project owner. No provider names, run dates or logs are kept in this repository, so the repository holds no evidence of it. No AWS Secrets Manager verification is reported. `docs/foundation/model-gateway.md`, `known-gaps.md`.
+- Reviews make no model calls (specialists are R1.5). The R1.3 gateway, four provider adapters, key verification, shared review budgets and per-call `model_usage` accounting are built and tested in this repository against mocked providers; real-provider tests are kept in `backend/tests/test_model_gateway_live.py` and skip without a supplied key. Live key verification was reported done by the team on 2 Dec 2026, according to the project owner. No provider names, run dates or logs are kept in this repository, so the repository holds no evidence of it. No AWS Secrets Manager verification is reported. `docs/foundation/model-gateway.md`, `known-gaps.md`.
 - GitHub intake: no route exists yet, so `/v1/github/installations` and the repository routes answer 404 (R1.6). The
   `NotImplementedYet` (501) class in `backend/src/tracex/core/errors.py` is defined but nothing raises it. `known-gaps.md`.
 - Ten checks, all `experimental`: the Express checks, the package.json checks and three npm supply-chain checks (a dependency from a git, URL, path or shorthand source; a lockfile that resolves over http or git; an .npmrc with strict-ssl off or a plain-http registry). Precision on real code is not measured. `roadmap.md` (C2).
 - Offline dependency scan matches only the pinned snapshot: 531 GHSA advisories for a fixed package list, so a package outside that list is never matched and a clean result means no match in that snapshot. Malware records are excluded. `docs/foundation/dependency-scan.md`.
 - Secret findings are deferred (ADR-025). The rest of C5 (cross-run comparison, KEV/EPSS, owner override) is not built. `roadmap.md`.
-- Thirteen limits are declared and not enforced (`_unenforced` in `configs/limits.json`), including model budgets, wall time, audit and backup retention. `known-gaps.md`.
+- Eleven limits are declared and not enforced (`_unenforced` in `configs/limits.json`), including wall time, audit and backup retention. The model call and token limits are enforced by the review budget, but no review calls the gateway yet. `known-gaps.md`.
 - The web app has no upload, scan, status, report or export screen, no accessibility automation (NFR-004 not verified) and no browser E2E. `known-gaps.md`, `roadmap.md` ("Not done" under R1.1).
 - Privacy (ADR-019): only deletion is decided (48-hour restore window, then permanent deletion). Model-provider data flow, other retention periods, backups, region and privacy rules are open. Nothing schedules the purge job, so 48 hours is a minimum. `known-gaps.md`.
 - Hosting and cost (ADR-018) deferred by the product owner. `docs/adr/README.md`.

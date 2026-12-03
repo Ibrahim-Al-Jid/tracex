@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Literal, Self
 
@@ -19,12 +20,30 @@ class ModelProfile(Contract):
     openrouter_upstream: str | None = Field(default=None, min_length=1, max_length=100)
     thinking_budget: int | None = Field(default=None, ge=0)
     thinking_level: Literal["MINIMAL", "LOW", "MEDIUM", "HIGH"] | None = None
+    # Deployment-set prices. Unset means the model is not priced here and no cost is recorded,
+    # which is different from a cost of zero.
+    input_cost_per_million_tokens: Decimal | None = Field(default=None, ge=0)
+    output_cost_per_million_tokens: Decimal | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def validate_options(self) -> Self:
         if self.thinking_budget is not None and self.thinking_level is not None:
             raise ValueError("Set a thinking level or a token allowance, but not both.")
+        if (self.input_cost_per_million_tokens is None) != (self.output_cost_per_million_tokens is None):
+            raise ValueError("Set both input and output prices for a model, or neither.")
         return self
+
+    def cost_for(self, input_tokens: int | None, output_tokens: int | None) -> Decimal | None:
+        """Cost of one call at the configured prices, or None when unpriced or usage is unknown."""
+        if input_tokens is None or output_tokens is None:
+            return None
+        if self.input_cost_per_million_tokens is None or self.output_cost_per_million_tokens is None:
+            return None
+        total = (
+            Decimal(input_tokens) * self.input_cost_per_million_tokens
+            + Decimal(output_tokens) * self.output_cost_per_million_tokens
+        ) / Decimal(1_000_000)
+        return total.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
 
 class ProviderProfile(Contract):

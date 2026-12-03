@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 VerificationStatus = Literal[
     "pending_verification", "verifying", "ready", "invalid", "revoked", "rate_limited", "unavailable",
-    "timeout", "malformed_response", "error",
+    "timeout", "malformed_response", "model_not_available", "error",
 ]
 VerificationErrorCode = Literal[
     "authentication_failed", "credential_expired", "credential_revoked", "rate_limited", "provider_unavailable", "verification_timeout",
     "malformed_response", "verification_failed", "credential_unavailable", "unsupported_provider",
+    "model_not_available",
 ]
 
 VERIFICATION_MESSAGES: dict[VerificationStatus, str] = {
@@ -26,6 +28,7 @@ VERIFICATION_MESSAGES: dict[VerificationStatus, str] = {
     "unavailable": "The connection could not be verified because a service is unavailable. Try again later.",
     "timeout": "Verification timed out. Try again.",
     "malformed_response": "The provider returned an invalid verification response.",
+    "model_not_available": "The credential is valid but cannot use the configured model.",
     "error": "The provider connection could not be verified.",
 }
 
@@ -37,7 +40,7 @@ def verification_message(status: VerificationStatus, code: VerificationErrorCode
 
 ErrorCode = Literal[
     "invalid", "credential_expired", "revoked", "rate_limited", "unavailable", "timeout", "malformed_response", "provider_error",
-    "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready",
+    "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready", "model_not_available",
 ]
 
 
@@ -96,3 +99,7 @@ class GenerationResponse(Contract):
     status: Literal["completed", "error", "cancelled"]
     duration_seconds: float = Field(ge=0)
     error: GatewayError | None = None
+    # Charged tokens (the reservation the review paid for this call), distinct from reported usage.
+    charged_tokens: int = Field(default=0, ge=0)
+    # Money, only when the model profile carries prices. None means "not priced", never "free".
+    cost: Decimal | None = Field(default=None, ge=0)

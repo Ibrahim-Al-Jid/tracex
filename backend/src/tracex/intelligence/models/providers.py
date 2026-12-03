@@ -95,6 +95,7 @@ ERROR_MESSAGES: dict[ErrorCode, tuple[str, bool]] = {
     "cancelled": ("The model request was cancelled.", False),
     "duplicate_request": ("This model request has already been submitted for the review.", False),
     "connection_not_ready": ("A verified connection for the selected provider is required.", False),
+    "model_not_available": ("The credential cannot use the selected model.", False),
 }
 
 
@@ -133,8 +134,13 @@ def normalize_error(exc: Exception, *, verification: bool = False) -> GatewayErr
                     for item in details
                 ):
                     return error_for("invalid")
-    if status == 401 or (status == 403 and not verification):
+    if status == 401:
         return error_for("invalid")
+    if status == 403:
+        # A verified key without access to the catalogue model is not a bad credential.
+        return error_for("model_not_available" if verification else "invalid")
+    if status == 404:
+        return error_for("model_not_available")
     if status == 429:
         return error_for("rate_limited")
     if status == 408:
@@ -142,6 +148,15 @@ def normalize_error(exc: Exception, *, verification: bool = False) -> GatewayErr
     if status is not None and status >= 500:
         return error_for("unavailable")
     return error_for("provider_error")
+
+
+def definitive_response(exc: Exception) -> bool:
+    """True when the provider answered with a status code, so the call itself did no work.
+
+    A timeout or a dropped connection is not definitive: the provider may have processed and billed
+    the request, so its reservation has to stay charged.
+    """
+    return isinstance(exc, (openai.APIStatusError, anthropic.APIStatusError, google_errors.APIError, httpx.HTTPStatusError))
 
 
 def retry_after(exc: Exception) -> float:

@@ -183,7 +183,7 @@ model_connections = table(
 )
 check(model_connections, "status", _in("status", (
     "pending_verification", "verifying", "ready", "invalid", "revoked", "rate_limited", "unavailable",
-    "timeout", "malformed_response", "error",
+    "timeout", "malformed_response", "model_not_available", "error",
 )))
 check(model_connections, "verification_claim",
       "(status = 'verifying') = (verification_attempt_id IS NOT NULL) AND (status = 'verifying') = (verification_deadline IS NOT NULL)")

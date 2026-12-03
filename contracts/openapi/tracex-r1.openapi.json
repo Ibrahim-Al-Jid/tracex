@@ -72,7 +72,8 @@
                   "malformed_response",
                   "verification_failed",
                   "credential_unavailable",
-                  "unsupported_provider"
+                  "unsupported_provider",
+                  "model_not_available"
                 ],
                 "type": "string"
               },
@@ -106,6 +107,7 @@
               "unavailable",
               "timeout",
               "malformed_response",
+              "model_not_available",
               "error"
             ],
             "title": "Status",
