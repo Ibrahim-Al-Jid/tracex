@@ -31,7 +31,7 @@ Stated plainly so nothing is assumed to work.
 - Evaluation scope: the committed 14-case benchmark subset is chosen by weakness class, not sampled, so its numbers are a
   feasibility and regression signal and not a detection rate over the 223-case benchmark. No case in the benchmark has the one
   weakness class the registered rules cover (CWE-614), so both scopes currently report 0 in-scope cases and 0 findings.
-- Status, report and export (ADR-029): states, stages, reason codes and messages are tested end to end; the export is the stored report and is checked against its digest. Not covered: the web has no status, report or export screen yet (owner 2); stage rows are not cancelled by a project purge; reports published before A6 are `report-0` and lack coverage and evidence entries; only three coarse stages exist, with no per-file progress.
+- Status, report and export (ADR-029): states, stages, reason codes and messages are tested end to end; the export is the stored report and is checked against its digest. Status takes its coverage from that same digest-checked body, so a report stored out of line or failing its digest shows no coverage there and `report_available` is false, while the run's state and stages still answer. Not covered: the web has no status, report or export screen yet (owner 2); stage rows are not cancelled by a project purge; reports published before A6 are `report-0` and lack coverage and evidence entries; only three coarse stages exist, with no per-file progress.
 
 ### Secret-store failures in the model layer, after the D4 split
 
