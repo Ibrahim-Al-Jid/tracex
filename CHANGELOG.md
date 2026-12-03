@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: the scans routes keep the request, the service keeps the scan (owner 1)
+- `api/routes_scans.py` wrote `run_manifests`, `review_runs`, `run_scopes`, `stage_runs` and `jobs` itself, assembled the status body from the report table and closed stage rows on cancel, while `modules/reviews/pipeline.py` updated the same stage rows from the worker. Two owners of one set of tables, one in the API and one in the worker.
+- `modules/reviews/service.py` is new and owns the scan domain: `find_scan` (which review run a request means), `lock_account` (the per-account serialisation the active-scan limit needs), `create` (the limits, the artifact check, the review, its run, manifest, scope, queued stages and job), `page`, `status` (the public projection, with coverage from the digest-checked report), `find_evidence`, `cancel` and `report_body`.
+- The route module keeps what is transport: the principal and project lookup, the query parameters, the idempotency key and its replay, and the response models. It imports no SQL.
+- `app.py` passes `service.find_scan` where it used to pass `routes_scans.scan_view`, so the findings and export routes read a scan through the same function.
+- No behaviour change: same statements in the same order, same locks, same audit entries, same bodies. The per-account `FOR UPDATE` still runs before the idempotency key is read, which is what keeps two concurrent retries from both missing it.
+
 ## Unreleased: a recorded idempotency body has to be JSON (owner 1)
 - `idempotency.record` encoded the response body with `json.dumps(body, default=str)`, and `default=str` is what let a pydantic model be stored as its `str()`: the write looked fine, and the retry answered a JSON string where the first response answered an object. The body is encoded with `json.dumps(body)` now, and a body that cannot round-trip raises a `TypeError` that names the action and says to pass `model_dump()`.
 - Every call site already passes a dict or nothing, so no route changed. The check runs before the statement, so a bad body writes nothing.
