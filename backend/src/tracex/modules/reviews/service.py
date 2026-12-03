@@ -60,6 +60,8 @@ class ScanStatus:
     partial: bool
     failure: dict[str, Any] | None
     stages: list[dict[str, Any]]
+    agents: list[dict[str, Any]]
+    activity: list[dict[str, Any]]
     coverage: dict[str, Any] | None
     report_available: bool
 
@@ -173,9 +175,24 @@ def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, 
         pass
     else:
         coverage = json.loads(body).get("coverage")
+    agents = [pub.agent_view(r) for r in conn.execute(
+        text("SELECT agent_id,state,reason,started_at,ended_at,usage FROM ("
+             "SELECT DISTINCT ON (unit_id) agent_id,state,reason,started_at,ended_at,usage,created_at FROM agent_runs "
+             "WHERE project_id=:p AND run_id=:r AND agent_id IS NOT NULL ORDER BY unit_id, attempt DESC) latest "
+             "ORDER BY agent_id, created_at"), {"p": project_id, "r": scan.run_id}).all()]
+    # Persisted model-unit activity (D6, TRX-05): one item per unit, from the same rows the worker wrote, so a reload
+    # shows exactly what the run recorded. Rows without a unit id predate D6's activity records and are not projected.
+    agent_rows = conn.execute(
+        text("SELECT unit_id, profile_version, state, reason, attempt, created_at, updated_at "
+             "FROM agent_runs WHERE project_id=:p AND run_id=:r AND unit_id IS NOT NULL AND agent_id IS NULL "
+             "ORDER BY unit_id, attempt"), {"p": project_id, "r": scan.run_id}).all()
+    by_unit: dict[str, list[Any]] = {}
+    for row in agent_rows:
+        by_unit.setdefault(row.unit_id, []).append(row)
+    activity = [pub.unit_view(unit, rows) for unit, rows in sorted(by_unit.items())]
     return ScanStatus(scan=scan, message=pub.run_message(scan.state), partial=scan.state == "partial",
                       failure=pub.failure_view(views) if scan.state == "failed" else None, stages=views,
-                      coverage=coverage, report_available=report_available)
+                      agents=agents, activity=activity, coverage=coverage, report_available=report_available)
 
 
 def find_evidence(conn: Connection, *, project_id: Any, scan: Scan, evidence_id: str) -> Evidence:

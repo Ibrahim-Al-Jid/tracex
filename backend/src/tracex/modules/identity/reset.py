@@ -1,6 +1,7 @@
 """Password reset tokens. Only the SHA-256 of a token is stored; a token is single use and expires.
 
-Delivery goes through SMTP (ADR-021). Development without SMTP writes the token to the server log instead; any other
+Delivery goes through SMTP (ADR-021). Development without SMTP can write the token to the server log instead, only
+when TRACEX_DEV_LOG_RESET_TOKEN is set (it is off by default, and the log then names the address only); any other
 environment without SMTP refuses to start. Outside development the token is never logged.
 """
 
@@ -35,11 +36,23 @@ class NullResetDelivery:
 
 
 class DevLogResetDelivery:
-    """DEVELOPMENT ONLY (product owner's call, 2026-12-01): writes the token to the server log so a developer can finish a reset.
-    Never selected unless TRACEX_ENVIRONMENT is exactly "development". Production needs a real delivery channel (known gaps)."""
+    """DEVELOPMENT ONLY: can write the token to the server log so a developer can finish a reset without a relay.
+
+    The token is a live credential for the account, so it is logged only when ``include_token`` is set, which the
+    deployment does by setting ``TRACEX_DEV_LOG_RESET_TOKEN`` to a true value (off unless set). Otherwise the log says that
+    a reset was requested for the address and that the token was not logged. Never selected unless TRACEX_ENVIRONMENT is
+    exactly "development". Production needs a real delivery channel (known gaps)."""
+
+    def __init__(self, include_token: bool = False) -> None:
+        self.include_token = include_token
 
     def deliver(self, email: str, token: str) -> None:
-        logging.getLogger("tracex.dev").warning("DEV ONLY password reset token for %s: %s", email, token)
+        log = logging.getLogger("tracex.dev")
+        if self.include_token:
+            log.warning("DEV ONLY password reset token for %s: %s", email, token)
+        else:
+            log.warning("DEV ONLY password reset requested for %s; the token is not logged (set TRACEX_DEV_LOG_RESET_TOKEN=true "
+                        "to log it in development)", email)
 
 
 class SmtpResetDelivery:
@@ -84,7 +97,7 @@ def delivery_from_settings(settings: Settings) -> ResetDelivery:
     if settings.smtp_host:
         return SmtpResetDelivery(settings)
     if settings.environment == "development":
-        return DevLogResetDelivery()
+        return DevLogResetDelivery(include_token=settings.dev_log_reset_token)
     raise RuntimeError(
         "TRACEX_SMTP_HOST is required outside development: password reset has no delivery channel, "
         "and starting without one would silently discard reset links."

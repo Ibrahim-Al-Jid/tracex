@@ -70,6 +70,17 @@ class ReviewBudget:
             return max(0, self.token_limit - self._charged)
 
     @property
+    def stopped(self) -> bool:
+        """True once a call reported more than it reserved, or accounting could not be recorded: no further call is made."""
+        with self._lock:
+            return self._stopped
+
+    def stop(self) -> None:
+        """Hard-stop the review's model spending. A review that cannot trust its accounting does not dispatch again."""
+        with self._lock:
+            self._stopped = True
+
+    @property
     def exhausted(self) -> bool:
         with self._lock:
             return self._stopped or self._calls >= self.call_limit
@@ -160,6 +171,29 @@ class ReviewBudget:
             return False
         self._open.discard(reservation.serial)
         return True
+
+    def restore(self, calls: int, charged_tokens: int, cost: Decimal | None = None, costed_calls: int = 0,
+                stopped: bool = False) -> None:
+        """Seed the counters from the durable ``model_usage`` rows of earlier attempts of the same review.
+
+        The budget is in memory, so a review resumed under a new lease would otherwise get the full
+        limits again and the calls a crashed attempt already dispatched would be spendable twice. The
+        worker seeds the new budget from the stored rows before any unit dispatches, so the call and
+        token ceilings bind across attempts exactly as they bind within one. Restoring into a budget
+        that has already been used is a programming error and raises, because silently merging two
+        accountings could only undercount.
+        """
+        if calls < 0 or charged_tokens < 0 or costed_calls < 0:
+            raise ValueError("restored accounting cannot be negative")
+        with self._lock:
+            if self._calls or self._charged or self._requests or self._open:
+                raise RuntimeError("a budget can only be restored before its first request")
+            self._calls = calls
+            self._charged = charged_tokens
+            self._stopped = stopped
+            if cost is not None and costed_calls:
+                self._cost = cost
+                self._costed_calls = costed_calls
 
     @property
     def usage(self) -> BudgetUsage:

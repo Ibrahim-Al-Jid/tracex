@@ -17,3 +17,6 @@ Record secret findings as **deferred**. No Gitleaks tool definition, rule or cap
 
 ## Revisit when
 R1.3 delivers redaction of model requests and a test with planted test values passes through evidence, logs, model requests and JSON export, and R1.4 (or a small dedicated set of test values) gives a measured false-positive rate. Then add a Gitleaks tool definition with a pinned version and a capability with positive and clean fixtures through the normal registry path.
+
+## Update 2026-12-03 (ADR-033, D7)
+The redaction gate is now met for logs, metrics and model requests: a planted value is held by no table, report or log line of a run, the key and prompt are scrubbed from logs while a gateway call is in flight, and file text is redacted before it can enter a model request. Two parts of the test are narrower than the gate asks: the run in the test has no finding (the finding path needs Semgrep), and no running code builds a model request yet. The quality gate (a measured false-positive rate) is still open, so the decision stands.

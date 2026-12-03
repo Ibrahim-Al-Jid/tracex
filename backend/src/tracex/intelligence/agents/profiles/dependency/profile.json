@@ -1,0 +1,49 @@
+{
+  "release": "R1",
+  "owner": "AI and specialists",
+  "input_schema": "agent-input-1",
+  "scope": "source_snapshot",
+  "prompt_file": "prompt.md",
+  "id": "AGT-002",
+  "key": "dependency",
+  "display_name": "Dependency specialist",
+  "version": "1",
+  "role": "specialist",
+  "objective": "Interpret deterministic advisory matches with the import facts the code index holds, without judging reachability.",
+  "output_schema": "specialist-output-1",
+  "owns_tools": [
+    "osv-scanner"
+  ],
+  "allowed_reads": [
+    "evidence_lookup",
+    "advisory_lookup",
+    "package_lookup",
+    "weakness_lookup"
+  ],
+  "model": {
+    "structured_output": true,
+    "max_context_tokens": 6000,
+    "max_output_tokens": 1024
+  },
+  "activation": {
+    "needs": "assigned_observations",
+    "min_observations": 1
+  },
+  "limits": {
+    "may_propose_candidates": false,
+    "max_candidates": 0,
+    "max_interpretations": 16,
+    "context_lines": 0,
+    "max_repair_attempts": 1
+  },
+  "stopping": [
+    "completion",
+    "insufficient_evidence",
+    "deadline",
+    "cancellation",
+    "budget_exhausted"
+  ],
+  "fallback": "abstain and keep the deterministic advisory matches unchanged",
+  "evaluation_cohort": "R1.4 development split, dependency cases (split not frozen yet)",
+  "prompt_sha256": "cb6b529e9ad2fa0feec5fcea74c695b993f463c9dc1072eb19e7c92e7f524049"
+}

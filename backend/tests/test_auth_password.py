@@ -317,7 +317,7 @@ def test_development_without_smtp_logs_a_working_token(fresh_db_url, tmp_path, c
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     settings = Settings(session_secret=SecretStr("z" * 40), allowed_origins=[ORIGIN], secret_store_dir=tmp_path / "s",
-                        object_store_dir=tmp_path / "o", environment="development")
+                        object_store_dir=tmp_path / "o", environment="development", dev_log_reset_token=True)
     cl = TestClient(create_app(eng, settings, load_limits(), clock=lambda: NOW), base_url=ORIGIN)
     reg(cl)
     caplog.set_level(logging.DEBUG)

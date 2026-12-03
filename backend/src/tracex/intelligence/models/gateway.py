@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -14,6 +15,7 @@ from typing import Literal
 from uuid import UUID
 
 from tracex.core.limits import Limits
+from tracex.infrastructure.observability.logging import protect
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreUnavailable
 from tracex.intelligence.models.budget import Reservation, ReviewBudget
 from tracex.intelligence.models.contracts import (
@@ -56,6 +58,10 @@ VERIFICATION_FAILURES: dict[ErrorCode, tuple[VerificationStatus, VerificationErr
     "malformed_response": ("malformed_response", "malformed_response"),
     "model_not_available": ("model_not_available", "model_not_available"),
 }
+
+
+#: A usage row is written this many times before the review's budget is stopped.
+USAGE_WRITE_ATTEMPTS = 3
 
 
 class ReviewCancelled(Exception):
@@ -120,6 +126,12 @@ class ModelGateway:
         return ReviewBudget(self.limits.model_calls_per_review, self.limits.total_tokens_per_review)
 
     async def verify(self, connection: ModelConnection) -> VerificationResult:
+        # The key is protected in the log scrubber from the moment it is read until the check ends, so a value
+        # that no pattern knows still cannot reach a log line through a provider's error text.
+        with ExitStack() as guard:
+            return await self._verify(connection, guard)
+
+    async def _verify(self, connection: ModelConnection, guard: ExitStack) -> VerificationResult:
         started = monotonic()
 
         def result(status: VerificationStatus, code: VerificationErrorCode | None = None) -> VerificationResult:
@@ -144,6 +156,7 @@ class ModelGateway:
         except Exception as exc:
             log.warning("Model verification failed: %s", type(exc).__name__)
             return result("error", "verification_failed")
+        guard.enter_context(protect(key))
 
         adapter = self.providers[connection.provider]
         for attempt in range(3):
@@ -176,9 +189,12 @@ class ModelGateway:
         The same ``request_id`` may be retried after a failed attempt; a duplicate of an in-flight or
         completed request is refused without touching the request's recorded state.
         """
-        dispatched = await self._dispatch(connection, request, budget, request_id, cancelled)
+        # The prompt, and below it the key, are protected in the log scrubber while the request is in flight.
+        with ExitStack() as guard:
+            guard.enter_context(protect(*(message.content for message in request.messages)))
+            dispatched = await self._dispatch(connection, request, budget, request_id, cancelled, guard)
         try:
-            await self._write_all(dispatched.attempts)
+            await self._write_all(dispatched.attempts, budget)
         except asyncio.CancelledError:
             # The caller stopped waiting while the rows were being written. The writes still finish (they run
             # shielded), so the accounting is whole, but the caller will never see this answer. The call was
@@ -188,30 +204,39 @@ class ModelGateway:
             raise
         return dispatched.response
 
-    async def _write_all(self, records: list[ModelUsageRecord]) -> None:
-        """Write every record in one task that a cancellation of the caller cannot interrupt."""
+    async def _write_all(self, records: list[ModelUsageRecord], budget: ReviewBudget) -> None:
+        """Write every record in one task that a cancellation of the caller cannot interrupt.
+
+        A record that still cannot be written after its retries stops the review's budget: the call was made and
+        charged, the durable accounting is short by one row, and the review must not dispatch again on numbers it
+        cannot trust. The agent run's own usage (written with its outcome) still carries the call across a restart.
+        """
         if self.usage_sink is None or not records:
             return
 
         async def run() -> None:
             for record in records:
-                await self._write(record)
+                if not await self._write(record):
+                    budget.stop()
 
         await asyncio.shield(asyncio.ensure_future(run()))
 
-    async def _write(self, record: ModelUsageRecord) -> None:
+    async def _write(self, record: ModelUsageRecord) -> bool:
         if self.usage_sink is None:
-            return
-        try:
-            await asyncio.to_thread(self.usage_sink, record)
-        except Exception as exc:
-            # Accounting must never turn a completed generation into a failure; the gap is logged.
-            # The exception type is enough to tell a schema or permission fault from a transient one,
-            # and nothing from the record itself (no prompt, no key) goes into the log.
-            log.warning("Model usage could not be recorded for review accounting: %s", type(exc).__name__)
+            return True
+        for attempt in range(USAGE_WRITE_ATTEMPTS):
+            try:
+                await asyncio.to_thread(self.usage_sink, record)
+                return True
+            except Exception as exc:
+                # The exception type is enough to tell a schema or permission fault from a transient one,
+                # and nothing from the record itself (no prompt, no key) goes into the log.
+                log.warning("Model usage could not be recorded for review accounting (attempt %d): %s",
+                            attempt + 1, type(exc).__name__)
+        return False
 
     async def _dispatch(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
-                        request_id: UUID, cancelled: asyncio.Event | None) -> _Dispatch:
+                        request_id: UUID, cancelled: asyncio.Event | None, guard: ExitStack) -> _Dispatch:
         started = monotonic()
         model = request.model
         # What this logical request has cost the review, across every attempt it made.
@@ -327,6 +352,7 @@ class ModelGateway:
                 # the store's own error is logged, only the exception type.
                 log.warning("The provider credential could not be read: %s", type(exc).__name__)
                 return failure("secret_store_unavailable")
+            guard.enter_context(protect(key))
 
             # Counting input tokens is a metadata request: it never produces output and spends no call slot.
             if budget.exhausted:
@@ -474,7 +500,7 @@ class ModelGateway:
                     # reached the provider: the slot and the tokens go back and no row is written.
                     budget.abandon(pending)
             budget.fail(request_id)
-            await self._write_all(attempts)
+            await self._write_all(attempts, budget)
             raise
 
 

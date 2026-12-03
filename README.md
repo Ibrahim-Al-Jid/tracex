@@ -5,7 +5,7 @@ TraceX is an evidence-first security review tool for source code. You upload a p
 **Who it is for:** developers and small teams who want a reviewable security report on a JavaScript or TypeScript codebase and need to know what the tool did not look at.
 
 ## Current stage (honest)
-Foundation is built and release R1 is in progress. Reviews run the static pipeline. The [model gateway](docs/foundation/model-gateway.md) supports model connections for OpenAI, Anthropic, Gemini and OpenRouter. Live provider validation and worker integration are pending. Ten analyser checks exist, all `experimental`: four Express rules (Semgrep), five internal package and lockfile checks, and one offline dependency-scanning capability (OSV-Scanner). GitHub intake has no route yet, so it answers 404. There is no upload or report screen in the web app, no real email delivery (password reset tokens are only written to the log in development) and the worker has not been run in Docker. See `docs/foundation/known-gaps.md` for the full list and `docs/roadmap.md` (PR branch `docs/staged-roadmap`) for the stages.
+Foundation is built and release R1 is in progress. Reviews run the static pipeline. The [model gateway](docs/foundation/model-gateway.md) supports model connections for OpenAI, Anthropic, Gemini and OpenRouter. Live provider validation and worker integration are pending. Ten analyser checks exist, all `experimental`: four Express rules (Semgrep), five internal package and lockfile checks, and one offline dependency-scanning capability (OSV-Scanner). GitHub intake has no route yet, so it answers 404. There is no upload or report screen in the web app, no real email delivery (password reset tokens are not logged unless `TRACEX_DEV_LOG_RESET_TOKEN` is set in development) and the worker has not been run in Docker. See `docs/foundation/known-gaps.md` for the full list and `docs/roadmap.md` (PR branch `docs/staged-roadmap`) for the stages.
 
 ## Reference spike: read this before starting R1
 Much of what is in this repository (projects, uploads, scans, findings, evidence, report, model connections, the four web screens, the single Semgrep rule) is a **reference spike** that proves the foundation end to end. It is deliberately minimal and **is not finished R1 work**; R1 replaces or extends it. Spike files carry a `REFERENCE SPIKE` comment. Everything built so far, spike included, is stage zero scope: stage zero is our own addition that covers and extends the Blueprint's P1 foundation package, and R1 starts clean. The exact inventory of what is spike, what is foundation and what does not exist is in `docs/foundation/r1-boundary.md`.
@@ -34,8 +34,8 @@ Run the API by hand: set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32+ cha
 
 ## Configuration
 Copy `.env.example` to `.env` and fill what you need. Password reset sends mail over SMTP (ADR-021): set `TRACEX_SMTP_HOST`
-outside development, where the app refuses to start without it. In development without a relay the token is written to the
-server log instead, so a reset can be finished locally.
+outside development, where the app refuses to start without it. In development without a relay the token is not logged. Set `TRACEX_DEV_LOG_RESET_TOKEN=true` (off by default) to write it to the
+server log so a reset can be finished locally.
 
 ## Run on Docker (Windows PowerShell)
 Prerequisite: Docker Desktop running.
