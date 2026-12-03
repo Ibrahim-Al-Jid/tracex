@@ -21,7 +21,14 @@ from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
-from tracex.intelligence.models.providers import AnthropicProvider, GeminiProvider, OpenAIProvider, OpenRouterProvider, ProviderOutput
+from tracex.intelligence.models.providers import (
+    AnthropicProvider,
+    GeminiProvider,
+    ModelNotAvailable,
+    OpenAIProvider,
+    OpenRouterProvider,
+    ProviderOutput,
+)
 from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
 
 CANARY = "synthetic-private-value-654321"
@@ -54,7 +61,7 @@ def gateway(*, selector=None, usage_sink=None, **overrides):
 
 
 @pytest.mark.parametrize(("status", "expected"), [(401, "invalid"), (429, "rate_limited"), (503, "unavailable"),
-                                                   (404, "model_not_available"), (403, "model_not_available")])
+                                                   (404, "model_not_available"), (403, "invalid")])
 def test_verification_statuses(status, expected):
     model_gateway, adapter = gateway(verify=AsyncMock(side_effect=response_error(status)))
     result = asyncio.run(model_gateway.verify(CONNECTION))
@@ -147,14 +154,56 @@ def test_transient_rejection_releases_its_reservation_and_the_retry_is_billed_on
 
 
 def test_unknown_outcome_keeps_its_reservation_and_the_retry_reserves_again():
-    model_gateway, adapter = gateway(generate=AsyncMock(
-        side_effect=[TimeoutError, ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))],
-    ))
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(
+        usage_sink=records.append,
+        generate=AsyncMock(
+            side_effect=[TimeoutError, ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))],
+        ),
+    )
     budget = ReviewBudget(12, 24000)
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
     assert result.status == "completed"
     # A timeout may still be billed, so its 26-token reservation stays; the successful call adds 15.
     assert budget.usage.calls == 2 and budget.usage.charged_tokens == 41
+    # The request reports what the review paid for it, and each dispatched attempt has its own row.
+    assert result.charged_tokens == 41
+    assert [(record.status, record.error_code, record.charged_tokens) for record in records] == [
+        ("error", "timeout", 26), ("completed", None, 15),
+    ]
+
+
+def test_a_call_that_cannot_fit_makes_no_count_request():
+    """When the remaining headroom is below the output cap alone, the gateway refuses before counting."""
+    model_gateway, adapter = gateway()
+    budget = ReviewBudget(12, 15)  # smaller than the 16-token output cap
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.error.code == "budget_exceeded"
+    adapter.count_tokens.assert_not_awaited()
+    adapter.generate.assert_not_awaited()
+    assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
+
+
+def test_usage_rows_reconcile_with_the_budget():
+    """A retried request writes one row per dispatched call, and the rows add up to the budget."""
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(
+        usage_sink=records.append,
+        generate=AsyncMock(side_effect=[
+            TimeoutError,  # unknown outcome: the reservation stays charged
+            response_error(429),  # definitive rejection: released
+            ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15)),
+        ]),
+    )
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.status == "completed"
+    assert [(record.status, record.error_code, record.charged_tokens) for record in records] == [
+        ("error", "timeout", 26), ("error", "rate_limited", 0), ("completed", None, 15),
+    ]
+    assert result.charged_tokens == sum(record.charged_tokens for record in records) == 41
+    assert budget.usage.charged_tokens == 41
+    assert budget.usage.calls == len(records) == 3
 
 
 def test_failed_logical_request_may_be_retried_with_the_same_id():
@@ -478,7 +527,10 @@ def test_verification_distinguishes_bad_response_and_missing_secret_from_authent
 
 
 def test_verification_does_not_treat_model_permission_as_an_invalid_key():
-    model_gateway, adapter = gateway(verify=AsyncMock(side_effect=response_error(403)))
+    # Only a model lookup can tell these apart, so the adapter raises ModelNotAvailable rather than
+    # leaving the gateway to read a bare 403. The real per-adapter lookups are covered in
+    # tests/test_d2_verification.py.
+    model_gateway, adapter = gateway(verify=AsyncMock(side_effect=ModelNotAvailable()))
     result = asyncio.run(model_gateway.verify(CONNECTION))
     assert result.status == "model_not_available" and result.error_code == "model_not_available"
     assert "cannot use the configured model" in result.message

@@ -66,6 +66,18 @@ class InvalidCredential(Exception):
     pass
 
 
+class ModelNotAvailable(Exception):
+    """The credential is valid but cannot reach the configured model.
+
+    Raised by the adapters whose verification is a model lookup, because only a lookup can tell a
+    key that lacks access to one model from a key the provider rejects outright.
+    """
+
+
+class ProviderEndpointError(Exception):
+    """The provider answered 404 to a request that was not a model lookup, so the endpoint is wrong."""
+
+
 def matches_model(returned_id: object, requested_id: str) -> bool:
     if not isinstance(returned_id, str):
         return False
@@ -104,7 +116,22 @@ def error_for(code: ErrorCode) -> GatewayError:
     return GatewayError(code=code, message=message, retryable=retryable)
 
 
-def normalize_error(exc: Exception, *, verification: bool = False) -> GatewayError:
+def status_code(exc: Exception) -> int | None:
+    """The HTTP status the provider answered with, when the exception carries one."""
+    if isinstance(exc, (openai.APIStatusError, anthropic.APIStatusError)):
+        return exc.status_code
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code
+    if isinstance(exc, google_errors.APIError):
+        return exc.code
+    return None
+
+
+def normalize_error(exc: Exception) -> GatewayError:
+    if isinstance(exc, ModelNotAvailable):
+        return error_for("model_not_available")
+    if isinstance(exc, ProviderEndpointError):
+        return error_for("provider_error")
     if isinstance(exc, InvalidCredential):
         return error_for("invalid")
     if isinstance(exc, (TimeoutError, httpx.TimeoutException, httpx2.TimeoutException, openai.APITimeoutError, anthropic.APITimeoutError)):
@@ -114,32 +141,24 @@ def normalize_error(exc: Exception, *, verification: bool = False) -> GatewayErr
     if isinstance(exc, (MalformedResponse, ValueError, AttributeError, openai.APIResponseValidationError,
                         anthropic.APIResponseValidationError)):
         return error_for("malformed_response")
-    status: int | None = None
-    if isinstance(exc, (openai.APIStatusError, anthropic.APIStatusError)):
-        status = exc.status_code
-    elif isinstance(exc, httpx.HTTPStatusError):
-        status = exc.response.status_code
-    elif isinstance(exc, google_errors.APIError):
-        status = exc.code
+    if isinstance(exc, google_errors.APIError) and isinstance(exc.details, dict):
         # Gemini's API returns 400 for some invalid API keys.
-        if isinstance(exc.details, dict):
-            error = exc.details.get("error", exc.details)
-            details = error.get("details", []) if isinstance(error, dict) else []
-            if isinstance(details, list):
-                for item in details:
-                    if isinstance(item, dict) and item.get("reason") == "API_KEY_EXPIRED":
-                        return error_for("credential_expired")
-                if any(
-                    isinstance(item, dict) and item.get("reason") == "API_KEY_INVALID"
-                    for item in details
-                ):
-                    return error_for("invalid")
+        error = exc.details.get("error", exc.details)
+        details = error.get("details", []) if isinstance(error, dict) else []
+        if isinstance(details, list):
+            for item in details:
+                if isinstance(item, dict) and item.get("reason") == "API_KEY_EXPIRED":
+                    return error_for("credential_expired")
+            if any(isinstance(item, dict) and item.get("reason") == "API_KEY_INVALID" for item in details):
+                return error_for("invalid")
+    status = status_code(exc)
     if status == 401:
         return error_for("invalid")
     if status == 403:
-        # A verified key without access to the catalogue model is not a bad credential.
-        return error_for("model_not_available" if verification else "invalid")
+        # A 403 is a key problem unless a model lookup turned it into ModelNotAvailable first.
+        return error_for("invalid")
     if status == 404:
+        # Every remaining call that can answer 404 is a call about one model, so the model is what is missing.
         return error_for("model_not_available")
     if status == 429:
         return error_for("rate_limited")
@@ -192,8 +211,14 @@ class OpenAIProvider:
         return [{"role": message.role, "content": message.content} for message in payload.messages]
 
     async def verify(self, key: str, model: str, timeout: float) -> None:
-        async with self.client(key, timeout) as client:
-            result = await client.models.retrieve(model)
+        try:
+            async with self.client(key, timeout) as client:
+                result = await client.models.retrieve(model)
+        except Exception as exc:
+            # This is a model lookup, so a 403 or 404 means the key cannot reach this model.
+            if status_code(exc) in {403, 404}:
+                raise ModelNotAvailable from exc
+            raise
         if result.object != "model" or not matches_model(result.id, model):
             raise MalformedResponse
 
@@ -233,8 +258,14 @@ class AnthropicProvider:
         ]
 
     async def verify(self, key: str, model: str, timeout: float) -> None:
-        async with self.client(key, timeout) as client:
-            result = await client.models.retrieve(model)
+        try:
+            async with self.client(key, timeout) as client:
+                result = await client.models.retrieve(model)
+        except Exception as exc:
+            # This is a model lookup, so a 403 or 404 means the key cannot reach this model.
+            if status_code(exc) in {403, 404}:
+                raise ModelNotAvailable from exc
+            raise
         if result.type != "model" or not matches_model(result.id, model):
             raise MalformedResponse
 
@@ -286,8 +317,14 @@ class GeminiProvider:
         ]
 
     async def verify(self, key: str, model: str, timeout: float) -> None:
-        async with self.client(key, timeout).aio as client:
-            result = await client.models.get(model=model)
+        try:
+            async with self.client(key, timeout).aio as client:
+                result = await client.models.get(model=model)
+        except Exception as exc:
+            # This is a model lookup, so a 403 or 404 means the key cannot reach this model.
+            if status_code(exc) in {403, 404}:
+                raise ModelNotAvailable from exc
+            raise
         if result.name != f"models/{model}":
             raise MalformedResponse
         if result.supported_actions is not None and "generateContent" not in result.supported_actions:
@@ -336,9 +373,15 @@ class OpenRouterProvider:
                                  headers={"Authorization": f"Bearer {key}"})
 
     async def verify(self, key: str, model: str, timeout: float) -> None:
-        async with self.client(key, timeout) as client:
-            response = await client.get("key")
-            response.raise_for_status()
+        try:
+            async with self.client(key, timeout) as client:
+                response = await client.get("key")
+                response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            # Checking a key is not a model lookup, so a 404 here is a wrong endpoint or base URL.
+            if exc.response.status_code == 404:
+                raise ProviderEndpointError from exc
+            raise
         body = response.json()
         data = body.get("data") if isinstance(body, dict) else None
         if not isinstance(data, dict) or not isinstance(data.get("is_management_key"), bool):

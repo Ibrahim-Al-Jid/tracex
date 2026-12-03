@@ -46,8 +46,8 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_records | **Declared, not enforced.** Nothing reads it yet. |
 | analyzer_tasks_per_review | **Declared, not enforced.** Nothing reads it yet. |
-| model_calls_per_review | Enforced by the model gateway's shared review budget, as dispatched generations (retries included; counting input tokens spends no slot). Worker integration is pending. |
-| total_tokens_per_review | The gateway reserves tokens before each generation and reconciles provider-reported usage; a definitive rejection releases its reservation and an unknown outcome keeps it. Worker integration is pending. |
+| model_calls_per_review | Enforced by the model gateway's shared review budget, as dispatched generations (retries included; counting input tokens spends no slot and no tokens). Worker integration is pending. |
+| total_tokens_per_review | The gateway reserves tokens before each generation and reconciles provider-reported usage; a definitive rejection releases its reservation and an unknown outcome keeps it. The pre-call token count is charged neither tokens nor a call slot, because it produces no output. It is bounded only in the weak sense that the gateway refuses with `budget_exceeded` before counting when the request's smallest possible reservation (its output cap plus thinking allowance) no longer fits the remaining headroom; a count that goes out and comes back too large still fails at reservation. Nothing bounds how many times a caller repeats a refused request, so the review loop has to stop on `budget_exceeded`. Worker integration is pending. |
 | review_wall_seconds | **Declared, not enforced.** Nothing reads it yet. |
 | raw_diagnostic_ttl_seconds | **Declared, not enforced.** Nothing reads it yet. |
 | audit_retention_days | **Declared, not enforced.** Nothing reads it yet. |
