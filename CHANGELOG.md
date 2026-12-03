@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the findings list reads its evidence in one query (owner 1)
+- `_findings` in `api/routes_extra.py` ran one `finding_evidence` query per occurrence on the page, so a page of two hundred findings was two hundred extra statements and the cost grew with the page. The page's evidence is now one query, grouped by occurrence in Python, with the order preserved (occurrence, then evidence id).
+- Measured on a seeded run of 25 findings: 29 statements before, 25 of them evidence reads; 5 after, one of them an evidence read. The count no longer moves with the page.
+- `backend/tests/test_finding_read_cost.py` pins it: exactly one evidence statement per page, plus a total-statement bound a per-occurrence loop cannot meet. On the old code it fails with "25 evidence statements for a page of 25 findings"; it passes now.
+- This is the defect #40 fixed for the single-finding read, applied to the list, and `docs/foundation/structure.md` already listed it as a prerequisite for the load test.
+
 ## Unreleased: the finding rows move to the findings service (owner 1)
 - `modules/reviews/pipeline.py` wrote the `findings`, `finding_occurrences` and `finding_evidence` rows inline, three statements deep inside one publication function that also owns stages, observations, evidence, candidates, validation, risk and coverage. Those three tables are now written by `modules/findings/service.py:record_occurrence`, which returns the finding id, this run's occurrence id and how many evidence links landed.
 - The rules did not change, they moved: a fingerprint is unique per project and version, so a second run of the same unchanged weakness updates the finding's timestamp instead of creating a second finding, and every tool-observation evidence row supports the occurrence it was clustered into. Both are now written down in the module that owns them, next to the constant that names the relation.
