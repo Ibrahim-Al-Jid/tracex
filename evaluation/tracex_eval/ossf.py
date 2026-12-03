@@ -60,7 +60,10 @@ def _validate_case(path: Path, doc: Any) -> dict[str, Any]:
         block = doc.get(side)
         if not isinstance(block, dict) or not isinstance(block.get("commit"), str) or not _COMMIT.fullmatch(block["commit"]):
             raise _case_error(path, f"{side}.commit must be a 7 to 40 character lowercase hex id")
-    for w in doc["prePatch"].get("weaknesses", []) or []:
+    weaknesses = doc["prePatch"].get("weaknesses", [])
+    if not isinstance(weaknesses, list):
+        raise _case_error(path, "prePatch.weaknesses must be a list")
+    for w in weaknesses:
         location = w.get("location") if isinstance(w, dict) else None
         if (not isinstance(location, dict) or not isinstance(location.get("file"), str) or not location["file"]
                 or not isinstance(location.get("line"), int) or isinstance(location.get("line"), bool)

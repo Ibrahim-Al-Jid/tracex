@@ -114,6 +114,15 @@ def test_a_weakness_without_a_usable_location_is_rejected(tmp_path, monkeypatch)
     assert len(ossf.load_cases()) == 1
 
 
+def test_weaknesses_that_is_not_a_list_is_rejected_by_name(tmp_path, monkeypatch):
+    """A null or scalar `weaknesses` would pass a loose check and then raise TypeError inside the scan pool."""
+    monkeypatch.setattr(ossf, "ROOT", tmp_path)
+    for bad in (None, "a.js", 3):
+        _write_case(tmp_path, "CVE-N.json", {**GOOD_CASE, "prePatch": {"commit": "a" * 40, "weaknesses": bad}})
+        with pytest.raises(ValueError, match="weaknesses must be a list"):
+            ossf.load_cases()
+
+
 def test_unreadable_tool_output_is_a_tool_error_for_that_case(tmp_path, monkeypatch):
     (tmp_path / "target").mkdir()
     monkeypatch.setattr(ossf.subprocess, "run",
