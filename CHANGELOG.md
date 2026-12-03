@@ -8,6 +8,13 @@
 - The test asserts only what is structural: the statement count does not grow with the report, the largest hash is the whole body, and a poll with no report hashes no body. The wall-clock figures are printed, never asserted.
 - No behaviour change.
 
+## Unreleased: the rest of the routes answer with response models, and the export is one call (owner 1)
+- The routes in `api/routes_extra.py` returned plain `dict`s, so their public shapes were undocumented and the generated TypeScript said nothing about them: the six model-connection routes, the findings list and one finding, the evidence page and the finding override. They build pydantic models and declare them as `response_model` now: `ConnectionOut`, `ConnectionListOut`, `ModelListOut`, `VerificationHistoryOut`, `FindingOut`, `FindingListOut`, `EvidenceOut`, `EvidenceListOut` and `OverrideOut`.
+- Two shapes the models made explicit, and both were already true: an evidence `locator` is the structured object that was stored (file and line), not a string, and a finding's `confidence` is the policy's band ("low", "medium", "high"), not a number. The first attempts at the models said otherwise and the routes refused to answer, which is the model doing its job.
+- The export is one call now. `api/routes_extra.py` read the stored report, recorded the export audit entry and composed the download name; `modules/reviews/report.py:export` does all three and returns the document and its filename, next to the `load_report` and `build_export` it already owned. The report route itself already reads its body through `modules/reviews/service.py`.
+- `contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts` are regenerated in the same commit.
+- No behaviour change: same bodies, same headers, same audit entries.
+
 ## Unreleased: the last writer of the stage rows goes through the stages module (owner 1)
 - `modules/reviews/stages.py` already owned the stage vocabulary and the writes the API and the pipeline make. One path still wrote `stage_runs` itself: `infrastructure/jobs/leases.py` failed every open stage inline, with the state and the reason spelled out, when a job had used all three of its attempts. Change what a failed stage means in the stages module and that writer would have kept the old meaning.
 - The queue no longer decides what a dead run looks like. `claim_next` returns an `Exhausted` (the job, its project and its run) and writes nothing for it; `modules/reviews/pipeline.py:abandon` closes the job, the run and the open stages, in the claim's transaction, through `stages.fail_open`. So the job, the run and the stages still close together or not at all, and the stage words come from one place.
