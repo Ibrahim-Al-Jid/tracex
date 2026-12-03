@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: one finding is read with one query, not with the whole run (owner 1)
+- `GET /v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}` read every occurrence of the run through `_findings` and then picked the one asked for in Python, and `_findings` runs one evidence query per occurrence. On a run of 25 findings that was 29 statements to answer one question, and the cost grew with the run, which is the thing that gets big. The finding id is now part of the occurrence query (`AND o.finding_id = CAST(:fid AS uuid)`), so the route reads one occurrence and its evidence: 5 statements, the same whether the run holds 25 findings or thousands.
+- `backend/tests/test_finding_read_cost.py` counts the statements a single-finding read executes against a run of 25 findings, and asserts the filter is in the query rather than a loop in Python. Both tests fail on the old code (29 statements) and pass on the new one (5).
+
 ## Unreleased: the rate limiter believes X-Forwarded-For only from a trusted proxy (owner 1)
 - `client_key` took the first `X-Forwarded-For` entry whenever the header was present. The header is whatever the caller sends unless a proxy in front wrote it, so any caller that could reach the API directly chose its own bucket (the login, register and reset limits then bound nothing) and could name another client's address to spend that client's bucket instead. The header is now believed only when the socket peer is in the new `TRACEX_TRUSTED_PROXIES` list, which is empty by default and validated at startup as addresses or networks; the chain is walked from the right, skipping our own proxies, and a chain that cannot be read falls back to the socket peer.
 - `compose.yaml` puts the web proxy and the API on a pinned `edge` network (172.30.0.0/24) and names it as trusted, so the local stack keeps one bucket per client instead of one bucket for everybody behind nginx.
