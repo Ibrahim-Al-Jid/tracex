@@ -5,6 +5,7 @@ import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
+import { ReportPage } from "../pages/ReportPage";
 import { ScanDetailPage } from "../pages/ScanDetailPage";
 import { SettingsPage } from "../pages/SettingsPage";
 
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
           { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
+          { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
           { path: "/settings", element: <SettingsPage /> },
         ],
       },
