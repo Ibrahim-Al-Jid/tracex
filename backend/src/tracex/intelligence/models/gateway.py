@@ -251,13 +251,24 @@ class ModelGateway:
         try:
             if not await self._current_ready(connection, deadline, cancelled):
                 return failure("connection_not_ready")
+        except ReviewCancelled:
+            return failure("cancelled")
+        except TimeoutError:
+            return failure("timeout" if monotonic() >= deadline else "connection_not_ready")
+        except Exception:
+            # The readiness policy is application code and a local fault, never a provider outage.
+            return failure("connection_not_ready")
+        try:
             key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, cancelled)
         except ReviewCancelled:
             return failure("cancelled")
         except TimeoutError:
-            return failure("timeout")
+            # The store did not answer in time. That is a local fault unless the review itself ran out of time.
+            return failure("timeout" if monotonic() >= deadline else "credential_unavailable")
         except Exception:
-            return failure("unavailable")
+            # A deleted, denied or unreadable secret is permanent, not a provider outage: no provider call
+            # was made, so it must not be answered with the degraded static fallback.
+            return failure("credential_unavailable")
 
         # Counting input tokens is a metadata request: it never produces output and spends no call slot.
         if budget.exhausted:
@@ -287,8 +298,9 @@ class ModelGateway:
             except TimeoutError:
                 return failure("timeout")
             except Exception:
-                # The readiness policy is application code: a failure in it is an answer, not an escape.
-                return failure("unavailable")
+                # The readiness policy is application code: a failure in it is an answer, not an escape, and
+                # it is a local fault, so it is never an outage and never gets the fallback.
+                return failure("connection_not_ready")
             reservation = budget.reserve(reserved)
             if reservation is None:
                 return failure("budget_exceeded")

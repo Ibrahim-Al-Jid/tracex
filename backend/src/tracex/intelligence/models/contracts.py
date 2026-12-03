@@ -41,6 +41,7 @@ def verification_message(status: VerificationStatus, code: VerificationErrorCode
 ErrorCode = Literal[
     "invalid", "credential_expired", "revoked", "rate_limited", "unavailable", "timeout", "malformed_response", "provider_error",
     "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready", "model_not_available",
+    "credential_unavailable",
 ]
 
 
@@ -102,6 +103,7 @@ class StaticFallback(Contract):
     message: str = Field(min_length=1)
     degraded: bool = True
     # What the model layer knows deterministically about the request it could not judge.
+    # Generation attempts dispatched, retries included; the input-token count is not one of them.
     model_calls: int = Field(ge=0)
     charged_tokens: int = Field(ge=0)
 
@@ -116,7 +118,8 @@ class GenerationResponse(Contract):
     error: GatewayError | None = None
     # Charged tokens (the reservation the review paid for this call), distinct from reported usage.
     charged_tokens: int = Field(default=0, ge=0)
-    # Provider calls this request actually dispatched, retries included.
+    # Generation attempts this request dispatched, retries included. The input-token count is a metadata
+    # request that spends no call slot, so it is not counted here either.
     model_calls: int = Field(default=0, ge=0)
     # Money, only when the model profile carries prices. None means "not priced", never "free".
     cost: Decimal | None = Field(default=None, ge=0)

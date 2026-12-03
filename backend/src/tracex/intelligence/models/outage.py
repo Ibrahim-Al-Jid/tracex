@@ -5,8 +5,11 @@ after a cancel". The gateway owns the first, third and fourth inside one request
 three times, never past the request deadline, always answers with a typed safe error, and abandons
 everything when the caller cancels. This module owns the second.
 
-An outage is a provider that cannot serve the request now: unavailable, a timeout, or a rate limit
-that outlasted the deadline. Everything else the gateway can answer is not an outage. A rejected key,
+An outage is a provider that cannot serve the request now: unavailable, a timeout, or a rate limit the
+provider is still applying when the request has nowhere left to wait (the retries ran out, the pause
+would have run past the deadline, or the input-token count itself was refused). A rate limit answered
+on an early attempt is retried, not reported as an outage. Everything else the gateway can answer is
+not an outage. A rejected key,
 a model the key cannot use, a malformed response, a bad request, an exhausted budget or a refused
 duplicate are all definitive answers, and pretending they were an outage would hide a real fault.
 

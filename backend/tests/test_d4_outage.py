@@ -9,12 +9,13 @@ cancel that stops the request without leaving a retry behind.
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
 from tests.test_model_gateway import CANARY, CONNECTION, gateway, request, response_error
 
+from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationResponse, Usage
 from tracex.intelligence.models.outage import OUTAGE_CODES, fallback_for, is_outage
@@ -207,3 +208,80 @@ def test_a_cancel_during_a_call_abandons_it_without_retrying():
     assert left == set()
     # The dispatched call was abandoned, so its reservation stays charged, once.
     assert budget.usage.calls == 1 and budget.usage.charged_tokens == 26
+
+
+# --- local faults are not outages ----------------------------------------------------------------
+
+def test_a_secret_that_cannot_be_read_is_definitive_and_never_falls_back():
+    """A deleted or denied secret is permanent, and no provider call was made for it."""
+    for failure in (KeyError("secret not available"), SecretStoreUnavailable("store down")):
+        model_gateway, adapter = gateway()
+        model_gateway.secrets.get.side_effect = failure
+        budget = ReviewBudget(12, 24_000)
+        result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+        assert result.error.code == "credential_unavailable"
+        assert result.fallback is None
+        assert result.model_calls == 0 and budget.usage.calls == 0
+        adapter.generate.assert_not_awaited()
+
+
+def test_a_failing_readiness_policy_is_definitive_and_never_falls_back():
+    """The policy is our own code: a failure in it is a local fault, not a provider outage."""
+    model_gateway, adapter = gateway()
+    model_gateway.is_current_ready = Mock(side_effect=RuntimeError("policy bug"))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert result.error.code == "connection_not_ready"
+    assert result.fallback is None
+    adapter.generate.assert_not_awaited()
+
+
+# --- the boundaries ------------------------------------------------------------------------------
+
+def test_a_retry_delay_equal_to_the_remaining_time_ends_the_request(monkeypatch):
+    """The pause is compared with `>=`: a pause that would fill the remaining time is not slept."""
+    limited = response_error(429)
+    limited.response.headers["retry-after"] = "1"
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=limited))
+    # A frozen clock makes the remaining time exactly the request timeout, so delay == remaining.
+    monkeypatch.setattr("tracex.intelligence.models.gateway.monotonic", lambda: 1000.0)
+    result = asyncio.run(model_gateway.generate(
+        CONNECTION, request(timeout_seconds=1), model_gateway.new_budget(), uuid4()))
+    assert result.error.code == "rate_limited"
+    assert result.fallback.reason == "rate_limited"
+    adapter.generate.assert_awaited_once()
+
+
+def test_a_cancel_that_lands_between_attempts_ends_the_request_as_cancelled(monkeypatch):
+    """The loop-top guard: a cancel arriving after the retry pause ends the request as cancelled.
+
+    The interleaving is a race in real time, so the pause is made to complete and land the cancel as it
+    returns. The clock is moved past the deadline at the same moment, which is what makes the guard
+    observable: without it the next iteration would answer `timeout`, and a cancel is not a timeout.
+    """
+    from tracex.intelligence.models import gateway as gateway_module
+
+    class Clock:
+        now = 1000.0
+
+        def __call__(self) -> float:
+            return self.now
+
+    clock = Clock()
+    monkeypatch.setattr(gateway_module, "monotonic", clock)
+    cancelled = asyncio.Event()
+    real_run = gateway_module._run
+
+    async def run(operation, deadline, flag):
+        if getattr(operation, "func", None) is asyncio.sleep:
+            cancelled.set()
+            clock.now = deadline + 1
+            return None
+        return await real_run(operation, deadline, flag)
+
+    monkeypatch.setattr(gateway_module, "_run", run)
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=response_error(503)))
+    result = asyncio.run(model_gateway.generate(
+        CONNECTION, request(), model_gateway.new_budget(), uuid4(), cancelled))
+    assert (result.status, result.error.code) == ("cancelled", "cancelled")
+    assert result.fallback is None
+    adapter.generate.assert_awaited_once()

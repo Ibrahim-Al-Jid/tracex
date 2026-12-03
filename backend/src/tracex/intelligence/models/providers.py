@@ -108,6 +108,7 @@ ERROR_MESSAGES: dict[ErrorCode, tuple[str, bool]] = {
     "duplicate_request": ("This model request has already been submitted for the review.", False),
     "connection_not_ready": ("A verified connection for the selected provider is required.", False),
     "model_not_available": ("The credential cannot use the selected model.", False),
+    "credential_unavailable": ("The provider credential could not be read.", False),
 }
 
 
