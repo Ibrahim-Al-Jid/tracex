@@ -1,12 +1,20 @@
 # Changelog
 
 
+## Unreleased: evaluation scores labelled instances, not only cases (owner 1)
+- The OSSF harness scored a case as detected when any labelled weakness was found, so a case that labels two distinct instances read as a full detection when only one of them was found, and `line_hits` and `file_hits` counted cases rather than instances. Each labelled weakness is now scored on its own, and the report carries `weaknesses_total`, `weaknesses_file_hit` and `weaknesses_line_hit` next to the case-level fields, which still say whether a case was detected at all. A case that labels an instance in `a.js` and another in `b.js`, with only `a.js` found, now reads 1 of 2 instances instead of a hit.
+- `evaluation/tests/test_ossf.py` covers both halves: two labelled instances scored separately, and the report aggregating instance counts alongside case counts.
+- The two committed reports in `evaluation/reports/` were produced before this change and carry the case-level fields only. They are not regenerated here, because a run needs the dataset and a Semgrep run, so their instance counts arrive with the next full run.
+- Left alone on purpose: `tracex_eval/scoring.py` still keys a match on `(weakness_id, path)`, so two instances of one weakness in the same file are indistinguishable in a manifest case. The manifest schema has no line or instance field to key on, and adding one changes the manifest format, so it is a separate change.
+
 
 ## Unreleased: an upload is spooled while it is read, not accumulated in memory (owner 1)
 - `PUT /v1/projects/{project_id}/upload-intents/{intent_id}/content` built the body with `data += chunk`, which copies the whole body again for every chunk and keeps one copy alive until the request ends. Measured here on a 50 MiB archive arriving in 64 KiB chunks: 5.2 s of copying and 100 MiB of peak memory for one upload, and the same again for every concurrent upload. The body now goes through `spool_body` (`modules/ingestion/spool.py`), which hashes each chunk as it arrives and writes it to a spool that stays in memory up to 1 MiB and rolls over to a temporary file past that. The same archive now takes 32 ms and peaks at 1.2 MiB. The cap is the declared size bounded by `zip_max_compressed_bytes`, checked before a chunk is written, so a body that sends more than it declared is refused without the extra bytes being stored.
 - `ObjectStore.put_stream(key, source)` stores from a readable stream and hashes the copy as it writes, so the store does not need the whole object in memory either. The local adapter copies in 1 MiB chunks; `put` stays for callers that already hold bytes.
 - `backend/tests/test_upload_spool.py`: a 32 MiB body peaks under 6 MiB of traced memory, the cap is enforced before the extra bytes are spooled, storing a 32 MiB file stays under the same bound, and an oversized body leaves the intent open for the bytes it declared.
 - Still open, and recorded in `known-gaps.md`: finalize reads the stored archive and the ZIP validator expands entries into memory under `zip_max_expanded_bytes`, so the per-request memory bound is now the validator's rather than the upload's.
+
+
 
 ## Unreleased: the status route reads coverage through the report's digest check (owner 1)
 - `GET /v1/projects/{project_id}/scans/{scan_id}/status` no longer reads `reports.payload_ref` itself. It loads the report through `load_report`, the same function `/report` and `/export` use, and takes coverage from that verified body. The raw read had two faults: a `payload_ref` that was not `inline:` was sliced as if it were, so `json.loads` raised out of the route and the caller got an unhandled 500; and a body that no longer matched its digest was parsed and served, so status showed coverage from a report the other two routes refuse with `report_integrity`.
@@ -16,7 +24,7 @@
 - `jobs.claim_next` fails a job once it has used `MAX_ATTEMPTS` (3) claims instead of handing it out again. A worker that died before finishing left the lease to expire, and nothing capped the reclaims, so the same job came back for ever while its run still looked queued. The claim's own transaction now marks the job failed, the run failed and its open stages failed with `internal_error`.
 - `process_job` validates the registry inside its handler, so a registry that fails validation ends the run as failed instead of escaping the worker loop and leaving the job to be reclaimed on the next pass.
 - `backend/tests/test_worker_attempts.py` covers both; each test fails without the change.
-## Unreleased: uploads over 1 MB through the proxy (owner 1)
+# Unreleased: uploads over 1 MB through the proxy (owner 1)
 - `apps/web/nginx.conf` sets `client_max_body_size 50m`, matching `zip_max_compressed_bytes` (50 MiB) in `configs/limits.json`. nginx keeps a 1 MB default with no directive, so every upload between 1 MB and the application's limit was rejected by the proxy with nginx's own HTML 413 before the API could answer it. `backend/tests/test_nginx_body_limit.py` reads both files and fails when the two values drift apart, which the `docker` CI job could not catch: it only exercises health, register, login and session.
 
 ## Unreleased: R1.3 D4 outage behaviour (owner 4)
