@@ -74,10 +74,11 @@ def test_dangling_builtin_rule_is_detected(tmp_path):
     assert any("not referenced by any capability" in e for e in load_registry(tmp_path).errors)
 
 
-@needs_tools
 def test_tool_without_normalizer_fails_loudly(monkeypatch, tmp_path):
     monkeypatch.delitem(dispatcher.NORMALIZERS, "internal-checks")
     src = REPO / "rules/internal-checks/fixtures/clean"
+    if shutil.which("bwrap") is None:
+        pytest.skip("needs bubblewrap")
     with pytest.raises(dispatcher.ToolFailure) as exc:
         dispatcher.run_registered_tool(load_registry(), "internal-checks", src, "internal-checks", TOOL_ROOT, load_limits())
     assert exc.value.status == "no_normalizer"
