@@ -55,6 +55,12 @@ class ReviewBudget:
         self._requests: dict[UUID, RequestState] = {}
 
     @property
+    def remaining_tokens(self) -> int:
+        """How many charged tokens the review can still afford."""
+        with self._lock:
+            return max(0, self.token_limit - self._charged)
+
+    @property
     def exhausted(self) -> bool:
         with self._lock:
             return self._stopped or self._calls >= self.call_limit

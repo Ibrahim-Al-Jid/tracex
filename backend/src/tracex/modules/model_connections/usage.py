@@ -1,7 +1,9 @@
-"""Persist one model_usage row per gateway call so review spend can be audited after the fact.
+"""Persist one model_usage row per dispatched provider call so review spend can be audited after the fact.
 
 The table stores token counts, an optional cost and the request reference only: no prompts, no
-source code, no credentials. Rows are append-only (immutability trigger, migration 0002).
+source code, no credentials. Rows are append-only (immutability trigger, migration 0002). A logical
+request that retried writes one row per attempt, so the rows of a review add up to the budget's
+charged tokens and their count matches the calls the budget counted.
 """
 
 from __future__ import annotations
