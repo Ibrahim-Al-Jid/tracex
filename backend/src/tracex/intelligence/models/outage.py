@@ -13,7 +13,9 @@ early attempt is retried, not reported as an outage.
 
 Everything else the gateway can answer is not an outage: a rejected key, a model the key cannot use, a
 malformed response, a bad request, an exhausted budget or a refused duplicate are all definitive
-answers, and pretending they were an outage would hide a real fault.
+answers, and pretending they were an outage would hide a real fault. The one exception is a budget that
+this request drained itself: when the reservations it kept for its own outage (a timeout, a 408 or a 5xx)
+are what stops its next attempt from fitting, it ends as that outage and the fallback runs.
 
 For an outage the model layer still answers: `StaticFallback` carries the reason, a safe message a
 report can print as it is, and the two facts the layer knows for certain, how many provider calls the

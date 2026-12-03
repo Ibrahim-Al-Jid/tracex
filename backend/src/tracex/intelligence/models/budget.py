@@ -27,6 +27,7 @@ from typing import Literal
 from uuid import UUID
 
 RequestState = Literal["in_flight", "completed", "failed"]
+RefusalReason = Literal["stopped", "call_limit", "token_limit"]
 
 
 @dataclass(frozen=True)
@@ -101,9 +102,18 @@ class ReviewBudget:
 
     def reserve(self, tokens: int) -> Reservation | None:
         """Charge one call slot and its token reservation, or refuse when a ceiling is reached."""
+        result = self.try_reserve(tokens)
+        return result if isinstance(result, Reservation) else None
+
+    def try_reserve(self, tokens: int) -> Reservation | RefusalReason:
+        """Like ``reserve``, but a refusal says why: the review was stopped, the call limit or the token limit."""
         with self._lock:
-            if self._stopped or self._calls >= self.call_limit or self._charged + tokens > self.token_limit:
-                return None
+            if self._stopped:
+                return "stopped"
+            if self._calls >= self.call_limit:
+                return "call_limit"
+            if self._charged + tokens > self.token_limit:
+                return "token_limit"
             self._calls += 1
             self._charged += tokens
             self._serial += 1
