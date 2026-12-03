@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the dead config_digest field is gone, and the two that remain say what they hold (owner 1)
+- `ToolResult.config_digest` in `intelligence/tools/dispatcher.py` was never set and never read: the digest is computed at publish time from the registry (`pack_digest`), not carried on the tool's result. Removed.
+- `tool_runs.config_digest` and `run_manifests.config_digest` are not dead: blueprint 03 lists both, and both are written on every scan. They are, however, unread today, and the two mean different things. The comment at each write site now says which: the manifest holds the limits configuration the request applied, and each tool run holds its rule pack's digest (rule files, rule ids and the pinned tool version). Nothing is removed from the schema, because dropping a column the blueprint requires would be a migration for no gain.
+- `backend/tests/test_api_flow.py` pins both meanings against the registry and the limits, so a later change cannot quietly repoint either digest. These are characterization tests: they pass before and after this change, because the change removes a dead field rather than fixing behaviour.
+- Recorded in `known-gaps.md`: the manifest read, which is what will make the provenance visible, belongs to the stage that exposes it.
 
 ## Unreleased: the benchmark harness validates its inputs instead of raising mid-run (owner 1)
 - `load_cases` read each vendored case and touched `CVE`, `repository`, `CWEs`, `prePatch.commit`, `postPatch.commit` and `prePatch.weaknesses[].location` without checking any of them, so a malformed or hand-edited case file surfaced as a `KeyError` or `TypeError` somewhere inside the scan pool, with nothing naming the file. Each case is now validated when it is loaded, and the error names the file and the field. An empty `CWEs` list stays valid, because one vendored case has none and the report already reads that as out of rule scope.
