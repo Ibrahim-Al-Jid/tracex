@@ -184,9 +184,11 @@ class ModelGateway:
             return
         try:
             await asyncio.to_thread(self.usage_sink, record)
-        except Exception:
+        except Exception as exc:
             # Accounting must never turn a completed generation into a failure; the gap is logged.
-            log.warning("Model usage could not be recorded for review accounting.")
+            # The exception type is enough to tell a schema or permission fault from a transient one,
+            # and nothing from the record itself (no prompt, no key) goes into the log.
+            log.warning("Model usage could not be recorded for review accounting: %s", type(exc).__name__)
 
     async def _dispatch(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
                         request_id: UUID, cancelled: asyncio.Event | None) -> _Dispatch:
@@ -278,6 +280,9 @@ class ModelGateway:
                 return failure("cancelled")
             except TimeoutError:
                 return failure("timeout")
+            except Exception:
+                # The readiness policy is application code: a failure in it is an answer, not an escape.
+                return failure("unavailable")
             reservation = budget.reserve(reserved)
             if reservation is None:
                 return failure("budget_exceeded")
