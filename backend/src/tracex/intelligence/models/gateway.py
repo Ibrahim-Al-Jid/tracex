@@ -362,9 +362,11 @@ class ModelGateway:
                 # deliberately no second check here, because one guard with a test is worth more than two.
                 reservation = budget.try_reserve(reserved)
                 if not isinstance(reservation, Reservation):
-                    # Only the token limit can be the outage's doing, and only when the tokens this dispatch kept
-                    # for it are what tips the refusal: with them back the attempt would have fit. A stopped
-                    # review, the call limit, or tokens held by other calls are a real budget refusal.
+                    # Only the token limit can be the outage's doing: a stopped review and the call limit are real
+                    # budget refusals. The second clause is a defensive check that is never false given how
+                    # reservations work (every attempt of a dispatch reserves the same size, and no other call can
+                    # hold more than the limit minus what this dispatch kept), so it cannot discriminate between
+                    # cases; it only guards the rule if reservations ever differ in size.
                     if (reservation == "token_limit" and kept_outage is not None
                             and budget.remaining_tokens + kept_tokens >= reserved):
                         return failure(kept_outage)
@@ -422,7 +424,9 @@ class ModelGateway:
                         attempt_charge = 0
                     note("error", error.code, Usage(), attempt_charge, None, attempt_started)
                     pending = None
-                    kept_outage = error.code if attempt_charge and is_outage(error.code) else None
+                    if attempt_charge and is_outage(error.code):
+                        # Only an attempt that keeps its reservation for an outage sets this; a released one leaves it.
+                        kept_outage = error.code
                     kept_tokens += attempt_charge
                     if error.retryable and cancelled is not None and cancelled.is_set():
                         # A cancel that lands with a retryable failure decides the answer: the retry it would have
