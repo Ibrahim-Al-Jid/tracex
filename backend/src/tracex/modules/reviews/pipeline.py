@@ -249,21 +249,12 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
             # experimental capability => a person must still confirm: needs_review, never auto-validated
             supported = all(cap["support_state"] == "supported" for cap in caps)
             status = "validated" if supported else "needs_review"
-            cand = c.execute(
-                text("INSERT INTO candidates(project_id,run_id,scope_id,weakness_id,origin,rationale,disposition) "
-                     "VALUES (:p,:r,:s,:w,'rule',:ra,:d) RETURNING id"),
-                {"p": p, "r": r, "s": scope, "w": wk, "d": status,
-                 "ra": "rules " + ", ".join(sorted({o["rule_id"] for o in cluster.observations})) + " matched"}).scalar_one()
-            for n, ev_id in enumerate(ev_ids):
-                c.execute(text("INSERT INTO candidate_evidence(project_id,run_id,candidate_id,evidence_id,role) "
-                               "VALUES (:p,:r,:c,:e,:role)"),
-                          {"p": p, "r": r, "c": cand, "e": ev_id, "role": "primary" if n == 0 else "supporting"})
-            c.execute(
-                text("INSERT INTO validation_decisions(project_id,run_id,candidate_id,method,policy_version,status,rationale) "
-                     "VALUES (:p,:r,:c,'deterministic_rule',:v,:s,:ra)"),
-                {"p": p, "r": r, "c": cand, "v": POLICY_VERSION, "s": status,
-                 "ra": "capability " + ", ".join(sorted({cap["id"] for cap in caps}))
-                       + (" is supported" if supported else " is not supported")})
+            service.record_candidate(
+                c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk, evidence_ids=ev_ids, status=status,
+                candidate_rationale="rules " + ", ".join(sorted({o["rule_id"] for o in cluster.observations})) + " matched",
+                decision_rationale="capability " + ", ".join(sorted({cap["id"] for cap in caps}))
+                                   + (" is supported" if supported else " is not supported"),
+                policy_version=POLICY_VERSION)
             fp = cluster.fingerprint
             stored_finding = service.record_occurrence(c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk,
                                                        fingerprint=fp, validation_state=status, evidence_ids=ev_ids,
