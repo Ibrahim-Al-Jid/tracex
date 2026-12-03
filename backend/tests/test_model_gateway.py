@@ -715,8 +715,8 @@ def test_a_cancel_that_lands_between_the_reservation_and_the_call_books_no_call(
     cancelled = asyncio.Event()
 
     class CancelOnReserve(ReviewBudget):
-        def try_reserve(self, tokens):  # type: ignore[no-untyped-def]
-            reservation = super().try_reserve(tokens)
+        def try_reserve(self, tokens, request_id=None):  # type: ignore[no-untyped-def]
+            reservation = super().try_reserve(tokens, request_id)
             cancelled.set()
             return reservation
 

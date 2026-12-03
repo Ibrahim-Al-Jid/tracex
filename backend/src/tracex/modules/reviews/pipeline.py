@@ -31,7 +31,7 @@ from sqlalchemy import Connection, Engine, text
 from tracex.core.limits import Limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.intelligence.models.budget import ReviewBudget
+from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
 from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
@@ -413,8 +413,12 @@ def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Che
     return scanned
 
 
-def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> ReviewBudget:
+def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> SharedReviewBudget:
     """The review's one budget, seeded from what earlier attempts of the run durably spent (H1, M9).
+
+    The budget itself lives in ``review_budgets`` and ``model_requests``, so the ceilings and the
+    duplicate guard hold across processes and not only inside this one; see
+    :class:`tracex.intelligence.models.budget.SharedReviewBudget`.
 
     Built from ``limits.model_calls_per_review`` and ``limits.total_tokens_per_review`` and nothing a caller supplies.
     The ``model_usage`` rows are the account of dispatched calls (one row per call). Three things on top of them keep
@@ -424,7 +428,9 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> 
     attempt recorded is set again. A crash after a repair call of a task whose first call did write a row is not
     detectable and is documented as a gap.
     """
-    budget = ReviewBudget(limits.model_calls_per_review, limits.total_tokens_per_review)
+    budget = SharedReviewBudget(engine, job.project_id, job.run_id, job.attempt,
+                               limits.model_calls_per_review, limits.total_tokens_per_review,
+                               lease=(job.job_id, job.generation))
     with engine.begin() as c:
         tot = c.execute(
             text("SELECT count(*), COALESCE(sum(charged_tokens),0), COALESCE(sum(cost),0), count(cost) "
