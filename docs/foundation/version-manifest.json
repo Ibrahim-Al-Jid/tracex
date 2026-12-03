@@ -137,6 +137,10 @@
       "license": "MIT",
       "version": "0.160.0"
     },
+    "@playwright/test": {
+      "license": "Apache-2.0",
+      "version": "1.65.2"
+    },
     "@radix-ui/react-compose-refs": {
       "license": "MIT",
       "version": "1.1.5"
@@ -872,6 +876,14 @@
     "picomatch": {
       "license": "MIT",
       "version": "4.0.7"
+    },
+    "playwright": {
+      "license": "Apache-2.0",
+      "version": "1.65.2"
+    },
+    "playwright-core": {
+      "license": "Apache-2.0",
+      "version": "1.65.2"
     },
     "pluralize": {
       "license": "MIT",
