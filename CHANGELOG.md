@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the projects routes keep the request, the service keeps the project (owner 1)
+- `api/routes_projects.py` wrote `projects`, `jobs` and `review_runs` itself, and a delete was four statements in the route: flip the project, cancel its jobs, cancel its review runs, then audit. The order mattered and nothing said so. `modules/projects/service.py` owns it now, with `create`, `page`, `rename`, `delete` and `restore`, and the module docstring states that every function writes in the caller's transaction and nothing commits.
+- The route module keeps what is transport: the principal and project lookup, the query parameters, the idempotency key and its replay, and the response models. It imports no SQL.
+- No behaviour change: same statements in the same order, same audit entries, same bodies.
+- `backend/tests/test_project_delete.py` is the ordering test the move needed, and it fails when the order breaks. `test_a_delete_that_cannot_be_audited_changes_nothing` makes the audit write raise and asserts the request is a 500, the project still reads 200, its state is still `active`, and the job and review run are still `queued`; a delete that wrote any of the three before the audit would leave the work stopped and unaudited. `test_a_successful_delete_stops_the_work_it_was_hiding` asserts the project reads 404, both rows are `cancelled` and exactly one `project.delete` audit row exists. Verified by splitting the transaction between the project flip and the job cancel: the first test then fails with `404 != 200`, because the project was already committed as deleting.
+
 ## Unreleased: risk assessments move to the findings service (owner 1)
 - The last table group of the findings service: the pipeline wrote `risk_assessments` inline, one statement after the policy call. `modules/findings/service.py:record_risk_assessment` writes it now, next to the occurrence it describes, with the `policy_version` stored beside the severity it produced.
 - The judgement did not move: `modules/risk/policy.py` still decides severity, confidence and priority from the reviewed weakness, the evidence count and the exploit signals, and the pipeline still resolves the signals, the override and the evidence count it passes in.
