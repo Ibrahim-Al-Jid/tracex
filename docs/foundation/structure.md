@@ -41,6 +41,10 @@ knows the shape of those writes. It also means the report reads the same tables 
 findings (what counts as one instance, when a finding is reopened) can be implemented in one place and missed in the
 other. Extraction is the single biggest structural improvement available.
 
+> TODO: the decision on this one is open. Until it is answered, the current practice stays: both files are committed
+> and regenerated on a rebase rather than merged by hand. Do not switch the pipeline to generating them in CI before
+> the answer comes back.
+
 **c. The generated contract files collide across branches.** `contracts/openapi/tracex-r1.openapi.json` is checked in CI
 by `backend/scripts/export_openapi.py --check`, and `apps/web/src/generated/schema.d.ts` by `npm run check:types`. Both
 are committed, so every pull request that touches the API regenerates both and conflicts with every other such pull
