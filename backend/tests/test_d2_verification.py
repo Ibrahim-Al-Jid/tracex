@@ -30,6 +30,7 @@ from tracex.intelligence.models.providers import (
     AnthropicProvider,
     GeminiProvider,
     MalformedResponse,
+    ModelNotAvailable,
     OpenAIProvider,
     OpenRouterProvider,
 )
@@ -55,6 +56,38 @@ def _http_error(status, body=None):
     response = httpx2.Response(status, request=httpx2.Request("GET", "https://api.example.com/v1/test"),
                                json=body or {})
     return openai.APIStatusError("auth error", response=response, body=body or {})
+
+
+def _client(provider, model, reply):
+    """A real SDK client per provider whose transport answers from ``reply``."""
+    if provider == "openai":
+        return openai.AsyncOpenAI(api_key=CANARY, max_retries=0, base_url="https://api.openai.com/v1",
+                                  http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply)))
+    if provider == "anthropic":
+        return anthropic.AsyncAnthropic(api_key=CANARY, max_retries=0, base_url="https://api.anthropic.com",
+                                        open_telemetry=False,
+                                        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply)))
+    if provider == "gemini":
+        return genai.Client(api_key=CANARY, vertexai=False, http_options=google_types.HttpOptions(
+            httpx_async_client=httpx.AsyncClient(transport=httpx.MockTransport(reply)),
+            base_url="https://generativelanguage.googleapis.com"))
+    return httpx.AsyncClient(base_url="https://openrouter.ai/api/v1/", headers={"Authorization": f"Bearer {CANARY}"},
+                             transport=httpx.MockTransport(reply))
+
+
+def _denial(provider, status):
+    """The error body each provider sends when it refuses a request."""
+    if provider == "openai":
+        return httpx2.Response(status, json={"error": {"message": "denied", "type": "invalid_request_error",
+                                                       "code": "model_not_found"}})
+    if provider == "anthropic":
+        kind = "permission_error" if status == 403 else "not_found_error"
+        return httpx2.Response(status, json={"type": "error", "error": {"type": kind, "message": "denied"}})
+    if provider == "gemini":
+        return httpx.Response(status, json={"error": {
+            "code": status, "message": "denied", "status": "PERMISSION_DENIED" if status == 403 else "NOT_FOUND",
+        }})
+    return httpx.Response(status, json={"error": {"message": "denied"}})
 
 
 # ---------------------------------------------------------------------------
@@ -140,20 +173,32 @@ def test_invalid_credential_rejected(monkeypatch, adapter_cls, provider):
     (OpenAIProvider, "openai"),
     (AnthropicProvider, "anthropic"),
     (GeminiProvider, "gemini"),
-    (OpenRouterProvider, "openrouter"),
 ])
 @pytest.mark.parametrize("status", [403, 404])
-def test_valid_key_without_model_access_is_model_not_available(monkeypatch, adapter_cls, provider, status):
-    """A key the provider accepts but that cannot reach the catalogue model is not an invalid key."""
+def test_a_model_lookup_denial_is_model_not_available(monkeypatch, adapter_cls, provider, status):
+    """These run the adapter's own verification, which is a model lookup, so a 403 or 404 there is the model."""
     adapter = adapter_cls()
-    monkeypatch.setattr(adapter, "verify", AsyncMock(side_effect=_http_error(status)))
-    secrets = _secrets()
-    gw = _gateway([adapter], secrets=secrets)
-    conn = ModelConnection(provider, "secret://test", "pending_verification")
-    result = asyncio.run(gw.verify(conn))
+    model = next(iter(ModelSelector.load().profiles[provider].models))
+    monkeypatch.setattr(adapter, "client", lambda *_: _client(provider, model, lambda _: _denial(provider, status)))
+    gw = _gateway([adapter], secrets=_secrets())
+    result = asyncio.run(gw.verify(ModelConnection(provider, "secret://test", "pending_verification")))
     assert result.status == "model_not_available"
     assert result.error_code == "model_not_available"
     assert "cannot use the configured model" in result.message
+    assert CANARY not in result.model_dump_json()
+
+
+@pytest.mark.parametrize(("status", "expected_status", "expected_code"), [
+    (403, "invalid", "authentication_failed"),
+    (404, "error", "verification_failed"),
+])
+def test_openrouter_key_check_denial_is_not_a_model_problem(monkeypatch, status, expected_status, expected_code):
+    """OpenRouter verifies with GET /key, so a 403 or 404 there is a key or endpoint problem, never the model."""
+    adapter = OpenRouterProvider()
+    monkeypatch.setattr(adapter, "client", lambda *_: _client("openrouter", None, lambda _: _denial("openrouter", status)))
+    gw = _gateway([adapter], secrets=_secrets())
+    result = asyncio.run(gw.verify(ModelConnection("openrouter", "secret://test", "pending_verification")))
+    assert (result.status, result.error_code) == (expected_status, expected_code)
     assert CANARY not in result.model_dump_json()
 
 
@@ -161,8 +206,8 @@ def test_model_not_available_is_stored_and_never_enables_the_connection(env, mon
     """The status survives the round trip to the database and keeps the connection unusable."""
     _, _, login = env
     cl, h = login("a")
-    monkeypatch.setattr(OpenRouterProvider, "verify", AsyncMock(side_effect=_http_error(404)))
-    created = cl.post("/v1/model-connections", json={"provider": "openrouter", "api_key": CANARY}, headers=h)
+    monkeypatch.setattr(OpenAIProvider, "verify", AsyncMock(side_effect=ModelNotAvailable()))
+    created = cl.post("/v1/model-connections", json={"provider": "openai", "api_key": CANARY}, headers=h)
     path = f"/v1/model-connections/{created.json()['id']}"
     verified = cl.post(f"{path}/verify", headers=h)
     assert verified.status_code == 200
