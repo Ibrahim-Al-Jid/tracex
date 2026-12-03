@@ -177,9 +177,27 @@ class ModelGateway:
         completed request is refused without touching the request's recorded state.
         """
         dispatched = await self._dispatch(connection, request, budget, request_id, cancelled)
-        for record in dispatched.attempts:
-            await self._write(record)
+        try:
+            await self._write_all(dispatched.attempts)
+        except asyncio.CancelledError:
+            # The caller stopped waiting while the rows were being written. The writes still finish (they run
+            # shielded), so the accounting is whole, but the caller will never see this answer. The call was
+            # made and stays charged; only the duplicate guard is lifted, so the same id can be retried
+            # instead of answering duplicate_request for an answer nobody received.
+            budget.reopen(request_id)
+            raise
         return dispatched.response
+
+    async def _write_all(self, records: list[ModelUsageRecord]) -> None:
+        """Write every record in one task that a cancellation of the caller cannot interrupt."""
+        if self.usage_sink is None or not records:
+            return
+
+        async def run() -> None:
+            for record in records:
+                await self._write(record)
+
+        await asyncio.shield(asyncio.ensure_future(run()))
 
     async def _write(self, record: ModelUsageRecord) -> None:
         if self.usage_sink is None:
@@ -438,8 +456,7 @@ class ModelGateway:
                     # reached the provider: the slot and the tokens go back and no row is written.
                     budget.abandon(pending)
             budget.fail(request_id)
-            for record in attempts:
-                await self._write(record)
+            await self._write_all(attempts)
             raise
 
 
@@ -451,26 +468,49 @@ def _complete(output: ProviderOutput, budget: ReviewBudget, reservation: Reserva
     depends on the provider's own usage and must be reconciled before the response exists. ``build()`` then
     revalidates it against the same contract, so it cannot leave as an answer that breaks the invariants.
     """
-    usage = output.usage
     error: GatewayError | None = None
-    total = usage.total_tokens
-    if usage.input_tokens is not None and usage.output_tokens is not None:
-        components = usage.input_tokens + usage.output_tokens
-        total = max(total or 0, components)
-        if usage.total_tokens is None:
-            usage = usage.model_copy(update={"total_tokens": total})
-    cost = profile.cost_for(usage.input_tokens, usage.output_tokens)
+    try:
+        usage, content, total, cost = _reported(output, profile)
+    except Exception as exc:
+        # An adapter that hands back something that is not a ProviderOutput is our own fault, not the
+        # provider's, but the call went out and may have been billed, so the reservation stays charged and
+        # the row and the answer are written as a malformed response. The type is logged, nothing else.
+        log.warning("A provider adapter returned an unusable output: %s", type(exc).__name__)
+        return GenerationResponse(provider=provider, model=model, duration_seconds=monotonic() - started,
+                                  status="error", usage=Usage(), error=error_for("malformed_response"),
+                                  charged_tokens=reservation.tokens), reservation.tokens
     charged = reservation.tokens
     if total is not None:
         budget.settle(reservation, total, cost)
         charged = total
         if total > reservation.tokens:
             error = error_for("budget_exceeded")
-    if error is None and (not isinstance(output.content, str) or not output.content.strip()):
+    if error is None and content is None:
         error = error_for("malformed_response")
     return GenerationResponse(provider=provider, model=model, duration_seconds=monotonic() - started,
-                              status="completed" if error is None else "error", content=output.content if error is None else None,
+                              status="completed" if error is None else "error", content=content if error is None else None,
                               usage=usage, error=error, charged_tokens=charged, cost=cost), charged
+
+
+def _reported(output: ProviderOutput, profile: ModelProfile) -> tuple[Usage, str | None, int | None, Decimal | None]:
+    """Read an adapter's output into usage, content, the total to settle and the cost, validating its shape.
+
+    ``total`` is None when the usage is unknown, and then the reservation stays charged. Usage that reports
+    zero tokens beside a non-empty answer is unknown, not free: a proxy or adapter that drops the usage
+    block would otherwise refund the whole reservation and bypass the review's token cap.
+    """
+    usage = output.usage
+    if not isinstance(usage, Usage):
+        raise TypeError("usage")
+    content = output.content if isinstance(output.content, str) and output.content.strip() else None
+    total = usage.total_tokens
+    if usage.input_tokens is not None and usage.output_tokens is not None:
+        total = max(total or 0, usage.input_tokens + usage.output_tokens)
+        if usage.total_tokens is None:
+            usage = usage.model_copy(update={"total_tokens": total})
+    if total == 0 and content is not None:
+        return usage, content, None, None
+    return usage, content, total, profile.cost_for(usage.input_tokens, usage.output_tokens)
 
 
 async def _run[T](operation: Callable[[], Awaitable[T]], deadline: float, cancelled: asyncio.Event | None) -> T:
