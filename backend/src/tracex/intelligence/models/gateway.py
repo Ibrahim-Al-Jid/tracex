@@ -283,15 +283,20 @@ class ModelGateway:
             key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, cancelled)
         except ReviewCancelled:
             return failure("cancelled")
-        except TimeoutError:
-            # The store did not answer in time. That is a local fault unless the review itself ran out of time.
-            return failure("deadline_exceeded" if monotonic() >= deadline else "credential_unavailable")
-        except Exception as exc:
-            # A deleted, denied or unreadable secret is permanent, not a provider outage: no provider call
-            # was made, so it must not be answered with the degraded static fallback. The exception type
-            # tells an unreadable secret from a bug in our own code; nothing from the secret is logged.
-            log.warning("The provider credential could not be read: %s", type(exc).__name__)
+        except KeyError:
+            # A missing or undecryptable secret is permanent: the key has to be replaced, and no provider
+            # call was made for it, so it is definitive and never carries the degraded fallback.
             return failure("credential_unavailable")
+        except TimeoutError:
+            # The store did not answer in time. That is our own deadline if it has passed, and otherwise a
+            # store outage, which is transient and so retryable, but still never a provider outage.
+            return failure("deadline_exceeded" if monotonic() >= deadline else "secret_store_unavailable")
+        except Exception as exc:
+            # A store outage is transient, so the request can be retried; it is not an outage code, so the
+            # retries end as an error and never as the degraded static fallback. Nothing from the secret or
+            # the store's own error is logged, only the exception type.
+            log.warning("The provider credential could not be read: %s", type(exc).__name__)
+            return failure("secret_store_unavailable")
 
         # Counting input tokens is a metadata request: it never produces output and spends no call slot.
         if budget.exhausted:

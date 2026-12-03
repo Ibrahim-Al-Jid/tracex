@@ -33,6 +33,11 @@ Stated plainly so nothing is assumed to work.
   weakness class the registered rules cover (CWE-614), so both scopes currently report 0 in-scope cases and 0 findings.
 - Status, report and export (ADR-029): states, stages, reason codes and messages are tested end to end; the export is the stored report and is checked against its digest. Not covered: the web has no status, report or export screen yet (owner 2); stage rows are not cancelled by a project purge; reports published before A6 are `report-0` and lack coverage and evidence entries; only three coarse stages exist, with no per-file progress.
 
+### Secret-store failures in the model layer, after the D4 split
+
+- A missing or undecryptable secret answers `credential_unavailable` (definitive, no fallback); a store outage answers `secret_store_unavailable` (retryable, still no fallback, because it is not an outage code). The gateway does not retry the store read inside one dispatch: the retry is the review's, on the same request id, which the budget leaves retryable. A store that stays down therefore costs one failed request per attempt, not three store reads in one call.
+- `AwsSecretStore.get` maps every `ClientError` except `ResourceNotFoundException` to `SecretStoreUnavailable`, so a secret scheduled for deletion reads as a transient store outage rather than a missing credential. That mapping is PR #30's file, and the fix belongs there rather than in this branch.
+
 ### Recorded, not fixed: two small D4 seams (from review of `5d58f94`)
 
 - `_complete()` builds a `GenerationResponse` outside `build()`, because the charge it settles comes from the provider's own reported usage and has to be reconciled before the response exists. It is revalidated when `build()` wraps it, and the code says so, but there are two construction sites instead of one.

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -27,7 +29,7 @@ OUTAGE_CODES: frozenset[OutageCode] = frozenset({"unavailable", "timeout", "rate
 ErrorCode = Literal[
     "invalid", "credential_expired", "revoked", "rate_limited", "unavailable", "timeout", "malformed_response", "provider_error",
     "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready", "model_not_available",
-    "credential_unavailable", "deadline_exceeded",
+    "credential_unavailable", "secret_store_unavailable", "deadline_exceeded",
 ]
 
 VERIFICATION_MESSAGES: dict[VerificationStatus, str] = {
@@ -50,9 +52,10 @@ def verification_message(status: VerificationStatus, code: VerificationErrorCode
     return VERIFICATION_MESSAGES[status]
 
 
-#: The safe message for every code, and whether a retry can help. The fallback's message is checked
-#: against this table, so no provider text can reach a report through it.
-GATEWAY_ERROR_MESSAGES: dict[ErrorCode, tuple[str, bool]] = {
+#: The safe message for every code, and whether a retry can help. The error and the fallback are both
+#: checked against this table, so no provider text can reach a report through either. It is a read-only
+#: mapping, so in-process code cannot rewrite a message and the check that guards it in one step.
+GATEWAY_ERROR_MESSAGES: Mapping[ErrorCode, tuple[str, bool]] = MappingProxyType({
     "invalid": ("The provider rejected the credentials.", False),
     "credential_expired": ("The provider credential has expired. Replace it.", False),
     "revoked": ("The credential has been revoked by the provider. Replace it.", False),
@@ -68,8 +71,11 @@ GATEWAY_ERROR_MESSAGES: dict[ErrorCode, tuple[str, bool]] = {
     "connection_not_ready": ("A verified connection for the selected provider is required.", False),
     "model_not_available": ("The credential cannot use the selected model.", False),
     "credential_unavailable": ("The provider credential could not be read.", False),
+    # Deliberately not an outage code: a store outage is retryable, and it must never be answered with the
+    # degraded fallback, which would blame the model provider for our own store.
+    "secret_store_unavailable": ("The credential store did not answer. Try again later.", True),
     "deadline_exceeded": ("The request ran out of its own time limit.", False),
-}
+})
 
 
 class Contract(BaseModel):
@@ -117,6 +123,16 @@ class GatewayError(Contract):
     code: ErrorCode
     message: str
     retryable: bool = False
+
+    @model_validator(mode="after")
+    def validate_message(self) -> GatewayError:
+        """The error is safe text and a retry flag that follows its code, never a provider's own words."""
+        message, retryable = GATEWAY_ERROR_MESSAGES[self.code]
+        if self.message != message:
+            raise ValueError("An error must carry the fixed message for its code.")
+        if self.retryable != retryable:
+            raise ValueError("An error's retryable flag follows its code.")
+        return self
 
 
 class StaticFallback(Contract):
@@ -189,4 +205,7 @@ class GenerationResponse(Contract):
                 raise ValueError("A completed answer carries no error.")
             if not self.content or not self.content.strip():
                 raise ValueError("A completed answer carries content.")
+        elif self.content is not None:
+            # Provider text must not ride out on a degraded or failed answer, where a caller may print it.
+            raise ValueError("Only a completed answer carries content.")
         return self

@@ -19,7 +19,13 @@ from tests.test_model_gateway import CANARY, CONNECTION, gateway, request, respo
 
 from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import GatewayError, GenerationResponse, StaticFallback, Usage
+from tracex.intelligence.models.contracts import (
+    GATEWAY_ERROR_MESSAGES,
+    GatewayError,
+    GenerationResponse,
+    StaticFallback,
+    Usage,
+)
 from tracex.intelligence.models.outage import fallback as build_fallback
 from tracex.intelligence.models.outage import fallback_for, is_outage
 from tracex.intelligence.models.providers import ProviderOutput, error_for
@@ -217,17 +223,38 @@ def test_a_cancel_during_a_call_abandons_it_without_retrying():
 
 # --- local faults are not outages ----------------------------------------------------------------
 
-def test_a_secret_that_cannot_be_read_is_definitive_and_never_falls_back():
-    """A deleted or denied secret is permanent, and no provider call was made for it."""
-    for failure in (KeyError("secret not available"), SecretStoreUnavailable("store down")):
+def test_a_missing_secret_is_definitive_and_never_falls_back():
+    """A deleted or undecryptable secret is permanent: replace the key, and no provider call was made."""
+    model_gateway, adapter = gateway()
+    model_gateway.secrets.get.side_effect = KeyError("secret not available")
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert (result.status, result.error.code) == ("error", "credential_unavailable")
+    assert result.error.retryable is False
+    assert result.fallback is None
+    assert result.model_calls == 0 and budget.usage.calls == 0
+    adapter.generate.assert_not_awaited()
+
+
+def test_a_store_outage_is_retryable_and_never_falls_back():
+    """The store is ours, not the provider's: the request can be retried, and it never gets the fallback."""
+    for failure in (SecretStoreUnavailable("store down"), OSError("connection reset")):
         model_gateway, adapter = gateway()
         model_gateway.secrets.get.side_effect = failure
         budget = ReviewBudget(12, 24_000)
-        result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
-        assert result.error.code == "credential_unavailable"
-        assert result.fallback is None
-        assert result.model_calls == 0 and budget.usage.calls == 0
-        adapter.generate.assert_not_awaited()
+        request_id = uuid4()
+        for _ in range(3):
+            result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+            assert (result.status, result.error.code) == ("error", "secret_store_unavailable")
+            assert result.error.retryable is True
+            assert result.fallback is None
+            assert result.model_calls == 0
+        # Three failed attempts charged nothing and left the request retryable rather than in flight.
+        assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
+        model_gateway.secrets.get.side_effect = None
+        recovered = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+        assert recovered.status == "completed"
+        adapter.generate.assert_awaited_once()
 
 
 def test_a_failing_readiness_policy_is_definitive_and_never_falls_back():
@@ -433,16 +460,37 @@ def test_a_fallback_must_answer_the_outage_error_it_carries():
 
 
 def test_the_fallback_message_is_the_fixed_one_and_not_whatever_the_error_carried():
+    """The safe text is the fixed message for the code: a provider's own words cannot be carried at all."""
+    with pytest.raises(ValidationError):
+        GatewayError(code="unavailable", message="upstream said: boom", retryable=True)
     response = GenerationResponse(
         provider="openai", model="m", status="error", duration_seconds=0.1,
-        error=GatewayError(code="unavailable", message="upstream said: boom", retryable=True),
-        charged_tokens=0, model_calls=1,
+        error=error_for("unavailable"), charged_tokens=0, model_calls=1,
         fallback=build_fallback("unavailable", model_calls=1, charged_tokens=0),
     )
     rebuilt = fallback_for(response)
     assert rebuilt is not None
     assert rebuilt.message == error_for("unavailable").message
-    assert "boom" not in rebuilt.message
+
+
+def test_an_error_carries_the_fixed_message_and_its_own_retry_flag():
+    """Both halves of an error are facts about its code, not text or flags a provider or caller supplies."""
+    with pytest.raises(ValidationError):
+        GatewayError(code="unavailable", message="upstream said: sk-LEAK http://x 503", retryable=True)
+    with pytest.raises(ValidationError):
+        GatewayError(code="unavailable", message=error_for("unavailable").message, retryable=False)
+    with pytest.raises(ValidationError):
+        GatewayError(code="invalid", message=error_for("invalid").message, retryable=True)
+    fixed = error_for("unavailable")
+    assert fixed.message == GATEWAY_ERROR_MESSAGES["unavailable"][0]
+    assert fixed.retryable is True
+
+
+def test_the_fixed_message_table_cannot_be_rewritten():
+    """A mutable table would let code rewrite a message and the check that guards it in one step."""
+    with pytest.raises(TypeError):
+        GATEWAY_ERROR_MESSAGES["unavailable"] = ("anything", True)  # type: ignore[index]
+    assert GATEWAY_ERROR_MESSAGES["unavailable"][0] == error_for("unavailable").message
 
 
 # --- a programming error is logged by type, never by content --------------------------------------
@@ -626,6 +674,16 @@ def test_the_status_and_the_error_code_are_tied_together():
                            error=error_for("cancelled"), charged_tokens=0, model_calls=0)
     with pytest.raises(ValidationError):
         GenerationResponse(provider="openai", model="m", status="cancelled", duration_seconds=0.1,
+                           charged_tokens=0, model_calls=0)
+    # Provider text rides out only on a completed answer, never on an error or a cancel a caller may print.
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
+                           content="model text the provider produced", error=error_for("unavailable"),
+                           charged_tokens=0, model_calls=1,
+                           fallback=build_fallback("unavailable", model_calls=1, charged_tokens=0))
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="cancelled", duration_seconds=0.1,
+                           content="model text the provider produced", error=error_for("cancelled"),
                            charged_tokens=0, model_calls=0)
     with pytest.raises(ValidationError):
         GenerationResponse(provider="openai", model="m", status="completed", content="  ", duration_seconds=0.1,
