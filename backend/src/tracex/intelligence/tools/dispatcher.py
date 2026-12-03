@@ -35,7 +35,6 @@ class ToolResult:
     output_bytes: int
     observations: list[dict[str, Any]] = field(default_factory=list)
     scanned_paths: list[str] = field(default_factory=list)
-    config_digest: str = ""
 
 
 def run_registered_tool(
