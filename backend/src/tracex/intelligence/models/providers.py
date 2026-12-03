@@ -18,7 +18,7 @@ from google import genai
 from google.genai import errors as google_errors
 from google.genai import types as google_types
 
-from tracex.intelligence.models.contracts import ErrorCode, GatewayError, Message, Usage
+from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, ErrorCode, GatewayError, Message, Usage
 from tracex.intelligence.models.selector import ModelProfile
 
 # SDK debug traces can contain request payloads or authorization headers.
@@ -93,22 +93,7 @@ def required_count(value: object) -> int:
     return value
 
 
-ERROR_MESSAGES: dict[ErrorCode, tuple[str, bool]] = {
-    "invalid": ("The provider rejected the credentials.", False),
-    "credential_expired": ("The provider credential has expired. Replace it before verifying again.", False),
-    "revoked": ("The credential has been revoked by the provider. Replace it before verifying again.", False),
-    "rate_limited": ("The provider is limiting requests. Try again later.", True),
-    "unavailable": ("The model provider is temporarily unavailable.", True),
-    "timeout": ("The model request timed out.", True),
-    "malformed_response": ("The provider returned an invalid response.", False),
-    "provider_error": ("The provider request failed.", False),
-    "invalid_request": ("The selected model or generation parameters are not supported.", False),
-    "budget_exceeded": ("The review has reached its model usage limit.", False),
-    "cancelled": ("The model request was cancelled.", False),
-    "duplicate_request": ("This model request has already been submitted for the review.", False),
-    "connection_not_ready": ("A verified connection for the selected provider is required.", False),
-    "model_not_available": ("The credential cannot use the selected model.", False),
-}
+ERROR_MESSAGES = GATEWAY_ERROR_MESSAGES
 
 
 def error_for(code: ErrorCode) -> GatewayError:
