@@ -83,6 +83,20 @@ def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, 
     stages.fail_and_skip(conn, job.project_id, job.run_id, failed_stage, now, reason)
 
 
+def abandon(conn: Connection, exhausted: leases.Exhausted, now: datetime) -> None:
+    """Stop a job that has used every attempt: it leaves the queue, its run fails and its open stages fail with it.
+
+    Run in the transaction that made the claim, so a job that will not run again cannot leave a run looking queued or a
+    stage looking unfinished. The stage rows are closed through :mod:`tracex.modules.reviews.stages`, like every other
+    write to them.
+    """
+    conn.execute(text("UPDATE jobs SET state='failed', lease_until=NULL WHERE id=:id"), {"id": exhausted.job_id})
+    conn.execute(
+        text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n WHERE id=:r AND ended_at IS NULL"),
+        {"n": now, "r": exhausted.run_id})
+    stages.fail_open(conn, exhausted.project_id, exhausted.run_id, now)
+
+
 def failure_reason(exc: BaseException) -> str:
     """Public reason code for an exception. Only allowlisted codes come out; exception text never does."""
     if isinstance(exc, ArchiveRejected):
@@ -264,11 +278,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})
             risk = assess(reg.weaknesses.get(wk), status, stored, risk_signals.lookup(aliases),
                           risk_overrides.current(c, p, fid))
-            c.execute(
-                text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale) "
-                     "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
-                {"p": p, "o": occ, "v": POLICY_VERSION_RISK, "s": risk.severity, "c": risk.confidence, "pr": risk.priority,
-                 "ra": risk.rationale})
+            service.record_risk_assessment(c, project_id=p, occurrence_id=occ, policy_version=POLICY_VERSION_RISK,
+                                           severity=risk.severity, confidence=risk.confidence, priority=risk.priority,
+                                           rationale=risk.rationale)
             first = cluster.observations[0]["locator"]
             loc0 = ({"path": cluster.path, "start_line": cluster.start_line, "end_line": cluster.end_line}
                     if "start_line" in first else dict(first))  # dependency findings have no line, only a package version

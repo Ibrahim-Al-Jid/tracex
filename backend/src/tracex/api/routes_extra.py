@@ -14,7 +14,7 @@ from typing import Any, Literal
 from fastapi import Depends, FastAPI, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import Connection, Engine, bindparam, text
+from sqlalchemy import Connection, Engine, text
 
 from tracex.api import idempotency
 from tracex.core.errors import NotFound, Unavailable, Unprocessable
@@ -24,8 +24,9 @@ from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreUnavailable
 from tracex.intelligence.models.contracts import VerificationResult, verification_message
 from tracex.intelligence.models.gateway import ModelGateway
+from tracex.modules.findings import service as findings
 from tracex.modules.model_connections.verification import ConnectionVerificationService, owned_connection
-from tracex.modules.reviews.report import build_export, load_report
+from tracex.modules.reviews import report
 from tracex.modules.risk.overrides import OverrideError, set_override
 from tracex.security import audit
 from tracex.security.authorization import Principal
@@ -71,6 +72,77 @@ class RotateIn(BaseModel):
     api_key: SecretStr = Field(min_length=8, max_length=512)  # replaces the stored key; never echoed back
 
 
+class ConnectionOut(BaseModel):
+    id: str
+    provider: str
+    status: str
+    capability: dict[str, Any]
+    created_at: str
+    verified_at: str | None
+    error_code: str | None
+    message: str
+    duration_ms: int | None
+
+
+class ConnectionListOut(BaseModel):
+    items: list[ConnectionOut]
+    next_cursor: str | None
+
+
+class ModelListOut(BaseModel):
+    items: list[str]
+
+
+class VerificationHistoryItemOut(BaseModel):
+    status: str
+    error_code: str | None
+    verified_at: str | None
+    duration_ms: int | None
+    created_at: str
+
+
+class VerificationHistoryOut(BaseModel):
+    items: list[VerificationHistoryItemOut]
+
+
+class EvidenceOut(BaseModel):
+    id: str
+    locator: dict[str, Any]  # the structured locator as stored (file and line), never a source snippet
+    content_digest: str
+    source_kind: str
+
+
+class FindingOut(BaseModel):
+    finding_id: str
+    occurrence_id: str
+    weakness_id: str
+    validation_state: str
+    observation_state: str
+    severity: str
+    priority: str
+    confidence: str | None  # the policy's band ("low", "medium", "high"), not a number
+    score: float | None
+    evidence: list[EvidenceOut]
+
+
+class FindingListOut(BaseModel):
+    items: list[FindingOut]
+    next_cursor: str | None
+    scan_state: str
+
+
+class EvidenceListOut(BaseModel):
+    items: list[EvidenceOut]
+    next_cursor: str | None
+
+
+class OverrideOut(BaseModel):
+    finding_id: str
+    priority: str | None
+    reason: str
+    applies_from: str
+
+
 def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep: Callable[..., Any],
              project_for: Callable[..., Any], scan_view: Callable[..., Any], secrets: SecretStore, limits: Limits,
              cursor_secret: bytes, secret: bytes, audit_denied: Callable[..., None], gateway: ModelGateway,
@@ -89,7 +161,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         }
 
 
-    @app.post("/v1/model-connections", status_code=201)
+    @app.post("/v1/model-connections", status_code=201, response_model=ConnectionOut)
     def create_connection(body: ConnectionIn, idempotency_key: idempotency.IdempotencyKey,
                           p: Principal = Depends(verify_principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         spec = gateway.profile(body.provider)
@@ -112,7 +184,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         done.record(status_code=201, body=view)
         return view
 
-    @app.post("/v1/model-connections/{connection_id}/rotate")
+    @app.post("/v1/model-connections/{connection_id}/rotate", response_model=ConnectionOut)
     def rotate_connection(connection_id: str, body: RotateIn, idempotency_key: idempotency.IdempotencyKey,
                           p: Principal = Depends(verify_principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         """Replace the stored key. The connection goes back to pending_verification and must be verified again."""
@@ -145,7 +217,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         await asyncio.to_thread(check_verify_rate, p)
         return _conn(await verification.verify(p.account_id, connection_id))
 
-    @app.get("/v1/model-connections")
+    @app.get("/v1/model-connections", response_model=ConnectionListOut)
     def list_connections(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
                          limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
         size = page_size(limits, limit)
@@ -160,13 +232,13 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         page = paginate(rows, size, cursor_secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
         return {"items": [_conn(r) for r in page.rows], "next_cursor": page.next_cursor}
 
-    @app.get("/v1/model-connections/{connection_id}/models")
+    @app.get("/v1/model-connections/{connection_id}/models", response_model=ModelListOut)
     def models(connection_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         row = owned_connection(conn, p.account_id, connection_id)
         profile = gateway.profile(row.provider)
         return {"items": list(profile.models) if profile is not None else []}
 
-    @app.get("/v1/model-connections/{connection_id}/history")
+    @app.get("/v1/model-connections/{connection_id}/history", response_model=VerificationHistoryOut)
     def verification_history(connection_id: str, p: Principal = Depends(principal_dep),
                              conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         row = owned_connection(conn, p.account_id, connection_id)
@@ -205,67 +277,27 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         done.record(status_code=204)
         return JSONResponse(status_code=204, content=None)
 
-    def _findings(conn: Connection, project_id: Any, run_id: Any, *, after: list[str] | None = None,
-                  fetch: int | None = None, finding_id: Any = None) -> list[dict[str, Any]]:
-        """Findings of one run in (weakness, finding, occurrence) order; ``after`` and ``fetch`` page it (keyset).
+    def finding_view(f: findings.Finding) -> dict[str, Any]:
+        """The public shape of one finding. Locators and digests only: source snippets are never stored or returned."""
+        return {
+            "finding_id": str(f.finding_id), "occurrence_id": str(f.occurrence_id), "weakness_id": f.weakness_id,
+            "validation_state": f.validation_state, "observation_state": f.observation_state,
+            "severity": f.severity, "priority": f.priority, "confidence": f.confidence, "score": f.score,
+            "evidence": [{"id": str(e.evidence_id), "locator": e.locator, "content_digest": e.content_digest,
+                          "source_kind": e.source_kind} for e in f.evidence],
+        }
 
-        ``finding_id`` narrows the query to one finding's occurrences, so a single-finding read costs the same whether
-        the run has one finding or ten thousand, instead of reading the whole run and filtering in Python. The evidence
-        of the whole page is one query too: a page of two hundred findings used to run two hundred evidence queries.
-        """
-        occ = conn.execute(
-            text("SELECT o.id AS occ_id, f.id AS finding_id, f.weakness_id, o.validation_state, o.observation_state, "
-                 "r.severity, r.priority, r.confidence, r.score FROM finding_occurrences o "
-                 "JOIN findings f ON f.project_id=o.project_id AND f.id=o.finding_id "
-                 "LEFT JOIN risk_assessments r ON r.project_id=o.project_id AND r.occurrence_id=o.id "
-                 "WHERE o.project_id=:p AND o.run_id=:r "
-                 "AND (CAST(:w AS text) IS NULL OR (f.weakness_id, f.id, o.id) > (CAST(:w AS text), CAST(:f AS uuid), CAST(:o AS uuid))) "
-                 "AND (CAST(:fid AS uuid) IS NULL OR o.finding_id = CAST(:fid AS uuid)) "
-                 "ORDER BY f.weakness_id, f.id, o.id LIMIT CAST(:l AS bigint)"),
-            {"p": project_id, "r": run_id, "l": fetch, "w": after[0] if after else None,
-             "f": after[1] if after else None, "o": after[2] if after else None, "fid": finding_id}).all()
-        if not occ:
-            return []
-        # One query for the page's evidence, grouped by occurrence. Reading it per occurrence made the list cost grow
-        # with the page: two hundred findings meant two hundred extra statements, the same defect #40 fixed for a
-        # single finding, and the same answer applies here.
-        evidence = conn.execute(
-            text("SELECT fe.occurrence_id, e.id, e.locator, e.content_digest, e.source_kind FROM finding_evidence fe "
-                 "JOIN evidence e ON e.project_id=fe.project_id AND e.run_id=fe.run_id AND e.id=fe.evidence_id "
-                 "WHERE fe.project_id=:p AND fe.occurrence_id IN :ids ORDER BY fe.occurrence_id, e.id")
-            .bindparams(bindparam("ids", expanding=True)),
-            {"p": project_id, "ids": [o.occ_id for o in occ]}).all()
-        by_occurrence: dict[Any, list[dict[str, Any]]] = {}
-        for e in evidence:
-            by_occurrence.setdefault(e.occurrence_id, []).append(
-                {"id": str(e.id), "locator": e.locator, "content_digest": e.content_digest, "source_kind": e.source_kind})
-        out = []
-        for o in occ:
-            out.append({
-                "finding_id": str(o.finding_id), "occurrence_id": str(o.occ_id), "weakness_id": o.weakness_id,
-                "validation_state": o.validation_state, "observation_state": o.observation_state,
-                "severity": o.severity or "unassessed", "priority": o.priority or "triage",
-                "confidence": o.confidence, "score": float(o.score) if o.score is not None else None,
-                # Locators and digests only. Source snippets are never stored or returned.
-                "evidence": by_occurrence.get(o.occ_id, []),
-            })
-        return out
-
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings", response_model=FindingListOut)
     def list_findings(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
                       conn: Connection = Depends(conn_dep), limit: int | None = Query(default=None, ge=1),
                       cursor: str | None = None) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        size = page_size(limits, limit)
-        scope = f"findings:{proj.id}:{v.run_id}"
-        after = decode_cursor(cursor_secret, scope, cursor, 3) if cursor else None
-        rows = _findings(conn, proj.id, v.run_id, after=after, fetch=size + 1)
-        page = paginate(rows, size, cursor_secret, scope,
-                        lambda f: [f["weakness_id"], f["finding_id"], f["occurrence_id"]])
-        return {"items": page.rows, "next_cursor": page.next_cursor, "scan_state": v.state}
+        rows, next_cursor = findings.page(conn, project_id=proj.id, run_id=v.run_id, size=page_size(limits, limit),
+                                          cursor=cursor, secret=cursor_secret)
+        return {"items": [finding_view(f) for f in rows], "next_cursor": next_cursor, "scan_state": v.state}
 
-    @app.put("/v1/projects/{project_id}/findings/{finding_id}/override")
+    @app.put("/v1/projects/{project_id}/findings/{finding_id}/override", response_model=OverrideOut)
     def override_finding(project_id: str, finding_id: str, body: OverrideIn, idempotency_key: idempotency.IdempotencyKey,
                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         """The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-2).
@@ -291,35 +323,26 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         done.record(status_code=200, body=view)
         return view
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence", response_model=EvidenceListOut)
     def list_evidence(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
                       conn: Connection = Depends(conn_dep), limit: int | None = Query(default=None, ge=1),
                       cursor: str | None = None) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        size = page_size(limits, limit)
-        scope = f"evidence:{proj.id}:{v.run_id}"
-        after = decode_cursor(cursor_secret, scope, cursor, 2) if cursor else None
-        rows = conn.execute(
-            text("SELECT id,locator,content_digest,source_kind,created_at FROM evidence WHERE project_id=:p AND run_id=:r "
-                 "AND (CAST(:ts AS timestamptz) IS NULL OR (created_at, id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
-                 "ORDER BY created_at,id LIMIT :l"),
-            {"p": proj.id, "r": v.run_id, "l": size + 1, "ts": after[0] if after else None,
-             "id": after[1] if after else None}).all()
-        page = paginate(rows, size, cursor_secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
+        rows, next_cursor = findings.page_evidence(conn, project_id=proj.id, run_id=v.run_id,
+                                                   size=page_size(limits, limit), cursor=cursor, secret=cursor_secret)
         # Locators and digests only; source snippets are never stored or returned.
-        return {"items": [{"id": str(e.id), "locator": e.locator, "content_digest": e.content_digest,
-                           "source_kind": e.source_kind} for e in page.rows], "next_cursor": page.next_cursor}
+        return {"items": [{"id": str(e.evidence_id), "locator": e.locator, "content_digest": e.content_digest,
+                           "source_kind": e.source_kind} for e in rows], "next_cursor": next_cursor}
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}", response_model=FindingOut)
     def get_finding(project_id: str, scan_id: str, finding_id: str, p: Principal = Depends(principal_dep),
                     conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         # One finding is one row plus its evidence: the run's other findings are never read for this route.
-        for f in _findings(conn, proj.id, v.run_id, finding_id=parse_id(finding_id) or uuid.UUID(int=0)):
-            return f
-        raise NotFound()
+        return finding_view(findings.find(conn, project_id=proj.id, run_id=v.run_id,
+                                          finding_id=parse_id(finding_id) or uuid.UUID(int=0)))
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/export")
     def export_json(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
@@ -327,9 +350,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         # Built from the stored report only: no findings or coverage table is read here.
-        body, digest = load_report(conn, proj.id, v.run_id, v.state, audit_denied=audit_denied,
-                                   actor_id=p.account_id, target=str(v.review_id))
-        audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=p.account_id, project_id=proj.id,
-                     target_id=str(v.review_id))
-        return JSONResponse(content=build_export(body, digest),
-                            headers={"Content-Disposition": f'attachment; filename="tracex-{v.review_id}.json"'})
+        document = report.export(conn, project_id=proj.id, run_id=v.run_id, public_state=v.state,
+                                 review_id=v.review_id, actor_id=p.account_id, audit_denied=audit_denied)
+        return JSONResponse(content=document.content,
+                            headers={"Content-Disposition": f'attachment; filename="{document.filename}"'})

@@ -627,6 +627,36 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /** ConnectionListOut */
+        ConnectionListOut: {
+            /** Items */
+            items: components["schemas"]["ConnectionOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ConnectionOut */
+        ConnectionOut: {
+            /** Capability */
+            capability: {
+                [key: string]: unknown;
+            };
+            /** Created At */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Id */
+            id: string;
+            /** Message */
+            message: string;
+            /** Provider */
+            provider: string;
+            /** Status */
+            status: string;
+            /** Verified At */
+            verified_at: string | null;
+        };
         /** ConnectionVerification */
         ConnectionVerification: {
             /** Capability */
@@ -684,6 +714,13 @@ export interface components {
             /** State */
             state: string;
         };
+        /** EvidenceListOut */
+        EvidenceListOut: {
+            /** Items */
+            items: components["schemas"]["EvidenceOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** EvidenceOut */
         EvidenceOut: {
             /** Content Digest */
@@ -720,6 +757,38 @@ export interface components {
             /** Reused */
             reused: boolean;
         };
+        /** FindingListOut */
+        FindingListOut: {
+            /** Items */
+            items: components["schemas"]["FindingOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Scan State */
+            scan_state: string;
+        };
+        /** FindingOut */
+        FindingOut: {
+            /** Confidence */
+            confidence: string | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceOut"][];
+            /** Finding Id */
+            finding_id: string;
+            /** Observation State */
+            observation_state: string;
+            /** Occurrence Id */
+            occurrence_id: string;
+            /** Priority */
+            priority: string;
+            /** Score */
+            score: number | null;
+            /** Severity */
+            severity: string;
+            /** Validation State */
+            validation_state: string;
+            /** Weakness Id */
+            weakness_id: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -741,10 +810,26 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ModelListOut */
+        ModelListOut: {
+            /** Items */
+            items: string[];
+        };
         /** OverrideIn */
         OverrideIn: {
             /** Priority */
             priority: ("P0" | "P1" | "P2" | "P3" | "excluded") | null;
+            /** Reason */
+            reason: string;
+        };
+        /** OverrideOut */
+        OverrideOut: {
+            /** Applies From */
+            applies_from: string;
+            /** Finding Id */
+            finding_id: string;
+            /** Priority */
+            priority: string | null;
             /** Reason */
             reason: string;
         };
@@ -895,6 +980,24 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VerificationHistoryItemOut */
+        VerificationHistoryItemOut: {
+            /** Created At */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Status */
+            status: string;
+            /** Verified At */
+            verified_at: string | null;
+        };
+        /** VerificationHistoryOut */
+        VerificationHistoryOut: {
+            /** Items */
+            items: components["schemas"]["VerificationHistoryItemOut"][];
         };
     };
     responses: never;
@@ -1097,9 +1200,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ConnectionListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1135,7 +1236,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ConnectionOut"];
                 };
             };
             /** @description Validation Error */
@@ -1198,9 +1299,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["VerificationHistoryOut"];
                 };
             };
             /** @description Validation Error */
@@ -1231,9 +1330,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ModelListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1271,7 +1368,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ConnectionOut"];
                 };
             };
             /** @description Validation Error */
@@ -1653,7 +1750,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OverrideOut"];
                 };
             };
             /** @description Validation Error */
@@ -1861,9 +1958,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["EvidenceListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1963,9 +2058,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["FindingListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1998,9 +2091,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["FindingOut"];
                 };
             };
             /** @description Validation Error */
