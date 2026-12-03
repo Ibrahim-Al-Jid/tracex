@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: risk assessments move to the findings service (owner 1)
+- The last table group of the findings service: the pipeline wrote `risk_assessments` inline, one statement after the policy call. `modules/findings/service.py:record_risk_assessment` writes it now, next to the occurrence it describes, with the `policy_version` stored beside the severity it produced.
+- The judgement did not move: `modules/risk/policy.py` still decides severity, confidence and priority from the reviewed weakness, the evidence count and the exploit signals, and the pipeline still resolves the signals, the override and the evidence count it passes in.
+- Coverage stays in the pipeline on purpose. It is about what was looked at across the run, not about any one finding, and the structure document now says so instead of listing it as a remaining group.
+
 ## Unreleased: the scans routes keep the request, the service keeps the scan (owner 1)
 - `api/routes_scans.py` wrote `run_manifests`, `review_runs`, `run_scopes`, `stage_runs` and `jobs` itself, assembled the status body from the report table and closed stage rows on cancel, while `modules/reviews/pipeline.py` updated the same stage rows from the worker. Two owners of one set of tables, one in the API and one in the worker.
 - `modules/reviews/service.py` is new and owns the scan domain: `find_scan` (which review run a request means), `lock_account` (the per-account serialisation the active-scan limit needs), `create` (the limits, the artifact check, the review, its run, manifest, scope, queued stages and job), `page`, `status` (the public projection, with coverage from the digest-checked report), `find_evidence`, `cancel` and `report_body`.
