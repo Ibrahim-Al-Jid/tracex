@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the benchmark harness validates its inputs instead of raising mid-run (owner 1)
+- `load_cases` read each vendored case and touched `CVE`, `repository`, `CWEs`, `prePatch.commit`, `postPatch.commit` and `prePatch.weaknesses[].location` without checking any of them, so a malformed or hand-edited case file surfaced as a `KeyError` or `TypeError` somewhere inside the scan pool, with nothing naming the file. Each case is now validated when it is loaded, and the error names the file and the field. An empty `CWEs` list stays valid, because one vendored case has none and the report already reads that as out of rule scope.
+- `scan` parsed the tool's stdout with a bare `json.loads`, so output that was not the expected JSON ended the whole evaluation instead of one case. It is now a `tool_error` for that case, like a non-zero exit already was.
+- `evaluation/tests/test_ossf.py` covers a bad `CWEs`, `commit` and `repository`, a weakness with no usable location, the empty-`CWEs` case that must stay valid, and unreadable tool output. All of them fail on the old code and pass on the new.
+
 ## Unreleased: one finding is read with one query, not with the whole run (owner 1)
 - `GET /v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}` read every occurrence of the run through `_findings` and then picked the one asked for in Python, and `_findings` runs one evidence query per occurrence. On a run of 25 findings that was 29 statements to answer one question, and the cost grew with the run, which is the thing that gets big. The finding id is now part of the occurrence query (`AND o.finding_id = CAST(:fid AS uuid)`), so the route reads one occurrence and its evidence: 5 statements, the same whether the run holds 25 findings or thousands.
 - `backend/tests/test_finding_read_cost.py` counts the statements a single-finding read executes against a run of 25 findings, and asserts the filter is in the query rather than a loop in Python. Both tests fail on the old code (29 statements) and pass on the new one (5).
