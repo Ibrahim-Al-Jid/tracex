@@ -26,6 +26,7 @@ from tracex.core.errors import (
 )
 from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
+from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import ReportIntegrity, load_report
 from tracex.security import audit
@@ -162,9 +163,7 @@ def register(app: FastAPI, d: Deps) -> None:
              "d": hashlib.sha256(limits.model_dump_json().encode()).hexdigest()})
         conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
                      {"p": proj.id, "r": run, "a": asset.id})
-        for sid_, _label in pub.STAGES:  # every stage is visible as queued from the moment the scan exists
-            conn.execute(text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,:g,'queued')"),
-                         {"p": proj.id, "r": run, "g": sid_})
+        stages.queue(conn, proj.id, run)  # every stage is visible as queued from the moment the scan exists
         conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,:k)"),
                      {"p": proj.id, "r": run, "k": f"run:{run}"})
         audit.record(conn, event_type="scan.create", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(rid))
@@ -196,10 +195,8 @@ def register(app: FastAPI, d: Deps) -> None:
                         conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        rows = conn.execute(text("SELECT stage_id,state,reason,started_at,ended_at FROM stage_runs "
-                                 "WHERE project_id=:p AND run_id=:r"), {"p": proj.id, "r": v.run_id}).all()
-        order = {sid_: n for n, sid_ in enumerate(pub.STAGE_IDS)}
-        stages = [pub.stage_view(r) for r in sorted(rows, key=lambda r: order.get(r.stage_id, 99))]
+        rows = stages.rows(conn, proj.id, v.run_id)
+        views = [pub.stage_view(r) for r in rows]
         # Coverage comes from the same digest-checked body the report and export routes serve, never from live tables,
         # so status can never show numbers no other route would serve. load_report records the integrity denial.
         cov = None
@@ -218,7 +215,7 @@ def register(app: FastAPI, d: Deps) -> None:
         # Public activity projection: fixed vocabulary and allowlisted messages, no internal identifiers or raw output.
         return {"scan_id": str(v.review_id), "state": v.state, "message": pub.run_message(v.state),
                 "partial": v.state == "partial", "started_at": _iso(v.started_at), "ended_at": _iso(v.ended_at),
-                "failure": pub.failure_view(stages) if v.state == "failed" else None, "stages": stages,
+                "failure": pub.failure_view(views) if v.state == "failed" else None, "stages": views,
                 "coverage": cov, "report_available": report_available}
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}")
@@ -254,9 +251,7 @@ def register(app: FastAPI, d: Deps) -> None:
             raise Conflict("The scan already finished.")
         conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"), {"n": now(), "r": v.run_id})
         # The stages say the same thing as the run: nothing that has not finished is left queued or running.
-        conn.execute(text("UPDATE stage_runs SET state='cancelled', ended_at=:n, updated_at=:n "
-                          "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
-                     {"n": now(), "p": proj.id, "r": v.run_id})
+        stages.cancel_open(conn, proj.id, v.run_id, now())
         audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=p.account_id, project_id=proj.id, target_id=str(v.review_id))
         view = {"state": "cancelled"}
         done.record(status_code=202, body=view)
