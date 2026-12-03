@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from fastapi import FastAPI
-from sqlalchemy import create_engine
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import get_settings
+from tracex.infrastructure.database.session import make_engine
 
 
 def create() -> FastAPI:
     settings = get_settings()
-    return create_app(create_engine(settings.database_url, pool_pre_ping=True), settings, load_limits())
+    return create_app(make_engine(settings.database_url), settings, load_limits())
