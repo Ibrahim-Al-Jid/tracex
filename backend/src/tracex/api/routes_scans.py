@@ -27,7 +27,7 @@ from tracex.core.errors import (
 from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.report import load_report
+from tracex.modules.reviews.report import ReportIntegrity, load_report
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
@@ -197,17 +197,24 @@ def register(app: FastAPI, d: Deps) -> None:
                                  "WHERE project_id=:p AND run_id=:r"), {"p": proj.id, "r": v.run_id}).all()
         order = {sid_: n for n, sid_ in enumerate(pub.STAGE_IDS)}
         stages = [pub.stage_view(r) for r in sorted(rows, key=lambda r: order.get(r.stage_id, 99))]
-        # Coverage comes from the stored report (the same body the report and export return), not from live tables.
+        # Coverage comes from the same digest-checked body the report and export routes serve, never from live tables.
+        # A report that is absent, stored out of line or failing its digest yields no coverage and is not advertised,
+        # so status can never show numbers no other route would serve. load_report records the integrity denial.
         cov = None
-        report = conn.execute(text("SELECT payload_ref FROM reports WHERE run_id=:r AND project_id=:p"),
-                              {"r": v.run_id, "p": proj.id}).scalar()
-        if report is not None:
-            cov = json.loads(report[len("inline:"):]).get("coverage")
+        report_available = False
+        try:
+            body, _digest = load_report(conn, proj.id, v.run_id, v.state, audit_denied=d.audit_denied,
+                                        actor_id=p.account_id, target=str(v.review_id))
+        except (Conflict, ReportIntegrity):
+            pass
+        else:
+            cov = json.loads(body).get("coverage")
+            report_available = True
         # Public activity projection: fixed vocabulary and allowlisted messages, no internal identifiers or raw output.
         return {"scan_id": str(v.review_id), "state": v.state, "message": pub.run_message(v.state),
                 "partial": v.state == "partial", "started_at": _iso(v.started_at), "ended_at": _iso(v.ended_at),
                 "failure": pub.failure_view(stages) if v.state == "failed" else None, "stages": stages,
-                "coverage": cov, "report_available": report is not None}
+                "coverage": cov, "report_available": report_available}
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}")
     def get_evidence(project_id: str, scan_id: str, evidence_id: str, p: Principal = Depends(principal_dep),
