@@ -56,7 +56,7 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         if not origin_ok(request.headers.get("origin"), settings.allowed_origins):
             audit_denied("csrf.origin", None)
             raise Forbidden("Origin not allowed.")
-        limiter.check(bucket, client_key(request))
+        limiter.check(bucket, client_key(request, settings.trusted_proxies))
 
     def _check_password(pw: str) -> None:
         if not settings.password_min_length <= len(pw) <= settings.password_max_length:

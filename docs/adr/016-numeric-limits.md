@@ -104,7 +104,7 @@ Tests: `tests/test_rate_limit_postgres.py`. They show two limiter objects on one
 cannot cover), 16 threads unable to overspend, a step-by-step match with the in-process reference, failed requests still
 counting through two API instances, fail-closed on an unreachable database, the sweep, and long keys.
 
-Not done, on purpose: the pre-session keys still depend on `apps/web/nginx.conf` writing the real client address into
-`X-Forwarded-For`, and the sweep runs inside request handling rather than as a scheduled job. Per-route limits are still per
-action, not per route.
+The pre-session keys take the caller from `X-Forwarded-For` only when the socket peer is named in `TRACEX_TRUSTED_PROXIES`,
+so a deployment has to name its proxy; with the list empty the socket peer is used and callers behind one proxy share a bucket.
+The sweep runs inside request handling rather than as a scheduled job, and per-route limits are still per action, not per route.
 

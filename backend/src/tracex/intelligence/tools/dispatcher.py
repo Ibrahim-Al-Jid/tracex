@@ -6,9 +6,12 @@ No arbitrary commands, no uploaded configs: rules come from the repository ``rul
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,12 +20,20 @@ from typing import Any
 from tracex.core.limits import Limits, repo_root
 from tracex.intelligence.tools.registry import Registry
 
+# How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is
+# one cheap read, so it is a second rather than a fraction of one.
+POLL_SECONDS = 1.0
+
 
 class ToolFailure(Exception):
     def __init__(self, status: str, detail: str = "") -> None:
         super().__init__(status)
         self.status = status
         self.detail = detail
+
+
+class ToolCancelled(Exception):
+    """The run was cancelled while its tool was running. The tool has been stopped, nothing was published."""
 
 
 @dataclass
@@ -35,12 +46,30 @@ class ToolResult:
     output_bytes: int
     observations: list[dict[str, Any]] = field(default_factory=list)
     scanned_paths: list[str] = field(default_factory=list)
-    config_digest: str = ""
+
+
+def _stop(proc: subprocess.Popen[str]) -> None:
+    """Stop the runner and whatever it started: it is the head of its own process group, so its children go with it."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        else:
+            proc.terminate()
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        if hasattr(os, "killpg"):
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        else:
+            proc.kill()
 
 
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, rule_pack: str, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> ToolResult:
     repo = repo or repo_root()
     if tool_id not in reg.tools:
@@ -62,12 +91,29 @@ def run_registered_tool(
             req,
         )
         req.flush()
-        proc = subprocess.run(  # noqa: S603  (fixed interpreter and runner path, request via file)
-            [sys.executable, str(runner), "--request", req.name], capture_output=True, text=True,
-            timeout=limits.analyzer_timeout_seconds + 30, check=False,
+        # The tool runs in its own process group and is polled, so a cancelled run stops the analysis instead of
+        # waiting out the tool's wall clock: a cancel used to be noticed only after the tool had finished, which kept
+        # the sandbox, the CPU and the memory busy for work nobody would read.
+        proc = subprocess.Popen(  # noqa: S603  (fixed interpreter and runner path, request via file)
+            [sys.executable, str(runner), "--request", req.name], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, start_new_session=True,
         )
+        deadline = time.monotonic() + limits.analyzer_timeout_seconds + 30
+        while True:
+            try:
+                stdout, _stderr = proc.communicate(timeout=POLL_SECONDS)
+                break
+            except subprocess.TimeoutExpired:
+                if should_stop is not None and should_stop():
+                    _stop(proc)
+                    proc.communicate()
+                    raise ToolCancelled() from None
+                if time.monotonic() >= deadline:
+                    _stop(proc)
+                    proc.communicate()
+                    raise subprocess.TimeoutExpired(proc.args, limits.analyzer_timeout_seconds + 30) from None
         try:
-            outcome = json.loads(proc.stdout.strip().splitlines()[-1])
+            outcome = json.loads(stdout.strip().splitlines()[-1])
         except (IndexError, json.JSONDecodeError) as exc:
             raise ToolFailure("runner_protocol_error") from exc
         if outcome.get("status") != "ok":

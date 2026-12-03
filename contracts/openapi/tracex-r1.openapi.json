@@ -197,6 +197,35 @@
         "title": "CoverageRecordOut",
         "type": "object"
       },
+      "EvidenceOut": {
+        "properties": {
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "locator": {
+            "additionalProperties": true,
+            "title": "Locator",
+            "type": "object"
+          },
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "locator",
+          "content_digest",
+          "source_kind"
+        ],
+        "title": "EvidenceOut",
+        "type": "object"
+      },
       "FailureOut": {
         "properties": {
           "code": {
@@ -423,6 +452,32 @@
         "title": "RotateIn",
         "type": "object"
       },
+      "ScanCancelledOut": {
+        "properties": {
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ScanCancelledOut",
+        "type": "object"
+      },
+      "ScanCreatedOut": {
+        "properties": {
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_id"
+        ],
+        "title": "ScanCreatedOut",
+        "type": "object"
+      },
       "ScanIn": {
         "properties": {
           "asset_id": {
@@ -434,6 +489,69 @@
           "asset_id"
         ],
         "title": "ScanIn",
+        "type": "object"
+      },
+      "ScanListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScanOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ScanListOut",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_id",
+          "state",
+          "message",
+          "ended_at"
+        ],
+        "title": "ScanOut",
         "type": "object"
       },
       "StageOut": {
@@ -1874,9 +1992,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Scans V1 Projects  Project Id  Scans Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ScanListOut"
                 }
               }
             },
@@ -1936,7 +2052,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Scan V1 Projects  Project Id  Scans Post"
+                  "$ref": "#/components/schemas/ScanCreatedOut"
                 }
               }
             },
@@ -1984,9 +2100,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Scan V1 Projects  Project Id  Scans  Scan Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ScanOut"
                 }
               }
             },
@@ -2047,7 +2161,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Cancel Scan V1 Projects  Project Id  Scans  Scan Id  Cancel Post"
+                  "$ref": "#/components/schemas/ScanCancelledOut"
                 }
               }
             },
@@ -2187,9 +2301,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Evidence V1 Projects  Project Id  Scans  Scan Id  Evidence  Evidence Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/EvidenceOut"
                 }
               }
             },

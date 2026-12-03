@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from tracex_eval import ossf
@@ -44,6 +45,90 @@ def test_scoring_requires_file_and_line_and_checks_the_fixed_commit(tmp_path, mo
     assert r["file_hit"] and not r["line_hit"]  # right file, wrong line is not a line hit
     answers["pre"] = [{"path": "b.js", "line": 10, "rule": "r"}]
     assert not ossf._case("semgrep", RULES, {"CWE-614"}, case)["file_hit"]
+
+
+def test_two_labelled_instances_are_scored_separately(tmp_path, monkeypatch):
+    """A case that labels two instances is not fully detected by finding one of them."""
+    case = {"CVE": "CVE-Z", "CWEs": ["CWE-614"], "prePatch": {"weaknesses": [
+        {"location": {"file": "a.js", "line": 10}},
+        {"location": {"file": "b.js", "line": 20}}]}}
+    monkeypatch.setattr(ossf, "SOURCES", tmp_path)
+    for side in ("pre", "post"):
+        (tmp_path / "CVE-Z" / side).mkdir(parents=True)
+    answers = {"pre": [{"path": "a.js", "line": 10, "rule": "r"}], "post": []}
+    monkeypatch.setattr(ossf, "scan", lambda s, r, target: (answers[target.name], None))
+    r = ossf._case("semgrep", RULES, {"CWE-614"}, case)
+    assert r["line_hit"] is True  # the case was detected at all
+    assert (r["weaknesses_total"], r["weaknesses_file_hit"], r["weaknesses_line_hit"]) == (2, 1, 1)
+    # Finding both instances is the only way to score both.
+    answers["pre"] = [{"path": "a.js", "line": 10, "rule": "r"}, {"path": "b.js", "line": 18, "rule": "r"}]
+    r = ossf._case("semgrep", RULES, {"CWE-614"}, case)
+    assert (r["weaknesses_total"], r["weaknesses_line_hit"]) == (2, 2)
+
+
+def test_the_report_counts_instances_not_only_cases(monkeypatch):
+    monkeypatch.setattr(ossf, "load_cases", lambda subset=False: [{"CVE": "CVE-A", "CWEs": []}])
+    monkeypatch.setattr(ossf, "_case", lambda *a: {
+        "cve": "CVE-A", "status": "ok", "cwe_in_rule_scope": False, "pre_findings": 1, "post_findings": 0,
+        "file_hit": True, "line_hit": True, "weaknesses_total": 3, "weaknesses_file_hit": 1, "weaknesses_line_hit": 1})
+    report = ossf.run("semgrep", RULES)
+    assert report["line_hits"] == 1 and report["file_hits"] == 1  # one case detected
+    assert (report["weaknesses_total"], report["weaknesses_file_hit"], report["weaknesses_line_hit"]) == (3, 1, 1)
+
+
+def _write_case(root, name, doc):
+    cases = root / "CVEs"
+    cases.mkdir(parents=True, exist_ok=True)
+    (cases / name).write_text(doc if isinstance(doc, str) else json.dumps(doc))
+
+
+GOOD_CASE = {"CVE": "CVE-A", "repository": "https://github.com/o/r.git", "CWEs": ["CWE-614"],
+             "prePatch": {"commit": "a" * 40, "weaknesses": [{"location": {"file": "a.js", "line": 1}}]},
+             "postPatch": {"commit": "b" * 40}}
+
+
+@pytest.mark.parametrize(("field", "bad"), [
+    ("CWEs", ["614"]),
+    ("CWEs", "CWE-614"),
+    ("prePatch", {"commit": "not-a-commit"}),
+    ("postPatch", {}),
+    ("repository", "git@github.com:o/r.git"),
+])
+def test_a_malformed_case_names_its_file_and_the_field(tmp_path, monkeypatch, field, bad):
+    """A vendored case that is not what the harness reads fails by name, not with a KeyError inside the scan pool."""
+    case = {**GOOD_CASE, field: bad}
+    _write_case(tmp_path, "CVE-A.json", case)
+    monkeypatch.setattr(ossf, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="CVE-A.json"):
+        ossf.load_cases()
+
+
+def test_a_weakness_without_a_usable_location_is_rejected(tmp_path, monkeypatch):
+    case = {**GOOD_CASE, "prePatch": {"commit": "a" * 40, "weaknesses": [{"location": {"file": "a.js", "line": 0}}]}}
+    _write_case(tmp_path, "CVE-B.json", case)
+    monkeypatch.setattr(ossf, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="location"):
+        ossf.load_cases()
+    # And a case with no labelled weakness at all is fine: some cases only record the fix.
+    _write_case(tmp_path, "CVE-B.json", {**GOOD_CASE, "prePatch": {"commit": "a" * 40}})
+    assert len(ossf.load_cases()) == 1
+
+
+def test_weaknesses_that_is_not_a_list_is_rejected_by_name(tmp_path, monkeypatch):
+    """A null or scalar `weaknesses` would pass a loose check and then raise TypeError inside the scan pool."""
+    monkeypatch.setattr(ossf, "ROOT", tmp_path)
+    for bad in (None, "a.js", 3):
+        _write_case(tmp_path, "CVE-N.json", {**GOOD_CASE, "prePatch": {"commit": "a" * 40, "weaknesses": bad}})
+        with pytest.raises(ValueError, match="weaknesses must be a list"):
+            ossf.load_cases()
+
+
+def test_unreadable_tool_output_is_a_tool_error_for_that_case(tmp_path, monkeypatch):
+    (tmp_path / "target").mkdir()
+    monkeypatch.setattr(ossf.subprocess, "run",
+                        lambda *a, **k: SimpleNamespace(returncode=0, stdout="not json at all", stderr=""))
+    findings, error = ossf.scan("semgrep", RULES, tmp_path / "target")
+    assert findings == [] and error is not None and "unreadable" in error
 
 
 def test_missing_sources_and_tool_errors_are_reported_not_counted(tmp_path, monkeypatch):

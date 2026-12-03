@@ -148,7 +148,7 @@ def test_archive_rejections_close_the_intent(env, data: bytes, code: str) -> Non
     pid, aid = project_with_asset(client, headers)
     intent_id, final = upload_and_finalize(client, headers, pid, aid, data)
     assert final.status_code == 422
-    assert final.json()["message"] == f"Archive rejected: {code}"
+    assert final.json()["code"] == "archive_rejected" and final.json()["message"] == f"Archive rejected: {code}"
     with eng.connect() as c:
         assert c.execute(text("SELECT state FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one() == "rejected"
         assert c.execute(text("SELECT count(*) FROM audit_events WHERE event_type='upload.reject' AND target_id=:t"),
@@ -169,7 +169,7 @@ def test_too_many_entries_is_rejected(env) -> None:
         for i in range(load_limits().zip_max_entries + 1):
             z.writestr(f"f{i}.js", b"")
     _, final = upload_and_finalize(client, headers, pid, aid, b.getvalue())
-    assert final.status_code == 422 and final.json()["message"] == "Archive rejected: too_many_entries"
+    assert final.status_code == 413 and final.json()["message"] == "Archive rejected: too_many_entries"
 
 
 def test_expanded_size_limit_is_enforced(env) -> None:
@@ -179,7 +179,7 @@ def test_expanded_size_limit_is_enforced(env) -> None:
     pid, aid = project_with_asset(client, headers)
     lying = patch_central(zip_bytes({"big.js": b"x" * 100}), b"big.js", uncompressed=250 * MIB + 1)
     _, final = upload_and_finalize(client, headers, pid, aid, lying)
-    assert final.status_code == 422 and final.json()["message"] == "Archive rejected: expanded_too_large"
+    assert final.status_code == 413 and final.json()["message"] == "Archive rejected: expanded_too_large"
 
 
 def test_size_mismatch_between_header_and_content_is_rejected(env) -> None:
@@ -196,7 +196,29 @@ def test_compression_ratio_limit_is_enforced(env) -> None:
     client, headers = login("a")
     pid, aid = project_with_asset(client, headers)
     _, final = upload_and_finalize(client, headers, pid, aid, zip_bytes({"zeros.js": b"\0" * (4 * MIB)}, zipfile.ZIP_DEFLATED))
-    assert final.status_code == 422 and final.json()["message"] == "Archive rejected: compression_ratio"
+    assert final.status_code == 413 and final.json()["message"] == "Archive rejected: compression_ratio"
+
+
+def test_an_archive_over_a_limit_answers_the_limit_code_not_unprocessable(env) -> None:
+    """The same limit answers 413 at intent creation and here, so a client sees one code for one condition."""
+    _, _, login = env
+    client, headers = login("a")
+    pid, aid = project_with_asset(client, headers)
+    lying = patch_central(zip_bytes({"big.js": b"x" * 100}), b"big.js", uncompressed=250 * MIB + 1)
+    intent_id, final = upload_and_finalize(client, headers, pid, aid, lying)
+    assert final.status_code == 413 and final.json()["code"] == "limit_exceeded"
+    assert final.json()["message"] == "Archive rejected: expanded_too_large"
+    # A size rejection still closes the intent: the record of the attempt is the point.
+    assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
+                       json={"intent_id": intent_id}).status_code == 409
+
+
+def test_a_content_problem_answers_the_archive_code(env) -> None:
+    _, _, login = env
+    client, headers = login("a")
+    pid, aid = project_with_asset(client, headers)
+    _, final = upload_and_finalize(client, headers, pid, aid, b"not a zip at all")
+    assert final.status_code == 422 and final.json()["code"] == "archive_rejected"
 
 
 def test_validator_enforces_tightened_limits() -> None:
