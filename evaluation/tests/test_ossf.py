@@ -46,6 +46,35 @@ def test_scoring_requires_file_and_line_and_checks_the_fixed_commit(tmp_path, mo
     assert not ossf._case("semgrep", RULES, {"CWE-614"}, case)["file_hit"]
 
 
+def test_two_labelled_instances_are_scored_separately(tmp_path, monkeypatch):
+    """A case that labels two instances is not fully detected by finding one of them."""
+    case = {"CVE": "CVE-Z", "CWEs": ["CWE-614"], "prePatch": {"weaknesses": [
+        {"location": {"file": "a.js", "line": 10}},
+        {"location": {"file": "b.js", "line": 20}}]}}
+    monkeypatch.setattr(ossf, "SOURCES", tmp_path)
+    for side in ("pre", "post"):
+        (tmp_path / "CVE-Z" / side).mkdir(parents=True)
+    answers = {"pre": [{"path": "a.js", "line": 10, "rule": "r"}], "post": []}
+    monkeypatch.setattr(ossf, "scan", lambda s, r, target: (answers[target.name], None))
+    r = ossf._case("semgrep", RULES, {"CWE-614"}, case)
+    assert r["line_hit"] is True  # the case was detected at all
+    assert (r["weaknesses_total"], r["weaknesses_file_hit"], r["weaknesses_line_hit"]) == (2, 1, 1)
+    # Finding both instances is the only way to score both.
+    answers["pre"] = [{"path": "a.js", "line": 10, "rule": "r"}, {"path": "b.js", "line": 18, "rule": "r"}]
+    r = ossf._case("semgrep", RULES, {"CWE-614"}, case)
+    assert (r["weaknesses_total"], r["weaknesses_line_hit"]) == (2, 2)
+
+
+def test_the_report_counts_instances_not_only_cases(monkeypatch):
+    monkeypatch.setattr(ossf, "load_cases", lambda subset=False: [{"CVE": "CVE-A", "CWEs": []}])
+    monkeypatch.setattr(ossf, "_case", lambda *a: {
+        "cve": "CVE-A", "status": "ok", "cwe_in_rule_scope": False, "pre_findings": 1, "post_findings": 0,
+        "file_hit": True, "line_hit": True, "weaknesses_total": 3, "weaknesses_file_hit": 1, "weaknesses_line_hit": 1})
+    report = ossf.run("semgrep", RULES)
+    assert report["line_hits"] == 1 and report["file_hits"] == 1  # one case detected
+    assert (report["weaknesses_total"], report["weaknesses_file_hit"], report["weaknesses_line_hit"]) == (3, 1, 1)
+
+
 def test_missing_sources_and_tool_errors_are_reported_not_counted(tmp_path, monkeypatch):
     case = {"CVE": "CVE-Y", "CWEs": ["CWE-79"], "prePatch": {"weaknesses": []}}
     monkeypatch.setattr(ossf, "SOURCES", tmp_path)
