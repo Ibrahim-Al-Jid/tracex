@@ -141,7 +141,8 @@ class ModelGateway:
             return result("timeout", "verification_timeout")
         except (KeyError, OSError, SecretStoreUnavailable):
             return result("unavailable", "credential_unavailable")
-        except Exception:
+        except Exception as exc:
+            log.warning("Model verification failed: %s", type(exc).__name__)
             return result("error", "verification_failed")
 
         adapter = self.providers[connection.provider]
@@ -259,7 +260,9 @@ class ModelGateway:
                 return "cancelled"
             except TimeoutError:
                 return "timeout" if monotonic() >= deadline else "connection_not_ready"
-            except Exception:
+            except Exception as exc:
+                # A bug in the policy must not look like a deleted credential in the logs or the answer.
+                log.warning("The readiness policy failed and was answered as not ready: %s", type(exc).__name__)
                 return "connection_not_ready"
             return None if ready else "connection_not_ready"
 
@@ -274,9 +277,11 @@ class ModelGateway:
         except TimeoutError:
             # The store did not answer in time. That is a local fault unless the review itself ran out of time.
             return failure("timeout" if monotonic() >= deadline else "credential_unavailable")
-        except Exception:
+        except Exception as exc:
             # A deleted, denied or unreadable secret is permanent, not a provider outage: no provider call
-            # was made, so it must not be answered with the degraded static fallback.
+            # was made, so it must not be answered with the degraded static fallback. The exception type
+            # tells an unreadable secret from a bug in our own code; nothing from the secret is logged.
+            log.warning("The provider credential could not be read: %s", type(exc).__name__)
             return failure("credential_unavailable")
 
         # Counting input tokens is a metadata request: it never produces output and spends no call slot.
@@ -304,18 +309,40 @@ class ModelGateway:
             code = await readiness()
             if code is not None:
                 return failure(code)
+            # The readiness check is a real round trip, so the deadline and the cancel are re-checked before
+            # anything is reserved: an attempt that never goes out must not be counted or charged.
+            if cancelled is not None and cancelled.is_set():
+                return failure("cancelled")
+            if monotonic() >= deadline:
+                return failure("timeout")
             reservation = budget.reserve(reserved)
             if reservation is None:
                 return failure("budget_exceeded")
-            charged += reservation.tokens
             attempt_started = monotonic()
+            dispatched = False
+
+            async def call() -> ProviderOutput:
+                nonlocal dispatched
+                dispatched = True
+                return await adapter.generate(key, payload, deadline - monotonic())
+
             try:
-                output = await _run(lambda: adapter.generate(key, payload, deadline - monotonic()), deadline, cancelled)
+                output = await _run(call, deadline, cancelled)
             except ReviewCancelled:
+                if not dispatched:
+                    # The cancel arrived before the call went out: nothing was dispatched, nothing is charged.
+                    budget.release(reservation)
+                    return failure("cancelled")
+                charged += reservation.tokens
                 # The call was dispatched, so its reservation stays charged.
                 note("cancelled", "cancelled", Usage(), reservation.tokens, None, attempt_started)
                 return failure("cancelled")
             except Exception as exc:
+                if not dispatched:
+                    # The deadline passed between the check and the dispatch: no call was made.
+                    budget.release(reservation)
+                    return failure(normalize_error(exc).code)
+                charged += reservation.tokens
                 error = normalize_error(exc)
                 attempt_charge = reservation.tokens
                 if definitive_response(exc):
@@ -336,6 +363,7 @@ class ModelGateway:
                 except TimeoutError:
                     return failure("timeout")
                 continue
+            charged += reservation.tokens
             response, attempt_charge = _complete(output, budget, reservation, started, request.provider, model, profile)
             charged += attempt_charge - reservation.tokens
             note(response.status, response.error.code if response.error is not None else None, response.usage,
@@ -389,6 +417,10 @@ async def _run[T](operation: Callable[[], Awaitable[T]], deadline: float, cancel
         stop = asyncio.create_task(cancelled.wait())
         try:
             await asyncio.wait((call, stop), return_when=asyncio.FIRST_COMPLETED)
+            if call.done() and not call.cancelled():
+                # The call finished in the same tick the cancel arrived: settle the answer it produced
+                # instead of discarding work the provider did and billed for.
+                return call.result()
             if cancelled.is_set():
                 raise ReviewCancelled
             return call.result()

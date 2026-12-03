@@ -18,6 +18,15 @@ VerificationErrorCode = Literal[
     "model_not_available",
 ]
 
+#: The codes that mean the provider could not serve the request now, so the static path has to stand.
+OutageCode = Literal["unavailable", "timeout", "rate_limited"]
+
+ErrorCode = Literal[
+    "invalid", "credential_expired", "revoked", "rate_limited", "unavailable", "timeout", "malformed_response", "provider_error",
+    "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready", "model_not_available",
+    "credential_unavailable",
+]
+
 VERIFICATION_MESSAGES: dict[VerificationStatus, str] = {
     "pending_verification": "Verify the current credential before use.",
     "verifying": "Verification is in progress.",
@@ -36,13 +45,6 @@ def verification_message(status: VerificationStatus, code: VerificationErrorCode
     if code == "credential_expired":
         return "The provider credential has expired. Replace it before verifying again."
     return VERIFICATION_MESSAGES[status]
-
-
-ErrorCode = Literal[
-    "invalid", "credential_expired", "revoked", "rate_limited", "unavailable", "timeout", "malformed_response", "provider_error",
-    "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready", "model_not_available",
-    "credential_unavailable",
-]
 
 
 class Contract(BaseModel):
@@ -99,9 +101,9 @@ class StaticFallback(Contract):
     analysis stands on its own. ``message`` is the safe text a report can carry as is.
     """
 
-    reason: ErrorCode
+    reason: OutageCode
     message: str = Field(min_length=1)
-    degraded: bool = True
+    degraded: Literal[True] = True
     # What the model layer knows deterministically about the request it could not judge.
     # Generation attempts dispatched, retries included; the input-token count is not one of them.
     model_calls: int = Field(ge=0)
@@ -116,7 +118,7 @@ class GenerationResponse(Contract):
     status: Literal["completed", "error", "cancelled"]
     duration_seconds: float = Field(ge=0)
     error: GatewayError | None = None
-    # Charged tokens (the reservation the review paid for this call), distinct from reported usage.
+    # Tokens this request charged the review, summed across its attempts, distinct from reported usage.
     charged_tokens: int = Field(default=0, ge=0)
     # Generation attempts this request dispatched, retries included. The input-token count is a metadata
     # request that spends no call slot, so it is not counted here either.
@@ -125,3 +127,10 @@ class GenerationResponse(Contract):
     cost: Decimal | None = Field(default=None, ge=0)
     # Set only for an outage: the model was unusable, so this is the marked static answer instead.
     fallback: StaticFallback | None = None
+
+    @model_validator(mode="after")
+    def validate_fallback(self) -> Self:
+        """A fallback answers one outage, and it cannot claim to answer anything else."""
+        if self.fallback is not None and (self.error is None or self.error.code != self.fallback.reason):
+            raise ValueError("A fallback must carry the outage error it answers.")
+        return self

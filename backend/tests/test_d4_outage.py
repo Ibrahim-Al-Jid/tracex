@@ -9,15 +9,17 @@ cancel that stops the request without leaving a retry behind.
 from __future__ import annotations
 
 import asyncio
+import logging
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
 from tests.test_model_gateway import CANARY, CONNECTION, gateway, request, response_error
 
 from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import GenerationResponse, Usage
+from tracex.intelligence.models.contracts import GatewayError, GenerationResponse, StaticFallback, Usage
 from tracex.intelligence.models.outage import OUTAGE_CODES, fallback_for, is_outage
 from tracex.intelligence.models.providers import ProviderOutput, error_for
 
@@ -296,3 +298,161 @@ def test_a_readiness_failure_at_the_count_call_is_the_same_answer_as_in_the_loop
     assert result.fallback is None
     adapter.count_tokens.assert_not_awaited()
     adapter.generate.assert_not_awaited()
+
+# --- what a cancel may and may not discard, and what is never charged ----------------------------
+
+def test_a_cancel_in_the_same_tick_as_a_completed_call_settles_the_answer():
+    """The provider did the work and billed for it: the answer is settled, not discarded as cancelled."""
+    cancelled = asyncio.Event()
+
+    async def answer_and_cancel(*_args):
+        cancelled.set()
+        return ANSWER
+
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=answer_and_cancel))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4(), cancelled))
+    assert result.status == "completed"
+    assert result.content == "answer"
+    assert result.fallback is None
+    # The review pays the reported usage, not the whole reservation, and the request is not cancelled.
+    assert result.charged_tokens == budget.usage.charged_tokens == 15
+    adapter.generate.assert_awaited_once()
+
+
+def test_a_deadline_that_passes_during_the_readiness_check_dispatches_nothing(monkeypatch):
+    """The readiness check is a round trip: the deadline is re-checked after it, before anything is reserved."""
+    from tracex.intelligence.models import gateway as gateway_module
+
+    class Clock:
+        now = 1000.0
+
+        def __call__(self) -> float:
+            return self.now
+
+    clock = Clock()
+    monkeypatch.setattr(gateway_module, "monotonic", clock)
+    calls = {"readiness": 0}
+
+    def policy(_connection):
+        calls["readiness"] += 1
+        if calls["readiness"] == 3:  # the per-attempt check eats the whole deadline
+            clock.now = 10_000.0
+        return True
+
+    model_gateway, adapter = gateway()
+    model_gateway.is_current_ready = policy
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.error.code == "timeout"
+    assert result.model_calls == 0 and result.fallback.reason == "timeout"
+    # Nothing was reserved, so no call slot was spent and nothing was charged.
+    assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
+    adapter.generate.assert_not_awaited()
+
+
+def test_a_call_that_never_went_out_is_not_charged(monkeypatch):
+    """The window between the re-check and the dispatch: a call the provider never saw costs nothing."""
+    from tracex.intelligence.models import gateway as gateway_module
+
+    real_run = gateway_module._run
+
+    async def run(operation, deadline, flag):
+        if getattr(operation, "__name__", "") == "call":
+            raise TimeoutError  # the deadline closed before the call could be made
+        return await real_run(operation, deadline, flag)
+
+    monkeypatch.setattr(gateway_module, "_run", run)
+    model_gateway, adapter = gateway(generate=AsyncMock(return_value=ANSWER))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.error.code == "timeout"
+    assert result.model_calls == 0
+    assert result.charged_tokens == budget.usage.charged_tokens == 0
+    adapter.generate.assert_not_awaited()
+
+
+def test_the_deadline_starts_when_the_request_starts_not_after_the_count(monkeypatch):
+    """A slow secret read or count must eat the request's own time, not extend it."""
+    from tracex.intelligence.models import gateway as gateway_module
+
+    class Clock:
+        now = 1000.0
+
+        def __call__(self) -> float:
+            return self.now
+
+    clock = Clock()
+    monkeypatch.setattr(gateway_module, "monotonic", clock)
+
+    async def slow_count(*_args):
+        clock.now = 10_000.0  # the metadata request outlived the deadline
+        return 10
+
+    model_gateway, adapter = gateway(count_tokens=AsyncMock(side_effect=slow_count))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.error.code == "timeout"
+    assert result.model_calls == 0
+    assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
+    adapter.generate.assert_not_awaited()
+
+# --- the fallback is a contract, not prose --------------------------------------------------------
+
+def test_the_fallback_can_only_carry_an_outage_code_and_a_true_degraded_flag():
+    with pytest.raises(ValidationError):
+        StaticFallback(reason="invalid", message="x", model_calls=0, charged_tokens=0)
+    with pytest.raises(ValidationError):
+        StaticFallback(reason="timeout", message="x", degraded=False, model_calls=0, charged_tokens=0)
+
+
+def test_a_fallback_must_answer_the_outage_error_it_carries():
+    answer = StaticFallback(reason="unavailable", message="x", model_calls=1, charged_tokens=0)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
+                           error=error_for("invalid"), fallback=answer)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="completed", duration_seconds=0.1, fallback=answer)
+
+
+def test_the_fallback_message_is_the_fixed_one_and_not_whatever_the_error_carried():
+    response = GenerationResponse(
+        provider="openai", model="m", status="error", duration_seconds=0.1,
+        error=GatewayError(code="unavailable", message="upstream said: boom", retryable=True),
+        charged_tokens=0, model_calls=1,
+    )
+    fallback = fallback_for(response)
+    assert fallback is not None
+    assert fallback.message == error_for("unavailable").message
+    assert "boom" not in fallback.message
+
+
+# --- a programming error is logged by type, never by content --------------------------------------
+
+def test_a_readiness_bug_is_logged_by_type_and_never_with_the_record(caplog):
+    model_gateway, _ = gateway()
+    model_gateway.is_current_ready = Mock(side_effect=RuntimeError(f"policy bug {CANARY}"))
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert "RuntimeError" in caplog.text
+    assert CANARY not in caplog.text
+
+
+def test_an_unreadable_secret_is_logged_by_type_and_never_with_the_secret(caplog):
+    model_gateway, _ = gateway()
+    model_gateway.secrets.get.side_effect = RuntimeError(f"store exploded {CANARY}")
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert "RuntimeError" in caplog.text
+    assert CANARY not in caplog.text
+
+
+# --- the SDK loggers stay silent ------------------------------------------------------------------
+
+def test_the_sdk_loggers_are_pinned_above_critical(caplog):
+    """SDK debug traces can carry request bodies and authorization headers, so they are muted."""
+    for name in ("openai", "anthropic", "google_genai", "google.genai", "httpx", "httpcore", "httpx2", "httpcore2"):
+        assert logging.getLogger(name).level == logging.CRITICAL + 1
+    with caplog.at_level(logging.DEBUG):
+        logging.getLogger("httpx").debug("request body %s", CANARY)
+    assert CANARY not in caplog.text

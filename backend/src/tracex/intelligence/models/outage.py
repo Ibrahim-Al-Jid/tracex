@@ -22,21 +22,26 @@ refers to, are R1.5 and the source pipeline's work, not this layer's.
 
 from __future__ import annotations
 
-from tracex.intelligence.models.contracts import ErrorCode, GenerationResponse, StaticFallback
+from typing import TypeGuard
+
+from tracex.intelligence.models.contracts import ErrorCode, GenerationResponse, OutageCode, StaticFallback
+from tracex.intelligence.models.providers import error_for
 
 #: The provider could not serve the request now, so the deterministic path has to stand.
-OUTAGE_CODES: frozenset[ErrorCode] = frozenset({"unavailable", "timeout", "rate_limited"})
+OUTAGE_CODES: frozenset[OutageCode] = frozenset({"unavailable", "timeout", "rate_limited"})
 
 
-def is_outage(code: ErrorCode | None) -> bool:
+def is_outage(code: ErrorCode | None) -> TypeGuard[OutageCode]:
     return code in OUTAGE_CODES
 
 
 def fallback_for(response: GenerationResponse) -> StaticFallback | None:
     """The marked static answer for an outage response, or None when the answer stands on its own."""
-    if response.error is None or not is_outage(response.error.code):
+    code = response.error.code if response.error is not None else None
+    if not is_outage(code):
         return None
     return StaticFallback(
-        reason=response.error.code, message=response.error.message, model_calls=response.model_calls,
+        # The message is the fixed one for the code, never whatever the error happened to carry.
+        reason=code, message=error_for(code).message, model_calls=response.model_calls,
         charged_tokens=response.charged_tokens,
     )
