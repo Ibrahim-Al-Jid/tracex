@@ -1,6 +1,11 @@
 # Changelog
 
 
+## Unreleased: the benchmark harness validates its inputs instead of raising mid-run (owner 1)
+- `load_cases` read each vendored case and touched `CVE`, `repository`, `CWEs`, `prePatch.commit`, `postPatch.commit` and `prePatch.weaknesses[].location` without checking any of them, so a malformed or hand-edited case file surfaced as a `KeyError` or `TypeError` somewhere inside the scan pool, with nothing naming the file. Each case is now validated when it is loaded, and the error names the file and the field. An empty `CWEs` list stays valid, because one vendored case has none and the report already reads that as out of rule scope.
+- `scan` parsed the tool's stdout with a bare `json.loads`, so output that was not the expected JSON ended the whole evaluation instead of one case. It is now a `tool_error` for that case, like a non-zero exit already was.
+- `evaluation/tests/test_ossf.py` covers a bad `CWEs`, `commit` and `repository`, a weakness with no usable location, the empty-`CWEs` case that must stay valid, and unreadable tool output. All of them fail on the old code and pass on the new.
+
 ## Unreleased: one finding is read with one query, not with the whole run (owner 1)
 - `GET /v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}` read every occurrence of the run through `_findings` and then picked the one asked for in Python, and `_findings` runs one evidence query per occurrence. On a run of 25 findings that was 29 statements to answer one question, and the cost grew with the run, which is the thing that gets big. The finding id is now part of the occurrence query (`AND o.finding_id = CAST(:fid AS uuid)`), so the route reads one occurrence and its evidence: 5 statements, the same whether the run holds 25 findings or thousands.
 - `backend/tests/test_finding_read_cost.py` counts the statements a single-finding read executes against a run of 25 findings, and asserts the filter is in the query rather than a loop in Python. Both tests fail on the old code (29 statements) and pass on the new one (5).
@@ -18,15 +23,23 @@
 
 
 ## Unreleased: an upload is spooled while it is read, not accumulated in memory (owner 1)
+- `PUT /v1/projects/{project_id}/upload-intents/{intent_id}/content` built the body with `data += chunk`, which copies the whole body again for every chunk and keeps one copy alive until the request ends. Measured here on a 50 MiB archive arriving in 64 KiB chunks: 5.2 s of copying and 100 MiB of peak memory for one upload, and the same again for every concurrent upload. The body now goes through `spool_body` (`modules/ingestion/spool.py`), which hashes each chunk as it arrives and writes it to a spool that stays in memory up to 1 MiB and rolls over to a temporary file past that. The same archive now takes 32 ms and peaks at 1.2 MiB. The cap is the declared size bounded by `zip_max_compressed_bytes`, checked before a chunk is written, so a body that sends more than it declared is refused without the extra bytes being stored.
+
+
+## Unreleased: an upload is spooled while it is read, not accumulated in memory (owner 1)
 
 
 
 
 # Unreleased: an upload is spooled while it is read, not accumulated in memory (owner 1)
  `PUT /v1/projects/{project_id}/upload-intents/{intent_id}/content` built the body with `data += chunk`, which copies the whole body again for every chunk and keeps one copy alive until the request ends. Measured here on a 50 MiB archive arriving in 64 KiB chunks: 5.2 s of copying and 100 MiB of peak memory for one upload, and the same again for every concurrent upload. The body now goes through `spool_body` (`modules/ingestion/spool.py`), which hashes each chunk as it arrives and writes it to a spool that stays in memory up to 1 MiB and rolls over to a temporary file past that. The same archive now takes 32 ms and peaks at 1.2 MiB. The cap is the declared size bounded by `zip_max_compressed_bytes`, checked before a chunk is written, so a body that sends more than it declared is refused without the extra bytes being stored.
-- `ObjectStore.put_stream(key, source)` stores from a readable stream and hashes the copy as it writes, so the store does not need the whole object in memory either. The local adapter copies in 1 MiB chunks; `put` stays for callers that already hold bytes.
+ `ObjectStore.put_stream(key, source)` stores from a readable stream and hashes the copy as it writes, so the store does not need the whole object in memory either. The local adapter copies in 1 MiB chunks; `put` stays for callers that already hold bytes.
 - `backend/tests/test_upload_spool.py`: a 32 MiB body peaks under 6 MiB of traced memory, the cap is enforced before the extra bytes are spooled, storing a 32 MiB file stays under the same bound, and an oversized body leaves the intent open for the bytes it declared.
 - Still open, and recorded in `known-gaps.md`: finalize reads the stored archive and the ZIP validator expands entries into memory under `zip_max_expanded_bytes`, so the per-request memory bound is now the validator's rather than the upload's.
+
+
+## Unreleased: uploads over 1 MB through the proxy (owner 1)
+- `apps/web/nginx.conf` sets `client_max_body_size 50m`, matching `zip_max_compressed_bytes` (50 MiB) in `configs/limits.json`. nginx keeps a 1 MB default with no directive, so every upload between 1 MB and the application's limit was rejected by the proxy with nginx's own HTML 413 before the API could answer it. `backend/tests/test_nginx_body_limit.py` reads both files and fails when the two values drift apart, which the `docker` CI job could not catch: it only exercises health, register, login and session.
 
 
 
@@ -45,7 +58,6 @@
 - `backend/tests/test_worker_attempts.py` covers both; each test fails without the change.
 # Unreleased: uploads over 1 MB through the proxy (owner 1)
  `apps/web/nginx.conf` sets `client_max_body_size 50m`, matching `zip_max_compressed_bytes` (50 MiB) in `configs/limits.json`. nginx keeps a 1 MB default with no directive, so every upload between 1 MB and the application's limit was rejected by the proxy with nginx's own HTML 413 before the API could answer it. `backend/tests/test_nginx_body_limit.py` reads both files and fails when the two values drift apart, which the `docker` CI job could not catch: it only exercises health, register, login and session.
-
 ## Unreleased: R1.3 D4 outage behaviour (owner 4)
 ### Fixes from the adversarial pass on main `2094acf`
 
