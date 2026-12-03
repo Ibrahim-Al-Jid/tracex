@@ -91,12 +91,24 @@ class Idempotency:
         return Stored(row.status_code, row.response_body)
 
     def record(self, *, status_code: int, body: Any = None) -> None:
-        """Store the result of the write that just happened, in the same transaction."""
+        """Store the result of the write that just happened, in the same transaction.
+
+        The body is stored as JSON and replayed as JSON, so it has to be JSON-serialisable. It used to be encoded with
+        ``default=str``, which turned a pydantic model into its ``str()``: the write looked fine and the retry then
+        answered a string where the first response answered an object. The encoding fails here instead, naming the
+        action, because a body that cannot round-trip is the caller's mistake and silence is the one wrong answer.
+        """
+        try:
+            encoded = json.dumps(body)
+        except TypeError as exc:
+            raise TypeError(
+                f"the recorded body of {self.action!r} is not JSON-serialisable ({exc}); pass a dict - a pydantic "
+                "model's model_dump() - so that a replay answers the same shape as the first response") from exc
         self.conn.execute(
             text("INSERT INTO idempotency_records(account_id,project_id,scope_id,action,idempotency_key,"
                  "request_digest,status_code,response_body) VALUES (:a,:p,:s,:act,:k,:d,:c,CAST(:b AS jsonb))"),
             {"a": self.account_id, "p": self.project_id, "s": self.scope_id, "act": self.action, "k": self.key,
-             "d": self.digest, "c": status_code, "b": json.dumps(body, default=str)},
+             "d": self.digest, "c": status_code, "b": encoded},
         )
 
     def replay(self, stored: Stored) -> Response:
