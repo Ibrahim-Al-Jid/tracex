@@ -91,7 +91,8 @@ are a starting point to argue with; the useful output is the shape of the curve 
 **What has to change before those numbers can hold**
 
 1. The status endpoint re-reads and re-hashes the report on every poll. #36 made the digest check correct; it is now
-   measured in [status-poll-cost.md](status-poll-cost.md): 6 statements per poll at every size, and the body hashed
+   measured in [status-poll-cost.md](status-poll-cost.md): 6 statements per poll at every size when measured, 8 now that
+   the route also reads agents and activity (still flat across sizes, under the cap of 10), and the body hashed
    and parsed on each one, 0.07 ms at 24 KB, 1.02 ms at 346 KB and 4.08 ms at 1.38 MB. At 50 polls per second that is
    1.2 MB/s of Postgres reads and 3.6 ms/s of CPU at the smallest size and 69 MB/s and 204 ms/s at the largest. That is
    affordable at normal report sizes, so the behaviour stays; if reports get large, `reports` gains a `coverage`

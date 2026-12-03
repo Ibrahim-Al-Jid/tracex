@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: the status poll cost note counts the agent and activity reads (owner 1)
+- `status-poll-cost.md` and `structure.md` said a status poll is 6 statements. The R1.5 change added two reads to the route (the specialist and reviewer rows, and the persisted model-unit activity), so a poll is 8 statements, still the same at every report size and under the cap of 10 that `backend/tests/test_status_poll_cost.py` pins. The 8 is the count reported for that change; the millisecond figures were measured before the two reads and have not been re-run, and the note says so.
+- Documentation only. No code or test change.
+
 ## Unreleased: the empty packages are gone, the notes have a home, and the contract files stay (owner 1)
 - Four of the five empty packages are deleted: `backend/src/tracex/api/routes/`, `backend/src/tracex/contracts/`, `backend/src/tracex/modules/evidence/` and `backend/src/tracex/modules/reporting/`. Each held one empty `__init__.py`, and nothing in the repository imported any of them: the names were searched across `src`, `tests`, `evaluation`, `analyzer-runtime`, the docs, the workflows and the configs, and the only hit was the dead-file report saying they were unused. `backend/src/tracex/intelligence/orchestration/` stays for now: the R1.5 branch (#77) adds `lead.py` and `units.py` there, so deleting it now would collide with that work.
 - `agent.md` is gone, and its rules are in [contributing-notes.md](docs/foundation/contributing-notes.md) under neutral wording, addressed to contributors rather than to a tool: the same rules, nothing dropped, plus one line stating that the generated contract files are committed and checked.
