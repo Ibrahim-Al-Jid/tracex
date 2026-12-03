@@ -178,7 +178,15 @@ Decisions and follow-ups recorded on 2 Dec 2026 (merged in pull request #19):
 - psycopg LGPL-3.0 accepted (ADR-012): unmodified separate library, service not distributed; re-review before any distribution. `configs/licence-policy.json` exception closed.
 - Rate limiter (ADR-016): counters moved to PostgreSQL (migration 0006, `rate_limit_buckets`), shared by every process, fails closed. Chosen over an in-process limiter with a worker-count guard because such a guard cannot see a second instance. Tests in `backend/tests/test_rate_limit_postgres.py`.
 
-Not done: the web half: shell and project switching (B1), upload and scan screens (B2), report screen (B3), accessibility to WCAG 2.2 AA (B5), Playwright suite (B6).
+- The web half, B1 to B6 (owner 2), merged in pull requests #90, #94, #95, #97, #98 and #100:
+  - B1, shell and project switching (#90): a token layer and primitives under `apps/web/src/styles/index.css` and `apps/web/src/components/ui`; the app shell with a navigation rail and recent projects, a mobile drawer on the native dialog element with a trapped focus, Escape and focus return, a skip link and one main landmark; the Cmd/Ctrl+K project switcher with arrow keys; the projects screen with lifecycle state chips and empty states, and the create-project form.
+  - B2, upload and scan screens (#94): the real three-step upload contract (intent, content PUT, finalize) with an Idempotency-Key, the SHA-256 digest computed in the browser, ZIP validation, an upload panel with real progress and per-step errors; the project workspace with snapshots and scan history; the scan screen with the three stages, cancel, and polling that stops when a run can no longer change.
+  - B3, report screen (#95): evidence cards with severity, confidence and Needs Review, coverage counts and records, not-applicable and exclusions, limitations and the partial flag, all read from the stored `report-1` body, plus the download of the stored `tracex-export-2` document and the link from a finished scan.
+  - B4, model connection settings (#97): connection form with a write-only key field, verification state, rotate and delete.
+  - B5, accessibility to WCAG 2.2 AA (#98): axe over the four signed-in screens in the unit suite, measured token contrast (dark 16.26:1 foreground and 5.53:1 accent at worst; light 17.04:1 and 6.90:1), focus visible on every control, the drawer's focus in and out, and no horizontal scroll at 640px.
+  - B6, Playwright (#100): five journeys in `apps/web/e2e/journeys.spec.ts`, run in their own `web-e2e` CI job.
+  Verified on the merged tree: 32 vitest tests, 5 Playwright journeys, `tsc` and `eslint` clean, the production build passing, and every CI job green including `web-e2e`.
+Not done: B7, the R1.7 frontend regression pass, which cannot start until R1.7 opens because it depends on R1.5 and R1.6.
 
 ### R1.2 Deterministic source pipeline (P3) - In progress
 
