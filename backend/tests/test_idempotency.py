@@ -11,12 +11,16 @@ key belongs to the account that used it.
 from __future__ import annotations
 
 import hashlib
+import json
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from tests.test_api_flow import ORIGIN, env, setup_project, zip_bytes  # noqa: F401
 
+from tracex.api import idempotency
+from tracex.api.routes_projects import ProjectIn
 from tracex.security.session_policy import COOKIE_NAME
 
 KEY = "TXCANARY-abcdef123456"
@@ -334,3 +338,34 @@ def test_records_hold_no_request_body(env, action):  # noqa: F811
     cl.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
     rows = str(one(eng, "SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) AS rows FROM idempotency_records r").rows)
     assert "TXCANARY" not in rows
+
+
+class _RecordingConn:
+    """Stands in for a connection: keeps the parameters of every statement it is asked to run."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, object]] = []
+
+    def execute(self, _statement: object, params: dict[str, object]) -> None:  # noqa: D401 - a stand-in
+        self.calls.append(params)
+
+
+def _recorder() -> idempotency.Idempotency:
+    return idempotency.Idempotency(conn=_RecordingConn(), account_id=uuid.uuid4(), project_id=None,  # type: ignore[arg-type]
+                                   scope_id=uuid.uuid4(), action="project.create", key=KEY, digest="d" * 64)
+
+
+def test_a_model_body_is_rejected_instead_of_stored_as_a_string() -> None:
+    """A model recorded straight in used to be stored as its ``str()``, so a replay answered a different shape."""
+    rec = _recorder()
+    with pytest.raises(TypeError, match="model_dump"):
+        rec.record(status_code=201, body=ProjectIn(name="p"))
+    assert rec.conn.calls == []  # type: ignore[attr-defined]
+
+
+def test_a_dict_body_is_stored_as_json_and_comes_back_unchanged() -> None:
+    rec = _recorder()
+    body = {"id": "8b1c", "name": "p", "state": "active", "created_at": "2026-12-03T00:00:00+00:00"}
+    rec.record(status_code=201, body=body)
+    stored = json.loads(str(rec.conn.calls[0]["b"]))  # type: ignore[attr-defined]
+    assert stored == body

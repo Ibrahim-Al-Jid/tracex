@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: a recorded idempotency body has to be JSON (owner 1)
+- `idempotency.record` encoded the response body with `json.dumps(body, default=str)`, and `default=str` is what let a pydantic model be stored as its `str()`: the write looked fine, and the retry answered a JSON string where the first response answered an object. The body is encoded with `json.dumps(body)` now, and a body that cannot round-trip raises a `TypeError` that names the action and says to pass `model_dump()`.
+- Every call site already passes a dict or nothing, so no route changed. The check runs before the statement, so a bad body writes nothing.
+- `backend/tests/test_idempotency.py` covers both halves: a model body is rejected with nothing written (on the old code it was stored silently), and a dict body comes back unchanged.
+- Left alone: `digest()` still encodes the request payload with `default=str`. That value is hashed, never stored or replayed, so a stable hash is the only requirement, and changing it would change the digest of keys already in flight.
+
 ## Unreleased: the projects and uploads routes answer with response models (owner 1)
 - The same concern #57 started, continued on the next two route groups: the six project routes and the six asset, artifact, upload-intent and finalize routes returned plain `dict`s, so their public shapes were undocumented. They now build pydantic models and declare them as `response_model`: `ProjectOut`, `ProjectListOut`, `ProjectDeletingOut`, `AssetOut`, `AssetListOut`, `ArtifactOut`, `ArtifactListOut`, `UploadIntentOut` and `FinalizedArtifactOut`.
 - One defect fell out of it. `idempotency.record` stores the response body as JSON with `json.dumps(..., default=str)`, so recording a pydantic model instead of a dict does not fail: it stores the model's `str()` as a JSON string, and a replay then answers a string where the first call answered an object. Two tests caught it (`test_project_create_replays_and_conflicts`, `test_restore_retry_with_the_same_key_replays`) and every `record` call now passes `model_dump()`. The `default=str` is what makes that mistake silent; tightening it is its own change.
