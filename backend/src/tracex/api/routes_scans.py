@@ -153,6 +153,9 @@ def register(app: FastAPI, d: Deps) -> None:
             raise Conflict("A request with this Idempotency-Key is in progress.")
         run = conn.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
                            {"p": proj.id, "r": rid}).scalar_one()
+        # The manifest records the configuration this request applied: the limits digest here, and the rule-pack and
+        # tool-version digest of each tool run in tool_runs.config_digest (blueprint 03). No endpoint reads the manifest
+        # yet; the read arrives with the stage that exposes it.
         conn.execute(
             text("INSERT INTO run_manifests(project_id,run_id,schema_version,classifier_version,versions,budgets,config_digest) "
                  "VALUES (:p,:r,1,'foundation-0',CAST(:v AS jsonb),CAST(:b AS jsonb),:d)"),

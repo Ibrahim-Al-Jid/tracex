@@ -34,11 +34,46 @@ LINE_WINDOW = 3
 MAX_TAR_BYTES = 200 * 1024 * 1024
 
 
+_COMMIT = re.compile(r"[0-9a-f]{7,40}")
+_CWE = re.compile(r"CWE-[0-9]+")
+
+
+def _case_error(path: Path, detail: str) -> ValueError:
+    return ValueError(f"{path.name}: {detail}")
+
+
+def _validate_case(path: Path, doc: Any) -> dict[str, Any]:
+    """Check one vendored case before anything reads it, so a bad file names itself instead of raising a KeyError
+    somewhere inside the scan pool."""
+    if not isinstance(doc, dict):
+        raise _case_error(path, "not a JSON object")
+    if not isinstance(doc.get("CVE"), str) or not doc["CVE"]:
+        raise _case_error(path, "CVE must be a non-empty string")
+    if not isinstance(doc.get("repository"), str) or not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+\.git",
+                                                                      doc["repository"]):
+        raise _case_error(path, "repository must be a https://github.com/<owner>/<repo>.git URL")
+    cwes = doc.get("CWEs")
+    # An empty list is legitimate: some vendored cases name no CWE, which the report reads as out of rule scope.
+    if not isinstance(cwes, list) or not all(isinstance(w, str) and _CWE.fullmatch(w) for w in cwes):
+        raise _case_error(path, "CWEs must be a list of CWE ids")
+    for side in ("prePatch", "postPatch"):
+        block = doc.get(side)
+        if not isinstance(block, dict) or not isinstance(block.get("commit"), str) or not _COMMIT.fullmatch(block["commit"]):
+            raise _case_error(path, f"{side}.commit must be a 7 to 40 character lowercase hex id")
+    weaknesses = doc["prePatch"].get("weaknesses", [])
+    if not isinstance(weaknesses, list):
+        raise _case_error(path, "prePatch.weaknesses must be a list")
+    for w in weaknesses:
+        location = w.get("location") if isinstance(w, dict) else None
+        if (not isinstance(location, dict) or not isinstance(location.get("file"), str) or not location["file"]
+                or not isinstance(location.get("line"), int) or isinstance(location.get("line"), bool)
+                or location["line"] < 1):
+            raise _case_error(path, "every weakness needs location.file and a line of 1 or more")
+    return doc
+
+
 def load_cases(subset: bool = False) -> list[dict[str, Any]]:
-    cases = [json.loads(p.read_text()) for p in sorted((ROOT / "CVEs").glob("*.json"))]
-    for c in cases:
-        if not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+\.git", c["repository"]):
-            raise ValueError(f"{c['CVE']}: unexpected repository URL")
+    cases = [_validate_case(p, json.loads(p.read_text())) for p in sorted((ROOT / "CVEs").glob("*.json"))]
     if subset:
         keep = set(load_subset())
         unknown = keep - {c["CVE"] for c in cases}
@@ -134,9 +169,14 @@ def scan(semgrep: str, rules: Path, target: Path) -> tuple[list[dict[str, Any]],
          "--timeout", "20", str(target)], capture_output=True, text=True, timeout=900, check=False)
     if p.returncode not in (0, 1):
         return [], f"exit {p.returncode}: {p.stderr[-300:]}"
-    out = json.loads(p.stdout)
-    return [{"path": Path(r["path"]).relative_to(target).as_posix(), "line": r["start"]["line"], "rule": r["check_id"]}
-            for r in out["results"]], None
+    # Output that is not the JSON this harness expects is a tool error for the case, not an exception out of the run:
+    # a truncated or interleaved line would otherwise end the whole evaluation instead of one case.
+    try:
+        results = json.loads(p.stdout)["results"]
+        return [{"path": Path(r["path"]).relative_to(target).as_posix(), "line": r["start"]["line"], "rule": r["check_id"]}
+                for r in results], None
+    except (ValueError, KeyError, TypeError) as exc:
+        return [], f"unreadable tool output: {type(exc).__name__}"
 
 
 def rule_cwes(rules: Path) -> set[str]:
