@@ -1,0 +1,99 @@
+// Owner 2, B2: one scan, stage by stage (TRX-05).
+import { Ban, CheckCircle2, ChevronRight, CircleDashed, Loader2, MinusCircle, XCircle } from "lucide-react";
+import { Link, useParams } from "react-router";
+import { ApiError, type StageState } from "../api/client";
+import { Badge, type BadgeTone } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { useCancelScan, useScanStatus } from "../features/scans/hooks";
+import { formatDate } from "../lib/date";
+import { describeError } from "../lib/errors";
+
+const runTone: Record<string, BadgeTone> = {
+  completed: "ok", partial: "warn", failed: "danger", cancelled: "neutral", running: "info", queued: "neutral",
+};
+
+const stageIcon: Record<StageState, typeof CheckCircle2> = {
+  queued: CircleDashed, running: Loader2, completed: CheckCircle2, skipped: MinusCircle, failed: XCircle, cancelled: Ban,
+};
+
+const stageTone: Record<StageState, string> = {
+  queued: "text-fg-subtle", running: "text-info", completed: "text-ok", skipped: "text-fg-subtle", failed: "text-danger", cancelled: "text-fg-subtle",
+};
+
+export function ScanDetailPage() {
+  const { projectId = "", scanId = "" } = useParams();
+  const q = useScanStatus(projectId, scanId);
+  const cancel = useCancelScan(projectId, scanId);
+
+  if (q.isPending) return <p role="status">Loading…</p>;
+  if (q.error instanceof ApiError && q.error.status === 404) {
+    return <p role="alert">This scan does not exist or you do not have access.</p>;
+  }
+  if (q.isError) return <p role="alert">{describeError(q.error)}</p>;
+
+  const s = q.data;
+  const live = s.state === "queued" || s.state === "running";
+
+  return (
+    <section aria-labelledby="scan-h">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-fg-subtle">
+        <Link to="/projects" className="hover:text-fg-muted">Projects</Link>
+        <ChevronRight size={12} aria-hidden="true" />
+        <Link to={`/projects/${projectId}/overview`} className="hover:text-fg-muted">Project</Link>
+        <ChevronRight size={12} aria-hidden="true" />
+        <span aria-current="page" className="font-mono text-fg-muted">{scanId}</span>
+      </nav>
+
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 id="scan-h" className="text-2xl font-semibold tracking-tight">Scan</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+            <Badge tone={runTone[s.state] ?? "neutral"}>{s.state}</Badge>
+            {s.partial && <Badge tone="warn">partial</Badge>}
+            {s.started_at && <span>Started {formatDate(s.started_at)}</span>}
+            {s.ended_at && <span>· Ended {formatDate(s.ended_at)}</span>}
+          </p>
+        </div>
+        {live && (
+          <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+            {cancel.isPending ? "Cancelling..." : "Cancel scan"}
+          </Button>
+        )}
+      </div>
+
+      <p role="status" className="mt-3 text-sm text-fg-muted">{s.message}</p>
+      {cancel.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(cancel.error)}</p>}
+
+      <ol className="mt-6 space-y-0 rounded-lg border border-border bg-surface">
+        {s.stages.map((stage, i) => {
+          const Icon = stageIcon[stage.state] ?? CircleDashed;
+          return (
+            <li key={stage.stage} className={`flex gap-3 px-4 py-3 ${i > 0 ? "border-t border-border" : ""}`}>
+              <Icon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${stageTone[stage.state] ?? ""} ${stage.state === "running" ? "animate-spin" : ""}`} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">{stage.label}</span>
+                  <span className="font-mono text-[0.6875rem] text-fg-subtle">{stage.stage}</span>
+                  <span className="ml-auto text-xs text-fg-muted">{stage.state}</span>
+                </div>
+                {stage.message && <p className="mt-1 text-xs text-fg-muted">{stage.message}</p>}
+                {stage.reason_code && <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">reason: {stage.reason_code}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      {s.report_available && (
+        <p className="mt-4 flex items-center gap-2 text-sm text-fg-muted">
+          <CheckCircle2 size={15} aria-hidden="true" className="text-ok" /> A report is stored for this scan.
+        </p>
+      )}
+      {s.failure?.reason_code && (
+        <p className="mt-4 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
+          Failed at a stage with reason <span className="font-mono">{s.failure.reason_code}</span>.
+        </p>
+      )}
+    </section>
+  );
+}
