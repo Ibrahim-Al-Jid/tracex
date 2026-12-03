@@ -32,6 +32,10 @@ services:
       TRACEX_ENVIRONMENT: development   # enables the dev-only reset-token log line (ADR-015); never set in production
       TRACEX_COOKIE_SECURE: "false"   # local http only; must be true behind https
       TRACEX_ALLOWED_ORIGINS: '["http://localhost:8080"]'
+      # The edge network below is the only thing that can reach the API, so its addresses are the trusted proxies whose
+      # X-Forwarded-For is believed. Without this the API keys rate-limit buckets on nginx's address and every client
+      # shares one bucket (backend/src/tracex/security/rate_limit.py, client_key).
+      TRACEX_TRUSTED_PROXIES: '["172.30.0.0/24"]'
     depends_on:
       postgres: {condition: service_healthy}
 
@@ -40,6 +44,7 @@ services:
     command: ["uvicorn", "--factory", "tracex.api.main:create", "--host", "0.0.0.0", "--port", "8000"]
     environment: *backend-env
     volumes: [data:/data]
+    networks: [default, edge]   # default reaches postgres; edge is the only path from the web proxy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -51,8 +56,16 @@ services:
   web:
     build: {context: ., dockerfile: apps/web/Dockerfile}
     ports: ["127.0.0.1:8080:80"]
+    networks: [edge]
     depends_on:
       api: {condition: service_healthy}
+
+networks:
+  # A fixed subnet so the API can name the proxy network as trusted rather than trusting every private address.
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   pgdata:

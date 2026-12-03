@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from ipaddress import ip_network
 from pathlib import Path
 
 from pydantic import Field, SecretStr, field_validator
@@ -52,6 +53,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     environment: str = "development"
 
+    # Addresses or networks of the proxies in front of the API. X-Forwarded-For is believed only from these peers, and
+    # with none configured the header is ignored and the socket peer is the caller: the header is whatever the caller
+    # sends unless a proxy we put there wrote it. compose.yaml sets the edge network it puts nginx on.
+    trusted_proxies: list[str] = []
+
     @field_validator("secret_store_aws_region", "model_profiles_path", mode="before")
     @classmethod
     def _optional_config(cls, value: object) -> object:
@@ -66,6 +72,16 @@ class Settings(BaseSettings):
     @classmethod
     def _verify_timeout(cls, value: object) -> object:
         return 10 if value == "" else value
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _trusted_proxy_networks(cls, v: list[str]) -> list[str]:
+        for entry in v:
+            try:
+                ip_network(entry.strip(), strict=False)
+            except ValueError as exc:
+                raise ValueError(f"TRACEX_TRUSTED_PROXIES is not an address or network: {entry}") from exc
+        return [entry.strip() for entry in v]
 
     @field_validator("session_secret")
     @classmethod

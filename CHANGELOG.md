@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the rate limiter believes X-Forwarded-For only from a trusted proxy (owner 1)
+- `client_key` took the first `X-Forwarded-For` entry whenever the header was present. The header is whatever the caller sends unless a proxy in front wrote it, so any caller that could reach the API directly chose its own bucket (the login, register and reset limits then bound nothing) and could name another client's address to spend that client's bucket instead. The header is now believed only when the socket peer is in the new `TRACEX_TRUSTED_PROXIES` list, which is empty by default and validated at startup as addresses or networks; the chain is walked from the right, skipping our own proxies, and a chain that cannot be read falls back to the socket peer.
+- `compose.yaml` puts the web proxy and the API on a pinned `edge` network (172.30.0.0/24) and names it as trusted, so the local stack keeps one bucket per client instead of one bucket for everybody behind nginx.
+- `backend/tests/test_rate_limit_key.py` covers an untrusted peer (its header is ignored, so it cannot pick a bucket), a trusted proxy, a chain of our own proxies, an unreadable chain, one caller trying to spend another caller's bucket, and the settings validation.
+
 ## Unreleased: evaluation scores labelled instances, not only cases (owner 1)
 - The OSSF harness scored a case as detected when any labelled weakness was found, so a case that labels two distinct instances read as a full detection when only one of them was found, and `line_hits` and `file_hits` counted cases rather than instances. Each labelled weakness is now scored on its own, and the report carries `weaknesses_total`, `weaknesses_file_hit` and `weaknesses_line_hit` next to the case-level fields, which still say whether a case was detected at all. A case that labels an instance in `a.js` and another in `b.js`, with only `a.js` found, now reads 1 of 2 instances instead of a hit.
 - `evaluation/tests/test_ossf.py` covers both halves: two labelled instances scored separately, and the report aggregating instance counts alongside case counts.
