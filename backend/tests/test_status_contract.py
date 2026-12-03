@@ -206,3 +206,38 @@ def test_other_account_cannot_read_status_report_or_export(env):  # noqa: F811
     b, hb = env[2]("b")
     for path in ("status", "report", "export", ""):
         assert b.get(f"/v1/projects/{pid}/scans/{sid}/{path}".rstrip("/")).status_code == 404
+
+
+def _run_id(eng, pid):  # type: ignore[no-untyped-def]
+    with eng.connect() as c:
+        return c.execute(text("SELECT id FROM review_runs WHERE project_id=:p ORDER BY created_at DESC LIMIT 1"),
+                         {"p": pid}).scalar_one()
+
+
+def test_status_does_not_read_a_report_stored_out_of_line(env):  # noqa: F811
+    """A non-inline payload_ref must not be sliced as if it were inline, which raised out of the status route."""
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"1"}), "key-status-non-inline")
+    run = _run_id(eng, pid)
+    with eng.begin() as c:
+        c.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
+                       "VALUES (:p,:r,1,:d,:ref)"),
+                  {"p": pid, "r": run, "d": "0" * 64, "ref": "s3://bucket/report.json"})
+    st = _status(a, pid, sid)
+    # The row exists, so the report is present; it just cannot be served from here.
+    assert st["coverage"] is None and st["report_available"] is True
+
+
+def test_status_does_not_serve_coverage_from_a_report_that_failed_its_digest(env):  # noqa: F811
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"1"}), "key-status-tampered")
+    run = _run_id(eng, pid)
+    with eng.begin() as c:
+        seed_report(c, pid, run, {"schema_version": "report-1", "coverage": {"counts": {"files": 1}}})
+        c.execute(text("ALTER TABLE reports DISABLE TRIGGER USER"))
+        c.execute(text("UPDATE reports SET payload_ref='inline:{\"coverage\": {\"counts\": {\"files\": 99}, "
+                       "\"records\": []}}'"))
+        c.execute(text("ALTER TABLE reports ENABLE TRIGGER USER"))
+    st = _status(a, pid, sid)
+    assert st["coverage"] is None, "status served coverage out of a report that failed its integrity check"
+    assert st["report_available"] is True, "the report exists; only its coverage cannot be served"
+    r = a.get(f"/v1/projects/{pid}/scans/{sid}/report")
+    assert r.status_code == 500 and r.json()["code"] == "report_integrity"
