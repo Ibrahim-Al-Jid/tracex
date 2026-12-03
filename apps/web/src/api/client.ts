@@ -181,6 +181,44 @@ export const createScan = (c: ApiClient, projectId: string, assetId: string) =>
   c.request<{ scan_id: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans`, { asset_id: assetId });
 export const getScanStatus = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<ScanStatus>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/status`);
+export interface EvidenceEntry { id: string; locator: Record<string, unknown>; content_digest: string; source_kind: string }
+export interface ReportFinding {
+  finding_id: string;
+  fingerprint: string;
+  weakness_id: string;
+  validation_state: string;
+  locator: Record<string, unknown>;
+  evidence_digest: string;
+  merged_observations: number;
+  severity: string;
+  confidence: string;
+  priority: string;
+  occurrence_id: string;
+  needs_review: boolean;
+  lifecycle: string;
+  evidence: EvidenceEntry[];
+  suggested_resolution: string | null;
+}
+export interface CoverageRecord { check_id: string; state: string; reason: string | null; eligible_count: number; reviewed_count: number }
+export interface TracexReport {
+  schema_version: string;
+  run_id: string;
+  scan_id: string;
+  status: string;
+  generated_at: string;
+  snapshot_digest: string;
+  scopes: { scope_id: string; asset_id: string; perspective: string }[];
+  findings: ReportFinding[];
+  coverage: { counts: Record<string, number>; records: CoverageRecord[] };
+  not_applicable: { check_id: string; reason: string | null }[];
+  exclusions: string[];
+  comparison: Record<string, unknown>;
+  limitations: string[];
+  partial: boolean;
+  code_index: Record<string, unknown>;
+}
+export const getReport = (c: ApiClient, projectId: string, scanId: string) =>
+  c.request<TracexReport>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/report`);
 export const cancelScan = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<{ state: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/cancel`);
 export const revokeConnection = (c: ApiClient, id: string) => c.request<void>("DELETE", `/v1/model-connections/${encodeURIComponent(id)}`);
