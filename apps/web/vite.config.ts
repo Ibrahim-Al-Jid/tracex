@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Same-origin in production: the gateway sends /v1 and /auth to the API and serves the SPA for everything else.
   server: { proxy: { "/v1": "http://localhost:8000", "/auth": "http://localhost:8000" } },
-  test: { environment: "jsdom", globals: true, setupFiles: ["./src/test-setup.ts"] },
+  test: { environment: "jsdom", globals: true, setupFiles: ["./src/test-setup.ts"], exclude: ["e2e/**", "node_modules/**", "dist/**"] },
 });
