@@ -13,7 +13,7 @@ move so a move can be argued with before it is made.
 | Stage vocabulary and transitions into `modules/reviews/stages.py`, next to `STAGES` — **done**: the module owns the vocabulary and every stage-row write (`queue`, `ensure`, `move`, `cancel_open`, `fail_open`, `fail_and_skip`, `rows`), the API reaches it through `modules/reviews/service.py` and the worker through the pipeline, and the lease path that used to write the rows itself now reports an exhausted job and lets the pipeline close it; `tests/test_stage_writers.py` fails if any other file names a write against `stage_runs` | Stage state is written in three places today (section 2a). | Small; do it first, because the two moves above both touch stage rows. |
 | HTTP status out of `core/errors.py` — **done** | Blueprint 02: "Domain logic MUST NOT import HTTP". `ApiError` and its subclasses carried `status_code`, and four module files imported them, so module code already depended on a transport detail. Now `DomainError` in `core/errors.py` carries only the code and `retryable`, and `api/errors.py` maps each code to a status. | Landed in the errors-levels change; raise sites kept their names, so the diff was the base class, the handler and the imports. |
 | Pydantic response models for the routes that return a plain dict — **every route that answers with a body has one now**: scans, projects, uploads, findings, evidence, the override and the model connections; the routes that answer 204 or a file (logout, upload content, connection revoke, the report and the export) declare none, because their body is not a JSON object | Those endpoints have an untyped OpenAPI schema, so the generated TypeScript types say nothing about them and the web client is typed by hand there. This is the root of the contract weakness, not a cosmetic issue. | One route group per PR. `contracts/` is the planned home, so this is also what makes that package exist for a reason. |
-| Delete the empty packages (`api/routes/`, `contracts/`, `modules/evidence/`, `modules/reporting/`, `intelligence/orchestration/`) | The dead-file report (#46) recommends it: blueprint 02 lists them and then says "This is a planned layout, not scaffolding. Create modules when first needed." | Waits for a decision; recorded in the report. |
+| Delete the empty packages (`api/routes/`, `contracts/`, `modules/evidence/`, `modules/reporting/`, `intelligence/orchestration/`) — **four of five done**: `api/routes/`, `contracts/`, `modules/evidence/` and `modules/reporting/` are gone, and `intelligence/orchestration/` stays until the R1.5 branch (#77) that fills it lands | The dead-file report (#46) recommends it: blueprint 02 lists them and then says "This is a planned layout, not scaffolding. Create modules when first needed." | Decided by the user on 3 Dec 2026; the four that nothing imported went in one commit. |
 
 Kept as they are, with the reason written down so a later pass does not reopen them:
 
@@ -41,17 +41,13 @@ knows the shape of those writes. It also means the report reads the same tables 
 findings (what counts as one instance, when a finding is reopened) can be implemented in one place and missed in the
 other. Extraction is the single biggest structural improvement available.
 
-> TODO: the decision on this one is open. Until it is answered, the current practice stays: both files are committed
-> and regenerated on a rebase rather than merged by hand. Do not switch the pipeline to generating them in CI before
-> the answer comes back.
-
-**c. The generated contract files collide across branches.** `contracts/openapi/tracex-r1.openapi.json` is checked in CI
-by `backend/scripts/export_openapi.py --check`, and `apps/web/src/generated/schema.d.ts` by `npm run check:types`. Both
-are committed, so every pull request that touches the API regenerates both and conflicts with every other such pull
-request, and a hand-resolved merge can leave a contract that no longer matches the app. Two ways out, and it needs a
-decision: generate both in CI and stop committing them (cleanest, one source of truth, but a clean checkout of the web
-app can no longer typecheck without the generator), or keep them committed and make the regenerate step explicit in the
-contributing notes. Today's practice (regenerate rather than merge by hand) is the second option without the note.
+**c. The generated contract files are committed, and CI checks them.** `contracts/openapi/tracex-r1.openapi.json` is
+checked in CI by `backend/scripts/export_openapi.py --check`, and `apps/web/src/generated/schema.d.ts` by
+`npm run check:types`. Both stay committed (decided 3 Dec 2026): a checkout typechecks and a reviewer sees the contract
+change in the diff without running the generator first, and CI fails when a committed file no longer matches the app.
+The cost is that every pull request touching the API regenerates both and conflicts with every other such pull request,
+so the rule is to regenerate them in the same commit and never resolve a conflict in them by hand; it is in
+[contributing-notes.md](contributing-notes.md).
 
 **d. Almost no route has a response model.** Two of the 38 route declarations do (the status view and the connection
 verification); every other route returns `dict[str, Any]`, so its OpenAPI entry is an open object. Everything the web generates from the contract is only as
@@ -63,8 +59,8 @@ added in #35 closes the poisoned-job loop. This part is ready for load.
 
 ## 3. What a realistic load test would look like
 
-Not built yet. This is the shape it should take, what it should prove on one instance, and what has to change before
-the numbers can hold.
+The harness is in [`loadtest/`](../../loadtest/README.md). This section is what it should prove on one instance and what
+has to change before the numbers can hold; the harness has been run against a local API, not yet on a Docker host.
 
 **The endpoints that matter, in order of expected load**
 
@@ -130,6 +126,5 @@ against, and how the rate limiter answers when a scenario's rate is above a buck
 2. The errors split (transport out of `core`).
 3. Response models per route group, starting with scans, reports and findings (36 of 38 route declarations have none).
 4. The findings service, one table group per PR, with the pipeline calling it.
-5. The generated-files decision (finding 2c), which needs a choice between generating in CI and keeping them committed.
-6. Then the load test, against whatever the numbers above settle at. The status poll's own cost is measured
+5. Then the load test, against whatever the numbers above settle at. The status poll's own cost is measured
    already ([status-poll-cost.md](status-poll-cost.md)); the load test is what turns it into a latency number.
