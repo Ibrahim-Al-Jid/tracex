@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: what one status poll costs, measured (owner 1)
+- The status route answers `coverage` from the stored report body so that it can never show a number no other route would serve, which means every poll reads that body, checks it against its digest and parses it. [structure.md](docs/foundation/structure.md) called that the status endpoint's main scaling risk and never put a number on it.
+- `backend/tests/test_status_poll_cost.py` measures it: a completed run with 25, 400 and 1,600 findings, a published report body shaped like the pipeline's, and twenty polls per size. Per poll it records the statements (`before_cursor_execute`), the size of every `sha256` input, the median poll time, and the hash and the parse on their own.
+- The numbers, at 24 KB / 346 KB / 1.38 MB of report body: 6 statements per poll at every size, the whole body hashed and parsed on each poll, 0.07 / 1.02 / 4.08 ms of hash and parse, and 3.0 / 3.9 / 9.3 ms per poll through the test client. The bytes one poll moves grow linearly with the report; the statement count does not.
+- At the 50-polls-per-second target in [structure.md](docs/foundation/structure.md) section 3, that is 1.2 / 17 / 69 MB/s of Postgres reads and 3.6 / 51 / 204 ms of CPU per second. Affordable at normal report sizes, so the behaviour stays: the note and the numbers are in [status-poll-cost.md](docs/foundation/status-poll-cost.md), together with the fix to reach for if reports get large (a `coverage` column written beside the digest, read by the poll instead of the body).
+- The test asserts only what is structural: the statement count does not grow with the report, the largest hash is the whole body, and a poll with no report hashes no body. The wall-clock figures are printed, never asserted.
+- No behaviour change.
+
 ## Unreleased: the last writer of the stage rows goes through the stages module (owner 1)
 - `modules/reviews/stages.py` already owned the stage vocabulary and the writes the API and the pipeline make. One path still wrote `stage_runs` itself: `infrastructure/jobs/leases.py` failed every open stage inline, with the state and the reason spelled out, when a job had used all three of its attempts. Change what a failed stage means in the stages module and that writer would have kept the old meaning.
 - The queue no longer decides what a dead run looks like. `claim_next` returns an `Exhausted` (the job, its project and its run) and writes nothing for it; `modules/reviews/pipeline.py:abandon` closes the job, the run and the open stages, in the claim's transaction, through `stages.fail_open`. So the job, the run and the stages still close together or not at all, and the stage words come from one place.
