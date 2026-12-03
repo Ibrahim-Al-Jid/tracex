@@ -32,6 +32,7 @@ STATUS_BY_CODE: Final[dict[str, int]] = {
     "restore_window_closed": 410,
     "limit_exceeded": 413,
     "unprocessable": 422,
+    "archive_rejected": 422,
     "invalid_email": 422,
     "weak_password": 422,
     "quota_exceeded": 429,
