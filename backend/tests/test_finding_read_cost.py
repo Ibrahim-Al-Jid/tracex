@@ -13,6 +13,8 @@ from tests.test_pagination import _run, env  # noqa: F401  the API world and the
 FINDINGS = 25
 # One scan read, one occurrence query and one evidence query, plus whatever the request plumbing needs.
 MAX_STATEMENTS = 6
+# The list page reads its occurrences and its evidence once each, so the count does not grow with the page.
+MAX_PAGE_STATEMENTS = 8
 
 
 def _project(client, headers) -> tuple[str, str]:
@@ -55,3 +57,19 @@ def test_an_unknown_finding_is_not_found_without_reading_the_run(env) -> None:  
     r, seen = _statements(eng, lambda: client.get(f"/v1/projects/{pid}/scans/{scan}/findings/{'0' * 8}-0000-0000-0000-000000000000"))
     assert r.status_code == 404
     assert len(seen) <= MAX_STATEMENTS
+
+
+def test_a_page_of_findings_reads_its_evidence_in_one_query(env) -> None:  # noqa: F811
+    eng, _, login = env
+    client, headers = login("a")
+    pid, aid = _project(client, headers)
+    scan = _run(eng, pid, aid, FINDINGS)
+    r, seen = _statements(eng, lambda: client.get(f"/v1/projects/{pid}/scans/{scan}/findings?limit=200"))
+    items = r.json()["items"]
+    assert r.status_code == 200 and len(items) == FINDINGS
+    # Every occurrence on the page really has evidence, so a query that skipped them would show up as an empty list.
+    assert all(item["evidence"] for item in items)
+    evidence_statements = [s for s in seen if "finding_evidence" in s]
+    assert len(evidence_statements) == 1, (
+        f"{len(evidence_statements)} evidence statements for a page of {FINDINGS} findings")
+    assert len(seen) <= MAX_PAGE_STATEMENTS, f"{len(seen)} statements to list {FINDINGS} findings"

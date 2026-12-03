@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the findings list reads its evidence in one query (owner 1)
+- `_findings` in `api/routes_extra.py` ran one `finding_evidence` query per occurrence on the page, so a page of two hundred findings was two hundred extra statements and the cost grew with the page. The page's evidence is now one query, grouped by occurrence in Python, with the order preserved (occurrence, then evidence id).
+- Measured on a seeded run of 25 findings: 29 statements before, 25 of them evidence reads; 5 after, one of them an evidence read. The count no longer moves with the page.
+- `backend/tests/test_finding_read_cost.py` pins it: exactly one evidence statement per page, plus a total-statement bound a per-occurrence loop cannot meet. On the old code it fails with "25 evidence statements for a page of 25 findings"; it passes now.
+- This is the defect #40 fixed for the single-finding read, applied to the list, and `docs/foundation/structure.md` already listed it as a prerequisite for the load test.
+
 ## Unreleased: a run publishes its findings with one upsert, not one per finding (owner 1)
 - `_publish` upserted the `findings` row inside the cluster loop, so publishing a run made one round trip per finding: a run with a thousand findings made a thousand statements to answer one question, and every one of them waited on the database. The run's fingerprints are known before the loop, so they are now upserted together by `_finding_ids`: one statement per 500 fingerprints (`FINDINGS_PER_STATEMENT`, two bind parameters each), `RETURNING id, fingerprint`, and the loop reads the id from that result. A fingerprint that already exists still updates its row and comes back from the same statement, so a second run of an asset behaves as before.
 - The rest of the publish loop is still one statement per candidate, occurrence and risk assessment. This change is the finding upsert only, which is the one that scales with the number of findings rather than with the evidence attached to each.
