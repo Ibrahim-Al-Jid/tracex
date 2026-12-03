@@ -10,6 +10,9 @@ docker compose logs api     # when something fails
 `start.sh` and `stop.sh` are the same scripts for macOS, Linux, WSL and Git Bash (`./stop.sh --delete-data`).
 `start.ps1` creates `.env` with a random `TRACEX_SESSION_SECRET` once and never overwrites it.
 
+## Trusted proxy network
+The API believes `X-Forwarded-For` only from the proxies named in `TRACEX_TRUSTED_PROXIES`, and `compose.yaml` names the `edge` network (172.30.0.0/24) that only the web container reaches the API from. That is what keeps rate-limit buckets per client instead of per proxy: with nothing trusted the API keys every login on nginx's own address, so one bucket would be shared by every client, and with everything trusted any client could pick its own bucket. A deployment outside this compose file has to set the same variable to its own proxy network, and leaving it empty is safe but coarse.
+
 ## Verified in CI (Linux runner)
 The `docker` job in `.github/workflows/ci.yml` exercises the stack end to end on every pull request and push:
 

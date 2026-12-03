@@ -74,8 +74,11 @@ that fails and rolls back still counts. The clock is the database's. If the data
 refused with `503 rate_limit_unavailable` instead of being let through. The decision, the alternative that was
 rejected and the cost are recorded in ADR-016 ("Rate limiter").
 
-The pre-session buckets key on the first `X-Forwarded-For` entry, set by `apps/web/nginx.conf` to `$remote_addr`, and
-must keep trusting only that proxy.
+The pre-session buckets key on the caller's address. `X-Forwarded-For` is believed only when the socket peer is one of
+`TRACEX_TRUSTED_PROXIES`, which is empty by default and then ignores the header; `apps/web/nginx.conf` writes `$remote_addr`
+into that header, and `compose.yaml` names the edge network it puts nginx on so the local stack keys each client on its own
+address. A deployment outside that file has to set the variable itself, and until it does, every client behind its proxy
+shares one bucket.
 """
 
 NOT_COVERED = """
