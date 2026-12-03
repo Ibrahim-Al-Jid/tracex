@@ -183,7 +183,7 @@ model_connections = table(
 )
 check(model_connections, "status", _in("status", (
     "pending_verification", "verifying", "ready", "invalid", "revoked", "rate_limited", "unavailable",
-    "timeout", "malformed_response", "error",
+    "timeout", "malformed_response", "model_not_available", "error",
 )))
 check(model_connections, "verification_claim",
       "(status = 'verifying') = (verification_attempt_id IS NOT NULL) AND (status = 'verifying') = (verification_deadline IS NOT NULL)")
@@ -523,10 +523,12 @@ check(exports, "format", _in("format", ("json",)))  # PDF/SARIF added in R4
 # --- telemetry and audit --------------------------------------------------------------------------
 model_usage = table(
     "model_usage", c("run_id", UUID), c("agent_run_id", UUID), c("tokens_in", sa.BigInteger), c("tokens_out", sa.BigInteger),
-    c("cost", sa.Numeric(10, 4), nullable=True), c("provider_request_ref", sa.Text, nullable=True),
+    c("charged_tokens", sa.BigInteger), c("cost", sa.Numeric(10, 4), nullable=True),
+    c("provider_request_ref", sa.Text, nullable=True),
 )
 run_fk(model_usage, "agent_run_id", "agent_runs")
 check(model_usage, "tokens_nonnegative", "tokens_in >= 0 AND tokens_out >= 0")
+check(model_usage, "charged_tokens_nonnegative", "charged_tokens >= 0")
 check(model_usage, "cost_nonnegative", "cost IS NULL OR cost >= 0")
 
 resource_usage = table(

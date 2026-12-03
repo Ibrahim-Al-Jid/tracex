@@ -601,7 +601,7 @@ export interface components {
             /** Duration Ms */
             duration_ms: number;
             /** Error Code */
-            error_code: ("authentication_failed" | "credential_expired" | "credential_revoked" | "rate_limited" | "provider_unavailable" | "verification_timeout" | "malformed_response" | "verification_failed" | "credential_unavailable" | "unsupported_provider") | null;
+            error_code: ("authentication_failed" | "credential_expired" | "credential_revoked" | "rate_limited" | "provider_unavailable" | "verification_timeout" | "malformed_response" | "verification_failed" | "credential_unavailable" | "unsupported_provider" | "model_not_available") | null;
             /**
              * Id
              * Format: uuid
@@ -615,7 +615,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending_verification" | "verifying" | "ready" | "invalid" | "revoked" | "rate_limited" | "unavailable" | "timeout" | "malformed_response" | "error";
+            status: "pending_verification" | "verifying" | "ready" | "invalid" | "revoked" | "rate_limited" | "unavailable" | "timeout" | "malformed_response" | "model_not_available" | "error";
             /**
              * Verified At
              * Format: date-time
