@@ -96,3 +96,76 @@ jobs:
         run: docker compose ps -a; docker compose logs --no-color | tail -200
       - if: always()
         run: docker compose down --volumes --remove-orphans
+  migration-rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tracex
+          POSTGRES_PASSWORD: tracex
+          POSTGRES_DB: tracex_rollback_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tracex"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TRACEX_DATABASE_URL: postgresql+psycopg://tracex:tracex@localhost:5432/tracex_rollback_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -c backend/requirements.lock -e "backend[dev]"
+
+      - name: Verify migration rollback
+        working-directory: backend
+        run: |
+          set -e
+
+          check_state() {
+            python - "$1" "$2" <<'PY'
+          import os
+          import sys
+          from sqlalchemy import create_engine, text
+
+          engine = create_engine(os.environ["TRACEX_DATABASE_URL"])
+
+          with engine.connect() as conn:
+              revision = conn.execute(
+                  text("SELECT version_num FROM alembic_version")
+              ).scalar_one()
+
+              count = conn.execute(text(
+                  "SELECT COUNT(*) FROM pg_trigger "
+                  "WHERE tgrelid = "
+                  "'model_connection_verification_history'::regclass "
+                  "AND tgname = "
+                  "'trg_model_connection_verification_history_immutable'"
+              )).scalar_one()
+
+              assert revision == sys.argv[1], revision
+              assert count == int(sys.argv[2]), count
+              print(f"PASS: revision={revision}, trigger={count}")
+          PY
+          }
+
+          alembic upgrade 0013
+          check_state 0013 1
+
+          alembic downgrade 0012
+          check_state 0012 0
+
+          alembic upgrade 0013
+          check_state 0013 1
+
+          alembic upgrade head
