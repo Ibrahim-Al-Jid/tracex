@@ -1,0 +1,214 @@
+"""The scan domain: creating a scan, reading its progress, cancelling it, and reading its report.
+
+The route module above this one owns HTTP: it resolves the project the caller may see, decodes the query parameters,
+plays back an idempotent retry and turns the values here into response models. Everything that decides what a scan is -
+which review run a request means, whether a scan may start, what a cancel does to the stages, which stored body the
+status and the report are allowed to show - lives here, so a second caller (a worker, a CLI, a test) does not have to
+re-derive it or reach into the API to get it right.
+
+Nothing here imports the API, and nothing here decides a status code: failures are raised as domain errors and the
+transport maps them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Connection, text
+
+from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
+from tracex.core.ids import parse_id
+from tracex.core.limits import Limits
+from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.modules.reviews import stages
+from tracex.modules.reviews import status as pub
+from tracex.modules.reviews.report import ReportIntegrity, load_report
+from tracex.security import audit
+
+
+@dataclass(frozen=True)
+class Scan:
+    """One scan as the domain sees it. ``state`` is already the public state; ``raw_state`` never leaves the server."""
+
+    review_id: Any
+    run_id: Any
+    state: str
+    message: str
+    raw_state: str
+    started_at: datetime | None
+    ended_at: datetime | None
+
+
+@dataclass(frozen=True)
+class ScanListItem:
+    scan_id: str
+    state: str
+    message: str
+    ended_at: datetime | None
+
+
+@dataclass(frozen=True)
+class ScanStatus:
+    """What a client may know about a scan in flight: its state, its stages, and the coverage of a published report."""
+
+    scan: Scan
+    message: str
+    partial: bool
+    failure: dict[str, Any] | None
+    stages: list[dict[str, Any]]
+    coverage: dict[str, Any] | None
+    report_available: bool
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """Locators and digests only: a source snippet is never stored and never returned."""
+
+    evidence_id: str
+    locator: dict[str, Any]
+    content_digest: str
+    source_kind: str
+
+
+def find_scan(conn: Connection, project_id: Any, scan_id: str) -> Scan:
+    """The latest attempt of the scan the caller named, or ``NotFound`` for anything they may not see."""
+    sid = parse_id(scan_id)
+    row = conn.execute(
+        text("SELECT r.id AS review_id, rr.id AS run_id, rr.state, rr.started_at, rr.ended_at FROM reviews r JOIN review_runs rr "
+             "ON rr.review_id=r.id AND rr.project_id=r.project_id WHERE r.id=:s AND r.project_id=:p "
+             "ORDER BY rr.attempt DESC LIMIT 1"), {"s": sid, "p": project_id}).first() if sid else None
+    if row is None:
+        raise NotFound()
+    state = pub.public_run_state(row.state)
+    return Scan(row.review_id, row.run_id, state, pub.run_message(state), row.state, row.started_at, row.ended_at)
+
+
+def lock_account(conn: Connection, account_id: Any) -> None:
+    """Serialise scan creation per account, so the active-scan limit and the idempotency key hold under concurrency."""
+    conn.execute(text("SELECT id FROM accounts WHERE id=:a FOR UPDATE"), {"a": account_id})
+
+
+def page(conn: Connection, *, project_id: Any, size: int, cursor: str | None, secret: bytes
+         ) -> tuple[list[ScanListItem], str | None]:
+    """One page of a project's scans, newest last, with the cursor that continues it."""
+    scope = f"scans:{project_id}"
+    after = decode_cursor(secret, scope, cursor, 2) if cursor else None
+    rows = conn.execute(
+        text("SELECT r.id AS review_id, r.created_at, rr.state, rr.ended_at FROM reviews r "
+             "JOIN LATERAL (SELECT state, ended_at FROM review_runs x WHERE x.review_id=r.id AND x.project_id=r.project_id "
+             "ORDER BY x.attempt DESC LIMIT 1) rr ON true WHERE r.project_id=:p "
+             "AND (CAST(:ts AS timestamptz) IS NULL OR (r.created_at, r.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+             "ORDER BY r.created_at, r.id LIMIT :l"),
+        {"p": project_id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
+    found = paginate(rows, size, secret, scope, lambda r: [ts_key(r.created_at), str(r.review_id)])
+    return ([ScanListItem(scan_id=str(r.review_id), state=pub.public_run_state(r.state), message=pub.run_message(r.state),
+                          ended_at=r.ended_at) for r in found.rows], found.next_cursor)
+
+
+def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any, limits: Limits, limiter: Any,
+           digest: str, key: str) -> Any:
+    """Start a scan of one asset and return the review id. The caller has already locked the account and checked the key.
+
+    ``digest`` is the idempotency digest of the request, recorded on the review so a retry with the same key and a
+    different body cannot create a second review.
+    """
+    limiter.check("scan", str(account_id))
+    active = conn.execute(
+        text("SELECT count(*) FROM review_runs rr JOIN reviews r ON r.id=rr.review_id AND r.project_id=rr.project_id "
+             "JOIN projects pr ON pr.id=r.project_id WHERE pr.account_id=:a AND rr.state NOT IN "
+             "('completed','partial','failed','cancelled')"), {"a": account_id}).scalar_one()
+    if active >= limits.active_reviews_per_account:
+        raise QuotaExceeded("Too many active scans.")
+    has_artifact = conn.execute(
+        text("SELECT 1 FROM artifacts a JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
+             "WHERE a.asset_id=:a AND a.project_id=:p LIMIT 1"), {"a": asset_id, "p": project_id}).first()
+    if has_artifact is None:
+        raise Unprocessable("The asset has no uploaded artifact.")
+    rid = conn.execute(
+        text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) VALUES (:p,:d,:k,:a) "
+             "ON CONFLICT (project_id,requested_by,idempotency_key) DO NOTHING RETURNING id"),
+        {"p": project_id, "d": digest, "k": key, "a": account_id}).scalar()
+    if rid is None:  # defensive: the account lock above already serialises this key
+        raise Conflict("A request with this Idempotency-Key is in progress.")
+    run = conn.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
+                       {"p": project_id, "r": rid}).scalar_one()
+    # The manifest records the configuration this request applied: the limits digest here, and the rule-pack and
+    # tool-version digest of each tool run in tool_runs.config_digest (blueprint 03). No endpoint reads the manifest
+    # yet; the read arrives with the stage that exposes it.
+    conn.execute(
+        text("INSERT INTO run_manifests(project_id,run_id,schema_version,classifier_version,versions,budgets,config_digest) "
+             "VALUES (:p,:r,1,'foundation-0',CAST(:v AS jsonb),CAST(:b AS jsonb),:d)"),
+        {"p": project_id, "r": run, "v": json.dumps({"limits": limits.version}),
+         "b": json.dumps(limits.model_dump(by_alias=True)),
+         "d": hashlib.sha256(limits.model_dump_json().encode()).hexdigest()})
+    conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
+                 {"p": project_id, "r": run, "a": asset_id})
+    stages.queue(conn, project_id, run)  # every stage is visible as queued from the moment the scan exists
+    conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,:k)"),
+                 {"p": project_id, "r": run, "k": f"run:{run}"})
+    audit.record(conn, event_type="scan.create", outcome="allowed", actor_id=account_id, project_id=project_id,
+                 target_id=str(rid))
+    return rid
+
+
+def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, actor_id: Any) -> ScanStatus:
+    """The public activity projection: fixed vocabulary, allowlisted messages, no internal identifiers or raw output."""
+    views = [pub.stage_view(r) for r in stages.rows(conn, project_id, scan.run_id)]
+    # Coverage comes from the same digest-checked body the report and export routes serve, never from live tables,
+    # so status can never show numbers no other route would serve. load_report records the integrity denial.
+    coverage = None
+    # report_available means "a report exists", not "a report could be served here". A row that is stored out of
+    # line or fails its digest is still present, and answering false would tell a client the scan produced no
+    # report while /report answers report_integrity for the same run: two different answers to the same question.
+    report_available = conn.execute(text("SELECT 1 FROM reports WHERE run_id=:r AND project_id=:p"),
+                                    {"r": scan.run_id, "p": project_id}).first() is not None
+    try:
+        body, _digest = load_report(conn, project_id, scan.run_id, scan.state, audit_denied=audit_denied,
+                                    actor_id=actor_id, target=str(scan.review_id))
+    except (Conflict, ReportIntegrity):
+        pass
+    else:
+        coverage = json.loads(body).get("coverage")
+    return ScanStatus(scan=scan, message=pub.run_message(scan.state), partial=scan.state == "partial",
+                      failure=pub.failure_view(views) if scan.state == "failed" else None, stages=views,
+                      coverage=coverage, report_available=report_available)
+
+
+def find_evidence(conn: Connection, *, project_id: Any, scan: Scan, evidence_id: str) -> Evidence:
+    """One evidence row of this run, or ``NotFound`` for an id that is not this project's or not this run's."""
+    eid = parse_id(evidence_id)
+    row = conn.execute(
+        text("SELECT id,locator,content_digest,source_kind FROM evidence WHERE project_id=:p AND run_id=:r AND id=:e"),
+        {"p": project_id, "r": scan.run_id, "e": eid}).first() if eid else None
+    if row is None:
+        raise NotFound()
+    return Evidence(evidence_id=str(row.id), locator=row.locator, content_digest=row.content_digest,
+                    source_kind=row.source_kind)
+
+
+def cancel(conn: Connection, *, project_id: Any, scan: Scan, now: datetime, actor_id: Any) -> None:
+    """Cancel a scan that has not finished. A finished scan is a ``Conflict``: it cannot be un-finished.
+
+    The row is locked before its state is read, so two cancels cannot both decide the scan was still open, and the
+    stages are closed in the same transaction as the run.
+    """
+    locked = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": scan.run_id}).scalar_one()
+    if locked in ("completed", "partial", "failed", "cancelled"):
+        raise Conflict("The scan already finished.")
+    conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"),
+                 {"n": now, "r": scan.run_id})
+    # The stages say the same thing as the run: nothing that has not finished is left queued or running.
+    stages.cancel_open(conn, project_id, scan.run_id, now)
+    audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=actor_id, project_id=project_id,
+                 target_id=str(scan.review_id))
+
+
+def report_body(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, actor_id: Any) -> str:
+    """The stored report of this run, digest-checked, exactly as it was published."""
+    body, _digest = load_report(conn, project_id, scan.run_id, scan.state, audit_denied=audit_denied,
+                                actor_id=actor_id, target=str(scan.review_id))
+    return body
