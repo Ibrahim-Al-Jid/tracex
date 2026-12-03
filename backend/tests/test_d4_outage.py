@@ -95,7 +95,8 @@ def test_an_outage_is_answered_with_a_marked_fallback_not_an_empty_result():
     assert result.fallback.message == error_for("unavailable").message
     # The two facts the layer knows for certain travel with the answer.
     assert result.fallback.model_calls == result.model_calls == 3
-    assert result.fallback.charged_tokens == result.charged_tokens == budget.usage.charged_tokens == 0
+    # A 503 may come from a proxy after the model ran, so its reservation stays charged (26 tokens x 3).
+    assert result.fallback.charged_tokens == result.charged_tokens == budget.usage.charged_tokens == 78
 
 
 def test_the_fallback_reports_the_charge_an_unknown_outcome_kept():
@@ -727,3 +728,102 @@ def test_settling_a_reservation_that_was_given_back_changes_nothing():
     budget.settle(settled, 30)
     budget.settle(settled, 10)
     assert (budget.usage.calls, budget.usage.charged_tokens) == (1, 30)
+
+
+# --- review fixes: what a rejection releases, zero usage, malformed output, cancelled row writes ---------
+
+@pytest.mark.parametrize("status", [408, 500, 502, 504, 529])
+def test_a_timeout_or_server_error_keeps_the_reservation_because_it_may_have_been_billed(status):
+    model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(status)] * 3))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.charged_tokens == budget.usage.charged_tokens == 78
+    assert result.fallback is not None and result.fallback.charged_tokens == 78
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 429])
+def test_a_refusal_below_500_releases_the_reservation_but_keeps_the_slot(status):
+    model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(status)] * 3))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.charged_tokens == budget.usage.charged_tokens == 0
+    assert budget.usage.calls == result.model_calls
+
+
+def test_reported_zero_usage_beside_an_answer_is_unknown_and_keeps_the_reservation():
+    from tracex.intelligence.models.contracts import Usage
+
+    output = ProviderOutput("an answer", Usage(input_tokens=0, output_tokens=0, total_tokens=0))
+    model_gateway, _ = gateway(generate=AsyncMock(return_value=output))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.status == "completed"
+    assert result.charged_tokens == budget.usage.charged_tokens == 26
+
+
+@pytest.mark.parametrize("bad", [None, object(), "text"])
+def test_malformed_adapter_output_is_an_answer_that_keeps_its_row_and_charge(bad):
+    records = []
+    model_gateway, _ = gateway(generate=AsyncMock(return_value=bad), usage_sink=records.append)
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert (result.status, result.error.code) == ("error", "malformed_response")
+    assert result.charged_tokens == budget.usage.charged_tokens == 26
+    assert [(r.status, r.error_code, r.charged_tokens) for r in records] == [("error", "malformed_response", 26)]
+
+
+def test_a_cancel_during_the_row_writes_still_writes_them_and_lets_the_same_id_retry():
+    import threading
+    import time
+
+    records = []
+    started = threading.Event()
+
+    def slow_sink(record):
+        started.set()
+        time.sleep(0.3)
+        records.append(record)
+
+    from tracex.intelligence.models.contracts import Usage
+
+    ok = ProviderOutput("answer", Usage(input_tokens=4, output_tokens=4, total_tokens=8))
+    # Two dispatched attempts, so two rows have to be written even though the caller cancels in the first.
+    model_gateway, _ = gateway(usage_sink=slow_sink, generate=AsyncMock(side_effect=[_outage(503), ok, ok]))
+    budget = ReviewBudget(12, 24_000)
+    request_id = uuid4()
+
+    async def scenario():
+        task = asyncio.ensure_future(model_gateway.generate(CONNECTION, request(), budget, request_id))
+        while not started.is_set():
+            await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await asyncio.sleep(0.6)
+        assert len(records) == 2
+        return await model_gateway.generate(CONNECTION, request(), budget, request_id)
+
+    retry = asyncio.run(scenario())
+    assert retry.error is None or retry.error.code != "duplicate_request"
+    assert retry.status == "completed"
+    assert len(records) == 3
+
+
+def test_migration_0012_refuses_a_model_usage_table_that_has_rows():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "migrations" / "versions" / "0012_model_usage_call_fields.py"
+    spec = importlib.util.spec_from_file_location("m0012", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    executed = []
+    bind = Mock()
+    bind.execute.return_value.scalar_one.return_value = 3
+    module.op = Mock(get_bind=Mock(return_value=bind), execute=executed.append)
+    with pytest.raises(RuntimeError, match="empty model_usage"):
+        module.upgrade()
+    assert executed == []
+    bind.execute.return_value.scalar_one.return_value = 0
+    module.upgrade()
+    assert executed
