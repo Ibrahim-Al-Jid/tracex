@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the scans routes answer with response models (owner 1)
+- Six of the seven scans routes returned a plain `dict`, so their public shape lived only in the code that built it and in whatever the OpenAPI document happened to say. `create`, `list`, `get`, `cancel`, `status` and `evidence` now build a pydantic model and declare it as `response_model`: `ScanCreatedOut`, `ScanListOut`, `ScanOut`, `ScanCancelledOut`, `StatusOut` and `EvidenceOut`.
+- One real defect fell out of the change. The evidence route returns `locator` as a JSON object whose keys follow the analyzer (`path`/`start_line`/`end_line` for a code finding, `path`/`package`/`version`/`ecosystem`/`advisory_id` for a dependency), and nothing said so. The model now declares it as an open object and says why it stays open, and the contract describes it instead of leaving it undocumented.
+- `contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts` are regenerated in the same change, so the committed contract and the application cannot disagree.
+- Left alone: `GET .../report`, which serves the digest-checked report document as it was published. A model there would be a second copy of the report contract, and the report is a nested document that changes with the pipeline; it needs its own change.
+
 ## Unreleased: the domain errors carry a code, the API decides the status (owner 1)
 - `core/errors.py` held one `ApiError` hierarchy in which every class carried an HTTP `status_code`, and four module files imported it (`reviews/report.py`, `projects/restore.py`, `model_connections/verification.py`, `ingestion/spool.py`), so module code depended on a transport detail that blueprint 02 keeps out of the domain. The base class is now `DomainError`: it carries the stable `code` and `retryable` and nothing about HTTP.
 - `api/errors.py` is the one place that maps a code to a status (`STATUS_BY_CODE`, `status_for`), keyed by code rather than by class because several codes share one class (a `Conflict` answers 409 for an absent report and for a duplicate account alike). The middleware and the exception handler use it instead of reading `exc.status_code`. A code with no mapping answers 500: an unmapped code means someone raised a failure the transport never learned about, and guessing a status for it would hand a client a status nobody chose.
