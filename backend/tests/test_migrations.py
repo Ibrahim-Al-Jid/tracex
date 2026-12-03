@@ -138,6 +138,26 @@ def test_immutable_tables_reject_update_and_delete(engine) -> None:  # type: ign
     assert w["artifact_version_id"] is not None
 
 
+def test_verification_history_is_append_only(engine) -> None:  # type: ignore[no-untyped-def]
+    """The schema and migration 0009 call the history append-only, so the database must enforce it."""
+    with engine.begin() as conn:
+        account_id = conn.execute(text(
+            "INSERT INTO accounts(email,display_name) VALUES ('vh@x.test','n') RETURNING id"
+        )).scalar_one()
+        connection_id = conn.execute(text(
+            "INSERT INTO model_connections(account_id,provider,secret_ref,status) "
+            "VALUES (:a,'fake','r','ready') RETURNING id"
+        ), {"a": account_id}).scalar_one()
+        conn.execute(text(
+            "INSERT INTO model_connection_verification_history(model_connection_id,provider,status) "
+            "VALUES (:c,'fake','ready')"
+        ), {"c": connection_id})
+    with pytest.raises(DBAPIError), engine.begin() as conn:
+        conn.execute(text("UPDATE model_connection_verification_history SET status='invalid'"))
+    with pytest.raises(DBAPIError), engine.begin() as conn:
+        conn.execute(text("DELETE FROM model_connection_verification_history"))
+
+
 def test_no_cascading_delete(engine) -> None:  # type: ignore[no-untyped-def]
     w = make_world(engine)
     with pytest.raises(IntegrityError), engine.begin() as conn:
