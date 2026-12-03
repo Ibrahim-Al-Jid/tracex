@@ -23,8 +23,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 from threading import Lock
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
+
+from sqlalchemy import Connection, Engine, text
 
 RequestState = Literal["in_flight", "completed", "failed"]
 RefusalReason = Literal["stopped", "call_limit", "token_limit"]
@@ -42,11 +44,12 @@ class Reservation:
     """A charged token reservation for one dispatched call.
 
     ``serial`` identifies the reservation within its budget, so a second ``release`` or ``abandon``
-    of the same reservation cannot return a slot or tokens that another in-flight call holds.
+    of the same reservation cannot return a slot or tokens that another in-flight call holds. It is a
+    counter in the process-local budget and the ``model_requests`` row id in the shared one.
     """
 
     tokens: int
-    serial: int = 0
+    serial: Any = 0
 
 
 class ReviewBudget:
@@ -111,13 +114,18 @@ class ReviewBudget:
             if self._requests.get(request_id) == "completed":
                 self._requests[request_id] = "failed"
 
-    def reserve(self, tokens: int) -> Reservation | None:
+    def reserve(self, tokens: int, request_id: UUID | None = None) -> Reservation | None:
         """Charge one call slot and its token reservation, or refuse when a ceiling is reached."""
-        result = self.try_reserve(tokens)
+        result = self.try_reserve(tokens, request_id)
         return result if isinstance(result, Reservation) else None
 
-    def try_reserve(self, tokens: int) -> Reservation | RefusalReason:
-        """Like ``reserve``, but a refusal says why: the review was stopped, the call limit or the token limit."""
+    def try_reserve(self, tokens: int, request_id: UUID | None = None) -> Reservation | RefusalReason:
+        """Like ``reserve``, but a refusal says why: the review was stopped, the call limit or the token limit.
+
+        ``request_id`` names the logical request the reservation belongs to. This budget keeps its
+        reservations in a set and does not need it; :class:`SharedReviewBudget` records the
+        reservation on the request's own row, so there it is required.
+        """
         with self._lock:
             if self._stopped:
                 return "stopped"
@@ -199,3 +207,242 @@ class ReviewBudget:
     def usage(self) -> BudgetUsage:
         with self._lock:
             return BudgetUsage(self._calls, self._charged, self._cost if self._costed_calls else None)
+
+
+class SharedReviewBudget(ReviewBudget):
+    """The same accounting, kept in the database so the ceilings hold across processes.
+
+    ``ReviewBudget`` is the process-local one: a lock, five counters and a dict of request ids. It is
+    correct inside one process and invisible to the next, so two processes that hold the same review
+    each get the full ceilings and neither knows the other's requests. This class keeps the same
+    interface and replaces every piece of state with a row: one ``review_budgets`` row per run for the
+    ceilings and the spend, one ``model_requests`` row per dispatched attempt for the reservation and
+    the request's state.
+
+    Two properties make it hold across processes:
+
+    * the ceilings are enforced by the ``UPDATE`` that spends the call, in the same statement, so the
+      database refuses the call that would pass a ceiling. A counter read earlier cannot go stale;
+    * the duplicate guard is a partial unique index over (run, attempt, request id), so a request that
+      is in flight or completed cannot be begun a second time anywhere within the attempt, and a retry
+      after a failure appends a new row. The attempt is part of the key because a request id is stable
+      across attempts of the same review: the attempt that owned it is gone, and what it spent stays in
+      ``review_budgets``, so a resumed attempt may dispatch that request again.
+
+    Every transition is one short transaction on its own connection, so no pooled connection is held
+    while a model call is in flight. It subclasses :class:`ReviewBudget` for the interface only: no
+    method and no attribute of the process-local implementation is used, and
+    ``tests/test_budget_shared.py`` runs one behaviour suite against both so they cannot drift apart.
+    """
+
+    def __init__(self, engine: Engine, project_id: Any, run_id: Any, attempt: int, call_limit: int,
+                 token_limit: int, lease: tuple[Any, int] | None = None) -> None:
+        self.call_limit = call_limit
+        self.token_limit = token_limit
+        self._engine = engine
+        self._attempt = attempt
+        self._lease = lease  # (job id, lease generation) when this budget belongs to a claimed job
+        self._keys = {"p": project_id, "r": run_id}
+        self._ensure_row()
+
+    def _ensure_row(self) -> None:
+        """Create the run's budget row. A row that already exists keeps the limits it was created with."""
+        with self._engine.begin() as c:
+            c.execute(
+                text("INSERT INTO review_budgets(project_id,run_id,call_limit,token_limit) VALUES (:p,:r,:cl,:tl) "
+                     "ON CONFLICT (project_id,run_id) DO NOTHING"),
+                {**self._keys, "cl": self.call_limit, "tl": self.token_limit},
+            )
+
+    def _require_lease(self, c: Connection) -> None:
+        """Refuse to seed the budget unless this attempt still holds the review's lease.
+
+        A restore replaces the counters, so it must not run over an attempt that is still live. Two attempts
+        of one review exist only after a lease expired, and a newer lease generation on a job that is still
+        leased is what says so: the claim that took the lease away has it. The row lock taken here
+        serialises the restore against that claim. A job that has finished, or that is leased under this
+        same generation, has no live rival, so the account can be seeded from the durable rows.
+        """
+        job_id, generation = self._lease or (None, None)
+        row = c.execute(text("SELECT state, lease_generation FROM jobs WHERE id=:id FOR UPDATE"),
+                        {"id": job_id}).first()
+        if row is not None and row.state == "leased" and row.lease_generation > generation:
+            raise RuntimeError("another attempt of this review holds the lease: refusing to seed its budget")
+
+    @property
+    def remaining_tokens(self) -> int:
+        with self._engine.begin() as c:
+            left = c.execute(
+                text("SELECT GREATEST(0, token_limit - charged_tokens) FROM review_budgets "
+                     "WHERE project_id=:p AND run_id=:r"), self._keys).scalar_one_or_none()
+        return int(left or 0)
+
+    @property
+    def stopped(self) -> bool:
+        with self._engine.begin() as c:
+            return bool(c.execute(
+                text("SELECT stopped FROM review_budgets WHERE project_id=:p AND run_id=:r"), self._keys).scalar_one_or_none())
+
+    @property
+    def exhausted(self) -> bool:
+        with self._engine.begin() as c:
+            row = c.execute(
+                text("SELECT stopped, calls >= call_limit AS at_call_limit FROM review_budgets "
+                     "WHERE project_id=:p AND run_id=:r"), self._keys).one_or_none()
+        return bool(row.stopped or row.at_call_limit) if row is not None else False
+
+    @property
+    def usage(self) -> BudgetUsage:
+        with self._engine.begin() as c:
+            row = c.execute(
+                text("SELECT calls, charged_tokens, cost, costed_calls FROM review_budgets "
+                     "WHERE project_id=:p AND run_id=:r"), self._keys).one()
+        return BudgetUsage(int(row.calls), int(row.charged_tokens), row.cost if row.costed_calls else None)
+
+    def stop(self) -> None:
+        with self._engine.begin() as c:
+            c.execute(text("UPDATE review_budgets SET stopped=true WHERE project_id=:p AND run_id=:r"), self._keys)
+
+    def begin(self, request_id: UUID) -> bool:
+        """Register the request, unless the same one is already in flight or completed in any process."""
+        with self._engine.begin() as c:
+            created = c.execute(
+                text("INSERT INTO model_requests(project_id,run_id,attempt,request_id,state) "
+                     "VALUES (:p,:r,:a,:q,'in_flight') "
+                     "ON CONFLICT (project_id,run_id,attempt,request_id) WHERE state IN ('in_flight','completed') "
+                     "DO NOTHING RETURNING id"),
+                {**self._keys, "a": self._attempt, "q": request_id}).scalar_one_or_none()
+        return created is not None
+
+    def complete(self, request_id: UUID) -> None:
+        with self._engine.begin() as c:
+            c.execute(text("UPDATE model_requests SET state='completed' "
+                           "WHERE project_id=:p AND run_id=:r AND attempt=:a AND request_id=:q AND state='in_flight'"),
+                      {**self._keys, "a": self._attempt, "q": request_id})
+
+    def fail(self, request_id: UUID) -> None:
+        with self._engine.begin() as c:
+            c.execute(text("UPDATE model_requests SET state='failed' "
+                           "WHERE project_id=:p AND run_id=:r AND attempt=:a AND request_id=:q AND state='in_flight'"),
+                      {**self._keys, "a": self._attempt, "q": request_id})
+
+    def reopen(self, request_id: UUID) -> None:
+        """Let a completed request be retried, for an answer its caller never received. The charge stays."""
+        with self._engine.begin() as c:
+            c.execute(text("UPDATE model_requests SET state='failed' "
+                           "WHERE project_id=:p AND run_id=:r AND attempt=:a AND request_id=:q AND state='completed'"),
+                      {**self._keys, "a": self._attempt, "q": request_id})
+
+    def reserve(self, tokens: int, request_id: UUID | None = None) -> Reservation | None:
+        result = self.try_reserve(tokens, request_id)
+        return result if isinstance(result, Reservation) else None
+
+    def try_reserve(self, tokens: int, request_id: UUID | None = None) -> Reservation | RefusalReason:
+        """Spend one call slot and its token reservation in one statement, or refuse and say why.
+
+        The ``spent`` CTE only runs when the request has a live row, so a reservation that cannot be
+        recorded never moves the counters, and the ceiling is part of the same ``UPDATE``: two
+        processes racing here are serialised by the row lock, and the loser is refused.
+        """
+        with self._engine.begin() as c:
+            if request_id is None:
+                # A caller with no logical request of its own (a direct charge, as the process-local budget
+                # allows) still gets a row, so its reservation can be settled or given back by id. The id is
+                # fresh, so it takes part in no duplicate guard.
+                request_id = c.execute(
+                    text("INSERT INTO model_requests(project_id,run_id,attempt,request_id,state) "
+                         "VALUES (:p,:r,:a,gen_random_uuid(),'in_flight') RETURNING request_id"),
+                    {**self._keys, "a": self._attempt}).scalar_one()
+            row_id = c.execute(
+                text(
+                    "WITH target AS (SELECT id FROM model_requests WHERE project_id=:p AND run_id=:r "
+                    "AND attempt=:a AND request_id=:q AND state='in_flight' AND NOT open), "
+                    "spent AS (UPDATE review_budgets SET calls=calls+1, charged_tokens=charged_tokens+:t "
+                    "WHERE project_id=:p AND run_id=:r AND NOT stopped AND calls < call_limit "
+                    "AND charged_tokens + :t <= token_limit AND EXISTS (SELECT 1 FROM target) RETURNING id) "
+                    "UPDATE model_requests SET open=true, tokens=:t WHERE id=(SELECT id FROM target) "
+                    "AND EXISTS (SELECT 1 FROM spent) RETURNING id"
+                ),
+                {**self._keys, "t": tokens, "a": self._attempt, "q": request_id}).scalar_one_or_none()
+            if row_id is not None:
+                return Reservation(tokens, row_id)
+            state = c.execute(
+                text("SELECT stopped, calls >= call_limit AS at_call_limit, "
+                     "EXISTS (SELECT 1 FROM model_requests WHERE project_id=:p AND run_id=:r AND attempt=:a "
+                     "AND request_id=:q AND state='in_flight') AS live "
+                     "FROM review_budgets WHERE project_id=:p AND run_id=:r"),
+                {**self._keys, "a": self._attempt, "q": request_id}).one()
+        if not state.live:
+            raise RuntimeError("a reservation needs a request that is in flight: call begin first")
+        if state.stopped:
+            return "stopped"
+        return "call_limit" if state.at_call_limit else "token_limit"
+
+    def release(self, reservation: Reservation) -> None:
+        """Give back a reservation whose call the provider definitively did not serve. The call slot stays."""
+        with self._engine.begin() as c:
+            c.execute(
+                text("WITH closed AS (UPDATE model_requests SET open=false WHERE id=:s AND project_id=:p "
+                     "AND run_id=:r AND open RETURNING tokens) "
+                     "UPDATE review_budgets SET charged_tokens = charged_tokens - (SELECT tokens FROM closed) "
+                     "WHERE project_id=:p AND run_id=:r AND EXISTS (SELECT 1 FROM closed)"),
+                {**self._keys, "s": reservation.serial})
+
+    def abandon(self, reservation: Reservation) -> None:
+        """Give back a reservation for an attempt that never reached the provider: tokens and the call slot."""
+        with self._engine.begin() as c:
+            c.execute(
+                text("WITH closed AS (UPDATE model_requests SET open=false WHERE id=:s AND project_id=:p "
+                     "AND run_id=:r AND open RETURNING tokens) "
+                     "UPDATE review_budgets SET charged_tokens = charged_tokens - (SELECT tokens FROM closed), "
+                     "calls = GREATEST(calls - 1, 0) "
+                     "WHERE project_id=:p AND run_id=:r AND EXISTS (SELECT 1 FROM closed)"),
+                {**self._keys, "s": reservation.serial})
+
+    def settle(self, reservation: Reservation, reported: int, cost: Decimal | None = None) -> None:
+        """Replace a reservation with the usage the provider reported, and stop the review on an overshoot."""
+        with self._engine.begin() as c:
+            c.execute(
+                text("WITH closed AS (UPDATE model_requests SET open=false WHERE id=:s AND project_id=:p "
+                     "AND run_id=:r AND open RETURNING tokens) "
+                     "UPDATE review_budgets SET "
+                     "charged_tokens = charged_tokens + :reported - (SELECT tokens FROM closed), "
+                     "stopped = stopped OR (:reported > (SELECT tokens FROM closed)), "
+                     "cost = CASE WHEN CAST(:cost AS NUMERIC) IS NULL THEN cost ELSE COALESCE(cost,0) + CAST(:cost AS NUMERIC) END, "
+                     "costed_calls = costed_calls + CASE WHEN CAST(:cost AS NUMERIC) IS NULL THEN 0 ELSE 1 END "
+                     "WHERE project_id=:p AND run_id=:r AND EXISTS (SELECT 1 FROM closed)"),
+                {**self._keys, "s": reservation.serial, "reported": reported, "cost": cost})
+
+    def restore(self, calls: int, charged_tokens: int, cost: Decimal | None = None, costed_calls: int = 0,
+                stopped: bool = False) -> None:
+        """Seed the row from what earlier attempts of this run durably spent.
+
+        Unlike the process-local budget, this does not raise when the row already holds a spend: a second
+        attempt of the same review shares the row. The counters are set to the account the caller passes,
+        exactly as the process-local budget sets them, because that account is derived from the durable
+        rows and is what keeps a crashed attempt's spend from being refunded or charged twice. A
+        reservation an earlier attempt left open is closed in the same step, so it cannot be settled or
+        released a second time.
+        """
+        if calls < 0 or charged_tokens < 0 or costed_calls < 0:
+            raise ValueError("restored accounting cannot be negative")
+        with self._engine.begin() as c:
+            if self._lease is not None:
+                self._require_lease(c)
+            # The account this restore carries is the durable one: the usage rows plus what an agent row
+            # says it spent, so it is set rather than merged. Merging would keep a reservation that an
+            # attempt left open for a call whose row already exists, and charge the review for it twice.
+            c.execute(
+                text("UPDATE review_budgets SET calls=:calls, charged_tokens=:tokens, stopped = :stopped, "
+                     "cost = CAST(:cost AS NUMERIC), costed_calls = :costed "
+                     "WHERE project_id=:p AND run_id=:r"),
+                {**self._keys, "calls": calls, "tokens": charged_tokens, "stopped": stopped,
+                 "cost": cost, "costed": costed_calls})
+            # A reservation an earlier attempt left open is closed here, before this attempt dispatches
+            # anything: the call it was for is either in model_usage or presumed by the account above, and
+            # a later settle or release of it must not move the counters a second time.
+            c.execute(
+                text("UPDATE model_requests SET open=false, "
+                     "state = CASE WHEN state='in_flight' THEN 'failed' ELSE state END "
+                     "WHERE project_id=:p AND run_id=:r AND attempt < :a AND open"),
+                {**self._keys, "a": self._attempt})

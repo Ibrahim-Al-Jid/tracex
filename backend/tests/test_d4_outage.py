@@ -834,11 +834,12 @@ def test_a_released_429_after_a_kept_503_does_not_forget_the_outage_when_the_cap
     class AnotherRequestReservesBeforeTheThirdAttempt(ReviewBudget):
         reservations = 0
 
-        def try_reserve(self, tokens):
+        def try_reserve(self, tokens, request_id=None):
             self.reservations += 1
             if self.reservations == 3:
-                super().try_reserve(8_000)  # another request reserves during the pause before the third attempt
-            return super().try_reserve(tokens)
+                # another request reserves during the pause before the third attempt
+                super().try_reserve(8_000, request_id)
+            return super().try_reserve(tokens, request_id)
 
     budget = AnotherRequestReservesBeforeTheThirdAttempt(12, 24_000)
     # Attempt 1 is a 503 (kept), attempt 2 is a 429 (released), attempt 3 no longer fits.

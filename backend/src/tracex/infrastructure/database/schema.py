@@ -560,6 +560,38 @@ resource_usage = table(
 project_fk(resource_usage, "run_id", "review_runs")
 check(resource_usage, "nonnegative", "cpu_ms >= 0 AND elapsed_ms >= 0 AND bytes >= 0 AND tool_calls >= 0")
 
+# --- the review's model budget, in shared storage (round six) -------------------------------------
+# One row per run carries the ceilings and what the review has spent so far, so the caps bind across
+# processes; one row per dispatched attempt carries the reservation and the duplicate-request state.
+review_budgets = table(
+    "review_budgets", c("run_id", UUID), c("call_limit", sa.Integer), c("token_limit", sa.BigInteger),
+    c("calls", sa.Integer, default="0"), c("charged_tokens", sa.BigInteger, default="0"),
+    c("cost", sa.Numeric(10, 4), nullable=True), c("costed_calls", sa.Integer, default="0"),
+    c("stopped", sa.Boolean, default="false"), mutable=True,
+)
+project_fk(review_budgets, "run_id", "review_runs")
+review_budgets.append_constraint(sa.UniqueConstraint("project_id", "run_id"))
+check(review_budgets, "limits_nonnegative", "call_limit >= 0 AND token_limit >= 0")
+check(review_budgets, "spend_nonnegative", "calls >= 0 AND charged_tokens >= 0 AND costed_calls >= 0")
+check(review_budgets, "cost_nonnegative", "cost IS NULL OR cost >= 0")
+
+model_requests = table(
+    "model_requests", c("run_id", UUID), c("request_id", UUID), c("attempt", sa.Integer, default="1"),
+    c("state", sa.Text, default="'in_flight'"), c("open", sa.Boolean, default="false"),
+    c("tokens", sa.BigInteger, default="0"), mutable=True,
+)
+project_fk(model_requests, "run_id", "review_runs")
+check(model_requests, "state", _in("state", ("in_flight", "completed", "failed")))
+check(model_requests, "tokens_nonnegative", "tokens >= 0")
+check(model_requests, "attempt_positive", "attempt >= 1")
+# At most one live attempt per logical request within one attempt of the review, in any process: this
+# is the duplicate guard. A later attempt of the same run may dispatch the request again, because the
+# attempt that owned it is gone; the charge it already made stays in review_budgets.
+sa.Index(
+    "uq_model_requests_live", model_requests.c.project_id, model_requests.c.run_id, model_requests.c.attempt,
+    model_requests.c.request_id, unique=True, postgresql_where=sa.text("state IN ('in_flight','completed')"),
+)
+
 audit_events = sa.Table(
     "audit_events", metadata,
     _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="SET NULL"), nullable=True),
