@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the projects and uploads routes answer with response models (owner 1)
+- The same concern #57 started, continued on the next two route groups: the six project routes and the six asset, artifact, upload-intent and finalize routes returned plain `dict`s, so their public shapes were undocumented. They now build pydantic models and declare them as `response_model`: `ProjectOut`, `ProjectListOut`, `ProjectDeletingOut`, `AssetOut`, `AssetListOut`, `ArtifactOut`, `ArtifactListOut`, `UploadIntentOut` and `FinalizedArtifactOut`.
+- One defect fell out of it. `idempotency.record` stores the response body as JSON with `json.dumps(..., default=str)`, so recording a pydantic model instead of a dict does not fail: it stores the model's `str()` as a JSON string, and a replay then answers a string where the first call answered an object. Two tests caught it (`test_project_create_replays_and_conflicts`, `test_restore_retry_with_the_same_key_replays`) and every `record` call now passes `model_dump()`. The `default=str` is what makes that mistake silent; tightening it is its own change.
+- `contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts` are regenerated in the same commit.
+
 ## Unreleased: the finding rows move to the findings service (owner 1)
 - `modules/reviews/pipeline.py` wrote the `findings`, `finding_occurrences` and `finding_evidence` rows inline, three statements deep inside one publication function that also owns stages, observations, evidence, candidates, validation, risk and coverage. Those three tables are now written by `modules/findings/service.py:record_occurrence`, which returns the finding id, this run's occurrence id and how many evidence links landed.
 - The rules did not change, they moved: a fingerprint is unique per project and version, so a second run of the same unchanged weakness updates the finding's timestamp instead of creating a second finding, and every tool-observation evidence row supports the occurrence it was clustered into. Both are now written down in the module that owns them, next to the constant that names the relation.
