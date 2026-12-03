@@ -522,14 +522,18 @@ check(exports, "format", _in("format", ("json",)))  # PDF/SARIF added in R4
 
 # --- telemetry and audit --------------------------------------------------------------------------
 model_usage = table(
-    "model_usage", c("run_id", UUID), c("agent_run_id", UUID), c("tokens_in", sa.BigInteger), c("tokens_out", sa.BigInteger),
+    "model_usage", c("run_id", UUID), c("agent_run_id", UUID), c("provider", sa.Text), c("model", sa.Text, nullable=True),
+    c("status", sa.Text), c("error_code", sa.Text, nullable=True),
+    c("tokens_in", sa.BigInteger), c("tokens_out", sa.BigInteger),
     c("charged_tokens", sa.BigInteger), c("cost", sa.Numeric(10, 4), nullable=True),
-    c("provider_request_ref", sa.Text, nullable=True),
+    c("duration_ms", sa.Integer), c("request_id", sa.Text),
 )
 run_fk(model_usage, "agent_run_id", "agent_runs")
 check(model_usage, "tokens_nonnegative", "tokens_in >= 0 AND tokens_out >= 0")
 check(model_usage, "charged_tokens_nonnegative", "charged_tokens >= 0")
 check(model_usage, "cost_nonnegative", "cost IS NULL OR cost >= 0")
+check(model_usage, "status", _in("status", ("completed", "error", "cancelled")))
+check(model_usage, "duration_nonnegative", "duration_ms >= 0")
 
 resource_usage = table(
     "resource_usage", c("run_id", UUID), c("task_id", sa.Text), c("cpu_ms", sa.BigInteger), c("elapsed_ms", sa.BigInteger),
@@ -585,5 +589,5 @@ _index_foreign_keys()
 IMMUTABLE_TABLES = (
     "artifact_versions", "run_manifests", "evidence", "validation_decisions", "reports",
     "audit_events", "security_events", "model_usage", "finding_evidence", "evidence_links",
-    "candidate_evidence", "scope_artifacts", "finding_overrides",
+    "candidate_evidence", "scope_artifacts", "finding_overrides", "model_connection_verification_history",
 )

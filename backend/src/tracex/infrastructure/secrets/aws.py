@@ -50,7 +50,11 @@ class AwsSecretStore:
             if not isinstance(value, str) or not value:
                 raise ValueError
         except ClientError as exc:
-            if exc.response["Error"]["Code"] == "ResourceNotFoundException":
+            code = exc.response["Error"]["Code"]
+            if code in {"ResourceNotFoundException", "InvalidRequestException"}:
+                # ResourceNotFoundException means the secret is gone. InvalidRequestException is what AWS
+                # answers for a secret scheduled for deletion (and for a malformed reference): neither is
+                # fixed by trying again, so both take the permanent path instead of reading as an outage.
                 raise KeyError("secret not available") from None
             raise SecretStoreUnavailable from None
         except Exception:

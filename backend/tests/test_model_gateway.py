@@ -18,6 +18,7 @@ from google.genai import types as google_types
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.secrets.aws import AwsSecretStore
+from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
@@ -663,3 +664,171 @@ def test_cost_is_recorded_when_the_model_profile_carries_prices():
 def test_model_profile_prices_must_be_set_in_pairs():
     with pytest.raises(ValueError):
         ModelProfile(max_output_tokens=16, timeout_seconds=1, input_cost_per_million_tokens=Decimal("1"))
+
+
+def test_an_outer_cancellation_records_the_dispatched_call_and_allows_a_retry():
+    """``asyncio.wait_for``, a task group or shutdown cancels the coroutine, not the cancel Event.
+
+    The call had already gone out, so its reservation stays charged and its row is written with status
+    cancelled; the request is marked failed, so a retry with the same stable id is accepted instead of
+    answering ``duplicate_request`` forever. The cancellation itself continues to the caller.
+    """
+    records: list[ModelUsageRecord] = []
+    started = asyncio.Event()
+
+    async def stalled(*args):
+        started.set()
+        await asyncio.Event().wait()
+
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=stalled), usage_sink=records.append)
+    budget = model_gateway.new_budget()
+    request_id = uuid4()
+
+    async def cancelled_from_outside():
+        task = asyncio.create_task(model_gateway.generate(CONNECTION, request(), budget, request_id))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(cancelled_from_outside())
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (1, 26)
+    assert [(record.status, record.error_code, record.charged_tokens) for record in records] == [
+        ("cancelled", "cancelled", 26)
+    ]
+
+    adapter.generate = AsyncMock(return_value=ProviderOutput(
+        "answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15),
+    ))
+    retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert retried.status == "completed"
+    assert len(records) == 2 and records[1].status == "completed"
+
+
+def test_a_cancel_that_lands_between_the_reservation_and_the_call_books_no_call():
+    """A cancel Event set after the loop-top check but before the call went out is not a dispatched call.
+
+    Nothing reached the provider, so the call slot and the tokens go back and no usage row is written:
+    the budget counted no call and there is nothing to account for.
+    """
+    records: list[ModelUsageRecord] = []
+    cancelled = asyncio.Event()
+
+    class CancelOnReserve(ReviewBudget):
+        def reserve(self, tokens):  # type: ignore[no-untyped-def]
+            reservation = super().reserve(tokens)
+            cancelled.set()
+            return reservation
+
+    model_gateway, adapter = gateway(usage_sink=records.append)
+    budget = CancelOnReserve(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4(), cancelled))
+    assert result.status == "cancelled" and result.error.code == "cancelled"
+    assert adapter.generate.await_count == 0
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (0, 0)
+    assert records == []
+
+
+def test_an_unexpected_fault_after_the_reservation_leaves_the_request_retryable():
+    """Only a cancellation was handled; any other fault after begin() must not leave the request in flight.
+
+    ``_complete`` is effectively total, so this is a guard rather than a reachable path today: it pins that
+    the request is marked failed before an unexpected exception escapes, so a retry with the same id runs
+    instead of answering ``duplicate_request``.
+    """
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(usage_sink=records.append)
+    budget = model_gateway.new_budget()
+    request_id = uuid4()
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("accounting bug")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("tracex.intelligence.models.gateway._complete", boom)
+        with pytest.raises(RuntimeError):
+            asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    # The call went out, so its slot stays spent and its row is written; the request is retryable again.
+    assert budget.usage.calls == 1
+    assert [(record.status, record.error_code, record.charged_tokens) for record in records] == [
+        ("error", None, 26)
+    ]
+    assert records[0].charged_tokens == budget.usage.charged_tokens
+    retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert retried.status == "completed"
+
+
+def test_aws_treats_a_secret_awaiting_deletion_as_missing_and_an_outage_as_retryable():
+    """AWS answers InvalidRequestException for a secret scheduled for deletion: permanent, not an outage."""
+    from botocore.exceptions import ClientError
+
+    arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:tracex/test"
+    secrets_client = Mock()
+    store = AwsSecretStore(None, "tracex", client=secrets_client)
+    secrets_client.get_secret_value.side_effect = ClientError(
+        {"Error": {"Code": "InvalidRequestException", "Message": "scheduled for deletion"}}, "GetSecretValue",
+    )
+    with pytest.raises(KeyError):
+        store.get(arn)
+    secrets_client.get_secret_value.side_effect = ClientError(
+        {"Error": {"Code": "ThrottlingException", "Message": "slow down"}}, "GetSecretValue",
+    )
+    with pytest.raises(SecretStoreUnavailable):
+        store.get(arn)
+
+
+def test_a_dispatched_call_that_dies_before_its_row_still_writes_one():
+    """A BaseException from the adapter is not an answer, but the call went out, so it keeps a row.
+
+    Only the cancellation handler noted the in-flight attempt, so a fault that escaped any other way kept
+    the charge and the slot and wrote no row, which made the claim that a review's rows add up to what the
+    budget charged false. The row says the outcome is unknown: status ``error`` with no safe code.
+    """
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=SystemExit(1)), usage_sink=records.append)
+    budget = model_gateway.new_budget()
+    request_id = uuid4()
+
+    with pytest.raises(SystemExit):
+        asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (1, 26)
+    assert [(record.status, record.error_code, record.charged_tokens) for record in records] == [
+        ("error", None, 26)
+    ]
+
+    adapter.generate = AsyncMock(return_value=ProviderOutput(
+        "answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15),
+    ))
+    retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert retried.status == "completed" and len(records) == 2
+
+
+def test_a_fault_between_the_reservation_and_the_call_gives_the_slot_back():
+    """A BaseException that lands after reserve() but before the call went out leaves nothing charged.
+
+    The window is real: the reservation exists before `_run` starts the call, so a KeyboardInterrupt or a
+    fault in `_run`'s own setup escapes with the slot and the tokens held. Nothing reached the provider, so
+    both go back and no usage row is written, and the request stays retryable.
+    """
+    from tracex.intelligence.models import gateway as gateway_module
+
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(usage_sink=records.append)
+    budget = model_gateway.new_budget()
+    request_id = uuid4()
+    real_run = gateway_module._run
+
+    async def die_before_dispatch(operation, deadline, cancelled):
+        if getattr(operation, "__qualname__", "").endswith(".<locals>.call"):
+            raise KeyboardInterrupt
+        return await real_run(operation, deadline, cancelled)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(gateway_module, "_run", die_before_dispatch)
+        with pytest.raises(KeyboardInterrupt):
+            asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (0, 0)
+    assert records == [] and adapter.generate.await_count == 0
+
+    retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert retried.status == "completed"
