@@ -9,17 +9,19 @@ plus a unique suffix, so a finalized version cannot be replaced by a retried upl
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import IO, Protocol
 
 from tracex.infrastructure.storage.checksums import sha256_bytes
 
 _KEY = re.compile(r"^projects/[0-9a-f-]{36}/(artifacts|runs|uploads)/[A-Za-z0-9._/-]{1,200}$")
+_COPY_CHUNK = 1 << 20
 
 
 class ObjectStoreError(Exception):
@@ -36,6 +38,7 @@ class StoredObject:
 
 class ObjectStore(Protocol):
     def put(self, key: str, data: bytes) -> StoredObject: ...
+    def put_stream(self, key: str, source: IO[bytes]) -> StoredObject: ...
     def get(self, key: str, version: str) -> bytes: ...
     def head(self, key: str, version: str) -> StoredObject: ...
     def delete_all_versions(self, key: str) -> int: ...
@@ -69,6 +72,32 @@ class LocalObjectStore:
         os.rename(tmp, final)
         os.chmod(final, 0o440)
         return StoredObject(key, version, len(data), digest)
+
+    def put_stream(self, key: str, source: IO[bytes]) -> StoredObject:
+        """Store the bytes read from ``source``. The copy is hashed as it is written, so an upload of any size costs
+        one copy buffer and never a copy of the whole body in memory."""
+        directory = self._dir(key)
+        directory.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256()
+        size = 0
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                for chunk in iter(lambda: source.read(_COPY_CHUNK), b""):
+                    digest.update(chunk)
+                    fh.write(chunk)
+                    size += len(chunk)
+                fh.flush()
+                os.fsync(fh.fileno())
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+        hexdigest = digest.hexdigest()
+        version = f"{hexdigest[:16]}-{uuid.uuid4().hex[:12]}"
+        final = directory / version
+        os.rename(tmp, final)
+        os.chmod(final, 0o440)
+        return StoredObject(key, version, size, hexdigest)
 
     def _file(self, key: str, version: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{16}-[0-9a-f]{12}", version):
