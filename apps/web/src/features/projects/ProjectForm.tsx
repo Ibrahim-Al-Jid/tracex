@@ -1,4 +1,4 @@
-// REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+// Owner 2, B1: create a project from the projects screen.
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -17,17 +17,26 @@ export function ProjectForm() {
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema) });
   return (
     <form
-      className="mt-6 max-w-md"
+      className="mt-4"
       noValidate
       onSubmit={handleSubmit(async (v) => {
         await create.mutateAsync(v.name).then(() => reset(), () => undefined);
       })}
     >
       <Label htmlFor="project-name">Project name</Label>
-      <Input id="project-name" aria-invalid={errors.name ? true : undefined} aria-describedby="project-name-error" {...register("name")} />
-      <p id="project-name-error" role={errors.name ? "alert" : undefined} className="mt-1 text-sm text-danger">{errors.name?.message}</p>
-      {create.isError && <p role="alert" className="mt-1 text-sm text-danger">{describeError(create.error)}</p>}
-      <Button type="submit" className="mt-3" disabled={create.isPending}>New Project</Button>
+      <Input
+        id="project-name"
+        placeholder="acme-api"
+        aria-invalid={errors.name ? true : undefined}
+        aria-describedby={errors.name ? "project-name-error" : "project-name-hint"}
+        {...register("name")}
+      />
+      <p id="project-name-hint" className="mt-1.5 text-xs text-fg-subtle">A short name you will recognise later.</p>
+      {errors.name && <p id="project-name-error" role="alert" className="mt-1 text-xs text-danger">{errors.name.message}</p>}
+      {create.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(create.error)}</p>}
+      <Button type="submit" className="mt-3 w-full" disabled={create.isPending}>
+        {create.isPending ? "Creating..." : "New Project"}
+      </Button>
     </form>
   );
 }
