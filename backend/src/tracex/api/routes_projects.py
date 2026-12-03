@@ -27,15 +27,31 @@ class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
-def project_view(row: Any) -> dict[str, Any]:
-    return {"id": str(row.id), "name": row.name, "state": row.state, "created_at": row.created_at.isoformat()}
+class ProjectOut(BaseModel):
+    id: str
+    name: str
+    state: str
+    created_at: str
+
+
+class ProjectListOut(BaseModel):
+    items: list[ProjectOut]
+    next_cursor: str | None
+
+
+class ProjectDeletingOut(BaseModel):
+    state: str
+
+
+def project_view(row: Any) -> ProjectOut:
+    return ProjectOut(id=str(row.id), name=row.name, state=row.state, created_at=row.created_at.isoformat())
 
 
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, project_for, principal_dep, conn_dep = d.limits, d.now, d.project_for, d.principal_dep, d.conn_dep
     secret = d.secret
 
-    @app.post("/v1/projects", status_code=201)
+    @app.post("/v1/projects", status_code=201, response_model=ProjectOut)
     def create_project(body: ProjectIn, idempotency_key: idempotency.IdempotencyKey,
                        p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         name = body.name.strip()
@@ -49,12 +65,12 @@ def register(app: FastAPI, d: Deps) -> None:
         ).one()
         audit.record(conn, event_type="project.create", outcome="allowed", actor_id=p.account_id, project_id=row.id)
         view = project_view(row)
-        done.record(status_code=201, body=view)
+        done.record(status_code=201, body=view.model_dump())
         return view
 
-    @app.get("/v1/projects")
+    @app.get("/v1/projects", response_model=ProjectListOut)
     def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
-                      limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
+                      limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> ProjectListOut:
         size = page_size(limits, limit)
         scope = f"projects:{p.account_id}"
         after = decode_cursor(d.secret, scope, cursor, 2) if cursor else None
@@ -65,9 +81,9 @@ def register(app: FastAPI, d: Deps) -> None:
             {"a": p.account_id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None},
         ).all()
         page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
-        return {"items": [project_view(r) for r in page.rows], "next_cursor": page.next_cursor}
+        return ProjectListOut(items=[project_view(r) for r in page.rows], next_cursor=page.next_cursor)
 
-    @app.patch("/v1/projects/{project_id}")
+    @app.patch("/v1/projects/{project_id}", response_model=ProjectOut)
     def rename_project(project_id: str, body: ProjectIn, idempotency_key: idempotency.IdempotencyKey,
                        p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
@@ -81,14 +97,14 @@ def register(app: FastAPI, d: Deps) -> None:
                            {"n": name, "t": now(), "i": proj.id}).one()
         audit.record(conn, event_type="project.update", outcome="allowed", actor_id=p.account_id, project_id=proj.id)
         view = project_view(row)
-        done.record(status_code=200, body=view)
+        done.record(status_code=200, body=view.model_dump())
         return view
 
-    @app.get("/v1/projects/{project_id}")
-    def get_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    @app.get("/v1/projects/{project_id}", response_model=ProjectOut)
+    def get_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> ProjectOut:
         return project_view(project_for(conn, p, project_id))
 
-    @app.delete("/v1/projects/{project_id}", status_code=202)
+    @app.delete("/v1/projects/{project_id}", status_code=202, response_model=ProjectDeletingOut)
     def delete_project(project_id: str, idempotency_key: idempotency.IdempotencyKey,
                        p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         # The replay is answered before the project lookup: a deleted project is no longer active, so a retry
@@ -119,10 +135,11 @@ def register(app: FastAPI, d: Deps) -> None:
             {"n": now(), "i": row.id},
         )
         audit.record(conn, event_type="project.delete", outcome="allowed", actor_id=p.account_id, project_id=row.id)
-        done.record(status_code=202, body={"state": "deleting"})
-        return {"state": "deleting"}
+        view = ProjectDeletingOut(state="deleting")
+        done.record(status_code=202, body=view.model_dump())
+        return view
 
-    @app.post("/v1/projects/{project_id}/restore")
+    @app.post("/v1/projects/{project_id}/restore", response_model=ProjectOut)
     def restore_deleted_project(project_id: str, idempotency_key: idempotency.IdempotencyKey,
                                 p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         """Bring a deleted project back while its restore window is open (ADR-019).
@@ -144,5 +161,5 @@ def register(app: FastAPI, d: Deps) -> None:
             raise
         audit.record(conn, event_type="project.restore", outcome="allowed", actor_id=p.account_id, project_id=row.id)
         view = project_view(row)
-        done.record(status_code=200, body=view)
+        done.record(status_code=200, body=view.model_dump())
         return view

@@ -1,6 +1,77 @@
 {
   "components": {
     "schemas": {
+      "ArtifactListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ArtifactListOut",
+        "type": "object"
+      },
+      "ArtifactOut": {
+        "properties": {
+          "artifact_id": {
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "artifact_version_id": {
+            "title": "Artifact Version Id",
+            "type": "string"
+          },
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "asset_id",
+          "kind",
+          "artifact_version_id",
+          "digest",
+          "size_bytes",
+          "created_at"
+        ],
+        "title": "ArtifactOut",
+        "type": "object"
+      },
       "AssetIn": {
         "properties": {
           "identifier": {
@@ -15,6 +86,57 @@
           "identifier"
         ],
         "title": "AssetIn",
+        "type": "object"
+      },
+      "AssetListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AssetListOut",
+        "type": "object"
+      },
+      "AssetOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "identifier",
+          "kind"
+        ],
+        "title": "AssetOut",
         "type": "object"
       },
       "ConnectionIn": {
@@ -262,6 +384,29 @@
         "title": "FinalizeIn",
         "type": "object"
       },
+      "FinalizedArtifactOut": {
+        "properties": {
+          "artifact_id": {
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "artifact_version_id": {
+            "title": "Artifact Version Id",
+            "type": "string"
+          },
+          "reused": {
+            "title": "Reused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "artifact_version_id",
+          "reused"
+        ],
+        "title": "FinalizedArtifactOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -354,6 +499,19 @@
         "title": "OverrideIn",
         "type": "object"
       },
+      "ProjectDeletingOut": {
+        "properties": {
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ProjectDeletingOut",
+        "type": "object"
+      },
       "ProjectIn": {
         "properties": {
           "name": {
@@ -367,6 +525,62 @@
           "name"
         ],
         "title": "ProjectIn",
+        "type": "object"
+      },
+      "ProjectListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ProjectListOut",
+        "type": "object"
+      },
+      "ProjectOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "created_at"
+        ],
+        "title": "ProjectOut",
         "type": "object"
       },
       "RegisterIn": {
@@ -710,6 +924,24 @@
           "report_available"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "UploadIntentOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "upload_url": {
+            "title": "Upload Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "upload_url"
+        ],
+        "title": "UploadIntentOut",
         "type": "object"
       },
       "ValidationError": {
@@ -1332,9 +1564,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Projects V1 Projects Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProjectListOut"
                 }
               }
             },
@@ -1385,7 +1615,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Project V1 Projects Post"
+                  "$ref": "#/components/schemas/ProjectOut"
                 }
               }
             },
@@ -1437,7 +1667,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Delete Project V1 Projects  Project Id  Delete"
+                  "$ref": "#/components/schemas/ProjectDeletingOut"
                 }
               }
             },
@@ -1474,9 +1704,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Project V1 Projects  Project Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProjectOut"
                 }
               }
             },
@@ -1536,7 +1764,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Rename Project V1 Projects  Project Id  Patch"
+                  "$ref": "#/components/schemas/ProjectOut"
                 }
               }
             },
@@ -1608,9 +1836,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Artifacts V1 Projects  Project Id  Artifacts Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ArtifactListOut"
                 }
               }
             },
@@ -1672,7 +1898,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Finalize V1 Projects  Project Id  Artifacts Finalize Post"
+                  "$ref": "#/components/schemas/FinalizedArtifactOut"
                 }
               }
             },
@@ -1744,9 +1970,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Assets V1 Projects  Project Id  Assets Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AssetListOut"
                 }
               }
             },
@@ -1793,9 +2017,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Asset V1 Projects  Project Id  Assets Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AssetOut"
                 }
               }
             },
@@ -1920,7 +2142,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Restore Deleted Project V1 Projects  Project Id  Restore Post"
+                  "$ref": "#/components/schemas/ProjectOut"
                 }
               }
             },
@@ -2647,7 +2869,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Intent V1 Projects  Project Id  Upload Intents Post"
+                  "$ref": "#/components/schemas/UploadIntentOut"
                 }
               }
             },

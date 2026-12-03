@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the projects and uploads routes answer with response models (owner 1)
+- The same concern #57 started, continued on the next two route groups: the six project routes and the six asset, artifact, upload-intent and finalize routes returned plain `dict`s, so their public shapes were undocumented. They now build pydantic models and declare them as `response_model`: `ProjectOut`, `ProjectListOut`, `ProjectDeletingOut`, `AssetOut`, `AssetListOut`, `ArtifactOut`, `ArtifactListOut`, `UploadIntentOut` and `FinalizedArtifactOut`.
+- One defect fell out of it. `idempotency.record` stores the response body as JSON with `json.dumps(..., default=str)`, so recording a pydantic model instead of a dict does not fail: it stores the model's `str()` as a JSON string, and a replay then answers a string where the first call answered an object. Two tests caught it (`test_project_create_replays_and_conflicts`, `test_restore_retry_with_the_same_key_replays`) and every `record` call now passes `model_dump()`. The `default=str` is what makes that mistake silent; tightening it is its own change.
+- `contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts` are regenerated in the same commit.
+
 ## Unreleased: candidates and their validation decision move to the findings service (owner 1)
 - The second table group of the findings service: `modules/reviews/pipeline.py` wrote `candidates`, `candidate_evidence` and `validation_decisions` inline, one statement after another, inside the publication function. `modules/findings/service.py:record_candidate` writes all three now and returns the candidate id.
 - The rules moved with the rows and are stated where they live: a candidate's first piece of evidence is the one that made the check fire and the rest corroborate it (the caller's order is meaningful), and the decision's word is written to both the candidate's disposition and the decision so the two cannot disagree. `origin` and `method` are parameters now, because a later model-assisted decision has to be distinguishable from a deterministic one in the same table.

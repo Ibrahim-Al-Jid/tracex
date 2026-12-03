@@ -572,10 +572,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArtifactListOut */
+        ArtifactListOut: {
+            /** Items */
+            items: components["schemas"]["ArtifactOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ArtifactOut */
+        ArtifactOut: {
+            /** Artifact Id */
+            artifact_id: string;
+            /** Artifact Version Id */
+            artifact_version_id: string;
+            /** Asset Id */
+            asset_id: string;
+            /** Created At */
+            created_at: string;
+            /** Digest */
+            digest: string;
+            /** Kind */
+            kind: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** AssetIn */
         AssetIn: {
             /** Identifier */
             identifier: string;
+        };
+        /** AssetListOut */
+        AssetListOut: {
+            /** Items */
+            items: components["schemas"]["AssetOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** AssetOut */
+        AssetOut: {
+            /** Id */
+            id: string;
+            /** Identifier */
+            identifier: string;
+            /** Kind */
+            kind: string;
         };
         /** ConnectionIn */
         ConnectionIn: {
@@ -671,6 +711,15 @@ export interface components {
             /** Intent Id */
             intent_id: string;
         };
+        /** FinalizedArtifactOut */
+        FinalizedArtifactOut: {
+            /** Artifact Id */
+            artifact_id: string;
+            /** Artifact Version Id */
+            artifact_version_id: string;
+            /** Reused */
+            reused: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -699,10 +748,33 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ProjectDeletingOut */
+        ProjectDeletingOut: {
+            /** State */
+            state: string;
+        };
         /** ProjectIn */
         ProjectIn: {
             /** Name */
             name: string;
+        };
+        /** ProjectListOut */
+        ProjectListOut: {
+            /** Items */
+            items: components["schemas"]["ProjectOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ProjectOut */
+        ProjectOut: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state: string;
         };
         /** RegisterIn */
         RegisterIn: {
@@ -803,6 +875,13 @@ export interface components {
             started_at: string | null;
             /** State */
             state: string;
+        };
+        /** UploadIntentOut */
+        UploadIntentOut: {
+            /** Id */
+            id: string;
+            /** Upload Url */
+            upload_url: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1255,9 +1334,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ProjectListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1293,7 +1370,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */
@@ -1324,9 +1401,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */
@@ -1360,7 +1435,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProjectDeletingOut"];
                 };
             };
             /** @description Validation Error */
@@ -1398,7 +1473,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */
@@ -1432,9 +1507,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ArtifactListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1472,7 +1545,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FinalizedArtifactOut"];
                 };
             };
             /** @description Validation Error */
@@ -1506,9 +1579,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AssetListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1543,9 +1614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AssetOut"];
                 };
             };
             /** @description Validation Error */
@@ -1618,7 +1687,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */
@@ -2033,7 +2102,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UploadIntentOut"];
                 };
             };
             /** @description Validation Error */
