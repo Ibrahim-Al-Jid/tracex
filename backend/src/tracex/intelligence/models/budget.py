@@ -37,9 +37,14 @@ class BudgetUsage:
 
 @dataclass(frozen=True)
 class Reservation:
-    """A charged token reservation for one dispatched call."""
+    """A charged token reservation for one dispatched call.
+
+    ``serial`` identifies the reservation within its budget, so a second ``release`` or ``abandon``
+    of the same reservation cannot return a slot or tokens that another in-flight call holds.
+    """
 
     tokens: int
+    serial: int = 0
 
 
 class ReviewBudget:
@@ -48,6 +53,8 @@ class ReviewBudget:
         self.token_limit = token_limit
         self._lock = Lock()
         self._calls = 0
+        self._serial = 0
+        self._open: set[int] = set()
         self._charged = 0
         self._cost = Decimal(0)
         self._costed_calls = 0
@@ -89,22 +96,47 @@ class ReviewBudget:
                 return None
             self._calls += 1
             self._charged += tokens
-            return Reservation(tokens)
+            self._serial += 1
+            self._open.add(self._serial)
+            return Reservation(tokens, self._serial)
 
     def release(self, reservation: Reservation) -> None:
         """Give back a reservation whose call the provider definitively did not serve."""
         with self._lock:
-            self._charged = max(0, self._charged - reservation.tokens)
+            if not self._close(reservation):
+                return
+            self._charged -= reservation.tokens
+
+    def abandon(self, reservation: Reservation) -> None:
+        """Give back a reservation for an attempt that never reached the provider at all.
+
+        Unlike ``release``, this also returns the call slot. The call was never dispatched, so it must
+        not count against the review's call limit, must not write a usage row and must not be reported
+        as a call the review made. A dispatched call keeps its slot even when the provider rejected it.
+        """
+        with self._lock:
+            if not self._close(reservation):
+                return
+            self._charged -= reservation.tokens
+            self._calls -= 1
 
     def settle(self, reservation: Reservation, reported: int, cost: Decimal | None = None) -> None:
         """Replace a reservation with the usage the provider reported."""
         with self._lock:
+            self._close(reservation)
             self._charged += reported - reservation.tokens
             if reported > reservation.tokens:
                 self._stopped = True
             if cost is not None:
                 self._cost += cost
                 self._costed_calls += 1
+
+    def _close(self, reservation: Reservation) -> bool:
+        """Mark a reservation finished; False when it was already released, abandoned or settled."""
+        if reservation.serial not in self._open:
+            return False
+        self._open.discard(reservation.serial)
+        return True
 
     @property
     def usage(self) -> BudgetUsage:

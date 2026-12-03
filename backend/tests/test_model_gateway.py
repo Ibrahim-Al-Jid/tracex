@@ -559,7 +559,8 @@ def test_a_failing_readiness_policy_answers_instead_of_escaping():
     model_gateway.is_current_ready = Mock(side_effect=[True, True, RuntimeError("policy bug")])
     budget = model_gateway.new_budget()
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
-    assert result.error.code == "unavailable"
+    assert result.error.code == "connection_not_ready"
+    assert result.fallback is None
     assert budget.usage.calls == 0
     assert model_gateway.is_current_ready.call_count == 3
     adapter.generate.assert_not_awaited()
