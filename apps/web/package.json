@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "gen:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o src/generated/schema.d.ts",
     "check:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o /tmp/schema.check.d.ts && diff -q /tmp/schema.check.d.ts src/generated/schema.d.ts"
   },
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
@@ -37,6 +39,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "axe-core": "^4.14.1",
     "eslint": "10.16.0",
     "jsdom": "31.0.1",
     "openapi-typescript": "7.13.0",
