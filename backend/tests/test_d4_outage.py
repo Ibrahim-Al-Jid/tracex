@@ -796,6 +796,76 @@ def test_a_budget_refusal_not_caused_by_kept_reservations_is_still_budget_exceed
     assert result.error.code == "budget_exceeded" and result.fallback is None
 
 
+def test_a_stopped_review_after_a_kept_outage_is_still_budget_exceeded():
+    """Another call's overspend stopped the review: the refusal is not this request's outage."""
+    budget = ReviewBudget(12, 24_000)
+    other = budget.reserve(100)
+    assert other is not None
+
+    async def overspend_then_503(*_args):
+        budget.settle(other, 200)  # reports more than it reserved, which stops the review
+        raise _outage(503)
+
+    model_gateway, _ = gateway(generate=AsyncMock(side_effect=overspend_then_503))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.error.code == "budget_exceeded" and result.fallback is None
+    assert result.model_calls == 1
+
+
+def test_the_call_limit_reached_with_other_requests_after_a_kept_outage_is_still_budget_exceeded():
+    budget = ReviewBudget(2, 24_000)
+    assert budget.reserve(10) is not None  # another request holds one of the two call slots
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=[_outage(503)] * 3))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert adapter.generate.await_count == 1
+    assert result.error.code == "budget_exceeded" and result.fallback is None
+
+
+def test_tokens_held_by_other_requests_are_still_budget_exceeded_when_nothing_was_kept():
+    budget = ReviewBudget(12, 24_000)
+    assert budget.reserve(20_000) is not None
+    model_gateway, adapter = gateway(count_tokens=AsyncMock(return_value=3000))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(max_output_tokens=2048), budget, uuid4()))
+    assert result.error.code == "budget_exceeded" and result.fallback is None
+    adapter.generate.assert_not_awaited()
+
+
+def test_a_same_id_retry_after_a_drained_first_call_is_budget_exceeded_without_the_outage_memory():
+    """The outage rule holds within one dispatch: nothing carries across a retry of the same id."""
+    model_gateway, _ = gateway(count_tokens=AsyncMock(return_value=7000), generate=AsyncMock(side_effect=[_outage(503)] * 6))
+    budget = ReviewBudget(12, 24_000)
+    request_id = uuid4()
+    first = asyncio.run(model_gateway.generate(CONNECTION, request(max_output_tokens=2048), budget, request_id))
+    assert first.error.code == "unavailable" and first.fallback is not None
+    second = asyncio.run(model_gateway.generate(CONNECTION, request(max_output_tokens=2048), budget, request_id))
+    assert second.error.code == "budget_exceeded" and second.fallback is None
+
+
+def test_a_cancel_before_the_reservation_does_not_strand_the_request_id():
+    """A wait_for timeout during a slow token count must leave the id retryable, not in flight forever."""
+    calls = 0
+
+    async def slow_then_fast(*_args):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            await asyncio.sleep(30)
+        return 10
+
+    model_gateway, _ = gateway(count_tokens=AsyncMock(side_effect=slow_then_fast))
+    budget = ReviewBudget(12, 24_000)
+    request_id = uuid4()
+
+    async def scenario():
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(model_gateway.generate(CONNECTION, request(), budget, request_id), 0.3)
+        return await model_gateway.generate(CONNECTION, request(), budget, request_id)
+
+    retry = asyncio.run(scenario())
+    assert retry.status == "completed"
+    assert budget.usage.calls == 1
+
+
 @pytest.mark.parametrize("bad", [None, object(), "text"])
 def test_malformed_adapter_output_is_an_answer_that_keeps_its_row_and_charge(bad):
     records = []

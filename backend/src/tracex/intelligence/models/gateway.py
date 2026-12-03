@@ -256,6 +256,17 @@ class ModelGateway:
             budget.fail(request_id)
             return refuse(code)
 
+        # The reservation of the attempt in flight. An escape that happens after the call went out and before
+        # its row was noted still writes that row from the handler, so the rows keep adding up. These are
+        # defined before the try because the handler reads them for an escape at any point, including a
+        # cancellation during the credential read or the token count, before any reservation exists.
+        pending: Reservation | None = None
+        dispatched = False
+        attempt_started = started
+        # The outage code of the latest attempt that kept its reservation (408, 5xx, timeout, dropped connection),
+        # and the tokens this dispatch has kept that way. Both belong to this dispatch only.
+        kept_outage: ErrorCode | None = None
+        kept_tokens = 0
         try:
             if not budget.begin(request_id):
                 return refuse("duplicate_request")
@@ -338,13 +349,6 @@ class ModelGateway:
                 return failure(normalize_error(exc).code)
 
             reserved = input_tokens + minimum_reservation
-            # The reservation of the attempt in flight. An escape that happens after the call went out and
-            # before its row was noted still writes that row from here, so the rows keep adding up.
-            pending: Reservation | None = None
-            # The outage code of the latest attempt that kept its reservation (408, 5xx, timeout, dropped connection).
-            kept_outage: ErrorCode | None = None
-            dispatched = False
-            attempt_started = started
             for attempt in range(3):
                 if cancelled is not None and cancelled.is_set():
                     return failure("cancelled")
@@ -356,11 +360,15 @@ class ModelGateway:
                 # Readiness is a real round trip, so the deadline or a cancel can land during it. That case is
                 # caught after the reservation by the dispatched flag below, which gives the slot back; there is
                 # deliberately no second check here, because one guard with a test is worth more than two.
-                reservation = budget.reserve(reserved)
-                if reservation is None:
-                    # Reservations this request kept for an outage are what ran the budget out, so the request
-                    # ends as that outage and the D4 fallback still runs, not as a misleading budget refusal.
-                    return failure(kept_outage or "budget_exceeded")
+                reservation = budget.try_reserve(reserved)
+                if not isinstance(reservation, Reservation):
+                    # Only the token limit can be the outage's doing, and only when the tokens this dispatch kept
+                    # for it are what tips the refusal: with them back the attempt would have fit. A stopped
+                    # review, the call limit, or tokens held by other calls are a real budget refusal.
+                    if (reservation == "token_limit" and kept_outage is not None
+                            and budget.remaining_tokens + kept_tokens >= reserved):
+                        return failure(kept_outage)
+                    return failure("budget_exceeded")
                 pending = reservation
                 attempt_started = monotonic()
                 dispatched = False
@@ -415,6 +423,7 @@ class ModelGateway:
                     note("error", error.code, Usage(), attempt_charge, None, attempt_started)
                     pending = None
                     kept_outage = error.code if attempt_charge and is_outage(error.code) else None
+                    kept_tokens += attempt_charge
                     if error.retryable and cancelled is not None and cancelled.is_set():
                         # A cancel that lands with a retryable failure decides the answer: the retry it would have
                         # stopped is never made, so the request ends cancelled rather than as an outage.
