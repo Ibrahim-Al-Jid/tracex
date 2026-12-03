@@ -184,6 +184,40 @@ def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     return note + (f"; {bad} lockfile(s) could not be parsed" if bad else "")
 
 
+# Two bind parameters per fingerprint, so a chunk stays far below the protocol's parameter limit while still being
+# one round trip for a whole run's worth of findings.
+FINDINGS_PER_STATEMENT = 500
+
+
+def _finding_ids(c: Connection, project_id: Any, clusters: list[Any]) -> dict[str, Any]:
+    """Resolve the finding row for every fingerprint of the run before the publish loop runs.
+
+    Publishing used to upsert one finding per cluster inside the loop, so a run with a thousand findings made a
+    thousand round trips for one question. The run's fingerprints are known before the loop, so they are upserted
+    together: one statement per ``FINDINGS_PER_STATEMENT`` fingerprints, whatever the run holds.
+    """
+    wanted: dict[str, str] = {}
+    for cluster in clusters:
+        wanted.setdefault(cluster.fingerprint, cluster.weakness_id)  # one row per fingerprint, as the unique key says
+    ids: dict[str, Any] = {}
+    items = list(wanted.items())
+    for start in range(0, len(items), FINDINGS_PER_STATEMENT):
+        chunk = items[start:start + FINDINGS_PER_STATEMENT]
+        values = ",".join(f"(:p,:v,:f{i},:w{i})" for i in range(len(chunk)))
+        params: dict[str, Any] = {"p": project_id, "v": FP_VERSION}
+        for i, (fingerprint, weakness_id) in enumerate(chunk):
+            params[f"f{i}"] = fingerprint
+            params[f"w{i}"] = weakness_id
+        head = "INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES "
+        tail = (" ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() "
+                "RETURNING id, fingerprint")
+        # Only the generated placeholder names are interpolated; every value is a bind parameter.
+        sql = head + values + tail  # noqa: S608 - placeholder-only SQL, every value is bound
+        rows = c.execute(text(sql), params).all()
+        ids.update({row.fingerprint: row.id for row in rows})
+    return ids
+
+
 def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
              plan: ScanPlan, inventory_note: str | None = None) -> str:
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
@@ -218,7 +252,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                               "tool_run": tool_runs[res.tool_id]})
         occurrences: list[dict[str, Any]] = []
         history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
-        for cluster in cluster_observations(known_obs, index):
+        clusters = cluster_observations(known_obs, index)
+        finding_ids = _finding_ids(c, p, clusters)
+        for cluster in clusters:
             wk = cluster.weakness_id
             ev_ids: list[Any] = []
             ev_entries: list[dict[str, Any]] = []
@@ -260,10 +296,7 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                  "ra": "capability " + ", ".join(sorted({cap["id"] for cap in caps}))
                        + (" is supported" if supported else " is not supported")})
             fp = cluster.fingerprint
-            fid = c.execute(
-                text("INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES (:p,:v,:f,:w) "
-                     "ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() RETURNING id"),
-                {"p": p, "v": FP_VERSION, "f": fp, "w": wk}).scalar_one()
+            fid = finding_ids[fp]
             occ = c.execute(
                 text("INSERT INTO finding_occurrences(project_id,finding_id,run_id,scope_id,validation_state,observation_state) "
                      "VALUES (:p,:f,:r,:s,:v,'observed') RETURNING id"),

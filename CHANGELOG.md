@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: a run publishes its findings with one upsert, not one per finding (owner 1)
+- `_publish` upserted the `findings` row inside the cluster loop, so publishing a run made one round trip per finding: a run with a thousand findings made a thousand statements to answer one question, and every one of them waited on the database. The run's fingerprints are known before the loop, so they are now upserted together by `_finding_ids`: one statement per 500 fingerprints (`FINDINGS_PER_STATEMENT`, two bind parameters each), `RETURNING id, fingerprint`, and the loop reads the id from that result. A fingerprint that already exists still updates its row and comes back from the same statement, so a second run of an asset behaves as before.
+- The rest of the publish loop is still one statement per candidate, occurrence and risk assessment. This change is the finding upsert only, which is the one that scales with the number of findings rather than with the evidence attached to each.
+- `backend/tests/test_publish_cost.py` publishes a fixture with the same weakness at two places and counts the statements that touch `findings`: two upserts before, one after. It fails on the old code with `assert 2 == 1` and passes on the new.
+
 ## Unreleased: a job that cannot finish stops being retried (owner 1)
 - `jobs.claim_next` fails a job once it has used `MAX_ATTEMPTS` (3) claims instead of handing it out again. A worker that died before finishing left the lease to expire, and nothing capped the reclaims, so the same job came back for ever while its run still looked queued. The claim's own transaction now marks the job failed, the run failed and its open stages failed with `internal_error`.
 - `process_job` validates the registry inside its handler, so a registry that fails validation ends the run as failed instead of escaping the worker loop and leaving the job to be reclaimed on the next pass.
