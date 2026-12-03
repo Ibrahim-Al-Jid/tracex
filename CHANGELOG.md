@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the dead config_digest field is gone, and the two that remain say what they hold (owner 1)
+- `ToolResult.config_digest` in `intelligence/tools/dispatcher.py` was never set and never read: the digest is computed at publish time from the registry (`pack_digest`), not carried on the tool's result. Removed.
+- `tool_runs.config_digest` and `run_manifests.config_digest` are not dead: blueprint 03 lists both, and both are written on every scan. They are, however, unread today, and the two mean different things. The comment at each write site now says which: the manifest holds the limits configuration the request applied, and each tool run holds its rule pack's digest (rule files, rule ids and the pinned tool version). Nothing is removed from the schema, because dropping a column the blueprint requires would be a migration for no gain.
+- `backend/tests/test_api_flow.py` pins both meanings against the registry and the limits, so a later change cannot quietly repoint either digest. These are characterization tests: they pass before and after this change, because the change removes a dead field rather than fixing behaviour.
+- Recorded in `known-gaps.md`: the manifest read, which is what will make the provenance visible, belongs to the stage that exposes it.
 
 ## Unreleased: the rate limiter believes X-Forwarded-For only from a trusted proxy (owner 1)
 - `client_key` took the first `X-Forwarded-For` entry whenever the header was present. The header is whatever the caller sends unless a proxy in front wrote it, so any caller that could reach the API directly chose its own bucket (the login, register and reset limits then bound nothing) and could name another client's address to spend that client's bucket instead. The header is now believed only when the socket peer is in the new `TRACEX_TRUSTED_PROXIES` list, which is empty by default and validated at startup as addresses or networks; the chain is walked from the right, skipping our own proxies, and a chain that cannot be read falls back to the socket peer.
