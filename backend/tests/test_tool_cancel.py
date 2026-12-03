@@ -1,0 +1,82 @@
+"""A cancelled run stops the tool it is running, instead of waiting out the tool's wall clock.
+
+The pipeline used to check for a cancel only between stages, so a cancel during static analysis was noticed after the
+tool had finished: the sandbox, the CPU and the memory stayed busy for a run nobody would read, and the customer waited
+for a result that would then be thrown away. The tool now runs in its own process group and is polled, and a cancel
+stops it.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import text
+from tests.test_api_flow import zip_bytes
+from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401  the API world these tests drive
+
+from tracex.core.limits import load_limits
+from tracex.intelligence.tools import dispatcher
+from tracex.modules.reviews import pipeline
+
+SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"
+ANSWER_RUNNER = """
+import json, pathlib, sys
+req = json.loads(pathlib.Path(sys.argv[sys.argv.index("--request") + 1]).read_text())
+out = pathlib.Path(req["output_dir"])
+(out / "out.json").write_text(json.dumps({"results": [], "paths": {"scanned": []}}))
+print(json.dumps({"status": "ok", "tool_version": "1.0", "elapsed_ms": 1, "cpu_ms": 1, "output_bytes": 2}))
+"""
+
+
+def _repo_with_runner(tmp_path: Path, source: str) -> Path:
+    runner = tmp_path / "analyzer-runtime" / "runner"
+    runner.mkdir(parents=True)
+    (runner / "runner.py").write_text(source)
+    return tmp_path
+
+
+def _registry() -> SimpleNamespace:
+    return SimpleNamespace(tools={"semgrep": {"profile": "semgrep-json", "rule_pack": "configuration",
+                                              "output_file": "out.json"}})
+
+
+def test_a_cancel_stops_the_running_tool(tmp_path: Path) -> None:
+    repo = _repo_with_runner(tmp_path, SLEEPING_RUNNER)
+    started = time.monotonic()
+    with pytest.raises(dispatcher.ToolCancelled):
+        dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, "configuration", tmp_path, load_limits(), repo=repo,
+                            targets=["a.js"], should_stop=lambda: time.monotonic() - started > 1.0)
+    elapsed = time.monotonic() - started
+    assert elapsed < 20, f"the tool was not stopped: {elapsed:.1f}s after a cancel at 1s"
+
+
+def test_a_tool_that_finishes_still_answers_its_outcome(tmp_path: Path) -> None:
+    """The polling loop must not change what a normal run returns."""
+    repo = _repo_with_runner(tmp_path, ANSWER_RUNNER)
+    result = dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, "configuration", tmp_path, load_limits(),
+                                 repo=repo, targets=["a.js"], should_stop=lambda: False)
+    assert (result.status, result.tool_version, result.observations) == ("ok", "1.0", [])
+
+
+def test_a_cancel_while_the_tool_runs_ends_the_run_as_cancelled(env, monkeypatch) -> None:  # noqa: F811
+    eng, store, client, headers, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-cancel-mid-tool")
+    job, run = _work(eng, store)
+
+    def fake_tool(*args, **kwargs):
+        assert kwargs["should_stop"]() is False  # the run is still running when the tool starts
+        with eng.begin() as c:
+            c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now() WHERE id=:r"), {"r": job.run_id})
+        assert kwargs["should_stop"]() is True  # and the pipeline asks the same question the dispatcher asks
+        raise dispatcher.ToolCancelled()
+
+    monkeypatch.setattr(pipeline, "run_registered_tool", fake_tool)
+    assert run() == "cancelled"
+    st = _status(client, pid, sid)
+    states = {s["stage"]: s["state"] for s in st["stages"]}
+    assert st["state"] == "cancelled"
+    # Ingest had already finished; the tool that was running is cancelled and so is everything after it, with nothing
+    # left queued or running.
+    assert (states["ingest"], states["static_analysis"], states["report"]) == ("completed", "cancelled", "cancelled")

@@ -22,7 +22,7 @@ from tracex.core.limits import Limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
-from tracex.intelligence.tools.dispatcher import ToolFailure, run_registered_tool
+from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, run_registered_tool
 from tracex.intelligence.tools.registry import Registry, pack_digest, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
@@ -126,9 +126,21 @@ def process_job(
                 _stage(c, job, "ingest", "completed", now)
                 _stage(c, job, "static_analysis", "running", now)
             stage = "static_analysis"  # the stage a failure inside this block is recorded against
-            results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
-                                           targets=plan.targets if tool_id == "semgrep" else None)
-                       for tool_id in _tools_to_run(reg, snap.files)]
+
+            def cancelled() -> bool:
+                """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock."""
+                with engine.connect() as c:
+                    state = c.execute(text("SELECT state FROM review_runs WHERE id=:r"),
+                                      {"r": job.run_id}).scalar_one()
+                return str(state) == "cancelled"
+
+            try:
+                results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
+                                               targets=plan.targets if tool_id == "semgrep" else None,
+                                               should_stop=cancelled)
+                           for tool_id in _tools_to_run(reg, snap.files)]
+            except ToolCancelled:
+                raise RunCancelled() from None
             inventory_note = _inventory_note(snap)
         return _publish(engine, job, ctx, snap, results, reg, now, index, plan, inventory_note)
     except RunCancelled:
@@ -206,7 +218,12 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                               "tool_run": tool_runs[res.tool_id]})
         occurrences: list[dict[str, Any]] = []
         history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
-        for cluster in cluster_observations(known_obs, index):
+        clusters = cluster_observations(known_obs, index)
+        wanted: dict[str, str] = {}
+        for cluster in clusters:
+            wanted.setdefault(cluster.fingerprint, cluster.weakness_id)  # one row per fingerprint, as the unique key says
+        finding_ids = service.upsert_findings(c, p, wanted)
+        for cluster in clusters:
             wk = cluster.weakness_id
             ev_ids: list[Any] = []
             ev_entries: list[dict[str, Any]] = []
@@ -232,24 +249,16 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
             # experimental capability => a person must still confirm: needs_review, never auto-validated
             supported = all(cap["support_state"] == "supported" for cap in caps)
             status = "validated" if supported else "needs_review"
-            cand = c.execute(
-                text("INSERT INTO candidates(project_id,run_id,scope_id,weakness_id,origin,rationale,disposition) "
-                     "VALUES (:p,:r,:s,:w,'rule',:ra,:d) RETURNING id"),
-                {"p": p, "r": r, "s": scope, "w": wk, "d": status,
-                 "ra": "rules " + ", ".join(sorted({o["rule_id"] for o in cluster.observations})) + " matched"}).scalar_one()
-            for n, ev_id in enumerate(ev_ids):
-                c.execute(text("INSERT INTO candidate_evidence(project_id,run_id,candidate_id,evidence_id,role) "
-                               "VALUES (:p,:r,:c,:e,:role)"),
-                          {"p": p, "r": r, "c": cand, "e": ev_id, "role": "primary" if n == 0 else "supporting"})
-            c.execute(
-                text("INSERT INTO validation_decisions(project_id,run_id,candidate_id,method,policy_version,status,rationale) "
-                     "VALUES (:p,:r,:c,'deterministic_rule',:v,:s,:ra)"),
-                {"p": p, "r": r, "c": cand, "v": POLICY_VERSION, "s": status,
-                 "ra": "capability " + ", ".join(sorted({cap["id"] for cap in caps}))
-                       + (" is supported" if supported else " is not supported")})
+            service.record_candidate(
+                c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk, evidence_ids=ev_ids, status=status,
+                candidate_rationale="rules " + ", ".join(sorted({o["rule_id"] for o in cluster.observations})) + " matched",
+                decision_rationale="capability " + ", ".join(sorted({cap["id"] for cap in caps}))
+                                   + (" is supported" if supported else " is not supported"),
+                policy_version=POLICY_VERSION)
             fp = cluster.fingerprint
             stored_finding = service.record_occurrence(c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk,
-                                                       fingerprint=fp, validation_state=status, evidence_ids=ev_ids)
+                                                       fingerprint=fp, validation_state=status, evidence_ids=ev_ids,
+                                                       finding_id=finding_ids[fp])
             fid, occ, stored = stored_finding.finding_id, stored_finding.occurrence_id, stored_finding.evidence_count
             aliases = sorted({a for o in cluster.observations for a in o.get("payload", {}).get("aliases", [])}
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})

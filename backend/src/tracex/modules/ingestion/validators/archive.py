@@ -39,6 +39,11 @@ class ValidatedArchive:
     expanded_bytes: int = 0
 
 
+# Rejections that are a size limit rather than a content problem. They answer 413 like the same limit does at intent
+# creation, and the rest answer 422 with the archive code the status vocabulary already uses.
+SIZE_LIMIT_CODES = frozenset({"compressed_too_large", "expanded_too_large", "too_many_entries", "compression_ratio"})
+
+
 def _safe_path(name: str) -> str:
     if not name or "\x00" in name or "\\" in name:
         raise ArchiveRejected("unsafe_path", "empty, NUL or backslash")
