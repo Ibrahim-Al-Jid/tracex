@@ -1,16 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { Menu } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Outlet, useNavigate } from "react-router";
 import { logout } from "../api/client";
+import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/ui/button";
+import { Dialog } from "../components/ui/dialog";
+import { ProjectSwitcher } from "../features/projects/ProjectSwitcher";
 import { useApiClient } from "../hooks/useApiClient";
-import { cn } from "../lib/utils";
-
-const link = ({ isActive }: { isActive: boolean }) => cn("rounded px-2 py-1 text-sm", isActive ? "bg-muted font-semibold" : "hover:bg-muted");
+import { SidebarContent } from "./Sidebar";
 
 export function AppLayout() {
   const client = useApiClient();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+
   const signOut = async () => {
     try { await logout(client); } finally {
       client.reset();
@@ -18,16 +24,59 @@ export function AppLayout() {
       navigate("/", { replace: true });
     }
   };
+
+  // One keyboard path to every project, from anywhere in the app.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSwitcherOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b border-border px-4 py-2">
-        <nav aria-label="Primary" className="flex gap-2">
-          <NavLink to="/projects" className={link}>Projects</NavLink>
-          <NavLink to="/settings" className={link}>Settings</NavLink>
-        </nav>
-        <Button variant="outline" onClick={() => void signOut()}>Sign out</Button>
-      </header>
-      <main className="mx-auto max-w-3xl p-4"><Outlet /></main>
+    <div className="min-h-dvh bg-canvas text-fg">
+      <a href="#main" className="skip-link">Skip to content</a>
+
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-border bg-surface md:block">
+        <SidebarContent onOpenSwitcher={() => setSwitcherOpen(true)} onSignOut={() => void signOut()} />
+      </aside>
+
+      <div className="md:pl-60">
+        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border bg-canvas/90 px-3 backdrop-blur md:hidden">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Open navigation"
+            aria-expanded={drawerOpen}
+            aria-controls="mobile-nav"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu size={16} aria-hidden="true" />
+          </Button>
+          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight"><BrandMark size={18} /> TraceX</span>
+        </header>
+
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-7 md:px-8 md:py-10">
+          <Outlet />
+        </main>
+      </div>
+
+      <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} labelledBy="mobile-nav-h" variant="drawer">
+        <div id="mobile-nav">
+          <h2 id="mobile-nav-h" className="sr-only">Navigation</h2>
+          <SidebarContent
+            onNavigate={() => setDrawerOpen(false)}
+            onOpenSwitcher={() => { setDrawerOpen(false); setSwitcherOpen(true); }}
+            onSignOut={() => void signOut()}
+          />
+        </div>
+      </Dialog>
+
+      <ProjectSwitcher open={switcherOpen} onOpenChange={setSwitcherOpen} />
     </div>
   );
 }
