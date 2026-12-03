@@ -11,11 +11,13 @@ import hashlib
 import json
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Connection, text
 
 from tracex.core.errors import Conflict, DomainError
+from tracex.security import audit
 
 EXPORT_FORMAT = "tracex-export-2"
 _PREFIX = "inline:"
@@ -44,6 +46,28 @@ def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: st
         audit_denied("report.integrity", actor_id, target)
         raise ReportIntegrity("The stored report failed its integrity check and was not served.")
     return body, row.projection_digest
+
+
+@dataclass(frozen=True)
+class ExportDocument:
+    """The export as the response needs it: the document, and the name a client saves it under."""
+
+    content: dict[str, Any]
+    filename: str
+
+
+def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, review_id: Any,
+           actor_id: uuid.UUID | None, audit_denied: Callable[..., None]) -> ExportDocument:
+    """The stored report as a downloadable document, with the audit entry that records the export.
+
+    Built from the stored report only: no findings or coverage table is read here, so an export can never differ from
+    the report the customer saw.
+    """
+    body, digest = load_report(conn, project_id, run_id, public_state, audit_denied=audit_denied,
+                               actor_id=actor_id, target=str(review_id))
+    audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=actor_id, project_id=project_id,
+                 target_id=str(review_id))
+    return ExportDocument(content=build_export(body, digest), filename=f"tracex-{review_id}.json")
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:
