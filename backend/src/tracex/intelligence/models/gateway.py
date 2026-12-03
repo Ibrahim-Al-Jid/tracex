@@ -386,7 +386,7 @@ class ModelGateway:
                 # Readiness is a real round trip, so the deadline or a cancel can land during it. That case is
                 # caught after the reservation by the dispatched flag below, which gives the slot back; there is
                 # deliberately no second check here, because one guard with a test is worth more than two.
-                reservation = budget.try_reserve(reserved)
+                reservation = budget.try_reserve(reserved, request_id)
                 if not isinstance(reservation, Reservation):
                     # Only the token limit can be the outage's doing: a stopped review and the call limit are real
                     # budget refusals. The second clause is a defensive check that is never false given how

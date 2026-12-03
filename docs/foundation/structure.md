@@ -123,9 +123,10 @@ against, and how the rate limiter answers when a scenario's rate is above a buck
 
 ## 4. Order of work
 
-1. `modules/reviews/stages.py` (finding 2a), because both larger moves touch stage rows.
-2. The errors split (transport out of `core`).
-3. Response models per route group, starting with scans, reports and findings (36 of 38 route declarations have none).
-4. The findings service, one table group per PR, with the pipeline calling it.
-5. Then the load test, against whatever the numbers above settle at. The status poll's own cost is measured
-   already ([status-poll-cost.md](status-poll-cost.md)); the load test is what turns it into a latency number.
+The four moves this list used to carry are done, and section 1 records each of them: the stage module
+(finding 2a), the errors split, the response models, and the findings service. What is left:
+
+1. Run the load test against whatever the budget settles at. The harness is in [`loadtest/`](../../loadtest/README.md)
+   and the status poll's own cost is measured ([status-poll-cost.md](status-poll-cost.md)); the run is what
+   turns it into a latency number.
+2. Delete `intelligence/orchestration/` once the R1.5 branch that fills it lands.

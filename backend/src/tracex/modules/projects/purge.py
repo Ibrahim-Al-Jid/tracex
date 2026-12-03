@@ -47,6 +47,8 @@ PROJECT_TABLES_IN_PURGE_ORDER: tuple[str, ...] = (
     "indexed_symbols",
     "indexed_files",
     "model_usage",
+    "model_requests",
+    "review_budgets",
     "resource_usage",
     "finding_evidence",
     "risk_assessments",

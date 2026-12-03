@@ -259,7 +259,8 @@ def test_a_resumed_attempt_cannot_respend_what_a_crashed_attempt_charged(fresh_d
     charged: list = []
 
     async def charge_one_call(budget, request_id, usage_sink):
-        assert budget.reserve(15) is not None
+        assert budget.begin(request_id) is True
+        assert budget.reserve(15, request_id) is not None
         usage_sink(ModelUsageRecord(request_id=request_id, provider="fake", model="m1", status="completed",
                                     error_code=None, input_tokens=10, output_tokens=5, charged_tokens=15,
                                     cost=None, duration_seconds=0.2))
