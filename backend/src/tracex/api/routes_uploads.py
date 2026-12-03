@@ -26,7 +26,7 @@ from tracex.core.ids import new_id, parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.storage.objects import ObjectStoreError
 from tracex.modules.ingestion.spool import spool_body
-from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
+from tracex.modules.ingestion.validators.archive import SIZE_LIMIT_CODES, ArchiveRejected, validate_zip
 from tracex.security.authorization import Principal
 
 log = logging.getLogger("tracex.api")
@@ -67,6 +67,10 @@ def intent_row(conn: Connection, project_id: Any, intent_id: str) -> Any:
 
 class RejectedArchive(Unprocessable, CommitOnError):
     """422 that must still commit the intent's new state."""
+
+
+class RejectedArchiveTooLarge(PayloadTooLarge, CommitOnError):
+    """413 for an archive over one of the size limits, which is the same condition the intent creation refuses."""
 
 
 def register(app: FastAPI, d: Deps) -> None:
@@ -214,14 +218,18 @@ def register(app: FastAPI, d: Deps) -> None:
         if intent.state != "pending" or intent.expires_at <= now():
             raise Conflict("Upload intent is not open.")  # a finalized intent can never be reused
 
-        def reject(code: str) -> RejectedArchive:
+        def reject(code: str) -> RejectedArchive | RejectedArchiveTooLarge:
             audit_denied("upload.reject", p.account_id, f"{intent.id}:{code}")
             # The intent is closed in the same transaction as the check, and the error asks the request
             # transaction to commit instead of roll back (CommitOnError), so a rejected archive cannot be
             # retried and nothing needs a second connection or a mid-transaction commit.
             conn.execute(text("UPDATE upload_intents SET state='rejected', updated_at=:n WHERE id=:i"),
                          {"n": now(), "i": intent.id})
-            return RejectedArchive(f"Archive rejected: {code}")
+            if code in SIZE_LIMIT_CODES:
+                return RejectedArchiveTooLarge(f"Archive rejected: {code}")
+            # A content problem is not a size limit: 422 with the code the status vocabulary already uses, so a client
+            # can branch on the reason instead of parsing the message.
+            return RejectedArchive(f"Archive rejected: {code}", code="archive_rejected")
 
         reused = intent.reuse_object_key is not None
         if reused:
