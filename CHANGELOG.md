@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: the empty packages are gone, the notes have a home, and the contract files stay (owner 1)
+- Four of the five empty packages are deleted: `backend/src/tracex/api/routes/`, `backend/src/tracex/contracts/`, `backend/src/tracex/modules/evidence/` and `backend/src/tracex/modules/reporting/`. Each held one empty `__init__.py`, and nothing in the repository imported any of them: the names were searched across `src`, `tests`, `evaluation`, `analyzer-runtime`, the docs, the workflows and the configs, and the only hit was the dead-file report saying they were unused. `backend/src/tracex/intelligence/orchestration/` stays for now: the R1.5 branch (#77) adds `lead.py` and `units.py` there, so deleting it now would collide with that work.
+- `agent.md` is gone, and its rules are in [contributing-notes.md](docs/foundation/contributing-notes.md) under neutral wording, addressed to contributors rather than to a tool: the same rules, nothing dropped, plus one line stating that the generated contract files are committed and checked.
+- The generated contract files stay committed (decided by the user, 3 Dec 2026): `contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts` are checked by CI, regenerated in the same commit as the change that moves them, and never resolved by hand. [structure.md](docs/foundation/structure.md) 2c records the decision, and the item is gone from its order of work; [dead-files.md](docs/foundation/dead-files.md) section 5 records what was decided about `agent.md`.
+- Also corrected in structure.md: section 3 said the load test was not built, and it is ([loadtest/](loadtest/README.md); run against a local API, not yet on a Docker host).
+- No behaviour change: nothing imported the deleted packages, and the contract files are byte-identical.
+
 ## Unreleased: a load-test harness for the three paths that matter (owner 1)
 - `loadtest/` holds the harness structure.md section 3 asked for. k6 rather than Locust, because the targets are arrival rates ("50 status polls per second") and k6 states them directly, and because seeding then needs nothing outside the Python standard library.
 - `loadtest/seed.py` builds the two archives (10 MiB and 50 MiB, stored entries so the file is the size the limits are written in), registers the account, signs in, and creates the project, the asset, one upload and one scan. It prints the environment the scenarios read, or writes it as shell exports.

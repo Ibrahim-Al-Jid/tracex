@@ -39,6 +39,9 @@ that is used through a loader stays, and is written down here so the next scan d
 `backend/src/tracex/api/routes/`, `backend/src/tracex/contracts/`, `backend/src/tracex/modules/evidence/`,
 `backend/src/tracex/modules/reporting/`, `backend/src/tracex/intelligence/orchestration/`
 
+> Decided and done (3 Dec 2026): the first four are deleted. `intelligence/orchestration/` stays until the
+> R1.5 branch that fills it lands.
+
 - Each is a directory holding a single 0-byte `__init__.py` and nothing else.
 - Proof they are unused: nothing imports them. Searching the repository for `tracex.contracts`, `modules.evidence`,
   `modules.reporting`, `intelligence.orchestration` and `api.routes` finds no reference outside the directories
@@ -69,17 +72,16 @@ that is used through a loader stays, and is written down here so the next scan d
 `backend/src/tracex.egg-info/` appears in a working copy after an editable install. It is untracked and `.gitignore`
 already covers `*.egg-info/`, so there is nothing to delete from the repository.
 
-## 5. A decision for the user: `agent.md`
+## 5. `agent.md`, moved to the contributing notes
 
-- `agent.md` (772 bytes, repository root) is titled "Repository guidance for coding agents" and holds real technical
+- `agent.md` (772 bytes, repository root) was titled "Repository guidance for coding agents" and held real technical
   rules: the test command and the database it needs, how schema changes are made, the sandbox rule, that evidence
   stores locators and digests rather than snippets, that limits come from `configs/limits.json` only, and that
   `evaluation/` must not import product code.
-- It is not dead, but its name and framing do not fit this repository. Those rules apply to any contributor, and a root
-  file addressed to coding agents reads as though the project were assembled by them.
-- Recommendation: move the content to `docs/foundation/contributing-notes.md` under neutral wording ("Repository notes
-  for contributors") and delete `agent.md`. That changes how the repository presents itself, so it waits for the user
-  rather than being done in this cleanup.
+- Its name and framing did not fit the repository: those rules apply to any contributor, and a root file addressed to
+  coding agents read as though the project were assembled by them. The user decided on 3 Dec 2026 to keep the rules and
+  drop the framing, so the content is in [contributing-notes.md](contributing-notes.md) under neutral wording and
+  `agent.md` is gone.
 
 ## What this report does not cover
 
