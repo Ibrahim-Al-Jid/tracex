@@ -644,6 +644,19 @@ export interface components {
             /** State */
             state: string;
         };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /** Content Digest */
+            content_digest: string;
+            /** Id */
+            id: string;
+            /** Locator */
+            locator: {
+                [key: string]: unknown;
+            };
+            /** Source Kind */
+            source_kind: string;
+        };
         /** FailureOut */
         FailureOut: {
             /** Code */
@@ -720,10 +733,38 @@ export interface components {
              */
             api_key: string;
         };
+        /** ScanCancelledOut */
+        ScanCancelledOut: {
+            /** State */
+            state: string;
+        };
+        /** ScanCreatedOut */
+        ScanCreatedOut: {
+            /** Scan Id */
+            scan_id: string;
+        };
         /** ScanIn */
         ScanIn: {
             /** Asset Id */
             asset_id: string;
+        };
+        /** ScanListOut */
+        ScanListOut: {
+            /** Items */
+            items: components["schemas"]["ScanOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ScanOut */
+        ScanOut: {
+            /** Ended At */
+            ended_at: string | null;
+            /** Message */
+            message: string;
+            /** Scan Id */
+            scan_id: string;
+            /** State */
+            state: string;
         };
         /** StageOut */
         StageOut: {
@@ -1611,9 +1652,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ScanListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1651,7 +1690,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ScanCreatedOut"];
                 };
             };
             /** @description Validation Error */
@@ -1683,9 +1722,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ScanOut"];
                 };
             };
             /** @description Validation Error */
@@ -1720,7 +1757,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ScanCancelledOut"];
                 };
             };
             /** @description Validation Error */
@@ -1790,9 +1827,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["EvidenceOut"];
                 };
             };
             /** @description Validation Error */

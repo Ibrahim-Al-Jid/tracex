@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the scans routes answer with response models (owner 1)
+- Six of the seven scans routes returned a plain `dict`, so their public shape lived only in the code that built it and in whatever the OpenAPI document happened to say. `create`, `list`, `get`, `cancel`, `status` and `evidence` now build a pydantic model and declare it as `response_model`: `ScanCreatedOut`, `ScanListOut`, `ScanOut`, `ScanCancelledOut`, `StatusOut` and `EvidenceOut`.
+- One real defect fell out of the change. The evidence route returns `locator` as a JSON object whose keys follow the analyzer (`path`/`start_line`/`end_line` for a code finding, `path`/`package`/`version`/`ecosystem`/`advisory_id` for a dependency), and nothing said so. The model now declares it as an open object and says why it stays open, and the contract describes it instead of leaving it undocumented.
+- `contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts` are regenerated in the same change, so the committed contract and the application cannot disagree.
+- Left alone: `GET .../report`, which serves the digest-checked report document as it was published. A model there would be a second copy of the report contract, and the report is a nested document that changes with the pipeline; it needs its own change.
+
 ## Unreleased: the dead config_digest field is gone, and the two that remain say what they hold (owner 1)
 - `ToolResult.config_digest` in `intelligence/tools/dispatcher.py` was never set and never read: the digest is computed at publish time from the registry (`pack_digest`), not carried on the tool's result. Removed.
 - `tool_runs.config_digest` and `run_manifests.config_digest` are not dead: blueprint 03 lists both, and both are written on every scan. They are, however, unread today, and the two mean different things. The comment at each write site now says which: the manifest holds the limits configuration the request applied, and each tool run holds its rule pack's digest (rule files, rule ids and the pinned tool version). Nothing is removed from the schema, because dropping a column the blueprint requires would be a migration for no gain.
