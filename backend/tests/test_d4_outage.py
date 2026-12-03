@@ -761,6 +761,41 @@ def test_reported_zero_usage_beside_an_answer_is_unknown_and_keeps_the_reservati
     assert result.charged_tokens == budget.usage.charged_tokens == 26
 
 
+@pytest.mark.parametrize("content", ["", "   \n"])
+def test_zero_reported_usage_with_an_empty_answer_is_unknown_too(content):
+    from tracex.intelligence.models.contracts import Usage
+
+    output = ProviderOutput(content, Usage(input_tokens=0, output_tokens=0, total_tokens=0))
+    model_gateway, _ = gateway(generate=AsyncMock(return_value=output))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert (result.status, result.error.code) == ("error", "malformed_response")
+    assert result.charged_tokens == budget.usage.charged_tokens == 26
+
+
+@pytest.mark.parametrize(("count", "status", "calls", "charged"), [(7000, 503, 2, 18_096), (9000, 504, 2, 22_096)])
+def test_retries_that_drain_the_cap_with_kept_reservations_end_as_the_outage_with_its_fallback(count, status, calls, charged):
+    late = ProviderOutput("late", Usage(input_tokens=1, output_tokens=1, total_tokens=2))
+    model_gateway, adapter = gateway(count_tokens=AsyncMock(return_value=count),
+                                     generate=AsyncMock(side_effect=[_outage(status)] * 2 + [late]))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(max_output_tokens=2048), budget, uuid4()))
+    assert adapter.generate.await_count == calls
+    assert (result.status, result.error.code) == ("error", "unavailable")
+    assert result.fallback is not None and result.fallback.reason == "unavailable"
+    assert result.model_calls == result.fallback.model_calls == calls
+    assert result.charged_tokens == result.fallback.charged_tokens == budget.usage.charged_tokens == charged
+
+
+def test_a_budget_refusal_not_caused_by_kept_reservations_is_still_budget_exceeded():
+    # A released 429 keeps nothing, so a refusal after it has nothing to do with an outage.
+    model_gateway, _ = gateway(count_tokens=AsyncMock(return_value=7000))
+    budget = ReviewBudget(12, 12_000)
+    assert budget.reserve(9_000) is not None
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(max_output_tokens=2048), budget, uuid4()))
+    assert result.error.code == "budget_exceeded" and result.fallback is None
+
+
 @pytest.mark.parametrize("bad", [None, object(), "text"])
 def test_malformed_adapter_output_is_an_answer_that_keeps_its_row_and_charge(bad):
     records = []
@@ -799,7 +834,10 @@ def test_a_cancel_during_the_row_writes_still_writes_them_and_lets_the_same_id_r
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        await asyncio.sleep(0.6)
+        # Wait on the rows themselves, not on a fixed sleep, so a loaded machine cannot fail the test.
+        deadline = asyncio.get_running_loop().time() + 10
+        while len(records) < 2 and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.02)
         assert len(records) == 2
         return await model_gateway.generate(CONNECTION, request(), budget, request_id)
 

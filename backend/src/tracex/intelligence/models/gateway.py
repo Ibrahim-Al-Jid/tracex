@@ -341,6 +341,8 @@ class ModelGateway:
             # The reservation of the attempt in flight. An escape that happens after the call went out and
             # before its row was noted still writes that row from here, so the rows keep adding up.
             pending: Reservation | None = None
+            # The outage code of the latest attempt that kept its reservation (408, 5xx, timeout, dropped connection).
+            kept_outage: ErrorCode | None = None
             dispatched = False
             attempt_started = started
             for attempt in range(3):
@@ -356,7 +358,9 @@ class ModelGateway:
                 # deliberately no second check here, because one guard with a test is worth more than two.
                 reservation = budget.reserve(reserved)
                 if reservation is None:
-                    return failure("budget_exceeded")
+                    # Reservations this request kept for an outage are what ran the budget out, so the request
+                    # ends as that outage and the D4 fallback still runs, not as a misleading budget refusal.
+                    return failure(kept_outage or "budget_exceeded")
                 pending = reservation
                 attempt_started = monotonic()
                 dispatched = False
@@ -410,6 +414,7 @@ class ModelGateway:
                         attempt_charge = 0
                     note("error", error.code, Usage(), attempt_charge, None, attempt_started)
                     pending = None
+                    kept_outage = error.code if attempt_charge and is_outage(error.code) else None
                     if error.retryable and cancelled is not None and cancelled.is_set():
                         # A cancel that lands with a retryable failure decides the answer: the retry it would have
                         # stopped is never made, so the request ends cancelled rather than as an outage.
@@ -496,7 +501,7 @@ def _reported(output: ProviderOutput, profile: ModelProfile) -> tuple[Usage, str
     """Read an adapter's output into usage, content, the total to settle and the cost, validating its shape.
 
     ``total`` is None when the usage is unknown, and then the reservation stays charged. Usage that reports
-    zero tokens beside a non-empty answer is unknown, not free: a proxy or adapter that drops the usage
+    zero tokens, with or without an answer, is unknown, not free: a proxy or adapter that drops the usage
     block would otherwise refund the whole reservation and bypass the review's token cap.
     """
     usage = output.usage
@@ -508,7 +513,7 @@ def _reported(output: ProviderOutput, profile: ModelProfile) -> tuple[Usage, str
         total = max(total or 0, usage.input_tokens + usage.output_tokens)
         if usage.total_tokens is None:
             usage = usage.model_copy(update={"total_tokens": total})
-    if total == 0 and content is not None:
+    if total == 0:
         return usage, content, None, None
     return usage, content, total, profile.cost_for(usage.input_tokens, usage.output_tokens)
 

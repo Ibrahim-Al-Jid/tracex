@@ -23,7 +23,7 @@
 ### Fixes from the adversarial pass on main `2094acf`
 
 - A 408 or any 5xx no longer releases its reservation as "the provider did no work": only a 4xx other than 408 does. A 504 from a proxy can arrive after the model ran and billed, so `charged_tokens`, the budget and the fallback's charge now stay honest for it.
-- A completed answer with zero reported usage keeps its reservation, so a provider or adapter that drops the usage block cannot refund the call and bypass the 24,000-token cap.
+- A retried outage that keeps its reservations (408, 5xx, timeout) and then runs the review out of tokens ends as that outage with its marked fallback, not as `budget_exceeded`. A completed answer with zero reported usage, with or without content, keeps its reservation, so a provider or adapter that drops the usage block cannot refund the call and bypass the 24,000-token cap.
 - A cancel or timeout during the usage row writes no longer drops rows: the writes run shielded. The request id is reopened (the charge stays) so a same-id retry works instead of answering `duplicate_request`.
 - Malformed adapter output (not a `ProviderOutput`, or usage that is not a `Usage`) is answered as `malformed_response` with its row and its kept reservation, instead of an `AttributeError` out of `generate()`.
 - Migration 0012 now requires an empty `model_usage` table and stops with a clear error if it has rows, instead of stamping them with an empty provider and status or failing on the `request_id` NOT NULL.
