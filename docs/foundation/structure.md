@@ -107,10 +107,13 @@ are a starting point to argue with; the useful output is the shape of the curve 
 5. Finalize still expands the archive in memory under `zip_max_expanded_bytes` (recorded in `known-gaps.md`), which caps
    concurrent finalizes per instance regardless of the upload path.
 
-**How to run it.** k6 or Locust against `compose.yaml`, with a seeded project, a 10 MiB and a 50 MiB archive, three
-scenarios (poll-only, mixed, upload-heavy), a 10-minute ramp and a steady-state window. Run the same test once with the
-worker idle and once with it running, so the API and the worker are measured separately: a Semgrep run is CPU-bound and
-would otherwise be read as API latency.
+**How to run it.** The harness is in [`loadtest/`](../../loadtest/README.md): k6 against `compose.yaml`, with the rates
+above written into the scripts as thresholds. `seed.py` builds the 10 MiB and the 50 MiB archive, registers the account
+and creates the project, the asset, one upload and one scan; `poll.js`, `mixed.js` and `upload.js` are the three
+scenarios, each with a two-minute ramp, eight minutes of steady state and a one-minute drop. Run the same scenario once
+with the worker idle and once with it running, so the API and the worker are measured separately: a Semgrep run is
+CPU-bound and would otherwise be read as API latency. The README records what the harness has and has not been run
+against, and how the rate limiter answers when a scenario's rate is above a bucket's sustained rate.
 
 ## 4. Order of work
 
