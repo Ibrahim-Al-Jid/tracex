@@ -1,0 +1,142 @@
+import { FileArchive, UploadCloud } from "lucide-react";
+import { useRef, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { describeError } from "../../lib/errors";
+import { formatBytes, validateArchive } from "../../lib/upload-validation";
+import { useUploadArchive, type UploadStage } from "./hooks";
+
+const stageLabel: Record<UploadStage, string> = {
+  hashing: "Reading the archive",
+  intent: "Reserving an upload",
+  uploading: "Uploading",
+  finalizing: "Finalizing",
+};
+
+/** B2 (TRX-03): upload with real progress, per-step failure messages, and no raw server text on screen. */
+export function UploadPanel({ projectId }: { projectId: string }) {
+  const upload = useUploadArchive(projectId);
+  const [file, setFile] = useState<File | null>(null);
+  const [clientError, setClientError] = useState<string | null>(null);
+  const [stage, setStage] = useState<UploadStage | null>(null);
+  const [percent, setPercent] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const busy = upload.isPending;
+  const reset = () => {
+    setFile(null);
+    setClientError(null);
+    setStage(null);
+    setPercent(0);
+    upload.reset();
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const start = async () => {
+    if (!file) return;
+    const problem = validateArchive(file);
+    if (problem !== null) { setClientError(problem); return; }
+    setClientError(null);
+    setPercent(0);
+    try {
+      await upload.mutateAsync({ file, onStage: setStage, onProgress: setPercent });
+      setFile(null);
+      setStage(null);
+      if (inputRef.current) inputRef.current.value = "";
+    } catch {
+      /* the mutation error is rendered below */
+    }
+  };
+
+  return (
+    <section aria-labelledby="upload-h" className="rounded-lg border border-border bg-surface p-4">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <h2 id="upload-h" className="flex items-center gap-2 text-sm font-semibold">
+          <UploadCloud size={15} aria-hidden="true" className="text-accent" /> Upload source
+        </h2>
+        <span className="text-xs text-fg-subtle">.zip, one snapshot per upload</span>
+      </div>
+
+      <div className="mt-3 rounded-md border border-dashed border-border-strong bg-canvas/40 p-4">
+        <input
+          ref={inputRef}
+          id="archive"
+          type="file"
+          accept=".zip,application/zip"
+          aria-label="Source archive"
+          tabIndex={-1}
+          disabled={busy}
+          aria-describedby={clientError ? "archive-error" : "archive-hint"}
+          aria-invalid={clientError ? true : undefined}
+          onChange={(e) => {
+            const next = e.target.files?.[0] ?? null;
+            setFile(next);
+            setClientError(next ? validateArchive(next) : null);
+            upload.reset();
+          }}
+          className="sr-only"
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            className={busy ? "pointer-events-none opacity-50" : ""}
+            onClick={() => inputRef.current?.click()}
+          >
+            <FileArchive size={14} aria-hidden="true" /> Choose archive
+          </Button>
+          {file ? (
+            <span className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
+              <span className="truncate font-mono">{file.name}</span>
+              <span className="text-fg-subtle">{formatBytes(file.size)}</span>
+            </span>
+          ) : (
+            <span className="text-xs text-fg-subtle">No file chosen</span>
+          )}
+        </div>
+        <p id="archive-hint" className="mt-2 text-xs text-fg-subtle">ZIP only. The digest is computed in your browser and pinned before the bytes are sent.</p>
+        {clientError && <p id="archive-error" role="alert" className="mt-1 text-xs text-danger">{clientError}</p>}
+
+        {busy && (
+          <div className="mt-3">
+            <div className="flex items-center justify-between text-xs text-fg-muted">
+              <span role="status">{stage ? stageLabel[stage] : "Working"}</span>
+              {stage === "uploading" && <span className="font-mono">{percent}%</span>}
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-raised">
+              <div
+                role="progressbar"
+                aria-label="Upload progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={stage === "uploading" ? percent : stage === "finalizing" ? 100 : 0}
+                className="h-full bg-accent-strong transition-[width]"
+                style={{ width: `${stage === "uploading" ? percent : stage === "finalizing" ? 100 : 4}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {upload.isError && (
+          <p role="alert" className="mt-2 text-xs text-danger">
+            {stage ? `${stageLabel[stage]}: ` : ""}{describeError(upload.error)}
+          </p>
+        )}
+        {upload.isSuccess && (
+          <p role="status" className="mt-2 text-xs text-ok">
+            Upload stored{upload.data.reused ? " (identical bytes were already stored, so they were reused)" : ""}.
+          </p>
+        )}
+
+        <div className="mt-3 flex items-center gap-2">
+          <Button size="sm" onClick={() => void start()} disabled={busy || !file || clientError !== null}>
+            {busy ? "Uploading..." : "Upload archive"}
+          </Button>
+          {(file || upload.isError || upload.isSuccess) && (
+            <Button size="sm" variant="ghost" onClick={reset} disabled={busy}>Clear</Button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

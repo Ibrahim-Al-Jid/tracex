@@ -41,6 +41,41 @@ export class ApiClient {
     return this.csrf;
   }
 
+  /**
+   * Binary upload with progress. fetch() cannot report upload progress, so this one path uses XHR.
+   * Same CSRF header and Idempotency-Key discipline as every other mutation.
+   */
+  async upload(path: string, body: Blob, contentType: string, onProgress?: (percent: number) => void): Promise<void> {
+    const csrf = await this.ensureCsrf();
+    const key = newIdempotencyKey();
+    return await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", path);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("Content-Type", contentType);
+      xhr.setRequestHeader("X-CSRF-Token", csrf);
+      xhr.setRequestHeader("Idempotency-Key", key);
+      xhr.upload.onprogress = (e) => {
+        if (onProgress && e.lengthComputable && e.total > 0) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) { resolve(); return; }
+        let code = "upload_failed";
+        let message = "The upload was not accepted.";
+        let requestId: string | null = null;
+        try {
+          const parsed = JSON.parse(xhr.responseText) as { code?: string; message?: string; request_id?: string };
+          if (typeof parsed.code === "string") code = parsed.code;
+          if (typeof parsed.message === "string") message = parsed.message;
+          if (typeof parsed.request_id === "string") requestId = parsed.request_id;
+        } catch { /* a non-JSON error body keeps the safe default message */ }
+        reject(new ApiError(xhr.status, code, message, requestId, xhr.status >= 500));
+      };
+      xhr.onerror = () => reject(new ApiError(0, "network_error", "The upload could not reach the server. Check your connection and try again.", null, true));
+      xhr.send(body);
+    });
+  }
+
   /** `anonymous` requests (sign in, register, reset) have no session and so no CSRF token; the browser sends Origin. */
   async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}, anonymous = false): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
@@ -79,6 +114,28 @@ export type ConnectionVerification = components["schemas"]["ConnectionVerificati
 export type RotateConnectionBody = components["schemas"]["RotateIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
+export interface Asset { id: string; identifier: string; kind: string }
+export interface Artifact { artifact_id: string; artifact_version_id: string; asset_id: string; kind: string; digest: string; size_bytes: number; created_at: string }
+export interface ArtifactList { items: Artifact[]; next_cursor: string | null }
+export interface UploadIntent { id: string; upload_url: string }
+export interface FinalizedArtifact { artifact_id: string; artifact_version_id: string; reused: boolean }
+/** The public run state (ADR-029). Internal values never reach the screen. */
+export type ScanState = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
+export type StageState = "queued" | "running" | "completed" | "skipped" | "failed" | "cancelled";
+export interface Scan { scan_id: string; state: ScanState; message: string; ended_at: string | null }
+export interface ScanList { items: Scan[]; next_cursor: string | null }
+export interface Stage { stage: string; label: string; state: StageState; message: string | null; reason_code: string | null; started_at: string | null; ended_at: string | null }
+export interface ScanStatus {
+  scan_id: string;
+  state: ScanState;
+  message: string;
+  partial: boolean;
+  started_at: string | null;
+  ended_at: string | null;
+  failure: { reason_code?: string; message?: string } | null;
+  stages: Stage[];
+  report_available: boolean;
+}
 export interface ProjectList { items: Project[]; next_cursor: string | null }
 export type ConnectionStatus = ConnectionVerification["status"];
 export interface ModelConnection {
@@ -108,4 +165,22 @@ export const verifyConnection = (c: ApiClient, id: string) =>
   c.request<ConnectionVerification>("POST", `/v1/model-connections/${encodeURIComponent(id)}/verify`);
 export const rotateConnection = (c: ApiClient, id: string, body: RotateConnectionBody) =>
   c.request<ModelConnection>("POST", `/v1/model-connections/${encodeURIComponent(id)}/rotate`, body);
+export const listAssets = (c: ApiClient, projectId: string) =>
+  c.request<{ items: Asset[]; next_cursor: string | null }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/assets`);
+export const createAsset = (c: ApiClient, projectId: string, identifier: string) =>
+  c.request<Asset>("POST", `/v1/projects/${encodeURIComponent(projectId)}/assets`, { identifier });
+export const listArtifacts = (c: ApiClient, projectId: string) =>
+  c.request<ArtifactList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/artifacts`);
+export const createUploadIntent = (c: ApiClient, projectId: string, body: { asset_id: string; expected_size: number; expected_digest: string }) =>
+  c.request<UploadIntent>("POST", `/v1/projects/${encodeURIComponent(projectId)}/upload-intents`, body);
+export const finalizeUpload = (c: ApiClient, projectId: string, intentId: string) =>
+  c.request<FinalizedArtifact>("POST", `/v1/projects/${encodeURIComponent(projectId)}/artifacts/finalize`, { intent_id: intentId });
+export const listScans = (c: ApiClient, projectId: string) =>
+  c.request<ScanList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans`);
+export const createScan = (c: ApiClient, projectId: string, assetId: string) =>
+  c.request<{ scan_id: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans`, { asset_id: assetId });
+export const getScanStatus = (c: ApiClient, projectId: string, scanId: string) =>
+  c.request<ScanStatus>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/status`);
+export const cancelScan = (c: ApiClient, projectId: string, scanId: string) =>
+  c.request<{ state: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/cancel`);
 export const revokeConnection = (c: ApiClient, id: string) => c.request<void>("DELETE", `/v1/model-connections/${encodeURIComponent(id)}`);

@@ -1,0 +1,88 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders, createQueryClient } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+
+function setup(path: string, handlers: Record<string, Response | (() => Response)>) {
+  const calls: string[] = [];
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    calls.push(key);
+    const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h() : h.clone();
+  });
+  render(
+    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+      <RouterProvider router={createTestRouter(path)} />
+    </AppProviders>,
+  );
+  return { calls };
+}
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01-01T00:00:00Z" };
+
+const running = {
+  scan_id: "s1", state: "running", message: "Static analysis is running.", partial: false,
+  started_at: "2026-12-03T10:00:00Z", ended_at: null, failure: null, report_available: false,
+  stages: [
+    { stage: "ingest", label: "Prepare source", state: "completed", message: "Source prepared.", reason_code: null, started_at: null, ended_at: null },
+    { stage: "static_analysis", label: "Static analysis", state: "running", message: null, reason_code: null, started_at: null, ended_at: null },
+    { stage: "report", label: "Publish report", state: "queued", message: null, reason_code: null, started_at: null, ended_at: null },
+  ],
+};
+
+describe("scan detail (B2)", () => {
+  it("shows every stage with its state and cancels the scan", async () => {
+    let state = "running";
+    const { calls } = setup("/projects/p1/scans/s1", {
+      "GET /v1/projects/p1/scans/s1/status": () => json(200, { ...running, state, stages: running.stages.map((s) => (s.stage === "static_analysis" ? { ...s, state: state === "running" ? "running" : "cancelled" } : s)) }),
+      "POST /v1/projects/p1/scans/s1/cancel": () => { state = "cancelled"; return json(200, { state: "cancelled" }); },
+    });
+
+    expect(await screen.findByRole("heading", { name: "Scan" })).toBeInTheDocument();
+    expect(screen.getByText("Prepare source")).toBeInTheDocument();
+    expect(screen.getByText("Static analysis")).toBeInTheDocument();
+    expect(screen.getByText("Publish report")).toBeInTheDocument();
+    expect(screen.getByText("Source prepared.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
+    await waitFor(() => expect(calls).toContain("POST /v1/projects/p1/scans/s1/cancel"));
+  });
+
+  it("shows the safe reason code of a failed stage and no cancel button", async () => {
+    setup("/projects/p1/scans/s2", {
+      "GET /v1/projects/p1/scans/s2/status": json(200, {
+        ...running, scan_id: "s2", state: "failed", message: "The review stopped at static analysis.",
+        failure: { reason_code: "tool_timeout", message: "The analysis tool ran out of time." },
+        stages: [
+          { stage: "ingest", label: "Prepare source", state: "completed", message: null, reason_code: null, started_at: null, ended_at: null },
+          { stage: "static_analysis", label: "Static analysis", state: "failed", message: null, reason_code: "tool_timeout", started_at: null, ended_at: null },
+          { stage: "report", label: "Publish report", state: "skipped", message: null, reason_code: "upstream_failed", started_at: null, ended_at: null },
+        ],
+      }),
+    });
+    expect(await screen.findByText("reason: tool_timeout")).toBeInTheDocument();
+    expect(screen.getByText("reason: upstream_failed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel scan" })).not.toBeInTheDocument();
+  });
+});
+
+describe("upload panel (B2)", () => {
+  it("rejects a non-zip archive before any request is sent", async () => {
+    const { calls } = setup("/projects/p1/overview", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+    });
+    const input = await screen.findByLabelText("Source archive");
+    await userEvent.upload(input, new File(["not a zip"], "notes.txt", { type: "text/plain" }), { applyAccept: false });
+    expect(await screen.findByText(/Upload a .zip archive/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+});
