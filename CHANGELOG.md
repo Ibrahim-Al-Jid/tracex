@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the dead config_digest field is gone, and the two that remain say what they hold (owner 1)
+- `ToolResult.config_digest` in `intelligence/tools/dispatcher.py` was never set and never read: the digest is computed at publish time from the registry (`pack_digest`), not carried on the tool's result. Removed.
+- `tool_runs.config_digest` and `run_manifests.config_digest` are not dead: blueprint 03 lists both, and both are written on every scan. They are, however, unread today, and the two mean different things. The comment at each write site now says which: the manifest holds the limits configuration the request applied, and each tool run holds its rule pack's digest (rule files, rule ids and the pinned tool version). Nothing is removed from the schema, because dropping a column the blueprint requires would be a migration for no gain.
+- `backend/tests/test_pipeline_e2e.py` pins both meanings against the registry and the limits, so a later change cannot quietly repoint either digest. These are characterization tests: they pass before and after this change, because the change removes a dead field rather than fixing behaviour.
+- Recorded in `known-gaps.md`: the manifest read, which is what will make the provenance visible, belongs to the stage that exposes it.
+
 ## Unreleased: a job that cannot finish stops being retried (owner 1)
 - `jobs.claim_next` fails a job once it has used `MAX_ATTEMPTS` (3) claims instead of handing it out again. A worker that died before finishing left the lease to expire, and nothing capped the reclaims, so the same job came back for ever while its run still looked queued. The claim's own transaction now marks the job failed, the run failed and its open stages failed with `internal_error`.
 - `process_job` validates the registry inside its handler, so a registry that fails validation ends the run as failed instead of escaping the worker loop and leaving the job to be reclaimed on the next pass.

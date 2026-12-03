@@ -20,7 +20,7 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import load_registry
+from tracex.intelligence.tools.registry import load_registry, pack_digest
 from tracex.modules.identity import sessions
 from tracex.modules.reviews.pipeline import process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
@@ -160,6 +160,30 @@ def test_full_flow_through_api_worker_and_back(env):
     assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "completed"
     rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert [f["weakness_id"] for f in rep["findings"]] == ["WK-001"]
+
+
+@needs_semgrep
+def test_a_scan_records_the_config_it_ran_with(env):
+    """The manifest holds the limits digest the request applied; each tool run holds its rule pack digest.
+
+    Neither is read back by an endpoint yet: the manifest read belongs to the stage that exposes it, so this test pins
+    what the two columns mean, and a later change cannot quietly repoint either one.
+    """
+    eng, store, login = env
+    cl, h = login("a")
+    reg, limits = load_registry(), load_limits()
+    pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
+    cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-man-0001"})
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    assert process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW) == "completed"
+    with eng.connect() as c:
+        manifest = c.execute(text("SELECT config_digest FROM run_manifests WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
+        runs = c.execute(text("SELECT tool_id, config_digest FROM tool_runs WHERE run_id=:r"), {"r": job.run_id}).all()
+    assert manifest == hashlib.sha256(limits.model_dump_json().encode()).hexdigest()
+    assert runs, "the fixture runs at least one tool"
+    for run in runs:
+        assert run.config_digest == pack_digest(reg, reg.tools[run.tool_id].get("rule_pack", "configuration"))
 
 
 @needs_semgrep

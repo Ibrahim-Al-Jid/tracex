@@ -49,3 +49,7 @@ Stated plainly so nothing is assumed to work.
 - `model_usage` has no unique index on `(run_id, request_id)`. Several rows per request id are legitimate (one per dispatched attempt, and a retried id adds more), so a unique index on the pair would be wrong; a duplicate row from a replayed write is not detectable in the database today.
 - The budget's `_requests` map keeps one entry for every request id it has seen, completed ones included, and is never pruned. It is bounded by the calls of one review and is dropped with the budget, so the growth is small, but it has no ceiling of its own.
 - `ModelUsageWriter` runs on a thread, so a sink write that hangs holds its request's `generate()` call open; the writes are shielded from cancellation on purpose, and have no timeout yet.
+
+### Recorded, not fixed: the run manifest is written and never read
+
+- `run_manifests` and `tool_runs.config_digest` are part of the data contract in blueprint 03 and are written on every scan, but no endpoint or report reads either one back. The manifest read, and with it the run's real rule-pack and tool-version provenance, belongs to the stage that exposes the manifest. The two digests cover different configurations: `run_manifests.config_digest` is the limits configuration the request applied at scan creation, and each `tool_runs.config_digest` is that tool's rule pack digest (rule files, rule ids and the pinned tool version). `backend/tests/test_pipeline_e2e.py` pins both meanings so a later change cannot quietly repoint them.

@@ -199,7 +199,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
         tool_runs: dict[str, Any] = {}
         for res in results:
             pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
-            # the config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2)
+            # The config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2). It is
+            # written for provenance and no endpoint reads it back yet; the run manifest read that will (blueprint 03,
+            # "immutable; R1") belongs to a later stage, so the column is recorded here rather than dropped.
             tool_runs[res.tool_id] = c.execute(
                 text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
                      "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
