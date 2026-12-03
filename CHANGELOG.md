@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: one connection budget, and a pool timeout that says retry (owner 1)
+- The pool was written down in one place and set in another. `infrastructure/database/session.py:make_engine` asked for 5 + 5 and nothing called it, while `api/main.py`, `worker/main.py` and `worker/purge.py` built their engines with `create_engine(url, pool_pre_ping=True)` and took SQLAlchemy's defaults: 15 connections per process, and a request that could not get one waited thirty seconds before failing as a 500. The budget is stated once now, in `make_engine` (5 held, 10 more allowed, 5 seconds to wait), and all three entrypoints build their engine with it.
+- A request that cannot get a connection within those five seconds is answered `503 unavailable` with `retryable: true` instead of `500 internal_error` after thirty. Waiting for a connection is a service condition, so the answer now says so; `api/app.py` maps `sqlalchemy.exc.TimeoutError` in the request envelope.
+- `backend/tests/test_pool_timeout.py` is the test for it: an app whose pool holds a single connection, that connection held by the test, and the same request answers 503 with `unavailable` and `retryable` while it is held and 200 once it is free. Checked against a break: without the mapping the same request is a 500 `internal_error`.
+- The process cap that goes with the budget (eight long-lived processes against Postgres's 97 usable connections) is a deployment rule, recorded with the budget decision, not a value in a config file.
+- `make_engine`'s `connect_args` went with the old helper: `statement_timeout` and `idle_in_transaction_session_timeout` were in it, but nothing called it, so no running process ever applied them. That no statement timeout is set anywhere is now recorded in [known-gaps.md](docs/foundation/known-gaps.md).
+- The only behaviour change is the pool size, the wait and the 503.
+
 ## Unreleased: what one status poll costs, measured (owner 1)
 - The status route answers `coverage` from the stored report body so that it can never show a number no other route would serve, which means every poll reads that body, checks it against its digest and parses it. [structure.md](docs/foundation/structure.md) called that the status endpoint's main scaling risk and never put a number on it.
 - `backend/tests/test_status_poll_cost.py` measures it: a completed run with 25, 400 and 1,600 findings, a published report body shaped like the pipeline's, and twenty polls per size. Per poll it records the statements (`before_cursor_execute`), the size of every `sha256` input, the median poll time, and the hash and the parse on their own.
