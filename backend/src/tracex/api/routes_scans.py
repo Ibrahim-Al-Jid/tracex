@@ -15,8 +15,8 @@ from sqlalchemy import Connection
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
-from tracex.api.routes_uploads import asset_owned
 from tracex.core.pagination import page_size
+from tracex.modules.assets import service as assets
 from tracex.modules.reviews import service
 from tracex.security.authorization import Principal
 
@@ -113,13 +113,13 @@ def register(app: FastAPI, d: Deps) -> None:
     def create_scan(project_id: str, body: ScanIn, idempotency_key: idempotency.IdempotencyKey,
                     p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
-        asset = asset_owned(conn, proj.id, body.asset_id)
+        asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
         service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.create",
-                                 key=idempotency_key, project_id=proj.id, payload={"asset_id": str(asset.id)})
+                                 key=idempotency_key, project_id=proj.id, payload={"asset_id": str(asset.asset_id)})
         if (stored := done.stored()) is not None:
             return done.replay(stored)
-        rid = service.create(conn, account_id=p.account_id, project_id=proj.id, asset_id=asset.id, limits=limits,
+        rid = service.create(conn, account_id=p.account_id, project_id=proj.id, asset_id=asset.asset_id, limits=limits,
                              limiter=limiter, digest=done.digest, key=idempotency_key)
         view = ScanCreatedOut(scan_id=str(rid))
         done.record(status_code=202, body=view.model_dump())
