@@ -13,20 +13,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from tracex.modules.reviews.stages import STAGE_LABELS, STAGE_STATES
+
 # Run states a customer sees. Internal preparing/validating/publishing are all "running".
 PUBLIC_RUN_STATES = ("queued", "running", "completed", "partial", "failed", "cancelled")
 TERMINAL_PUBLIC = ("completed", "partial", "failed", "cancelled")
-# Stage states: the persisted vocabulary (schema STAGE_STATES), shown as it is.
-STAGE_STATES = ("queued", "running", "completed", "skipped", "failed", "cancelled")
-
-# Fixed R1 source-review stages, in order. The ids are stored in stage_runs.stage_id.
-STAGES: tuple[tuple[str, str], ...] = (
-    ("ingest", "Prepare source"),
-    ("static_analysis", "Static analysis"),
-    ("report", "Publish report"),
-)
-STAGE_IDS = tuple(s for s, _ in STAGES)
-STAGE_LABELS = dict(STAGES)
 
 RUN_MESSAGES = {
     "queued": "Waiting to start.",

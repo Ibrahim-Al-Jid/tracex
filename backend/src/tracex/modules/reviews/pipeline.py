@@ -32,6 +32,7 @@ from tracex.modules.findings import lifecycle
 from tracex.modules.findings.identity import FP_VERSION, cluster_observations
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
+from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.risk import overrides as risk_overrides
@@ -64,37 +65,22 @@ def _set_run(conn: Connection, job: leases.ClaimedJob, state: str, now: datetime
 
 def _stage(conn: Connection, job: leases.ClaimedJob, stage_id: str, state: str, now: datetime,
            reason: str | None = None) -> None:
-    """Move one stage row. Only a non-terminal stage moves, so a finished stage is never rewritten."""
-    terminal = state in ("completed", "skipped", "failed", "cancelled")
-    conn.execute(
-        text("UPDATE stage_runs SET state=:s, reason=:re, started_at=CASE WHEN :s IN ('queued') THEN started_at "
-             "ELSE COALESCE(started_at,:n) END, ended_at=CASE WHEN :t THEN :n ELSE ended_at END, updated_at=:n "
-             "WHERE project_id=:p AND run_id=:r AND stage_id=:g AND state IN ('queued','running')"),
-        {"s": state, "re": reason, "n": now, "t": terminal, "p": job.project_id, "r": job.run_id, "g": stage_id})
+    """Move one stage row, through the module that owns every write to stage_runs."""
+    stages.move(conn, job.project_id, job.run_id, stage_id, state, now, reason)
 
 
 def _ensure_stages(conn: Connection, job: leases.ClaimedJob) -> None:
     """Scans created before stage rows existed (or by tests that insert runs directly) get their queued stages here."""
-    for sid in pub.STAGE_IDS:
-        conn.execute(
-            text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,:g,'queued') "
-                 "ON CONFLICT (project_id,run_id,stage_id,attempt) DO NOTHING"),
-            {"p": job.project_id, "r": job.run_id, "g": sid})
+    stages.ensure(conn, job.project_id, job.run_id)
 
 
 def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, failed_stage: str | None,
                        reason: str | None) -> None:
     """On failure the current stage is failed and every later stage skipped; on cancel all open ones are cancelled."""
     if failed_stage is None:
-        conn.execute(
-            text("UPDATE stage_runs SET state='cancelled', ended_at=:n, updated_at=:n "
-                 "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
-            {"n": now, "p": job.project_id, "r": job.run_id})
+        stages.cancel_open(conn, job.project_id, job.run_id, now)
         return
-    _stage(conn, job, failed_stage, "failed", now, reason)
-    later = pub.STAGE_IDS[pub.STAGE_IDS.index(failed_stage) + 1:]
-    for sid in later:
-        _stage(conn, job, sid, "skipped", now, "upstream_failed")
+    stages.fail_and_skip(conn, job.project_id, job.run_id, failed_stage, now, reason)
 
 
 def failure_reason(exc: BaseException) -> str:
