@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, Mock
 
 import httpx2
 import openai
+import pytest
 from sqlalchemy import text
 from tests.helpers import make_world
 
@@ -145,3 +146,30 @@ def test_stored_rows_sum_to_the_budget_charge_including_a_timed_out_attempt(engi
     assert sum(row.charged_tokens for row in rows) == budget.usage.charged_tokens == 41
     assert len(rows) == budget.usage.calls
     assert result.charged_tokens == 41
+
+
+def test_migration_0012_refuses_a_table_with_rows_and_leaves_them_untouched(fresh_db_url):
+    from alembic import command
+    from sqlalchemy import create_engine
+
+    from conftest import alembic_config
+
+    cfg = alembic_config(fresh_db_url)
+    command.upgrade(cfg, "0011")
+    engine = create_engine(fresh_db_url, future=True)
+    world = make_world(engine)
+    agent_run_id = _agent_run(engine, world)
+    with engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO model_usage(project_id,run_id,agent_run_id,tokens_in,tokens_out) VALUES (:p,:r,:a,1,2)"),
+            {"p": world["project_id"], "r": world["run_id"], "a": agent_run_id},
+        )
+    with pytest.raises(RuntimeError, match="empty model_usage"):
+        command.upgrade(cfg, "0012")
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT count(*) FROM model_usage")).scalar_one() == 1
+        columns = {row[0] for row in conn.execute(text(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'model_usage'"))}
+        assert "provider_request_ref" in columns and "provider" not in columns
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
+    engine.dispose()
