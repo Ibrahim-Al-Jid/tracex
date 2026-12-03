@@ -12,7 +12,7 @@ move so a move can be argued with before it is made.
 | The finding lifecycle SQL out of `modules/reviews/pipeline.py` into `modules/findings/service.py` (findings, occurrences, evidence links, candidates, validation decisions, risk assessments) — **all three groups done**: findings, occurrences and their evidence links, then candidates with their evidence roles and validation decision, then the risk assessment of each occurrence, all live in `modules/findings/service.py`; coverage stays in the pipeline, because it is about what was looked at rather than about a finding | One function currently owns stage transitions, observations, evidence, findings, candidates, validation, risk and coverage. A change to finding semantics has to be reasoned about inside it, and no other caller (report, purge, a future remediation stage) can reuse the rules. | Highest value, highest risk. One table group per PR: findings and occurrences first, then candidates and validation, then risk. |
 | Stage vocabulary and transitions into `modules/reviews/stages.py`, next to `STAGES` — **done**: the module owns the vocabulary and every stage-row write (`queue`, `ensure`, `move`, `cancel_open`, `fail_open`, `fail_and_skip`, `rows`), the API reaches it through `modules/reviews/service.py` and the worker through the pipeline, and the lease path that used to write the rows itself now reports an exhausted job and lets the pipeline close it; `tests/test_stage_writers.py` fails if any other file names a write against `stage_runs` | Stage state is written in three places today (section 2a). | Small; do it first, because the two moves above both touch stage rows. |
 | HTTP status out of `core/errors.py` — **done** | Blueprint 02: "Domain logic MUST NOT import HTTP". `ApiError` and its subclasses carried `status_code`, and four module files imported them, so module code already depended on a transport detail. Now `DomainError` in `core/errors.py` carries only the code and `retryable`, and `api/errors.py` maps each code to a status. | Landed in the errors-levels change; raise sites kept their names, so the diff was the base class, the handler and the imports. |
-| Pydantic response models for the routes that return a plain dict | Those endpoints have an untyped OpenAPI schema, so the generated TypeScript types say nothing about them and the web client is typed by hand there. This is the root of the contract weakness, not a cosmetic issue. | One route group per PR. `contracts/` is the planned home, so this is also what makes that package exist for a reason. |
+| Pydantic response models for the routes that return a plain dict — **every route that answers with a body has one now**: scans, projects, uploads, findings, evidence, the override and the model connections; the routes that answer 204 or a file (logout, upload content, connection revoke, the report and the export) declare none, because their body is not a JSON object | Those endpoints have an untyped OpenAPI schema, so the generated TypeScript types say nothing about them and the web client is typed by hand there. This is the root of the contract weakness, not a cosmetic issue. | One route group per PR. `contracts/` is the planned home, so this is also what makes that package exist for a reason. |
 | Delete the empty packages (`api/routes/`, `contracts/`, `modules/evidence/`, `modules/reporting/`, `intelligence/orchestration/`) | The dead-file report (#46) recommends it: blueprint 02 lists them and then says "This is a planned layout, not scaffolding. Create modules when first needed." | Waits for a decision; recorded in the report. |
 
 Kept as they are, with the reason written down so a later pass does not reopen them:
@@ -94,14 +94,23 @@ are a starting point to argue with; the useful output is the shape of the curve 
 
 **What has to change before those numbers can hold**
 
-1. The status endpoint must not re-read and re-hash the report on every poll. #36 made the digest check correct; the
-   digest is stored (`reports.projection_digest`), so a load test should measure whether re-verifying the payload per
-   request is cheap, and if not, the verified state belongs on the run rather than being recomputed per poll.
-2. The connection pool is `pool_size=5, max_overflow=5` per process (`infrastructure/database/session.py`). Three API
-   processes already ask Postgres for 30 connections, and Postgres defaults to 100. Decide the pool budget per process,
-   and if instances multiply, put pgbouncer in front rather than growing the pool.
-3. The rate limiter and the idempotency cache live in one process. A second API instance doubles every bucket and can
-   replay a mutation. Shared storage comes before scale-out, not after.
+1. The status endpoint re-reads and re-hashes the report on every poll. #36 made the digest check correct; it is now
+   measured in [status-poll-cost.md](status-poll-cost.md): 6 statements per poll at every size, and the body hashed
+   and parsed on each one, 0.07 ms at 24 KB, 1.02 ms at 346 KB and 4.08 ms at 1.38 MB. At 50 polls per second that is
+   1.2 MB/s of Postgres reads and 3.6 ms/s of CPU at the smallest size and 69 MB/s and 204 ms/s at the largest. That is
+   affordable at normal report sizes, so the behaviour stays; if reports get large, `reports` gains a `coverage`
+   column written beside the digest and the poll reads that instead of the body.
+2. The connection pool is stated once, in `infrastructure/database/session.py:make_engine`: 5 held, 10 more allowed,
+   5 seconds to wait, and the API, the worker and the purge all build their engine with it. Before that the three
+   entrypoints took SQLAlchemy's defaults (15 per process, a 30-second wait) and `make_engine` was a helper nothing
+   called. A request that cannot get a connection is answered `503 unavailable, retryable`. Postgres defaults to 100
+   connections, 97 usable, so six saturated processes fit and seven do not; the arithmetic, the process cap and the
+   alternative for when the count grows are in the connection-budget decision note.
+3. The rate limiter and the idempotency records are already shared, so a second API process neither doubles a bucket
+   nor replays a mutation: buckets are `rate_limit_buckets` spent with one atomic statement per check (migration 0006),
+   and keys are `idempotency_records` under a transaction-scoped advisory lock. What they cost is measured in
+   [scale-budget.md](scale-budget.md): one statement and 0.147 ms per check, and a second connection held while the
+   request's own is open.
 4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.
    Same fix as #40, applied to the list.
 5. Finalize still expands the archive in memory under `zip_max_expanded_bytes` (recorded in `known-gaps.md`), which caps
@@ -122,4 +131,5 @@ against, and how the rate limiter answers when a scenario's rate is above a buck
 3. Response models per route group, starting with scans, reports and findings (36 of 38 route declarations have none).
 4. The findings service, one table group per PR, with the pipeline calling it.
 5. The generated-files decision (finding 2c), which needs a choice between generating in CI and keeping them committed.
-6. Then the load test, against whatever the numbers above settle at.
+6. Then the load test, against whatever the numbers above settle at. The status poll's own cost is measured
+   already ([status-poll-cost.md](status-poll-cost.md)); the load test is what turns it into a latency number.
