@@ -572,6 +572,46 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityOut */
+        ActivityOut: {
+            /** Attempts */
+            attempts: number;
+            /** Ended At */
+            ended_at: string | null;
+            /** Label */
+            label: string;
+            /** Message */
+            message: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** State */
+            state: string;
+            /** Unit */
+            unit: string;
+        };
+        /** AgentOut */
+        AgentOut: {
+            /** Agent Id */
+            agent_id: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Message */
+            message: string | null;
+            /** Model Calls */
+            model_calls: number;
+            /** Name */
+            name: string;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** State */
+            state: string;
+            /** Tokens */
+            tokens: number;
+        };
         /** ArtifactListOut */
         ArtifactListOut: {
             /** Items */
@@ -942,6 +982,10 @@ export interface components {
         };
         /** StatusOut */
         StatusOut: {
+            /** Activity */
+            activity: components["schemas"]["ActivityOut"][];
+            /** Agents */
+            agents: components["schemas"]["AgentOut"][];
             coverage: components["schemas"]["CoverageOut"] | null;
             /** Ended At */
             ended_at: string | null;

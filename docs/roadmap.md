@@ -45,7 +45,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | R1.2 | Deterministic source pipeline | P3 | In progress |
 | R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
-| R1.5 | Controlled specialists and activity | P5 | Not started |
+| R1.5 | Controlled specialists and activity | P5 | In progress |
 | R1.6 | GitHub read-only intake | G1 | Not started |
 | R1.7 | Hardening, pilot and release gate | Q1, B3 | Not started |
 | R2.1 | OpenAPI and supplied evidence intake | E1 | Not started |
@@ -210,10 +210,13 @@ Implemented: [model gateway, provider adapters, connection verification and shar
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
 Done: nothing. Not done: everything in the scope above.
 
-### R1.5 Controlled specialists and activity (P5) - Not started
+### R1.5 Controlled specialists and activity (P5) - In progress
 
 Scope: specialist profiles, conditional reviewer, validation, persisted activity and checkpoints, static fallback, bounded model calls (12 calls and 24,000 tokens as provisional limits), partial recovery. Depends on R1.2, R1.3 and R1.4.
-Done: nothing. Not done: everything in the scope above.
+D5 (specialist profiles, conditional reviewer, validation stage; TRX-05, TRX-18): implemented and merged on the combined R1.5 tree with D6 and D7; see ADR-031. Reachable only through an injected seam. Depends on R1.2 and R1.4: the evidence model is used as it exists; no R1.4 corpus or thresholds exist and none were invented.
+D7 (redaction and scope tests): built and tested, ADR-033. The redacting log handler is now installed in the API, the worker and the purge command, the gateway scrubs the key and the in-flight prompt from logs, metric labels cannot carry content, and `intelligence/models/scope.py` limits a model request to allowed files under the 2 MiB cap. Nothing builds a model request yet, so the scope module has no caller; there is no code-sharing setting; file redaction covers known secret shapes only. See `docs/foundation/known-gaps.md`.
+Done (D6): persisted activity and partial recovery: committed checkpoints with digest-verified resume, per-attempt persisted activity projected into the status route, static fallback on provider outage, partial reports whose coverage says exactly what ran, and the shared review budget restored across attempts (ADR-032, `docs/foundation/review-activity.md`).
+Done: D5, D6 and D7. Not done: the R1.4 corpus and thresholds the specialists draw on, and wiring a model connection into scan creation so the running app can dispatch the units the seams accept.
 
 ### R1.6 GitHub read-only intake (G1) - Not started
 

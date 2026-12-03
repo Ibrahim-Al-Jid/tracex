@@ -163,3 +163,76 @@ def test_no_cascading_delete(engine) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(text("DELETE FROM projects WHERE id=:p"), {"p": w["project_id"]})
     assert isinstance(uuid.UUID(str(w["project_id"])), uuid.UUID)
+
+
+# ---- R1.5 review defect M7: CHECK constraints of 0014, 0015 and 0016, and their parity with schema.py ----
+
+
+def _check_names_in_database(engine) -> set[tuple[str, str]]:  # type: ignore[no-untyped-def]
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "SELECT c.relname, k.conname FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid "
+            "WHERE k.contype = 'c' AND c.relnamespace = 'public'::regnamespace")).all()
+    return {(r[0], r[1]) for r in rows}
+
+
+def test_every_check_constraint_in_schema_exists_in_the_migrated_database_and_back(engine) -> None:  # type: ignore[no-untyped-def]
+    """alembic's compare_metadata does not look at CHECK constraints, so this closes that gap by name.
+
+    Every CHECK schema.py declares is in the migrated database under the same name, and the migrated database holds no
+    CHECK that schema.py does not declare.
+    """
+    from sqlalchemy import CheckConstraint  # noqa: PLC0415
+    declared = set()
+    for table in schema.metadata.tables.values():
+        for con in table.constraints:
+            if isinstance(con, CheckConstraint) and con.name is not None:
+                declared.add((table.name, str(con.name)))
+    present = {(t, n) for t, n in _check_names_in_database(engine) if n.startswith("ck_")}
+    assert declared - present == set(), "declared in schema.py, missing from the migrations"
+    assert present - declared == set(), "created by a migration, missing from schema.py"
+
+
+def _agent_run(conn, agent: str | None, unit: str | None, attempt: int = 1) -> None:  # type: ignore[no-untyped-def]
+    conn.execute(text(
+        "INSERT INTO stage_runs(project_id,run_id,stage_id) SELECT project_id,id,'specialist_analysis' FROM review_runs LIMIT 1"))
+    conn.execute(text(
+        "INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,agent_id,unit_id,attempt) "
+        "SELECT s.project_id,s.run_id,s.id,'v','{}'::jsonb,:a,:u,:t FROM stage_runs s LIMIT 1"),
+        {"a": agent, "u": unit, "t": attempt})
+
+
+@pytest.mark.parametrize(("agent", "unit", "attempt"), [
+    ("AGT-1", "d5:AGT-001", 1),      # 0014 agent_id format
+    ("agt-001", "d5:AGT-001", 1),
+    ("AGT-001", "d5:AGT-001", 0),    # 0015 attempt_positive
+    ("AGT-001", None, 1),            # 0016 agent_has_unit
+])
+def test_agent_runs_constraints_reject_invalid_rows(engine, agent, unit, attempt) -> None:  # type: ignore[no-untyped-def]
+    make_world(engine, with_job=True)
+    with pytest.raises((IntegrityError, DBAPIError)), engine.begin() as conn:
+        _agent_run(conn, agent, unit, attempt)
+
+
+def test_agent_runs_accept_a_valid_agent_row_and_a_unit_row_without_an_agent(engine) -> None:  # type: ignore[no-untyped-def]
+    make_world(engine, with_job=True)
+    with engine.begin() as conn:
+        _agent_run(conn, "AGT-001", "d5:AGT-001")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,unit_id,attempt) "
+            "SELECT project_id,run_id,id,'v','{}'::jsonb,'d6:unit',1 FROM stage_runs LIMIT 1"))
+
+
+def test_one_attempt_per_unit_is_unique_and_a_new_attempt_is_allowed(engine) -> None:  # type: ignore[no-untyped-def]
+    make_world(engine, with_job=True)
+    with engine.begin() as conn:
+        _agent_run(conn, "AGT-001", "d5:AGT-001", 1)
+    with pytest.raises((IntegrityError, DBAPIError)), engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,agent_id,unit_id,attempt) "
+            "SELECT project_id,run_id,stage_run_id,'v','{}'::jsonb,agent_id,unit_id,attempt FROM agent_runs"))
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,agent_id,unit_id,attempt) "
+            "SELECT project_id,run_id,stage_run_id,'v','{}'::jsonb,agent_id,unit_id,2 FROM agent_runs"))

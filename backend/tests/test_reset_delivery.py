@@ -111,3 +111,48 @@ def test_other_environments_refuse_to_start_without_a_channel(environment):
 
 def test_smtp_channel_wins_over_the_development_log():
     assert isinstance(delivery_from_settings(_settings(2525, environment="development")), SmtpResetDelivery)
+
+
+def _logged_by(delivery, email="dev@example.com"):
+    from tracex.core.ids import new_token  # noqa: PLC0415
+
+    token = new_token(32)  # a real one: it has no known secret shape, so no scrubber can be what hides it
+    import io  # noqa: PLC0415
+    import logging  # noqa: PLC0415
+
+    from tracex.infrastructure.observability import logging as obslog  # noqa: PLC0415
+
+    buf = io.StringIO()
+    root = logging.getLogger()
+    saved, level = list(root.handlers), root.level
+    try:
+        obslog.configure_logging(stream=buf)
+        delivery.deliver(email, token)
+    finally:
+        root.handlers[:] = saved
+        root.setLevel(level)
+    return buf.getvalue(), token, email
+
+
+def test_the_development_channel_does_not_log_the_reset_token_unless_asked_to():
+    """Kills logging the token unconditionally (the reset token is a live credential for the account)."""
+    out, token, email = _logged_by(delivery_from_settings(Settings(session_secret=SECRET, environment="development")))
+    assert token not in out
+    assert email in out and "not logged" in out
+
+
+def test_the_development_channel_logs_the_token_when_the_flag_is_set():
+    out, token, email = _logged_by(delivery_from_settings(
+        Settings(session_secret=SECRET, environment="development", dev_log_reset_token=True)))
+    assert token in out and email in out
+
+
+def test_the_flag_defaults_off_and_is_read_from_the_environment(monkeypatch):
+    assert Settings(session_secret=SECRET).dev_log_reset_token is False
+    monkeypatch.setenv("TRACEX_DEV_LOG_RESET_TOKEN", "true")
+    assert Settings(session_secret=SECRET).dev_log_reset_token is True
+
+
+def test_the_flag_does_not_turn_the_log_channel_on_outside_development():
+    with pytest.raises(RuntimeError, match="TRACEX_SMTP_HOST"):
+        delivery_from_settings(Settings(session_secret=SECRET, environment="production", dev_log_reset_token=True))

@@ -38,6 +38,18 @@ class StageOut(BaseModel):
     ended_at: str | None
 
 
+class AgentOut(BaseModel):
+    agent_id: str
+    name: str
+    state: str  # queued | running | completed | skipped | failed | cancelled
+    reason_code: str | None
+    message: str | None
+    started_at: str | None
+    ended_at: str | None
+    model_calls: int
+    tokens: int
+
+
 class FailureOut(BaseModel):
     stage: str
     code: str
@@ -64,6 +76,17 @@ class ScanOut(BaseModel):
     ended_at: str | None
 
 
+class ActivityOut(BaseModel):
+    unit: str
+    label: str
+    state: str  # queued | running | completed | skipped | failed | cancelled
+    reason_code: str | None
+    message: str | None
+    attempts: int
+    started_at: str | None
+    ended_at: str | None
+
+
 class StatusOut(BaseModel):
     scan_id: str
     state: str  # queued | running | completed | partial | failed | cancelled
@@ -73,6 +96,8 @@ class StatusOut(BaseModel):
     ended_at: str | None
     failure: FailureOut | None
     stages: list[StageOut]
+    agents: list[AgentOut]  # specialist and reviewer runs, empty when no model analysis ran
+    activity: list[ActivityOut]  # persisted model-unit activity of the run (D6, TRX-05); empty before R1.5 units exist
     coverage: CoverageOut | None  # null until a report is published
     report_available: bool
 
@@ -146,6 +171,8 @@ def register(app: FastAPI, d: Deps) -> None:
             started_at=_iso(s.scan.started_at), ended_at=_iso(s.scan.ended_at),
             failure=FailureOut(**s.failure) if s.failure is not None else None,
             stages=[StageOut(**stage) for stage in s.stages],
+            agents=[AgentOut(**agent) for agent in s.agents],
+            activity=[ActivityOut(**item) for item in s.activity],
             coverage=CoverageOut.model_validate(s.coverage) if s.coverage is not None else None,
             report_available=s.report_available)
 
