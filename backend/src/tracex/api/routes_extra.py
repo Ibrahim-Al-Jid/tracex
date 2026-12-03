@@ -206,8 +206,12 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         return JSONResponse(status_code=204, content=None)
 
     def _findings(conn: Connection, project_id: Any, run_id: Any, *, after: list[str] | None = None,
-                  fetch: int | None = None) -> list[dict[str, Any]]:
-        """Findings of one run in (weakness, finding, occurrence) order; ``after`` and ``fetch`` page it (keyset)."""
+                  fetch: int | None = None, finding_id: Any = None) -> list[dict[str, Any]]:
+        """Findings of one run in (weakness, finding, occurrence) order; ``after`` and ``fetch`` page it (keyset).
+
+        ``finding_id`` narrows the query to one finding's occurrences, so a single-finding read costs the same whether
+        the run has one finding or ten thousand, instead of reading the whole run and filtering in Python.
+        """
         occ = conn.execute(
             text("SELECT o.id AS occ_id, f.id AS finding_id, f.weakness_id, o.validation_state, o.observation_state, "
                  "r.severity, r.priority, r.confidence, r.score FROM finding_occurrences o "
@@ -215,9 +219,10 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
                  "LEFT JOIN risk_assessments r ON r.project_id=o.project_id AND r.occurrence_id=o.id "
                  "WHERE o.project_id=:p AND o.run_id=:r "
                  "AND (CAST(:w AS text) IS NULL OR (f.weakness_id, f.id, o.id) > (CAST(:w AS text), CAST(:f AS uuid), CAST(:o AS uuid))) "
+                 "AND (CAST(:fid AS uuid) IS NULL OR o.finding_id = CAST(:fid AS uuid)) "
                  "ORDER BY f.weakness_id, f.id, o.id LIMIT CAST(:l AS bigint)"),
             {"p": project_id, "r": run_id, "l": fetch, "w": after[0] if after else None,
-             "f": after[1] if after else None, "o": after[2] if after else None}).all()
+             "f": after[1] if after else None, "o": after[2] if after else None, "fid": finding_id}).all()
         out = []
         for o in occ:
             ev = conn.execute(
@@ -300,9 +305,9 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
                     conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
-        for f in _findings(conn, proj.id, v.run_id):
-            if f["finding_id"] == str(parse_id(finding_id) or uuid.UUID(int=0)):
-                return f
+        # One finding is one row plus its evidence: the run's other findings are never read for this route.
+        for f in _findings(conn, proj.id, v.run_id, finding_id=parse_id(finding_id) or uuid.UUID(int=0)):
+            return f
         raise NotFound()
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/export")
