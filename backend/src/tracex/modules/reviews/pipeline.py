@@ -1,9 +1,16 @@
 # REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
 """Thin vertical spike: queued job -> isolated static analysis -> evidence -> findings -> published report.
 
-Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls.
-Every write that belongs to the job is fenced by ``leases.require_current`` and the run is re-checked
-for cancellation before publication. Evidence stores locators and digests, never source snippets.
+Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls unless
+the caller hands the run model units. Every write that belongs to the job is fenced by
+``leases.require_current`` and the run is re-checked for cancellation before publication. Evidence stores
+locators and digests, never source snippets.
+
+D6 added persisted activity and partial recovery on top of the spike flow: the static-analysis unit
+commits its tool runs and observations with an immutable checkpoint, a reclaimed job resumes from
+committed checkpoints instead of re-running the tools, model units (R1.5, handed in by the caller) run
+through ``intelligence/orchestration/units.py`` with persisted activity and a static fallback, and the
+published report's coverage says exactly what ran, including the units that did not.
 """
 
 from __future__ import annotations
@@ -12,7 +19,10 @@ import hashlib
 import json
 import logging
 import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +31,9 @@ from sqlalchemy import Connection, Engine, text
 from tracex.core.limits import Limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.intelligence.models.budget import ReviewBudget
+from tracex.intelligence.orchestration import units as orchestration
+from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
 from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
 from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, run_registered_tool
 from tracex.intelligence.tools.registry import Registry, pack_digest, require_valid
@@ -29,12 +42,13 @@ from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
 from tracex.modules.findings import lifecycle, service
-from tracex.modules.findings.identity import cluster_observations
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
-from tracex.modules.reviews import stages
+from tracex.modules.reviews import recovery, stages
 from tracex.modules.reviews import status as pub
+from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
+from tracex.modules.reviews.recovery import Checkpoint, RunCancelled
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
 from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK
@@ -43,10 +57,6 @@ from tracex.modules.risk.policy import assess
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
 REPORT_SCHEMA = "report-1"
-
-
-class RunCancelled(Exception):
-    pass
 
 
 def _check_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
@@ -77,10 +87,18 @@ def _ensure_stages(conn: Connection, job: leases.ClaimedJob) -> None:
 def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, failed_stage: str | None,
                        reason: str | None) -> None:
     """On failure the current stage is failed and every later stage skipped; on cancel all open ones are cancelled."""
+    conn.execute(  # an agent still running when the run ends never stays "running": failed on failure, cancelled on cancel
+        text("UPDATE agent_runs SET state=:s, reason=:re, ended_at=:n, updated_at=:n "
+             "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
+        {"s": "cancelled" if failed_stage is None else "failed", "re": None if failed_stage is None else reason,
+         "n": now, "p": job.project_id, "r": job.run_id})
     if failed_stage is None:
         stages.cancel_open(conn, job.project_id, job.run_id, now)
         return
     stages.fail_and_skip(conn, job.project_id, job.run_id, failed_stage, now, reason)
+    # A terminal run never shows a running stage: any other stage still open (it should not be) is closed as well.
+    for sid in stages.STAGE_IDS:
+        stages.move(conn, job.project_id, job.run_id, sid, "skipped", now, "upstream_failed")
 
 
 def abandon(conn: Connection, exhausted: leases.Exhausted, now: datetime) -> None:
@@ -106,14 +124,22 @@ def failure_reason(exc: BaseException) -> str:
 
 def process_job(
     engine: Engine, job: leases.ClaimedJob, store: ObjectStore, reg: Registry, limits: Limits, tool_root: Path,
-    now: datetime,
+    now: datetime, model_units: Sequence[ModelUnit] = (), specialists: SpecialistSeam | None = None,
 ) -> str:
-    """Run the pipeline for a claimed job. Returns the final run state."""
+    """Run the pipeline for a claimed job. Returns the final run state.
+
+    ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is deterministic.
+    ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
+    orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
+    earlier attempts.
+    """
     stage = "ingest"
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
         # the run as failed. Raised from outside, it escaped the worker's loop and the job came back for ever.
         require_valid(reg)
+        if specialists is not None:
+            specialists.totals(limits)  # a seam asking for more than the review's limits is refused before any work
         with engine.begin() as c:
             leases.require_current(c, job)
             _check_not_cancelled(c, job)
@@ -131,6 +157,8 @@ def process_job(
         if hashlib.sha256(data).hexdigest() != ctx.digest:
             raise ToolFailure("artifact_digest_mismatch")
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
+            # Extraction, indexing and planning are deterministic and local, so a resumed attempt rebuilds
+            # them in memory instead of storing working state (Blueprint 04: working context is ephemeral).
             snap = extract_zip(data, Path(td) / "src", limits)
             index = index_snapshot(snap, limits.code_index_max_file_bytes)  # reads text only, executes nothing
             plan = plan_scan(reg, snap.files, snap.root)  # what applies and what is left out, with reasons
@@ -139,6 +167,7 @@ def process_job(
                 _check_not_cancelled(c, job)
                 _stage(c, job, "ingest", "completed", now)
                 _stage(c, job, "static_analysis", "running", now)
+                checkpoint = recovery.committed(c, job, recovery.UNIT_STATIC_ANALYSIS)
             stage = "static_analysis"  # the stage a failure inside this block is recorded against
 
             def cancelled() -> bool:
@@ -148,15 +177,58 @@ def process_job(
                                       {"r": job.run_id}).scalar_one()
                 return str(state) == "cancelled"
 
-            try:
-                results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
-                                               targets=plan.targets if tool_id == "semgrep" else None,
-                                               should_stop=cancelled)
-                           for tool_id in _tools_to_run(reg, snap.files)]
-            except ToolCancelled:
-                raise RunCancelled() from None
+            if checkpoint is None:
+                try:
+                    results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
+                                                   targets=plan.targets if tool_id == "semgrep" else None,
+                                                   should_stop=cancelled)
+                               for tool_id in _tools_to_run(reg, snap.files)]
+                except ToolCancelled:
+                    raise RunCancelled() from None
+                scanned = {pth for res in results for pth in res.scanned_paths}
+                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now)
+            else:
+                results = None
+                # A committed unit is never re-executed: reload what the committed attempt stored, verified
+                # against the checkpoint's digest. The tools do not run again on this attempt.
+                scanned = _resume_tool_results(engine, job, checkpoint)
             inventory_note = _inventory_note(snap)
-        return _publish(engine, job, ctx, snap, results, reg, now, index, plan, inventory_note)
+            files = {f.path: f for f in snap.files}
+            # The specialist stage consumes the committed static-analysis rows, whether this attempt committed
+            # them or resumed from them: one input, so a resumed run analyses exactly what a fresh run would.
+            with engine.connect() as c:
+                known_obs = _publishable_observations(reg, plan, files, _tool_result_rows(c, job))
+            no_files = _no_applicable_files(reg, snap, scanned, plan, index)
+            with engine.begin() as c:
+                leases.require_current(c, job)
+                _check_not_cancelled(c, job)
+                # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
+                # later in the run can never leave it "running".
+                _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
+                       "no_applicable_files" if no_files else None)
+                _stage(c, job, "specialist_analysis", "running" if specialists else "skipped", now,
+                       None if specialists else "model_not_configured")
+            stage = "specialist_analysis"
+            eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
+            budget = _restored_budget(engine, job, limits) if (specialists is not None or model_units) else None
+            stop = lambda: _is_cancelled(engine, job)  # noqa: E731
+            spec = run_specialists(engine, job, specialists, budget, limits, reg=reg, plan=plan, snap_root=snap.root,
+                                   files=files, index=index, known_obs=known_obs, now=now, should_stop=stop)
+            if spec.cancelled:
+                raise RunCancelled()
+            with engine.begin() as c:
+                leases.require_current(c, job)
+                _check_not_cancelled(c, job)
+                _stage(c, job, "specialist_analysis", spec.stage_state, now, spec.stage_reason)
+                _stage(c, job, "validation", "running", now)
+            stage = "validation"  # the policy, the reviewer and the model units run here: their failures belong to it
+            analysis = validate(engine, job, specialists, budget, limits, spec, reg=reg, snap_root=snap.root, files=files,
+                                index=index, known_obs=known_obs, now=now, should_stop=stop, eligible_paths=eligible)
+            if analysis.cancelled:
+                raise RunCancelled()
+            outcomes = _run_model_units(engine, job, ctx.scope_id, model_units, budget, now)
+        return _publish(engine, job, ctx, snap, reg, now, index, plan, analysis, inventory_note, scanned,
+                        outcomes, model_enabled=specialists is not None)
     except RunCancelled:
         with engine.begin() as c:
             _close_open_stages(c, job, now, None, None)
@@ -165,7 +237,9 @@ def process_job(
     except leases.StaleLease:
         raise
     except Exception as exc:  # noqa: BLE001 - recorded as failed run with a safe reason code
-        log.error("run failed: %s detail=%s", type(exc).__name__, getattr(exc, "detail", ""), exc_info=True)
+        # The exception type and the tool's status say what failed. The tool's own detail is not logged: it is
+        # a slice of the tool's stderr, which can quote the source it was reading (Blueprint 06, TEST-012).
+        log.error("run failed: %s status=%s", type(exc).__name__, getattr(exc, "status", ""), exc_info=True)
         reason = failure_reason(exc)
         with engine.begin() as c:
             leases.require_current(c, job)
@@ -174,6 +248,25 @@ def process_job(
                 _close_open_stages(c, job, now, stage, reason)
             leases.finish(c, job, "failed")
         return f"failed:{reason}"
+
+
+def _is_cancelled(engine: Engine, job: leases.ClaimedJob) -> bool:
+    with engine.connect() as c:
+        return bool(c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one() == "cancelled")
+
+
+def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile]) -> list[dict[str, Any]]:  # type: ignore[no-untyped-def]
+    """Registered, planned observations only; an unknown rule or a file the check did not cover is never published."""
+    out: list[dict[str, Any]] = []
+    for res, obs in ((tr, o) for tr in results for o in tr.observations):
+        cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"] and x["tool_id"] == res.tool_id), None)
+        if cap is None or obs["locator"]["path"] not in files:
+            continue
+        planned = plan.capabilities.get(cap["id"])
+        if planned is not None and obs["locator"]["path"] not in planned.eligible:
+            continue
+        out.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap, "tool_id": res.tool_id})
+    return out
 
 
 def _tools_to_run(reg: Registry, files: list[SnapshotFile]) -> list[str]:
@@ -196,8 +289,185 @@ def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     return note + (f"; {bad} lockfile(s) could not be parsed" if bad else "")
 
 
-def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
-             plan: ScanPlan, inventory_note: str | None = None) -> str:
+def _publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile],
+                              rows: list[Any]) -> list[dict[str, Any]]:
+    """The observations that may be published: known rule, path inside the snapshot, eligible.
+
+    Each row needs ``rule_id``, ``tool_id``, ``locator``, ``payload`` and ``tool_run_id``; committed
+    rows also carry ``id``. The filter runs at commit time and again at publish time (fresh and
+    resumed rows take the same path), so a registry or plan that changed between attempts can only
+    narrow, never widen, what a report claims.
+    """
+    known: list[dict[str, Any]] = []
+    for row in rows:
+        cap = next((x for x in reg.capabilities.values()
+                    if x["rule_id"] == row.rule_id and x["tool_id"] == row.tool_id), None)
+        locator = dict(row.locator)
+        if cap is None or locator["path"] not in files:
+            continue  # unknown rule or path outside the snapshot: never publish
+        planned = plan.capabilities.get(cap["id"])
+        if planned is not None and locator["path"] not in planned.eligible:
+            continue  # the check was not applicable to this file (excluded or not eligible): never publish
+        known.append({"rule_id": row.rule_id, "locator": locator, "payload": dict(row.payload),
+                      "weakness_id": cap["weakness_id"], "capability": cap, "tool_run": row.tool_run_id,
+                      "tool_id": row.tool_id, "observation_id": getattr(row, "id", None),
+                      **({"identity": row.identity} if row.identity else {})})
+    return known
+
+
+def _tool_result_rows(conn: Connection, job: leases.ClaimedJob) -> list[Any]:
+    """Committed observations of the run, with the payload shape the publish filter expects."""
+    rows = conn.execute(
+        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, t.tool_id "
+             "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
+             "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
+        {"p": job.project_id, "r": job.run_id},
+    ).all()
+    return [_ObsRow(r.id, r.tool_run_id, r.rule_id, r.locator, r.tool_id,
+                    {k: v for k, v in dict(r.normalized_payload).items() if k not in ("weakness_id", "identity")},
+                    dict(r.normalized_payload).get("identity")) for r in rows]
+
+
+@dataclass(frozen=True)
+class _ObsRow:
+    """One observation in the shape ``_publishable_observations`` filters, committed or fresh."""
+
+    id: Any
+    tool_run_id: Any
+    rule_id: str
+    locator: dict[str, Any]
+    tool_id: str
+    payload: dict[str, Any]
+    identity: str | None = None
+
+
+def _results_digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[Any]]:
+    """The canonical content of the committed static-analysis unit, for the checkpoint digest."""
+    tool_rows = conn.execute(
+        text("SELECT id, tool_id, tool_version, config_digest FROM tool_runs "
+             "WHERE project_id=:p AND run_id=:r ORDER BY created_at, id"),
+        {"p": job.project_id, "r": job.run_id},
+    ).all()
+    obs_rows = conn.execute(
+        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, t.tool_id "
+             "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
+             "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
+        {"p": job.project_id, "r": job.run_id},
+    ).all()
+    return (
+        [[str(t.id), t.tool_id, t.tool_version, t.config_digest] for t in tool_rows]
+        + [[str(o.id), str(o.tool_run_id), o.rule_id, dict(o.locator), dict(o.normalized_payload)] for o in obs_rows]
+    )
+
+
+def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
+                         scanned: set[str], snap: Any, plan: ScanPlan, now: datetime) -> None:
+    """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
+
+    One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
+    from it and the tools never run twice) or leaves nothing (the next attempt runs the tools again).
+    The checkpoint payload carries the scanned-path set, the one product of the tool runs that has no
+    table of its own and that coverage needs on resume.
+    """
+    files = {f.path: f for f in snap.files}
+    with engine.begin() as c:
+        leases.require_current(c, job)
+        _check_not_cancelled(c, job)
+        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
+                          {"p": job.project_id, "r": job.run_id}).scalar_one()
+        scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
+                          {"p": job.project_id, "r": job.run_id}).scalar_one()
+        for res in results:
+            pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
+            # The config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2). It is
+            # written for provenance and no endpoint reads it back yet; the run manifest read that will (blueprint 03,
+            # "immutable; R1") belongs to a later stage, so the column is recorded here rather than dropped.
+            tool_run_id = c.execute(
+                text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
+                     "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
+                {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
+                 "cd": pack_digest(reg, pack)}).scalar_one()
+            fresh = [_ObsRow(None, tool_run_id, o["rule_id"], o["locator"], res.tool_id, dict(o.get("payload", {})),
+                             o.get("identity"))
+                     for o in res.observations]
+            for obs in _publishable_observations(reg, plan, files, fresh):
+                c.execute(
+                    text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,"
+                         "normalized_payload) VALUES (:p,:r,:s,:t,'rule_match',:rule,CAST(:loc AS jsonb),"
+                         "CAST(:pl AS jsonb))"),
+                    {"p": job.project_id, "r": job.run_id, "s": scope, "t": tool_run_id, "rule": obs["rule_id"],
+                     "loc": json.dumps(obs["locator"]),
+                     # a dependency advisory's identity is persisted so a resumed attempt clusters it the same way
+                     "pl": json.dumps({"weakness_id": obs["weakness_id"], **obs["payload"],
+                                       **({"identity": obs["identity"]} if obs.get("identity") else {})})})
+        recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
+                       recovery.digest_of(_results_digest_rows(c, job)), {"scanned": sorted(scanned)})
+
+
+def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Checkpoint) -> set[str]:
+    """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
+    with engine.begin() as c:
+        leases.require_current(c, job)
+        recovery.verify(checkpoint, _results_digest_rows(c, job))
+    scanned = set((checkpoint.payload or {}).get("scanned", []))
+    return scanned
+
+
+def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> ReviewBudget:
+    """The review's one budget, seeded from what earlier attempts of the run durably spent (H1, M9).
+
+    Built from ``limits.model_calls_per_review`` and ``limits.total_tokens_per_review`` and nothing a caller supplies.
+    The ``model_usage`` rows are the account of dispatched calls (one row per call). Three things on top of them keep
+    a crash from refunding spend: an agent row whose recorded usage is higher than its rows (a usage write that
+    failed) is taken at the higher number; an agent row left open by a dead generation with no usage row at all is
+    presumed to have dispatched one call, charged at its recorded token reserve; and the hard-stop flag an earlier
+    attempt recorded is set again. A crash after a repair call of a task whose first call did write a row is not
+    detectable and is documented as a gap.
+    """
+    budget = ReviewBudget(limits.model_calls_per_review, limits.total_tokens_per_review)
+    with engine.begin() as c:
+        tot = c.execute(
+            text("SELECT count(*), COALESCE(sum(charged_tokens),0), COALESCE(sum(cost),0), count(cost) "
+                 "FROM model_usage WHERE project_id=:p AND run_id=:r"), {"p": job.project_id, "r": job.run_id}).one()
+        rows = c.execute(
+            text("SELECT ar.state, ar.budget, ar.usage, count(m.id) AS n, COALESCE(sum(m.charged_tokens),0) AS tok "
+                 "FROM agent_runs ar LEFT JOIN model_usage m ON m.agent_run_id=ar.id "
+                 "WHERE ar.project_id=:p AND ar.run_id=:r GROUP BY ar.id"), {"p": job.project_id, "r": job.run_id}).all()
+    calls, tokens, stopped = int(tot[0]), int(tot[1]), False
+    for r in rows:
+        usage, plan = dict(r.usage or {}), dict(r.budget or {})
+        stopped = stopped or bool(usage.get("budget_stopped"))
+        calls += max(0, int(usage.get("attempt_calls", usage.get("model_calls", 0)) or 0) - int(r.n))
+        tokens += max(0, int(usage.get("attempt_tokens", usage.get("charged_tokens", 0)) or 0) - int(r.tok))
+        if r.state in ("queued", "running") and int(r.n) == 0:
+            calls += 1
+            tokens += int(plan.get("restore_tokens", 0))
+    if calls or tokens or stopped:
+        budget.restore(calls, tokens, Decimal(str(tot[2])) if tot[3] else None, int(tot[3]), stopped=stopped)
+    return budget
+
+
+def _no_applicable_files(reg: Registry, snap: Any, scanned: set[str], plan: ScanPlan, index: CodeIndex) -> bool:
+    """True when nothing had anything to run on: every registered check was not applicable or declared its own skip."""
+    records = compute_coverage(reg.capabilities, snap.files, scanned, plan, {str(m["specifier"]) for m in index.external_modules})
+    return all(rec.state == "not_applicable" or rec.declared for rec in records if not rec.check_id.startswith("framework:"))
+
+
+def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, model_units: Sequence[ModelUnit],
+                     budget: ReviewBudget | None, now: datetime) -> list[UnitOutcome]:
+    """Dispatch the run's model units in order, sharing the review's one budget with the specialist path.
+
+    The budget was restored from this run's durable usage before the first dispatch, so a resumed attempt cannot
+    spend again what a crashed attempt already charged.
+    """
+    if not model_units or budget is None:
+        return []
+    return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now) for unit in model_units]
+
+
+def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
+             plan: ScanPlan, analysis: Analysis, inventory_note: str | None, scanned: set[str],
+             outcomes: list[UnitOutcome], model_enabled: bool = False) -> str:
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         leases.require_current(c, job)
@@ -206,69 +476,69 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
             text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) VALUES (:p,:a,:d) RETURNING id"),
             {"p": p, "a": ctx.av_id, "d": snap.normalized_digest}).scalar_one()
         persist_index(c, p, snapshot_id, index)
-        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
-                          {"p": p, "r": r}).scalar_one()
-        tool_runs: dict[str, Any] = {}
-        for res in results:
-            pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
-            # The config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2). It is
-            # written for provenance and no endpoint reads it back yet; the run manifest read that will (blueprint 03,
-            # "immutable; R1") belongs to a later stage, so the column is recorded here rather than dropped.
-            tool_runs[res.tool_id] = c.execute(
-                text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
-                     "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
-                {"p": p, "r": r, "s": stage, "t": res.tool_id, "v": res.tool_version,
-                 "cd": pack_digest(reg, pack)}).scalar_one()
         files = {f.path: f for f in snap.files}
-        known_obs: list[dict[str, Any]] = []
-        for res, obs in ((tr, o) for tr in results for o in tr.observations):
-            cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"] and x["tool_id"] == res.tool_id), None)
-            if cap is None or obs["locator"]["path"] not in files:
-                continue  # unknown rule or path outside the snapshot: never publish
-            planned = plan.capabilities.get(cap["id"])
-            if planned is not None and obs["locator"]["path"] not in planned.eligible:
-                continue  # the check was not applicable to this file (excluded or not eligible): never publish
-            known_obs.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap,
-                              "tool_run": tool_runs[res.tool_id]})
+        # Clusters and decisions come from the analysis stage (D5), computed over the committed static-analysis
+        # rows plus any agent candidates; tool observations were committed with their unit (D6) and are never
+        # re-inserted here, so a resumed run publishes exactly what a fresh run would.
         occurrences: list[dict[str, Any]] = []
+        rejected_claims = 0
         history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
-        clusters = cluster_observations(known_obs, index)
+        # One finding row per fingerprint, as the unique key says. A rejected model-only claim is not a finding (L1), so
+        # it gets no finding row either.
         wanted: dict[str, str] = {}
-        for cluster in clusters:
-            wanted.setdefault(cluster.fingerprint, cluster.weakness_id)  # one row per fingerprint, as the unique key says
+        for cluster in analysis.clusters:
+            claim_only = all(o.get("kind") == "agent_candidate" for o in cluster.observations)
+            if not (claim_only and analysis.decisions[cluster.fingerprint].state == "rejected"):
+                wanted.setdefault(cluster.fingerprint, cluster.weakness_id)
         finding_ids = service.upsert_findings(c, p, wanted)
-        for cluster in clusters:
+        for cluster in analysis.clusters:
+            decision = analysis.decisions[cluster.fingerprint]
+            first_decision = analysis.first_decisions[cluster.fingerprint]
+            is_agent = all(o.get("kind") == "agent_candidate" for o in cluster.observations)
             wk = cluster.weakness_id
             ev_ids: list[Any] = []
             ev_entries: list[dict[str, Any]] = []
             for obs in cluster.observations:
                 loc = obs["locator"]
-                obs_id = c.execute(
-                    text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,normalized_payload) "
-                         "VALUES (:p,:r,:s,:t,'rule_match',:rule,CAST(:loc AS jsonb),CAST(:pl AS jsonb)) RETURNING id"),
-                    {"p": p, "r": r, "s": scope, "t": obs["tool_run"], "rule": obs["rule_id"], "loc": json.dumps(loc),
-                     "pl": json.dumps({"weakness_id": wk, **obs.get("payload", {})})}).scalar_one()
+                agent_obs = obs.get("kind") == "agent_candidate"
+                if agent_obs:  # agent observations are new: they exist only from this stage onward
+                    obs_id = c.execute(
+                        text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,normalized_payload) "
+                             "VALUES (:p,:r,:s,NULL,'agent_candidate',:rule,CAST(:loc AS jsonb),CAST(:pl AS jsonb)) RETURNING id"),
+                        {"p": p, "r": r, "s": scope, "rule": obs["rule_id"], "loc": json.dumps(loc),
+                         "pl": json.dumps({"weakness_id": wk, **obs.get("payload", {})})}).scalar_one()
+                    tool_run_id = None
+                else:  # tool observations are already committed with the static-analysis unit (D6)
+                    obs_id = obs["observation_id"]
+                    tool_run_id = obs["tool_run"]
                 ev_row = c.execute(
                     text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,"
                          "provenance,source_kind) VALUES (:p,:r,:s,:a,CAST(:loc AS jsonb),:d,CAST(:pv AS jsonb),"
-                         "'tool_observation') RETURNING id"),
+                         ":sk) RETURNING id"),
                     {"p": p, "r": r, "s": scope, "a": ctx.av_id, "loc": json.dumps(loc), "d": files[loc["path"]].digest,
-                     "pv": json.dumps({"tool_run_id": str(obs["tool_run"]), "observation_id": str(obs_id),
-                                      "rule_id": obs["rule_id"]})}
+                     "sk": "agent_observation" if agent_obs else "tool_observation",
+                     "pv": json.dumps({"tool_run_id": None if agent_obs else str(tool_run_id), "observation_id": str(obs_id),
+                                       "rule_id": obs["rule_id"]})}
                 ).scalar_one()
                 ev_ids.append(ev_row)
                 ev_entries.append({"id": str(ev_row), "locator": loc, "content_digest": files[loc["path"]].digest,
-                                   "source_kind": "tool_observation"})
-            caps = [o["capability"] for o in cluster.observations]
-            # experimental capability => a person must still confirm: needs_review, never auto-validated
-            supported = all(cap["support_state"] == "supported" for cap in caps)
-            status = "validated" if supported else "needs_review"
+                                   "source_kind": "agent_observation" if agent_obs else "tool_observation"})
+            status = decision.state  # the validation policy decides (ADR-031); experimental capability stays needs_review
             service.record_candidate(
                 c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk, evidence_ids=ev_ids, status=status,
-                candidate_rationale="rules " + ", ".join(sorted({o["rule_id"] for o in cluster.observations})) + " matched",
-                decision_rationale="capability " + ", ".join(sorted({cap["id"] for cap in caps}))
-                                   + (" is supported" if supported else " is not supported"),
-                policy_version=POLICY_VERSION)
+                candidate_rationale=(
+                    ("agent proposal: " + "; ".join(sorted({o["payload"]["claim"] for o in cluster.observations}))[:600]) if is_agent
+                    else "rules " + ", ".join(sorted({o["rule_id"] for o in cluster.observations
+                                                      if o.get("kind") != "agent_candidate"})) + " matched"),
+                decision_rationale=decision.rationale, policy_version=decision.policy_version,
+                origin="agent" if is_agent else "rule", method=decision.method,
+                decisions=[first_decision] if first_decision is decision else [first_decision, decision])
+            if is_agent and status == "rejected":
+                # L1: a rejected model-only claim is not a finding. The candidate row, its evidence and both decisions
+                # stay as the record of what was proposed and why it was rejected; no finding, occurrence, risk
+                # assessment or report entry hands a reader a claim that is already rejected.
+                rejected_claims += 1
+                continue
             fp = cluster.fingerprint
             stored_finding = service.record_occurrence(c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk,
                                                        fingerprint=fp, validation_state=status, evidence_ids=ev_ids,
@@ -289,10 +559,13 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                                 "merged_observations": len(cluster.observations), "severity": risk.severity,
                                 "confidence": risk.confidence, "priority": risk.priority,
                                 "occurrence_id": str(occ), "needs_review": status == "needs_review",
+                                "origin": "agent" if is_agent else "rule", "agent_notes": analysis.notes.get(cluster.fingerprint, []),
+                                "validation": {"evidence_level": decision.level, "method": decision.method,
+                                               "policy_version": decision.policy_version, "predicates": decision.predicate_json(),
+                                               "contradictions": list(decision.contradictions)},
                                 "lifecycle": lifecycle.state_of(history, fp),
                                 "evidence": sorted(ev_entries, key=lambda e: (json.dumps(e["locator"], sort_keys=True), e["id"])),
                                 "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
-        scanned = {pth for res in results for pth in res.scanned_paths}
         coverage_states: list[tuple[str, str | None]] = []
         records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
                                    {str(m["specifier"]) for m in index.external_modules})
@@ -309,6 +582,27 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
                 {"p": p, "r": r, "s": scope, "k": rec.check_id, "st": rec.state, "re": rec.reason,
                  "e": rec.eligible, "rv": rec.reviewed})
+        # The model units' own coverage rows were committed with their activity (D6); the report merges
+        # them with the capability records so its coverage says exactly what ran, model work included.
+        for ag in analysis.agents:  # (D5) specialists and the reviewer appear in coverage like any check (TRX-05)
+            rec_ag: dict[str, Any] = {"check_id": f"agent:{ag.agent_id}", "state": ag.coverage,
+                                      "reason": ag.coverage_reason if ag.coverage_reason is not None else ag.reason,
+                                      "eligible_count": ag.eligible, "reviewed_count": ag.reviewed}
+            coverage_records.append(rec_ag)
+            c.execute(
+                text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
+                     "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
+                {"p": p, "r": r, "s": scope, "k": rec_ag["check_id"], "st": rec_ag["state"], "re": rec_ag["reason"],
+                 "e": rec_ag["eligible_count"], "rv": rec_ag["reviewed_count"]})
+        unit_rows: list[Any] = []
+        if outcomes:
+            unit_rows = c.execute(
+                text("SELECT check_id, state, reason, eligible_count, reviewed_count FROM coverage_records "
+                     "WHERE project_id=:p AND run_id=:r AND check_id LIKE 'specialist:%' ORDER BY check_id"),
+                {"p": p, "r": r}).all()
+            coverage_records += [{"check_id": u.check_id, "state": u.state, "reason": u.reason,
+                                  "eligible_count": u.eligible_count, "reviewed_count": u.reviewed_count}
+                                 for u in unit_rows]
         executed_weaknesses = {reg.capabilities[rec.check_id]["weakness_id"] for rec in records
                                if rec.state == "executed" and rec.check_id in reg.capabilities}
         missing = lifecycle.record_missing(c, p, r, scope, history, {o["fingerprint"] for o in occurrences}, scanned,
@@ -318,16 +612,28 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
             by_state[o_["lifecycle"]] += 1
         comparison = {"previous_run_id": str(previous_run) if previous_run else None, **by_state,
                       "not_observed": missing["not_observed"], "not_comparable": missing["not_comparable"]}
-        # A run is partial when a registered check did not actually run. The report says so instead of claiming a
-        # complete review, and the limitations are derived from the coverage records of this run.
+        # A run is partial when a registered check did not actually run - deterministic or model. The report
+        # says so instead of claiming a complete review, and the limitations are derived from the coverage
+        # records of this run.
         skipped = [(cid, why) for cid, why in coverage_states if why is not None]
-        partial = bool(skipped)
-        limitations = ["no model analysis: deterministic rules only",
-                       "risk is a rule-based policy: severity comes from the reviewed weakness record, plus KEV and EPSS signals from a "
-                       "pinned snapshot for dependency advisories and an owner override when one is set; no CVSS vector or exposure data",
-                       "exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
-                       "no formal licence text exists as of 2026-12-02) from pinned snapshots"]
+        units_not_run = [(u.check_id, u.reason) for u in unit_rows if u.state in ("failed", "budget_limited")]
+        partial = bool(skipped) or analysis.partial or bool(units_not_run)
+        if outcomes:
+            # D6's unit activity never changes findings on its own; the analysis stage's validation policy does (D5)
+            base = ["specialist unit activity is recorded per unit (D6); findings change only through the analysis "
+                    "stage's validation policy"]
+        else:
+            base = [] if model_enabled else ["no model analysis: deterministic rules only"]
+        limitations = base + [
+            "risk is a rule-based policy: severity comes from the reviewed weakness record, plus KEV and EPSS signals from a "
+            "pinned snapshot for dependency advisories and an owner override when one is set; no CVSS vector or exposure data",
+            "exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
+            "no formal licence text exists as of 2026-12-02) from pinned snapshots"] + list(analysis.limitations)
+        if rejected_claims:
+            limitations.append(f"{rejected_claims} model-only claim(s) were rejected by validation and are not published as findings; "
+                               "they remain in the validation record")
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
+        limitations += [f"check {cid} did not run: {why}" for cid, why in units_not_run]
         if inventory_note:
             limitations.append(inventory_note)
         limitations += [f"check {rec.check_id} skipped: {rec.reason}" for rec in records if rec.declared]
@@ -344,10 +650,11 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
         # nothing had anything to run on: every registered check was not applicable, or declared its own skip (no
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
         # an empty static-analysis stage into a completed one.
-        no_files = all(rec.state == "not_applicable" or rec.declared
-                       for rec in records if not rec.check_id.startswith("framework:"))
-        _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
-               "no_applicable_files" if no_files else None)
+        # static_analysis and specialist_analysis were made terminal by their own stages, before this one began
+        _stage(c, job, "validation", "completed", now)
+        # An agent row still open now belongs to a dead generation; a published run shows none of them as running (H2).
+        c.execute(text("UPDATE agent_runs SET state='failed', reason='internal_error', ended_at=:n, updated_at=:n "
+                       "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"), {"n": now, "p": p, "r": r})
         _stage(c, job, "report", "completed", now)
         # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
         # this body and never recomputes it from live tables. The named inapplicable checks are kept from report-0 next
@@ -368,6 +675,13 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                    "exclusions": plan.exclusions + list(snap.exclusions),
                    "comparison": comparison,
                    "limitations": limitations, "partial": partial, "code_index": index.summary()}
+        if outcomes:
+            # The static answers that stood in for model judgment (D4's fallback, surfaced at review level):
+            # marked degraded, with the fixed safe message and the model accounting of the failed request.
+            payload["fallbacks"] = [
+                {"unit": o.key, "reason": o.fallback.reason, "message": o.fallback.message, "degraded": True,
+                 "model_calls": o.fallback.model_calls, "charged_tokens": o.fallback.charged_tokens}
+                for o in sorted(outcomes, key=lambda x: x.key) if o.fallback is not None]
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing

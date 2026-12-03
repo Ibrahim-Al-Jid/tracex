@@ -1,0 +1,47 @@
+{
+  "release": "R1",
+  "owner": "AI and specialists",
+  "input_schema": "agent-input-1",
+  "scope": "source_snapshot",
+  "prompt_file": "prompt.md",
+  "id": "AGT-003",
+  "key": "validation_reviewer",
+  "display_name": "Validation reviewer",
+  "version": "1",
+  "role": "reviewer",
+  "objective": "Assess one unresolved candidate against its original evidence and the family predicates, or abstain.",
+  "output_schema": "reviewer-output-1",
+  "owns_tools": [],
+  "allowed_reads": [
+    "evidence_lookup",
+    "source_span",
+    "rule_lookup",
+    "weakness_lookup"
+  ],
+  "model": {
+    "structured_output": true,
+    "max_context_tokens": 6000,
+    "max_output_tokens": 768
+  },
+  "activation": {
+    "needs": "unresolved_candidate",
+    "min_observations": 1
+  },
+  "limits": {
+    "may_propose_candidates": false,
+    "max_candidates": 0,
+    "max_interpretations": 0,
+    "context_lines": 12,
+    "max_repair_attempts": 1
+  },
+  "stopping": [
+    "completion",
+    "insufficient_evidence",
+    "deadline",
+    "cancellation",
+    "budget_exhausted"
+  ],
+  "fallback": "no verdict: the candidate stays needs_review",
+  "evaluation_cohort": "R1.4 development split, candidates the deterministic policy leaves unresolved (split not frozen yet)",
+  "prompt_sha256": "a47b40ce88576f17e67bbd3f35f89d559fcfe9ca349c56b233867949a5dd2044"
+}

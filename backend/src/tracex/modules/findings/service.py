@@ -20,6 +20,8 @@ was looked at, not about any one finding.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -113,8 +115,8 @@ class StoredCandidate:
 
 def record_candidate(conn: Connection, *, project_id: Any, run_id: Any, scope_id: Any, weakness_id: str,
                      evidence_ids: list[Any], status: str, candidate_rationale: str, decision_rationale: str,
-                     policy_version: str, origin: str = "rule",
-                     method: str = "deterministic_rule") -> StoredCandidate:
+                     policy_version: str, origin: str = "rule", method: str = "deterministic_rule",
+                     decisions: Sequence[Any] | None = None) -> StoredCandidate:
     """Write the candidate, its evidence links and the validation decision about it.
 
     ``status`` is the decision's own word - the caller decides what a candidate deserves, this module only records it -
@@ -132,11 +134,22 @@ def record_candidate(conn: Connection, *, project_id: Any, run_id: Any, scope_id
                           "VALUES (:p,:r,:c,:e,:role)"),
                      {"p": project_id, "r": run_id, "c": candidate_id, "e": evidence_id,
                       "role": PRIMARY_ROLE if position == 0 else SUPPORTING_ROLE})
-    conn.execute(
-        text("INSERT INTO validation_decisions(project_id,run_id,candidate_id,method,policy_version,status,rationale) "
-             "VALUES (:p,:r,:c,:m,:v,:s,:ra)"),
-        {"p": project_id, "r": run_id, "c": candidate_id, "m": method, "v": policy_version, "s": status,
-         "ra": decision_rationale})
+    if decisions is None:
+        conn.execute(
+            text("INSERT INTO validation_decisions(project_id,run_id,candidate_id,method,policy_version,status,rationale) "
+                 "VALUES (:p,:r,:c,:m,:v,:s,:ra)"),
+            {"p": project_id, "r": run_id, "c": candidate_id, "m": method, "v": policy_version, "s": status,
+             "ra": decision_rationale})
+    for d in decisions or ():
+        # A decision from the validation policy carries its evidence level, predicates and contradictions with it; the
+        # earlier one (a reviewer's first word) is written before the final one, in the order given.
+        conn.execute(
+            text("INSERT INTO validation_decisions(project_id,run_id,candidate_id,method,policy_version,status,rationale,"
+                 "evidence_level,predicate_results,contradictions) VALUES (:p,:r,:c,:m,:v,:s,:ra,:l,CAST(:pr AS jsonb),"
+                 "CAST(:co AS jsonb))"),
+            {"p": project_id, "r": run_id, "c": candidate_id, "m": d.method, "v": d.policy_version, "s": d.state,
+             "ra": d.rationale, "l": d.level, "pr": json.dumps(d.predicate_json()),
+             "co": json.dumps(list(d.contradictions))})
     return StoredCandidate(candidate_id=candidate_id)
 
 

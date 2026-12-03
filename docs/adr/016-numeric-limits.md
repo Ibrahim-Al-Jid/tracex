@@ -41,7 +41,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Limit | State |
 | --- | --- |
 | zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, code_index_max_file_bytes, project_purge_grace_seconds | Enforced in code, and covered by tests. |
-| model_eligible_file_bytes | **Declared, not enforced.** Nothing reads it yet. |
+| model_eligible_file_bytes | Enforced by the D5 model context builder (a larger file is left out of the model context with an omission reason, ADR-031) and where a model request is built (`intelligence/models/scope.py`, ADR-033, tested at and one byte over the cap). No running code builds a request yet, so neither path runs outside tests. |
 | openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_records | **Declared, not enforced.** Nothing reads it yet. |

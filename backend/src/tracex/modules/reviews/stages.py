@@ -1,6 +1,6 @@
 """Stage vocabulary and the only writers of ``stage_runs``.
 
-The stage list is fixed for R1 and its ids are stored in ``stage_runs.stage_id``. Every row of that table is created,
+The stage list is fixed for R1.5 and its ids are stored in ``stage_runs.stage_id``. Every row of that table is created,
 moved or closed from here: the API queues the stages when a scan is created and cancels them when the scan is
 cancelled, and the worker moves them through their states and closes them on failure. Keeping the vocabulary and the
 writes in one module is what stops the two sides from disagreeing about what a stage is, which states it may leave, and
@@ -22,6 +22,8 @@ from sqlalchemy import Connection, text
 STAGES: tuple[tuple[str, str], ...] = (
     ("ingest", "Prepare source"),
     ("static_analysis", "Static analysis"),
+    ("specialist_analysis", "Specialist analysis"),
+    ("validation", "Validating findings"),
     ("report", "Publish report"),
 )
 STAGE_IDS = tuple(s for s, _ in STAGES)

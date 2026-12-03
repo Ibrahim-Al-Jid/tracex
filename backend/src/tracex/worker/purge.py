@@ -17,6 +17,7 @@ from sqlalchemy import Engine
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
+from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.modules.projects.purge import purge_due_projects
 
@@ -32,12 +33,13 @@ def run_pass(engine: Engine, store: ObjectStore, limits: Limits, now: datetime, 
 
 
 def main() -> None:
+    install_safe_excepthooks()  # a crash before logging is configured must not print an unscrubbed traceback
     parser = argparse.ArgumentParser(description="Purge projects whose delete request has passed its grace period.")
     parser.add_argument("--limit", type=int, default=50, help="maximum projects per pass (default 50)")
     args = parser.parse_args()
 
     settings: Settings = get_settings()
-    logging.basicConfig(level=settings.log_level)
+    configure_logging(settings.log_level)
     engine = make_engine(settings.database_url)
     store = LocalObjectStore(Path(settings.object_store_dir))
     projects, rows, objects = run_pass(engine, store, load_limits(), datetime.now(UTC), limit=args.limit)

@@ -63,7 +63,7 @@ def test_public_state_vocabulary_hides_internal_states():
 def test_queued_scan_shows_every_stage_queued(env):  # noqa: F811
     eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"x=1"}), "key-st-0001")
     st = _consistent(a, pid, sid, "queued")
-    assert [s["stage"] for s in st["stages"]] == ["ingest", "static_analysis", "report"]
+    assert [s["stage"] for s in st["stages"]] == ["ingest", "static_analysis", "specialist_analysis", "validation", "report"]
     assert {s["state"] for s in st["stages"]} == {"queued"}
     assert st["coverage"] is None and st["report_available"] is False and st["failure"] is None
     r = a.get(f"/v1/projects/{pid}/scans/{sid}/report")
@@ -100,6 +100,7 @@ def test_failure_has_a_safe_message_and_marks_later_stages(env, monkeypatch):  #
     assert states["ingest"]["state"] == "failed" and states["ingest"]["reason_code"] == "internal_error"
     assert states["static_analysis"]["state"] == "skipped" and states["static_analysis"]["reason_code"] == "upstream_failed"
     assert states["report"]["state"] == "skipped"
+    assert states["specialist_analysis"]["state"] == states["validation"]["state"] == "skipped"
     assert st["failure"] == {"stage": "ingest", "code": "internal_error", "message": pub.REASON_MESSAGES["internal_error"]}
     blob = a.get(f"/v1/projects/{pid}/scans/{sid}/status").text + a.get(f"/v1/projects/{pid}/scans/{sid}").text
     assert "shadow" not in blob and "TOKEN-123" not in blob and "RuntimeError" not in blob and "Traceback" not in blob
@@ -134,7 +135,11 @@ def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
     job, run = _work(eng, store)
     assert run() == "completed"
     st = _consistent(a, pid, sid, "completed")
-    assert {s["state"] for s in st["stages"]} == {"completed"} and st["report_available"] and st["partial"] is False
+    by = {s["stage"]: s for s in st["stages"]}
+    assert {n: x["state"] for n, x in by.items() if n != "specialist_analysis"} == {
+        n: "completed" for n in ("ingest", "static_analysis", "validation", "report")}
+    assert by["specialist_analysis"]["state"] == "skipped" and by["specialist_analysis"]["reason_code"] == "model_not_configured"
+    assert st["agents"] == [] and st["report_available"] and st["partial"] is False
     report = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert report["schema_version"] == "report-1" and report["status"] == "completed"
     assert st["coverage"] == report["coverage"] and report["coverage"]["records"]
