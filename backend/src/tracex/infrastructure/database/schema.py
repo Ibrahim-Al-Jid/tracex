@@ -373,11 +373,25 @@ check(stage_runs, "ordered_timestamps", "ended_at IS NULL OR started_at IS NULL 
 
 agent_runs = table(
     "agent_runs", c("run_id", UUID), c("stage_run_id", UUID), c("profile_version", sa.Text), c("budget", JSONB),
-    c("state", sa.Text, default="'queued'"), c("usage", JSONB, default="'{}'::jsonb"), mutable=True, run_scoped_parent=True,
+    c("state", sa.Text, default="'queued'"), c("usage", JSONB, default="'{}'::jsonb"),
+    # D5: the agent, the task key, a public reason code and the attempt's own start and end (TRX-05)
+    c("agent_id", sa.Text, nullable=True), c("task_key", sa.Text, nullable=True),
+    c("reason", sa.Text, nullable=True),
+    c("started_at", sa.DateTime(timezone=True), nullable=True), c("ended_at", sa.DateTime(timezone=True), nullable=True),
+    # D6: persisted activity — the stable unit an attempt belongs to, its attempt number and a terminal reason code
+    c("unit_id", sa.Text, nullable=True), c("attempt", sa.Integer, default="1"),
+    mutable=True, run_scoped_parent=True,
 )
 project_fk(agent_runs, "run_id", "review_runs")
 run_fk(agent_runs, "stage_run_id", "stage_runs")
 check(agent_runs, "state", _in("state", STAGE_STATES))
+check(agent_runs, "agent_id", "agent_id IS NULL OR agent_id ~ '^AGT-[0-9]{3}$'")
+check(agent_runs, "attempt_positive", "attempt >= 1")
+# D5: an agent row always names its unit, so the unique index below guards it (migration 0016)
+check(agent_runs, "agent_has_unit", "agent_id IS NULL OR unit_id IS NOT NULL")
+# one row per (run, unit, attempt): a retried unit appends a new attempt instead of rewriting the old one
+sa.Index("uq_agent_runs_run_id_unit_id_attempt", agent_runs.c.run_id, agent_runs.c.unit_id, agent_runs.c.attempt,
+         unique=True, postgresql_where=sa.text("unit_id IS NOT NULL"))
 
 tool_runs = table(
     "tool_runs", c("run_id", UUID), c("stage_run_id", UUID), c("tool_id", sa.Text), c("tool_version", sa.Text),
@@ -390,6 +404,8 @@ check(tool_runs, "state", _in("state", STAGE_STATES))
 
 run_checkpoints = table(
     "run_checkpoints", c("run_id", UUID), c("stage_id", sa.Text), c("generation", sa.BigInteger), c("state_ref", sa.Text),
+    # D6: small in-memory products of a committed unit a resuming attempt cannot recompute from tables alone
+    c("payload", JSONB, nullable=True),
 )
 project_fk(run_checkpoints, "run_id", "review_runs")
 run_checkpoints.append_constraint(sa.UniqueConstraint("run_id", "stage_id", "generation"))
@@ -435,7 +451,9 @@ candidate_evidence.append_constraint(sa.UniqueConstraint("candidate_id", "eviden
 validation_decisions = table(
     "validation_decisions", c("run_id", UUID), c("candidate_id", UUID), c("method", sa.Text), c("policy_version", sa.Text),
     c("status", sa.Text), c("rationale", sa.Text), account_fk("reviewer_id", nullable=True),
+    c("evidence_level", sa.Text, nullable=True), c("predicate_results", JSONB, nullable=True), c("contradictions", JSONB, nullable=True),
 )
+check(validation_decisions, "evidence_level", "evidence_level IS NULL OR evidence_level IN ('E0','E1','E2','E3','E4')")
 run_fk(validation_decisions, "candidate_id", "candidates")
 check(validation_decisions, "status", _in("status", VALIDATION_STATES))
 
@@ -590,4 +608,5 @@ IMMUTABLE_TABLES = (
     "artifact_versions", "run_manifests", "evidence", "validation_decisions", "reports",
     "audit_events", "security_events", "model_usage", "finding_evidence", "evidence_links",
     "candidate_evidence", "scope_artifacts", "finding_overrides", "model_connection_verification_history",
+    "run_checkpoints",  # D6, migration 0015
 )

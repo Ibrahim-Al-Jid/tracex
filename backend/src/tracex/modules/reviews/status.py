@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES
 from tracex.modules.reviews.stages import STAGE_LABELS, STAGE_STATES
 
 # Run states a customer sees. Internal preparing/validating/publishing are all "running".
@@ -45,6 +46,20 @@ REASON_MESSAGES = {
     "tool_resource_limit": "The analysis tool stopped at its resource limit.",
     "tool_unavailable": "The analysis tool could not be started.",
     "tool_failed": "The analysis tool reported an error.",
+    "model_not_configured": "No model was set up for this review, so only the deterministic checks ran.",
+    "nothing_to_review": "The checks assigned to this specialist found nothing for it to review.",
+    "no_supported_input": "This specialist had no supported input, for example no lockfile, so it did not run.",
+    "no_advisory_matches": "The dependency checks matched no known advisory, so there was nothing to interpret.",
+    "model_unavailable": "The model could not be reached. The deterministic findings are unchanged.",
+    "model_rejected": "The model provider refused the request. The deterministic findings are unchanged.",
+    "budget_exhausted": "The model budget for this review ran out before this step finished.",
+    "invalid_model_output": "The model's answer did not match the required format and was discarded.",
+    "no_unresolved_candidates": "Every finding was already decided by the deterministic policy, so no reviewer was needed.",
+    "reviewer_not_available": "No model was available for the conditional reviewer. The deterministic decisions stand.",
+    "source_not_shown": "No source code was shared with the model, so it judged the tool evidence alone.",
+    "partial_source_shown": "Only part of the eligible source was shown to the model, because of limits or sharing rules.",
+    "partial_review": "The reviewer judged only some of the unresolved findings before it stopped.",
+    "cancelled": "The review was cancelled before this step finished.",
     "internal_error": "Something went wrong on our side. The review was stopped and nothing was published.",
 }
 
@@ -109,6 +124,43 @@ def stage_view(row: Any) -> dict[str, Any]:
     }
 
 
+# Safe words for the reason codes a model unit can record: the gateway's fixed message table (D4/D6),
+# so a provider's own text can no more reach the activity projection than it can reach a report.
+MODEL_REASON_MESSAGES: dict[str, str] = {code: entry[0] for code, entry in GATEWAY_ERROR_MESSAGES.items()}
+
+
+def unit_message(state: str, code: str | None) -> str | None:
+    """The allowlisted message for one model unit's activity state and safe reason code."""
+    if state == "failed":
+        return MODEL_REASON_MESSAGES.get(code or "", REASON_MESSAGES["internal_error"])
+    if state == "cancelled":
+        return STAGE_STATE_MESSAGES["cancelled"]
+    return STAGE_STATE_MESSAGES.get(state)
+
+
+def unit_view(unit_id: str, rows: list[Any]) -> dict[str, Any]:
+    """One model unit's persisted activity (TRX-05): its latest attempt's state, in fixed words.
+
+    ``rows`` are the unit's ``agent_runs`` attempts oldest-first; the unit shows the newest attempt,
+    because that is the attempt the review's outcome rests on, and the attempt count stays visible so a
+    retried unit is not mistaken for a first pass.
+    """
+    latest = rows[-1]
+    state = latest.state if latest.state in STAGE_STATES else "failed"
+    code = latest.reason if state == "failed" else None
+    terminal = state in ("completed", "skipped", "failed", "cancelled")
+    return {
+        "unit": unit_id,
+        "label": latest.profile_version,
+        "state": state,
+        "reason_code": code,
+        "message": unit_message(state, code),
+        "attempts": len(rows),
+        "started_at": rows[0].created_at.isoformat() if rows[0].created_at else None,
+        "ended_at": latest.updated_at.isoformat() if terminal and latest.updated_at else None,
+    }
+
+
 def failure_view(stages: list[dict[str, Any]]) -> dict[str, str] | None:
     """The failure of a failed run: the first failed stage's reason, in public words."""
     for s in stages:
@@ -116,3 +168,20 @@ def failure_view(stages: list[dict[str, Any]]) -> dict[str, str] | None:
             return {"stage": s["stage"], "code": s["reason_code"] or "internal_error",
                     "message": s["message"] or REASON_MESSAGES["internal_error"]}
     return None
+
+
+AGENT_NAMES = {"AGT-001": "Source and configuration specialist", "AGT-002": "Dependency specialist",
+               "AGT-003": "Validation reviewer"}
+
+
+def agent_view(row: Any) -> dict[str, Any]:
+    """One specialist or reviewer run, in public words. Reasons go through the same allowlist as stages."""
+    state = row.state if row.state in STAGE_STATES else "failed"
+    code = reason_code(row.reason) if state in ("skipped", "failed") or row.reason else None
+    return {
+        "agent_id": row.agent_id, "name": AGENT_NAMES.get(row.agent_id, "Review agent"), "state": state,
+        "reason_code": code, "message": reason_message(code) if code else STAGE_STATE_MESSAGES.get(state),
+        "started_at": row.started_at.isoformat() if row.started_at else None,
+        "ended_at": row.ended_at.isoformat() if row.ended_at else None,
+        "model_calls": int((row.usage or {}).get("model_calls", 0)), "tokens": int((row.usage or {}).get("charged_tokens", 0)),
+    }

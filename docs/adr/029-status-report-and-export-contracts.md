@@ -12,7 +12,7 @@ different shape than the report, so the two could disagree, and a later change t
 `failed` or `cancelled`. The internal `preparing`, `validating` and `publishing` are `running`; an unknown stored value shows as
 `failed`, never as itself. Get scan, list scans, status, the findings page (`scan_state`), report and export all use it.
 
-**Three stages, visible from the start.** `ingest`, `static_analysis`, `report`, each `queued`, `running`, `completed`,
+**Five stages, visible from the start** (three when this ADR was accepted; D5 added `specialist_analysis` and `validation`, ADR-031). `ingest`, `static_analysis`, `specialist_analysis`, `validation`, `report`, each `queued`, `running`, `completed`,
 `skipped`, `failed` or `cancelled`. The rows are created `queued` when the scan is created. The worker moves them in short
 fenced transactions (lease check, then the cancel check that locks the run row). A failed stage carries a reason code, every
 later stage is `skipped` with `upstream_failed`, and a cancelled run (API or worker) cancels every stage that is not finished.

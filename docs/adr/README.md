@@ -32,3 +32,6 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 028 Digest pinning and reuse of stored bytes at upload finalize
 - 029 Status, report and export contracts
 - 030 Exploit signals, owner override and cross-run finding states
+- 031 Specialist profiles, the Analysis Lead as code, the validation policy and the conditional reviewer
+- 032 Persisted review activity, checkpoints and partial recovery
+- 033 Redaction and model request scope

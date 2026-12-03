@@ -156,3 +156,7 @@ Every dispatched provider call hands one `ModelUsageRecord` to the gateway's `us
 Cost is recorded only when the model profile carries prices: `input_cost_per_million_tokens` and `output_cost_per_million_tokens` in [the catalogue](../../configs/model-profiles.json), set as a pair. Both are deliberately absent from the committed catalogue, because prices are a deployment decision and `NULL` cost means "not priced here", never "free". Fill them for the deployment's models and every call records its cost, and the review budget totals it.
 
 The review worker does not call the gateway yet: specialist dispatch, consuming the D4 fallback and durable review checkpoint integration are R1.5. The accounting above is wired and tested at the gateway and against the table; the worker supplies its project, run and agent-run ids to `ModelUsageWriter` when it gets there.
+
+## Redaction and request scope (D7, ADR-033)
+
+While `generate` or `verify` runs, the provider key and the request's messages are protected in the log scrubber (`protect` in `infrastructure/observability/logging.py`), so a provider SDK that logs its own request cannot write them, whatever the key looks like. The gateway itself logs the exception type only. A request is built from allowed files only through `intelligence/models/scope.py`: JavaScript or TypeScript source the task asked for, with code sharing on, at most `model_eligible_file_bytes` (2 MiB) by the bytes read, with known secret shapes replaced. Nothing calls that module in the running application yet; see `known-gaps.md`.

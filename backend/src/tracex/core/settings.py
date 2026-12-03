@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     mail_from: str = "no-reply@localhost"
     mail_from_name: str = "TraceX"
     reset_link_base: str = "https://localhost/reset/confirm"
+    # Development without SMTP only: log the live reset token. Off unless set, because a token in a log is an account takeover.
+    dev_log_reset_token: bool = False
 
     session_secret: SecretStr = Field(default=SecretStr(""))
     session_ttl_seconds: int = 8 * 3600
