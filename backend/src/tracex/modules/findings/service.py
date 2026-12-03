@@ -9,9 +9,10 @@ This module owns them so a second caller (a remediation stage, a purge, the repo
 under the same rules instead of re-deriving them.
 
 A candidate is what a check proposed and a validation decision is what the review made of it, so they are written
-together: a candidate with no decision would be an unreviewed finding waiting to be published by accident. Risk
-assessments and coverage stay with the review pipeline, because they are about how bad a finding is and what was
-looked at, not about what the finding is.
+together: a candidate with no decision would be an unreviewed finding waiting to be published by accident. A risk
+assessment is what the versioned policy made of the occurrence, written next to the occurrence it describes so a reader
+finds a finding's severity in the same place as its identity. Coverage stays with the review pipeline: it is about what
+was looked at, not about any one finding.
 """
 
 from __future__ import annotations
@@ -132,3 +133,18 @@ def record_candidate(conn: Connection, *, project_id: Any, run_id: Any, scope_id
         {"p": project_id, "r": run_id, "c": candidate_id, "m": method, "v": policy_version, "s": status,
          "ra": decision_rationale})
     return StoredCandidate(candidate_id=candidate_id)
+
+
+def record_risk_assessment(conn: Connection, *, project_id: Any, occurrence_id: Any, policy_version: str,
+                           severity: str, confidence: Any, priority: str, rationale: str) -> None:
+    """Record the assessment the versioned policy made of one occurrence.
+
+    The judgement is not made here: ``modules/risk/policy.py`` decides severity, confidence and priority from the
+    reviewed weakness, the evidence count and the exploit signals, and this writes the result next to the occurrence.
+    ``policy_version`` is stored with it, because a severity without the policy that produced it cannot be re-read.
+    """
+    conn.execute(
+        text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale) "
+             "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
+        {"p": project_id, "o": occurrence_id, "v": policy_version, "s": severity, "c": confidence, "pr": priority,
+         "ra": rationale})

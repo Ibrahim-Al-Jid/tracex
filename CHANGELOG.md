@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: risk assessments move to the findings service (owner 1)
+- The last table group of the findings service: the pipeline wrote `risk_assessments` inline, one statement after the policy call. `modules/findings/service.py:record_risk_assessment` writes it now, next to the occurrence it describes, with the `policy_version` stored beside the severity it produced.
+- The judgement did not move: `modules/risk/policy.py` still decides severity, confidence and priority from the reviewed weakness, the evidence count and the exploit signals, and the pipeline still resolves the signals, the override and the evidence count it passes in.
+- Coverage stays in the pipeline on purpose. It is about what was looked at across the run, not about any one finding, and the structure document now says so instead of listing it as a remaining group.
+
 ## Unreleased: the projects and uploads routes answer with response models (owner 1)
 - The same concern #57 started, continued on the next two route groups: the six project routes and the six asset, artifact, upload-intent and finalize routes returned plain `dict`s, so their public shapes were undocumented. They now build pydantic models and declare them as `response_model`: `ProjectOut`, `ProjectListOut`, `ProjectDeletingOut`, `AssetOut`, `AssetListOut`, `ArtifactOut`, `ArtifactListOut`, `UploadIntentOut` and `FinalizedArtifactOut`.
 - One defect fell out of it. `idempotency.record` stores the response body as JSON with `json.dumps(..., default=str)`, so recording a pydantic model instead of a dict does not fail: it stores the model's `str()` as a JSON string, and a replay then answers a string where the first call answered an object. Two tests caught it (`test_project_create_replays_and_conflicts`, `test_restore_retry_with_the_same_key_replays`) and every `record` call now passes `model_dump()`. The `default=str` is what makes that mistake silent; tightening it is its own change.
