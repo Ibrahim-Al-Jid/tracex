@@ -27,6 +27,7 @@ from tracex.intelligence.models.contracts import (
     VerificationStatus,
     verification_message,
 )
+from tracex.intelligence.models.outage import fallback, is_outage
 from tracex.intelligence.models.providers import (
     AnthropicProvider,
     FakeProvider,
@@ -140,7 +141,8 @@ class ModelGateway:
             return result("timeout", "verification_timeout")
         except (KeyError, OSError, SecretStoreUnavailable):
             return result("unavailable", "credential_unavailable")
-        except Exception:
+        except Exception as exc:
+            log.warning("Model verification failed: %s", type(exc).__name__)
             return result("error", "verification_failed")
 
         adapter = self.providers[connection.provider]
@@ -198,8 +200,25 @@ class ModelGateway:
         charged = 0
         attempts: list[ModelUsageRecord] = []
 
+        def build(status: Literal["completed", "error", "cancelled"], error: GatewayError | None, *,
+                  content: str | None = None, usage: Usage | None = None, cost: Decimal | None = None) -> GenerationResponse:
+            """The one place an answer is built, so every answer satisfies the response contract.
+
+            An outage always leaves with its marked static fallback, and the fallback reports the same
+            call count and charge as the response, because both are taken from this dispatch here.
+            """
+            fields: dict[str, object] = {
+                "provider": request.provider, "model": model, "status": status,
+                "duration_seconds": monotonic() - started, "content": content, "usage": usage or Usage(),
+                "error": error, "cost": cost, "charged_tokens": charged, "model_calls": len(attempts),
+            }
+            if error is not None and is_outage(error.code):
+                fields["fallback"] = fallback(error.code, model_calls=len(attempts), charged_tokens=charged)
+            return GenerationResponse.model_validate(fields)
+
         def answer(response: GenerationResponse) -> _Dispatch:
-            return _Dispatch(response.model_copy(update={"charged_tokens": charged}), attempts)
+            return _Dispatch(build(response.status, response.error, content=response.content,
+                                   usage=response.usage, cost=response.cost), attempts)
 
         def note(status: Literal["completed", "error", "cancelled"], error_code: str | None, usage: Usage,
                  attempt_charge: int, cost: Decimal | None, attempt_started: float) -> None:
@@ -212,10 +231,7 @@ class ModelGateway:
 
         def refuse(code: ErrorCode) -> _Dispatch:
             """Answer without changing the request's recorded state (duplicates)."""
-            return answer(GenerationResponse(
-                provider=request.provider, model=model, status="cancelled" if code == "cancelled" else "error",
-                duration_seconds=monotonic() - started, error=error_for(code),
-            ))
+            return _Dispatch(build("cancelled" if code == "cancelled" else "error", error_for(code)), attempts)
 
         def failure(code: ErrorCode) -> _Dispatch:
             """Answer and let the same logical request be retried later."""
@@ -241,29 +257,64 @@ class ModelGateway:
             return failure("budget_exceeded")
 
         deadline = started + timeout
+        async def readiness() -> ErrorCode | None:
+            """The code to answer with when the connection is not usable, or None when it is.
+
+            The policy is application code and a local fault, so a failure in it is an answer, never an
+            escape and never a provider outage. Every readiness check in this request answers the same way.
+            """
+            try:
+                ready = await self._current_ready(connection, deadline, cancelled)
+            except ReviewCancelled:
+                return "cancelled"
+            except TimeoutError:
+                return "deadline_exceeded" if monotonic() >= deadline else "connection_not_ready"
+            except Exception as exc:
+                # A bug in the policy must not look like a deleted credential in the logs or the answer.
+                log.warning("The readiness policy failed and was answered as not ready: %s", type(exc).__name__)
+                return "connection_not_ready"
+            return None if ready else "connection_not_ready"
+
         payload = ProviderInput(model, profile, request.messages, output_limit, temperature)
+        code = await readiness()
+        if code is not None:
+            return failure(code)
         try:
-            if not await self._current_ready(connection, deadline, cancelled):
-                return failure("connection_not_ready")
             key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, cancelled)
         except ReviewCancelled:
             return failure("cancelled")
+        except KeyError:
+            # A missing or undecryptable secret is permanent: the key has to be replaced, and no provider
+            # call was made for it, so it is definitive and never carries the degraded fallback.
+            return failure("credential_unavailable")
         except TimeoutError:
-            return failure("timeout")
-        except Exception:
-            return failure("unavailable")
+            # The store did not answer in time. That is our own deadline if it has passed, and otherwise a
+            # store outage, which is transient and so retryable, but still never a provider outage.
+            return failure("deadline_exceeded" if monotonic() >= deadline else "secret_store_unavailable")
+        except Exception as exc:
+            # A store outage is transient, so the request can be retried; it is not an outage code, so the
+            # retries end as an error and never as the degraded static fallback. Nothing from the secret or
+            # the store's own error is logged, only the exception type.
+            log.warning("The provider credential could not be read: %s", type(exc).__name__)
+            return failure("secret_store_unavailable")
 
         # Counting input tokens is a metadata request: it never produces output and spends no call slot.
         if budget.exhausted:
             return failure("budget_exceeded")
+        if adapter.remote_token_count:
+            code = await readiness()
+            if code is not None:
+                return failure(code)
         try:
-            if adapter.remote_token_count and not await self._current_ready(connection, deadline, cancelled):
-                return failure("connection_not_ready")
             input_tokens = await _run(lambda: adapter.count_tokens(key, payload, deadline - monotonic()), deadline, cancelled)
             if type(input_tokens) is not int or input_tokens < 0:
                 return failure("malformed_response")
         except ReviewCancelled:
             return failure("cancelled")
+        except TimeoutError:
+            # A count that outlived the deadline is the deadline, not a provider timeout: the same rule the
+            # secret read follows, so the caller can tell "we ran out of time" from "the provider was slow".
+            return failure("deadline_exceeded" if monotonic() >= deadline else "timeout")
         except Exception as exc:
             return failure(normalize_error(exc).code)
 
@@ -272,29 +323,43 @@ class ModelGateway:
             if cancelled is not None and cancelled.is_set():
                 return failure("cancelled")
             if monotonic() >= deadline:
-                return failure("timeout")
-            try:
-                if not await self._current_ready(connection, deadline, cancelled):
-                    return failure("connection_not_ready")
-            except ReviewCancelled:
-                return failure("cancelled")
-            except TimeoutError:
-                return failure("timeout")
-            except Exception:
-                # The readiness policy is application code: a failure in it is an answer, not an escape.
-                return failure("unavailable")
+                return failure("deadline_exceeded")
+            code = await readiness()
+            if code is not None:
+                return failure(code)
+            # Readiness is a real round trip, so the deadline or a cancel can land during it. That case is
+            # caught after the reservation by the dispatched flag below, which gives the slot back; there is
+            # deliberately no second check here, because one guard with a test is worth more than two.
             reservation = budget.reserve(reserved)
             if reservation is None:
                 return failure("budget_exceeded")
-            charged += reservation.tokens
             attempt_started = monotonic()
+            dispatched = False
+
+            async def call() -> ProviderOutput:
+                nonlocal dispatched
+                dispatched = True
+                return await adapter.generate(key, payload, deadline - monotonic())
+
             try:
-                output = await _run(lambda: adapter.generate(key, payload, deadline - monotonic()), deadline, cancelled)
+                output = await _run(call, deadline, cancelled)
             except ReviewCancelled:
+                if not dispatched:
+                    # The cancel arrived before the call went out: nothing was dispatched, nothing is charged
+                    # and the call slot comes back with the tokens.
+                    budget.abandon(reservation)
+                    return failure("cancelled")
+                charged += reservation.tokens
                 # The call was dispatched, so its reservation stays charged.
                 note("cancelled", "cancelled", Usage(), reservation.tokens, None, attempt_started)
                 return failure("cancelled")
             except Exception as exc:
+                if not dispatched:
+                    # The deadline closed, or a cancel landed, before the call went out: no call was made,
+                    # so the reservation and its call slot both come back.
+                    budget.abandon(reservation)
+                    return failure("deadline_exceeded" if isinstance(exc, TimeoutError) else normalize_error(exc).code)
+                charged += reservation.tokens
                 error = normalize_error(exc)
                 attempt_charge = reservation.tokens
                 if definitive_response(exc):
@@ -303,6 +368,10 @@ class ModelGateway:
                     charged -= reservation.tokens
                     attempt_charge = 0
                 note("error", error.code, Usage(), attempt_charge, None, attempt_started)
+                if error.retryable and cancelled is not None and cancelled.is_set():
+                    # A cancel that lands with a retryable failure decides the answer: the retry it would have
+                    # stopped is never made, so the request ends cancelled rather than as an outage.
+                    return failure("cancelled")
                 if not error.retryable or attempt == 2:
                     return failure(error.code)
                 delay = max(0.25 * 2 ** attempt, retry_after(exc))
@@ -313,8 +382,9 @@ class ModelGateway:
                 except ReviewCancelled:
                     return failure("cancelled")
                 except TimeoutError:
-                    return failure("timeout")
+                    return failure("deadline_exceeded")
                 continue
+            charged += reservation.tokens
             response, attempt_charge = _complete(output, budget, reservation, started, request.provider, model, profile)
             charged += attempt_charge - reservation.tokens
             note(response.status, response.error.code if response.error is not None else None, response.usage,
@@ -329,7 +399,12 @@ class ModelGateway:
 
 def _complete(output: ProviderOutput, budget: ReviewBudget, reservation: Reservation, started: float,
               provider: str, model: str, profile: ModelProfile) -> tuple[GenerationResponse, int]:
-    """Reconcile one answered call against its reservation; returns the answer and what it charged."""
+    """Reconcile one answered call against its reservation; returns the answer and what it charged.
+
+    This is the only place a GenerationResponse is built outside ``build()``, because the charge it settles
+    depends on the provider's own usage and must be reconciled before the response exists. ``build()`` then
+    revalidates it against the same contract, so it cannot leave as an answer that breaks the invariants.
+    """
     usage = output.usage
     error: GatewayError | None = None
     total = usage.total_tokens
@@ -368,6 +443,10 @@ async def _run[T](operation: Callable[[], Awaitable[T]], deadline: float, cancel
         stop = asyncio.create_task(cancelled.wait())
         try:
             await asyncio.wait((call, stop), return_when=asyncio.FIRST_COMPLETED)
+            if call.done() and not call.cancelled():
+                # The call finished in the same tick the cancel arrived: settle the answer it produced
+                # instead of discarding work the provider did and billed for.
+                return call.result()
             if cancelled.is_set():
                 raise ReviewCancelled
             return call.result()
