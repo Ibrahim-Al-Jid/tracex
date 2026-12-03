@@ -200,8 +200,10 @@ def test_a_cancel_during_a_call_abandons_it_without_retrying():
     async def run():
         baseline = asyncio.all_tasks() - {asyncio.current_task()}
         result = await model_gateway.generate(CONNECTION, request(), budget, uuid4(), cancelled)
+        # Read the leftovers before any sleep: a leaked task must be visible here, not tidied away by time.
+        left = asyncio.all_tasks() - {asyncio.current_task()} - baseline
         await asyncio.sleep(0.05)
-        return result, asyncio.all_tasks() - {asyncio.current_task()} - baseline
+        return result, left
 
     result, left = asyncio.run(run())
     assert result.status == "cancelled" and result.fallback is None
@@ -370,6 +372,8 @@ def test_a_call_that_never_went_out_is_not_charged(monkeypatch):
     assert result.error.code == "timeout"
     assert result.model_calls == 0
     assert result.charged_tokens == budget.usage.charged_tokens == 0
+    # The call never went out, so it does not count against the review's call limit either.
+    assert budget.usage.calls == 0
     adapter.generate.assert_not_awaited()
 
 
@@ -457,3 +461,32 @@ def test_the_sdk_loggers_are_pinned_above_critical(caplog):
     with caplog.at_level(logging.DEBUG):
         logging.getLogger("httpx").debug("request body %s", CANARY)
     assert CANARY not in caplog.text
+
+def test_a_cancel_before_the_dispatch_spends_no_call_slot(monkeypatch):
+    from tracex.intelligence.models import gateway as gateway_module
+
+    real_run = gateway_module._run
+
+    async def run(operation, deadline, flag):
+        if getattr(operation, "__name__", "") == "call":
+            raise gateway_module.ReviewCancelled
+        return await real_run(operation, deadline, flag)
+
+    monkeypatch.setattr(gateway_module, "_run", run)
+    model_gateway, adapter = gateway(generate=AsyncMock(return_value=ANSWER))
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4(), asyncio.Event()))
+    assert (result.status, result.error.code) == ("cancelled", "cancelled")
+    assert result.model_calls == 0
+    assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
+    adapter.generate.assert_not_awaited()
+
+def test_the_gateway_validates_the_fallback_it_attaches(monkeypatch):
+    """answer() rebuilds the response through validation, so a bad fallback cannot slip in via model_copy."""
+    from tracex.intelligence.models import gateway as gateway_module
+
+    wrong = StaticFallback(reason="timeout", message="x", model_calls=1, charged_tokens=0)
+    monkeypatch.setattr(gateway_module, "fallback_for", lambda _response: wrong)
+    model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(503)] * 3))
+    with pytest.raises(ValidationError):
+        asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))

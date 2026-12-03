@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: R1.3 D4 review pass D (owner 4)
+- A call that never reached the provider no longer spends a review call slot. `ReviewBudget.abandon` gives back both the reservation and the slot, and the two never-dispatched branches use it, so a request whose deadline closed before the dispatch, or whose cancel arrived there, reports `model_calls` 0, writes no usage row, charges nothing and leaves the call count where it was. A dispatched call still keeps its slot, rejected or not, so the row count and the call count still agree.
+- The gateway rebuilds the response through validation when it attaches a fallback, instead of `model_copy`, so the fallback's own contract is enforced on the path that actually produces fallbacks and not only on hand-built ones.
+- A test now fails if the task cleanup after an abandoned call is removed: the leftovers are read before any sleep, so a leaked task cannot finish first and hide itself.
+- Two test counts in the PR body were corrected from a fresh run: widening the outage set fails 2 tests, and ignoring the cancel in the backoff fails 1 on this head.
+
 ## Unreleased: R1.3 D4 review passes A and B (owner 4)
 - A cancel that lands in the same tick as a completed call now settles that answer instead of discarding it: the provider did the work and billed for it, so the request completes with the reported usage and the row says completed. A cancel still abandons a call that has not finished.
 - Nothing is counted or charged for a call that never went out. The deadline and the cancel are re-checked after the readiness round trip and before anything is reserved, and the dispatch records whether the call actually started, so the window between the re-check and the dispatch cannot leave a 26-token charge and a `model_calls` of 1 for a request that made no call. The deadline starts when the request starts, before the token count, which is now pinned by a test with a count that outlives it.

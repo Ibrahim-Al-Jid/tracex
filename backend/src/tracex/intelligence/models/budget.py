@@ -96,6 +96,17 @@ class ReviewBudget:
         with self._lock:
             self._charged = max(0, self._charged - reservation.tokens)
 
+    def abandon(self, reservation: Reservation) -> None:
+        """Give back a reservation for an attempt that never reached the provider at all.
+
+        Unlike ``release``, this also returns the call slot. The call was never dispatched, so it must
+        not count against the review's call limit, must not write a usage row and must not be reported
+        as a call the review made. A dispatched call keeps its slot even when the provider rejected it.
+        """
+        with self._lock:
+            self._charged = max(0, self._charged - reservation.tokens)
+            self._calls = max(0, self._calls - 1)
+
     def settle(self, reservation: Reservation, reported: int, cost: Decimal | None = None) -> None:
         """Replace a reservation with the usage the provider reported."""
         with self._lock:

@@ -204,8 +204,9 @@ class ModelGateway:
             marked = response.model_copy(update={"charged_tokens": charged, "model_calls": len(attempts)})
             fallback = fallback_for(marked)
             if fallback is not None:
-                # An outage still gets an answer: the marked static one, never an empty result.
-                marked = marked.model_copy(update={"fallback": fallback})
+                # An outage still gets an answer: the marked static one, never an empty result. It is
+                # rebuilt through validation, because model_copy would skip the fallback's own check.
+                marked = GenerationResponse.model_validate({**marked.model_dump(), "fallback": fallback})
             return _Dispatch(marked, attempts)
 
         def note(status: Literal["completed", "error", "cancelled"], error_code: str | None, usage: Usage,
@@ -330,8 +331,9 @@ class ModelGateway:
                 output = await _run(call, deadline, cancelled)
             except ReviewCancelled:
                 if not dispatched:
-                    # The cancel arrived before the call went out: nothing was dispatched, nothing is charged.
-                    budget.release(reservation)
+                    # The cancel arrived before the call went out: nothing was dispatched, nothing is charged
+                    # and the call slot comes back with the tokens.
+                    budget.abandon(reservation)
                     return failure("cancelled")
                 charged += reservation.tokens
                 # The call was dispatched, so its reservation stays charged.
@@ -339,8 +341,9 @@ class ModelGateway:
                 return failure("cancelled")
             except Exception as exc:
                 if not dispatched:
-                    # The deadline passed between the check and the dispatch: no call was made.
-                    budget.release(reservation)
+                    # The deadline passed between the check and the dispatch: no call was made, so the
+                    # reservation and its call slot both come back.
+                    budget.abandon(reservation)
                     return failure(normalize_error(exc).code)
                 charged += reservation.tokens
                 error = normalize_error(exc)
