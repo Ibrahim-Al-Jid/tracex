@@ -85,9 +85,13 @@ export function ScanDetailPage() {
       </ol>
 
       {s.report_available && (
-        <p className="mt-4 flex items-center gap-2 text-sm text-fg-muted">
-          <CheckCircle2 size={15} aria-hidden="true" className="text-ok" /> A report is stored for this scan.
-        </p>
+        <div className="mt-4">
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/projects/${projectId}/scans/${scanId}/report`}>
+              <CheckCircle2 size={14} aria-hidden="true" className="text-ok" /> Open report
+            </Link>
+          </Button>
+        </div>
       )}
       {s.failure?.reason_code && (
         <p className="mt-4 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
