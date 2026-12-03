@@ -225,6 +225,24 @@ def test_model_connection_rotate_replays_and_conflicts(env):  # noqa: F811
     assert one(eng, "SELECT secret_ref FROM model_connections WHERE id=:c", c=cid).secret_ref == rotated
 
 
+def test_a_rotate_replay_survives_a_later_revoke(env):  # noqa: F811
+    """The recorded 200 is the answer to a retried rotate, even after the connection was revoked.
+
+    The ownership lookup excludes revoked connections, so a rotate that looked the row up before the
+    idempotency record would answer 404 to a request whose first attempt already succeeded.
+    """
+    eng, _, login = env
+    cl, h = login("a")
+    cid = cl.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h).json()["id"]
+    k = "idem-rotate-then-revoke"
+    first = cl.post(f"/v1/model-connections/{cid}/rotate", json={"api_key": OTHER_KEY}, headers=hk(h, k))
+    assert first.status_code == 200 and first.json()["status"] == "pending_verification"
+    assert cl.delete(f"/v1/model-connections/{cid}", headers=h).status_code == 204
+    again = cl.post(f"/v1/model-connections/{cid}/rotate", json={"api_key": OTHER_KEY}, headers=hk(h, k))
+    assert replay_of(again, first)["id"] == cid
+    assert count(eng, "SELECT count(*) FROM audit_events WHERE event_type='model_connection.rotate'") == 1
+
+
 def test_model_connection_delete_replays_and_conflicts(env):  # noqa: F811
     eng, _, login = env
     cl, h = login("a")

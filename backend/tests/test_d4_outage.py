@@ -710,3 +710,20 @@ def test_a_reservation_can_only_be_given_back_once():
     budget.abandon(held)
     # The other call is still in flight, so its slot and its charge are untouched.
     assert budget.usage.calls == 1 and budget.usage.charged_tokens == 26
+
+
+def test_settling_a_reservation_that_was_given_back_changes_nothing():
+    """A reservation settles once: a settle after an abandon or a second settle cannot move the charge."""
+    budget = ReviewBudget(12, 100)
+    given_back = budget.reserve(60)
+    assert given_back is not None
+    budget.abandon(given_back)
+    budget.settle(given_back, 10)
+    # Without the guard this leaves charged_tokens at -50 and frees budget another call should not have.
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (0, 0)
+
+    settled = budget.reserve(100)
+    assert settled is not None
+    budget.settle(settled, 30)
+    budget.settle(settled, 10)
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (1, 30)

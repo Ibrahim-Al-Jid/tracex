@@ -116,12 +116,16 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
     def rotate_connection(connection_id: str, body: RotateIn, idempotency_key: idempotency.IdempotencyKey,
                           p: Principal = Depends(verify_principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         """Replace the stored key. The connection goes back to pending_verification and must be verified again."""
-        row = owned_connection(conn, p.account_id, connection_id, lock=True)
+        # The replay is answered before the ownership lookup, for the same reason as the delete below: a
+        # connection revoked after a successful rotate is no longer returned by the ownership lookup, so a
+        # retry of that rotate must replay its recorded 200 instead of answering 404.
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="model_connection.rotate",
                                  key=idempotency_key,
-                                 payload={"connection_id": str(row.id), "api_key": body.api_key.get_secret_value()})
+                                 payload={"connection_id": str(parse_id(connection_id) or connection_id),
+                                          "api_key": body.api_key.get_secret_value()})
         if (stored := done.stored()) is not None:
             return done.replay(stored)
+        row = owned_connection(conn, p.account_id, connection_id, lock=True)
         new_ref = save_key(secrets, body.api_key.get_secret_value())
         conn.info.setdefault(PENDING_CONNECTION_CHANGES, []).append((new_ref, row.secret_ref))
         updated = conn.execute(
