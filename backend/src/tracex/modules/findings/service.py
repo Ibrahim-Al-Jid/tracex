@@ -8,6 +8,9 @@ occurrence has never been seen and an occurrence without evidence cannot be chec
 This module owns them so a second caller (a remediation stage, a purge, the report) can write or read the same rows
 under the same rules instead of re-deriving them.
 
+The reading side lives here too, so the list, one finding and the run's evidence are read under the same scoping rules
+the writes use: a run is read through its project, and a finding through its run.
+
 A candidate is what a check proposed and a validation decision is what the review made of it, so they are written
 together: a candidate with no decision would be an unreviewed finding waiting to be published by accident. A risk
 assessment is what the versioned policy made of the occurrence, written next to the occurrence it describes so a reader
@@ -20,8 +23,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, bindparam, text
 
+from tracex.core.errors import NotFound
+from tracex.core.pagination import decode_cursor, paginate, ts_key
 from tracex.modules.findings.identity import FP_VERSION
 
 # Every evidence row a tool observation produces supports the occurrence it was clustered into. A later stage may add
@@ -148,3 +153,103 @@ def record_risk_assessment(conn: Connection, *, project_id: Any, occurrence_id: 
              "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
         {"p": project_id, "o": occurrence_id, "v": policy_version, "s": severity, "c": confidence, "pr": priority,
          "ra": rationale})
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """One observation, as a list of them shows it: a locator and a digest, never a source snippet."""
+
+    evidence_id: Any
+    locator: str
+    content_digest: str
+    source_kind: str
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One run's sighting of a finding, with the evidence that supports it and the assessment made of it."""
+
+    finding_id: Any
+    occurrence_id: Any
+    weakness_id: str
+    validation_state: str
+    observation_state: str
+    severity: str
+    priority: str
+    confidence: Any
+    score: float | None
+    evidence: list[Evidence]
+
+
+def _occurrences(conn: Connection, *, project_id: Any, run_id: Any, after: list[str] | None = None,
+                 fetch: int | None = None, finding_id: Any = None) -> list[Finding]:
+    """Findings of one run in (weakness, finding, occurrence) order; ``after`` and ``fetch`` page it (keyset).
+
+    ``finding_id`` narrows the query to one finding's occurrences, so a single-finding read costs the same whether the
+    run has one finding or ten thousand, instead of reading the whole run and filtering in Python. The evidence of the
+    whole page is one query too: a page of two hundred findings used to run two hundred evidence queries.
+    """
+    occ = conn.execute(
+        text("SELECT o.id AS occ_id, f.id AS finding_id, f.weakness_id, o.validation_state, o.observation_state, "
+             "r.severity, r.priority, r.confidence, r.score FROM finding_occurrences o "
+             "JOIN findings f ON f.project_id=o.project_id AND f.id=o.finding_id "
+             "LEFT JOIN risk_assessments r ON r.project_id=o.project_id AND r.occurrence_id=o.id "
+             "WHERE o.project_id=:p AND o.run_id=:r "
+             "AND (CAST(:w AS text) IS NULL OR (f.weakness_id, f.id, o.id) > (CAST(:w AS text), CAST(:f AS uuid), CAST(:o AS uuid))) "
+             "AND (CAST(:fid AS uuid) IS NULL OR o.finding_id = CAST(:fid AS uuid)) "
+             "ORDER BY f.weakness_id, f.id, o.id LIMIT CAST(:l AS bigint)"),
+        {"p": project_id, "r": run_id, "l": fetch, "w": after[0] if after else None,
+         "f": after[1] if after else None, "o": after[2] if after else None, "fid": finding_id}).all()
+    if not occ:
+        return []
+    # One query for the page's evidence, grouped by occurrence: reading it per occurrence made the list cost grow with
+    # the page, which is the defect #40 fixed for a single finding, applied to the list.
+    evidence = conn.execute(
+        text("SELECT fe.occurrence_id, e.id, e.locator, e.content_digest, e.source_kind FROM finding_evidence fe "
+             "JOIN evidence e ON e.project_id=fe.project_id AND e.run_id=fe.run_id AND e.id=fe.evidence_id "
+             "WHERE fe.project_id=:p AND fe.occurrence_id IN :ids ORDER BY fe.occurrence_id, e.id")
+        .bindparams(bindparam("ids", expanding=True)),
+        {"p": project_id, "ids": [o.occ_id for o in occ]}).all()
+    by_occurrence: dict[Any, list[Evidence]] = {}
+    for e in evidence:
+        by_occurrence.setdefault(e.occurrence_id, []).append(
+            Evidence(evidence_id=e.id, locator=e.locator, content_digest=e.content_digest, source_kind=e.source_kind))
+    return [Finding(finding_id=o.finding_id, occurrence_id=o.occ_id, weakness_id=o.weakness_id,
+                    validation_state=o.validation_state, observation_state=o.observation_state,
+                    severity=o.severity or "unassessed", priority=o.priority or "triage",
+                    confidence=o.confidence, score=float(o.score) if o.score is not None else None,
+                    evidence=by_occurrence.get(o.occ_id, [])) for o in occ]
+
+
+def page(conn: Connection, *, project_id: Any, run_id: Any, size: int, cursor: str | None, secret: bytes
+         ) -> tuple[list[Finding], str | None]:
+    """One page of a run's findings, in (weakness, finding, occurrence) order, with the cursor that continues it."""
+    scope = f"findings:{project_id}:{run_id}"
+    after = decode_cursor(secret, scope, cursor, 3) if cursor else None
+    rows = _occurrences(conn, project_id=project_id, run_id=run_id, after=after, fetch=size + 1)
+    found = paginate(rows, size, secret, scope,
+                     lambda f: [f.weakness_id, str(f.finding_id), str(f.occurrence_id)])
+    return list(found.rows), found.next_cursor
+
+
+def find(conn: Connection, *, project_id: Any, run_id: Any, finding_id: Any) -> Finding:
+    """One finding of one run, read without touching the run's other findings."""
+    for f in _occurrences(conn, project_id=project_id, run_id=run_id, finding_id=finding_id):
+        return f
+    raise NotFound()
+
+
+def page_evidence(conn: Connection, *, project_id: Any, run_id: Any, size: int, cursor: str | None, secret: bytes
+                  ) -> tuple[list[Evidence], str | None]:
+    """One page of the run's evidence, oldest first, with the cursor that continues it."""
+    scope = f"evidence:{project_id}:{run_id}"
+    after = decode_cursor(secret, scope, cursor, 2) if cursor else None
+    rows = conn.execute(
+        text("SELECT id,locator,content_digest,source_kind,created_at FROM evidence WHERE project_id=:p AND run_id=:r "
+             "AND (CAST(:ts AS timestamptz) IS NULL OR (created_at, id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+             "ORDER BY created_at,id LIMIT :l"),
+        {"p": project_id, "r": run_id, "l": size + 1, "ts": after[0] if after else None,
+         "id": after[1] if after else None}).all()
+    found = paginate(rows, size, secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
+    return [Evidence(evidence_id=r.id, locator=r.locator, content_digest=r.content_digest, source_kind=r.source_kind)
+            for r in found.rows], found.next_cursor
