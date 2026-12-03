@@ -32,3 +32,8 @@ Stated plainly so nothing is assumed to work.
   feasibility and regression signal and not a detection rate over the 223-case benchmark. No case in the benchmark has the one
   weakness class the registered rules cover (CWE-614), so both scopes currently report 0 in-scope cases and 0 findings.
 - Status, report and export (ADR-029): states, stages, reason codes and messages are tested end to end; the export is the stored report and is checked against its digest. Not covered: the web has no status, report or export screen yet (owner 2); stage rows are not cancelled by a project purge; reports published before A6 are `report-0` and lack coverage and evidence entries; only three coarse stages exist, with no per-file progress.
+
+### Recorded, not fixed: two small D4 seams (from review of `5d58f94`)
+
+- `_complete()` builds a `GenerationResponse` outside `build()`, because the charge it settles comes from the provider's own reported usage and has to be reconciled before the response exists. It is revalidated when `build()` wraps it, and the code says so, but there are two construction sites instead of one.
+- `credential_expired` and `revoked` share the wording "before verifying again" in their fixed messages, which reads oddly for a credential the provider has already rejected. Changing the text is a message-table edit with test updates, so it is recorded here rather than folded into this branch.

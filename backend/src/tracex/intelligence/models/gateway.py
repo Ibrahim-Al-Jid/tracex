@@ -306,6 +306,10 @@ class ModelGateway:
                 return failure("malformed_response")
         except ReviewCancelled:
             return failure("cancelled")
+        except TimeoutError:
+            # A count that outlived the deadline is the deadline, not a provider timeout: the same rule the
+            # secret read follows, so the caller can tell "we ran out of time" from "the provider was slow".
+            return failure("deadline_exceeded" if monotonic() >= deadline else "timeout")
         except Exception as exc:
             return failure(normalize_error(exc).code)
 
@@ -359,6 +363,10 @@ class ModelGateway:
                     charged -= reservation.tokens
                     attempt_charge = 0
                 note("error", error.code, Usage(), attempt_charge, None, attempt_started)
+                if error.retryable and cancelled is not None and cancelled.is_set():
+                    # A cancel that lands with a retryable failure decides the answer: the retry it would have
+                    # stopped is never made, so the request ends cancelled rather than as an outage.
+                    return failure("cancelled")
                 if not error.retryable or attempt == 2:
                     return failure(error.code)
                 delay = max(0.25 * 2 ** attempt, retry_after(exc))
@@ -386,7 +394,12 @@ class ModelGateway:
 
 def _complete(output: ProviderOutput, budget: ReviewBudget, reservation: Reservation, started: float,
               provider: str, model: str, profile: ModelProfile) -> tuple[GenerationResponse, int]:
-    """Reconcile one answered call against its reservation; returns the answer and what it charged."""
+    """Reconcile one answered call against its reservation; returns the answer and what it charged.
+
+    This is the only place a GenerationResponse is built outside ``build()``, because the charge it settles
+    depends on the provider's own usage and must be reconciled before the response exists. ``build()`` then
+    revalidates it against the same contract, so it cannot leave as an answer that breaks the invariants.
+    """
     usage = output.usage
     error: GatewayError | None = None
     total = usage.total_tokens

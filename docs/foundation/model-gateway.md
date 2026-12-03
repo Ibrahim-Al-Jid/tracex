@@ -73,7 +73,7 @@ An outage is a request the model layer could not answer: the provider was unavai
 | `model_calls` | the generation attempts this request dispatched, retries included; the input-token count is a metadata request and is not one |
 | `charged_tokens` | what the request charged the review: 0 after released definitive rejections, the kept reservations after an unknown outcome |
 
-The fallback is a contract, not prose. `StaticFallback.reason` is a literal of the three outage codes, `degraded` is `Literal[True]`, and the message is built from `error_for(reason)` rather than copied from the error, so no provider text can reach it; `GenerationResponse` validates that a fallback carries an outage error of the same code. `GenerationResponse.model_calls` reports the same attempt count whether or not the request failed, and `fallback_for()` is the single place the fallback is built, so it is deterministic for the same outage: the content is fixed per code, not generated, and it carries no source text. The fallback is the model layer's answer for one request; turning it into a report section, and the deterministic findings that stand in for model judgment, is R1.5. Nothing in the running application consumes it yet.
+The fallback is a contract, not prose. `StaticFallback.reason` is a literal of the four outage codes, `degraded` is `Literal[True]`, and `message` is checked against the fixed table in `contracts.py` (`GATEWAY_ERROR_MESSAGES`, the same table `providers.ERROR_MESSAGES` is an alias of), so neither provider text nor a caller's own wording can reach it; `GenerationResponse` validates that a fallback carries an outage error of the same code, the same message, and the response's own call count and charge. The gateway builds it in one place, `outage.fallback(code, ...)`, inside the response builder; `fallback_for(response)` derives it back from an existing answer for callers that only hold the response. It is deterministic for the same outage: the content is fixed per code, not generated, and it carries no source text. The fallback is the model layer's answer for one request; turning it into a report section, and the deterministic findings that stand in for model judgment, is R1.5. Nothing in the running application consumes it yet.
 
 **Local faults never fall back.** A secret that cannot be read (deleted, denied, expired locally, or the store timed out before the deadline) answers `credential_unavailable`, and a failure inside the readiness policy answers `connection_not_ready` at every readiness check, the one before the secret read, the one before the token count and the one before each attempt, because it is one fault and it gets one answer. Both are definitive: no provider call was made, and a permanent fault must not be reported to the user as a temporary provider outage. The one local failure that still falls back is the request running out of its own time, and it says so: its reason is `deadline_exceeded`, never `timeout`, so a report cannot blame the provider for a request that never reached it. This paragraph is about generation: `verify` still reports an unreadable secret as `unavailable` with the code `credential_unavailable`, which is a D2 gap recorded in `known-gaps.md`.
 
@@ -83,7 +83,41 @@ The fallback is a contract, not prose. `StaticFallback.reason` is a literal of t
 
 **Cancel leaves nothing running.** Cancelling ends the request: an in-flight provider call is abandoned, its reservation stays charged because the provider may still bill it, and the response is `cancelled` with no fallback, because a cancel is not an outage. The pause before a retry is cancellable too, so a cancel during a backoff returns at once instead of waiting out the provider's `Retry-After`, and no retry is dispatched afterwards. A cancel never produces a background retry. A call that finishes in the same tick as the cancel is settled: a completed answer is kept, a definitive provider answer stands, and a retryable failure ends as `cancelled`, because a cancel is never retried.
 
-Covered by `backend/tests/test_d4_outage.py`, including the negative checks: each behaviour that test file pins was removed in turn and the matching test failed.
+Covered by `backend/tests/test_d4_outage.py`, including the negative checks: each row of the mutation table below was applied to this branch and the listed tests failed.
+
+| Behaviour removed | Tests that fail |
+| --- | --- |
+| the dispatch no longer records whether the call started | 17 |
+| the fallback is not attached to an outage answer | 16 |
+| the attempt count is not reported | 12 |
+| invalid is added to the outage set | 5 |
+| the readiness check before the count request is removed | 4 |
+| a readiness fault maps back to unavailable | 3 |
+| never-dispatched attempt releases its slot instead of abandoning it | 3 |
+| an error answer may carry the cancelled code | 2: `test_the_response_contract_is_total`, `test_the_status_and_the_error_code_are_tied_together` |
+| the backoff sleep ignores the cancel | 2: `test_a_cancel_during_the_backoff_ends_the_request_without_waiting_or_retrying`, `test_a_cancel_that_lands_between_attempts_ends_the_request_as_cancelled` |
+| the cancel check runs before a completed call is settled | 2: `test_a_cancel_in_the_same_tick_as_a_completed_call_settles_the_answer`, `test_a_call_that_fails_in_the_same_tick_as_the_cancel_settles_its_outcome` |
+| the same-tick settle is removed | 2: `test_a_cancel_in_the_same_tick_as_a_completed_call_settles_the_answer`, `test_a_call_that_fails_in_the_same_tick_as_the_cancel_settles_its_outcome` |
+| a cancelled answer need not carry the cancelled code | 1: `test_the_status_and_the_error_code_are_tied_together` |
+| a cancelled dispatched call stops charging the answer | 1: `test_a_cancel_during_a_call_abandons_it_without_retrying` |
+| a completed answer may be empty | 1: `test_the_status_and_the_error_code_are_tied_together` |
+| a reservation can be given back twice | 1: `test_a_reservation_can_only_be_given_back_once` |
+| a secret-read fault maps back to unavailable | 1: `test_a_secret_that_cannot_be_read_is_definitive_and_never_falls_back` |
+| an outage answer may omit its fallback | 1: `test_the_response_contract_is_total` |
+| the SDK logger pinning is dropped | 1: `test_the_sdk_loggers_are_pinned_above_critical` |
+| the attached fallback is built outside validation | 1: `test_the_gateway_validates_the_fallback_it_attaches` |
+| the cancel guard before a retryable return is removed | 1: `test_a_cancel_that_lands_with_the_last_retryable_failure_ends_as_cancelled` |
+| the cleanup after an abandoned call is removed | 1: `test_a_cancel_during_a_call_abandons_it_without_retrying` |
+| the count request's own deadline branch answers timeout | 1: `test_a_count_that_outlives_the_deadline_is_the_deadline_not_a_provider_timeout` |
+| the deadline origin moves after the token count | 1: `test_the_deadline_starts_when_the_request_starts_not_after_the_count` |
+| the fallback contract is loosened to any code and a bool degraded | 1: `test_the_fallback_can_only_carry_an_outage_code_and_a_true_degraded_flag` |
+| the fallback message is not checked against the fixed table | 1: `test_a_fallback_can_only_carry_the_fixed_message_for_its_reason` |
+| the local-fault log line is dropped | 1: `test_an_unreadable_secret_is_logged_by_type_and_never_with_the_secret` |
+| the loop-top cancel guard is removed | 1: `test_a_cancel_that_lands_between_attempts_ends_the_request_as_cancelled` |
+| the loop-top deadline answers timeout | 1: `test_the_deadline_starts_when_the_request_starts_not_after_the_count` |
+| the pause is compared with > instead of >= | 1: `test_a_retry_delay_equal_to_the_remaining_time_ends_the_request` |
+
+The table was recomputed on this branch, one mutation at a time, by removing the behaviour, running `test_d4_outage.py` and `test_model_gateway.py` (89 tests), and restoring the file; the counts are the tests that failed in that run. Two rows were run against their own test only, because the mutation otherwise makes a request sleep through its retries: the deadline origin and the loosened fallback contract.
 
 ## Usage and cost
 

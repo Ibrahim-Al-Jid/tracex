@@ -50,6 +50,28 @@ def verification_message(status: VerificationStatus, code: VerificationErrorCode
     return VERIFICATION_MESSAGES[status]
 
 
+#: The safe message for every code, and whether a retry can help. The fallback's message is checked
+#: against this table, so no provider text can reach a report through it.
+GATEWAY_ERROR_MESSAGES: dict[ErrorCode, tuple[str, bool]] = {
+    "invalid": ("The provider rejected the credentials.", False),
+    "credential_expired": ("The provider credential has expired. Replace it.", False),
+    "revoked": ("The credential has been revoked by the provider. Replace it.", False),
+    "rate_limited": ("The provider is limiting requests. Try again later.", True),
+    "unavailable": ("The model provider is temporarily unavailable.", True),
+    "timeout": ("The model request timed out.", True),
+    "malformed_response": ("The provider returned an invalid response.", False),
+    "provider_error": ("The provider request failed.", False),
+    "invalid_request": ("The selected model or generation parameters are not supported.", False),
+    "budget_exceeded": ("The review has reached its model usage limit.", False),
+    "cancelled": ("The model request was cancelled.", False),
+    "duplicate_request": ("This model request has already been submitted for the review.", False),
+    "connection_not_ready": ("A verified connection for the selected provider is required.", False),
+    "model_not_available": ("The credential cannot use the selected model.", False),
+    "credential_unavailable": ("The provider credential could not be read.", False),
+    "deadline_exceeded": ("The request ran out of its own time limit.", False),
+}
+
+
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
@@ -112,6 +134,13 @@ class StaticFallback(Contract):
     model_calls: int = Field(ge=0)
     charged_tokens: int = Field(ge=0)
 
+    @model_validator(mode="after")
+    def validate_message(self) -> StaticFallback:
+        """The message is the fixed one for the reason: no provider or caller text can reach a report."""
+        if self.message != GATEWAY_ERROR_MESSAGES[self.reason][0]:
+            raise ValueError("A fallback must carry the fixed message for its reason.")
+        return self
+
 
 class GenerationResponse(Contract):
     provider: str
@@ -145,8 +174,19 @@ class GenerationResponse(Contract):
         if self.fallback is not None:
             if self.error is None or not outage or self.fallback.reason != self.error.code:
                 raise ValueError("A fallback must answer the outage error it carries.")
+            if self.fallback.message != GATEWAY_ERROR_MESSAGES[self.fallback.reason][0]:
+                raise ValueError("A fallback must carry the fixed message for its reason.")
             if (self.fallback.model_calls, self.fallback.charged_tokens) != (self.model_calls, self.charged_tokens):
                 raise ValueError("A fallback must report the response's own call count and charge.")
-        if (self.error is None) != (self.status == "completed"):
-            raise ValueError("A completed answer carries no error, and an error is not a completed answer.")
+        if outage and self.status != "error":
+            raise ValueError("An outage answer is an error answer.")
+        if self.status == "cancelled" and (self.error is None or self.error.code != "cancelled"):
+            raise ValueError("A cancelled answer carries the cancelled code.")
+        if self.status == "error" and (self.error is None or self.error.code == "cancelled"):
+            raise ValueError("An error answer carries an error code other than cancelled.")
+        if self.status == "completed":
+            if self.error is not None:
+                raise ValueError("A completed answer carries no error.")
+            if not self.content or not self.content.strip():
+                raise ValueError("A completed answer carries content.")
         return self

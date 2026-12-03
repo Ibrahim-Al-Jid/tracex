@@ -326,7 +326,11 @@ def test_a_cancel_in_the_same_tick_as_a_completed_call_settles_the_answer():
 
 
 def test_a_deadline_that_passes_during_the_readiness_check_dispatches_nothing(monkeypatch):
-    """The readiness check is a round trip: the deadline is re-checked after it, before anything is reserved."""
+    """The readiness check is a round trip, and the deadline can land during it: the reservation comes back.
+
+    There is one guard, not two: the dispatched flag sees that the call never went out and returns the
+    reservation, so a deadline that passes here costs no call slot and no tokens.
+    """
     from tracex.intelligence.models import gateway as gateway_module
 
     class Clock:
@@ -411,14 +415,16 @@ def test_the_deadline_starts_when_the_request_starts_not_after_the_count(monkeyp
 # --- the fallback is a contract, not prose --------------------------------------------------------
 
 def test_the_fallback_can_only_carry_an_outage_code_and_a_true_degraded_flag():
+    # Each case carries the right fixed message, so only the code and the flag can be what fails.
     with pytest.raises(ValidationError):
-        StaticFallback(reason="invalid", message="x", model_calls=0, charged_tokens=0)
+        StaticFallback(reason="invalid", message=error_for("invalid").message, model_calls=0, charged_tokens=0)
     with pytest.raises(ValidationError):
-        StaticFallback(reason="timeout", message="x", degraded=False, model_calls=0, charged_tokens=0)
+        StaticFallback(reason="timeout", message=error_for("timeout").message, degraded=False,
+                       model_calls=0, charged_tokens=0)
 
 
 def test_a_fallback_must_answer_the_outage_error_it_carries():
-    answer = StaticFallback(reason="unavailable", message="x", model_calls=1, charged_tokens=0)
+    answer = build_fallback("unavailable", model_calls=1, charged_tokens=0)
     with pytest.raises(ValidationError):
         GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
                            error=error_for("invalid"), fallback=answer)
@@ -492,7 +498,7 @@ def test_the_gateway_validates_the_fallback_it_attaches(monkeypatch):
     """answer() rebuilds the response through validation, so a bad fallback cannot slip in via model_copy."""
     from tracex.intelligence.models import gateway as gateway_module
 
-    wrong = StaticFallback(reason="timeout", message="x", model_calls=1, charged_tokens=0)
+    wrong = build_fallback("timeout", model_calls=1, charged_tokens=0).model_copy(update={"message": "x"})
     monkeypatch.setattr(gateway_module, "fallback", lambda *_args, **_kwargs: wrong)
     model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(503)] * 3))
     with pytest.raises(ValidationError):
@@ -546,6 +552,87 @@ def test_a_retryable_failure_in_the_same_tick_as_the_cancel_ends_as_cancelled():
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4(), cancelled))
     assert (result.status, result.error.code) == ("cancelled", "cancelled")
     assert result.fallback is None
+
+
+def test_a_cancel_that_lands_with_the_last_retryable_failure_ends_as_cancelled():
+    """The third failure has no retry left to stop, so the guard has to be at the return, not the loop top."""
+    cancelled = asyncio.Event()
+    calls = {"n": 0}
+
+    async def fail_three_times(*_args):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            cancelled.set()
+        raise response_error(503)
+
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=fail_three_times))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4(), cancelled))
+    assert (result.status, result.error.code) == ("cancelled", "cancelled")
+    assert result.fallback is None
+    assert adapter.generate.await_count == 3
+
+
+def test_a_count_that_outlives_the_deadline_is_the_deadline_not_a_provider_timeout(monkeypatch):
+    """The count request follows the secret read's rule: past the deadline is our clock, earlier is a timeout."""
+    from tracex.intelligence.models import gateway as gateway_module
+
+    class Clock:
+        now = 1000.0
+
+        def __call__(self) -> float:
+            return self.now
+
+    clock = Clock()
+    monkeypatch.setattr(gateway_module, "monotonic", clock)
+
+    async def count_past_the_deadline(*_args):
+        clock.now = 10_000.0  # the count burns the whole request timeout
+        raise TimeoutError
+
+    late, late_adapter = gateway()
+    late_adapter.count_tokens = AsyncMock(side_effect=count_past_the_deadline)
+    past = asyncio.run(late.generate(CONNECTION, request(timeout_seconds=1), late.new_budget(), uuid4()))
+    assert (past.status, past.error.code) == ("error", "deadline_exceeded")
+    assert past.fallback is not None and past.fallback.reason == "deadline_exceeded"
+    assert past.model_calls == 0
+    late_adapter.generate.assert_not_awaited()
+
+    early, early_adapter = gateway()
+    early_adapter.count_tokens = AsyncMock(side_effect=TimeoutError)
+    before = asyncio.run(early.generate(CONNECTION, request(timeout_seconds=1), early.new_budget(), uuid4()))
+    # The deadline is still ahead, so this is the count's own timeout and a provider outage.
+    assert (before.error.code, before.fallback.reason) == ("timeout", "timeout")
+    early_adapter.generate.assert_not_awaited()
+
+
+def test_a_fallback_can_only_carry_the_fixed_message_for_its_reason():
+    """The message is not free text: a caller cannot attach its own wording, and the built one passes."""
+    with pytest.raises(ValidationError):
+        StaticFallback(reason="unavailable", message="upstream said: boom", model_calls=0, charged_tokens=0)
+    with pytest.raises(ValidationError):
+        StaticFallback(reason="unavailable", message=error_for("timeout").message, model_calls=0, charged_tokens=0)
+    fixed = build_fallback("unavailable", model_calls=1, charged_tokens=0)
+    assert fixed.message == error_for("unavailable").message
+
+
+def test_the_status_and_the_error_code_are_tied_together():
+    """A cancelled answer carries the cancelled code, an error answer carries another one, and both are total."""
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="cancelled", duration_seconds=0.1,
+                           error=error_for("unavailable"), charged_tokens=0, model_calls=1,
+                           fallback=build_fallback("unavailable", model_calls=1, charged_tokens=0))
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
+                           error=error_for("cancelled"), charged_tokens=0, model_calls=0)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="cancelled", duration_seconds=0.1,
+                           charged_tokens=0, model_calls=0)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="completed", content="  ", duration_seconds=0.1,
+                           charged_tokens=0, model_calls=1)
+    cancelled = GenerationResponse(provider="openai", model="m", status="cancelled", duration_seconds=0.1,
+                                   error=error_for("cancelled"), charged_tokens=0, model_calls=0)
+    assert cancelled.error is not None and cancelled.error.code == "cancelled"
 
 
 def test_a_reservation_can_only_be_given_back_once():
