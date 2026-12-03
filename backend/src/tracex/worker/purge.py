@@ -12,10 +12,11 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine
 
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
+from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.modules.projects.purge import purge_due_projects
 
@@ -37,7 +38,7 @@ def main() -> None:
 
     settings: Settings = get_settings()
     logging.basicConfig(level=settings.log_level)
-    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    engine = make_engine(settings.database_url)
     store = LocalObjectStore(Path(settings.object_store_dir))
     projects, rows, objects = run_pass(engine, store, load_limits(), datetime.now(UTC), limit=args.limit)
     logging.getLogger("tracex.purge").info(

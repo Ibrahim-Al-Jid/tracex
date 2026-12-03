@@ -97,9 +97,12 @@ are a starting point to argue with; the useful output is the shape of the curve 
 1. The status endpoint must not re-read and re-hash the report on every poll. #36 made the digest check correct; the
    digest is stored (`reports.projection_digest`), so a load test should measure whether re-verifying the payload per
    request is cheap, and if not, the verified state belongs on the run rather than being recomputed per poll.
-2. The connection pool is `pool_size=5, max_overflow=5` per process (`infrastructure/database/session.py`). Three API
-   processes already ask Postgres for 30 connections, and Postgres defaults to 100. Decide the pool budget per process,
-   and if instances multiply, put pgbouncer in front rather than growing the pool.
+2. The connection pool is stated once, in `infrastructure/database/session.py:make_engine`: 5 held, 10 more allowed,
+   5 seconds to wait, and the API, the worker and the purge all build their engine with it. Before that the three
+   entrypoints took SQLAlchemy's defaults (15 per process, a 30-second wait) and `make_engine` was a helper nothing
+   called. A request that cannot get a connection is answered `503 unavailable, retryable`. Postgres defaults to 100
+   connections, 97 usable, so six saturated processes fit and seven do not; the arithmetic, the process cap and the
+   alternative for when the count grows are in the connection-budget decision note.
 3. The rate limiter and the idempotency cache live in one process. A second API instance doubles every bucket and can
    replay a mutation. Shared storage comes before scale-out, not after.
 4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.

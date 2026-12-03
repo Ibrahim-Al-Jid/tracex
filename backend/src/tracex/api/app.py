@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Connection, Engine
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from tracex.api import routes_auth, routes_extra, routes_projects, routes_scans, routes_uploads
 from tracex.api.deps import Deps
@@ -24,6 +25,7 @@ from tracex.core.errors import (
     Malformed,
     NotFound,
     Unauthenticated,
+    Unavailable,
     Unprocessable,
 )
 from tracex.core.limits import Limits
@@ -83,6 +85,10 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             response = await call_next(request)
         except DomainError as exc:  # raised inside dependencies/middleware-level code
             response = _err(status_for(exc), exc.code, exc.message, exc.retryable)
+        except PoolTimeout:  # no connection came free within pool_timeout: a service condition, not a bug
+            log.error("database pool exhausted", exc_info=True)
+            response = _err(status_for(Unavailable()), Unavailable.code, "The service is busy; retry shortly.",
+                            retryable=True)
         except Exception:  # noqa: BLE001
             log.error("unhandled error", exc_info=True)
             response = _err(500, "internal_error", "Something went wrong.")
