@@ -56,9 +56,9 @@ class ConnectionVerificationService:
 
     def _claim(self, account_id: UUID, connection_id: str, attempt_id: UUID) -> ModelConnection:
         with self.engine.begin() as conn:
+            # owned_connection already excludes revoked rows (revoked_at is set with status 'revoked'), so a
+            # revoked connection answers 404 here; there is no second status check to make.
             row = owned_connection(conn, account_id, connection_id, lock=True)
-            if row.status == "revoked":
-                raise Conflict("Replace the revoked credential before verifying again.")
             now = conn.execute(select(func.clock_timestamp())).scalar_one()
             if row.status == "verifying" and row.verification_deadline > now:
                 raise Conflict("Verification is already in progress.")

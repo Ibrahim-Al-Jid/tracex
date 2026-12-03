@@ -223,11 +223,20 @@ def test_model_connection_states_match_blueprint(env):  # noqa: F811
     with eng.begin() as c:
         acc = c.execute(text("INSERT INTO accounts(email,display_name) VALUES ('s-state@x.test','n') RETURNING id")).scalar_one()
         states = ("pending_verification", "ready", "unavailable", "revoked", "invalid",
-                  "rate_limited", "timeout", "malformed_response", "error")
+                  "rate_limited", "timeout", "malformed_response", "model_not_available", "error")
         for st in states:
             c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r',:s)"),
                       {"a": acc, "s": st})
-    for bad in ("pending", "verified", "failed", "verifying"):
+        # verifying is a real state, but only with its claim: the status check alone would accept it.
+        c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status,verification_attempt_id,"
+                       "verification_deadline) VALUES (:a,'fake','r','verifying',gen_random_uuid(),now()+interval '10 seconds')"),
+                  {"a": acc})
+    for bad in ("pending", "verified", "failed"):
         with pytest.raises(IntegrityError), eng.begin() as c:
             c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r',:s)"),
                       {"a": acc, "s": bad})
+    # A state outside the list is rejected by the status constraint itself, which is what this test is about.
+    with pytest.raises(IntegrityError) as rejected, eng.begin() as c:
+        c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r','verified')"),
+                  {"a": acc})
+    assert "ck_model_connections_status" in str(rejected.value)

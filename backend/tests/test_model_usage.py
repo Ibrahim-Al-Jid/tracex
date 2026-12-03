@@ -66,7 +66,7 @@ def _rejection(status: int) -> openai.APIStatusError:
     return openai.APIStatusError("rejected", response=response, body={})
 
 
-def test_one_row_per_call_with_tokens_and_the_request_reference(engine) -> None:
+def test_one_row_per_call_with_the_call_fields_and_the_request_id(engine) -> None:
     world = make_world(engine)
     scope = UsageScope(world["project_id"], world["run_id"], _agent_run(engine, world))
     model_gateway, adapter = _gateway(sink=ModelUsageWriter(engine, scope))
@@ -82,9 +82,14 @@ def test_one_row_per_call_with_tokens_and_the_request_reference(engine) -> None:
     assert len(rows) == 2
     failed, completed = rows
     assert (failed.tokens_in, failed.tokens_out, failed.cost) == (0, 0, None)
-    assert failed.provider_request_ref == str(failed_id)
+    # The row says what was called and how it ended, not only what it cost.
+    assert (failed.provider, failed.model) == ("openai", "gpt-5.4-mini")
+    assert (failed.status, failed.error_code) == ("error", "invalid")
+    assert failed.duration_ms >= 0
+    assert failed.request_id == str(failed_id)
     assert (completed.tokens_in, completed.tokens_out) == (10, 5)
-    assert completed.provider_request_ref == str(completed_id)
+    assert (completed.status, completed.error_code) == ("completed", None)
+    assert completed.request_id == str(completed_id)
     assert completed.run_id == world["run_id"] and completed.agent_run_id == scope.agent_run_id
     assert CANARY not in str(rows)
 
@@ -135,6 +140,7 @@ def test_stored_rows_sum_to_the_budget_charge_including_a_timed_out_attempt(engi
     timed_out, answered = rows
     # The unknown outcome reported no usage, but the 26-token reservation it kept is stored with it.
     assert (timed_out.tokens_in, timed_out.tokens_out, timed_out.charged_tokens) == (0, 0, 26)
+    assert (timed_out.status, timed_out.error_code) == ("error", "timeout")
     assert (answered.tokens_in, answered.tokens_out, answered.charged_tokens) == (10, 5, 15)
     assert sum(row.charged_tokens for row in rows) == budget.usage.charged_tokens == 41
     assert len(rows) == budget.usage.calls
