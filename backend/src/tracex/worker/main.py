@@ -18,18 +18,26 @@ from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews import pipeline
 
 log = logging.getLogger("tracex.worker")
 
 
 def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
              now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str | None:
-    """Process at most one job. Returns the final run state, or None when the queue is empty."""
+    """Process at most one job. Returns the final run state, or None when the queue is empty.
+
+    A job that has used every attempt it is allowed is closed here, in the claim's transaction, and answers None too:
+    it produced no run state because nothing ran it.
+    """
     if settings.analyzer_tool_root is None:
         raise RuntimeError("TRACEX_ANALYZER_TOOL_ROOT is required to run the worker")
     with engine.begin() as conn:
-        job = leases.claim_next(conn, worker_id, now(), limits.lease_seconds)
+        claimed = leases.claim_next(conn, worker_id, now(), limits.lease_seconds)
+        if isinstance(claimed, leases.Exhausted):
+            pipeline.abandon(conn, claimed, now())
+            return None
+    job = claimed
     if job is None:
         return None
     # The lease is short on purpose (a crashed worker must not hold a job). A long run therefore has to keep
@@ -48,7 +56,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
     try:
-        return process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now())
+        return pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now())
     finally:
         stop.set()
         beat_thread.join(timeout=5.0)

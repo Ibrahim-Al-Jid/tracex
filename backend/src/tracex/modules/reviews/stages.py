@@ -70,6 +70,20 @@ def cancel_open(c: Connection, project_id: Any, run_id: Any, now: datetime) -> N
         {"n": now, "p": project_id, "r": run_id})
 
 
+def fail_open(c: Connection, project_id: Any, run_id: Any, now: datetime,
+              reason: str = "internal_error") -> None:
+    """Fail every stage that has not finished, when the run can go no further.
+
+    The job-side counterpart of :func:`cancel_open`: a job that has used every attempt it is allowed stops where it
+    is, and the stages it never reached say they failed instead of staying queued for ever. A stage that already
+    finished is not rewritten.
+    """
+    c.execute(
+        text("UPDATE stage_runs SET state='failed', reason=:re, ended_at=:n, updated_at=:n "
+             "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
+        {"re": reason, "n": now, "p": project_id, "r": run_id})
+
+
 def fail_and_skip(c: Connection, project_id: Any, run_id: Any, failed_stage: str, now: datetime,
                   reason: str | None) -> None:
     """Fail the stage that broke and skip every later one, so the run says what was not attempted."""
