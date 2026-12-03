@@ -18,13 +18,16 @@ VerificationErrorCode = Literal[
     "model_not_available",
 ]
 
-#: The codes that mean the provider could not serve the request now, so the static path has to stand.
-OutageCode = Literal["unavailable", "timeout", "rate_limited"]
+#: The codes that mean the model layer could not answer this request, so the static path has to stand:
+#: the provider was unavailable, the provider timed out, the provider was still rate limiting, or the
+#: request ran out of its own time before a provider call could be made.
+OutageCode = Literal["unavailable", "timeout", "rate_limited", "deadline_exceeded"]
+OUTAGE_CODES: frozenset[OutageCode] = frozenset({"unavailable", "timeout", "rate_limited", "deadline_exceeded"})
 
 ErrorCode = Literal[
     "invalid", "credential_expired", "revoked", "rate_limited", "unavailable", "timeout", "malformed_response", "provider_error",
     "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready", "model_not_available",
-    "credential_unavailable",
+    "credential_unavailable", "deadline_exceeded",
 ]
 
 VERIFICATION_MESSAGES: dict[VerificationStatus, str] = {
@@ -129,8 +132,21 @@ class GenerationResponse(Contract):
     fallback: StaticFallback | None = None
 
     @model_validator(mode="after")
-    def validate_fallback(self) -> Self:
-        """A fallback answers one outage, and it cannot claim to answer anything else."""
-        if self.fallback is not None and (self.error is None or self.error.code != self.fallback.reason):
-            raise ValueError("A fallback must carry the outage error it answers.")
+    def validate_outcome(self) -> Self:
+        """One total invariant: an outage always carries its fallback, and nothing else does.
+
+        A caller can therefore read the fallback alone, or the status alone, and be right: an outage
+        answer is `error` with a fallback, a completed answer has neither, and a fallback never reports
+        numbers that differ from the response's own.
+        """
+        outage = self.error is not None and self.error.code in OUTAGE_CODES
+        if outage and self.fallback is None:
+            raise ValueError("An outage answer must carry its fallback.")
+        if self.fallback is not None:
+            if self.error is None or not outage or self.fallback.reason != self.error.code:
+                raise ValueError("A fallback must answer the outage error it carries.")
+            if (self.fallback.model_calls, self.fallback.charged_tokens) != (self.model_calls, self.charged_tokens):
+                raise ValueError("A fallback must report the response's own call count and charge.")
+        if (self.error is None) != (self.status == "completed"):
+            raise ValueError("A completed answer carries no error, and an error is not a completed answer.")
         return self

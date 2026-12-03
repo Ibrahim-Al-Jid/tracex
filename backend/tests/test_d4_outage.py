@@ -20,7 +20,8 @@ from tests.test_model_gateway import CANARY, CONNECTION, gateway, request, respo
 from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GatewayError, GenerationResponse, StaticFallback, Usage
-from tracex.intelligence.models.outage import OUTAGE_CODES, fallback_for, is_outage
+from tracex.intelligence.models.outage import fallback as build_fallback
+from tracex.intelligence.models.outage import fallback_for, is_outage
 from tracex.intelligence.models.providers import ProviderOutput, error_for
 
 ANSWER = ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))
@@ -141,7 +142,7 @@ def test_a_completed_answer_carries_no_fallback():
     assert fallback_for(result) is None
 
 
-@pytest.mark.parametrize("code", sorted(OUTAGE_CODES))
+@pytest.mark.parametrize("code", ["rate_limited", "timeout", "unavailable"])
 def test_every_outage_message_is_safe(code):
     """Each outage the gateway answers carries the fixed message, never provider internals."""
     model_gateway, _ = gateway(generate=AsyncMock(side_effect=_outage_exception(code)))
@@ -348,8 +349,11 @@ def test_a_deadline_that_passes_during_the_readiness_check_dispatches_nothing(mo
     model_gateway.is_current_ready = policy
     budget = ReviewBudget(12, 24_000)
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
-    assert result.error.code == "timeout"
-    assert result.model_calls == 0 and result.fallback.reason == "timeout"
+    assert result.error.code == "deadline_exceeded"
+    assert result.model_calls == 0 and result.fallback.reason == "deadline_exceeded"
+    # The safe message for our own clock is its own, so a report cannot call it a provider timeout.
+    assert result.fallback.message == error_for("deadline_exceeded").message
+    assert "provider" not in result.fallback.message
     # Nothing was reserved, so no call slot was spent and nothing was charged.
     assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
     adapter.generate.assert_not_awaited()
@@ -370,7 +374,7 @@ def test_a_call_that_never_went_out_is_not_charged(monkeypatch):
     model_gateway, adapter = gateway(generate=AsyncMock(return_value=ANSWER))
     budget = ReviewBudget(12, 24_000)
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
-    assert result.error.code == "timeout"
+    assert result.error.code == "deadline_exceeded"
     assert result.model_calls == 0
     assert result.charged_tokens == budget.usage.charged_tokens == 0
     # The call never went out, so it does not count against the review's call limit either.
@@ -398,10 +402,11 @@ def test_the_deadline_starts_when_the_request_starts_not_after_the_count(monkeyp
     model_gateway, adapter = gateway(count_tokens=AsyncMock(side_effect=slow_count))
     budget = ReviewBudget(12, 24_000)
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
-    assert result.error.code == "timeout"
+    assert result.error.code == "deadline_exceeded"
     assert result.model_calls == 0
     assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
     adapter.generate.assert_not_awaited()
+
 
 # --- the fallback is a contract, not prose --------------------------------------------------------
 
@@ -426,11 +431,12 @@ def test_the_fallback_message_is_the_fixed_one_and_not_whatever_the_error_carrie
         provider="openai", model="m", status="error", duration_seconds=0.1,
         error=GatewayError(code="unavailable", message="upstream said: boom", retryable=True),
         charged_tokens=0, model_calls=1,
+        fallback=build_fallback("unavailable", model_calls=1, charged_tokens=0),
     )
-    fallback = fallback_for(response)
-    assert fallback is not None
-    assert fallback.message == error_for("unavailable").message
-    assert "boom" not in fallback.message
+    rebuilt = fallback_for(response)
+    assert rebuilt is not None
+    assert rebuilt.message == error_for("unavailable").message
+    assert "boom" not in rebuilt.message
 
 
 # --- a programming error is logged by type, never by content --------------------------------------
@@ -487,7 +493,75 @@ def test_the_gateway_validates_the_fallback_it_attaches(monkeypatch):
     from tracex.intelligence.models import gateway as gateway_module
 
     wrong = StaticFallback(reason="timeout", message="x", model_calls=1, charged_tokens=0)
-    monkeypatch.setattr(gateway_module, "fallback_for", lambda _response: wrong)
+    monkeypatch.setattr(gateway_module, "fallback", lambda *_args, **_kwargs: wrong)
     model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(503)] * 3))
     with pytest.raises(ValidationError):
         asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+
+def test_the_response_contract_is_total():
+    """An outage always carries its fallback, and a fallback never contradicts its response."""
+    outage = error_for("unavailable")
+    good = build_fallback("unavailable", model_calls=1, charged_tokens=0)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
+                           error=outage, charged_tokens=0, model_calls=1)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
+                           error=outage, charged_tokens=3, model_calls=1, fallback=good)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="completed", duration_seconds=0.1,
+                           error=outage, charged_tokens=0, model_calls=1, fallback=good)
+    with pytest.raises(ValidationError):
+        GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
+                           charged_tokens=0, model_calls=1)
+    # And the valid shape round-trips.
+    valid = GenerationResponse(provider="openai", model="m", status="error", duration_seconds=0.1,
+                               error=outage, charged_tokens=0, model_calls=1, fallback=good)
+    assert valid.fallback is not None and valid.fallback.message == error_for("unavailable").message
+
+
+def test_a_call_that_fails_in_the_same_tick_as_the_cancel_settles_its_outcome():
+    """The rule is settle what finished, then apply the cancel: a definitive answer stands."""
+    cancelled = asyncio.Event()
+
+    async def reject_and_cancel(*_args):
+        cancelled.set()
+        raise response_error(401)
+
+    model_gateway, _ = gateway(generate=AsyncMock(side_effect=reject_and_cancel))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4(), cancelled))
+    assert (result.status, result.error.code) == ("error", "invalid")
+    assert result.fallback is None
+
+
+def test_a_retryable_failure_in_the_same_tick_as_the_cancel_ends_as_cancelled():
+    """The same rule the other way: what is left is a retry, and a cancel is never retried."""
+    cancelled = asyncio.Event()
+
+    async def fail_and_cancel(*_args):
+        cancelled.set()
+        raise response_error(503)
+
+    model_gateway, _ = gateway(generate=AsyncMock(side_effect=fail_and_cancel))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4(), cancelled))
+    assert (result.status, result.error.code) == ("cancelled", "cancelled")
+    assert result.fallback is None
+
+
+def test_a_reservation_can_only_be_given_back_once():
+    """A second release or abandon cannot return a slot or tokens another in-flight call holds."""
+    budget = ReviewBudget(12, 24_000)
+    reservation = budget.reserve(26)
+    assert reservation is not None
+    budget.abandon(reservation)
+    budget.abandon(reservation)
+    budget.release(reservation)
+    assert budget.usage.calls == 0 and budget.usage.charged_tokens == 0
+
+    held = budget.reserve(26)
+    assert held is not None
+    first = budget.reserve(26)
+    assert first is not None
+    budget.abandon(held)
+    # The other call is still in flight, so its slot and its charge are untouched.
+    assert budget.usage.calls == 1 and budget.usage.charged_tokens == 26

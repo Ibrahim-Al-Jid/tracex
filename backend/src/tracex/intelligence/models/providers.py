@@ -109,6 +109,7 @@ ERROR_MESSAGES: dict[ErrorCode, tuple[str, bool]] = {
     "connection_not_ready": ("A verified connection for the selected provider is required.", False),
     "model_not_available": ("The credential cannot use the selected model.", False),
     "credential_unavailable": ("The provider credential could not be read.", False),
+    "deadline_exceeded": ("The request ran out of its own time limit.", False),
 }
 
 

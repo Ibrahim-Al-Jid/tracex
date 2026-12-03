@@ -27,7 +27,7 @@ from tracex.intelligence.models.contracts import (
     VerificationStatus,
     verification_message,
 )
-from tracex.intelligence.models.outage import fallback_for
+from tracex.intelligence.models.outage import fallback, is_outage
 from tracex.intelligence.models.providers import (
     AnthropicProvider,
     FakeProvider,
@@ -200,14 +200,25 @@ class ModelGateway:
         charged = 0
         attempts: list[ModelUsageRecord] = []
 
+        def build(status: Literal["completed", "error", "cancelled"], error: GatewayError | None, *,
+                  content: str | None = None, usage: Usage | None = None, cost: Decimal | None = None) -> GenerationResponse:
+            """The one place an answer is built, so every answer satisfies the response contract.
+
+            An outage always leaves with its marked static fallback, and the fallback reports the same
+            call count and charge as the response, because both are taken from this dispatch here.
+            """
+            fields: dict[str, object] = {
+                "provider": request.provider, "model": model, "status": status,
+                "duration_seconds": monotonic() - started, "content": content, "usage": usage or Usage(),
+                "error": error, "cost": cost, "charged_tokens": charged, "model_calls": len(attempts),
+            }
+            if error is not None and is_outage(error.code):
+                fields["fallback"] = fallback(error.code, model_calls=len(attempts), charged_tokens=charged)
+            return GenerationResponse.model_validate(fields)
+
         def answer(response: GenerationResponse) -> _Dispatch:
-            marked = response.model_copy(update={"charged_tokens": charged, "model_calls": len(attempts)})
-            fallback = fallback_for(marked)
-            if fallback is not None:
-                # An outage still gets an answer: the marked static one, never an empty result. It is
-                # rebuilt through validation, because model_copy would skip the fallback's own check.
-                marked = GenerationResponse.model_validate({**marked.model_dump(), "fallback": fallback})
-            return _Dispatch(marked, attempts)
+            return _Dispatch(build(response.status, response.error, content=response.content,
+                                   usage=response.usage, cost=response.cost), attempts)
 
         def note(status: Literal["completed", "error", "cancelled"], error_code: str | None, usage: Usage,
                  attempt_charge: int, cost: Decimal | None, attempt_started: float) -> None:
@@ -220,10 +231,7 @@ class ModelGateway:
 
         def refuse(code: ErrorCode) -> _Dispatch:
             """Answer without changing the request's recorded state (duplicates)."""
-            return answer(GenerationResponse(
-                provider=request.provider, model=model, status="cancelled" if code == "cancelled" else "error",
-                duration_seconds=monotonic() - started, error=error_for(code),
-            ))
+            return _Dispatch(build("cancelled" if code == "cancelled" else "error", error_for(code)), attempts)
 
         def failure(code: ErrorCode) -> _Dispatch:
             """Answer and let the same logical request be retried later."""
@@ -260,7 +268,7 @@ class ModelGateway:
             except ReviewCancelled:
                 return "cancelled"
             except TimeoutError:
-                return "timeout" if monotonic() >= deadline else "connection_not_ready"
+                return "deadline_exceeded" if monotonic() >= deadline else "connection_not_ready"
             except Exception as exc:
                 # A bug in the policy must not look like a deleted credential in the logs or the answer.
                 log.warning("The readiness policy failed and was answered as not ready: %s", type(exc).__name__)
@@ -277,7 +285,7 @@ class ModelGateway:
             return failure("cancelled")
         except TimeoutError:
             # The store did not answer in time. That is a local fault unless the review itself ran out of time.
-            return failure("timeout" if monotonic() >= deadline else "credential_unavailable")
+            return failure("deadline_exceeded" if monotonic() >= deadline else "credential_unavailable")
         except Exception as exc:
             # A deleted, denied or unreadable secret is permanent, not a provider outage: no provider call
             # was made, so it must not be answered with the degraded static fallback. The exception type
@@ -306,18 +314,13 @@ class ModelGateway:
             if cancelled is not None and cancelled.is_set():
                 return failure("cancelled")
             if monotonic() >= deadline:
-                return failure("timeout")
+                return failure("deadline_exceeded")
             code = await readiness()
             if code is not None:
                 return failure(code)
-            # The readiness check is a real round trip, so the deadline and the cancel are re-checked before
-            # anything is reserved. This is deliberate defence rather than the only guard: the abandon path
-            # below would catch the same case after reserving, but a check here keeps an attempt that cannot
-            # go out from taking a slot and giving it back at all.
-            if cancelled is not None and cancelled.is_set():
-                return failure("cancelled")
-            if monotonic() >= deadline:
-                return failure("timeout")
+            # Readiness is a real round trip, so the deadline or a cancel can land during it. That case is
+            # caught after the reservation by the dispatched flag below, which gives the slot back; there is
+            # deliberately no second check here, because one guard with a test is worth more than two.
             reservation = budget.reserve(reserved)
             if reservation is None:
                 return failure("budget_exceeded")
@@ -343,10 +346,10 @@ class ModelGateway:
                 return failure("cancelled")
             except Exception as exc:
                 if not dispatched:
-                    # The deadline passed between the check and the dispatch: no call was made, so the
-                    # reservation and its call slot both come back.
+                    # The deadline closed, or a cancel landed, before the call went out: no call was made,
+                    # so the reservation and its call slot both come back.
                     budget.abandon(reservation)
-                    return failure(normalize_error(exc).code)
+                    return failure("deadline_exceeded" if isinstance(exc, TimeoutError) else normalize_error(exc).code)
                 charged += reservation.tokens
                 error = normalize_error(exc)
                 attempt_charge = reservation.tokens
@@ -366,7 +369,7 @@ class ModelGateway:
                 except ReviewCancelled:
                     return failure("cancelled")
                 except TimeoutError:
-                    return failure("timeout")
+                    return failure("deadline_exceeded")
                 continue
             charged += reservation.tokens
             response, attempt_charge = _complete(output, budget, reservation, started, request.provider, model, profile)
