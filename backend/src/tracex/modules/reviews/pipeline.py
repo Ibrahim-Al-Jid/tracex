@@ -264,11 +264,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})
             risk = assess(reg.weaknesses.get(wk), status, stored, risk_signals.lookup(aliases),
                           risk_overrides.current(c, p, fid))
-            c.execute(
-                text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale) "
-                     "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
-                {"p": p, "o": occ, "v": POLICY_VERSION_RISK, "s": risk.severity, "c": risk.confidence, "pr": risk.priority,
-                 "ra": risk.rationale})
+            service.record_risk_assessment(c, project_id=p, occurrence_id=occ, policy_version=POLICY_VERSION_RISK,
+                                           severity=risk.severity, confidence=risk.confidence, priority=risk.priority,
+                                           rationale=risk.rationale)
             first = cluster.observations[0]["locator"]
             loc0 = ({"path": cluster.path, "start_line": cluster.start_line, "end_line": cluster.end_line}
                     if "start_line" in first else dict(first))  # dependency findings have no line, only a package version
