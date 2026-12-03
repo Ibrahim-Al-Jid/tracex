@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal
 from functools import partial
 from time import monotonic
+from typing import Literal
 from uuid import UUID
 
 from tracex.core.limits import Limits
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreUnavailable
-from tracex.intelligence.models.budget import ReviewBudget
+from tracex.intelligence.models.budget import Reservation, ReviewBudget
 from tracex.intelligence.models.contracts import (
     ErrorCode,
     GatewayError,
     GenerationRequest,
     GenerationResponse,
+    Usage,
     VerificationErrorCode,
     VerificationResult,
     VerificationStatus,
@@ -32,11 +36,14 @@ from tracex.intelligence.models.providers import (
     Provider,
     ProviderInput,
     ProviderOutput,
+    definitive_response,
     error_for,
     normalize_error,
     retry_after,
 )
-from tracex.intelligence.models.selector import ModelSelector, ProviderProfile
+from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
+
+log = logging.getLogger(__name__)
 
 VERIFICATION_FAILURES: dict[ErrorCode, tuple[VerificationStatus, VerificationErrorCode]] = {
     "invalid": ("invalid", "authentication_failed"),
@@ -46,6 +53,7 @@ VERIFICATION_FAILURES: dict[ErrorCode, tuple[VerificationStatus, VerificationErr
     "unavailable": ("unavailable", "provider_unavailable"),
     "timeout": ("timeout", "verification_timeout"),
     "malformed_response": ("malformed_response", "malformed_response"),
+    "model_not_available": ("model_not_available", "model_not_available"),
 }
 
 
@@ -64,14 +72,44 @@ class ModelConnection:
     account_id: UUID | None = None
 
 
+@dataclass(frozen=True)
+class ModelUsageRecord:
+    """One dispatched provider call in the shape the model_usage table stores: tokens and cost, never prompts.
+
+    A logical request that retried writes one record per dispatched attempt, so the records of a review
+    sum to the tokens the budget charged and their count equals the calls the budget counted.
+    """
+
+    request_id: UUID
+    provider: str
+    model: str | None
+    status: Literal["completed", "error", "cancelled"]
+    error_code: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    charged_tokens: int
+    cost: Decimal | None
+    duration_seconds: float
+
+
+@dataclass(frozen=True)
+class _Dispatch:
+    """A logical request's answer, plus one usage record for each provider call it dispatched."""
+
+    response: GenerationResponse
+    attempts: list[ModelUsageRecord]
+
+
 class ModelGateway:
     def __init__(self, selector: ModelSelector, secrets: SecretStore, limits: Limits, providers: Iterable[Provider], *,
-                 verification_timeout: float = 10, is_current_ready: Callable[[ModelConnection], bool] | None = None) -> None:
+                 verification_timeout: float = 10, is_current_ready: Callable[[ModelConnection], bool] | None = None,
+                 usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> None:
         self.selector = selector
         self.secrets = secrets
         self.limits = limits
         self.verification_timeout = verification_timeout
         self.is_current_ready = is_current_ready
+        self.usage_sink = usage_sink
         self.providers = {provider.id: provider for provider in providers}
 
     def profile(self, provider: str) -> ProviderProfile | None:
@@ -110,7 +148,7 @@ class ModelGateway:
             try:
                 await _run(lambda: adapter.verify(key, model, deadline - monotonic()), deadline, None)
             except Exception as exc:
-                error = normalize_error(exc, verification=True)
+                error = normalize_error(exc)
                 status, code = VERIFICATION_FAILURES.get(error.code, ("error", "verification_failed"))
                 if status not in {"rate_limited", "unavailable"} or attempt == 2:
                     return result(status, code)
@@ -131,13 +169,61 @@ class ModelGateway:
 
     async def generate(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
                        request_id: UUID, cancelled: asyncio.Event | None = None) -> GenerationResponse:
+        """Run one logical generation request and record its usage.
+
+        The same ``request_id`` may be retried after a failed attempt; a duplicate of an in-flight or
+        completed request is refused without touching the request's recorded state.
+        """
+        dispatched = await self._dispatch(connection, request, budget, request_id, cancelled)
+        for record in dispatched.attempts:
+            await self._write(record)
+        return dispatched.response
+
+    async def _write(self, record: ModelUsageRecord) -> None:
+        if self.usage_sink is None:
+            return
+        try:
+            await asyncio.to_thread(self.usage_sink, record)
+        except Exception as exc:
+            # Accounting must never turn a completed generation into a failure; the gap is logged.
+            # The exception type is enough to tell a schema or permission fault from a transient one,
+            # and nothing from the record itself (no prompt, no key) goes into the log.
+            log.warning("Model usage could not be recorded for review accounting: %s", type(exc).__name__)
+
+    async def _dispatch(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
+                        request_id: UUID, cancelled: asyncio.Event | None) -> _Dispatch:
         started = monotonic()
         model = request.model
+        # What this logical request has cost the review, across every attempt it made.
+        charged = 0
+        attempts: list[ModelUsageRecord] = []
 
-        def failure(code: ErrorCode) -> GenerationResponse:
-            return GenerationResponse(provider=request.provider, model=model, status="cancelled" if code == "cancelled" else "error",
-                                      duration_seconds=monotonic() - started, error=error_for(code))
+        def answer(response: GenerationResponse) -> _Dispatch:
+            return _Dispatch(response.model_copy(update={"charged_tokens": charged}), attempts)
 
+        def note(status: Literal["completed", "error", "cancelled"], error_code: str | None, usage: Usage,
+                 attempt_charge: int, cost: Decimal | None, attempt_started: float) -> None:
+            """Record one dispatched provider call, whether it answered, failed or was cancelled."""
+            attempts.append(ModelUsageRecord(
+                request_id=request_id, provider=request.provider, model=model, status=status, error_code=error_code,
+                input_tokens=usage.input_tokens, output_tokens=usage.output_tokens, charged_tokens=attempt_charge,
+                cost=cost, duration_seconds=monotonic() - attempt_started,
+            ))
+
+        def refuse(code: ErrorCode) -> _Dispatch:
+            """Answer without changing the request's recorded state (duplicates)."""
+            return answer(GenerationResponse(
+                provider=request.provider, model=model, status="cancelled" if code == "cancelled" else "error",
+                duration_seconds=monotonic() - started, error=error_for(code),
+            ))
+
+        def failure(code: ErrorCode) -> _Dispatch:
+            """Answer and let the same logical request be retried later."""
+            budget.fail(request_id)
+            return refuse(code)
+
+        if not budget.begin(request_id):
+            return refuse("duplicate_request")
         if cancelled is not None and cancelled.is_set():
             return failure("cancelled")
         if connection.status != "ready" or connection.provider != request.provider:
@@ -149,7 +235,9 @@ class ModelGateway:
             model, profile, output_limit, timeout, temperature = self.selector.select(request)
         except (KeyError, ValueError):
             return failure("invalid_request")
-        if output_limit + (profile.thinking_budget or 0) > budget.token_limit:
+        minimum_reservation = output_limit + (profile.thinking_budget or 0)
+        if budget.remaining_tokens < minimum_reservation:
+            # No count request is worth making when the output cap alone no longer fits.
             return failure("budget_exceeded")
 
         deadline = started + timeout
@@ -165,15 +253,12 @@ class ModelGateway:
         except Exception:
             return failure("unavailable")
 
-        # Remote token counting spends a request slot. Local reservations do not dispatch network calls.
+        # Counting input tokens is a metadata request: it never produces output and spends no call slot.
+        if budget.exhausted:
+            return failure("budget_exceeded")
         try:
             if adapter.remote_token_count and not await self._current_ready(connection, deadline, cancelled):
                 return failure("connection_not_ready")
-            reserved_preflight = budget.reserve_preflight(request_id, remote=adapter.remote_token_count)
-            if reserved_preflight == "duplicate":
-                return failure("duplicate_request")
-            if reserved_preflight == "exhausted":
-                return failure("budget_exceeded")
             input_tokens = await _run(lambda: adapter.count_tokens(key, payload, deadline - monotonic()), deadline, cancelled)
             if type(input_tokens) is not int or input_tokens < 0:
                 return failure("malformed_response")
@@ -182,22 +267,42 @@ class ModelGateway:
         except Exception as exc:
             return failure(normalize_error(exc).code)
 
-        reserved = input_tokens + output_limit + (profile.thinking_budget or 0)
+        reserved = input_tokens + minimum_reservation
         for attempt in range(3):
+            if cancelled is not None and cancelled.is_set():
+                return failure("cancelled")
+            if monotonic() >= deadline:
+                return failure("timeout")
             try:
-                if cancelled is not None and cancelled.is_set():
-                    return failure("cancelled")
-                if monotonic() >= deadline:
-                    return failure("timeout")
                 if not await self._current_ready(connection, deadline, cancelled):
                     return failure("connection_not_ready")
-                if not budget.reserve(reserved):
-                    return failure("budget_exceeded")
+            except ReviewCancelled:
+                return failure("cancelled")
+            except TimeoutError:
+                return failure("timeout")
+            except Exception:
+                # The readiness policy is application code: a failure in it is an answer, not an escape.
+                return failure("unavailable")
+            reservation = budget.reserve(reserved)
+            if reservation is None:
+                return failure("budget_exceeded")
+            charged += reservation.tokens
+            attempt_started = monotonic()
+            try:
                 output = await _run(lambda: adapter.generate(key, payload, deadline - monotonic()), deadline, cancelled)
             except ReviewCancelled:
+                # The call was dispatched, so its reservation stays charged.
+                note("cancelled", "cancelled", Usage(), reservation.tokens, None, attempt_started)
                 return failure("cancelled")
             except Exception as exc:
                 error = normalize_error(exc)
+                attempt_charge = reservation.tokens
+                if definitive_response(exc):
+                    # The provider answered with an error status, so the call did no work and is not billed.
+                    budget.release(reservation)
+                    charged -= reservation.tokens
+                    attempt_charge = 0
+                note("error", error.code, Usage(), attempt_charge, None, attempt_started)
                 if not error.retryable or attempt == 2:
                     return failure(error.code)
                 delay = max(0.25 * 2 ** attempt, retry_after(exc))
@@ -210,12 +315,21 @@ class ModelGateway:
                 except TimeoutError:
                     return failure("timeout")
                 continue
-            return _complete(output, budget, reserved, started, request.provider, model)
+            response, attempt_charge = _complete(output, budget, reservation, started, request.provider, model, profile)
+            charged += attempt_charge - reservation.tokens
+            note(response.status, response.error.code if response.error is not None else None, response.usage,
+                 attempt_charge, response.cost, attempt_started)
+            if response.status == "completed":
+                budget.complete(request_id)
+            else:
+                budget.fail(request_id)
+            return answer(response)
         raise AssertionError("The final generation attempt must return.")
 
 
-def _complete(output: ProviderOutput, budget: ReviewBudget, reserved: int, started: float,
-              provider: str, model: str) -> GenerationResponse:
+def _complete(output: ProviderOutput, budget: ReviewBudget, reservation: Reservation, started: float,
+              provider: str, model: str, profile: ModelProfile) -> tuple[GenerationResponse, int]:
+    """Reconcile one answered call against its reservation; returns the answer and what it charged."""
     usage = output.usage
     error: GatewayError | None = None
     total = usage.total_tokens
@@ -224,15 +338,18 @@ def _complete(output: ProviderOutput, budget: ReviewBudget, reserved: int, start
         total = max(total or 0, components)
         if usage.total_tokens is None:
             usage = usage.model_copy(update={"total_tokens": total})
+    cost = profile.cost_for(usage.input_tokens, usage.output_tokens)
+    charged = reservation.tokens
     if total is not None:
-        budget.settle(reserved, total)
-        if total > reserved:
+        budget.settle(reservation, total, cost)
+        charged = total
+        if total > reservation.tokens:
             error = error_for("budget_exceeded")
     if error is None and (not isinstance(output.content, str) or not output.content.strip()):
         error = error_for("malformed_response")
     return GenerationResponse(provider=provider, model=model, duration_seconds=monotonic() - started,
                               status="completed" if error is None else "error", content=output.content if error is None else None,
-                              usage=usage, error=error)
+                              usage=usage, error=error, charged_tokens=charged, cost=cost), charged
 
 
 async def _run[T](operation: Callable[[], Awaitable[T]], deadline: float, cancelled: asyncio.Event | None) -> T:
@@ -262,9 +379,10 @@ async def _run[T](operation: Callable[[], Awaitable[T]], deadline: float, cancel
 
 def create_gateway(selector: ModelSelector, secrets: SecretStore, limits: Limits, *, development: bool,
                    verification_timeout: float = 10,
-                   is_current_ready: Callable[[ModelConnection], bool] | None = None) -> ModelGateway:
+                   is_current_ready: Callable[[ModelConnection], bool] | None = None,
+                   usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> ModelGateway:
     providers: list[Provider] = [OpenAIProvider(), AnthropicProvider(), GeminiProvider(), OpenRouterProvider()]
     if development:
         providers.append(FakeProvider())
-    return ModelGateway(selector, secrets, limits, providers,
-                        verification_timeout=verification_timeout, is_current_ready=is_current_ready)
+    return ModelGateway(selector, secrets, limits, providers, verification_timeout=verification_timeout,
+                        is_current_ready=is_current_ready, usage_sink=usage_sink)
