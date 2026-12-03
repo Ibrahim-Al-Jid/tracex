@@ -25,10 +25,11 @@ Stage 0 (foundation) contains a **reference spike**: a thin, working slice throu
 - OpenAPI contract export, generated TypeScript types, drift tests; version and licence manifest; CI; ADR-001 to 020.
 
 ## Does not exist at all (R1 must build it)
-GitHub intake (returns 501), live provider verification evidence, S3 adapter, rootless OCI isolation backend, offline OSV scanning, upload, scan and report screens in the web app, accessibility and browser E2E tests, email delivery, email verification, MFA, additional weakness rules.
+GitHub intake (returns 501), live provider verification evidence, S3 adapter, rootless OCI isolation backend, offline OSV scanning, email delivery, email verification, MFA, additional weakness rules.
 
 ## Built in R1.1 (not foundation)
 - Cursor pagination (A1, ADR-022), the authorization matrix (A5), Idempotency-Key on every side-effect mutation (A2, ADR-026), the project purge job (A3, ADR-027) and upload finalize hardening (A4, ADR-028), with migration 0005: `api/idempotency.py`, `security/authz_matrix.py`, `modules/projects/purge.py`, `worker/purge.py`, `api/routes_uploads.py`.
+- The web half, B1 to B6 (owner 2), merged in pull requests #90, #94, #95, #97, #98 and #100: the token layer and primitives under `apps/web/src/styles/index.css` and `apps/web/src/components/ui`; the app shell with a navigation rail, a mobile drawer and a skip link; the Cmd/Ctrl+K project switcher; the projects screen and create-project form; upload with the real intent, content and finalize contract and a browser-computed SHA-256 digest; the project workspace with snapshots and scan history; the scan screen with its three stages and cancel; the report screen built only from the stored report body, with its export; model connection settings; axe automation over the four signed-in screens; and five Playwright journeys in their own `web-e2e` CI job.
 
 ## Decisions R1 depends on (state on 2 Dec 2026)
 - ADR-017 framework scope: **decided**, Express only for R1.
