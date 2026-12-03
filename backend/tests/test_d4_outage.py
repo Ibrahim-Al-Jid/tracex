@@ -285,3 +285,14 @@ def test_a_cancel_that_lands_between_attempts_ends_the_request_as_cancelled(monk
     assert (result.status, result.error.code) == ("cancelled", "cancelled")
     assert result.fallback is None
     adapter.generate.assert_awaited_once()
+
+def test_a_readiness_failure_at_the_count_call_is_the_same_answer_as_in_the_loop():
+    """One answer for one fault: the count call's readiness check is not a provider error."""
+    model_gateway, adapter = gateway()
+    # The first call is the check before the secret read, the second is the one before the token count.
+    model_gateway.is_current_ready = Mock(side_effect=[True, RuntimeError("policy bug")])
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert result.error.code == "connection_not_ready"
+    assert result.fallback is None
+    adapter.count_tokens.assert_not_awaited()
+    adapter.generate.assert_not_awaited()
