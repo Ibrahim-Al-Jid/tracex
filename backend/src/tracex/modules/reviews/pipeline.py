@@ -28,8 +28,8 @@ from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
-from tracex.modules.findings import lifecycle
-from tracex.modules.findings.identity import FP_VERSION, cluster_observations
+from tracex.modules.findings import lifecycle, service
+from tracex.modules.findings.identity import cluster_observations
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
 from tracex.modules.reviews import stages
@@ -248,18 +248,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                  "ra": "capability " + ", ".join(sorted({cap["id"] for cap in caps}))
                        + (" is supported" if supported else " is not supported")})
             fp = cluster.fingerprint
-            fid = c.execute(
-                text("INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES (:p,:v,:f,:w) "
-                     "ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() RETURNING id"),
-                {"p": p, "v": FP_VERSION, "f": fp, "w": wk}).scalar_one()
-            occ = c.execute(
-                text("INSERT INTO finding_occurrences(project_id,finding_id,run_id,scope_id,validation_state,observation_state) "
-                     "VALUES (:p,:f,:r,:s,:v,'observed') RETURNING id"),
-                {"p": p, "f": fid, "r": r, "s": scope, "v": status}).scalar_one()
-            for ev_id in ev_ids:
-                c.execute(text("INSERT INTO finding_evidence(project_id,run_id,occurrence_id,evidence_id,relation) "
-                               "VALUES (:p,:r,:o,:e,'supports')"), {"p": p, "r": r, "o": occ, "e": ev_id})
-            stored = c.execute(text("SELECT count(*) FROM finding_evidence WHERE occurrence_id=:o"), {"o": occ}).scalar_one()
+            stored_finding = service.record_occurrence(c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk,
+                                                       fingerprint=fp, validation_state=status, evidence_ids=ev_ids)
+            fid, occ, stored = stored_finding.finding_id, stored_finding.occurrence_id, stored_finding.evidence_count
             aliases = sorted({a for o in cluster.observations for a in o.get("payload", {}).get("aliases", [])}
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})
             risk = assess(reg.weaknesses.get(wk), status, stored, risk_signals.lookup(aliases),
