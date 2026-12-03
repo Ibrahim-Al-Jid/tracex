@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: candidates and their validation decision move to the findings service (owner 1)
+- The second table group of the findings service: `modules/reviews/pipeline.py` wrote `candidates`, `candidate_evidence` and `validation_decisions` inline, one statement after another, inside the publication function. `modules/findings/service.py:record_candidate` writes all three now and returns the candidate id.
+- The rules moved with the rows and are stated where they live: a candidate's first piece of evidence is the one that made the check fire and the rest corroborate it (the caller's order is meaningful), and the decision's word is written to both the candidate's disposition and the decision so the two cannot disagree. `origin` and `method` are parameters now, because a later model-assisted decision has to be distinguishable from a deterministic one in the same table.
+- What the pipeline still decides is unchanged: an unsupported capability is `needs_review`, never auto-validated, and the two rationale sentences are still composed where the judgement is made. Risk assessments and coverage stay in the pipeline.
+
 ## Unreleased: the finding rows move to the findings service (owner 1)
 - `modules/reviews/pipeline.py` wrote the `findings`, `finding_occurrences` and `finding_evidence` rows inline, three statements deep inside one publication function that also owns stages, observations, evidence, candidates, validation, risk and coverage. Those three tables are now written by `modules/findings/service.py:record_occurrence`, which returns the finding id, this run's occurrence id and how many evidence links landed.
 - The rules did not change, they moved: a fingerprint is unique per project and version, so a second run of the same unchanged weakness updates the finding's timestamp instead of creating a second finding, and every tool-observation evidence row supports the occurrence it was clustered into. Both are now written down in the module that owns them, next to the constant that names the relation.
