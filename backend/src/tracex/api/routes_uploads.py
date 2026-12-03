@@ -41,6 +41,43 @@ class FinalizeIn(BaseModel):
     intent_id: str
 
 
+class AssetOut(BaseModel):
+    id: str
+    identifier: str
+    kind: str
+
+
+class AssetListOut(BaseModel):
+    items: list[AssetOut]
+    next_cursor: str | None
+
+
+class ArtifactOut(BaseModel):
+    artifact_id: str
+    asset_id: str
+    kind: str
+    artifact_version_id: str
+    digest: str
+    size_bytes: int
+    created_at: str
+
+
+class ArtifactListOut(BaseModel):
+    items: list[ArtifactOut]
+    next_cursor: str | None
+
+
+class UploadIntentOut(BaseModel):
+    id: str
+    upload_url: str
+
+
+class FinalizedArtifactOut(BaseModel):
+    artifact_id: str
+    artifact_version_id: str
+    reused: bool
+
+
 class IntentIn(BaseModel):
     asset_id: str
     expected_size: int = Field(gt=0)
@@ -77,9 +114,9 @@ def register(app: FastAPI, d: Deps) -> None:
     limits, now, limiter, store, audit_denied, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.store, d.audit_denied, d.project_for, d.principal_dep, d.conn_dep
     secret = d.secret
 
-    @app.post("/v1/projects/{project_id}/assets", status_code=201)
+    @app.post("/v1/projects/{project_id}/assets", status_code=201, response_model=AssetOut)
     def create_asset(project_id: str, body: AssetIn, p: Principal = Depends(principal_dep),
-                     conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+                     conn: Connection = Depends(conn_dep)) -> AssetOut:
         proj = project_for(conn, p, project_id)
         row = conn.execute(
             text("INSERT INTO assets(project_id,kind,identifier) VALUES (:p,'source',:i) "
@@ -88,11 +125,11 @@ def register(app: FastAPI, d: Deps) -> None:
         ).first()
         if row is None:
             raise Conflict("An asset with this identifier already exists.")
-        return {"id": str(row.id), "identifier": body.identifier, "kind": "source"}
+        return AssetOut(id=str(row.id), identifier=body.identifier, kind="source")
 
-    @app.get("/v1/projects/{project_id}/assets")
+    @app.get("/v1/projects/{project_id}/assets", response_model=AssetListOut)
     def list_assets(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
-                    limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
+                    limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> AssetListOut:
         proj = project_for(conn, p, project_id)
         size = page_size(limits, limit)
         scope = f"assets:{proj.id}"
@@ -103,12 +140,12 @@ def register(app: FastAPI, d: Deps) -> None:
                  "ORDER BY created_at,id LIMIT :l"),
             {"p": proj.id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
         page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
-        return {"items": [{"id": str(r.id), "kind": r.kind, "identifier": r.identifier} for r in page.rows],
-                "next_cursor": page.next_cursor}
+        return AssetListOut(items=[AssetOut(id=str(r.id), kind=r.kind, identifier=r.identifier) for r in page.rows],
+                            next_cursor=page.next_cursor)
 
-    @app.get("/v1/projects/{project_id}/artifacts")
+    @app.get("/v1/projects/{project_id}/artifacts", response_model=ArtifactListOut)
     def list_artifacts(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
-                       limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
+                       limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> ArtifactListOut:
         proj = project_for(conn, p, project_id)
         size = page_size(limits, limit)
         scope = f"artifacts:{proj.id}"
@@ -121,12 +158,13 @@ def register(app: FastAPI, d: Deps) -> None:
                  "ORDER BY v.created_at, v.id LIMIT :l"),
             {"p": proj.id, "l": size + 1, "ts": after[0] if after else None, "id": after[1] if after else None}).all()
         page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.version_id)])
-        return {"items": [{"artifact_id": str(r.artifact_id), "asset_id": str(r.asset_id), "kind": r.kind,
-                           "artifact_version_id": str(r.version_id), "digest": r.digest, "size_bytes": r.size_bytes,
-                           "created_at": r.created_at.isoformat()} for r in page.rows],
-                "next_cursor": page.next_cursor}
+        return ArtifactListOut(
+            items=[ArtifactOut(artifact_id=str(r.artifact_id), asset_id=str(r.asset_id), kind=r.kind,
+                               artifact_version_id=str(r.version_id), digest=r.digest, size_bytes=r.size_bytes,
+                               created_at=r.created_at.isoformat()) for r in page.rows],
+            next_cursor=page.next_cursor)
 
-    @app.post("/v1/projects/{project_id}/upload-intents", status_code=201)
+    @app.post("/v1/projects/{project_id}/upload-intents", status_code=201, response_model=UploadIntentOut)
     def create_intent(project_id: str, body: IntentIn, idempotency_key: idempotency.IdempotencyKey,
                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
@@ -148,8 +186,8 @@ def register(app: FastAPI, d: Deps) -> None:
              "d": body.expected_digest, "s": body.expected_size,
              "e": now() + timedelta(seconds=limits.temp_upload_ttl_seconds)},
         )
-        view = {"id": str(iid), "upload_url": f"/v1/projects/{proj.id}/upload-intents/{iid}/content"}
-        done.record(status_code=201, body=view)
+        view = UploadIntentOut(id=str(iid), upload_url=f"/v1/projects/{proj.id}/upload-intents/{iid}/content")
+        done.record(status_code=201, body=view.model_dump())
         return view
 
     @app.put("/v1/projects/{project_id}/upload-intents/{intent_id}/content", status_code=204)
@@ -205,7 +243,7 @@ def register(app: FastAPI, d: Deps) -> None:
         finally:
             body.file.close()
 
-    @app.post("/v1/projects/{project_id}/artifacts/finalize", status_code=201)
+    @app.post("/v1/projects/{project_id}/artifacts/finalize", status_code=201, response_model=FinalizedArtifactOut)
     def finalize(project_id: str, body: FinalizeIn, idempotency_key: idempotency.IdempotencyKey,
                  p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
         proj = project_for(conn, p, project_id)
@@ -260,6 +298,6 @@ def register(app: FastAPI, d: Deps) -> None:
             {"p": proj.id, "a": art, "k": key, "v": version, "d": digest, "s": len(data),
              "prov": json.dumps({"upload_intent_id": str(intent.id), "reused": reused})}).scalar_one()
         conn.execute(text("UPDATE upload_intents SET state='finalized', updated_at=:n WHERE id=:i"), {"n": now(), "i": intent.id})
-        view = {"artifact_id": str(art), "artifact_version_id": str(av), "reused": reused}
-        done.record(status_code=201, body=view)
+        view = FinalizedArtifactOut(artifact_id=str(art), artifact_version_id=str(av), reused=reused)
+        done.record(status_code=201, body=view.model_dump())
         return view
