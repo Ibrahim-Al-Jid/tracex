@@ -36,7 +36,7 @@ Stated plainly so nothing is assumed to work.
 ### Secret-store failures in the model layer, after the D4 split
 
 - A missing or undecryptable secret answers `credential_unavailable` (definitive, no fallback); a store outage answers `secret_store_unavailable` (retryable, still no fallback, because it is not an outage code). The gateway does not retry the store read inside one dispatch: the retry is the review's, on the same request id, which the budget leaves retryable. A store that stays down therefore costs one failed request per attempt, not three store reads in one call.
-- `AwsSecretStore.get` maps every `ClientError` except `ResourceNotFoundException` to `SecretStoreUnavailable`, so a secret scheduled for deletion reads as a transient store outage rather than a missing credential. That mapping is PR #30's file, and the fix belongs there rather than in this branch.
+- `AwsSecretStore.get` treats both `ResourceNotFoundException` and `InvalidRequestException` (a secret scheduled for deletion, or a malformed reference) as missing, so they answer `credential_unavailable` instead of reading as a transient store outage; any other `ClientError` stays `SecretStoreUnavailable`. Covered by a mocked-client test only.
 
 ### Recorded, not fixed: two small D4 seams (from review of `5d58f94`)
 

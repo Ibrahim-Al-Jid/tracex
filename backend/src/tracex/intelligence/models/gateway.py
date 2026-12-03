@@ -320,6 +320,11 @@ class ModelGateway:
                 return failure(normalize_error(exc).code)
 
             reserved = input_tokens + minimum_reservation
+            # The reservation of the attempt in flight. An escape that happens after the call went out and
+            # before its row was noted still writes that row from here, so the rows keep adding up.
+            pending: Reservation | None = None
+            dispatched = False
+            attempt_started = started
             for attempt in range(3):
                 if cancelled is not None and cancelled.is_set():
                     return failure("cancelled")
@@ -334,6 +339,7 @@ class ModelGateway:
                 reservation = budget.reserve(reserved)
                 if reservation is None:
                     return failure("budget_exceeded")
+                pending = reservation
                 attempt_started = monotonic()
                 dispatched = False
 
@@ -349,10 +355,12 @@ class ModelGateway:
                         # The cancel arrived before the call went out: nothing was dispatched, nothing is charged
                         # and the call slot comes back with the tokens.
                         budget.abandon(reservation)
+                        pending = None
                         return failure("cancelled")
                     charged += reservation.tokens
                     # The call was dispatched, so its reservation stays charged.
                     note("cancelled", "cancelled", Usage(), reservation.tokens, None, attempt_started)
+                    pending = None
                     return failure("cancelled")
                 except asyncio.CancelledError:
                     # Our caller stopped waiting: asyncio.wait_for, a task group or a shutdown. That is not a
@@ -361,15 +369,18 @@ class ModelGateway:
                     # written by the handler at the end of this method before the cancellation continues.
                     if not dispatched:
                         budget.abandon(reservation)
+                        pending = None
                         raise
                     charged += reservation.tokens
                     note("cancelled", "cancelled", Usage(), reservation.tokens, None, attempt_started)
+                    pending = None
                     raise
                 except Exception as exc:
                     if not dispatched:
                         # The deadline closed, or a cancel landed, before the call went out: no call was made,
                         # so the reservation and its call slot both come back.
                         budget.abandon(reservation)
+                        pending = None
                         return failure("deadline_exceeded" if isinstance(exc, TimeoutError) else normalize_error(exc).code)
                     charged += reservation.tokens
                     error = normalize_error(exc)
@@ -380,6 +391,7 @@ class ModelGateway:
                         charged -= reservation.tokens
                         attempt_charge = 0
                     note("error", error.code, Usage(), attempt_charge, None, attempt_started)
+                    pending = None
                     if error.retryable and cancelled is not None and cancelled.is_set():
                         # A cancel that lands with a retryable failure decides the answer: the retry it would have
                         # stopped is never made, so the request ends cancelled rather than as an outage.
@@ -401,6 +413,7 @@ class ModelGateway:
                 charged += attempt_charge - reservation.tokens
                 note(response.status, response.error.code if response.error is not None else None, response.usage,
                      attempt_charge, response.cost, attempt_started)
+                pending = None
                 if response.status == "completed":
                     budget.complete(request_id)
                 else:
@@ -414,6 +427,16 @@ class ModelGateway:
             # in flight, or a retry with its stable id would answer duplicate_request forever, and a call
             # that had already been dispatched keeps its charge and gets its row, so the rows still add up
             # to what the budget charged.
+            if pending is not None:
+                if dispatched:
+                    # The call had gone out but died before its row was noted: a BaseException from the
+                    # adapter, or a fault after the provider answered. Its charge and its slot stay, so its
+                    # row is written here and the rows still add up to what the budget charged.
+                    note("error", None, Usage(), pending.tokens, None, attempt_started)
+                else:
+                    # The escape landed after the reservation but before anything was dispatched, so nothing
+                    # reached the provider: the slot and the tokens go back and no row is written.
+                    budget.abandon(pending)
             budget.fail(request_id)
             for record in attempts:
                 await self._write(record)

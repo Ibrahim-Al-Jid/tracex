@@ -736,7 +736,8 @@ def test_an_unexpected_fault_after_the_reservation_leaves_the_request_retryable(
     the request is marked failed before an unexpected exception escapes, so a retry with the same id runs
     instead of answering ``duplicate_request``.
     """
-    model_gateway, adapter = gateway()
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(usage_sink=records.append)
     budget = model_gateway.new_budget()
     request_id = uuid4()
 
@@ -747,8 +748,12 @@ def test_an_unexpected_fault_after_the_reservation_leaves_the_request_retryable(
         patch.setattr("tracex.intelligence.models.gateway._complete", boom)
         with pytest.raises(RuntimeError):
             asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
-    # The call went out, so its slot stays spent; the request itself is retryable again.
+    # The call went out, so its slot stays spent and its row is written; the request is retryable again.
     assert budget.usage.calls == 1
+    assert [(record.status, record.error_code, record.charged_tokens) for record in records] == [
+        ("error", None, 26)
+    ]
+    assert records[0].charged_tokens == budget.usage.charged_tokens
     retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
     assert retried.status == "completed"
 
@@ -770,3 +775,60 @@ def test_aws_treats_a_secret_awaiting_deletion_as_missing_and_an_outage_as_retry
     )
     with pytest.raises(SecretStoreUnavailable):
         store.get(arn)
+
+
+def test_a_dispatched_call_that_dies_before_its_row_still_writes_one():
+    """A BaseException from the adapter is not an answer, but the call went out, so it keeps a row.
+
+    Only the cancellation handler noted the in-flight attempt, so a fault that escaped any other way kept
+    the charge and the slot and wrote no row, which made the claim that a review's rows add up to what the
+    budget charged false. The row says the outcome is unknown: status ``error`` with no safe code.
+    """
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=SystemExit(1)), usage_sink=records.append)
+    budget = model_gateway.new_budget()
+    request_id = uuid4()
+
+    with pytest.raises(SystemExit):
+        asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (1, 26)
+    assert [(record.status, record.error_code, record.charged_tokens) for record in records] == [
+        ("error", None, 26)
+    ]
+
+    adapter.generate = AsyncMock(return_value=ProviderOutput(
+        "answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15),
+    ))
+    retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert retried.status == "completed" and len(records) == 2
+
+
+def test_a_fault_between_the_reservation_and_the_call_gives_the_slot_back():
+    """A BaseException that lands after reserve() but before the call went out leaves nothing charged.
+
+    The window is real: the reservation exists before `_run` starts the call, so a KeyboardInterrupt or a
+    fault in `_run`'s own setup escapes with the slot and the tokens held. Nothing reached the provider, so
+    both go back and no usage row is written, and the request stays retryable.
+    """
+    from tracex.intelligence.models import gateway as gateway_module
+
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(usage_sink=records.append)
+    budget = model_gateway.new_budget()
+    request_id = uuid4()
+    real_run = gateway_module._run
+
+    async def die_before_dispatch(operation, deadline, cancelled):
+        if getattr(operation, "__qualname__", "").endswith(".<locals>.call"):
+            raise KeyboardInterrupt
+        return await real_run(operation, deadline, cancelled)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(gateway_module, "_run", die_before_dispatch)
+        with pytest.raises(KeyboardInterrupt):
+            asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert (budget.usage.calls, budget.usage.charged_tokens) == (0, 0)
+    assert records == [] and adapter.generate.await_count == 0
+
+    retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert retried.status == "completed"

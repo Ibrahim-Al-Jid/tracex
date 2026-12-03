@@ -123,7 +123,10 @@ class ReviewBudget:
     def settle(self, reservation: Reservation, reported: int, cost: Decimal | None = None) -> None:
         """Replace a reservation with the usage the provider reported."""
         with self._lock:
-            self._close(reservation)
+            if not self._close(reservation):
+                # Already released, abandoned or settled: a second settle must not move the charge, and a
+                # settle after an abandon must not take the review below what its other calls hold.
+                return
             self._charged += reported - reservation.tokens
             if reported > reservation.tokens:
                 self._stopped = True
