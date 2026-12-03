@@ -1,0 +1,69 @@
+import axe from "axe-core";
+import { render, screen } from "@testing-library/react";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../api/client";
+import { AppProviders, createQueryClient } from "./providers";
+import { createTestRouter } from "./router";
+
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01-01T00:00:00Z" };
+
+function setup(path: string, handlers: Record<string, Response>) {
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return h.clone();
+  });
+  render(
+    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+      <RouterProvider router={createTestRouter(path)} />
+    </AppProviders>,
+  );
+}
+
+/**
+ * Automated part of B5 (WCAG 2.2 AA). jsdom has no layout, so colour contrast and target size cannot be judged here:
+ * those rules are off and the contrast pairs are checked against the token table in the manual pass.
+ */
+const OPTIONS: axe.RunOptions = {
+  rules: { "color-contrast": { enabled: false }, "target-size": { enabled: false } },
+};
+
+async function violations(): Promise<axe.Result[]> {
+  const result = await axe.run(document.body, OPTIONS);
+  return result.violations;
+}
+
+const session = json(200, { account_id: "acc-1", csrf_token: "tok" });
+
+describe("accessibility (B5)", () => {
+  it("sign-in page has no structural violations", async () => {
+    setup("/", { "GET /v1/session": session });
+    await screen.findByLabelText("Email");
+    expect(await violations()).toEqual([]);
+  });
+
+  it("projects screen has no structural violations", async () => {
+    setup("/projects", { "GET /v1/projects": json(200, { items: [project], next_cursor: null }) });
+    await screen.findByRole("heading", { name: "Projects" });
+    expect(await violations()).toEqual([]);
+  });
+
+  it("project workspace has no structural violations", async () => {
+    setup("/projects/p1/overview", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/scans": json(200, { items: [{ scan_id: "s1", state: "completed", message: "done", ended_at: null }], next_cursor: null }),
+    });
+    await screen.findByRole("heading", { name: "Alpha" });
+    expect(await violations()).toEqual([]);
+  });
+
+  it("settings has no structural violations", async () => {
+    setup("/settings", { "GET /v1/model-connections": json(200, { items: [] }) });
+    await screen.findByText("No model connections.");
+    expect(await violations()).toEqual([]);
+  });
+});
