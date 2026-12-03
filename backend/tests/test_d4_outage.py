@@ -209,8 +209,9 @@ def test_a_cancel_during_a_call_abandons_it_without_retrying():
     assert result.status == "cancelled" and result.fallback is None
     adapter.generate.assert_awaited_once()
     assert left == set()
-    # The dispatched call was abandoned, so its reservation stays charged, once.
+    # The dispatched call was abandoned, so its reservation stays charged, once, and the answer says so.
     assert budget.usage.calls == 1 and budget.usage.charged_tokens == 26
+    assert result.charged_tokens == 26
 
 
 # --- local faults are not outages ----------------------------------------------------------------

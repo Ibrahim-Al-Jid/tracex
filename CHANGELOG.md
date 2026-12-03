@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: R1.3 D4 review pass seven (owner 4)
+- The cancel-during-a-call test now asserts `charged_tokens` on the response, not only the budget, so a cancelled dispatched call that stopped charging the answer fails the test.
+- The usage docs scope the reconciliation to one `generate()` call: a request id retried after a failure writes more rows under the same id, and each call's response reports only its own attempts.
+- The pre-reserve deadline and cancel re-check is documented as deliberate defence: the abandon path would catch the same case, but the check keeps an attempt that cannot go out from taking a slot at all.
+
 ## Unreleased: R1.3 D4 review pass D (owner 4)
 - A call that never reached the provider no longer spends a review call slot. `ReviewBudget.abandon` gives back both the reservation and the slot, and the two never-dispatched branches use it, so a request whose deadline closed before the dispatch, or whose cancel arrived there, reports `model_calls` 0, writes no usage row, charges nothing and leaves the call count where it was. A dispatched call still keeps its slot, rejected or not, so the row count and the call count still agree.
 - The gateway rebuilds the response through validation when it attaches a fallback, instead of `model_copy`, so the fallback's own contract is enforced on the path that actually produces fallbacks and not only on hand-built ones.

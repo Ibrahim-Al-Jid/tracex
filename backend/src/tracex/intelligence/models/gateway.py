@@ -311,7 +311,9 @@ class ModelGateway:
             if code is not None:
                 return failure(code)
             # The readiness check is a real round trip, so the deadline and the cancel are re-checked before
-            # anything is reserved: an attempt that never goes out must not be counted or charged.
+            # anything is reserved. This is deliberate defence rather than the only guard: the abandon path
+            # below would catch the same case after reserving, but a check here keeps an attempt that cannot
+            # go out from taking a slot and giving it back at all.
             if cancelled is not None and cancelled.is_set():
                 return failure("cancelled")
             if monotonic() >= deadline:
