@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the finding rows move to the findings service (owner 1)
+- `modules/reviews/pipeline.py` wrote the `findings`, `finding_occurrences` and `finding_evidence` rows inline, three statements deep inside one publication function that also owns stages, observations, evidence, candidates, validation, risk and coverage. Those three tables are now written by `modules/findings/service.py:record_occurrence`, which returns the finding id, this run's occurrence id and how many evidence links landed.
+- The rules did not change, they moved: a fingerprint is unique per project and version, so a second run of the same unchanged weakness updates the finding's timestamp instead of creating a second finding, and every tool-observation evidence row supports the occurrence it was clustered into. Both are now written down in the module that owns them, next to the constant that names the relation.
+- Candidates, validation decisions, risk assessments and coverage stay in the pipeline on purpose: they are the review's judgement about an observation, not the identity of the finding.
+
 ## Unreleased: the dead config_digest field is gone, and the two that remain say what they hold (owner 1)
 - `ToolResult.config_digest` in `intelligence/tools/dispatcher.py` was never set and never read: the digest is computed at publish time from the registry (`pack_digest`), not carried on the tool's result. Removed.
 - `tool_runs.config_digest` and `run_manifests.config_digest` are not dead: blueprint 03 lists both, and both are written on every scan. They are, however, unread today, and the two mean different things. The comment at each write site now says which: the manifest holds the limits configuration the request applied, and each tool run holds its rule pack's digest (rule files, rule ids and the pinned tool version). Nothing is removed from the schema, because dropping a column the blueprint requires would be a migration for no gain.
