@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: candidates and their validation decision move to the findings service (owner 1)
+- The second table group of the findings service: `modules/reviews/pipeline.py` wrote `candidates`, `candidate_evidence` and `validation_decisions` inline, one statement after another, inside the publication function. `modules/findings/service.py:record_candidate` writes all three now and returns the candidate id.
+- The rules moved with the rows and are stated where they live: a candidate's first piece of evidence is the one that made the check fire and the rest corroborate it (the caller's order is meaningful), and the decision's word is written to both the candidate's disposition and the decision so the two cannot disagree. `origin` and `method` are parameters now, because a later model-assisted decision has to be distinguishable from a deterministic one in the same table.
+- What the pipeline still decides is unchanged: an unsupported capability is `needs_review`, never auto-validated, and the two rationale sentences are still composed where the judgement is made. Risk assessments and coverage stay in the pipeline.
+
 ## Unreleased: the findings list reads its evidence in one query (owner 1)
 - `_findings` in `api/routes_extra.py` ran one `finding_evidence` query per occurrence on the page, so a page of two hundred findings was two hundred extra statements and the cost grew with the page. The page's evidence is now one query, grouped by occurrence in Python, with the order preserved (occurrence, then evidence id).
 - Measured on a seeded run of 25 findings: 29 statements before, 25 of them evidence reads; 5 after, one of them an evidence read. The count no longer moves with the page.
