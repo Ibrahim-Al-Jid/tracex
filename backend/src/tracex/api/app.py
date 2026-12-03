@@ -17,7 +17,6 @@ from sqlalchemy import Connection, Engine
 from tracex.api import routes_auth, routes_extra, routes_projects, routes_scans, routes_uploads
 from tracex.api.deps import Deps
 from tracex.api.errors import status_for
-from tracex.api.routes_scans import scan_view
 from tracex.core.errors import (
     CommitOnError,
     DomainError,
@@ -38,6 +37,7 @@ from tracex.intelligence.models.selector import ModelSelector
 from tracex.modules.identity import sessions
 from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
 from tracex.modules.model_connections.verification import is_current_ready
+from tracex.modules.reviews.service import find_scan
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
 from tracex.security.rate_limit import DEFAULT_RULES, Limiter, PostgresRateLimiter
@@ -164,7 +164,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     routes_uploads.register(app, d)
     routes_scans.register(app, d)
     routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
-                          scan_view=scan_view, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret,
+                          scan_view=find_scan, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret,
                           audit_denied=audit_denied, gateway=model_gateway, engine=engine, verify_principal_dep=verify_principal_dep,
                           check_verify_rate=lambda p: limiter.check("model_connection", str(p.account_id)))
     return app

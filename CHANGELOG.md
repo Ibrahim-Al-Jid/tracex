@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: the scans routes keep the request, the service keeps the scan (owner 1)
+- `api/routes_scans.py` wrote `run_manifests`, `review_runs`, `run_scopes`, `stage_runs` and `jobs` itself, assembled the status body from the report table and closed stage rows on cancel, while `modules/reviews/pipeline.py` updated the same stage rows from the worker. Two owners of one set of tables, one in the API and one in the worker.
+- `modules/reviews/service.py` is new and owns the scan domain: `find_scan` (which review run a request means), `lock_account` (the per-account serialisation the active-scan limit needs), `create` (the limits, the artifact check, the review, its run, manifest, scope, queued stages and job), `page`, `status` (the public projection, with coverage from the digest-checked report), `find_evidence`, `cancel` and `report_body`.
+- The route module keeps what is transport: the principal and project lookup, the query parameters, the idempotency key and its replay, and the response models. It imports no SQL.
+- `app.py` passes `service.find_scan` where it used to pass `routes_scans.scan_view`, so the findings and export routes read a scan through the same function.
+- No behaviour change: same statements in the same order, same locks, same audit entries, same bodies. The per-account `FOR UPDATE` still runs before the idempotency key is read, which is what keeps two concurrent retries from both missing it.
+
 ## Unreleased: the projects and uploads routes answer with response models (owner 1)
 - The same concern #57 started, continued on the next two route groups: the six project routes and the six asset, artifact, upload-intent and finalize routes returned plain `dict`s, so their public shapes were undocumented. They now build pydantic models and declare them as `response_model`: `ProjectOut`, `ProjectListOut`, `ProjectDeletingOut`, `AssetOut`, `AssetListOut`, `ArtifactOut`, `ArtifactListOut`, `UploadIntentOut` and `FinalizedArtifactOut`.
 - One defect fell out of it. `idempotency.record` stores the response body as JSON with `json.dumps(..., default=str)`, so recording a pydantic model instead of a dict does not fail: it stores the model's `str()` as a JSON string, and a replay then answers a string where the first call answered an object. Two tests caught it (`test_project_create_replays_and_conflicts`, `test_restore_retry_with_the_same_key_replays`) and every `record` call now passes `model_dump()`. The `default=str` is what makes that mistake silent; tightening it is its own change.
