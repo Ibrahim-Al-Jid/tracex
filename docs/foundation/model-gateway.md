@@ -91,7 +91,7 @@ Covered by `backend/tests/test_d4_outage.py`, including the negative checks: eac
 | the fallback is not attached to an outage answer | 26 |
 | the attempt count is not reported | 27 |
 | `invalid` is added to the outage set | 8 |
-| the readiness check before the count request is removed | 4 |
+| the readiness check before the count request is removed | 4: `test_a_deadline_that_passes_during_the_readiness_check_dispatches_nothing`, `test_a_readiness_failure_at_the_count_call_is_the_same_answer_as_in_the_loop`, `test_a_failing_readiness_policy_answers_instead_of_escaping`, `test_generation_rechecks_readiness_before_each_attempt` |
 | a readiness-policy fault maps back to `unavailable` | 3: `test_a_failing_readiness_policy_is_definitive_and_never_falls_back`, `test_a_readiness_failure_at_the_count_call_is_the_same_answer_as_in_the_loop`, `test_a_failing_readiness_policy_answers_instead_of_escaping` |
 | a never-dispatched attempt releases its slot instead of abandoning it | 5 |
 | an error answer may carry the `cancelled` code | 1: `test_the_status_and_the_error_code_are_tied_together` |
