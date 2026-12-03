@@ -94,9 +94,12 @@ are a starting point to argue with; the useful output is the shape of the curve 
 
 **What has to change before those numbers can hold**
 
-1. The status endpoint must not re-read and re-hash the report on every poll. #36 made the digest check correct; the
-   digest is stored (`reports.projection_digest`), so a load test should measure whether re-verifying the payload per
-   request is cheap, and if not, the verified state belongs on the run rather than being recomputed per poll.
+1. The status endpoint re-reads and re-hashes the report on every poll. #36 made the digest check correct; it is now
+   measured in [status-poll-cost.md](status-poll-cost.md): 6 statements per poll at every size, and the body hashed
+   and parsed on each one, 0.07 ms at 24 KB, 1.02 ms at 346 KB and 4.08 ms at 1.38 MB. At 50 polls per second that is
+   1.2 MB/s of Postgres reads and 3.6 ms/s of CPU at the smallest size and 69 MB/s and 204 ms/s at the largest. That is
+   affordable at normal report sizes, so the behaviour stays; if reports get large, `reports` gains a `coverage`
+   column written beside the digest and the poll reads that instead of the body.
 2. The connection pool is `pool_size=5, max_overflow=5` per process (`infrastructure/database/session.py`). Three API
    processes already ask Postgres for 30 connections, and Postgres defaults to 100. Decide the pool budget per process,
    and if instances multiply, put pgbouncer in front rather than growing the pool.
@@ -119,4 +122,5 @@ would otherwise be read as API latency.
 3. Response models per route group, starting with scans, reports and findings (36 of 38 route declarations have none).
 4. The findings service, one table group per PR, with the pipeline calling it.
 5. The generated-files decision (finding 2c), which needs a choice between generating in CI and keeping them committed.
-6. Then the load test, against whatever the numbers above settle at.
+6. Then the load test, against whatever the numbers above settle at. The status poll's own cost is measured
+   already ([status-poll-cost.md](status-poll-cost.md)); the load test is what turns it into a latency number.
