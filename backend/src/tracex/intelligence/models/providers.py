@@ -155,12 +155,16 @@ def normalize_error(exc: Exception) -> GatewayError:
 
 
 def definitive_response(exc: Exception) -> bool:
-    """True when the provider answered with a status code, so the call itself did no work.
+    """True when the provider refused the request outright, so the call itself did no work.
 
-    A timeout or a dropped connection is not definitive: the provider may have processed and billed
-    the request, so its reservation has to stay charged.
+    That is an error status below 500 other than 408: a bad request, a rejected key, a missing model or a
+    rate limit. A timeout, a dropped connection, a 408 and any 5xx are not definitive: a provider or a proxy
+    in front of it can answer 502, 504 or 529 after the model ran and billed, so the reservation stays charged.
     """
-    return isinstance(exc, (openai.APIStatusError, anthropic.APIStatusError, google_errors.APIError, httpx.HTTPStatusError))
+    if not isinstance(exc, (openai.APIStatusError, anthropic.APIStatusError, google_errors.APIError, httpx.HTTPStatusError)):
+        return False
+    status = status_code(exc)
+    return type(status) is int and 400 <= status < 500 and status != 408
 
 
 def retry_after(exc: Exception) -> float:
