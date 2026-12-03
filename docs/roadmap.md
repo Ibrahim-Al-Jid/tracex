@@ -149,6 +149,10 @@ Scope (Blueprint): private React UI, ZIP and GitHub read-only intake, JS/TS Expr
 Release gate: end-to-end source pilot, seven arms, isolation and parity.
 Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch preview and PRs, live target requests.
 
+**Review governance (A7).** Standing arrangement from 3 Dec 2026: every pull request on this repository is reviewed before merge by the dedicated review agent, which merges only when all five CI jobs are green and keeps the author of the commit. The tech lead does not review or merge other owners' pull requests; the review agent does.
+
+Recorded honestly: pull requests merged before 3 Dec 2026 were merged by their own authors with no review. No pull request in this repository carries an approving review, a review comment or an inline comment; four comments exist in total (#6, #7, #15, #12). This note changes nothing about what those pull requests landed, which is recorded under each stage below.
+
 Every stage in R1 starts clean: nothing built during stage zero is counted here, and no stage-zero work is listed under these headings.
 
 ### R1.1 Private web app, accounts and uploads (P2) - In progress
