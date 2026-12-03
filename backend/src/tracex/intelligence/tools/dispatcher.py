@@ -46,7 +46,6 @@ class ToolResult:
     output_bytes: int
     observations: list[dict[str, Any]] = field(default_factory=list)
     scanned_paths: list[str] = field(default_factory=list)
-    config_digest: str = ""
 
 
 def _stop(proc: subprocess.Popen[str]) -> None:

@@ -28,10 +28,11 @@ from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
-from tracex.modules.findings import lifecycle
-from tracex.modules.findings.identity import FP_VERSION, cluster_observations
+from tracex.modules.findings import lifecycle, service
+from tracex.modules.findings.identity import cluster_observations
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
+from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.risk import overrides as risk_overrides
@@ -64,37 +65,22 @@ def _set_run(conn: Connection, job: leases.ClaimedJob, state: str, now: datetime
 
 def _stage(conn: Connection, job: leases.ClaimedJob, stage_id: str, state: str, now: datetime,
            reason: str | None = None) -> None:
-    """Move one stage row. Only a non-terminal stage moves, so a finished stage is never rewritten."""
-    terminal = state in ("completed", "skipped", "failed", "cancelled")
-    conn.execute(
-        text("UPDATE stage_runs SET state=:s, reason=:re, started_at=CASE WHEN :s IN ('queued') THEN started_at "
-             "ELSE COALESCE(started_at,:n) END, ended_at=CASE WHEN :t THEN :n ELSE ended_at END, updated_at=:n "
-             "WHERE project_id=:p AND run_id=:r AND stage_id=:g AND state IN ('queued','running')"),
-        {"s": state, "re": reason, "n": now, "t": terminal, "p": job.project_id, "r": job.run_id, "g": stage_id})
+    """Move one stage row, through the module that owns every write to stage_runs."""
+    stages.move(conn, job.project_id, job.run_id, stage_id, state, now, reason)
 
 
 def _ensure_stages(conn: Connection, job: leases.ClaimedJob) -> None:
     """Scans created before stage rows existed (or by tests that insert runs directly) get their queued stages here."""
-    for sid in pub.STAGE_IDS:
-        conn.execute(
-            text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,:g,'queued') "
-                 "ON CONFLICT (project_id,run_id,stage_id,attempt) DO NOTHING"),
-            {"p": job.project_id, "r": job.run_id, "g": sid})
+    stages.ensure(conn, job.project_id, job.run_id)
 
 
 def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, failed_stage: str | None,
                        reason: str | None) -> None:
     """On failure the current stage is failed and every later stage skipped; on cancel all open ones are cancelled."""
     if failed_stage is None:
-        conn.execute(
-            text("UPDATE stage_runs SET state='cancelled', ended_at=:n, updated_at=:n "
-                 "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
-            {"n": now, "p": job.project_id, "r": job.run_id})
+        stages.cancel_open(conn, job.project_id, job.run_id, now)
         return
-    _stage(conn, job, failed_stage, "failed", now, reason)
-    later = pub.STAGE_IDS[pub.STAGE_IDS.index(failed_stage) + 1:]
-    for sid in later:
-        _stage(conn, job, sid, "skipped", now, "upstream_failed")
+    stages.fail_and_skip(conn, job.project_id, job.run_id, failed_stage, now, reason)
 
 
 def failure_reason(exc: BaseException) -> str:
@@ -211,7 +197,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
         tool_runs: dict[str, Any] = {}
         for res in results:
             pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
-            # the config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2)
+            # The config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2). It is
+            # written for provenance and no endpoint reads it back yet; the run manifest read that will (blueprint 03,
+            # "immutable; R1") belongs to a later stage, so the column is recorded here rather than dropped.
             tool_runs[res.tool_id] = c.execute(
                 text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
                      "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
@@ -272,18 +260,9 @@ def _publish(engine, job, ctx, snap, results, reg: Registry, now: datetime, inde
                  "ra": "capability " + ", ".join(sorted({cap["id"] for cap in caps}))
                        + (" is supported" if supported else " is not supported")})
             fp = cluster.fingerprint
-            fid = c.execute(
-                text("INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES (:p,:v,:f,:w) "
-                     "ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() RETURNING id"),
-                {"p": p, "v": FP_VERSION, "f": fp, "w": wk}).scalar_one()
-            occ = c.execute(
-                text("INSERT INTO finding_occurrences(project_id,finding_id,run_id,scope_id,validation_state,observation_state) "
-                     "VALUES (:p,:f,:r,:s,:v,'observed') RETURNING id"),
-                {"p": p, "f": fid, "r": r, "s": scope, "v": status}).scalar_one()
-            for ev_id in ev_ids:
-                c.execute(text("INSERT INTO finding_evidence(project_id,run_id,occurrence_id,evidence_id,relation) "
-                               "VALUES (:p,:r,:o,:e,'supports')"), {"p": p, "r": r, "o": occ, "e": ev_id})
-            stored = c.execute(text("SELECT count(*) FROM finding_evidence WHERE occurrence_id=:o"), {"o": occ}).scalar_one()
+            stored_finding = service.record_occurrence(c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk,
+                                                       fingerprint=fp, validation_state=status, evidence_ids=ev_ids)
+            fid, occ, stored = stored_finding.finding_id, stored_finding.occurrence_id, stored_finding.evidence_count
             aliases = sorted({a for o in cluster.observations for a in o.get("payload", {}).get("aliases", [])}
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})
             risk = assess(reg.weaknesses.get(wk), status, stored, risk_signals.lookup(aliases),

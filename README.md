@@ -48,7 +48,7 @@ These scripts are written but **not yet run**; see `docs/foundation/docker.md` f
 
 ## Where things are
 - `docs/adr/`: decisions (ADR-017 accepted, ADR-019 partly decided and ADR-018 deferred on 2 Dec 2026; the rest are accepted)
-- `docs/foundation/`: known gaps, version and licence manifest, Docker status
+- `docs/foundation/`: known gaps, the dead and unnecessary file report, version and licence manifest, Docker status
 - `docs/security/`: the authorization matrix, one row per route, generated from the policy table
 - `docs/releases/`: release manifests and sign-off packs (R1 is a draft skeleton, not a release)
 - `docs/roadmap.md`: the staged roadmap, R1 to R6

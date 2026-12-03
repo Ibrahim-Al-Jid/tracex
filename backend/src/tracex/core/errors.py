@@ -1,10 +1,14 @@
-"""Structured API errors: ``{code,message,request_id,retryable}`` and nothing else (no traces)."""
+"""The expected failures the domain and the API share, with a stable code and no HTTP in them.
+
+A code is part of the public contract (a client branches on it), so it lives here next to the failure it names. Which
+status a code answers is a transport decision and lives in :mod:`tracex.api.errors`; nothing in this module knows about
+HTTP, so a module can raise these without importing the web layer.
+"""
 
 from __future__ import annotations
 
 
-class ApiError(Exception):
-    status_code = 400
+class DomainError(Exception):
     code = "bad_request"
     retryable = False
 
@@ -15,25 +19,21 @@ class ApiError(Exception):
             self.code = code
 
 
-class Malformed(ApiError):
-    status_code = 400
+class Malformed(DomainError):
     code = "malformed_request"
 
 
-class Unauthenticated(ApiError):
-    status_code = 401
+class Unauthenticated(DomainError):
     code = "unauthenticated"
 
 
-class Forbidden(ApiError):
-    status_code = 403
+class Forbidden(DomainError):
     code = "forbidden"
 
 
-class NotFound(ApiError):
+class NotFound(DomainError):
     """Also used for inaccessible objects: no enumeration of foreign resources."""
 
-    status_code = 404
     code = "not_found"
 
     def __init__(self) -> None:
@@ -47,40 +47,33 @@ class CommitOnError(Exception):
     """
 
 
-class Conflict(ApiError):
-    status_code = 409
+class Conflict(DomainError):
     code = "conflict"
 
 
-class Gone(ApiError):
+class Gone(DomainError):
     """The object existed and is no longer available: a deleted project asked for after its restore window."""
 
-    status_code = 410
     code = "gone"
 
 
-class PayloadTooLarge(ApiError):
-    status_code = 413
+class PayloadTooLarge(DomainError):
     code = "limit_exceeded"
 
 
-class Unprocessable(ApiError):
-    status_code = 422
+class Unprocessable(DomainError):
     code = "unprocessable"
 
 
-class QuotaExceeded(ApiError):
-    status_code = 429
+class QuotaExceeded(DomainError):
     code = "quota_exceeded"
     retryable = True
 
 
-class Unavailable(ApiError):
-    status_code = 503
+class Unavailable(DomainError):
     code = "unavailable"
     retryable = True
 
 
-class NotImplementedYet(ApiError):
-    status_code = 501
+class NotImplementedYet(DomainError):
     code = "not_implemented"

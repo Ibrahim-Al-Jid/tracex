@@ -1,0 +1,122 @@
+# Project structure: proposal, findings and a load test
+
+This is a proposal. Nothing in it has been applied: every move below becomes its own small pull request, green and
+reviewable on its own, keeping imports, CI, Docker and docs consistent in the same change. The reasons are given per
+move so a move can be argued with before it is made.
+
+## 1. Target backend layout
+
+| Move | Why | Cost and order |
+| --- | --- | --- |
+| Business logic out of `api/routes_*.py` into `modules/<feature>/service.py`; the route module keeps only the request, the principal and the response | Blueprint 02: "API routes delegate to services; workers call the same application interfaces." Today `api/routes_scans.py` writes `run_manifests`, `stage_runs` and `jobs` itself, while `modules/reviews/pipeline.py` updates the same `stage_runs` rows: two owners of one table, one in the API and one in the worker. | Mechanical but touches every test that calls a route. One feature per PR, starting with scans (the biggest offender). |
+| The finding lifecycle SQL out of `modules/reviews/pipeline.py` into `modules/findings/service.py` (findings, occurrences, evidence links, candidates, validation decisions, risk assessments) — **first group done**: findings, occurrences and their evidence links now live in `modules/findings/service.py`; candidates, validation decisions, risk assessments and coverage still sit in the pipeline | One function currently owns stage transitions, observations, evidence, findings, candidates, validation, risk and coverage. A change to finding semantics has to be reasoned about inside it, and no other caller (report, purge, a future remediation stage) can reuse the rules. | Highest value, highest risk. One table group per PR: findings and occurrences first, then candidates and validation, then risk. |
+| Stage vocabulary and transitions into `modules/reviews/stages.py`, next to `STAGES` | Stage state is written in three places today (section 2a). | Small; do it first, because the two moves above both touch stage rows. |
+| HTTP status out of `core/errors.py` — **done** | Blueprint 02: "Domain logic MUST NOT import HTTP". `ApiError` and its subclasses carried `status_code`, and four module files imported them, so module code already depended on a transport detail. Now `DomainError` in `core/errors.py` carries only the code and `retryable`, and `api/errors.py` maps each code to a status. | Landed in the errors-levels change; raise sites kept their names, so the diff was the base class, the handler and the imports. |
+| Pydantic response models for the routes that return a plain dict | Those endpoints have an untyped OpenAPI schema, so the generated TypeScript types say nothing about them and the web client is typed by hand there. This is the root of the contract weakness, not a cosmetic issue. | One route group per PR. `contracts/` is the planned home, so this is also what makes that package exist for a reason. |
+| Delete the empty packages (`api/routes/`, `contracts/`, `modules/evidence/`, `modules/reporting/`, `intelligence/orchestration/`) | The dead-file report (#46) recommends it: blueprint 02 lists them and then says "This is a planned layout, not scaffolding. Create modules when first needed." | Waits for a decision; recorded in the report. |
+
+Kept as they are, with the reason written down so a later pass does not reopen them:
+
+- `intelligence/models/` (gateway, providers, budget, outage) and `modules/model_connections/` (connection storage and
+  verification) are two homes for model code, but they are two different jobs: the model layer and the module that owns
+  a customer's connection. The boundary belongs in a docstring in each, not in a move.
+- `core/pagination.py` carries cursor encoding, which is transport-shaped, but both the API and the report use it and
+  it has no HTTP dependency. Leave it.
+- The `modules/` names already match the blueprint's module list; no renaming.
+
+## 2. Structural findings that will cost the project later
+
+**a. Stage state lives in three places.** `modules/reviews/status.py` holds `STAGES` and the reason-code vocabulary;
+`api/routes_scans.py` creates the stage rows at scan creation, cancels them, and reads them for the status view;
+`modules/reviews/pipeline.py` moves them through their states and cancels them from the worker. The cost is not the
+duplication itself, it is that the two writers use raw SQL against one table with no shared definition: adding a stage,
+changing what an attempt means, or making a cancel idempotent means editing the API and the worker together, and a
+disagreement shows up as a run that looks queued while nothing runs it. One module owning the vocabulary and the
+transitions, called from both sides, removes that class of bug.
+
+**b. The pipeline writes its own SQL for the finding lifecycle.** `_publish` inserts observations, evidence,
+candidates, validation decisions, findings, occurrences, evidence links, risk assessments and coverage records. This is
+why the two performance fixes in this queue (#40, #44) both landed inside that function: it is the only place that
+knows the shape of those writes. It also means the report reads the same tables by a different path, and a rule about
+findings (what counts as one instance, when a finding is reopened) can be implemented in one place and missed in the
+other. Extraction is the single biggest structural improvement available.
+
+> TODO: the decision on this one is open. Until it is answered, the current practice stays: both files are committed
+> and regenerated on a rebase rather than merged by hand. Do not switch the pipeline to generating them in CI before
+> the answer comes back.
+
+**c. The generated contract files collide across branches.** `contracts/openapi/tracex-r1.openapi.json` is checked in CI
+by `backend/scripts/export_openapi.py --check`, and `apps/web/src/generated/schema.d.ts` by `npm run check:types`. Both
+are committed, so every pull request that touches the API regenerates both and conflicts with every other such pull
+request, and a hand-resolved merge can leave a contract that no longer matches the app. Two ways out, and it needs a
+decision: generate both in CI and stop committing them (cleanest, one source of truth, but a clean checkout of the web
+app can no longer typecheck without the generator), or keep them committed and make the regenerate step explicit in the
+contributing notes. Today's practice (regenerate rather than merge by hand) is the second option without the note.
+
+**d. Almost no route has a response model.** Two of the 38 route declarations do (the status view and the connection
+verification); every other route returns `dict[str, Any]`, so its OpenAPI entry is an open object. Everything the web generates from the contract is only as
+good as this, and it is the reason `schema.d.ts` is partly a hand-maintained file in practice.
+
+**e. Not a problem: the job queue scales.** `leases.claim_next` selects with `FOR UPDATE SKIP LOCKED` and re-checks the
+lease generation before publishing, so workers can be added horizontally without a lock or a leader. The attempt cap
+added in #35 closes the poisoned-job loop. This part is ready for load.
+
+## 3. What a realistic load test would look like
+
+Not built yet. This is the shape it should take, what it should prove on one instance, and what has to change before
+the numbers can hold.
+
+**The endpoints that matter, in order of expected load**
+
+1. `GET /v1/projects/{id}/scans/{scan_id}` (status). The hottest endpoint by far: every open client polls it while a
+   scan runs, so its cost multiplies by concurrency, not by scans.
+2. `PUT /v1/projects/{id}/upload-intents/{intent_id}/content`. Streaming upload, bounded by `zip_max_compressed_bytes`
+   (50 MiB) and by the spool's memory bound (#37).
+3. `POST /v1/projects/{id}/scans`. Idempotency key, an advisory lock, a quota count, and the manifest, stage and job
+   inserts: the heaviest write path per request.
+4. `GET .../scans/{scan_id}/report` and `GET .../scans/{scan_id}/findings`. The report reads the stored payload and
+   checks its digest; the findings list runs one evidence query per occurrence on the page.
+5. `POST /v1/auth/login`. Rate limited per client, and the place where a bucket bug is a security bug (#39).
+
+**A single-instance target worth defending**
+
+One API instance (4 vCPU, 8 GB) with one uvicorn worker, one worker process, and Postgres with 4 vCPU:
+
+- 50 status polls per second at p95 under 150 ms, sustained for 10 minutes, with the API's resident memory flat.
+- 5 concurrent uploads of 10 MiB per second, API RSS staying within a few hundred MiB (the spool bound, not the archive
+  size).
+- 2 scan creations per second, no deadlocks, idempotent replays returning the same scan.
+- 20 report reads per second at p95 under 300 ms.
+- Error rate under 0.1 percent, and no request over 2 s.
+
+The status poll dominates because it is the one endpoint whose load is set by users rather than by scans. These numbers
+are a starting point to argue with; the useful output is the shape of the curve and the first resource to saturate.
+
+**What has to change before those numbers can hold**
+
+1. The status endpoint must not re-read and re-hash the report on every poll. #36 made the digest check correct; the
+   digest is stored (`reports.projection_digest`), so a load test should measure whether re-verifying the payload per
+   request is cheap, and if not, the verified state belongs on the run rather than being recomputed per poll.
+2. The connection pool is `pool_size=5, max_overflow=5` per process (`infrastructure/database/session.py`). Three API
+   processes already ask Postgres for 30 connections, and Postgres defaults to 100. Decide the pool budget per process,
+   and if instances multiply, put pgbouncer in front rather than growing the pool.
+3. The rate limiter and the idempotency cache live in one process. A second API instance doubles every bucket and can
+   replay a mutation. Shared storage comes before scale-out, not after.
+4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.
+   Same fix as #40, applied to the list.
+5. Finalize still expands the archive in memory under `zip_max_expanded_bytes` (recorded in `known-gaps.md`), which caps
+   concurrent finalizes per instance regardless of the upload path.
+
+**How to run it.** k6 or Locust against `compose.yaml`, with a seeded project, a 10 MiB and a 50 MiB archive, three
+scenarios (poll-only, mixed, upload-heavy), a 10-minute ramp and a steady-state window. Run the same test once with the
+worker idle and once with it running, so the API and the worker are measured separately: a Semgrep run is CPU-bound and
+would otherwise be read as API latency.
+
+## 4. Order of work
+
+1. `modules/reviews/stages.py` (finding 2a), because both larger moves touch stage rows.
+2. The errors split (transport out of `core`).
+3. Response models per route group, starting with scans, reports and findings (36 of 38 route declarations have none).
+4. The findings service, one table group per PR, with the pipeline calling it.
+5. The generated-files decision (finding 2c), which needs a choice between generating in CI and keeping them committed.
+6. Then the load test, against whatever the numbers above settle at.

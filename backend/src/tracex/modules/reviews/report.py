@@ -15,14 +15,13 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
-from tracex.core.errors import ApiError, Conflict
+from tracex.core.errors import Conflict, DomainError
 
 EXPORT_FORMAT = "tracex-export-2"
 _PREFIX = "inline:"
 
 
-class ReportIntegrity(ApiError):
-    status_code = 500
+class ReportIntegrity(DomainError):
     code = "report_integrity"
 
 

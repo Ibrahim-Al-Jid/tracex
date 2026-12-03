@@ -11,6 +11,7 @@ from tests.conftest import alembic_config
 from tests.helpers import KeyedClient
 
 from tracex.api.app import create_app
+from tracex.api.errors import status_for
 from tracex.core.errors import QuotaExceeded, Unavailable
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
@@ -46,7 +47,7 @@ def test_burst_then_refusal_then_refill(engine) -> None:
     rl.check("a", "k")
     with pytest.raises(QuotaExceeded) as exc:
         rl.check("a", "k")
-    assert exc.value.status_code == 429 and exc.value.retryable
+    assert status_for(exc.value) == 429 and exc.value.retryable
     t[0] += 9.0
     with pytest.raises(QuotaExceeded):
         rl.check("a", "k")
@@ -156,7 +157,7 @@ def test_an_unreachable_store_refuses_requests_instead_of_admitting_them(tmp_pat
     rl = PostgresRateLimiter(dead, {"a": (5, 1.0)})
     with pytest.raises(Unavailable) as exc:
         rl.check("a", "k")
-    assert exc.value.status_code == 503 and exc.value.code == "rate_limit_unavailable" and exc.value.retryable
+    assert status_for(exc.value) == 503 and exc.value.code == "rate_limit_unavailable" and exc.value.retryable
 
 
 def test_over_long_keys_are_hashed_not_rejected(engine) -> None:
