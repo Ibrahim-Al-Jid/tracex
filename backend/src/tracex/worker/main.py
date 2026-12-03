@@ -11,10 +11,11 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine
 
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
+from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.intelligence.tools.registry import load_registry
@@ -65,7 +66,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
 def main() -> None:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level)
-    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    engine = make_engine(settings.database_url)
     store = LocalObjectStore(settings.object_store_dir)
     limits, worker_id = load_limits(), f"{socket.gethostname()}"
     while True:

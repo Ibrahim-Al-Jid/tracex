@@ -25,9 +25,10 @@ limiter's transaction is separate from the request's on purpose (a rolled-back f
 
 ## The pool as it actually is
 
-`api/main.py`, `worker/main.py` and `worker/purge.py` each build their engine with `create_engine(url,
-pool_pre_ping=True)` and no pool arguments, so each takes SQLAlchemy's defaults: `pool_size=5`, `max_overflow=10`,
-`pool_timeout=30` seconds. That is **15 connections per process**, not the 5 + 5 that structure.md 3.2 states; the
+As measured for this note, before the budget below was applied (it has landed since, in `make_engine`), `api/main.py`,
+`worker/main.py` and `worker/purge.py` each built their engine with `create_engine(url,
+pool_pre_ping=True)` and no pool arguments, so each took SQLAlchemy's defaults: `pool_size=5`, `max_overflow=10`,
+`pool_timeout=30` seconds. That was **15 connections per process**, not the 5 + 5 that structure.md 3.2 states; the
 5 + 5 lives in `infrastructure/database/session.py:make_engine`, which nothing in `src` calls.
 
 `compose.yaml` sets no `max_connections`, so Postgres 16 uses its default of 100, three of them reserved for
