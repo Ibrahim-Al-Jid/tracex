@@ -5,6 +5,14 @@
 - `report_available` now means that a report exists: true whenever a `reports` row is there for the run, false only when there is none. A report stored out of line or failing its digest is still reported as present, with `coverage: null`, because answering false would tell a client the scan produced no report while `/report` answers `report_integrity` for the same run. `load_report` records the denial as a `report.integrity` audit event, and status keeps answering with the run's state and stages, which are not derived from the report, so a report fault no longer hides the state of the scan.
 - `backend/tests/test_status_contract.py` adds `test_status_does_not_read_a_report_stored_out_of_line` and `test_status_does_not_serve_coverage_from_a_report_that_failed_its_digest`. Both fail on the previous code (the first with a `JSONDecodeError` out of the route, the second with status reporting the tampered counts) and pass with it.
 
+## Unreleased: a job that cannot finish stops being retried (owner 1)
+- `jobs.claim_next` fails a job once it has used `MAX_ATTEMPTS` (3) claims instead of handing it out again. A worker that died before finishing left the lease to expire, and nothing capped the reclaims, so the same job came back for ever while its run still looked queued. The claim's own transaction now marks the job failed, the run failed and its open stages failed with `internal_error`.
+- `process_job` validates the registry inside its handler, so a registry that fails validation ends the run as failed instead of escaping the worker loop and leaving the job to be reclaimed on the next pass.
+- `backend/tests/test_worker_attempts.py` covers both; each test fails without the change.
+
+## Unreleased: uploads over 1 MB through the proxy (owner 1)
+- `apps/web/nginx.conf` sets `client_max_body_size 50m`, matching `zip_max_compressed_bytes` (50 MiB) in `configs/limits.json`. nginx keeps a 1 MB default with no directive, so every upload between 1 MB and the application's limit was rejected by the proxy with nginx's own HTML 413 before the API could answer it. `backend/tests/test_nginx_body_limit.py` reads both files and fails when the two values drift apart, which the `docker` CI job could not catch: it only exercises health, register, login and session.
+
 ## Unreleased: R1.3 D4 outage behaviour (owner 4)
 ### Fixes from the adversarial pass on main `2094acf`
 
