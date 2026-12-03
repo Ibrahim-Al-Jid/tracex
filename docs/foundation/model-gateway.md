@@ -55,6 +55,28 @@ Use a single `ReviewBudget` from `ModelGateway.new_budget()` per active review a
 
 **Duplicate handling.** The budget records a state per request id: in flight, completed or failed. A duplicate of an in-flight or completed request is refused with `duplicate_request` and does not disturb the recorded state; a failed request can be retried with the same id, which is the retry pattern these docs recommend.
 
+## D4: outage behaviour
+
+An outage is a provider that cannot serve the request now: `unavailable`, `timeout`, or `rate_limited` past the deadline. Everything else the gateway can answer is a definitive answer and is never dressed up as an outage: a rejected key (`invalid`), a model the key cannot use (`model_not_available`), a malformed response, a bad request, an exhausted budget, a refused duplicate or a connection that is not ready. Treating any of those as an outage would hide a real fault behind a degraded answer. `intelligence/models/outage.py` holds that classification in one place.
+
+**Bounded retry.** One logical request dispatches at most three generation attempts, inside the request deadline. Only a retryable error is retried (`unavailable`, `timeout`, `rate_limited`); `Retry-After` is honoured when the provider sends it, and a delay that would run past the deadline ends the request instead of sleeping. A definitive rejection is not retried. Verification has the same three-attempt bound for `rate_limited` and `unavailable` and never raises: an outage there returns the safe `unavailable` status.
+
+**Static fallback.** An outage still gets an answer. When the final attempt fails with an outage code, the response carries `fallback: StaticFallback` instead of an empty result or an exception:
+
+| Field | Meaning |
+| --- | --- |
+| `reason` | the outage code (`unavailable`, `timeout`, `rate_limited`) |
+| `message` | the fixed safe message for that code, printable as it is: no provider body, URL, key or status code |
+| `degraded` | always `true`, so a caller cannot mistake it for model judgment |
+| `model_calls` | the provider calls this request dispatched |
+| `charged_tokens` | what the request charged the review: 0 after released definitive rejections, the kept reservations after an unknown outcome |
+
+`GenerationResponse.model_calls` reports the same attempt count whether or not the request failed, and `fallback_for()` is the single place the fallback is built, so it is deterministic for the same outage: the content is fixed per code, not generated, and it carries no source text. The fallback is the model layer's answer for one request; turning it into a report section, and the deterministic findings that stand in for model judgment, is R1.5. Nothing in the running application consumes it yet.
+
+**Cancel leaves nothing running.** Cancelling ends the request: an in-flight provider call is abandoned, its reservation stays charged because the provider may still bill it, and the response is `cancelled` with no fallback, because a cancel is not an outage. The pause before a retry is cancellable too, so a cancel during a backoff returns at once instead of waiting out the provider's `Retry-After`, and no retry is dispatched afterwards. A cancel never produces a background retry.
+
+Covered by `backend/tests/test_d4_outage.py`: the three-attempt bound, a rate limit past the deadline answered at once, verification outages bounded and safe, the marked fallback with its reason, message and totals, the kept charge after a timeout, determinism, definitive failures and refusals carrying no fallback, every outage message free of provider internals, a cancel during a call leaving no task behind, and a cancel during a backoff returning before the pause ends and never retrying. Each of those tests was checked against the code with the behaviour removed: dropping the fallback, widening the outage set, ignoring the cancel in the backoff, or dropping the attempt count makes the matching test fail.
+
 ## Usage and cost
 
 Every dispatched provider call hands one `ModelUsageRecord` to the gateway's `usage_sink`: request id, provider, model, status, safe error code, reported input and output tokens, the tokens charged to the review, the cost and the duration. No prompt, source text or credential is in the record.
@@ -65,4 +87,4 @@ Every dispatched provider call hands one `ModelUsageRecord` to the gateway's `us
 
 Cost is recorded only when the model profile carries prices: `input_cost_per_million_tokens` and `output_cost_per_million_tokens` in [the catalogue](../../configs/model-profiles.json), set as a pair. Both are deliberately absent from the committed catalogue, because prices are a deployment decision and `NULL` cost means "not priced here", never "free". Fill them for the deployment's models and every call records its cost, and the review budget totals it.
 
-The review worker does not call the gateway yet: specialist dispatch and durable review checkpoint integration are R1.5. The accounting above is wired and tested at the gateway and against the table; the worker supplies its project, run and agent-run ids to `ModelUsageWriter` when it gets there.
+The review worker does not call the gateway yet: specialist dispatch, consuming the D4 fallback and durable review checkpoint integration are R1.5. The accounting above is wired and tested at the gateway and against the table; the worker supplies its project, run and agent-run ids to `ModelUsageWriter` when it gets there.

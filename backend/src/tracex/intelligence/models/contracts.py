@@ -91,6 +91,21 @@ class GatewayError(Contract):
     retryable: bool = False
 
 
+class StaticFallback(Contract):
+    """What the model layer answers when the model is unusable: marked, reasoned and never empty.
+
+    A review that receives this has no model judgment for the request, and the deterministic
+    analysis stands on its own. ``message`` is the safe text a report can carry as is.
+    """
+
+    reason: ErrorCode
+    message: str = Field(min_length=1)
+    degraded: bool = True
+    # What the model layer knows deterministically about the request it could not judge.
+    model_calls: int = Field(ge=0)
+    charged_tokens: int = Field(ge=0)
+
+
 class GenerationResponse(Contract):
     provider: str
     model: str | None
@@ -101,5 +116,9 @@ class GenerationResponse(Contract):
     error: GatewayError | None = None
     # Charged tokens (the reservation the review paid for this call), distinct from reported usage.
     charged_tokens: int = Field(default=0, ge=0)
+    # Provider calls this request actually dispatched, retries included.
+    model_calls: int = Field(default=0, ge=0)
     # Money, only when the model profile carries prices. None means "not priced", never "free".
     cost: Decimal | None = Field(default=None, ge=0)
+    # Set only for an outage: the model was unusable, so this is the marked static answer instead.
+    fallback: StaticFallback | None = None

@@ -27,6 +27,7 @@ from tracex.intelligence.models.contracts import (
     VerificationStatus,
     verification_message,
 )
+from tracex.intelligence.models.outage import fallback_for
 from tracex.intelligence.models.providers import (
     AnthropicProvider,
     FakeProvider,
@@ -199,7 +200,12 @@ class ModelGateway:
         attempts: list[ModelUsageRecord] = []
 
         def answer(response: GenerationResponse) -> _Dispatch:
-            return _Dispatch(response.model_copy(update={"charged_tokens": charged}), attempts)
+            marked = response.model_copy(update={"charged_tokens": charged, "model_calls": len(attempts)})
+            fallback = fallback_for(marked)
+            if fallback is not None:
+                # An outage still gets an answer: the marked static one, never an empty result.
+                marked = marked.model_copy(update={"fallback": fallback})
+            return _Dispatch(marked, attempts)
 
         def note(status: Literal["completed", "error", "cancelled"], error_code: str | None, usage: Usage,
                  attempt_charge: int, cost: Decimal | None, attempt_started: float) -> None:
