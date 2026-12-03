@@ -87,3 +87,22 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
         c.ordinal = seen.get(key, 0)
         seen[key] = c.ordinal + 1
     return clusters
+
+
+def cluster_candidates_apart(tool_observations: list[dict[str, Any]], candidates: list[dict[str, Any]],
+                             index: CodeIndex | None) -> list[Cluster]:
+    """Cluster deterministic observations first, then model candidates apart from them (H4).
+
+    A model candidate never touches a deterministic cluster: it cannot move its start line, join two clusters or
+    change which observation anchors the fingerprint, because the tool clusters are finished before any candidate is
+    looked at. Candidates cluster among themselves, and when a candidate cluster would take the identity of a rule
+    cluster (same weakness, file and enclosing unit) its ordinal moves past the taken ones, so it stays a separate finding.
+    """
+    clusters = cluster_observations(tool_observations, index)
+    taken = {c.fingerprint for c in clusters}
+    for cand in cluster_observations(candidates, index):
+        while cand.fingerprint in taken:
+            cand.ordinal += 1
+        taken.add(cand.fingerprint)
+        clusters.append(cand)
+    return clusters

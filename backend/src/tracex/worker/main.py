@@ -17,15 +17,18 @@ from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
+from tracex.modules.reviews.analysis import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
 
 
 def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
-             now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str | None:
+             now: Callable[[], datetime] = lambda: datetime.now(UTC),
+             specialists: SpecialistSeam | None = None) -> str | None:
     """Process at most one job. Returns the final run state, or None when the queue is empty.
 
     A job that has used every attempt it is allowed is closed here, in the claim's transaction, and answers None too:
@@ -57,15 +60,17 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
     try:
-        return pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now())
+        return pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now(),
+                                    specialists=specialists)
     finally:
         stop.set()
         beat_thread.join(timeout=5.0)
 
 
 def main() -> None:
+    install_safe_excepthooks()  # a crash before logging is configured must not print an unscrubbed traceback
     settings = get_settings()
-    logging.basicConfig(level=settings.log_level)
+    configure_logging(settings.log_level)
     engine = make_engine(settings.database_url)
     store = LocalObjectStore(settings.object_store_dir)
     limits, worker_id = load_limits(), f"{socket.gethostname()}"

@@ -1,0 +1,51 @@
+{
+  "release": "R1",
+  "owner": "AI and specialists",
+  "input_schema": "agent-input-1",
+  "scope": "source_snapshot",
+  "prompt_file": "prompt.md",
+  "id": "AGT-001",
+  "key": "source_config",
+  "display_name": "Source and configuration specialist",
+  "version": "1",
+  "role": "specialist",
+  "objective": "Read the source around static-analysis observations and report further instances and context for the same weakness families.",
+  "output_schema": "specialist-output-1",
+  "owns_tools": [
+    "semgrep",
+    "internal-checks"
+  ],
+  "allowed_reads": [
+    "evidence_lookup",
+    "source_span",
+    "rule_lookup",
+    "weakness_lookup",
+    "symbol_lookup"
+  ],
+  "model": {
+    "structured_output": true,
+    "max_context_tokens": 6000,
+    "max_output_tokens": 1024
+  },
+  "activation": {
+    "needs": "assigned_observations",
+    "min_observations": 1
+  },
+  "limits": {
+    "may_propose_candidates": true,
+    "max_candidates": 8,
+    "max_interpretations": 16,
+    "context_lines": 12,
+    "max_repair_attempts": 1
+  },
+  "stopping": [
+    "completion",
+    "insufficient_evidence",
+    "deadline",
+    "cancellation",
+    "budget_exhausted"
+  ],
+  "fallback": "abstain and keep the deterministic observations unchanged",
+  "evaluation_cohort": "R1.4 development split, source and configuration cases (split not frozen yet)",
+  "prompt_sha256": "b64ac37b51ee1a312f871c167d04b47b1052838d2ee7c678a505b6a85a814f71"
+}
