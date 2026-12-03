@@ -14,7 +14,7 @@ from typing import Any, Literal
 from fastapi import Depends, FastAPI, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine, bindparam, text
 
 from tracex.api import idempotency
 from tracex.core.errors import NotFound, Unavailable, Unprocessable
@@ -210,7 +210,8 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         """Findings of one run in (weakness, finding, occurrence) order; ``after`` and ``fetch`` page it (keyset).
 
         ``finding_id`` narrows the query to one finding's occurrences, so a single-finding read costs the same whether
-        the run has one finding or ten thousand, instead of reading the whole run and filtering in Python.
+        the run has one finding or ten thousand, instead of reading the whole run and filtering in Python. The evidence
+        of the whole page is one query too: a page of two hundred findings used to run two hundred evidence queries.
         """
         occ = conn.execute(
             text("SELECT o.id AS occ_id, f.id AS finding_id, f.weakness_id, o.validation_state, o.observation_state, "
@@ -223,20 +224,30 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
                  "ORDER BY f.weakness_id, f.id, o.id LIMIT CAST(:l AS bigint)"),
             {"p": project_id, "r": run_id, "l": fetch, "w": after[0] if after else None,
              "f": after[1] if after else None, "o": after[2] if after else None, "fid": finding_id}).all()
+        if not occ:
+            return []
+        # One query for the page's evidence, grouped by occurrence. Reading it per occurrence made the list cost grow
+        # with the page: two hundred findings meant two hundred extra statements, the same defect #40 fixed for a
+        # single finding, and the same answer applies here.
+        evidence = conn.execute(
+            text("SELECT fe.occurrence_id, e.id, e.locator, e.content_digest, e.source_kind FROM finding_evidence fe "
+                 "JOIN evidence e ON e.project_id=fe.project_id AND e.run_id=fe.run_id AND e.id=fe.evidence_id "
+                 "WHERE fe.project_id=:p AND fe.occurrence_id IN :ids ORDER BY fe.occurrence_id, e.id")
+            .bindparams(bindparam("ids", expanding=True)),
+            {"p": project_id, "ids": [o.occ_id for o in occ]}).all()
+        by_occurrence: dict[Any, list[dict[str, Any]]] = {}
+        for e in evidence:
+            by_occurrence.setdefault(e.occurrence_id, []).append(
+                {"id": str(e.id), "locator": e.locator, "content_digest": e.content_digest, "source_kind": e.source_kind})
         out = []
         for o in occ:
-            ev = conn.execute(
-                text("SELECT e.id, e.locator, e.content_digest, e.source_kind FROM finding_evidence fe "
-                     "JOIN evidence e ON e.project_id=fe.project_id AND e.run_id=fe.run_id AND e.id=fe.evidence_id "
-                     "WHERE fe.project_id=:p AND fe.occurrence_id=:o ORDER BY e.id"), {"p": project_id, "o": o.occ_id}).all()
             out.append({
                 "finding_id": str(o.finding_id), "occurrence_id": str(o.occ_id), "weakness_id": o.weakness_id,
                 "validation_state": o.validation_state, "observation_state": o.observation_state,
                 "severity": o.severity or "unassessed", "priority": o.priority or "triage",
                 "confidence": o.confidence, "score": float(o.score) if o.score is not None else None,
                 # Locators and digests only. Source snippets are never stored or returned.
-                "evidence": [{"id": str(e.id), "locator": e.locator, "content_digest": e.content_digest,
-                              "source_kind": e.source_kind} for e in ev],
+                "evidence": by_occurrence.get(o.occ_id, []),
             })
         return out
 
