@@ -1,0 +1,119 @@
+"""D3: every gateway call leaves one model_usage row, so review spend can be audited afterwards."""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import httpx2
+import openai
+from sqlalchemy import text
+from tests.helpers import make_world
+
+from tracex.core.limits import load_limits
+from tracex.infrastructure.database.schema import model_usage
+from tracex.intelligence.models.budget import ReviewBudget
+from tracex.intelligence.models.contracts import GenerationRequest, Usage
+from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
+from tracex.intelligence.models.providers import ProviderOutput
+from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
+
+CANARY = "synthetic-private-value-654321"
+CONNECTION = ModelConnection("openai", "secret://test", "ready")
+
+
+def _agent_run(engine, world) -> uuid.UUID:
+    """The FK chain model_usage hangs off: project -> run -> stage_run -> agent_run."""
+    with engine.begin() as conn:
+        stage_run_id = conn.execute(
+            text("INSERT INTO stage_runs(project_id,run_id,stage_id) VALUES (:p,:r,'specialist') RETURNING id"),
+            {"p": world["project_id"], "r": world["run_id"]},
+        ).scalar_one()
+        return conn.execute(
+            text(
+                "INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget) "
+                "VALUES (:p,:r,:s,'v1','{}'::jsonb) RETURNING id"
+            ),
+            {"p": world["project_id"], "r": world["run_id"], "s": stage_run_id},
+        ).scalar_one()
+
+
+def _gateway(selector=None, sink=None, **overrides):
+    adapter = SimpleNamespace(
+        id="openai", remote_token_count=True, verify=AsyncMock(), count_tokens=AsyncMock(return_value=10),
+        generate=AsyncMock(return_value=ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))),
+    )
+    for name, value in overrides.items():
+        setattr(adapter, name, value)
+    secrets = Mock()
+    secrets.get.return_value = CANARY
+    return ModelGateway(selector or ModelSelector.load(), secrets, load_limits(), [adapter], usage_sink=sink), adapter
+
+
+def _request(**overrides):
+    return GenerationRequest.model_validate({
+        "provider": "openai", "messages": [{"role": "user", "content": "review this file"}],
+        "max_output_tokens": 16, **overrides,
+    })
+
+
+def _rejection(status: int) -> openai.APIStatusError:
+    response = httpx2.Response(status, request=httpx2.Request("POST", "https://api.openai.com/v1/responses"))
+    return openai.APIStatusError("rejected", response=response, body={})
+
+
+def test_one_row_per_call_with_tokens_and_the_request_reference(engine) -> None:
+    world = make_world(engine)
+    scope = UsageScope(world["project_id"], world["run_id"], _agent_run(engine, world))
+    model_gateway, adapter = _gateway(sink=ModelUsageWriter(engine, scope))
+    adapter.generate.side_effect = [_rejection(401), ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))]
+    budget = model_gateway.new_budget()
+    failed_id, completed_id = uuid.uuid4(), uuid.uuid4()
+
+    assert asyncio.run(model_gateway.generate(CONNECTION, _request(), budget, failed_id)).error.code == "invalid"
+    assert asyncio.run(model_gateway.generate(CONNECTION, _request(), budget, completed_id)).status == "completed"
+
+    with engine.connect() as conn:
+        rows = conn.execute(model_usage.select().order_by(model_usage.c.created_at)).all()
+    assert len(rows) == 2
+    failed, completed = rows
+    assert (failed.tokens_in, failed.tokens_out, failed.cost) == (0, 0, None)
+    assert failed.provider_request_ref == str(failed_id)
+    assert (completed.tokens_in, completed.tokens_out) == (10, 5)
+    assert completed.provider_request_ref == str(completed_id)
+    assert completed.run_id == world["run_id"] and completed.agent_run_id == scope.agent_run_id
+    assert CANARY not in str(rows)
+
+
+def test_recorded_cost_follows_the_configured_prices(engine) -> None:
+    world = make_world(engine)
+    scope = UsageScope(world["project_id"], world["run_id"], _agent_run(engine, world))
+    selector = ModelSelector({"openai": ProviderProfile(models={"gpt-5.4-mini": ModelProfile(
+        max_output_tokens=2048, timeout_seconds=30, allow_temperature=False,
+        input_cost_per_million_tokens=Decimal("0.15"), output_cost_per_million_tokens=Decimal("0.60"),
+    )})})
+    model_gateway, adapter = _gateway(
+        selector=selector, sink=ModelUsageWriter(engine, scope), count_tokens=AsyncMock(return_value=1_000_000),
+        generate=AsyncMock(return_value=ProviderOutput(
+            "answer", Usage(input_tokens=1_000_000, output_tokens=1_000, total_tokens=1_001_000),
+        )),
+    )
+    budget = ReviewBudget(12, 24_000_000)  # a million-token call does not fit the default review budget
+    result = asyncio.run(model_gateway.generate(CONNECTION, _request(max_output_tokens=2048), budget, uuid.uuid4()))
+    assert result.status == "completed"
+    with engine.connect() as conn:
+        row = conn.execute(model_usage.select()).one()
+    assert row.cost == Decimal("0.1506")
+
+
+def test_unpriced_models_record_no_cost(engine) -> None:
+    world = make_world(engine)
+    scope = UsageScope(world["project_id"], world["run_id"], _agent_run(engine, world))
+    model_gateway, _ = _gateway(sink=ModelUsageWriter(engine, scope))
+    asyncio.run(model_gateway.generate(CONNECTION, _request(), model_gateway.new_budget(), uuid.uuid4()))
+    with engine.connect() as conn:
+        assert conn.execute(model_usage.select()).one().cost is None

@@ -1,15 +1,15 @@
 """D2: Provider Credential Verification & Failure Handling tests.
 
 Covers all four adapters (OpenAI, Anthropic, Gemini, OpenRouter) plus the fake dev adapter.
-Mocked tests run without real API credentials. Real-provider integration tests are optional
-and require explicitly supplied local environment variables (never committed).
+Mocked tests run without real API credentials. Real-provider tests are in
+tests/test_model_gateway_live.py and require explicitly supplied local environment variables
+(never committed).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, Mock
@@ -130,6 +130,50 @@ def test_invalid_credential_rejected(monkeypatch, adapter_cls, provider):
     assert result.status == "invalid"
     assert result.error_code == "authentication_failed"
     assert CANARY not in result.model_dump_json()
+
+
+# ---------------------------------------------------------------------------
+# 2b. Valid key without access to the catalogue model -> model_not_available
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("adapter_cls", "provider"), [
+    (OpenAIProvider, "openai"),
+    (AnthropicProvider, "anthropic"),
+    (GeminiProvider, "gemini"),
+    (OpenRouterProvider, "openrouter"),
+])
+@pytest.mark.parametrize("status", [403, 404])
+def test_valid_key_without_model_access_is_model_not_available(monkeypatch, adapter_cls, provider, status):
+    """A key the provider accepts but that cannot reach the catalogue model is not an invalid key."""
+    adapter = adapter_cls()
+    monkeypatch.setattr(adapter, "verify", AsyncMock(side_effect=_http_error(status)))
+    secrets = _secrets()
+    gw = _gateway([adapter], secrets=secrets)
+    conn = ModelConnection(provider, "secret://test", "pending_verification")
+    result = asyncio.run(gw.verify(conn))
+    assert result.status == "model_not_available"
+    assert result.error_code == "model_not_available"
+    assert "cannot use the configured model" in result.message
+    assert CANARY not in result.model_dump_json()
+
+
+def test_model_not_available_is_stored_and_never_enables_the_connection(env, monkeypatch):  # noqa: F811
+    """The status survives the round trip to the database and keeps the connection unusable."""
+    _, _, login = env
+    cl, h = login("a")
+    monkeypatch.setattr(OpenRouterProvider, "verify", AsyncMock(side_effect=_http_error(404)))
+    created = cl.post("/v1/model-connections", json={"provider": "openrouter", "api_key": CANARY}, headers=h)
+    path = f"/v1/model-connections/{created.json()['id']}"
+    verified = cl.post(f"{path}/verify", headers=h)
+    assert verified.status_code == 200
+    assert verified.json()["status"] == "model_not_available"
+    assert verified.json()["error_code"] == "model_not_available"
+    listed = cl.get("/v1/model-connections")
+    assert [item["status"] for item in listed.json()["items"]] == ["model_not_available"]
+    history = cl.get(f"{path}/history")
+    assert [(item["status"], item["error_code"]) for item in history.json()["items"]] == [
+        ("model_not_available", "model_not_available"),
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -480,38 +524,5 @@ def test_all_adapters_independent_verification(monkeypatch, adapter_cls, provide
     assert calls[0][0] == CANARY
 
 
-# ---------------------------------------------------------------------------
-# Optional real-provider integration tests (require env vars)
-# ---------------------------------------------------------------------------
-
-_REAL_PROVIDER_KEYS = {
-    "openai": os.environ.get("TRACEX_TEST_OPENAI_API_KEY"),
-    "anthropic": os.environ.get("TRACEX_TEST_ANTHROPIC_API_KEY"),
-    "gemini": os.environ.get("TRACEX_TEST_GEMINI_API_KEY"),
-    "openrouter": os.environ.get("TRACEX_TEST_OPENROUTER_API_KEY"),
-}
-
-
-@pytest.mark.skipif(not any(_REAL_PROVIDER_KEYS.values()), reason="no real provider API keys configured")
-@pytest.mark.parametrize(("provider", "key_env"), [
-    ("openai", "TRACEX_TEST_OPENAI_API_KEY"),
-    ("anthropic", "TRACEX_TEST_ANTHROPIC_API_KEY"),
-    ("gemini", "TRACEX_TEST_GEMINI_API_KEY"),
-    ("openrouter", "TRACEX_TEST_OPENROUTER_API_KEY"),
-])
-def test_real_provider_verification(provider, key_env):
-    """Real-provider verification. Only runs when TRACEX_TEST_*_API_KEY is set."""
-    api_key = os.environ.get(key_env)
-    if not api_key:
-        pytest.skip(f"{key_env} not set")
-    adapter_cls = {"openai": OpenAIProvider, "anthropic": AnthropicProvider,
-                   "gemini": GeminiProvider, "openrouter": OpenRouterProvider}[provider]
-    adapter = adapter_cls()
-    secrets = _secrets()
-    secrets.get.return_value = api_key
-    gw = _gateway([adapter], secrets=secrets)
-    conn = ModelConnection(provider, "secret://test", "pending_verification")
-    result = asyncio.run(gw.verify(conn))
-    if api_key in result.model_dump_json() or "secret://" in result.model_dump_json():
-        pytest.fail("The verification result contained credential material.", pytrace=False)
-    assert result.status == "ready", f"{provider} verification returned {result.status}"
+# Real-provider verification and generation tests live in tests/test_model_gateway_live.py, which
+# skips every case unless TRACEX_TEST_<PROVIDER>_API_KEY is set in the local environment.
