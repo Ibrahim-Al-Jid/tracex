@@ -3,9 +3,12 @@
 Two scopes: the whole benchmark (223 cases, 2.9 GB of source) and the committed subset (`subset.json`, 14 cases, 0.2 MB of
 source). The subset is the default for everyday work; the whole benchmark is for a full score before a release.
 
-Per CVE: run the TraceX Semgrep rules on the vulnerable and the fixed commit. Detection = a finding in the labelled file
-(`file_hit`) and within LINE_WINDOW lines of the labelled line (`line_hit`). Clean = no finding at all in the fixed commit.
-Nothing is estimated: every number in the report comes from a tool run recorded in it.
+Per CVE: run the TraceX Semgrep rules on the vulnerable and the fixed commit. A labelled weakness is found when a
+finding is in its file (`file_hit`) and within LINE_WINDOW lines of its line (`line_hit`), and the counts are kept per
+labelled instance (`weaknesses_total`, `weaknesses_file_hit`, `weaknesses_line_hit`), not only per case. The case-level
+`file_hit` and `line_hit` say the case was detected at all; they are not a detection rate, because a case can label two
+distinct instances and a run that finds one of them is not a full detection. Clean = no finding at all in the fixed
+commit. Nothing is estimated: every number in the report comes from a tool run recorded in it.
 """
 
 from __future__ import annotations
@@ -150,10 +153,17 @@ def _case(semgrep: str, rules: Path, scope: set[str], c: dict[str, Any]) -> dict
     if e1 or e2:
         return {"cve": c["CVE"], "status": "tool_error", "detail": e1 or e2}
     locs = c["prePatch"].get("weaknesses", [])
-    file_hit = any(f["path"] == w["location"]["file"] for f in pre for w in locs)
-    line_hit = any(f["path"] == w["location"]["file"] and abs(f["line"] - w["location"]["line"]) <= LINE_WINDOW for f in pre for w in locs)
+    # Each labelled weakness is scored on its own, so two instances in one case are two chances to miss rather than one
+    # chance to hit: a case that labels an instance in a.js and another in b.js is not detected by finding only a.js.
+    instances = [{"file": w["location"]["file"], "line": w["location"]["line"],
+                  "file_hit": any(f["path"] == w["location"]["file"] for f in pre),
+                  "line_hit": any(f["path"] == w["location"]["file"] and abs(f["line"] - w["location"]["line"]) <= LINE_WINDOW
+                                  for f in pre)} for w in locs]
     return {"cve": c["CVE"], "status": "ok", "cwe_in_rule_scope": covered, "pre_findings": len(pre), "post_findings": len(post),
-            "file_hit": file_hit, "line_hit": line_hit}
+            "weaknesses_total": len(instances),
+            "weaknesses_file_hit": sum(i["file_hit"] for i in instances),
+            "weaknesses_line_hit": sum(i["line_hit"] for i in instances),
+            "file_hit": any(i["file_hit"] for i in instances), "line_hit": any(i["line_hit"] for i in instances)}
 
 
 def run(semgrep: str, rules: Path, limit: int | None = None, cache: Path | None = None, subset: bool = False) -> dict[str, Any]:
@@ -184,6 +194,9 @@ def run(semgrep: str, rules: Path, limit: int | None = None, cache: Path | None 
         "cases_tool_error": sum(r["status"] == "tool_error" for r in results),
         "cases_with_cwe_in_rule_scope": sum(r.get("cwe_in_rule_scope", False) for r in ok),
         "line_hits": sum(r["line_hit"] for r in ok), "file_hits": sum(r["file_hit"] for r in ok),
+        "weaknesses_total": sum(r.get("weaknesses_total", 0) for r in ok),
+        "weaknesses_file_hit": sum(r.get("weaknesses_file_hit", 0) for r in ok),
+        "weaknesses_line_hit": sum(r.get("weaknesses_line_hit", 0) for r in ok),
         "fixed_commits_with_any_finding": sum(r["post_findings"] > 0 for r in ok),
         "vulnerable_commits_with_any_finding": sum(r["pre_findings"] > 0 for r in ok),
         "results": results,
