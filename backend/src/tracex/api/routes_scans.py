@@ -197,11 +197,14 @@ def register(app: FastAPI, d: Deps) -> None:
                                  "WHERE project_id=:p AND run_id=:r"), {"p": proj.id, "r": v.run_id}).all()
         order = {sid_: n for n, sid_ in enumerate(pub.STAGE_IDS)}
         stages = [pub.stage_view(r) for r in sorted(rows, key=lambda r: order.get(r.stage_id, 99))]
-        # Coverage comes from the same digest-checked body the report and export routes serve, never from live tables.
-        # A report that is absent, stored out of line or failing its digest yields no coverage and is not advertised,
+        # Coverage comes from the same digest-checked body the report and export routes serve, never from live tables,
         # so status can never show numbers no other route would serve. load_report records the integrity denial.
         cov = None
-        report_available = False
+        # report_available means "a report exists", not "a report could be served here". A row that is stored out of
+        # line or fails its digest is still present, and answering false would tell a client the scan produced no
+        # report while /report answers report_integrity for the same run: two different answers to the same question.
+        report_available = conn.execute(text("SELECT 1 FROM reports WHERE run_id=:r AND project_id=:p"),
+                                        {"r": v.run_id, "p": proj.id}).first() is not None
         try:
             body, _digest = load_report(conn, proj.id, v.run_id, v.state, audit_denied=d.audit_denied,
                                         actor_id=p.account_id, target=str(v.review_id))
@@ -209,7 +212,6 @@ def register(app: FastAPI, d: Deps) -> None:
             pass
         else:
             cov = json.loads(body).get("coverage")
-            report_available = True
         # Public activity projection: fixed vocabulary and allowlisted messages, no internal identifiers or raw output.
         return {"scan_id": str(v.review_id), "state": v.state, "message": pub.run_message(v.state),
                 "partial": v.state == "partial", "started_at": _iso(v.started_at), "ended_at": _iso(v.ended_at),

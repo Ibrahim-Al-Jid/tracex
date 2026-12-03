@@ -223,7 +223,8 @@ def test_status_does_not_read_a_report_stored_out_of_line(env):  # noqa: F811
                        "VALUES (:p,:r,1,:d,:ref)"),
                   {"p": pid, "r": run, "d": "0" * 64, "ref": "s3://bucket/report.json"})
     st = _status(a, pid, sid)
-    assert st["coverage"] is None and st["report_available"] is False
+    # The row exists, so the report is present; it just cannot be served from here.
+    assert st["coverage"] is None and st["report_available"] is True
 
 
 def test_status_does_not_serve_coverage_from_a_report_that_failed_its_digest(env):  # noqa: F811
@@ -237,6 +238,6 @@ def test_status_does_not_serve_coverage_from_a_report_that_failed_its_digest(env
         c.execute(text("ALTER TABLE reports ENABLE TRIGGER USER"))
     st = _status(a, pid, sid)
     assert st["coverage"] is None, "status served coverage out of a report that failed its integrity check"
-    assert st["report_available"] is False
+    assert st["report_available"] is True, "the report exists; only its coverage cannot be served"
     r = a.get(f"/v1/projects/{pid}/scans/{sid}/report")
     assert r.status_code == 500 and r.json()["code"] == "report_integrity"
