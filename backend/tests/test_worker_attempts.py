@@ -38,8 +38,11 @@ def test_a_job_that_used_its_attempts_is_failed_instead_of_reclaimed(env):  # no
     eng, job = _queued(env)
     with eng.begin() as c:  # every earlier attempt was lost to a worker that never finished
         c.execute(text("UPDATE jobs SET attempt=:a WHERE id=:id"), {"a": leases.MAX_ATTEMPTS - 1, "id": job.job_id})
-    with eng.begin() as c:  # the lease has expired and the next claim would be one attempt too many
-        assert leases.claim_next(c, "w2", T0 + timedelta(seconds=5), 1) is None
+    later = T0 + timedelta(seconds=5)  # the lease has expired and the next claim would be one attempt too many
+    with eng.begin() as c:
+        exhausted = leases.claim_next(c, "w2", later, 1)
+        assert isinstance(exhausted, leases.Exhausted)  # the queue says what it found; the caller closes it
+        pipeline.abandon(c, exhausted, later)
     with eng.connect() as c:
         state = c.execute(text("SELECT state FROM jobs WHERE id=:id"), {"id": job.job_id}).scalar_one()
         run = c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one()
