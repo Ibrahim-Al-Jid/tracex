@@ -1,55 +1,106 @@
-"""Thread-safe accounting shared by the specialists of one review."""
+"""Thread-safe accounting shared by the specialists of one review.
+
+Two ceilings apply to a review:
+
+* ``call_limit`` counts dispatched generation calls. Retries of the same logical request are
+  separate calls; the input-token count before a call does not consume a slot, because it is a
+  free-of-charge metadata request that never produces output.
+* ``token_limit`` caps charged tokens. Every dispatched call reserves its counted (or estimated)
+  input plus the configured output cap before it goes out, and the reservation is reconciled
+  against reported usage when the provider answers.
+
+A definitive rejection (the provider answered with an error status and did no work) releases its
+reservation. An unknown outcome (timeout, dropped connection) keeps it, because the provider may
+still bill for it. A call whose reported usage exceeds its reservation stops the review.
+
+Each logical request carries a stable UUID. A retry of the same UUID is allowed only after the
+previous attempt failed; a duplicate of an in-flight or completed request is refused.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from threading import Lock
 from typing import Literal
 from uuid import UUID
 
+RequestState = Literal["in_flight", "completed", "failed"]
+
 
 @dataclass(frozen=True)
 class BudgetUsage:
-    requests: int
+    calls: int
     charged_tokens: int
+    cost: Decimal | None
+
+
+@dataclass(frozen=True)
+class Reservation:
+    """A charged token reservation for one dispatched call."""
+
+    tokens: int
 
 
 class ReviewBudget:
-    def __init__(self, request_limit: int, token_limit: int) -> None:
-        self.request_limit = request_limit
+    def __init__(self, call_limit: int, token_limit: int) -> None:
+        self.call_limit = call_limit
         self.token_limit = token_limit
         self._lock = Lock()
-        self._requests = 0
+        self._calls = 0
         self._charged = 0
+        self._cost = Decimal(0)
+        self._costed_calls = 0
         self._stopped = False
-        self._request_ids: set[UUID] = set()
+        self._requests: dict[UUID, RequestState] = {}
 
-    def reserve_preflight(self, request_id: UUID, *, remote: bool) -> Literal["reserved", "duplicate", "exhausted"]:
+    @property
+    def exhausted(self) -> bool:
         with self._lock:
-            if request_id in self._request_ids:
-                return "duplicate"
-            if self._stopped or len(self._request_ids) >= self.request_limit or self._requests >= self.request_limit:
-                return "exhausted"
-            self._request_ids.add(request_id)
-            if remote:
-                self._requests += 1
-            return "reserved"
+            return self._stopped or self._calls >= self.call_limit
 
-    def reserve(self, tokens: int) -> bool:
+    def begin(self, request_id: UUID) -> bool:
+        """Register a logical request. False when it is already in flight or completed."""
         with self._lock:
-            if self._stopped or self._requests >= self.request_limit or self._charged + tokens > self.token_limit:
+            if self._requests.get(request_id) in {"in_flight", "completed"}:
                 return False
-            self._requests += 1
-            self._charged += tokens
+            self._requests[request_id] = "in_flight"
             return True
 
-    def settle(self, reserved: int, reported: int) -> None:
+    def complete(self, request_id: UUID) -> None:
         with self._lock:
-            self._charged += reported - reserved
-            if reported > reserved:
+            self._requests[request_id] = "completed"
+
+    def fail(self, request_id: UUID) -> None:
+        with self._lock:
+            if self._requests.get(request_id) == "in_flight":
+                self._requests[request_id] = "failed"
+
+    def reserve(self, tokens: int) -> Reservation | None:
+        """Charge one call slot and its token reservation, or refuse when a ceiling is reached."""
+        with self._lock:
+            if self._stopped or self._calls >= self.call_limit or self._charged + tokens > self.token_limit:
+                return None
+            self._calls += 1
+            self._charged += tokens
+            return Reservation(tokens)
+
+    def release(self, reservation: Reservation) -> None:
+        """Give back a reservation whose call the provider definitively did not serve."""
+        with self._lock:
+            self._charged = max(0, self._charged - reservation.tokens)
+
+    def settle(self, reservation: Reservation, reported: int, cost: Decimal | None = None) -> None:
+        """Replace a reservation with the usage the provider reported."""
+        with self._lock:
+            self._charged += reported - reservation.tokens
+            if reported > reservation.tokens:
                 self._stopped = True
+            if cost is not None:
+                self._cost += cost
+                self._costed_calls += 1
 
     @property
     def usage(self) -> BudgetUsage:
         with self._lock:
-            return BudgetUsage(self._requests, self._charged)
+            return BudgetUsage(self._calls, self._charged, self._cost if self._costed_calls else None)

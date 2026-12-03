@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
@@ -19,9 +20,9 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, create_gateway
+from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
 from tracex.intelligence.models.providers import AnthropicProvider, GeminiProvider, OpenAIProvider, OpenRouterProvider, ProviderOutput
-from tracex.intelligence.models.selector import ModelSelector
+from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
 
 CANARY = "synthetic-private-value-654321"
 CONNECTION = ModelConnection("openai", "secret://test", "ready")
@@ -39,7 +40,7 @@ def response_error(status, details=CANARY):
     return openai.APIStatusError(details, response=response, body={"message": details})
 
 
-def gateway(**overrides):
+def gateway(*, selector=None, usage_sink=None, **overrides):
     adapter = SimpleNamespace(
         id="openai", remote_token_count=True, verify=AsyncMock(), count_tokens=AsyncMock(return_value=10),
         generate=AsyncMock(return_value=ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))),
@@ -48,10 +49,12 @@ def gateway(**overrides):
         setattr(adapter, name, value)
     secrets = Mock()
     secrets.get.return_value = CANARY
-    return ModelGateway(ModelSelector.load(), secrets, load_limits(), [adapter]), adapter
+    return ModelGateway(selector or ModelSelector.load(), secrets, load_limits(), [adapter],
+                        usage_sink=usage_sink), adapter
 
 
-@pytest.mark.parametrize(("status", "expected"), [(401, "invalid"), (429, "rate_limited"), (503, "unavailable"), (404, "error")])
+@pytest.mark.parametrize(("status", "expected"), [(401, "invalid"), (429, "rate_limited"), (503, "unavailable"),
+                                                   (404, "model_not_available"), (403, "model_not_available")])
 def test_verification_statuses(status, expected):
     model_gateway, adapter = gateway(verify=AsyncMock(side_effect=response_error(status)))
     result = asyncio.run(model_gateway.verify(CONNECTION))
@@ -62,17 +65,19 @@ def test_verification_statuses(status, expected):
     assert adapter.verify.await_args.args[0] == CANARY
 
 
-def test_budget_counts_attempts_including_preflight_and_keeps_unknown_usage_reserved():
+def test_budget_counts_generations_and_keeps_unknown_usage_reserved():
     model_gateway, adapter = gateway(generate=AsyncMock(return_value=ProviderOutput("answer", Usage())))
     budget = ReviewBudget(3, 26)
     request_id = uuid4()
     first = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
     assert first.status == "completed" and first.usage.total_tokens is None
+    assert first.charged_tokens == 26
     duplicate = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
     assert duplicate.error.code == "duplicate_request"
     over = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
     assert over.error.code == "budget_exceeded"
-    assert budget.usage.requests == 3 and budget.usage.charged_tokens == 26
+    # The token-count request spends no call slot: one generation, one call.
+    assert budget.usage.calls == 1 and budget.usage.charged_tokens == 26
     adapter.generate.assert_awaited_once()
 
 
@@ -95,7 +100,7 @@ def test_parallel_calls_share_atomic_budget_and_charge_actual_usage():
         assert second.error.code == "budget_exceeded"
         finish.set()
         assert (await first).usage.total_tokens == 11
-        assert budget.usage.charged_tokens == 11
+        assert budget.usage.charged_tokens == 11 and budget.usage.calls == 1
         adapter.generate.assert_awaited_once()
 
     asyncio.run(run())
@@ -114,7 +119,7 @@ def test_cancellation_aborts_dispatch_and_keeps_the_dispatched_attempt_charged()
         budget = model_gateway.new_budget()
         result = await model_gateway.generate(CONNECTION, request(), budget, uuid4(), cancelled)
         assert result.status == "cancelled"
-        assert budget.usage.requests == 2 and budget.usage.charged_tokens == 26
+        assert budget.usage.calls == 1 and budget.usage.charged_tokens == 26
         adapter.generate.assert_awaited_once()
 
     asyncio.run(run())
@@ -127,7 +132,68 @@ def test_retry_is_bounded_and_errors_are_sanitized():
     assert result.error.code == "invalid"
     assert CANARY not in result.model_dump_json()
     assert adapter.generate.await_count == 2
-    assert budget.usage.requests == 3 and budget.usage.charged_tokens == 52
+    # Both failures were definitive rejections: two calls dispatched, no tokens charged for them.
+    assert budget.usage.calls == 2 and budget.usage.charged_tokens == 0
+
+
+def test_transient_rejection_releases_its_reservation_and_the_retry_is_billed_once():
+    model_gateway, adapter = gateway(generate=AsyncMock(
+        side_effect=[response_error(429), ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))],
+    ))
+    budget = ReviewBudget(12, 24000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.status == "completed" and result.charged_tokens == 15
+    assert budget.usage.calls == 2 and budget.usage.charged_tokens == 15
+
+
+def test_unknown_outcome_keeps_its_reservation_and_the_retry_reserves_again():
+    model_gateway, adapter = gateway(generate=AsyncMock(
+        side_effect=[TimeoutError, ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))],
+    ))
+    budget = ReviewBudget(12, 24000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.status == "completed"
+    # A timeout may still be billed, so its 26-token reservation stays; the successful call adds 15.
+    assert budget.usage.calls == 2 and budget.usage.charged_tokens == 41
+
+
+def test_failed_logical_request_may_be_retried_with_the_same_id():
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=[
+        response_error(401), ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15)),
+    ]))
+    budget = model_gateway.new_budget()
+    request_id = uuid4()
+    first = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert first.error.code == "invalid"
+    retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert retried.status == "completed"
+    assert adapter.generate.await_count == 2
+
+
+def test_in_flight_duplicate_is_refused_without_touching_the_first_attempt():
+    async def run():
+        model_gateway, adapter = gateway()
+        started = asyncio.Event()
+        finish = asyncio.Event()
+
+        async def hold(*args):
+            started.set()
+            await finish.wait()
+            return ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))
+
+        adapter.generate.side_effect = hold
+        budget = model_gateway.new_budget()
+        request_id = uuid4()
+        first = asyncio.create_task(model_gateway.generate(CONNECTION, request(), budget, request_id))
+        await started.wait()
+        duplicate = await model_gateway.generate(CONNECTION, request(), budget, request_id)
+        assert duplicate.error.code == "duplicate_request"
+        finish.set()
+        assert (await first).status == "completed"
+        # The duplicate did not mark the in-flight request failed, so the completed state stands.
+        assert (await model_gateway.generate(CONNECTION, request(), budget, request_id)).error.code == "duplicate_request"
+
+    asyncio.run(run())
 
 
 def test_rate_limit_retry_after_beyond_deadline_does_not_dispatch_again():
@@ -331,13 +397,13 @@ def test_openrouter_counts_local_preflight_and_uses_configured_private_route(mon
         too_small = ReviewBudget(1, 100)
         result = await model_gateway.generate(connection, request(provider="openrouter"), too_small, uuid4())
         assert result.error.code == "budget_exceeded"
-        assert too_small.usage.requests == 0
+        assert too_small.usage.calls == 0
         budget = ReviewBudget(1, 1000)
         request_id = uuid4()
         result = await model_gateway.generate(connection, request(provider="openrouter"), budget, request_id)
         assert result.status == "completed" and result.content == "answer"
         assert result.usage.total_tokens == budget.usage.charged_tokens == 13
-        assert budget.usage.requests == 1
+        assert budget.usage.calls == 1
         result = await model_gateway.generate(connection, request(provider="openrouter"), budget, request_id)
         assert result.error.code == "duplicate_request"
 
@@ -414,8 +480,21 @@ def test_verification_distinguishes_bad_response_and_missing_secret_from_authent
 def test_verification_does_not_treat_model_permission_as_an_invalid_key():
     model_gateway, adapter = gateway(verify=AsyncMock(side_effect=response_error(403)))
     result = asyncio.run(model_gateway.verify(CONNECTION))
-    assert result.status == "error" and result.error_code == "verification_failed"
+    assert result.status == "model_not_available" and result.error_code == "model_not_available"
+    assert "cannot use the configured model" in result.message
     adapter.verify.assert_awaited_once()
+
+
+def test_missing_model_during_verification_is_model_not_available():
+    model_gateway, adapter = gateway(verify=AsyncMock(side_effect=response_error(404)))
+    result = asyncio.run(model_gateway.verify(CONNECTION))
+    assert result.status == "model_not_available" and result.error_code == "model_not_available"
+
+
+def test_missing_model_during_generation_is_model_not_available():
+    model_gateway, adapter = gateway(generate=AsyncMock(side_effect=response_error(404)))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert result.error.code == "model_not_available"
 
 
 def test_generation_rechecks_readiness_before_each_attempt():
@@ -424,5 +503,94 @@ def test_generation_rechecks_readiness_before_each_attempt():
     budget = model_gateway.new_budget()
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
     assert result.error.code == "connection_not_ready"
-    assert budget.usage.requests == 1
+    assert budget.usage.calls == 0
     adapter.generate.assert_not_awaited()
+
+
+# --- D3: what a review really gets ---------------------------------------------------------------
+
+def test_a_4000_token_prompt_review_gets_four_generations_not_twelve():
+    """The ceiling at realistic prompt sizes, with the token budget binding before the call limit."""
+    model_gateway, adapter = gateway(
+        count_tokens=AsyncMock(return_value=4000),
+        generate=AsyncMock(return_value=ProviderOutput("answer", Usage(input_tokens=4000, output_tokens=500, total_tokens=4500))),
+    )
+    budget = model_gateway.new_budget()  # 12 calls / 24,000 tokens
+    outcomes = [asyncio.run(model_gateway.generate(CONNECTION, request(max_output_tokens=2048), budget, uuid4()))
+                for _ in range(6)]
+    assert [outcome.status for outcome in outcomes] == ["completed"] * 4 + ["error"] * 2
+    assert [outcome.error.code if outcome.error else None for outcome in outcomes[4:]] == ["budget_exceeded"] * 2
+    assert adapter.generate.await_count == 4
+    assert budget.usage.calls == 4 and budget.usage.charged_tokens == 18000
+
+
+def test_small_prompts_are_limited_by_the_call_count():
+    model_gateway, adapter = gateway()
+    budget = model_gateway.new_budget()
+    outcomes = [asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4())) for _ in range(13)]
+    assert [outcome.status for outcome in outcomes[:12]] == ["completed"] * 12
+    assert outcomes[12].error.code == "budget_exceeded"
+    assert budget.usage.calls == 12 and budget.usage.charged_tokens == 180
+    assert adapter.generate.await_count == 12
+
+
+def test_usage_is_recorded_for_every_call_without_prompts_or_credentials():
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(
+        usage_sink=records.append,
+        generate=AsyncMock(side_effect=[response_error(401),
+                                        ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))]),
+    )
+    budget = model_gateway.new_budget()
+    asyncio.run(model_gateway.generate(CONNECTION, request(messages=[Message(role="user", content=CANARY)]), budget, uuid4()))
+    asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert [(record.status, record.error_code) for record in records] == [("error", "invalid"), ("completed", None)]
+    assert records[1].input_tokens == 10 and records[1].output_tokens == 5
+    assert records[1].charged_tokens == 15 and records[0].charged_tokens == 0
+    assert records[1].cost is None  # the catalogue carries no prices for this model
+    assert CANARY not in repr(records)
+
+    # A refused duplicate never reached the provider, so it adds no row.
+    adapter.generate.side_effect = None
+    adapter.generate.return_value = ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))
+    request_id = uuid4()
+    asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
+    assert len(records) == 3
+
+
+def test_a_failing_usage_sink_does_not_fail_the_generation(caplog):
+    def broken(record):
+        raise RuntimeError("database down")
+
+    model_gateway, adapter = gateway(usage_sink=broken)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert result.status == "completed"
+    assert "could not be recorded" in caplog.text
+
+
+def test_cost_is_recorded_when_the_model_profile_carries_prices():
+    priced = ModelSelector({"openai": ProviderProfile(models={"gpt-5.4-mini": ModelProfile(
+        max_output_tokens=2048, timeout_seconds=30, allow_temperature=False,
+        input_cost_per_million_tokens=Decimal("0.15"), output_cost_per_million_tokens=Decimal("0.60"),
+    )})})
+    records: list[ModelUsageRecord] = []
+    model_gateway, adapter = gateway(
+        selector=priced, usage_sink=records.append,
+        count_tokens=AsyncMock(return_value=1_000_000),
+        generate=AsyncMock(return_value=ProviderOutput(
+            "answer", Usage(input_tokens=1_000_000, output_tokens=1_000, total_tokens=1_001_000),
+        )),
+    )
+    budget = ReviewBudget(12, 24_000_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(max_output_tokens=2048), budget, uuid4()))
+    assert result.status == "completed"
+    # 1,000,000 input tokens at $0.15/M plus 1,000 output tokens at $0.60/M.
+    assert result.cost == Decimal("0.1506")
+    assert records[0].cost == Decimal("0.1506")
+    assert budget.usage.cost == Decimal("0.1506")
+
+
+def test_model_profile_prices_must_be_set_in_pairs():
+    with pytest.raises(ValueError):
+        ModelProfile(max_output_tokens=16, timeout_seconds=1, input_cost_per_million_tokens=Decimal("1"))

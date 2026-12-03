@@ -1,0 +1,45 @@
+"""Persist one model_usage row per gateway call so review spend can be audited after the fact.
+
+The table stores token counts, an optional cost and the request reference only: no prompts, no
+source code, no credentials. Rows are append-only (immutability trigger, migration 0002).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy import Engine
+
+from tracex.infrastructure.database.schema import model_usage
+from tracex.intelligence.models.gateway import ModelUsageRecord
+
+
+@dataclass(frozen=True)
+class UsageScope:
+    """The run one agent's model calls belong to."""
+
+    project_id: UUID
+    run_id: UUID
+    agent_run_id: UUID
+
+
+class ModelUsageWriter:
+    """A gateway usage sink that writes each call to ``model_usage`` under one agent run."""
+
+    def __init__(self, engine: Engine, scope: UsageScope) -> None:
+        self.engine = engine
+        self.scope = scope
+
+    def __call__(self, record: ModelUsageRecord) -> None:
+        with self.engine.begin() as conn:
+            conn.execute(model_usage.insert().values(
+                project_id=self.scope.project_id,
+                run_id=self.scope.run_id,
+                agent_run_id=self.scope.agent_run_id,
+                # The columns are NOT NULL: a call that produced no reported usage records 0/0.
+                tokens_in=record.input_tokens or 0,
+                tokens_out=record.output_tokens or 0,
+                cost=record.cost,
+                provider_request_ref=str(record.request_id),
+            ))
