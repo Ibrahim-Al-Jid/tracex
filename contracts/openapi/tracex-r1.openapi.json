@@ -163,6 +163,109 @@
         "title": "ConnectionIn",
         "type": "object"
       },
+      "ConnectionListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ConnectionListOut",
+        "type": "object"
+      },
+      "ConnectionOut": {
+        "properties": {
+          "capability": {
+            "additionalProperties": true,
+            "title": "Capability",
+            "type": "object"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "status",
+          "capability",
+          "created_at",
+          "verified_at",
+          "error_code",
+          "message",
+          "duration_ms"
+        ],
+        "title": "ConnectionOut",
+        "type": "object"
+      },
       "ConnectionVerification": {
         "additionalProperties": false,
         "properties": {
@@ -319,6 +422,34 @@
         "title": "CoverageRecordOut",
         "type": "object"
       },
+      "EvidenceListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "EvidenceListOut",
+        "type": "object"
+      },
       "EvidenceOut": {
         "properties": {
           "content_digest": {
@@ -407,6 +538,114 @@
         "title": "FinalizedArtifactOut",
         "type": "object"
       },
+      "FindingListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "scan_state": {
+            "title": "Scan State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "scan_state"
+        ],
+        "title": "FindingListOut",
+        "type": "object"
+      },
+      "FindingOut": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "observation_state": {
+            "title": "Observation State",
+            "type": "string"
+          },
+          "occurrence_id": {
+            "title": "Occurrence Id",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "validation_state": {
+            "title": "Validation State",
+            "type": "string"
+          },
+          "weakness_id": {
+            "title": "Weakness Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "occurrence_id",
+          "weakness_id",
+          "validation_state",
+          "observation_state",
+          "severity",
+          "priority",
+          "confidence",
+          "score",
+          "evidence"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -465,6 +704,22 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "ModelListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ModelListOut",
+        "type": "object"
+      },
       "OverrideIn": {
         "properties": {
           "priority": {
@@ -497,6 +752,41 @@
           "reason"
         ],
         "title": "OverrideIn",
+        "type": "object"
+      },
+      "OverrideOut": {
+        "properties": {
+          "applies_from": {
+            "title": "Applies From",
+            "type": "string"
+          },
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "priority",
+          "reason",
+          "applies_from"
+        ],
+        "title": "OverrideOut",
         "type": "object"
       },
       "ProjectDeletingOut": {
@@ -983,6 +1273,76 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VerificationHistoryItemOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          }
+        },
+        "required": [
+          "status",
+          "error_code",
+          "verified_at",
+          "duration_ms",
+          "created_at"
+        ],
+        "title": "VerificationHistoryItemOut",
+        "type": "object"
+      },
+      "VerificationHistoryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationHistoryItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "VerificationHistoryOut",
+        "type": "object"
       }
     }
   },
@@ -1219,9 +1579,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Connections V1 Model Connections Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConnectionListOut"
                 }
               }
             },
@@ -1272,7 +1630,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Connection V1 Model Connections Post"
+                  "$ref": "#/components/schemas/ConnectionOut"
                 }
               }
             },
@@ -1356,9 +1714,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Verification History V1 Model Connections  Connection Id  History Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/VerificationHistoryOut"
                 }
               }
             },
@@ -1397,9 +1753,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Models V1 Model Connections  Connection Id  Models Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ModelListOut"
                 }
               }
             },
@@ -1462,7 +1816,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Rotate Connection V1 Model Connections  Connection Id  Rotate Post"
+                  "$ref": "#/components/schemas/ConnectionOut"
                 }
               }
             },
@@ -2089,7 +2443,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Override Finding V1 Projects  Project Id  Findings  Finding Id  Override Put"
+                  "$ref": "#/components/schemas/OverrideOut"
                 }
               }
             },
@@ -2464,9 +2818,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Evidence V1 Projects  Project Id  Scans  Scan Id  Evidence Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/EvidenceListOut"
                 }
               }
             },
@@ -2650,9 +3002,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Findings V1 Projects  Project Id  Scans  Scan Id  Findings Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FindingListOut"
                 }
               }
             },
@@ -2709,9 +3059,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Finding V1 Projects  Project Id  Scans  Scan Id  Findings  Finding Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FindingOut"
                 }
               }
             },
