@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../api/client";
@@ -25,6 +25,9 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={router} /></AppProviders>);
   return { calls, router, queryClient, f };
 }
+
+/** Screen queries stay inside the main landmark: the shell also lists recent projects. */
+const inMain = async () => within(await screen.findByRole("main"));
 
 const unauth = json(401, { code: "unauthenticated", message: "Sign in required." });
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01-01T00:00:00Z" };
@@ -69,7 +72,7 @@ describe("projects", () => {
       "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
       "POST /v1/projects": (init) => { created = init; return json(201, { ...project, id: "p2", name: "Beta" }); },
     });
-    expect(await screen.findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
+    expect(await (await inMain()).findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
     await userEvent.type(screen.getByLabelText("Project name"), "Beta");
     await userEvent.click(screen.getByRole("button", { name: "New Project" }));
     await waitFor(() => expect(created).not.toBeNull());
@@ -80,7 +83,7 @@ describe("projects", () => {
 
   it("validates the name before any request is sent", async () => {
     const { calls } = setup("/projects", { "GET /v1/projects": json(200, { items: [], next_cursor: null }) });
-    await screen.findByText(/No projects yet/);
+    await (await inMain()).findByText(/No projects yet/);
     await userEvent.click(screen.getByRole("button", { name: "New Project" }));
     expect(await screen.findByText("Enter a project name.")).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
@@ -167,7 +170,7 @@ describe("sign out", () => {
       "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
       "POST /v1/logout": json(204, null),
     });
-    await screen.findByRole("link", { name: "Alpha" });
+    await (await inMain()).findByRole("link", { name: "Alpha" });
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(calls).toContain("POST /v1/logout");
