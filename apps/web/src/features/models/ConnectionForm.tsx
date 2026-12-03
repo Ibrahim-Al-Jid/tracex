@@ -1,4 +1,4 @@
-// REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+// Owner 2, B4: create a model connection. The key is write-only and cleared after submit.
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -31,14 +31,15 @@ export function ConnectionForm() {
           <option value="anthropic">Anthropic</option>
           <option value="gemini">Google Gemini</option>
         </datalist>
-        {errors.provider && <p role="alert" className="mt-1 text-sm text-danger">{errors.provider.message}</p>}
+        {errors.provider && <p role="alert" className="mt-1 text-xs text-danger">{errors.provider.message}</p>}
       </div>
       <div>
         <Label htmlFor="api-key">API key</Label>
-        <Input id="api-key" type="password" autoComplete="off" {...register("api_key")} />
-        {errors.api_key && <p role="alert" className="mt-1 text-sm text-danger">{errors.api_key.message}</p>}
+        <Input id="api-key" type="password" autoComplete="off" aria-describedby="api-key-hint" {...register("api_key")} />
+        <p id="api-key-hint" className="mt-1 text-xs text-fg-subtle">At least 8 characters. The key is never stored in this browser.</p>
+        {errors.api_key && <p role="alert" className="mt-1 text-xs text-danger">{errors.api_key.message}</p>}
       </div>
-      {create.isError && <p role="alert" className="text-sm text-danger">{describeError(create.error)}</p>}
+      {create.isError && <p role="alert" className="text-xs text-danger">{describeError(create.error)}</p>}
       <Button type="submit" disabled={create.isPending}>Add connection</Button>
     </form>
   );
