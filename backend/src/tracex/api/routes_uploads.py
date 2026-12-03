@@ -25,6 +25,7 @@ from tracex.core.errors import (
 from tracex.core.ids import new_id, parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.storage.objects import ObjectStoreError
+from tracex.modules.ingestion.spool import spool_body
 from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
 from tracex.security.authorization import Principal
 
@@ -153,50 +154,52 @@ def register(app: FastAPI, d: Deps) -> None:
                           p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Response:
         proj = project_for(conn, p, project_id)
         intent = intent_row(conn, proj.id, intent_id)
-        data = b""
-        async for chunk in request.stream():
-            data += chunk
-            if len(data) > intent.expected_size:
-                raise PayloadTooLarge("Upload is larger than declared.")
-        # The bytes are the payload, so the digest is taken after reading them. A retry of a completed upload
-        # replays the 204 before the intent-state check, which is why the state is checked after this point.
-        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="upload_content.put",
-                                 key=idempotency_key, project_id=proj.id,
-                                 payload={"intent_id": str(intent.id), "size": len(data),
-                                          "sha256": hashlib.sha256(data).hexdigest()})
-        if (stored := done.stored()) is not None:
-            return done.replay(stored)
-        if intent.state != "pending" or intent.expires_at <= now():
-            raise Conflict("Upload intent is not open.")
-        if len(data) != intent.expected_size or hashlib.sha256(data).hexdigest() != intent.expected_digest:
-            raise Unprocessable("Upload does not match the declared size and digest.")
-        if "@" in intent.object_key or intent.reuse_object_key is not None:
-            # A retried PUT for the same intent: the bytes are already stored (or already reused) and immutable,
-            # so nothing is written twice. Finalize re-verifies them against the pinned digest.
-            return Response(status_code=204)
-        # Bytes this project already holds are reused instead of written again. The digest identifies the
-        # content and the stored version is immutable, so one copy serves every artifact with those bytes
-        # (ADR-028). The lookup is project-scoped: bytes never cross a project boundary.
-        existing = conn.execute(
-            text("SELECT object_key, object_version FROM artifact_versions "
-                 "WHERE project_id=:p AND digest=:d ORDER BY created_at, id LIMIT 1"),
-            {"p": proj.id, "d": intent.expected_digest},
-        ).first()
-        if existing is not None:
-            conn.execute(
-                text("UPDATE upload_intents SET reuse_object_key=:k, reuse_object_version=:v, updated_at=:n WHERE id=:i"),
-                {"k": existing.object_key, "v": existing.object_version, "n": now(), "i": intent.id},
-            )
-            return Response(status_code=204)
-        key = intent.object_key.split("@")[0]
+        # The body is spooled as it arrives and hashed on the way, never held in one piece in memory. The cap is the
+        # declared size bounded by the archive limit, enforced while reading, so one upload cannot make the server
+        # buffer more than the spool threshold plus one chunk.
+        cap = min(intent.expected_size, limits.zip_max_compressed_bytes)
+        body = await spool_body(request.stream(), cap)
         try:
-            stored_object = store.put(key, data)
-        except ObjectStoreError as exc:
-            raise Unprocessable("Object could not be stored.") from exc
-        conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
-                     {"k": f"{key}@{stored_object.version}", "n": now(), "i": intent.id})
-        done.record(status_code=204)
-        return Response(status_code=204)
+            # The bytes are the payload, so the digest is taken after reading them. A retry of a completed upload
+            # replays the 204 before the intent-state check, which is why the state is checked after this point.
+            done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="upload_content.put",
+                                     key=idempotency_key, project_id=proj.id,
+                                     payload={"intent_id": str(intent.id), "size": body.size, "sha256": body.digest})
+            if (stored := done.stored()) is not None:
+                return done.replay(stored)
+            if intent.state != "pending" or intent.expires_at <= now():
+                raise Conflict("Upload intent is not open.")
+            if body.size != intent.expected_size or body.digest != intent.expected_digest:
+                raise Unprocessable("Upload does not match the declared size and digest.")
+            if "@" in intent.object_key or intent.reuse_object_key is not None:
+                # A retried PUT for the same intent: the bytes are already stored (or already reused) and immutable,
+                # so nothing is written twice. Finalize re-verifies them against the pinned digest.
+                return Response(status_code=204)
+            # Bytes this project already holds are reused instead of written again. The digest identifies the
+            # content and the stored version is immutable, so one copy serves every artifact with those bytes
+            # (ADR-028). The lookup is project-scoped: bytes never cross a project boundary.
+            existing = conn.execute(
+                text("SELECT object_key, object_version FROM artifact_versions "
+                     "WHERE project_id=:p AND digest=:d ORDER BY created_at, id LIMIT 1"),
+                {"p": proj.id, "d": intent.expected_digest},
+            ).first()
+            if existing is not None:
+                conn.execute(
+                    text("UPDATE upload_intents SET reuse_object_key=:k, reuse_object_version=:v, updated_at=:n WHERE id=:i"),
+                    {"k": existing.object_key, "v": existing.object_version, "n": now(), "i": intent.id},
+                )
+                return Response(status_code=204)
+            key = intent.object_key.split("@")[0]
+            try:
+                stored_object = store.put_stream(key, body.file)
+            except ObjectStoreError as exc:
+                raise Unprocessable("Object could not be stored.") from exc
+            conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
+                         {"k": f"{key}@{stored_object.version}", "n": now(), "i": intent.id})
+            done.record(status_code=204)
+            return Response(status_code=204)
+        finally:
+            body.file.close()
 
     @app.post("/v1/projects/{project_id}/artifacts/finalize", status_code=201)
     def finalize(project_id: str, body: FinalizeIn, idempotency_key: idempotency.IdempotencyKey,
