@@ -1,0 +1,51 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { cancelScan, createScan, getScanStatus, listScans } from "../../api/client";
+import { useApiClient } from "../../hooks/useApiClient";
+import { useSession } from "../auth/session";
+
+export const scanKeys = {
+  list: (account: string, projectId: string) => ["account", account, "projects", projectId, "scans"] as const,
+  status: (account: string, projectId: string, scanId: string) => ["account", account, "projects", projectId, "scans", scanId] as const,
+};
+
+const LIVE = new Set(["queued", "running"]);
+
+export function useScans(projectId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({ queryKey: scanKeys.list(account_id, projectId), queryFn: () => listScans(client, projectId) });
+}
+
+/** Polls only while the run can still change, so a finished scan stops costing requests (and reload parity is the same query). */
+export function useScanStatus(projectId: string, scanId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: scanKeys.status(account_id, projectId, scanId),
+    queryFn: () => getScanStatus(client, projectId, scanId),
+    refetchInterval: (query) => (query.state.data && LIVE.has(query.state.data.state) ? 2000 : false),
+  });
+}
+
+export function useCreateScan(projectId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (assetId: string) => createScan(client, projectId, assetId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: scanKeys.list(account_id, projectId) }),
+  });
+}
+
+export function useCancelScan(projectId: string, scanId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => cancelScan(client, projectId, scanId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: scanKeys.status(account_id, projectId, scanId) });
+      void qc.invalidateQueries({ queryKey: scanKeys.list(account_id, projectId) });
+    },
+  });
+}
