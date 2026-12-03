@@ -151,7 +151,7 @@ Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch previ
 
 **Review governance (A7).** Standing arrangement from 3 Dec 2026: every pull request on this repository is reviewed before merge by the dedicated review agent, which merges only when all five CI jobs are green and keeps the author of the commit. The tech lead does not review or merge other owners' pull requests; the review agent does.
 
-Recorded honestly: pull requests merged before 3 Dec 2026 were merged by their own authors with no review. No pull request in this repository carries an approving review, a review comment or an inline comment; four comments exist in total (#6, #7, #15, #12). This note changes nothing about what those pull requests landed, which is recorded under each stage below.
+Recorded honestly: pull requests merged before 3 Dec 2026 were merged by their own authors with no review. None of them carries an approving review, a review comment or an inline comment; four comments exist in total (#6, #7, #15, #12). Reviews begin with #31 and #32 on 3 Dec 2026. This note changes nothing about what those pull requests landed, which is recorded under each stage below.
 
 Every stage in R1 starts clean: nothing built during stage zero is counted here, and no stage-zero work is listed under these headings.
 
