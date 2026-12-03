@@ -549,6 +549,22 @@ def test_missing_model_during_generation_is_model_not_available():
     assert result.error.code == "model_not_available"
 
 
+def test_a_failing_readiness_policy_answers_instead_of_escaping():
+    """The policy is application code: a failure in it becomes an error response, not an exception out of generate.
+
+    The first two calls are the ones before the token count, which already handled this; the third is the
+    per-attempt recheck inside the retry loop, which is the call this test is about.
+    """
+    model_gateway, adapter = gateway()
+    model_gateway.is_current_ready = Mock(side_effect=[True, True, RuntimeError("policy bug")])
+    budget = model_gateway.new_budget()
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert result.error.code == "unavailable"
+    assert budget.usage.calls == 0
+    assert model_gateway.is_current_ready.call_count == 3
+    adapter.generate.assert_not_awaited()
+
+
 def test_generation_rechecks_readiness_before_each_attempt():
     model_gateway, adapter = gateway()
     model_gateway.is_current_ready = Mock(side_effect=[True, True, False])

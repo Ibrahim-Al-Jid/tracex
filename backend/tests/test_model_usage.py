@@ -1,4 +1,4 @@
-"""D3: every gateway call leaves one model_usage row, so review spend can be audited afterwards."""
+"""D3: every dispatched model call leaves one model_usage row, so review spend can be audited afterwards."""
 
 from __future__ import annotations
 
@@ -117,3 +117,25 @@ def test_unpriced_models_record_no_cost(engine) -> None:
     asyncio.run(model_gateway.generate(CONNECTION, _request(), model_gateway.new_budget(), uuid.uuid4()))
     with engine.connect() as conn:
         assert conn.execute(model_usage.select()).one().cost is None
+
+
+def test_stored_rows_sum_to_the_budget_charge_including_a_timed_out_attempt(engine) -> None:
+    """A timed-out attempt keeps its reservation, and the stored row carries it, so the table reconciles."""
+    world = make_world(engine)
+    scope = UsageScope(world["project_id"], world["run_id"], _agent_run(engine, world))
+    model_gateway, adapter = _gateway(sink=ModelUsageWriter(engine, scope))
+    adapter.generate.side_effect = [TimeoutError,
+                                    ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))]
+    budget = model_gateway.new_budget()
+    result = asyncio.run(model_gateway.generate(CONNECTION, _request(), budget, uuid.uuid4()))
+    assert result.status == "completed"
+    with engine.connect() as conn:
+        rows = conn.execute(model_usage.select().order_by(model_usage.c.created_at)).all()
+    assert len(rows) == 2
+    timed_out, answered = rows
+    # The unknown outcome reported no usage, but the 26-token reservation it kept is stored with it.
+    assert (timed_out.tokens_in, timed_out.tokens_out, timed_out.charged_tokens) == (0, 0, 26)
+    assert (answered.tokens_in, answered.tokens_out, answered.charged_tokens) == (10, 5, 15)
+    assert sum(row.charged_tokens for row in rows) == budget.usage.charged_tokens == 41
+    assert len(rows) == budget.usage.calls
+    assert result.charged_tokens == 41

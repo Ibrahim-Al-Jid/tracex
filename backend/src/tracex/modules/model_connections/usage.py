@@ -42,6 +42,9 @@ class ModelUsageWriter:
                 # The columns are NOT NULL: a call that produced no reported usage records 0/0.
                 tokens_in=record.input_tokens or 0,
                 tokens_out=record.output_tokens or 0,
+                # What the review was charged for this call, which is the reservation when the outcome is
+                # unknown, so the stored rows add up to the budget rather than to reported usage alone.
+                charged_tokens=record.charged_tokens,
                 cost=record.cost,
                 provider_request_ref=str(record.request_id),
             ))
