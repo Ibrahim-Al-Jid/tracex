@@ -30,6 +30,17 @@ def _outage(status: int) -> Exception:
     return response_error(status)
 
 
+def _outage_exception(code: str) -> Exception | type[Exception]:
+    """The failure that ends a request with each outage code."""
+    if code == "unavailable":
+        return response_error(503)
+    if code == "timeout":
+        return TimeoutError
+    limited = response_error(429)
+    limited.response.headers["retry-after"] = "120"
+    return limited
+
+
 # --- bounded retry -------------------------------------------------------------------------------
 
 def test_a_persistent_outage_stops_after_three_attempts():
@@ -60,15 +71,12 @@ def test_a_rate_limit_past_the_deadline_is_not_retried():
 
 
 def test_verification_outages_stay_bounded_and_never_raise():
+    """Regression pin for the verification path D4 relies on: this branch does not change verify()."""
     model_gateway, adapter = gateway(verify=AsyncMock(side_effect=_outage(503)))
     result = asyncio.run(model_gateway.verify(CONNECTION))
     assert (result.status, result.error_code) == ("unavailable", "provider_unavailable")
     assert adapter.verify.await_count == 3
     assert CANARY not in result.model_dump_json()
-
-
-# --- the static fallback -------------------------------------------------------------------------
-
 def test_an_outage_is_answered_with_a_marked_fallback_not_an_empty_result():
     model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(503)] * 3))
     budget = ReviewBudget(12, 24_000)
@@ -88,18 +96,18 @@ def test_the_fallback_reports_the_charge_an_unknown_outcome_kept():
     budget = ReviewBudget(12, 24_000)
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
     # 26 tokens reserved per attempt, kept because a timeout may still be billed.
-    assert result.fallback.reason == "timeout"
-    assert result.fallback.charged_tokens == result.charged_tokens == budget.usage.charged_tokens == 78
-
-
+    assert result.fallback is not None and result.fallback.reason == "timeout"
+    assert budget.usage.charged_tokens == 78
+    assert result.charged_tokens == 78
+    assert result.fallback.charged_tokens == 78
 def test_the_fallback_is_deterministic_for_the_same_outage():
     def run_once():
         model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(503)] * 3))
         return asyncio.run(model_gateway.generate(CONNECTION, request(), ReviewBudget(12, 24_000), uuid4())).fallback
 
-    assert run_once() == run_once()
-
-
+    first, second = run_once(), run_once()
+    assert first is not None and second is not None
+    assert first == second
 def test_a_definitive_failure_is_not_treated_as_an_outage():
     """A bad key, a bad request or an unsupported model is a real fault, not a provider outage."""
     cases = [(401, "invalid"), (400, "provider_error")]
@@ -128,36 +136,27 @@ def test_a_budget_stop_a_duplicate_and_a_bad_request_are_not_outages():
 def test_a_completed_answer_carries_no_fallback():
     model_gateway, _ = gateway(generate=AsyncMock(return_value=ANSWER))
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
-    assert result.status == "completed"
+    assert result.status == "completed" and result.content == "answer"
     assert result.fallback is None
     assert fallback_for(result) is None
 
 
-# --- a safe error --------------------------------------------------------------------------------
-
 @pytest.mark.parametrize("code", sorted(OUTAGE_CODES))
 def test_every_outage_message_is_safe(code):
-    """The answer a report prints carries the fixed message, never provider internals."""
-    response = GenerationResponse(
-        provider="openai", model="gpt-5.4-mini", status="error", duration_seconds=0.2,
-        error=error_for(code), charged_tokens=7, model_calls=2,
-    )
-    fallback = fallback_for(response)
-    assert fallback is not None and fallback.reason == code
-    assert fallback.message == error_for(code).message
+    """Each outage the gateway answers carries the fixed message, never provider internals."""
+    model_gateway, _ = gateway(generate=AsyncMock(side_effect=_outage_exception(code)))
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), ReviewBudget(12, 24_000), uuid4()))
+    assert result.fallback is not None
+    assert result.fallback.reason == code
+    assert result.fallback.message == error_for(code).message
     for forbidden in ("http", "api.openai.com", "sk-", "Bearer", CANARY, "503", "429", "Retry-After"):
-        assert forbidden not in fallback.message
-
-
-def test_the_typed_error_never_carries_the_provider_body():
+        assert forbidden not in result.fallback.message
+def test_the_answer_and_its_fallback_never_carry_the_provider_body():
     model_gateway, _ = gateway(generate=AsyncMock(side_effect=[_outage(503)] * 3))
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert result.fallback is not None
     assert CANARY not in result.model_dump_json()
     assert CANARY not in repr(result.fallback)
-
-
-# --- no background retry after a cancel ----------------------------------------------------------
-
 def test_a_cancel_during_the_backoff_ends_the_request_without_waiting_or_retrying():
     """The provider asked for a 1 s pause before the retry; a cancel must not sit it out."""
     limited = response_error(429)
@@ -289,18 +288,20 @@ def test_a_cancel_that_lands_between_attempts_ends_the_request_as_cancelled(monk
     adapter.generate.assert_awaited_once()
 
 def test_a_readiness_failure_at_the_count_call_is_the_same_answer_as_in_the_loop():
-    """One answer for one fault: the count call's readiness check is not a provider error."""
-    model_gateway, adapter = gateway()
-    # The first call is the check before the secret read, the second is the one before the token count.
-    model_gateway.is_current_ready = Mock(side_effect=[True, RuntimeError("policy bug")])
-    result = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
-    assert result.error.code == "connection_not_ready"
-    assert result.fallback is None
-    adapter.count_tokens.assert_not_awaited()
-    adapter.generate.assert_not_awaited()
+    """One answer for one fault: the count-call check and the per-attempt check agree."""
+    count_case, count_adapter = gateway()
+    count_case.is_current_ready = Mock(side_effect=[True, RuntimeError("policy bug")])
+    at_count = asyncio.run(count_case.generate(CONNECTION, request(), count_case.new_budget(), uuid4()))
 
-# --- what a cancel may and may not discard, and what is never charged ----------------------------
+    loop_case, loop_adapter = gateway()
+    loop_case.is_current_ready = Mock(side_effect=[True, True, RuntimeError("policy bug")])
+    in_loop = asyncio.run(loop_case.generate(CONNECTION, request(), loop_case.new_budget(), uuid4()))
 
+    assert at_count.error.code == in_loop.error.code == "connection_not_ready"
+    assert at_count.fallback is None and in_loop.fallback is None
+    count_adapter.count_tokens.assert_not_awaited()
+    count_adapter.generate.assert_not_awaited()
+    loop_adapter.generate.assert_not_awaited()
 def test_a_cancel_in_the_same_tick_as_a_completed_call_settles_the_answer():
     """The provider did the work and billed for it: the answer is settled, not discarded as cancelled."""
     cancelled = asyncio.Event()
