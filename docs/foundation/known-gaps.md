@@ -42,3 +42,10 @@ Stated plainly so nothing is assumed to work.
 
 - `_complete()` builds a `GenerationResponse` outside `build()`, because the charge it settles comes from the provider's own reported usage and has to be reconciled before the response exists. It is revalidated when `build()` wraps it, and the code says so, but there are two construction sites instead of one.
 - `credential_expired` and `revoked` share the wording "before verifying again" in their fixed messages, which reads oddly for a credential the provider has already rejected. Changing the text is a message-table edit with test updates, so it is recorded here rather than folded into this branch.
+
+### Recorded, not fixed: review accounting is per process (from the adversarial pass on `2094acf`)
+
+- `ReviewBudget`, its call and token caps and its request map live in the memory of one process. The caps and the duplicate-request guard reset on a restart, and a second process or worker that holds the same review has its own budget and its own guard, so neither the 24,000-token cap nor `duplicate_request` holds across processes. R1.5 has to either keep one review in one process or move the budget to shared storage.
+- `model_usage` has no unique index on `(run_id, request_id)`. Several rows per request id are legitimate (one per dispatched attempt, and a retried id adds more), so a unique index on the pair would be wrong; a duplicate row from a replayed write is not detectable in the database today.
+- The budget's `_requests` map keeps one entry for every request id it has seen, completed ones included, and is never pruned. It is bounded by the calls of one review and is dropped with the budget, so the growth is small, but it has no ceiling of its own.
+- `ModelUsageWriter` runs on a thread, so a sink write that hangs holds its request's `generate()` call open; the writes are shielded from cancellation on purpose, and have no timeout yet.

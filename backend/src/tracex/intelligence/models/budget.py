@@ -9,9 +9,10 @@ Two ceilings apply to a review:
   input plus the configured output cap before it goes out, and the reservation is reconciled
   against reported usage when the provider answers.
 
-A definitive rejection (the provider answered with an error status and did no work) releases its
-reservation. An unknown outcome (timeout, dropped connection) keeps it, because the provider may
-still bill for it. A call whose reported usage exceeds its reservation stops the review.
+A definitive rejection (the provider refused the request with a 4xx status other than 408, so it did
+no work) releases its reservation. Any other outcome keeps it, because the provider may still bill for
+it: a timeout, a dropped connection, a 408 and every 5xx. A completed answer that reports zero usage is
+also unknown and keeps its reservation. A call whose reported usage exceeds its reservation stops the review.
 
 Each logical request carries a stable UUID. A retry of the same UUID is allowed only after the
 previous attempt failed; a duplicate of an in-flight or completed request is refused.
@@ -87,6 +88,15 @@ class ReviewBudget:
     def fail(self, request_id: UUID) -> None:
         with self._lock:
             if self._requests.get(request_id) == "in_flight":
+                self._requests[request_id] = "failed"
+
+    def reopen(self, request_id: UUID) -> None:
+        """Let a completed request be retried, for an answer its caller never received.
+
+        The charge for the answer stays: the call was made and billed. Only the duplicate guard moves.
+        """
+        with self._lock:
+            if self._requests.get(request_id) == "completed":
                 self._requests[request_id] = "failed"
 
     def reserve(self, tokens: int) -> Reservation | None:
