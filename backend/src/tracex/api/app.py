@@ -16,10 +16,11 @@ from sqlalchemy import Connection, Engine
 
 from tracex.api import routes_auth, routes_extra, routes_projects, routes_scans, routes_uploads
 from tracex.api.deps import Deps
+from tracex.api.errors import status_for
 from tracex.api.routes_scans import scan_view
 from tracex.core.errors import (
-    ApiError,
     CommitOnError,
+    DomainError,
     Forbidden,
     Malformed,
     NotFound,
@@ -80,8 +81,8 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             return _err(413, "limit_exceeded", "Request body is too large.")
         try:
             response = await call_next(request)
-        except ApiError as exc:  # raised inside dependencies/middleware-level code
-            response = _err(exc.status_code, exc.code, exc.message, exc.retryable)
+        except DomainError as exc:  # raised inside dependencies/middleware-level code
+            response = _err(status_for(exc), exc.code, exc.message, exc.retryable)
         except Exception:  # noqa: BLE001
             log.error("unhandled error", exc_info=True)
             response = _err(500, "internal_error", "Something went wrong.")
@@ -93,9 +94,9 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
         response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
         return response
 
-    @app.exception_handler(ApiError)
-    async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
-        return _err(exc.status_code, exc.code, exc.message, exc.retryable)
+    @app.exception_handler(DomainError)
+    async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
+        return _err(status_for(exc), exc.code, exc.message, exc.retryable)
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
