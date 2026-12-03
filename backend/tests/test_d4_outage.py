@@ -851,6 +851,51 @@ def test_a_released_429_after_a_kept_503_does_not_forget_the_outage_when_the_cap
     assert result.charged_tokens == 9048  # the kept 503 only; the 429 was released
 
 
+def test_a_cancel_during_the_row_writes_of_a_crashed_request_still_writes_every_row():
+    import threading
+    import time
+
+    records = []
+    started = threading.Event()
+
+    def slow_sink(record):
+        started.set()
+        time.sleep(0.3)
+        records.append(record)
+
+    # Attempt 1 is a 503 that keeps its reservation; attempt 2 dies with a BaseException after dispatch.
+    model_gateway, _ = gateway(usage_sink=slow_sink, generate=AsyncMock(side_effect=[_outage(503), SystemExit(1)]))
+    budget = ReviewBudget(12, 24_000)
+
+    async def scenario():
+        task = asyncio.ensure_future(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+        while not started.is_set():
+            await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises((asyncio.CancelledError, SystemExit)):
+            await task
+        deadline = asyncio.get_running_loop().time() + 10
+        while len(records) < 2 and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.02)
+
+    asyncio.run(scenario())
+    assert [(r.status, r.charged_tokens) for r in records] == [("error", 26), ("error", 26)]
+    assert sum(r.charged_tokens for r in records) == budget.usage.charged_tokens == 52
+
+
+def test_usage_that_only_looks_like_usage_is_a_malformed_response_with_one_row_and_its_charge():
+    from types import SimpleNamespace
+
+    records = []
+    lookalike = SimpleNamespace(input_tokens=4, output_tokens=4, total_tokens=8)
+    model_gateway, _ = gateway(generate=AsyncMock(return_value=ProviderOutput("answer", lookalike)), usage_sink=records.append)
+    budget = ReviewBudget(12, 24_000)
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
+    assert (result.status, result.error.code) == ("error", "malformed_response")
+    assert result.charged_tokens == budget.usage.charged_tokens == 26
+    assert [(r.status, r.error_code, r.charged_tokens) for r in records] == [("error", "malformed_response", 26)]
+
+
 def test_a_same_id_retry_after_a_drained_first_call_is_budget_exceeded_without_the_outage_memory():
     """The outage rule holds within one dispatch: nothing carries across a retry of the same id."""
     model_gateway, _ = gateway(count_tokens=AsyncMock(return_value=7000), generate=AsyncMock(side_effect=[_outage(503)] * 6))
