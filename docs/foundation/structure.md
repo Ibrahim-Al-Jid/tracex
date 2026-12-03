@@ -106,8 +106,11 @@ are a starting point to argue with; the useful output is the shape of the curve 
    called. A request that cannot get a connection is answered `503 unavailable, retryable`. Postgres defaults to 100
    connections, 97 usable, so six saturated processes fit and seven do not; the arithmetic, the process cap and the
    alternative for when the count grows are in the connection-budget decision note.
-3. The rate limiter and the idempotency cache live in one process. A second API instance doubles every bucket and can
-   replay a mutation. Shared storage comes before scale-out, not after.
+3. The rate limiter and the idempotency records are already shared, so a second API process neither doubles a bucket
+   nor replays a mutation: buckets are `rate_limit_buckets` spent with one atomic statement per check (migration 0006),
+   and keys are `idempotency_records` under a transaction-scoped advisory lock. What they cost is measured in
+   [scale-budget.md](scale-budget.md): one statement and 0.147 ms per check, and a second connection held while the
+   request's own is open.
 4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.
    Same fix as #40, applied to the list.
 5. Finalize still expands the archive in memory under `zip_max_expanded_bytes` (recorded in `known-gaps.md`), which caps
