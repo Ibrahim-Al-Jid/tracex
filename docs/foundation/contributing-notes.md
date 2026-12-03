@@ -15,3 +15,10 @@ the ADRs and [structure.md](structure.md).
 - The generated contract files (`contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts`)
   are committed and checked by CI. Regenerate them in the same commit as the change that moves them; never resolve a
   conflict in them by hand.
+- Web: `cd apps/web && npm ci`, then `npm test` (vitest), `npm run lint`, `npm run typecheck` and `npm run build`.
+  The Playwright journeys need a browser once (`npx playwright install chromium`), then `npm run test:e2e`. They
+  start the dev server on 127.0.0.1:4173 themselves and answer the API by route interception, so no backend and no
+  database are needed. vitest excludes `e2e/` on purpose; keep the two runners apart.
+- Web screens are built on the token layer in `apps/web/src/styles/index.css` and the primitives in
+  `apps/web/src/components/ui`. Status and severity are never carried by colour alone, and a new screen ships with
+  its axe check.
