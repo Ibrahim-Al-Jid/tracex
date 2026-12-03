@@ -13,7 +13,8 @@ import hashlib
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 from typing import Any, Protocol
 
 from sqlalchemy import Engine, text
@@ -146,17 +147,41 @@ class PostgresRateLimiter:
         return removed
 
 
-def client_key(request: Any) -> str:
-    """Key pre-session buckets on the caller, not on the proxy.
+def _ip(value: str) -> IPv4Address | IPv6Address | None:
+    try:
+        return ip_address(value.strip())
+    except ValueError:
+        return None
 
-    nginx overwrites ``X-Forwarded-For`` with ``$remote_addr`` (apps/web/nginx.conf), so the first entry is the
-    real client. Without the header (direct access, tests) the socket peer is the client.
+
+def client_key(request: Any, trusted_proxies: Sequence[str] = ()) -> str:
+    """Key pre-session buckets on the caller, never on something the caller can choose.
+
+    ``X-Forwarded-For`` is believed only when the socket peer is one of ``trusted_proxies``. The header is whatever the
+    caller sends unless a proxy we put in front wrote it, so believing it unconditionally let a caller pick its own
+    bucket (defeating the login and reset limits) or name somebody else's address and spend their bucket. With no
+    trusted proxy configured the header is ignored and the socket peer is the caller.
+
+    The chain is walked from the right, because each proxy appends the address it saw: a hop that is one of our own
+    proxies is skipped and the first address that is not ours is the caller. A chain that contains something that is
+    not an address is not trusted at all, and the socket peer is used instead.
     """
-    forwarded = str(request.headers.get("x-forwarded-for", "") or "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    host = getattr(request.client, "host", None)
-    return str(host) if host else "unknown"
+    peer = getattr(request.client, "host", None)
+    peer_ip = _ip(str(peer)) if peer else None
+    networks = [ip_network(entry.strip(), strict=False) for entry in trusted_proxies]
+    if peer_ip is not None and any(peer_ip in network for network in networks):
+        hops = [hop.strip() for hop in str(request.headers.get("x-forwarded-for", "") or "").split(",") if hop.strip()]
+        for hop in reversed(hops):
+            hop_ip = _ip(hop)
+            if hop_ip is None:
+                break  # a chain we cannot read is not a chain we believe
+            if any(hop_ip in network for network in networks):
+                continue
+            return str(hop_ip)
+        else:
+            if hops:  # every hop was one of our own proxies: the leftmost is the furthest back we can see
+                return hops[0]
+    return str(peer) if peer else "unknown"
 
 
 DEFAULT_RULES: Rules = {
