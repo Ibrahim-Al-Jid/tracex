@@ -32,6 +32,10 @@ SUPPORT_RELATION = "supports"
 PRIMARY_ROLE = "primary"
 SUPPORTING_ROLE = "supporting"
 
+# Two bind parameters per fingerprint, so a chunk stays far below the protocol's parameter limit while still being
+# one round trip for a whole run's worth of findings.
+FINDINGS_PER_STATEMENT = 500
+
 
 @dataclass(frozen=True)
 class StoredOccurrence:
@@ -42,18 +46,44 @@ class StoredOccurrence:
     evidence_count: int
 
 
+def upsert_findings(conn: Connection, project_id: Any, wanted: dict[str, str]) -> dict[str, Any]:
+    """Resolve the finding row for every fingerprint (mapped to its weakness) in as few statements as the size allows.
+
+    Publishing used to upsert one finding per cluster inside the loop, so a run with a thousand findings made a
+    thousand round trips for one question. The run's fingerprints are known before the loop, so they are upserted
+    together: one statement per ``FINDINGS_PER_STATEMENT`` fingerprints, whatever the run holds.
+    """
+    ids: dict[str, Any] = {}
+    items = list(wanted.items())
+    for start in range(0, len(items), FINDINGS_PER_STATEMENT):
+        chunk = items[start:start + FINDINGS_PER_STATEMENT]
+        values = ",".join(f"(:p,:v,:f{i},:w{i})" for i in range(len(chunk)))
+        params: dict[str, Any] = {"p": project_id, "v": FP_VERSION}
+        for i, (fingerprint, weakness_id) in enumerate(chunk):
+            params[f"f{i}"] = fingerprint
+            params[f"w{i}"] = weakness_id
+        head = "INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES "
+        tail = (" ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() "
+                "RETURNING id, fingerprint")
+        # Only the generated placeholder names are interpolated; every value is a bind parameter.
+        sql = head + values + tail  # noqa: S608 - placeholder-only SQL, every value is bound
+        rows = conn.execute(text(sql), params).all()
+        ids.update({row.fingerprint: row.id for row in rows})
+    return ids
+
+
 def record_occurrence(conn: Connection, *, project_id: Any, run_id: Any, scope_id: Any, weakness_id: str,
                       fingerprint: str, validation_state: str, evidence_ids: list[Any],
-                      observation_state: str = "observed") -> StoredOccurrence:
+                      observation_state: str = "observed", finding_id: Any = None) -> StoredOccurrence:
     """Write the finding (or find the one this fingerprint already is), this run's occurrence, and its evidence links.
 
     The fingerprint is unique per project and version, so a second run of the same unchanged weakness updates the
-    finding's timestamp instead of creating a second one. The caller's transaction decides when this becomes visible.
+    finding's timestamp instead of creating a second one. A caller that already resolved the finding for this run's
+    fingerprints with :func:`upsert_findings` passes its id and skips the per-finding upsert. The caller's transaction
+    decides when this becomes visible.
     """
-    finding_id = conn.execute(
-        text("INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES (:p,:v,:f,:w) "
-             "ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() RETURNING id"),
-        {"p": project_id, "v": FP_VERSION, "f": fingerprint, "w": weakness_id}).scalar_one()
+    if finding_id is None:
+        finding_id = upsert_findings(conn, project_id, {fingerprint: weakness_id})[fingerprint]
     occurrence_id = conn.execute(
         text("INSERT INTO finding_occurrences(project_id,finding_id,run_id,scope_id,validation_state,observation_state) "
              "VALUES (:p,:f,:r,:s,:v,:o) RETURNING id"),
