@@ -109,9 +109,11 @@ def process_job(
     now: datetime,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state."""
-    require_valid(reg)
     stage = "ingest"
     try:
+        # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
+        # the run as failed. Raised from outside, it escaped the worker's loop and the job came back for ever.
+        require_valid(reg)
         with engine.begin() as c:
             leases.require_current(c, job)
             _check_not_cancelled(c, job)
