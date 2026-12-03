@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: uploads over 1 MB through the proxy (owner 1)
+- `apps/web/nginx.conf` sets `client_max_body_size 50m`, matching `zip_max_compressed_bytes` (50 MiB) in `configs/limits.json`. nginx keeps a 1 MB default with no directive, so every upload between 1 MB and the application's limit was rejected by the proxy with nginx's own HTML 413 before the API could answer it. `backend/tests/test_nginx_body_limit.py` reads both files and fails when the two values drift apart, which the `docker` CI job could not catch: it only exercises health, register, login and session.
+
 ## Unreleased: R1.3 D4 outage behaviour (owner 4)
 ### Fixes from the adversarial pass on main `2094acf`
 
