@@ -86,14 +86,31 @@ class SpecialistSeam:
 
     ``generate_for`` receives the id of the ``agent_runs`` row a call belongs to, so usage can be recorded under it,
     and the review's budget. The seam never carries a key: the gateway behind ``generate_for`` resolves credentials.
-    ``share_code`` is the account's code-sharing choice (``accounts.share_code_with_models``, read per run); ``False`` sends no source.
+    ``share_code`` is the account's code-sharing choice (``accounts.share_code_with_models``) as it stood when the seam
+    was built; it is only the starting value, and callers ask ``sharing_now()`` so a setting turned off mid-run is
+    honoured. ``False`` sends no source.
     """
 
     generate_for: Callable[[uuid.UUID, ReviewBudget], GenerateFn]
     model: RunModel
     share_code: bool = False
+    share_code_source: Callable[[], bool] | None = None
     request_calls: int | None = None
     request_tokens: int | None = None
+
+    def sharing_now(self) -> bool:
+        """Whether source may be sent right now: the live source when the seam has one, else the fixed ``share_code``.
+
+        A privacy setting has to mean off the moment it is turned off, so the task loop asks this before it builds each
+        task's context and never keeps an answer from earlier in the run. A source that cannot answer counts as off:
+        a failure to read the choice never sends source.
+        """
+        if self.share_code_source is None:
+            return self.share_code
+        try:
+            return bool(self.share_code_source())
+        except Exception:  # noqa: BLE001 - the safe answer to "may I send source?" is no, whatever went wrong
+            return False
 
     def totals(self, limits: Limits) -> tuple[int, int]:
         """The call and token totals the shares are cut from: the limits, or less when the caller asked for less."""
