@@ -41,6 +41,9 @@ How it is built:
   account's, never existed or is not deleted is also `404`, so the route reveals nothing about other accounts.
 - Restoring writes a `project.restore` audit event. A restored project that is deleted again gets a new 48-hour window from the
   second delete.
+- Two deletes that arrive together are one deletion: the state change is conditional on `active` and takes the row lock, so
+  one caller moves the project and answers `202` while the other finds it already gone and answers `404`, with one audit
+  entry. A retry with the same idempotency key is the replay instead (ADR-026).
 - The purge itself is unchanged (ADR-027): objects first, then rows, audit events keep their rows with the project reference
   cleared.
 - Tests: `tests/test_project_restore.py` (delete then restore inside the window returns the project and its artifacts; delete,

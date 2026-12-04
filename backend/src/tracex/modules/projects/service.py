@@ -17,6 +17,7 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
+from tracex.core.errors import NotFound
 from tracex.core.pagination import decode_cursor, paginate, ts_key
 from tracex.modules.projects.restore import restore_project
 from tracex.security import audit
@@ -76,7 +77,15 @@ def delete(conn: Connection, *, project_id: Any, now: datetime, actor_id: Any) -
     the rows and the bytes later (``modules/projects/purge.py``). The audit entry is written last and in the same
     transaction, so a delete that could not be recorded is a delete that did not happen.
     """
-    conn.execute(text("UPDATE projects SET state='deleting', updated_at=:n WHERE id=:i"), {"n": now, "i": project_id})
+    # The state change is conditional on `active` and the row lock it takes serialises two deletes of one project:
+    # the second waits, re-reads the row, finds it no longer active and changes nothing, so one caller answers 202
+    # and the other the 404 every project-scoped route gives once access is revoked. Without the condition both
+    # would move the row and write two `project.delete` audit entries for one deletion.
+    moved = conn.execute(
+        text("UPDATE projects SET state='deleting', updated_at=:n WHERE id=:i AND state='active'"),
+        {"n": now, "i": project_id})
+    if moved.rowcount == 0:
+        raise NotFound()
     conn.execute(
         text("UPDATE jobs SET state='cancelled', lease_until=NULL, updated_at=:n "
              "WHERE project_id=:i AND state IN ('queued','leased')"), {"n": now, "i": project_id})
