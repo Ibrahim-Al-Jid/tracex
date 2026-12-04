@@ -45,13 +45,26 @@ class ClaimedJob:
     run_id: uuid.UUID
     generation: int
     attempt: int
+    #: When the job was put in the queue, which is when its row was written. A reclaimed job keeps it, so the age of a
+    #: job is the time it has been waiting, not the time since its last claim.
+    queued_at: datetime
+
+
+def renewal_interval(lease_seconds: int, heartbeat_stale_seconds: int) -> float:
+    """How often a worker renews its claim: a third of the shorter of the two bounds.
+
+    ``lease_seconds`` is how long a claim survives without renewal and ``heartbeat_stale_seconds`` is the age at which a
+    heartbeat stops being believable. Renewing at a third of the shorter one keeps a live worker's heartbeat inside both
+    bounds whatever they are configured to, so a slow renewal can never read as a dead worker.
+    """
+    return max(1.0, min(lease_seconds, heartbeat_stale_seconds) / 3)
 
 
 def claim_next(conn: Connection, worker_id: str, now: datetime, lease_seconds: int,
                max_attempts: int = MAX_ATTEMPTS) -> ClaimedJob | Exhausted | None:
     row = conn.execute(
         text(
-            "SELECT id, project_id, run_id, lease_generation, attempt, state FROM jobs "
+            "SELECT id, project_id, run_id, lease_generation, attempt, state, created_at FROM jobs "
             "WHERE state = 'queued' OR (state = 'leased' AND lease_until < :now) "
             "ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED"
         ),
@@ -73,7 +86,7 @@ def claim_next(conn: Connection, worker_id: str, now: datetime, lease_seconds: i
         ),
         {"g": gen, "u": now + timedelta(seconds=lease_seconds), "now": now, "w": worker_id, "a": attempt, "id": row.id},
     )
-    return ClaimedJob(row.id, row.project_id, row.run_id, gen, attempt)
+    return ClaimedJob(row.id, row.project_id, row.run_id, gen, attempt, row.created_at)
 
 
 def require_current(conn: Connection, job: ClaimedJob) -> None:
