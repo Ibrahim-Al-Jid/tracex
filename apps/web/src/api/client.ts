@@ -114,6 +114,8 @@ export type ConnectionVerification = components["schemas"]["ConnectionVerificati
 export type RotateConnectionBody = components["schemas"]["RotateIn"];
 /** A scan names the connection it may use, or none for the deterministic-only scan (ADR-037). */
 export type ScanBody = components["schemas"]["ScanIn"];
+/** The account-wide answer a scan reads before it may send source to a model. */
+export type CodeSharingBody = components["schemas"]["CodeSharingIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
 export interface Asset { id: string; identifier: string; kind: string }
@@ -155,6 +157,8 @@ export interface ScanStatus {
 }
 export interface ProjectList { items: Project[]; next_cursor: string | null }
 export type ConnectionStatus = ConnectionVerification["status"];
+/** The account setting a scan reads to decide whether source code may reach a model. Off by default. */
+export interface CodeSharing { share_code_with_models: boolean }
 export interface ModelConnection {
   id: string;
   provider: string;
@@ -165,6 +169,9 @@ export interface ModelConnection {
 }
 
 export const getSession = (c: ApiClient) => c.request<Session>("GET", "/v1/session");
+export const getCodeSharing = (c: ApiClient) => c.request<CodeSharing>("GET", "/v1/account/code-sharing");
+export const setCodeSharing = (c: ApiClient, share: boolean) =>
+  c.request<CodeSharing>("PUT", "/v1/account/code-sharing", { share_code_with_models: share } satisfies CodeSharingBody);
 export const signIn = (c: ApiClient, body: LoginBody) => {
   c.reset();
   return c.request<void>("POST", "/auth/login", body, {}, true);
