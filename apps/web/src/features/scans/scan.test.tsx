@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
@@ -7,14 +7,14 @@ import { createTestRouter } from "../../app/router";
 
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
-function setup(path: string, handlers: Record<string, Response | (() => Response)>) {
+function setup(path: string, handlers: Record<string, Response | ((init: RequestInit) => Response)>) {
   const calls: string[] = [];
   const f = vi.fn(async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
     calls.push(key);
     const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
     if (h === undefined) throw new Error(`unexpected request ${key}`);
-    return typeof h === "function" ? h() : h.clone();
+    return typeof h === "function" ? h(init) : h.clone();
   });
   render(
     <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
@@ -107,5 +107,71 @@ describe("upload panel (B2)", () => {
     expect(await screen.findByText(/Upload a .zip archive/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload archive" })).toBeDisabled();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+});
+
+const artifact = {
+  artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source",
+  digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-03T09:00:00Z",
+};
+
+const scanCreated = {
+  scan_id: "s9", state: "queued", message: "The scan is queued.", partial: false,
+  started_at: null, ended_at: null, failure: null, report_available: false, agents: [],
+  stages: [{ stage: "ingest", label: "Prepare source", state: "queued", message: null, reason_code: null, started_at: null, ended_at: null }],
+};
+
+function workspaceHandlers(connections: unknown) {
+  return {
+    "GET /v1/projects/p1": json(200, project),
+    "GET /v1/projects/p1/artifacts": json(200, { items: [artifact], next_cursor: null }),
+    "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+    "GET /v1/model-connections": json(200, connections),
+    "GET /v1/projects/p1/scans/s9/status": json(200, scanCreated),
+  };
+}
+
+describe("model connection picker (B7)", () => {
+  it("pins the ready connection the owner picks", async () => {
+    let body: unknown = null;
+    setup("/projects/p1/overview", {
+      ...workspaceHandlers({
+        items: [
+          { id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" },
+          { id: "conn-pending", provider: "openai", status: "pending_verification", created_at: "2026-12-01T00:00:00Z" },
+        ],
+      }),
+      "POST /v1/projects/p1/scans": (init) => { body = JSON.parse(init.body as string); return json(202, { scan_id: "s9" }); },
+    });
+
+    const picker = await screen.findByLabelText("Model connection");
+    await within(picker).findByRole("option", { name: /openrouter/ });
+    // Only a ready connection can be pinned, so the pending one is not offered.
+    expect(within(picker).queryByRole("option", { name: /openai/ })).not.toBeInTheDocument();
+    await userEvent.selectOptions(picker, "conn-ready");
+    await userEvent.click(screen.getByRole("button", { name: "Start scan" }));
+    await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" }));
+  });
+
+  it("keeps the deterministic-only scan when nothing is picked", async () => {
+    let body: unknown = null;
+    setup("/projects/p1/overview", {
+      ...workspaceHandlers({ items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" }] }),
+      "POST /v1/projects/p1/scans": (init) => { body = JSON.parse(init.body as string); return json(202, { scan_id: "s9" }); },
+    });
+
+    expect(await screen.findByLabelText("Model connection")).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Start scan" }));
+    await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: null }));
+  });
+
+  it("says where a connection comes from when none is ready", async () => {
+    setup("/projects/p1/overview", {
+      ...workspaceHandlers({ items: [{ id: "conn-pending", provider: "openai", status: "pending_verification", created_at: "2026-12-01T00:00:00Z" }] }),
+    });
+
+    const picker = await screen.findByLabelText("Model connection");
+    expect(await screen.findByText(/No ready connection\. Add and verify one in Settings/)).toBeInTheDocument();
+    expect(within(picker).getAllByRole("option")).toHaveLength(1);
   });
 });
