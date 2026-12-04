@@ -24,6 +24,8 @@ the request is in flight, so a seam can be built, logged and asserted on without
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -39,11 +41,13 @@ from tracex.modules.reviews.analysis import SpecialistSeam
 
 
 def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnection, *, project_id: Any, run_id: Any,
-               share_code: bool = False) -> SpecialistSeam:
+               share_code: bool = False, share_code_source: Callable[[], bool] | None = None) -> SpecialistSeam:
     """The seam for one run, from the connection it pinned and the run the calls belong to.
 
     ``share_code`` is the account's code-sharing choice, read by the caller from the account row: the context builder
     sends no source at all unless it is true, and a scan created before the setting existed reads as false.
+    ``share_code_source`` is the live form of the same choice: when it is given, the task loop asks it before each
+    task's context is built, so the setting turned off mid-scan stops source for the tasks that have not started.
     """
 
     def generate_for(agent_run_id: UUID, budget: ReviewBudget) -> GenerateFn:
@@ -56,7 +60,8 @@ def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnectio
 
         return generate
 
-    return SpecialistSeam(generate_for, RunModel(connection.provider, None), share_code=share_code)
+    return SpecialistSeam(generate_for, RunModel(connection.provider, None), share_code=share_code,
+                          share_code_source=share_code_source)
 
 
 def share_code_for_run(engine: Engine, project_id: Any) -> bool:
@@ -83,6 +88,8 @@ def seam_for_run(engine: Engine, gateway: ModelGateway, project_id: Any, run_id:
     connection = selection.pinned_for_run(engine, project_id, run_id)
     if connection is None:
         return None
-    if share_code is None:
-        share_code = share_code_for_run(engine, project_id)
-    return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=share_code)
+    if share_code is not None:  # a caller that fixes the choice (tests, a replay) gets exactly that choice
+        return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=share_code)
+    source = partial(share_code_for_run, engine, project_id)
+    return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=source(),
+                      share_code_source=source)
