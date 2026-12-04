@@ -180,6 +180,37 @@ describe("settings and model connections", () => {
   });
 });
 
+describe("session that ends behind an open screen", () => {
+  it("returns to sign-in when an action is answered with 401", async () => {
+    let sessionCalls = 0;
+    const { router, calls } = setup("/projects", {
+      "GET /v1/projects": json(200, { items: [], next_cursor: null }),
+      "GET /v1/session": () => { sessionCalls += 1; return sessionCalls === 1 ? SESSION.clone() : unauth.clone(); },
+      "POST /v1/projects": unauth,
+    });
+    await userEvent.type(await screen.findByLabelText("Project name"), "Beta");
+    await userEvent.click(screen.getByRole("button", { name: "New Project" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(calls.filter((c) => c === "GET /v1/session").length).toBeGreaterThan(1);
+  });
+
+  it("returns to sign-in when a screen's data is answered with 401", async () => {
+    let sessionCalls = 0;
+    const { router } = setup("/settings", {
+      "GET /v1/session": () => { sessionCalls += 1; return sessionCalls === 1 ? SESSION.clone() : unauth.clone(); },
+      "GET /v1/model-connections": unauth,
+      "GET /v1/account/code-sharing": unauth,
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("does not loop when the session check itself is the 401", async () => {
+    const { router, calls } = setup("/projects", { "GET /v1/session": unauth });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(calls.filter((c) => c === "GET /v1/session")).toHaveLength(1);
+  });
+});
+
 describe("sign out", () => {
   it("revokes the session, clears the cache and returns to the home page", async () => {
     const { router, queryClient, calls } = setup("/projects", {
