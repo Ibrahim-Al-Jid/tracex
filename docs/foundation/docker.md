@@ -29,6 +29,7 @@ The defect it caught: the API Dockerfile copied a `policies/` directory that exi
 ## NOT verified
 - `start.ps1` and `stop.ps1` on Windows: never executed. PowerShell is not available on the authoring host or on the CI runner, so the Windows behaviour of those two scripts is unverified.
 - `start.sh` and `stop.sh` themselves: the CI job runs the same `docker compose` commands, not the scripts.
+- The `api` and `maintenance` services share the `data` volume. On a first create, the image's pre-made `/data/objects` and `/data/secrets` were copied into the volume by both containers at once and one failed with "mkdir ... secrets: file exists" (CI run 47296657909 on `f73789f`). The image now ships an empty `/data` owned by the service user, the stores create `objects` and `secrets` themselves, and `maintenance` waits for a healthy `api`. The `docker` CI job now cold-starts the stack three times on a fresh volume before the smoke test. Not run on a Docker host from here: the fix is checked only by `docker compose config` in CI and by that job.
 - Volume ownership when the named volume already exists with different ownership (first create is covered by the CI run).
 
 ## Not in the stack
