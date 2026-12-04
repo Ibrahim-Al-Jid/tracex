@@ -105,10 +105,14 @@ def _gateway(provider: str, key: str, records: list[ModelUsageRecord] | None = N
 
 
 def _prompt(provider: str, **overrides) -> GenerationRequest:
+    # A reasoning model spends part of the ceiling on reasoning before it writes anything: at 16 tokens the free
+    # Nvidia endpoint answered empty content with finish_reason=length, which the gateway rightly reads as a malformed
+    # response. The ceiling leaves room for the thinking and the word, so the live cases exercise generation rather
+    # than the ceiling.
     return GenerationRequest.model_validate({
         "provider": provider,
         "messages": [{"role": "user", "content": "Reply with the single word: ok"}],
-        "max_output_tokens": 16, **overrides,
+        "max_output_tokens": 256, **overrides,
     })
 
 
