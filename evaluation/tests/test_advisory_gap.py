@@ -23,3 +23,13 @@ def test_composition_counts_prefixes_withdrawals_and_what_the_snapshot_lacks(tmp
     assert c["live_records_not_in_snapshot"] == {"MAL": 1}
     assert c["snapshot_records_found_in_export"] == 1 and c["snapshot_records_missing_from_export"] == 1
     assert c["modified_after_the_newest_snapshot_record"] == {"count": 1, "by_prefix": {"MAL": 1}}
+
+
+def test_the_committed_report_says_the_snapshot_is_every_live_reviewed_record_and_the_gap_is_malware():
+    rep = json.loads((ag.REPO / "evaluation" / "reports" / "advisory-gap-express-corpus.json").read_text())
+    comp = rep["composition"]
+    assert comp["snapshot_records_missing_from_export"] == 0
+    assert set(comp["live_records_not_in_snapshot"]) <= {"MAL", "EEF", "GSD"}
+    assert comp["by_prefix"]["GHSA"] == comp["snapshot_records"] + comp["withdrawn"]["GHSA"]
+    eff = rep["corpus_effect"]
+    assert eff["matches_only_the_full_db_makes"] == len(eff["extra_matches"]) and set(eff["extra_matches_by_prefix"]) <= {"MAL", "EEF", "GSD"}
