@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError, ReadTimeoutError
 from botocore.stub import ANY, Stubber
 
 from tracex.infrastructure.secrets.aws import AwsSecretStore
@@ -92,3 +93,84 @@ def test_delete_schedules_a_recovery_window_and_a_secret_already_gone_is_not_an_
         with pytest.raises(SecretStoreUnavailable):
             store.delete(ARN)
     store.delete("secret://local-ref")  # not an ARN: nothing to delete, no call made
+
+
+class ScriptedClient:
+    """The SDK client's three calls, answered from a script, so the retry shapes can be produced exactly."""
+
+    def __init__(self, create=None, describe=None, delete=None) -> None:
+        self.calls: list[tuple[str, dict]] = []
+        self.answers = {"create_secret": create, "describe_secret": describe, "delete_secret": delete}
+
+    def __getattr__(self, name: str):
+        def call(**kwargs):
+            self.calls.append((name, kwargs))
+            answer = self.answers[name]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        return call
+
+
+def _client_error(code: str, status: int) -> ClientError:
+    return ClientError({"Error": {"Code": code, "Message": "x"}, "ResponseMetadata": {"HTTPStatusCode": status}},
+                       "CreateSecret")
+
+
+def _timeout() -> ReadTimeoutError:
+    return ReadTimeoutError(endpoint_url="https://secretsmanager.eu-west-1.amazonaws.com", error="read timed out")
+
+
+def test_a_create_that_landed_and_lost_its_answer_is_adopted_instead_of_stranded():
+    # The SDK's own retry of a create whose first attempt landed: same name, so the service answers "already exists".
+    client = ScriptedClient(create=_client_error("ResourceExistsException", 400), describe={"ARN": ARN})
+    store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
+    assert store.put(CANARY) == ARN
+    assert [name for name, _ in client.calls] == ["create_secret", "describe_secret"]
+    assert client.calls[1][1]["SecretId"].startswith("tracex/test/")
+
+
+def test_a_create_that_timed_out_is_adopted_when_the_secret_is_there():
+    client = ScriptedClient(create=_timeout(), describe={"ARN": ARN})
+    store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
+    assert store.put(CANARY) == ARN
+
+
+def test_a_create_that_timed_out_and_created_nothing_is_an_outage_with_nothing_to_clean_up():
+    client = ScriptedClient(create=_timeout(), describe=_client_error("ResourceNotFoundException", 400))
+    store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
+    with pytest.raises(SecretStoreUnavailable):
+        store.put(CANARY)
+    assert [name for name, _ in client.calls] == ["create_secret", "describe_secret"]
+
+
+def test_a_create_that_answers_without_a_usable_reference_adopts_what_it_made():
+    client = ScriptedClient(create={"ARN": "not-an-arn"}, describe={"ARN": ARN})
+    store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
+    assert store.put(CANARY) == ARN
+
+
+def test_a_secret_that_cannot_be_adopted_is_removed_rather_than_left_holding_the_value():
+    client = ScriptedClient(create={"ARN": "not-an-arn"}, describe={"ARN": ARN, "DeletedDate": "2026-12-04"}, delete={})
+    store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
+    with pytest.raises(SecretStoreUnavailable):
+        store.put(CANARY)
+    assert [name for name, _ in client.calls] == ["create_secret", "describe_secret", "delete_secret"]
+    assert client.calls[-1][1]["ForceDeleteWithoutRecovery"] is True
+
+
+def test_a_create_the_service_refused_creates_nothing_and_asks_for_no_cleanup():
+    client = ScriptedClient(create=_client_error("AccessDeniedException", 400))
+    store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
+    with pytest.raises(SecretStoreUnavailable):
+        store.put(CANARY)
+    assert [name for name, _ in client.calls] == ["create_secret"]
+
+
+def test_a_create_that_fails_and_cannot_be_checked_is_an_outage_after_a_cleanup_attempt():
+    client = ScriptedClient(create=_client_error("InternalServiceError", 500),
+                            describe=_client_error("ThrottlingException", 400), delete={})
+    store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
+    with pytest.raises(SecretStoreUnavailable):
+        store.put(CANARY)
+    assert [name for name, _ in client.calls] == ["create_secret", "describe_secret", "delete_secret"]
