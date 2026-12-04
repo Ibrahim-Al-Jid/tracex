@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -459,6 +460,31 @@ def test_openrouter_counts_local_preflight_and_uses_configured_private_route(mon
 
     asyncio.run(run())
     assert len(observed) == 2
+
+
+def test_zero_data_retention_is_required_unless_a_check_turns_it_off(monkeypatch):
+    """Production requires ZDR; only an explicitly constructed adapter leaves it out, which nothing in the app does."""
+    bodies: list[dict] = []
+
+    def reply(outgoing):
+        bodies.append(json.loads(outgoing.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "answer"}}],
+                                         "usage": {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13}})
+
+    monkeypatch.setattr(OpenRouterProvider, "client", staticmethod(
+        lambda key, timeout: httpx.AsyncClient(
+            base_url="https://openrouter.ai/api/v1/", timeout=timeout, transport=httpx.MockTransport(reply),
+        )
+    ))
+    assert OpenRouterProvider().require_zero_data_retention is True
+    secrets = Mock()
+    secrets.get.return_value = CANARY
+    relaxed = ModelGateway(ModelSelector.load(), secrets, load_limits(),
+                           [OpenRouterProvider(require_zero_data_retention=False)])
+    connection = ModelConnection("openrouter", "secret://test", "ready")
+    result = asyncio.run(relaxed.generate(connection, request(provider="openrouter"), relaxed.new_budget(), uuid4()))
+    assert result.status == "completed", (result.error, bodies)
+    assert bodies[0]["provider"] == {"only": ["openai"], "allow_fallbacks": False, "require_parameters": True}
 
 
 @pytest.mark.parametrize(("status", "body", "expected"), [

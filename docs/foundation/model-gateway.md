@@ -39,7 +39,7 @@ In development, credentials are encrypted in the local secret store and the `fak
 
 ## OpenRouter
 
-In Settings, enter provider `openrouter`, add the connection, then choose Verify. Verification uses OpenRouter's current-key endpoint with a standard inference key. It checks credentials without submitting a prompt. The default model is `openai/gpt-5.4-mini`. Additional catalogue entries need an explicit `openrouter_upstream`. Generation restricts routing to that upstream and requires Zero Data Retention.
+In Settings, enter provider `openrouter`, add the connection, then choose Verify. Verification uses OpenRouter's current-key endpoint with a standard inference key. It checks credentials without submitting a prompt. The default model is `openai/gpt-5.4-mini`. Additional catalogue entries need an explicit `openrouter_upstream`. Generation restricts routing to that upstream and requires Zero Data Retention. Free OpenRouter endpoints are not zero-data-retention and answer 404 "No endpoints found matching your data policy" to a request that requires it, so the committed policy is kept: a live check that has to use a free endpoint turns the requirement off in the adapter it constructs itself (`TRACEX_TEST_ALLOW_NO_ZDR=1`, read only by `backend/tests/test_model_gateway_live.py`), and nothing in the application, the catalogue or a request can.
 
 OpenRouter uses a conservative local input reservation of UTF-8 message bytes plus chat framing allowance, then reconciles that reservation with reported usage. Local counting uses no request slot. Only generation attempts count toward the request limit for this adapter.
 
