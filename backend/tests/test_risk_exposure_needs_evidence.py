@@ -13,7 +13,6 @@ from tracex.modules.risk.policy import BANDS, assess
 DECLARED = {"exposure": "internet", "criticality": "critical"}
 
 
-@pytest.mark.xfail(strict=True, reason="the policy escalates on the validated state alone until the next commit")
 @pytest.mark.parametrize("severity,base", [("none", "P3"), ("low", "P3"), ("medium", "P2"), ("high", "P1"), ("critical", "P0")])
 def test_validated_without_evidence_keeps_its_base_priority(severity, base):
     risk = assess({"default_severity": severity}, "validated", 0, **DECLARED)

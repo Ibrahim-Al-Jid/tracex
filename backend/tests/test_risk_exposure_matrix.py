@@ -35,9 +35,9 @@ def _base(severity, state):
     return PRIORITY_BY_SEVERITY[severity]
 
 
-def _expected(severity, state, exposure, criticality):
+def _expected(severity, state, evidence, exposure, criticality):
     base = _base(severity, state)
-    if base in BANDS and state == "validated" and exposure == "internet" and criticality == "critical":
+    if base in BANDS and state == "validated" and evidence >= 1 and exposure == "internet" and criticality == "critical":
         return BANDS[min(BANDS.index(base) + 1, 3)]
     return base
 
@@ -51,14 +51,15 @@ def test_every_cell_gives_the_rule_s_answer_and_never_lowers_a_priority(severity
     for _, state, evidence, exposure, criticality in (g for g in GRID if g[0] == severity):
         risk = assess(_weakness(severity), state, evidence, exposure=exposure, criticality=criticality)
         undeclared = assess(_weakness(severity), state, evidence)
-        want = _expected(severity, state, exposure, criticality)
+        want = _expected(severity, state, evidence, exposure, criticality)
         cell = (severity, state, evidence, exposure, criticality)
         assert risk.priority == want, cell
         assert undeclared.priority == _base(severity, state), cell
         if want in BANDS and undeclared.priority in BANDS:
             assert BANDS.index(risk.priority) - BANDS.index(undeclared.priority) in (0, 1), cell  # one band at most, never down
         assert risk.severity == undeclared.severity and risk.confidence == undeclared.confidence, cell  # only the priority moves
-        gate_met = state == "validated" and exposure == "internet" and criticality == "critical" and undeclared.priority in BANDS
+        gate_met = (state == "validated" and evidence >= 1 and exposure == "internet" and criticality == "critical"
+                    and undeclared.priority in BANDS)
         assert ("escalated one band" in risk.rationale) == gate_met, cell
 
 
@@ -67,16 +68,11 @@ def test_exactly_one_declaration_escalates_and_only_a_validated_finding_on_a_rev
              if assess(_weakness(s), st, ev, exposure=ex, criticality=cr).priority != _base(s, st)}
     assert {(ex, cr) for _, _, _, ex, cr in moved} == {("internet", "critical")}
     assert {st for _, st, _, _, _ in moved} == {"validated"}
+    assert {ev for _, _, ev, _, _ in moved} == {1}  # a validated finding with no stored evidence does not move
     assert {s for s, _, _, _, _ in moved} == {"none", "low", "medium", "high"}  # P0 stays P0; severity none is a P3
-    assert all(_expected(*m[:2], m[3], m[4]) != _base(*m[:2]) for m in moved)
+    assert all(_expected(*m) != _base(*m[:2]) for m in moved)
 
 
 def test_severity_none_is_a_p3_and_moves_like_low_and_p0_does_not_move():
     assert assess({"default_severity": "none"}, "validated", 1, exposure="internet", criticality="critical").priority == "P2"
     assert assess({"default_severity": "critical"}, "validated", 1, exposure="internet", criticality="critical").priority == "P0"
-
-
-def test_a_validated_finding_with_no_stored_evidence_is_escalated_while_its_confidence_stays_low():
-    """Recorded as the policy behaves today. ADR-036 gates on the validation state alone, and confidence is not an input."""
-    risk = assess({"default_severity": "medium"}, "validated", 0, exposure="internet", criticality="critical")
-    assert (risk.priority, risk.confidence) == ("P1", "low")

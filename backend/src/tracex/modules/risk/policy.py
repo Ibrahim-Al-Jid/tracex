@@ -13,8 +13,9 @@ Policy 3 adds exposure escalation (Blueprint 05: "escalate one band for validate
 critical asset or matching KEV"), with the one input the Blueprint allows and R1 can ground:
   * the asset's declared exposure and business criticality. Nothing in a repository proves internet reachability, so code
     cannot confirm exposure and does not try: the owner declares it on the asset (`unknown`, `internal` or `internet`) and
-    the criticality (`unknown`, `low`, `medium`, `high` or `critical`). Only a validated finding on an asset declared
-    `internet` and `critical` moves, and it moves exactly one band. Unknown exposure, unknown criticality or a
+    the criticality (`unknown`, `low`, `medium`, `high` or `critical`). Only a validated finding with at least one stored
+    evidence item, on an asset declared `internet` and `critical`, moves, and it moves exactly one band.
+    Unknown exposure, unknown criticality or a
     `needs_review` finding changes nothing, and nothing is ever downgraded: unknown reachability is not a reason to lower
     a priority.
 """
@@ -94,6 +95,9 @@ def assess(weakness: dict[str, Any] | None, validation_state: str, evidence_coun
         why += f"; exposure escalation needs a validated finding, so {priority} is not escalated"
     elif validation_state != "validated":
         why += f"; exposure escalation needs a validated finding, so {validation_state} is not escalated"
+    elif evidence_count < 1:
+        why += "; exposure escalation needs a validated finding with stored evidence, and this one has no stored " \
+               "evidence, so nothing is escalated"
     elif exposure == ESCALATING_EXPOSURE and criticality == ESCALATING_CRITICALITY:
         raised = _one_band(priority)
         why += f"; escalated one band from {priority} to {raised}: the owner declared this asset internet-exposed and " \
