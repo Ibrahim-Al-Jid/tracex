@@ -42,12 +42,12 @@
     ]
    },
    "exact_locator": {
-    "value": 0.983,
-    "k": 58,
+    "value": 1.0,
+    "k": 59,
     "n": 59,
     "wilson95": [
-     0.91,
-     0.997
+     0.939,
+     1.0
     ]
    }
   },
@@ -125,15 +125,7 @@
  "problems": {
   "unlabelled": [],
   "incorrect": [],
-  "wrong_locator": [
-   {
-    "case": "sergiogama__chatbot",
-    "check_id": "ic.npm.unpinned-dependency-range",
-    "path": "package.json",
-    "line": 1,
-    "actual_line": 19
-   }
-  ],
+  "wrong_locator": [],
   "stale_label": [],
   "count_differs": []
  },

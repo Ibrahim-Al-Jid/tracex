@@ -28,7 +28,7 @@ INSECURE_NPMRC = re.compile(r"^\s*(strict-ssl\s*=\s*false|(@[\w.-]+:)?registry\s
 
 
 def _line_of(lines: list[str], key: str, after: int) -> int:
-    pat = re.compile(r'^\s*"' + re.escape(key) + r'"\s*:')
+    pat = re.compile(r'^\s*,?\s*"' + re.escape(key) + r'"\s*:')
     for i in range(max(after, 0), len(lines)):
         if pat.match(lines[i]):
             return i + 1
