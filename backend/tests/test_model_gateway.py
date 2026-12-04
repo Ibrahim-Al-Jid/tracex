@@ -569,6 +569,17 @@ def test_verification_tells_a_missing_secret_from_a_store_that_did_not_answer():
     assert CANARY not in missing.model_dump_json()
 
 
+def test_an_unclassified_fault_reading_the_store_is_not_a_failed_verification():
+    """Nothing reached the provider, so verification_failed would claim a verification that never ran."""
+    model_gateway, adapter = gateway()
+    model_gateway.secrets.get.side_effect = RuntimeError(CANARY)
+    answer = asyncio.run(model_gateway.verify(CONNECTION))
+    assert (answer.status, answer.error_code) == ("unavailable", None)
+    assert "Try again later" in answer.message
+    adapter.verify.assert_not_awaited()
+    assert CANARY not in answer.model_dump_json()
+
+
 def test_a_store_that_refuses_the_deployment_is_not_answered_as_a_retry():
     """A refused permission is permanent: no retry grants it, nothing is wrong with the key, and it is no outage."""
     model_gateway, adapter = gateway()
