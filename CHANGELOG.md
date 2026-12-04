@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: roadmap, README and known-gaps status brought up to date again (owner 1)
+- Docs only. The web app now has a GitHub intake screen, a model connection choice on the scan and the code-sharing switch (#133, #129, #131); R1.6, the README and known-gaps no longer say the web has none of them. The README's second "no worker in Docker" line is fixed. B7, the frontend regression pass, may start (decided 4 Dec 2026); the roadmap says so and that it is not complete.
+- known-gaps: the AWS secret store lines say what is tested (stubbed answers, including a delete of a secret scheduled for deletion) and that the opt-in live check against the real service has not been run. Live AWS and live provider runs remain unverified.
+
 ## Unreleased: a rootless Podman backend for the analyzer runner (owner 1, ADR-040)
 - `analyzer-runtime/runner/runner.py`: a second backend next to bubblewrap. `TRACEX_ANALYZER_BACKEND=podman` and `TRACEX_ANALYZER_IMAGE` (the image that holds the tools; `TRACEX_ANALYZER_IMAGE_TOOL_ROOT`, default `/opt/sg`) switch the runner to `podman run` with no network, a read-only root, all capabilities dropped, no-new-privileges, private tmpfs mounts, the source and rules read-only, one writable scratch directory and the profile's limits. Bubblewrap stays the default; a request cannot choose the backend; a missing Podman is a rejection, not a fallback. Podman exit 125 is `sandbox_failed`. The result gains a `backend` field. `--userns=keep-id` was tried and fails on Semgrep's image files, so the default rootless mapping with `--user=0:0` is used.
 - CI (`isolation` job): the whole isolation suite runs a second time under Podman with a probe image, and a real Semgrep scan runs through Podman in the worker image (the positive fixture yields WK-001). Both pass on the GitHub runner. No new job, so the required jobs are unchanged.
