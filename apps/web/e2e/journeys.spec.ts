@@ -17,7 +17,15 @@ async function signedIn(page: Page, overrides: { sessionStatus?: number } = {}) 
     r.request().method() === "POST" ? r.fulfill(json(201, project)) : r.fulfill(json(200, { items: [project], next_cursor: null })),
   );
   await page.route("**/v1/projects/p1", (r) => r.fulfill(json(200, project)));
-  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route("**/v1/projects/p1/artifacts", (r) =>
+    r.fulfill(json(200, {
+      items: [{ artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source", digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-01T09:00:00Z" }],
+      next_cursor: null,
+    })),
+  );
+  await page.route("**/v1/model-connections", (r) =>
+    r.fulfill(json(200, { items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T09:00:00Z" }] })),
+  );
   await page.route("**/v1/projects/p1/scans", (r) =>
     r.request().method() === "POST"
       ? r.fulfill(json(202, { scan_id: "s1" }))
@@ -78,4 +86,24 @@ test("rejects a non-zip archive before uploading", async ({ page }) => {
   await page.locator("#archive").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a zip") });
   await expect(page.getByText(/Upload a .zip archive/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+});
+
+test("pins the model connection picked for a scan", async ({ page }) => {
+  await signedIn(page);
+  let body: unknown = null;
+  await page.route("**/v1/projects/p1/scans/s1/status", (r) =>
+    r.fulfill(json(200, {
+      scan_id: "s1", state: "queued", message: "The scan is queued.", partial: false, started_at: null, ended_at: null,
+      failure: null, report_available: false, agents: [], stages: [],
+    })),
+  );
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/v1/projects/p1/scans")) body = r.postDataJSON();
+  });
+
+  await page.goto("/projects/p1/overview");
+  await page.getByLabel("Model connection").selectOption("conn-ready");
+  await page.getByRole("button", { name: "Start scan" }).click();
+  await expect(page).toHaveURL(/\/projects\/p1\/scans\/s1$/);
+  expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" });
 });
