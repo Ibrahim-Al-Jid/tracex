@@ -1,0 +1,738 @@
+{
+ "version": 1,
+ "manifest_sha256": "1425292fdf92a6f256d2272ba3171511ea59aa423981e35d75c270f38c389ba7",
+ "readers": [
+  "ai-reader-1-baidu-ernie-5.5-flash-preview",
+  "ai-reader-2-nvidia-nemotron-3-ultra-550b-a55b"
+ ],
+ "adjudicator": "ai-adjudicator-particle-1",
+ "agreement": {
+  "lines_both": 767,
+  "agreed": 752,
+  "kappa_weakness_vs_not": 0.466
+ },
+ "cases": [
+  {
+   "id": "examcommons__examcommons",
+   "repository": "https://github.com/examcommons/examcommons.git",
+   "commit": "e11ab9fabd9f8023ef8faa0f4678b960f3edadcd",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "vedantsajeevannair__jobtrail",
+   "repository": "https://github.com/vedantsajeevannair/jobtrail.git",
+   "commit": "2d4c22e98affdfd6c8979e0668a56b00cb9d1681",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "NazarenoCarlesso__rick-and-morty",
+   "repository": "https://github.com/NazarenoCarlesso/rick-and-morty.git",
+   "commit": "fd8450269cb82d2f304d4b3e22c0c9af4427f780",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "shaiss__circletube",
+   "repository": "https://github.com/shaiss/circletube.git",
+   "commit": "9882aacfd59e2a89282001897083bd7949f28557",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Stellar-Soroban__trueroll",
+   "repository": "https://github.com/Stellar-Soroban/trueroll.git",
+   "commit": "242c1ec0e023c77fd9afac4b6bc8b802bf943758",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "adityarajsingh-git__studynotion-v2",
+   "repository": "https://github.com/adityarajsingh-git/studynotion-v2.git",
+   "commit": "9e526e566eec8f958eb9e5bc8f822d1a889e6aa4",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "OsamaIbrahim1__noon-ecommerce",
+   "repository": "https://github.com/OsamaIbrahim1/noon-ecommerce.git",
+   "commit": "c327a6f5db299994f7e96bd7a7adb9f28cffebeb",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "AhmedOzdogan__ticketflow",
+   "repository": "https://github.com/AhmedOzdogan/ticketflow.git",
+   "commit": "056e5c70248bded2a3344c79da415df935cdb379",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Ligengxin96__Ours-Album",
+   "repository": "https://github.com/Ligengxin96/Ours-Album.git",
+   "commit": "8c918dfc2dfec2ca37b4dd611dc280d2c1a725ca",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "YazdaniHussain__smart-study-assistant",
+   "repository": "https://github.com/YazdaniHussain/smart-study-assistant.git",
+   "commit": "5b05bfaa031b0f9b9c6ebb760eae53171125346a",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ahmed-abdullah-06__AI-Chat-Agent",
+   "repository": "https://github.com/ahmed-abdullah-06/AI-Chat-Agent.git",
+   "commit": "3b3a0a7fa4057e9e46bfede75cbf0492d8dcdc0a",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "aporkolab__FeastFrenzy",
+   "repository": "https://github.com/aporkolab/FeastFrenzy.git",
+   "commit": "fd61df23469ef56336c499b243166ea84838f703",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "HarshalAndhale9657__MediSense-AI",
+   "repository": "https://github.com/HarshalAndhale9657/MediSense-AI.git",
+   "commit": "d1fc53defc35d5c157c4407ed6d821401bdb1316",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "eduair94__express-api-key",
+   "repository": "https://github.com/eduair94/express-api-key.git",
+   "commit": "676ec86c07b30be71ea37fc8ed93a671146572cf",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "tanzimahamed__JusticeHammer-BD",
+   "repository": "https://github.com/tanzimahamed/JusticeHammer-BD.git",
+   "commit": "f25fba14c9a7fa7a1412dba5c2059b4dff368750",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "TheOrionGD__Scholmsai",
+   "repository": "https://github.com/TheOrionGD/Scholmsai.git",
+   "commit": "c784e090814f1b6cc2a8a0570b9cbd7c9dd5d363",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "mateusribeirocampos__sysmp",
+   "repository": "https://github.com/mateusribeirocampos/sysmp.git",
+   "commit": "718264d0341de5cbbcccfa2e24bf78ffe07f9c64",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "JacobStephens2__fareloch",
+   "repository": "https://github.com/JacobStephens2/fareloch.git",
+   "commit": "a169dadae87e158066febfa601cb9af458ac8c15",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "shenyan-boot3__inkwell-novel-studio",
+   "repository": "https://github.com/shenyan-boot3/inkwell-novel-studio.git",
+   "commit": "1a519c7f9ba458c7dbe6254f3a8089805cbfbf67",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "sirloinbh__health-log",
+   "repository": "https://github.com/sirloinbh/health-log.git",
+   "commit": "eb5873087d76299da5741522067b572fa374476d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "kaelumjs__kaelum",
+   "repository": "https://github.com/kaelumjs/kaelum.git",
+   "commit": "43100aa83fc66e4b3e474b08ba55716f68ebe7ac",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "kms12425-ctrl__NexaDoc",
+   "repository": "https://github.com/kms12425-ctrl/NexaDoc.git",
+   "commit": "70e80cf5231ef578a054746036e94ea67704f25d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Sisyphe98__Sisyphe-Apply",
+   "repository": "https://github.com/Sisyphe98/Sisyphe-Apply.git",
+   "commit": "5f735291732717a921b732152bd14c1f971c12cf",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "vannshjindal__job-agent",
+   "repository": "https://github.com/vannshjindal/job-agent.git",
+   "commit": "70187a16330287a2e31c1f892aebd3239c52ac92",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "reymooy27__infinite",
+   "repository": "https://github.com/reymooy27/infinite.git",
+   "commit": "b7a8ea2b532cba4c708432a1b52f7872738825ba",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "server/index.ts",
+     "line": 89
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "server/index.ts",
+     "line": 90
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "server/index.ts",
+     "line": 91
+    }
+   ]
+  },
+  {
+   "id": "platusforge__baseware",
+   "repository": "https://github.com/platusforge/baseware.git",
+   "commit": "b2a2a4266194bf6f9795d71cccef3265d5099616",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "andreasnicklaus__cheer-choreo-tool",
+   "repository": "https://github.com/andreasnicklaus/cheer-choreo-tool.git",
+   "commit": "a22d1c9fb123a3e9e48aa4f5f91afe1ae90d3373",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Shestac92__cuadrilo",
+   "repository": "https://github.com/Shestac92/cuadrilo.git",
+   "commit": "79ffb7a3c6d4c62d36a4176b81a594ba0bb7ba95",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "iamartya15__polycompile-pro",
+   "repository": "https://github.com/iamartya15/polycompile-pro.git",
+   "commit": "1eac816ba7e85c5a3b5a40ae021812bd08e98e28",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "geraldvd__homegantry",
+   "repository": "https://github.com/geraldvd/homegantry.git",
+   "commit": "b66771765750128e85b2c4aec106366fac48edb5",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "y0ner__posada",
+   "repository": "https://github.com/y0ner/posada.git",
+   "commit": "a5c29545971d1d920f70e51e2280e0c8abf4580d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Suats7__suaron-auction",
+   "repository": "https://github.com/Suats7/suaron-auction.git",
+   "commit": "8e6a20fdd2a9896d30eb5f96b6059506e4073172",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Oleksandr-Perekhrest__authkit-next-express",
+   "repository": "https://github.com/Oleksandr-Perekhrest/authkit-next-express.git",
+   "commit": "5ad31e2c220231f77c2552ee765d2453dc9dfc71",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "qodalis-solutions__cli-server-node",
+   "repository": "https://github.com/qodalis-solutions/cli-server-node.git",
+   "commit": "14334e3ccd23fa9b1c07b177e9886d0ddb4cbf9f",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "rtorcato__api-common",
+   "repository": "https://github.com/rtorcato/api-common.git",
+   "commit": "10d2560a6f4d58c4bf65dc0ff8336334300b7fa1",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Skyborg141__Jatrify",
+   "repository": "https://github.com/Skyborg141/Jatrify.git",
+   "commit": "e754187979e5c141c7baef2558e306fa7e8c6e73",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Johan14k__Proyecto-Final-DWSSR",
+   "repository": "https://github.com/Johan14k/Proyecto-Final-DWSSR.git",
+   "commit": "f05a7bf848b7a752c65b80e343372e2c4c97c1db",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "frkcn__query-agent",
+   "repository": "https://github.com/frkcn/query-agent.git",
+   "commit": "5b92c3580c45329b167c41fd95990989ccdd1967",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "PRomeroCruz__kynetia",
+   "repository": "https://github.com/PRomeroCruz/kynetia.git",
+   "commit": "1dd62ad03eb80699caa6d30304136a157a2ceb5a",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "sirloinbh__money-ledger",
+   "repository": "https://github.com/sirloinbh/money-ledger.git",
+   "commit": "c4d7e8741dd5f404a04323bcbf7652ff9e35479b",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "davidmarkovic952-dev__helpflow",
+   "repository": "https://github.com/davidmarkovic952-dev/helpflow.git",
+   "commit": "03fa90252eea0e272c513032bc3e9b70ff09d80a",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "xkrchnav__karaoke-eternal-youtube-provider",
+   "repository": "https://github.com/xkrchnav/karaoke-eternal-youtube-provider.git",
+   "commit": "b63b1afeb163de909080f98d508f0dcac8b9e895",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Neo-spark__TenantFlow",
+   "repository": "https://github.com/Neo-spark/TenantFlow.git",
+   "commit": "3a9ebf7406e357e10fec34801358b9e70553fa9e",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "defcon-project__explorer",
+   "repository": "https://github.com/defcon-project/explorer.git",
+   "commit": "d370afe6cbbf056f5f78eadf24626c27fd2b99e8",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Whyslab__teach-me-english",
+   "repository": "https://github.com/Whyslab/teach-me-english.git",
+   "commit": "c439a44bf971bb85939a9bdbe29ec1ba062f0eb0",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "PabloSzx__graphql-ez",
+   "repository": "https://github.com/PabloSzx/graphql-ez.git",
+   "commit": "443d940ce93fd7318df0d0029bc23e0300eec8cd",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "UbaidUrRehmaanDar__dockstart",
+   "repository": "https://github.com/UbaidUrRehmaanDar/dockstart.git",
+   "commit": "f83b6fdfb83196126cb776cefd817d99aa0604f5",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Mario-Mohar__little-bear-game",
+   "repository": "https://github.com/Mario-Mohar/little-bear-game.git",
+   "commit": "6dc88f44917275e4e511a9d3904cfc8e2e1255d3",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "DevZoro-hub__Patient-Outcome-Tracker",
+   "repository": "https://github.com/DevZoro-hub/Patient-Outcome-Tracker.git",
+   "commit": "b2f6b70b50bb490c3891507a8fc28ad1ad453a10",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Manu577228__Fullstack-3-series-2-MERN-Login-Register-App",
+   "repository": "https://github.com/Manu577228/Fullstack-3-series-2-MERN-Login-Register-App.git",
+   "commit": "25c28eee52b0c8ec67d2c6e6db8286644d844c0a",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "lucasrennok__proffy-api-backend",
+   "repository": "https://github.com/lucasrennok/proffy-api-backend.git",
+   "commit": "596dc22887694cb406b9844fa1307e2bbc6691f2",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ongunakaycom__user-data-api",
+   "repository": "https://github.com/ongunakaycom/user-data-api.git",
+   "commit": "41ddfcb91113c3ac489eeefe65a53e204947ff19",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "massoudsh__cargo-IQ",
+   "repository": "https://github.com/massoudsh/cargo-IQ.git",
+   "commit": "8dd60bbd8c3ac842570cceefb860ed5154b7cd34",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "rblvince__picco",
+   "repository": "https://github.com/rblvince/picco.git",
+   "commit": "3ebc51f14f00021fb72b9e055bde7e0212a264bd",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "CarlosSardo__touchline",
+   "repository": "https://github.com/CarlosSardo/touchline.git",
+   "commit": "3e97723c7fdba3f572a067f3e7ad9b019a69a532",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "mostafa-elafify__mobile-shop-manager",
+   "repository": "https://github.com/mostafa-elafify/mobile-shop-manager.git",
+   "commit": "4e88acf3ba199d65d7b75f9b49dcecadd4690025",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "dev-genius-ai__valhalla-refactor-test",
+   "repository": "https://github.com/dev-genius-ai/valhalla-refactor-test.git",
+   "commit": "e9e6f9f1ac39fbfd37c81e63b1be1f67e6e60441",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "totalox__api-mysql2",
+   "repository": "https://github.com/totalox/api-mysql2.git",
+   "commit": "b7960ad46f3ef11c7d3826d978661ddd09a6191d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "XuanRuiMu__LianAiBaGuanLiZhongXin",
+   "repository": "https://github.com/XuanRuiMu/LianAiBaGuanLiZhongXin.git",
+   "commit": "b0c6ea44f3631e010fb1da89592e85a7c7140f1d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Manu577228__FullStack-15-series-2-MERN-Task-Management-App",
+   "repository": "https://github.com/Manu577228/FullStack-15-series-2-MERN-Task-Management-App.git",
+   "commit": "1dd4d03cbc1477cdc3fe2b8e3796ecdd717babae",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "swattyy__DRIP",
+   "repository": "https://github.com/swattyy/DRIP.git",
+   "commit": "f2c386050eb1d1f7ed0c95405a0be4cc58f5a52e",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Manuu431__Estadisticas-Rafael-Moda",
+   "repository": "https://github.com/Manuu431/Estadisticas-Rafael-Moda.git",
+   "commit": "b9a18b9e1c63b96d5feb934585c15bd350bfcd2e",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "scriptex__node-rest-api",
+   "repository": "https://github.com/scriptex/node-rest-api.git",
+   "commit": "0821aa9a1de42eb267494b2e6ffb38fa4cb594b7",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Noobkiller89__casualty-tracker-news-scraper",
+   "repository": "https://github.com/Noobkiller89/casualty-tracker-news-scraper.git",
+   "commit": "e859958a940b8fff702bfc44c8b7f774caeaf953",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Radha-Krishna-19__campus-resource-management",
+   "repository": "https://github.com/Radha-Krishna-19/campus-resource-management.git",
+   "commit": "c15ea445f0e7a796d842d406ea6a03979845dc46",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Girma-Ashetu__JCSMS",
+   "repository": "https://github.com/Girma-Ashetu/JCSMS.git",
+   "commit": "5d375e7a797ff7d2a69deacc63ca083ebcf81048",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "pranavattarde__HawkWatch",
+   "repository": "https://github.com/pranavattarde/HawkWatch.git",
+   "commit": "ebc07441a96f2be082fb219036c1e452fbe82162",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Co-Fism__O-API",
+   "repository": "https://github.com/Co-Fism/O-API.git",
+   "commit": "a130ce878b593075a648cd8f5907d9ee7baf2d06",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "krushnakaale__TA0023",
+   "repository": "https://github.com/krushnakaale/TA0023.git",
+   "commit": "57d5fd0389be28520bae73049c830b587da4bb6e",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "sirloinbh__cert-manager",
+   "repository": "https://github.com/sirloinbh/cert-manager.git",
+   "commit": "1031d10fa2aea5de6caf7be6ae1c983eb555cfaf",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Mantequilla-Soft__3speakchecks",
+   "repository": "https://github.com/Mantequilla-Soft/3speakchecks.git",
+   "commit": "9e9fa60411ec29311389e4d9bfde64e06dc29bb1",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "AYAEmad1__RealWorld-PayApp-Docker",
+   "repository": "https://github.com/AYAEmad1/RealWorld-PayApp-Docker.git",
+   "commit": "09f010c3b15228f56c05a4cdbf19010e7fa76c72",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "adam-edison__run-my-day-app",
+   "repository": "https://github.com/adam-edison/run-my-day-app.git",
+   "commit": "6c1baa818cad4c96016a4ac46ed131bae8e462a1",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "KNET-Team-Acc__knet-backend",
+   "repository": "https://github.com/KNET-Team-Acc/knet-backend.git",
+   "commit": "420e36b8f24c29aedda0cc9c162d25d24a4500c8",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "fk219__FolioFind",
+   "repository": "https://github.com/fk219/FolioFind.git",
+   "commit": "0c5b7ff65977093be0c8ec264b60d733011071b0",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "arkrealm__auth-api-demo",
+   "repository": "https://github.com/arkrealm/auth-api-demo.git",
+   "commit": "a1a1cc2ca95eac567355a5adaf1964f7f5317d6c",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "yigitsarpavci__enterprise-admin-dashboard",
+   "repository": "https://github.com/yigitsarpavci/enterprise-admin-dashboard.git",
+   "commit": "3062e14afd65663d08f81b5b52b9b66745a50c43",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "pranavattarde__sr-property-advisors",
+   "repository": "https://github.com/pranavattarde/sr-property-advisors.git",
+   "commit": "99ce18a708d9415b31bfc09414a5ebd53cd44683",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ZaneMDev__deepdive",
+   "repository": "https://github.com/ZaneMDev/deepdive.git",
+   "commit": "800403f015a7b2952a32c089518d2f8bd6315b73",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "DevZoro-hub__sadaora-test",
+   "repository": "https://github.com/DevZoro-hub/sadaora-test.git",
+   "commit": "7a9aa0b670cd9aff3d5a3a63392d0f3bf8af129f",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "FurinaLuna__zcwindex",
+   "repository": "https://github.com/FurinaLuna/zcwindex.git",
+   "commit": "4996c11eab38b89203b3b229579144be114b86c0",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "stalniy__casl-examples",
+   "repository": "https://github.com/stalniy/casl-examples.git",
+   "commit": "8f3a5a036fe066b1c40266dde3f41c55a34f519d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Elpis-alpha__Teacat-Books-BE",
+   "repository": "https://github.com/Elpis-alpha/Teacat-Books-BE.git",
+   "commit": "79a8d92760abc862e8a0b7a17e75a81a2d31a412",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Luiss2080__SystemRifa",
+   "repository": "https://github.com/Luiss2080/SystemRifa.git",
+   "commit": "47586e56913f84dfb0d767799dda4d45b00d9b1c",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Fiastaraa__Brain-Trainer-2026",
+   "repository": "https://github.com/Fiastaraa/Brain-Trainer-2026.git",
+   "commit": "234da7b7f249bff3e5e45af02f4a8ebf1ad2fbe1",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "fogyisland__digitalManagement",
+   "repository": "https://github.com/fogyisland/digitalManagement.git",
+   "commit": "bfcbe5e5e7dc23ad904d2832e412789b4fbd88d9",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "basaltkit__basalt",
+   "repository": "https://github.com/basaltkit/basalt.git",
+   "commit": "a8986e2d33d17b9c4d32b09d3617b20fc635654d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "FAB004__ecommerce-webapp",
+   "repository": "https://github.com/FAB004/ecommerce-webapp.git",
+   "commit": "60bde4beb7c9c4113da96f534f7849b2dcad297c",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-015",
+     "file": "server.ts",
+     "line": 720
+    }
+   ]
+  },
+  {
+   "id": "anthonyyjoee__any-marketplace-server",
+   "repository": "https://github.com/anthonyyjoee/any-marketplace-server.git",
+   "commit": "8aa3ffce94292e5f817c574e67c13772dc232212",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "nilaysardar04042001__EduNexus",
+   "repository": "https://github.com/nilaysardar04042001/EduNexus.git",
+   "commit": "d50edb38010ce70da929ebd9fda4f2918c653f95",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "natcat38__event-registration-app",
+   "repository": "https://github.com/natcat38/event-registration-app.git",
+   "commit": "d633d4def0f4dd886b956fbce88a82f0eb55f6f6",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "diegomais__meetapp",
+   "repository": "https://github.com/diegomais/meetapp.git",
+   "commit": "0124baec3b4c8c3d455463e12ec130ca2241ff64",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "SurabhiD2008__Project-Babel",
+   "repository": "https://github.com/SurabhiD2008/Project-Babel.git",
+   "commit": "8c63374f1b4512f7de2379147c636fcf22f1916b",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Abitta12-sys__Portafolio",
+   "repository": "https://github.com/Abitta12-sys/Portafolio.git",
+   "commit": "b8119d68212998297a17cf291513c54f9189b2b8",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "yoneshmurugan__SIBbackend",
+   "repository": "https://github.com/yoneshmurugan/SIBbackend.git",
+   "commit": "6ba5642464e75af217154ddc39d9a9f1caa89be6",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Tuhama__Stromblick",
+   "repository": "https://github.com/Tuhama/Stromblick.git",
+   "commit": "c16ab85d1099d67df09cc34a79225907b6be3181",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "gwangholee507__glasspod",
+   "repository": "https://github.com/gwangholee507/glasspod.git",
+   "commit": "bd5f2d8a8bc0f265f670a4b4cbb7dc19cfac2a71",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "lindakovacs__UAlbanyLibraryDesk",
+   "repository": "https://github.com/lindakovacs/UAlbanyLibraryDesk.git",
+   "commit": "d9400b1eb903484dd18fcbebc9339820b4b8f824",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "tangheng05__storage-api",
+   "repository": "https://github.com/tangheng05/storage-api.git",
+   "commit": "67ee1dc1fc6d5abc2dc58e8459cf82da0e3c4cb7",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "rohinqaderyan__task-manager-full-stack-",
+   "repository": "https://github.com/rohinqaderyan/task-manager-full-stack-.git",
+   "commit": "ad0222520cefb334cdeef7f1ba7cbc5b3fc40ec9",
+   "license": "MIT",
+   "labels": []
+  }
+ ]
+}
