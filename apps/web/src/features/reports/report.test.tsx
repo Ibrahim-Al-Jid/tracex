@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
@@ -64,5 +64,52 @@ describe("report screen (B3)", () => {
       "GET /v1/projects/p1/scans/s9/report": json(409, { code: "report_not_ready", message: "The report is not ready yet." }),
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("still running");
+  });
+
+  it("shows the not-applicable checks, the exclusions and the model use the stored report carries", async () => {
+    setup("/projects/p1/scans/s1/report", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, {
+        ...report,
+        coverage: {
+          counts: { executed: 1, failed: 1, not_applicable: 1 },
+          records: [
+            { check_id: "CHK-001", state: "executed", reason: null, eligible_count: 3, reviewed_count: 3 },
+            { check_id: "agent:AGT-001", state: "failed", reason: "invalid_model_output", eligible_count: 3, reviewed_count: 0 },
+            { check_id: "CHK-009", state: "not_applicable", reason: "no .npmrc in the snapshot", eligible_count: 0, reviewed_count: 0 },
+          ],
+        },
+        not_applicable: [
+          { check_id: "CHK-009", reason: "no .npmrc in the snapshot" },
+          { check_id: "CHK-010", reason: null },
+        ],
+        exclusions: [{ path: "vendor/bundle.zip", reason: "nested_archive_not_opened" }],
+        model: { provider: "fake", models: ["fake-small"], calls: 8, charged_tokens: 20846, stopped: false },
+      }),
+    });
+
+    expect(await screen.findByRole("heading", { name: "Not applicable" })).toBeInTheDocument();
+    const notApplicable = within(screen.getByRole("list", { name: "Not applicable" }));
+    expect(notApplicable.getByText("CHK-009")).toBeInTheDocument();
+    expect(notApplicable.getByText(/no \.npmrc in the snapshot/)).toBeInTheDocument();
+    expect(notApplicable.getByText(/no reason recorded/)).toBeInTheDocument();
+
+    const exclusions = within(screen.getByRole("list", { name: "Exclusions" }));
+    expect(exclusions.getByText("vendor/bundle.zip")).toBeInTheDocument();
+    expect(exclusions.getByText("nested_archive_not_opened")).toBeInTheDocument();
+
+    expect(screen.getByRole("heading", { name: "Model use" })).toBeInTheDocument();
+    expect(screen.getByText(/fake \(fake-small\): 8 calls, 20,846 tokens\./)).toBeInTheDocument();
+    // A failed check is a failure, not a neutral chip.
+    expect(screen.getByText("failed", { selector: "td span" })).toHaveClass("text-danger");
+  });
+
+  it("leaves out the sections the report has nothing for", async () => {
+    setup("/projects/p1/scans/s1/report", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, not_applicable: [], exclusions: [] }),
+    });
+    await screen.findByRole("heading", { name: "Coverage" });
+    for (const name of ["Not applicable", "Exclusions", "Model use"]) {
+      expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+    }
   });
 });
