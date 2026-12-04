@@ -13,8 +13,8 @@
 ## Audit trail (what an auditor can check from the repo)
 - `split.json` + `split.py`: reproducible from labels and ids (`test_committed_split_is_exactly_what_the_rule_produces`), tied to `cases_sha256`.
 - `sources.digests.json`: corpus bytes unchanged (re-fetch fails on drift).
-- A holdout access log: one row per holdout run (who, when, configuration digest, split version, result archive digest). Append-only file in the evaluation repo; PR review by a second owner.
-- Pre-run check in the harness: refuse a holdout run unless (a) thresholds are approved, (b) the configuration manifest digest is committed, (c) no previous holdout run exists for that digest, (d) split version and `cases_sha256` match.
+- A holdout access log: one row per holdout run (who, when, configuration digest, split version, result archive digest). Append-only file `evaluation/reports/holdout-access-log.jsonl` (absent until the first holdout run); changes reviewed by a second owner.
+- Pre-run check: `tracex_eval/holdout_guard.py` refuses a holdout run unless (a) thresholds are approved, (b) a configuration digest is given (the manifest itself is committed by the harness), (c) no previous holdout run exists for that digest, (d) `cases_sha256` still matches the split. `record` appends the run to `evaluation/reports/holdout-access-log.jsonl`.
 - CI job proposal: fail if `split.json`, `cases.json` labels or `thresholds.json` change in a PR without a version bump and a recorded approval.
 - Reserve: keep a documented untouched reserve (new repositories, labelled blind) for the case rule 3 is triggered.
 
