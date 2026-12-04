@@ -150,12 +150,22 @@ def test_host_listener_is_unreachable(dirs, listener) -> None:
     assert hits == []  # nothing connected to the listener from the sandbox
 
 
-def test_wall_clock_timeout_kills_process_tree(dirs) -> None:
+def test_wall_clock_timeout_kills_process_tree(dirs, tmp_path) -> None:
     res = run_runner(base(dirs, env={"PROBE_MODE": "sleep"}, limits={"wall_seconds": 2}))
-    assert res["status"] == "timeout"
-    assert res["elapsed_ms"] < 10_000
-    out = subprocess.run(["pgrep", "-f", "probe.py"], capture_output=True, text=True)
-    assert out.stdout.strip() == ""  # nothing survives
+    # Podman's own --timeout can end the container before the client-side deadline; both are the same timeout.
+    assert res["status"] == "timeout", res
+    # The clock covers the backend's start-up as well as the limit, and a container start is seconds, not
+    # milliseconds, on a loaded host. What this checks is that a 2-second limit does not wait out the probe's
+    # hour-long sleep, so the bound is generous and the sleep is the thing it is far away from.
+    assert res["elapsed_ms"] < (60_000 if PODMAN else 10_000), res
+    if PODMAN:
+        # Named by the run itself, so a container left over from another test cannot answer for this one.
+        survivors = subprocess.run(["podman", "container", "exists", str(res["container"])], capture_output=True)
+        assert survivors.returncode != 0  # nothing survives
+    else:
+        # The sandbox's own command line carries this test's directory, so a probe from another test cannot match.
+        survivors = subprocess.run(["pgrep", "-f", str(tmp_path)], capture_output=True, text=True)
+        assert survivors.stdout.strip() == ""  # nothing survives
 
 
 def test_cpu_limit_stops_spinning_process(dirs) -> None:

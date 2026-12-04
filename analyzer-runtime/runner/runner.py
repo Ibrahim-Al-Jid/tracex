@@ -213,6 +213,24 @@ def podman_command(profile: dict, tool: dict, src: Path, rules: Path | None, out
     return cmd
 
 
+def exit_status(backend: str, returncode: int, *, nonzero_exit_ok: bool, ok_exit_codes: set[int]) -> str | None:
+    """The status an exited sandbox earns from its exit code, or None when the code is the tool's own success.
+
+    Podman's own ``--timeout`` ends the container and answers 124, which is the same wall-clock timeout the client
+    side reaches: reading it as a failed tool made the timeout check depend on which of the two got there first.
+    125 is Podman itself failing (no image, no user namespace, a bad option), never the tool.
+    """
+    if returncode < 0:
+        return "killed"
+    if returncode == 0 or nonzero_exit_ok or returncode in ok_exit_codes:
+        return None
+    if backend == "podman" and returncode == 124:
+        return "timeout"
+    if backend == "podman" and returncode == 125:
+        return "sandbox_failed"
+    return "failed"
+
+
 def _limiter(limits: dict):
     def apply() -> None:
         os.setsid()
@@ -309,9 +327,11 @@ def run(request: dict) -> dict:
         status = "timeout"
         os.killpg(proc.pid, signal.SIGKILL)
         stdout, stderr = proc.communicate()
+    # The clock stops when the run does, before the container is torn down: removing a container is not part of the
+    # run, and counting it made a wall-clock check read as if the tool had kept working after its limit.
+    elapsed_ms = int((time.monotonic() - started) * 1000)
     if backend == "podman":
         _remove_container(container)  # killing the client does not stop the container
-    elapsed_ms = int((time.monotonic() - started) * 1000)
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     peak_rss_kb = after.ru_maxrss  # largest child so far (Linux: kilobytes); a diagnostic, not a limit
     cpu_ms = int(((after.ru_utime + after.ru_stime) - (before.ru_utime + before.ru_stime)) * 1000)
@@ -319,17 +339,13 @@ def run(request: dict) -> dict:
         os.killpg(proc.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
-    if status == "ok" and proc.returncode < 0:
-        status = "killed"
-    elif status == "ok" and proc.returncode != 0 and not tool.get("nonzero_exit_ok"):
-        ok_codes = set(tool.get("ok_exit_codes", [0]))
-        status = "ok" if proc.returncode in ok_codes else "failed"
+    if status == "ok":
+        status = exit_status(backend, proc.returncode, nonzero_exit_ok=bool(tool.get("nonzero_exit_ok")),
+                             ok_exit_codes=set(tool.get("ok_exit_codes", [0]))) or "ok"
     # A sandbox that never started must not look like a tool that ran: bwrap's own errors, or a tool that
     # declares an output file and produced none, are failures even when the exit code is in ok_exit_codes.
     if status == "ok" and stderr.lstrip().startswith(b"bwrap:"):
         status = "sandbox_failed"
-    if status != "timeout" and backend == "podman" and proc.returncode == 125:
-        status = "sandbox_failed"  # Podman itself failed (no image, no user namespace, bad option)
     if status == "ok" and tool.get("output_file") and not (out / tool["output_file"]).is_file():
         status = "missing_output"
     scratch = dir_size(out)
@@ -343,6 +359,8 @@ def run(request: dict) -> dict:
     files = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
     return {
         "status": status, "exit_code": proc.returncode, "elapsed_ms": elapsed_ms, "cpu_ms": cpu_ms,
+        # Named so a caller can tell whether the container this run started is really gone.
+        "container": container if backend == "podman" else None,
         "output_bytes": scratch, "output_files": files,
         "stdout_bytes": len(stdout), "stderr_bytes": len(stderr), "peak_rss_kb": peak_rss_kb,
         "signal": -proc.returncode if proc.returncode < 0 else (proc.returncode - 128 if proc.returncode > 128 else None),

@@ -57,6 +57,24 @@ def test_unresolved_placeholder_is_refused() -> None:
         build(tool={"id": "t", "argv": ["{nope}"]})
 
 
+@pytest.mark.parametrize("returncode,expected", [
+    (0, None), (3, "failed"), (-9, "killed"), (124, "timeout"), (125, "sandbox_failed"),
+])
+def test_a_podman_exit_code_becomes_the_status_it_means(returncode, expected) -> None:
+    """Podman's own timeout (124) is a timeout and its own failure (125) is the sandbox, not the tool."""
+    assert runner.exit_status("podman", returncode, nonzero_exit_ok=False, ok_exit_codes={0}) == expected
+
+
+def test_an_exit_code_a_tool_declares_ok_is_not_a_failure() -> None:
+    assert runner.exit_status("bwrap", 2, nonzero_exit_ok=False, ok_exit_codes={0, 2}) is None
+    assert runner.exit_status("bwrap", 3, nonzero_exit_ok=False, ok_exit_codes={0, 2}) == "failed"
+
+
+def test_podman_timeout_codes_are_only_read_that_way_for_podman() -> None:
+    assert runner.exit_status("bwrap", 124, nonzero_exit_ok=False, ok_exit_codes={0}) == "failed"
+    assert runner.exit_status("bwrap", 125, nonzero_exit_ok=False, ok_exit_codes={0}) == "failed"
+
+
 def run_with(monkeypatch, tmp_path, backend, image=None):
     monkeypatch.setenv("TRACEX_ANALYZER_BACKEND", backend)
     if image is None:
