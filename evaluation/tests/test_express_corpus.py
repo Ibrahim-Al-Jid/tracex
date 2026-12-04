@@ -94,3 +94,14 @@ def test_failed_scan_counts_every_label_as_a_miss():
     assert len(s["missed"]) == 2 and s["false_positives"] == []
     summary = ec.summarise([s])
     assert summary["WK-001"]["recall"]["value"] == 0.0 and summary["WK-001"]["precision"]["value"] is None
+
+
+def test_run_counts_a_case_with_missing_sources_as_misses(monkeypatch, tmp_path):
+    case = {"id": "x", "repository": "https://github.com/o/r.git", "commit": "0" * 40, "license": "MIT",
+            "labels": [{"weakness_id": "WK-001", "file": "a.js", "line": 3}]}
+    monkeypatch.setattr(ec, "load_cases", lambda: [case])
+    monkeypatch.setattr(ec, "_dir", lambda c: tmp_path / "absent")
+    rep = ec.run("semgrep", tmp_path)
+    assert rep["cases_scanned"] == 0 and rep["cases_sources_missing"] == 1
+    assert rep["by_weakness"]["WK-001"]["fn"] == 1 and rep["by_weakness"]["WK-001"]["recall"]["value"] == 0.0
+    assert rep["missed"] == [{"weakness_id": "WK-001", "file": "a.js", "line": 3, "case": "x"}]

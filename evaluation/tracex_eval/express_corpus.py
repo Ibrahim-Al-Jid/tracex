@@ -204,12 +204,17 @@ def run(semgrep: str, rules: Path, cache: Path | None = None) -> dict[str, Any]:
             f.write_text(json.dumps(r))
         results.append(r)
     ok = [r for r in results if r["status"] == "ok"]
+    by_id = {c["id"]: c for c in load_cases()}
+    for r in results:  # a failed scan is a miss for every label in the case, never silently dropped
+        if r["status"] != "ok":
+            r["score"] = failed_case_score(by_id[r["id"]])
+    scored_all = [r["score"] for r in results]
     return {"dataset": "express-config-corpus@1", "line_window": LINE_WINDOW, "cases_total": len(results), "cases_scanned": len(ok),
             "cases_sources_missing": sum(r["status"] == "sources_missing" for r in results),
             "cases_tool_error": sum(r["status"] == "tool_error" for r in results),
             "ambiguous_findings": sum(r["score"]["ambiguous_findings"] for r in ok),
-            "by_weakness": summarise([r["score"] for r in ok]),
-            "missed": [dict(m, case=r["id"]) for r in ok for m in r["score"]["missed"]],
+            "by_weakness": summarise(scored_all),
+            "missed": [dict(m, case=r["id"]) for r in results for m in r["score"]["missed"]],
             "false_positives": [dict(m, case=r["id"]) for r in ok for m in r["score"]["false_positives"]],
             "results": results}
 
