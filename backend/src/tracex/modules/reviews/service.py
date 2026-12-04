@@ -24,6 +24,7 @@ from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.infrastructure.observability.logging import request_id_var
 from tracex.modules.model_connections import selection
 from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
@@ -159,8 +160,10 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
     conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
                  {"p": project_id, "r": run, "a": asset_id})
     stages.queue(conn, project_id, run)  # every stage is visible as queued from the moment the scan exists
-    conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,:k)"),
-                 {"p": project_id, "r": run, "k": f"run:{run}"})
+    # The id of the request that created the job, so the worker's log can name it (the default "-" means no request).
+    origin = request_id_var.get()
+    conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key,request_id) VALUES (:p,:r,:k,:q)"),
+                 {"p": project_id, "r": run, "k": f"run:{run}", "q": None if origin == "-" else origin})
     audit.record(conn, event_type="scan.create", outcome="allowed", actor_id=account_id, project_id=project_id,
                  target_id=str(rid))
     return rid

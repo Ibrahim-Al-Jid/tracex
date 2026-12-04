@@ -48,6 +48,8 @@ class ClaimedJob:
     #: When the job was put in the queue, which is when its row was written. A reclaimed job keeps it, so the age of a
     #: job is the time it has been waiting, not the time since its last claim.
     queued_at: datetime
+    #: The API request id that created the job, when there was one. For the log only; nothing decides on it.
+    origin_request_id: str | None = None
 
 
 def renewal_interval(lease_seconds: int, heartbeat_stale_seconds: int) -> float:
@@ -64,7 +66,7 @@ def claim_next(conn: Connection, worker_id: str, now: datetime, lease_seconds: i
                max_attempts: int = MAX_ATTEMPTS) -> ClaimedJob | Exhausted | None:
     row = conn.execute(
         text(
-            "SELECT id, project_id, run_id, lease_generation, attempt, state, created_at FROM jobs "
+            "SELECT id, project_id, run_id, lease_generation, attempt, state, created_at, request_id FROM jobs "
             "WHERE state = 'queued' OR (state = 'leased' AND lease_until < :now) "
             "ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED"
         ),
@@ -86,7 +88,7 @@ def claim_next(conn: Connection, worker_id: str, now: datetime, lease_seconds: i
         ),
         {"g": gen, "u": now + timedelta(seconds=lease_seconds), "now": now, "w": worker_id, "a": attempt, "id": row.id},
     )
-    return ClaimedJob(row.id, row.project_id, row.run_id, gen, attempt, row.created_at)
+    return ClaimedJob(row.id, row.project_id, row.run_id, gen, attempt, row.created_at, row.request_id)
 
 
 def require_current(conn: Connection, job: ClaimedJob) -> None:

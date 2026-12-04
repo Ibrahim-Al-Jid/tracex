@@ -45,12 +45,14 @@ def readiness(engine: Engine) -> bool:
 def queue_alerts(conn: Connection, now: datetime, limits: Limits) -> list[Alert]:
     """Alerts that are firing at ``now``. Empty means both conditions are clear."""
     alerts: list[Alert] = []
-    oldest = conn.execute(text("SELECT min(created_at) FROM jobs WHERE state = 'queued'")).scalar()
-    if oldest is not None:
-        age = (now - oldest).total_seconds()
+    head = conn.execute(text("SELECT created_at, request_id FROM jobs WHERE state = 'queued' ORDER BY created_at LIMIT 1")).first()
+    if head is not None:
+        age = (now - head.created_at).total_seconds()
         if age > limits.queue_age_alert_seconds:
+            # The request id of the API call that queued it, so the alert leads straight to that request's log lines.
+            origin = f" (created by request {head.request_id})" if head.request_id else ""
             alerts.append(Alert("queue_age", age, limits.queue_age_alert_seconds,
-                                "the oldest queued job has waited past the alert threshold"))
+                                "the oldest queued job has waited past the alert threshold" + origin))
     stalest = conn.execute(text(
         "SELECT min(COALESCE(heartbeat_at, updated_at)) FROM jobs WHERE state = 'leased'")).scalar()
     if stalest is not None:
