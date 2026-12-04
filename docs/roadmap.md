@@ -217,7 +217,7 @@ Implemented: [model gateway, provider adapters, connection verification and shar
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - In progress
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
-Done (#122): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Thresholds approved 2026-12-04 under the owner's delegation. Not done: a second label reader and any hybrid run; both wait for a provider key and the owner.
+Done (#122): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Thresholds approved 2026-12-04 under the owner's delegation. Also done (4 Dec 2026): the holdout is recorded as spent for WK-015 and WK-016 (`holdout-spent.json`), the rules-only run after the R1.2 fixes is aggregated per half, and an untouched reserve of 100 pinned MIT repositories is selected, with no label (`docs/foundation/evaluation-reserve.md`). Not done: the reserve labels (two blind readers and an adjudicator), the rules-only run on the reserve, and any hybrid run; the hybrid run waits for a model run on Zeinab's or Ibrahim's side and for the owner.
 
 ### R1.5 Controlled specialists and activity (P5) - In progress
 
