@@ -84,3 +84,13 @@ def test_archived_report_matches_its_own_counts():
     for row in rep["by_weakness"].values():
         assert row["tp"] + row["fn"] == row["labelled"]
     assert len(rep["missed"]) == sum(r["fn"] for r in rep["by_weakness"].values())
+
+
+def test_failed_scan_counts_every_label_as_a_miss():
+    case = {"id": "x", "labels": [{"weakness_id": "WK-001", "file": "a.js", "line": 3},
+                                  {"weakness_id": "WK-015", "file": "b.js", "line": 9}]}
+    s = ec.failed_case_score(case)
+    assert s["WK-001"] == {"tp": 0, "fp": 0, "fn": 1} and s["WK-015"] == {"tp": 0, "fp": 0, "fn": 1}
+    assert len(s["missed"]) == 2 and s["false_positives"] == []
+    summary = ec.summarise([s])
+    assert summary["WK-001"]["recall"]["value"] == 0.0 and summary["WK-001"]["precision"]["value"] is None
