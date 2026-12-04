@@ -62,3 +62,20 @@ def test_a_proposed_or_unsigned_threshold_file_is_refused(monkeypatch):
         monkeypatch.setattr(thresholds, "load", lambda change=change: {**base, **change})
         with pytest.raises(thresholds.ThresholdsNotApproved):
             thresholds.require_approved()
+
+
+def test_a_failed_case_counts_as_misses_in_its_half():
+    s = split.load()
+    report = json.loads(REPORT.read_text(encoding="utf-8"))
+    by_id = {r["id"]: r for r in report["results"]}
+    case = next(c for c in ec.load_cases() if c["id"] in set(s["holdout"]) and c.get("labels")
+                and by_id[c["id"]]["score"][c["labels"][0]["weakness_id"]]["tp"] == 1)
+    w = case["labels"][0]["weakness_id"]
+    base = split.summarise_by_split(json.loads(REPORT.read_text(encoding="utf-8")), s)["holdout"]
+    by_id[case["id"]].clear()
+    by_id[case["id"]].update({"id": case["id"], "status": "tool_error", "detail": "forced"})
+    after = split.summarise_by_split(report, s)["holdout"]
+    assert after["cases_scanned"] == base["cases_scanned"] - 1
+    assert after["by_weakness"][w]["tp"] == base["by_weakness"][w]["tp"] - 1
+    assert after["by_weakness"][w]["fn"] == base["by_weakness"][w]["fn"] + 1
+    assert after["by_weakness"][w]["labelled"] == base["by_weakness"][w]["labelled"]
