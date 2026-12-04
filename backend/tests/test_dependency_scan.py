@@ -338,15 +338,51 @@ def test_berry_workspace_only_lockfile_has_no_dependencies():
 
 
 
-def test_widened_snapshot_covers_the_package_list_and_skips_malware_records():
+def _snapshot_module():
     import importlib.util
-    import zipfile
     spec = importlib.util.spec_from_file_location("advisory_snapshot", REPO / "scripts" / "advisory_snapshot.py")
     mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
     spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
+
+
+def test_snapshot_covers_every_reviewed_npm_advisory_not_a_package_list():
+    """C4 widened: every reviewed npm advisory in the OSV export, so a package outside a curated list is still matched."""
+    import zipfile
+    mod = _snapshot_module()
     meta = json.loads(mod.META.read_text())
-    assert meta["record_count"] >= 500 and meta["packages"] == sorted(mod.SEED_PACKAGES)
+    assert meta["format"] == 2 and meta["record_count"] == len(meta["records"]) > 5000
+    assert meta["package_count"] > 2000
     assert all(r.startswith("GHSA-") for r in meta["records"])  # reviewed advisories only, no MAL- malware reports
     with zipfile.ZipFile(mod.ZIP) as z:
-        names = {json.loads(z.read(n))["affected"][0]["package"]["name"] for n in z.namelist() if json.loads(z.read(n)).get("affected")}
-    assert {"express", "lodash", "jsonwebtoken", "qs"} <= names
+        docs = [json.loads(z.read(n)) for n in z.namelist()]
+    assert not any(d.get("withdrawn") for d in docs)
+    names = {a["package"]["name"] for d in docs for a in d.get("affected", []) if a["package"]["ecosystem"] == "npm"}
+    assert len(names) == meta["package_count"]
+    # packages well outside the old 80-package Express list are covered now
+    assert {"express", "lodash", "jsonwebtoken", "qs", "minimist", "electron"} <= names
+
+
+def test_snapshot_selection_keeps_only_reviewed_npm_advisories():
+    """The build filters the OSV export: GHSA ids only, not withdrawn, at least one npm package, canonical bytes."""
+    import io
+    import zipfile
+    mod = _snapshot_module()
+
+    def rec(doc_id, ecosystem="npm", withdrawn=None):
+        doc = {"id": doc_id, "modified": "2026-12-01T00:00:00Z",
+               "affected": [{"package": {"ecosystem": ecosystem, "name": "p"}}]}
+        if withdrawn:
+            doc["withdrawn"] = withdrawn
+        return json.dumps(doc)
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("GHSA-keep.json", rec("GHSA-keep"))
+        z.writestr("GHSA-withdrawn.json", rec("GHSA-withdrawn", withdrawn="2026-11-01T00:00:00Z"))
+        z.writestr("GHSA-pypi.json", rec("GHSA-pypi", ecosystem="PyPI"))
+        z.writestr("MAL-2026-1.json", rec("MAL-2026-1"))
+    records = mod.select_records(buf.getvalue())
+    assert sorted(records) == ["GHSA-keep"]
+    assert records["GHSA-keep"].endswith(b"\n") and b'": ' not in records["GHSA-keep"]  # canonical bytes, one line
+    assert mod.package_names(records) == ["p"]
