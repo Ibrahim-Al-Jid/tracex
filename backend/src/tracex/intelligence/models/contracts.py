@@ -49,6 +49,8 @@ VERIFICATION_MESSAGES: dict[VerificationStatus, str] = {
 def verification_message(status: VerificationStatus, code: VerificationErrorCode | None) -> str:
     if code == "credential_expired":
         return "The provider credential has expired. Replace it before verifying again."
+    if code == "credential_unavailable":
+        return "The stored credential could not be read. Replace the key before verifying again."
     return VERIFICATION_MESSAGES[status]
 
 
