@@ -16,6 +16,12 @@ Rule 3 of `holdout-discipline.md` says the next decision then needs an untouched
   result; nothing was run on these sources.
 - `blind_sheet.py reserve`: the 767 candidate lines for a reader.
 - `reserve_labels.py`: two blind readers, adjudication of every disagreement, freeze against the manifest digest.
+- `reserve-labels.json` (4 Dec 2026): the reserve labelled and frozen. The two readers and the adjudicator were AI models, not
+  people: `baidu/ernie-5.5-flash-preview`, `nvidia/nemotron-3-ultra-550b-a55b` and `particle-ai/particle-1`, none of them from
+  the OpenAI, Anthropic or Google families the arms will come from. 752 of 767 lines agreed (kappa 0.466 on weakness-versus-not),
+  15 lines adjudicated, and the result is 4 labelled lines in 2 of the 100 repositories (2 distinct instances: one WK-016 options
+  object on three lines, one WK-015 call). `docs/foundation/reserve-labels-ai.md` holds the models, the prompt, the dates, the
+  agreement and the limits.
   `arm_results.py`: one scorer for the rules-only arm and any model arm. `gates.evaluate_half("reserve", ...)`: every weakness gated.
 - Baseline for the old halves: `reports/express-config-baseline-by-split-after-r1-2-fixes.json`. The baseline for the reserve is
   made by the same rules after the labels are frozen, not before: a reader who has seen rule output is no longer blind to it.
@@ -25,7 +31,7 @@ The gates are: no false positive per weakness; pooled recall at least 0.1 above 
 bound of pooled precision at least 0.7. With no false positive the bound reaches 0.7 at 9 correct findings. With one false
 positive it needs 14 correct of 15 findings. A reserve with fewer than about 18 positive labels cannot show a gain of 0.1 and clear
 the bound with any margin. The reserve is built to find them but cannot promise it: the text search gives 767 lines, and how many
-are weaknesses is known only after labelling. If the count is below 18, the next step is more repositories (`discover` with the
+are weaknesses is known only after labelling. **Measured: 4 labelled lines, 2 distinct instances.** The count is below 18, so the next step is more repositories (`discover` with the
 other licences when the search limit allows, or a token-based code search run by Ibrahim's side), not a lower gate.
 
 ## Steps
@@ -45,6 +51,7 @@ other licences when the search limit allows, or a token-based code search run by
 ## Limits to state in every report
 - The reserve is MIT only and chosen by a text search, so it over-represents projects that write these settings. Recall is against
   what a text search can list, as for the first corpus.
-- Labels come from two readers and an adjudicator. Until reader files are committed there is no reserve result.
+- Labels come from two readers and an adjudicator, and here all three are AI models: no person read these 100 repositories against the
+  rules (`reserve-labels-ai.md`). Reader files are committed next to the labels.
 - The rule fixes were tested on development cases, the old holdout and fixtures. The reserve is the first test of them on code
   nobody read against the rules.
