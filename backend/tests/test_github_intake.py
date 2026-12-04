@@ -242,3 +242,54 @@ def test_http_client_maps_failures(pem, kw, exc):
 def test_http_client_stops_a_download_over_the_cap(pem):
     with pytest.raises(ArchiveTooLarge):
         _client(pem, _routes(body=b"x" * 5000)).fetch_snapshot("111", "acme/web", "main", 1000)
+
+
+def test_no_database_connection_is_held_while_github_is_called(world):
+    """The fetch is the slow part. While it runs the request must hold no connection, so no transaction can sit idle
+    behind it (the limit #119 documented). The stub reports how many connections are checked out at each call."""
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    seen: list[int] = []
+    original = stub.fetch_snapshot
+
+    def watching(*args, **kwargs):
+        seen.append(eng.pool.checkedout())
+        return original(*args, **kwargs)
+
+    stub.fetch_snapshot = watching
+    r = intake(cl, h, pid, aid, cid)
+    assert r.status_code == 201, r.text
+    assert seen == [0]
+    stub.fetch_snapshot = original
+
+
+def test_a_failed_fetch_leaves_no_row_and_a_retry_with_the_same_key_works(world):
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    assert intake(cl, h, pid, aid, cid, key="k-retry-1", ref="nope").json()["code"] == "github_ref_not_found"
+    assert intake(cl, h, pid, aid, cid, key="k-retry-1", ref="nope").json()["code"] == "github_ref_not_found"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM artifact_versions")).scalar_one() == 0
+        assert c.execute(text("SELECT count(*) FROM idempotency_records WHERE action='github_intake.import'")).scalar_one() == 0
+
+
+def test_two_requests_with_one_key_that_both_fetched_write_once(world):
+    """Both pass the first check before either has recorded; the second must replay, not write a second artifact."""
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    original = stub.fetch_snapshot
+    inner: list = []
+
+    def racing(*args, **kwargs):
+        if not inner:  # the first request's fetch: a second request with the same key completes inside it
+            inner.append(None)
+            inner[0] = intake(cl, h, pid, aid, cid, key="k-race-1")
+        return original(*args, **kwargs)
+
+    stub.fetch_snapshot = racing
+    first = intake(cl, h, pid, aid, cid, key="k-race-1")
+    stub.fetch_snapshot = original
+    assert inner[0].status_code == 201 and first.status_code == 201 and first.json() == inner[0].json()
+    assert first.headers.get("Idempotency-Replayed") == "true"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM artifact_versions")).scalar_one() == 1

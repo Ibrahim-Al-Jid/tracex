@@ -337,6 +337,32 @@
         "title": "AssetOut",
         "type": "object"
       },
+      "CodeSharingIn": {
+        "properties": {
+          "share_code_with_models": {
+            "title": "Share Code With Models",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "share_code_with_models"
+        ],
+        "title": "CodeSharingIn",
+        "type": "object"
+      },
+      "CodeSharingOut": {
+        "properties": {
+          "share_code_with_models": {
+            "title": "Share Code With Models",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "share_code_with_models"
+        ],
+        "title": "CodeSharingOut",
+        "type": "object"
+      },
       "ConnectionIn": {
         "properties": {
           "api_key": {
@@ -1930,6 +1956,61 @@
         "summary": "Register Account"
       }
     },
+    "/v1/account/code-sharing": {
+      "get": {
+        "operationId": "get_code_sharing_v1_account_code_sharing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSharingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Code Sharing"
+      },
+      "put": {
+        "description": "Choose whether a scan that uses a model may send source code to it. Off by default.\n\nSetting the same value twice changes nothing, so the route needs no Idempotency-Key. The worker reads the\nvalue on each run (``seam.share_code_for_run``), so the next run follows it and a run already started keeps\nwhat it started with.",
+        "operationId": "set_code_sharing_v1_account_code_sharing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeSharingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSharingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Code Sharing"
+      }
+    },
     "/v1/github/installations": {
       "get": {
         "operationId": "list_installations_v1_github_installations_get",
@@ -3117,7 +3198,7 @@
     },
     "/v1/projects/{project_id}/github-intakes": {
       "post": {
-        "description": "Read one granted repository at one commit into the project, as an artifact a scan can run against.",
+        "description": "Read one granted repository at one commit into the project, as an artifact a scan can run against.\n\nThree short transactions around the GitHub fetch, so no database transaction waits on GitHub: (1) check the\ncaller's project, asset and installation and look up the idempotency key; (2) fetch, with no connection held;\n(3) take the key's lock again, re-check, store and record. Two requests with one key can both fetch; the lock\nin (3) lets one write and replays the other.",
         "operationId": "import_repository_v1_projects__project_id__github_intakes_post",
         "parameters": [
           {
