@@ -27,7 +27,7 @@ import asyncio
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from tracex.intelligence.agents.runtime import GenerateFn, RunModel
 from tracex.intelligence.models.budget import ReviewBudget
@@ -59,7 +59,21 @@ def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnectio
     return SpecialistSeam(generate_for, RunModel(connection.provider, None), share_code=share_code)
 
 
-def seam_for_run(engine: Engine, gateway: ModelGateway, project_id: Any, run_id: Any, *, share_code: bool = False
+def share_code_for_run(engine: Engine, project_id: Any) -> bool:
+    """The account's code-sharing choice for the project's owner (D7). False unless the account turned it on.
+
+    Read at dispatch time from the account row, never remembered on the run: a setting turned off takes effect for
+    the next call, which is what a privacy control has to do.
+    """
+    with engine.connect() as c:
+        value = c.execute(
+            text("SELECT a.share_code_with_models FROM projects p JOIN accounts a ON a.id=p.account_id WHERE p.id=:p"),
+            {"p": project_id},
+        ).scalar_one_or_none()
+    return bool(value)
+
+
+def seam_for_run(engine: Engine, gateway: ModelGateway, project_id: Any, run_id: Any, *, share_code: bool | None = None
                  ) -> SpecialistSeam | None:
     """The seam a run should dispatch with, or None when the scan pinned no connection.
 
@@ -69,4 +83,6 @@ def seam_for_run(engine: Engine, gateway: ModelGateway, project_id: Any, run_id:
     connection = selection.pinned_for_run(engine, project_id, run_id)
     if connection is None:
         return None
+    if share_code is None:
+        share_code = share_code_for_run(engine, project_id)
     return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=share_code)

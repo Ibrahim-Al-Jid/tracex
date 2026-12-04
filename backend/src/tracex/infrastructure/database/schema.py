@@ -152,7 +152,11 @@ def _index_foreign_keys() -> None:
 accounts = table(
     "accounts", c("email", sa.Text), c("password_hash", sa.Text, nullable=True), c("display_name", sa.Text, nullable=True),
     c("status", sa.Text, default="'active'"), c("failed_login_count", sa.Integer, default="0"),
-    c("locked_until", TS, nullable=True), scoped=False, mutable=True,
+    c("locked_until", TS, nullable=True),
+    # D7's code-sharing choice. False is the safe default and the only value a scan created before this column
+    # existed can mean: no source text leaves for a model provider unless the account turned this on.
+    c("share_code_with_models", sa.Boolean, default="false"),
+    scoped=False, mutable=True,
 )
 accounts.append_constraint(sa.UniqueConstraint("email"))
 check(accounts, "status", _in("status", ACCOUNT_STATES))

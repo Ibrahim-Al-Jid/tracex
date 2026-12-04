@@ -205,3 +205,18 @@ def test_the_report_summary_says_what_the_model_layer_did(engine: Engine) -> Non
         used = _model_summary(c, world["project_id"], world["run_id"])
     assert used["provider"] == "scripted" and used["calls"] == 1 and used["charged_tokens"] == 14
     assert used["models"] == ["m"] and used["stopped"] is False and used["connection_id"]
+
+
+def test_the_account_choice_governs_whether_source_is_sent(engine: Engine) -> None:
+    """D7: the seam reads the account's code-sharing choice; the column's default is no, and off wins again next run."""
+    world = make_world(engine)
+    _pin(engine, world)
+    assert seam.share_code_for_run(engine, world["project_id"]) is False
+    with engine.begin() as c:
+        c.execute(text("UPDATE accounts SET share_code_with_models=true WHERE id=:a"), {"a": world["account_id"]})
+    assert seam.share_code_for_run(engine, world["project_id"]) is True
+    built = seam.seam_for_run(engine, _gateway(Scripted()), world["project_id"], world["run_id"])
+    assert built is not None and built.share_code is True
+    with engine.begin() as c:
+        c.execute(text("UPDATE accounts SET share_code_with_models=false WHERE id=:a"), {"a": world["account_id"]})
+    assert seam.seam_for_run(engine, _gateway(Scripted()), world["project_id"], world["run_id"]).share_code is False  # type: ignore[union-attr]
