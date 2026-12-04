@@ -5,7 +5,7 @@
 | Part | Where | State |
 |---|---|---|
 | OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `tool-definitions/osv-scanner.json` | written and tested with the real binary in the sandbox |
-| Pinned advisory snapshot | `knowledge/advisories/osv-snapshot/` | 531 reviewed npm advisories (GHSA) for 80 Express-relevant packages, SHA-256 pinned, verified in CI |
+| Pinned advisory snapshot | `knowledge/advisories/osv-snapshot/` | every reviewed npm advisory in the OSV export: 7,844 GHSA records covering 3,778 packages (built 2026-12-04), SHA-256 pinned, verified in CI |
 | Snapshot build and verify | `scripts/advisory_snapshot.py` | `build` needs network and is run by a person; `verify` is offline |
 | Lockfile inventory: package-lock v1-v3, yarn.lock classic and Berry, pnpm-lock v5-v9 | `backend/src/tracex/modules/dependencies/lockfiles.py` | written and unit-tested |
 | Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | tested with the real binary: yarn classic, yarn Berry and pnpm v9 vulnerable cases, and a patched yarn clean case |
@@ -36,8 +36,8 @@ network-less namespace and inside the analysis sandbox. The integration is not b
 
 ## Limits, stated plainly
 
-- The snapshot holds the GitHub-reviewed advisories (ids starting GHSA-) for the package list in `scripts/advisory_snapshot.py` (`SEED_PACKAGES`, 80 packages around Express). It is not the whole npm advisory database, malware reports (MAL-) are left out, and any package outside the list is never matched. A clean result means "no match in this snapshot", not "no known advisory".
-  Widening it needs a reviewed `build` and a licence check per source (see `configs/licence-policy.json`).
+- The snapshot holds every GitHub-reviewed advisory (ids starting GHSA-) in the OSV npm export that is not withdrawn and affects at least one npm package: 7,844 records covering 3,778 packages as of 2026-12-04 (before this change it was a curated 531 records for 80 packages around Express). Malware reports (MAL-) and advisories GitHub has not reviewed are left out, and a withdrawn advisory is dropped, so none of those are matched. It is the export of one moment: an advisory published after `export_last_modified` in `SNAPSHOT.json` is not in it. A clean result means "no match in this snapshot", not "no known advisory".
+- `verify` recomputes the record list and the package list from the committed zip and compares both with `SNAPSHOT.json`, so a record silently disappearing or being added fails CI. `build` needs network and is run by a person; the bytes are reproducible (sorted records, fixed timestamps, canonical JSON), and rebuilding later gives a different digest because the export moves on.
 - A match is not exploitability. Reachability is not analysed. Findings are `needs_review` while the capability is
   experimental.
 - TraceX inventories npm, yarn and pnpm lockfiles itself for the report count. pnpm v5 to v9 key forms are covered by unit tests; only v9 is run through OSV-Scanner. Yarn plug-and-play, `resolutions` overrides and workspace protocol packages are not interpreted.
@@ -52,8 +52,14 @@ Each dependency finding can carry a CISA KEV flag and a FIRST EPSS score, taken 
 `knowledge/advisories/exploit-signals/SIGNALS.json`. The file is keyed by CVE. `python scripts/exploit_signals.py verify` runs offline and fails when the file no longer
 covers exactly the CVEs of the committed advisory snapshot or its own digest line does not match. Nothing is
 fetched at scan time. Under `risk-policy-2` a signal only raises the risk of a finding that already matched an advisory.
-It never creates one. KEV is CC0. The EPSS terms are not stated as a licence, so the report limitations carry the
-attribution FIRST asks for and the gap is listed in `known-gaps.md`.
+It never creates one.
+
+The build reads the CISA KEV catalog and FIRST's daily EPSS bulk file
+(`https://epss.empiricalsecurity.com/epss_scores-current.csv.gz`, linked from `first.org/epss/data_stats`), one download
+of about 300,000 scores reduced to the CVEs in the snapshot. `SIGNALS.json` records the KEV catalog version, the EPSS
+score date and the EPSS model version, so a stale score set is visible rather than assumed current. KEV is CC0. The
+EPSS terms are not stated as a licence, so the report limitations carry the attribution FIRST asks for, the decision is
+recorded in `configs/licence-policy.json` and `licence-decisions.md`, and the gap is listed in `known-gaps.md`.
 
 ## Found while doing this
 
