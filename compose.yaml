@@ -53,6 +53,22 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
 
+  # One maintenance pass per interval, then sleep: the schedule stays visible here instead of hiding inside the
+  # program (ADR-034). It purges the projects whose restore window has closed, expires abandoned upload intents and
+  # deletes Idempotency-Key records past their retention. No bubblewrap needed, unlike the review worker.
+  maintenance:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command:
+      - sh
+      - -c
+      - "while true; do python -m tracex.worker.maintenance; sleep \"$${TRACEX_MAINTENANCE_INTERVAL_SECONDS:-900}\"; done"
+    environment:
+      <<: *backend-env
+      TRACEX_MAINTENANCE_INTERVAL_SECONDS: "${TRACEX_MAINTENANCE_INTERVAL_SECONDS:-900}"
+    volumes: [data:/data]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
   web:
     build: {context: ., dockerfile: apps/web/Dockerfile}
     ports: ["127.0.0.1:8080:80"]

@@ -54,9 +54,10 @@ bypass.
 never stored, so no model provider key, upload content or project name is duplicated there.
 
 ## Open items
-- **No expiry yet.** Records live until the project purge job (A3) removes the project-scoped ones; account-scoped
-  records (model connections) have no purge path, and retention is the privacy decision in ADR-019. The table
-  therefore grows with each distinct key until that lands.
+- **Expiry is 7 days** (`idempotency_record_ttl_seconds`, ADR-034). The maintenance pass deletes records older than
+  that, account-scoped and project-scoped alike, so the table no longer grows with every distinct key. The number is
+  an engineering default that the owner can change in `configs/limits.json`; the retention decision in ADR-019 should
+  replace it. A replay with a key older than the window is a new request, not a stored answer.
 - **The web client** sends a fresh key per mutation. A retry it performs itself would need to reuse the key of
   the attempt it is retrying; that belongs with the client's retry policy, which does not exist yet.
 

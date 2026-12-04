@@ -35,3 +35,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 031 Specialist profiles, the Analysis Lead as code, the validation policy and the conditional reviewer
 - 032 Persisted review activity, checkpoints and partial recovery
 - 033 Redaction and model request scope
+- 034 A scheduled maintenance pass, and the retention it enforces
