@@ -22,9 +22,9 @@ budget. The budget itself is the single ``ReviewBudget`` that ``process_job`` bu
 Every row names its unit, so ``uq_agent_runs_run_id_unit_id_attempt`` guards it, and a row left open by a dead
 generation is closed the moment a newer attempt starts the same unit.
 
-Nothing here makes a model call unless a ``SpecialistSeam`` was supplied. The running application does not supply one yet
-(scan creation has no model selection, ADR-031), so the worker passes ``None`` and the specialist stage is skipped with the
-public reason ``model_not_configured``; validation still runs, deterministically.
+Nothing here makes a model call unless a ``SpecialistSeam`` was supplied. The worker supplies one now, built per run from the
+connection the scan pinned (ADR-034), so a scan whose account had a ready connection dispatches specialists; a scan that
+pinned no connection is skipped with the public reason ``model_not_configured``, and validation still runs, deterministically.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ class SpecialistSeam:
 
     ``generate_for`` receives the id of the ``agent_runs`` row a call belongs to, so usage can be recorded under it,
     and the review's budget. The seam never carries a key: the gateway behind ``generate_for`` resolves credentials.
-    ``share_code`` is the account's code-sharing choice; no setting stores it yet (known-gaps), and ``False`` sends no source.
+    ``share_code`` is the account's code-sharing choice (``accounts.share_code_with_models``, read per run); ``False`` sends no source.
     """
 
     generate_for: Callable[[uuid.UUID, ReviewBudget], GenerateFn]
