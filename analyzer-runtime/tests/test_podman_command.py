@@ -129,3 +129,27 @@ def test_podman_own_timer_sits_past_the_client_deadline() -> None:
         timers = [arg for arg in cmd if arg.startswith("--timeout=")]
         assert len(timers) == 1, cmd
         assert int(timers[0].split("=", 1)[1]) > wall, cmd
+
+
+def test_a_removal_that_fails_is_reported(monkeypatch, caplog) -> None:
+    """A container that survives its removal holds its name; the next run with that name would collide."""
+    class Done:
+        returncode = 1
+        stderr = b"Error: container state improper"
+
+    monkeypatch.setattr(runner.subprocess, "run", lambda *a, **k: Done())
+    with caplog.at_level("WARNING", logger="tracex.analyzer.runner"):
+        runner._remove_container("tracex-x")
+    assert "tracex-x" in caplog.text and "exited 1" in caplog.text
+
+
+def test_a_removal_that_times_out_is_reported(monkeypatch, caplog) -> None:
+    import subprocess
+
+    def boom(*_a, **_k):
+        raise subprocess.TimeoutExpired(cmd="podman rm", timeout=30)
+
+    monkeypatch.setattr(runner.subprocess, "run", boom)
+    with caplog.at_level("WARNING", logger="tracex.analyzer.runner"):
+        runner._remove_container("tracex-y")
+    assert "tracex-y" in caplog.text and "30s" in caplog.text
