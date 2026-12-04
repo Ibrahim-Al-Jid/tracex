@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 import uuid
 from pathlib import Path
 from typing import Protocol
@@ -29,18 +30,32 @@ class LocalSecretStore:
     def __init__(self, root: Path, key_material: bytes) -> None:
         self.root = root
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.root.chmod(0o700)  # mkdir's mode is cut by the umask and ignored for a directory that already exists
         self._fernet = Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"tracex-secret-store" + key_material).digest()))
 
     def _path(self, ref: str) -> Path:
-        if not ref.startswith("secret://") or not all(ch.isalnum() or ch in "-" for ch in ref[9:]):
+        name = ref[9:]
+        # An empty name would resolve to the store's own directory, so it is refused like any other bad reference.
+        if not ref.startswith("secret://") or not name or not all(ch.isalnum() or ch in "-" for ch in name):
             raise KeyError("invalid secret reference")
-        return self.root / ref[9:]
+        return self.root / name
 
     def put(self, value: str) -> str:
         ref = "secret://" + uuid.uuid4().hex
         path = self._path(ref)
-        path.write_bytes(self._fernet.encrypt(value.encode()))
-        path.chmod(0o600)
+        # Created 0600 from the first byte (no window where the file is readable under the umask), written to a
+        # temporary name and renamed, so a crash leaves either no secret or a whole one, never half of one.
+        tmp = path.with_name(path.name + ".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(self._fernet.encrypt(value.encode()))
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         return ref
 
     def get(self, ref: str) -> str:
