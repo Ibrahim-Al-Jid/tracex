@@ -358,6 +358,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/github-intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Repository
+         * @description Read one granted repository at one commit into the project, as an artifact a scan can run against.
+         */
+        post: operations["import_repository_v1_projects__project_id__github_intakes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/restore": {
         parameters: {
             query?: never;
@@ -895,6 +915,32 @@ export interface components {
             };
             /** State */
             state: string;
+        };
+        /** IntakeIn */
+        IntakeIn: {
+            /** Asset Id */
+            asset_id: string;
+            /** Github Connection Id */
+            github_connection_id: string;
+            /** Ref */
+            ref?: string | null;
+            /** Repository */
+            repository: string;
+        };
+        /** IntakeOut */
+        IntakeOut: {
+            /** Artifact Id */
+            artifact_id: string;
+            /** Artifact Version Id */
+            artifact_version_id: string;
+            /** Commit */
+            commit: string;
+            /** Ref */
+            ref: string;
+            /** Repository */
+            repository: string;
+            /** Reused */
+            reused: boolean;
         };
         /** IntentIn */
         IntentIn: {
@@ -1972,6 +2018,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OverrideOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_repository_v1_projects__project_id__github_intakes_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeOut"];
                 };
             };
             /** @description Validation Error */
