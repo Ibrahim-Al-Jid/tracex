@@ -124,7 +124,7 @@ Done (tested at the foundation, the counts below are the foundation's; the schem
 Written but not verified on this host:
 
 - The PowerShell scripts. They have not been run on Windows, so their behaviour on Windows is unverified. The shell scripts and the compose stack are exercised on Linux in CI.
-- Rootless OCI isolation backend. Only bubblewrap is tested, and only on this host.
+- Rootless OCI isolation on a production host. A rootless Podman backend exists (ADR-040) and its isolation suite and a real Semgrep scan pass in CI on a GitHub-hosted Linux runner; it has not run anywhere else. gVisor and Firecracker are not built (they need a dedicated host, which costs money).
 - Verification of isolation on the actual dedicated analyzer host. Sequenced after hosting (ADR-018), which is the last step; not verified until then.
 
 Accepted gaps and open decisions (each is a recorded decision, not an oversight):
