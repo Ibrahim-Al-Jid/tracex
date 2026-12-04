@@ -647,7 +647,8 @@ def test_usage_is_recorded_for_every_call_without_prompts_or_credentials():
     assert [(record.status, record.error_code) for record in records] == [("error", "invalid"), ("completed", None)]
     assert records[1].input_tokens == 10 and records[1].output_tokens == 5
     assert records[1].charged_tokens == 15 and records[0].charged_tokens == 0
-    assert records[1].cost is None  # the catalogue carries no prices for this model
+    # The committed catalogue prices this model, and 10 in / 5 out is far below the fourth decimal the database keeps.
+    assert records[1].cost == Decimal("0.0000")
     assert CANARY not in repr(records)
 
     # A refused duplicate never reached the provider, so it adds no row.
@@ -689,6 +690,18 @@ def test_cost_is_recorded_when_the_model_profile_carries_prices():
     assert result.cost == Decimal("0.1506")
     assert records[0].cost == Decimal("0.1506")
     assert budget.usage.cost == Decimal("0.1506")
+
+
+def test_the_committed_catalogue_prices_every_real_provider_model():
+    """Every model a scan can dispatch is priced, so a review's cost is recorded rather than always NULL."""
+    selector = ModelSelector.load()
+    for provider in ("openai", "anthropic", "gemini", "openrouter"):
+        for model, profile in selector.profiles[provider].models.items():
+            assert profile.input_cost_per_million_tokens is not None, f"{provider}/{model} has no input price"
+            assert profile.output_cost_per_million_tokens is not None, f"{provider}/{model} has no output price"
+    # The development provider spends nothing, so it carries no prices and records no cost.
+    assert all(profile.input_cost_per_million_tokens is None
+               for profile in selector.profiles["fake"].models.values())
 
 
 def test_model_profile_prices_must_be_set_in_pairs():
