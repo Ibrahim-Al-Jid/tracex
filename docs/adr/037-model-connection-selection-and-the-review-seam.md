@@ -1,6 +1,6 @@
 # ADR-037: Model connection selection and the review seam
 
-Status: **accepted** (2026-12-04), R1.6 D3, D4, D5, D7. Numbered 034: 031, 032 and 033 belong to D5, D6 and D7's
+Status: **accepted** (2026-12-04), R1.6 D3, D4, D5, D7. Numbered 037: it was drafted as 034, and 034 to 036 were taken by other changes first, so it was renumbered. 031, 032 and 033 belong to D5, D6 and D7's
 first half. Migrations 0019 and 0020.
 
 ## Context

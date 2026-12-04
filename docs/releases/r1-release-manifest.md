@@ -2,9 +2,7 @@
 
 **Status: DRAFT SKELETON. R1 is not released and no gate has passed.** R1.7 (hardening, pilot and release gate) has not started (`docs/roadmap.md`). This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves today. Each value names the file or command it came from. Anything that only R1.7 or another owner can supply is a `PLACEHOLDER` marker. Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
 
-Prepared against `main` at `c9fb1a2fb24430a51786da0ad5a936780abfd23f` on 4 Dec 2026. Owner: owner 1 (A8). Not a release claim.
-
-Two pull requests were open and unmerged when this draft was prepared: #101 (the purge and the upload sweep on a schedule, and the Idempotency-Key retention) and #102 (the purge race test and the object store fix that race exposed). They change the limits version in section 3 and two bullets in section 7 when they land. They change nothing in section 2 or section 4.
+Prepared against `main` at `4748ac34c71181adf2583c6a15a5fb588991b558` on 4 Dec 2026. Owner: owner 1 (A8). Not a release claim. No pull request was open when this draft was prepared. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
 
 How to read the markers:
 
@@ -18,13 +16,13 @@ How to read the markers:
 |---|---|---|
 | Release label | R1 / v0.1 "Hybrid Security MVP" (planned label, not yet released) | `docs/roadmap.md` (R1 heading), `TraceX_Blueprint/08-delivery.md` (release table) |
 | Release version string | **PLACEHOLDER (R1.7)**. No git tag exists. `backend/pyproject.toml` says `0.0.0`, `backend/src/tracex/__init__.py` says `0.0.0`, the API title in `backend/src/tracex/api/app.py` says `0.1.0`. These three disagree; R1.7 decides the one string and aligns them. | files named |
-| Commit measured for this draft | `c9fb1a2fb24430a51786da0ad5a936780abfd23f` (`keep the review's budget in shared storage so its ceilings hold across processes (#96)`) | `git log` on `main` |
+| Commit measured for this draft | `4748ac34c71181adf2583c6a15a5fb588991b558` (`Move the GitHub fetch out of the request transaction and add the code-sharing route`) | `git log` on `main` |
 | Release commit | **PLACEHOLDER (R1.7)**. The commit the pilot and gate actually ran on. Every other section must be re-checked against it. | none yet |
-| Stage status at this commit | Stage 0 Done. R1.1, R1.2, R1.3 and R1.5 In progress. R1.4, R1.6 and R1.7 Not started. | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
+| Stage status at this commit | Stage 0 Done. R1.1 to R1.6 In progress. R1.7 Not started. | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
 
 ## 2. Capability digest
 
-Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, computed from `load_registry()` + `require_valid()` on the R1.2 npm-checks branch, which is the last change to a capability or pack before this draft; they change again with any later capability, tool definition, rule or weakness edit. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
+Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, recomputed at `4748ac3` from `load_registry()` + `require_valid()`; they change again with any later capability, tool definition, rule or weakness edit. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
 
 | Capability (file in `capabilities/`) | Weakness | Capability version | Support state | Capability digest |
 |---|---|---|---|---|
@@ -47,12 +45,12 @@ Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return 
 
 - Supported capability set today: all ten capabilities are `experimental`. None is `supported`. Source: the `support_state` field in each `capabilities/*.json`; `docs/roadmap.md` (C2) says the same.
 - Scope limits that bound the claim: Express only for R1 (ADR-017, `docs/adr/017-framework-scope.md`); JavaScript and TypeScript only (`languages` in the capability files).
-- These digests are for `c9fb1a2`, recomputed there from `load_registry()` + `require_valid()`; every value is the same as at the previous draft's commit, because no capability, tool definition, rule or weakness file changed in between. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
+- These digests are for `4748ac3`, recomputed there from `load_registry()` + `require_valid()`; every value is the same as at the previous draft's commit (`c9fb1a2`), because no capability, tool definition, rule or weakness file changed in between. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
 - To reproduce (needs the backend dependencies installed): from `backend/src`, load with `load_registry()`, check with `require_valid()`, and print `capability_digest(reg, id)` and `pack_digest(reg, pack)`.
 
 ## 3. Tool, model and rule versions
 
-Tools (pins from `.github/workflows/ci.yml`, definitions in `tool-definitions/`, licences in `configs/licence-policy.json`; `python scripts/version_manifest.py` exits 0 at `c9fb1a2`, which checks that these agree):
+Tools (pins from `.github/workflows/ci.yml`, definitions in `tool-definitions/`, licences in `configs/licence-policy.json`; `python scripts/version_manifest.py` exits 0 at `4748ac3`, which checks that these agree):
 
 | Tool | Version | Licence (policy file) | Pin source |
 |---|---|---|---|
@@ -67,16 +65,16 @@ Rules and knowledge:
 | Rule packs | `configuration` 1, `dependency` 1, `internal-checks` 1 | `rules/*/manifest.json`; `python scripts/rules_manifest.py --check` exits 0 |
 | Weakness records | WK-001 `foundation-spike-1`, WK-002 `osv-snapshot-npm`, WK-003 `internal-checks-1`, WK-014, WK-015, WK-016 `r1.2-1`, WK-017, WK-018, WK-019 `internal-checks-2` | `source_version` in `knowledge/weaknesses/*.json` |
 | Offline advisory snapshot | `npm-2026-12-04`, every reviewed npm advisory in the OSV export: 7,844 GHSA records covering 3,778 packages (malware and unreviewed records are excluded, and the export is one moment), zip SHA-256 `6ef69ba76e5565bdf4b416ad99b4dfbbf0c379426cfaa58f427cfe0020cd341f` | `knowledge/advisories/osv-snapshot/SNAPSHOT.json`; `python scripts/advisory_snapshot.py` exits 0 |
-| Risk policy | `risk-policy-3` (ADR-036, after `c9fb1a2`) | `POLICY_VERSION` in `backend/src/tracex/modules/risk/policy.py` |
-| Starting limits | `2026-12-02.starting-4` at `c9fb1a2`; `2026-12-04.starting-5` once #101 lands, which adds `idempotency_record_ttl_seconds` (7 days, ADR-034) | `configs/limits.json` |
+| Risk policy | `risk-policy-3` (ADR-036) | `POLICY_VERSION` in `backend/src/tracex/modules/risk/policy.py` |
+| Starting limits | `2026-12-04.starting-5`, which added `idempotency_record_ttl_seconds` (7 days, ADR-034) | `configs/limits.json` |
 | Run manifest classifier version | `foundation-0` (hard-coded) | `backend/src/tracex/api/routes_scans.py` |
 | Report and export schemas | `report-1` (stored schema_version 1), `tracex-export-2` | ADR-029, `CHANGELOG.md` |
 | Runtimes | Python 3.12, Node 22 | `runtimes` in `docs/foundation/version-manifest.json` |
 | Dependency lock files | 74 Python packages and 278 npm packages. SHA-256: `version-manifest.json` `6e50c5d787fa3eb0b5ba1bd639181de533452e263034a5da9e94b06094e52f82`, `requirements.lock` `4d8b912340f34b181ce2b9ceb02eaf4817cf4afecb6d7bb7845d0f968b8a97b5`, `package-lock.json` `0911a43726d85dd29ef53741081dfe9d91655a45a7b744116da7950dd441e0e7` | files named |
 
-Model (adapters exist; no review calls a model yet):
+Model (a scan calls a model only when the caller names a ready connection for it, ADR-037):
 
-- Providers: `openai`, `anthropic`, `gemini` and `openrouter`, plus the development-only `fake` provider. Real provider adapters exist for all four (`backend/src/tracex/intelligence/models/providers.py`) and every connection is verified against the provider before use. No review calls a model yet: specialist dispatch is R1.5. Source: `docs/foundation/model-gateway.md`, `known-gaps.md`.
+- Providers: `openai`, `anthropic`, `gemini` and `openrouter`, plus the development-only `fake` provider. Real provider adapters exist for all four (`backend/src/tracex/intelligence/models/providers.py`) and every connection is verified against the provider before use. A scan that names a ready `model_connection_id` pins it and the worker builds the model layer for that run; a scan that names none stays deterministic and says `model_not_configured`. Source code goes to a model only when the account has turned on `share_code_with_models` (`GET` and `PUT /v1/account/code-sharing`, off by default). Source: `docs/foundation/model-gateway.md`, `known-gaps.md`, ADR-037.
 - Models: the server catalogue `configs/model-profiles.json` currently names `gpt-5.4-mini` (OpenAI), `claude-haiku-5-5` (Anthropic), `gemini-3.5-flash-lite` (Gemini) and `openai/gpt-5.4-mini` through OpenRouter, with a 2,048-token output cap and a 30-second timeout each. They are configuration, not measured choices.
 - **PLACEHOLDER (R1.3)**: the provider, model identifiers and model versions the pilot actually used.
 - Prompt and profile versions (R1.5, `backend/src/tracex/intelligence/agents/profiles/`): `AGT-001` source configuration and `AGT-002` dependency, both specialists, version 1, release R1, prompt hashes `b64ac37b` and `cb6b529e`; `AGT-003` validation reviewer, version 1, prompt hash `a47b40ce`. A run records `id@version+prompt_sha256[:8]` in `agent_runs.profile_version`. These are the profiles as committed, not a measured choice. Source: each `profile.json` and its `prompt.md`; the loader refuses a prompt whose hash does not match.
@@ -85,7 +83,7 @@ Model (adapters exist; no review calls a model yet):
 
 ## 4. Migration head
 
-- Alembic head: **`0020`** (`account_code_sharing`; the commit hash is stated when this merges). Chain from the files in `backend/migrations/versions/`: `0001` r1_core, `0002` immutability_triggers, `0003` password_auth, `0004` idempotency_records, `0005` project_purge_and_byte_reuse, `0006` rate_limit_buckets, `0007` finding_overrides, `0008` model_connection_verification, `0009` verification_history, `0010` model_not_available_status, `0011` model_usage_charged_tokens, `0012` model_usage_call_fields, `0013` verification_history_immutable, `0014` agent_runs_and_validation_evidence, `0015` review_activity_and_checkpoints, `0016` agent_rows_carry_a_unit, `0017` review_budget_in_shared_storage, `0018` asset_exposure_and_declared_criticality, `0019` review_runs_pin_a_model_connection, `0020` account_code_sharing. Each `down_revision` points to the one before; `0001` has none. `0014` to `0017` landed with R1.5 and the shared review budget after the previous draft.
+- Alembic head: **`0020`** (`account_code_sharing`, merged in #125 at `a874b3e`). Chain from the files in `backend/migrations/versions/`: `0001` r1_core, `0002` immutability_triggers, `0003` password_auth, `0004` idempotency_records, `0005` project_purge_and_byte_reuse, `0006` rate_limit_buckets, `0007` finding_overrides, `0008` model_connection_verification, `0009` verification_history, `0010` model_not_available_status, `0011` model_usage_charged_tokens, `0012` model_usage_call_fields, `0013` verification_history_immutable, `0014` agent_runs_and_validation_evidence, `0015` review_activity_and_checkpoints, `0016` agent_rows_carry_a_unit, `0017` review_budget_in_shared_storage, `0018` asset_exposure_and_declared_criticality, `0019` review_runs_pin_a_model_connection, `0020` account_code_sharing. Each `down_revision` points to the one before; `0001` has none. `0014` to `0017` landed with R1.5 and the shared review budget after the previous draft.
 - Applied by: the `migrate` service in `compose.yaml` (`alembic upgrade head`).
 - Tested: `backend/tests/test_migrations.py` has an upgrade from the previous revision with data, a schema/migration drift check, `test_downgrade_to_base_and_back` (empty database only), and the immutability, constraint, foreign-key and cascade tests, including `test_verification_history_is_append_only`. CI runs the backend job (`ci.yml`).
 - **PLACEHOLDER (R1.7)**: head at the release commit. If R1.3 to R1.7 add a migration, this number, section 8 and the CI row must change together.
@@ -95,9 +93,9 @@ Model (adapters exist; no review calls a model yet):
 
 | Field | Value | Source |
 |---|---|---|
-| Last green run on `main` | Run id `47227629462`, event `push`, commit `c9fb1a2fb24430a51786da0ad5a936780abfd23f` (the head measured above), conclusion `success`, checked on 4 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47227629462 |
-| Jobs in that run, all `success` | `backend`, `web`, `web-e2e`, `evaluation`, `isolation`, `docker`, `migration-rollback` | same run, jobs list |
-| Previous green run | Run id `47095421677` on `2f43136`, the head of the previous draft, `success` | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47095421677 |
+| Last green run on `main` | Run id `47343729314`, event `push`, commit `4748ac34c71181adf2583c6a15a5fb588991b558` (the head measured above), conclusion `success`, checked on 4 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47343729314 |
+| Jobs in that run, all `success` | `backend`, `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback` | same run, jobs list |
+| Previous measured run | Run id `47227629462` on `c9fb1a2`, the head of the previous draft, `success` | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47227629462 |
 | Release CI run | **PLACEHOLDER (R1.7)**: id, commit and conclusion of the last green run on the release commit | none yet |
 
 What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names match):
@@ -105,12 +103,13 @@ What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names m
 - `backend`: ruff, mypy on `src`, Semgrep 1.187.0 and OSV-Scanner 2.7.1 installed so the real end-to-end tests run, backend pytest against PostgreSQL 16, `export_openapi.py --check`, `version_manifest.py`, `advisory_snapshot.py`, `docker compose config -q`.
 - `web`: `npm ci`, lint, typecheck, `check:types` (generated types drift), tests (which include the axe accessibility checks), build.
 - `web-e2e`: Playwright with Chromium and the five journeys in `apps/web`, which answer the API by route interception and therefore exercise no backend.
+- `web-e2e-real`: the same five journeys against a real API, worker and PostgreSQL with the pinned Semgrep and OSV-Scanner (#113).
 - `migration-rollback`: applies every migration, downgrades them, and checks the schema comes back, so a migration that cannot be reversed fails here.
 - `evaluation`: pytest in `evaluation/`.
 - `isolation`: `analyzer-runtime` tests with `TRACEX_REQUIRE_ISOLATION=1` on bubblewrap.
 - `docker`: build both images, bring the stack up, smoke test through the web proxy (health, register, sign in, session), stop, start, sign in again.
 
-Not covered by CI at `c9fb1a2`: `rules_manifest.py --check` is not a CI step (it was run for this draft, exit 0); a rootless OCI backend, the review worker inside Docker (it needs bubblewrap on the host), the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
+Not covered by CI at `4748ac3`: `rules_manifest.py --check` is not a CI step (it was run for this draft, exit 0); a rootless OCI backend, the review worker inside Docker (it needs bubblewrap on the host), the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
 
 One CI flake is on record (two real-Semgrep end-to-end tests failed once and passed on re-run; cause unknown, stderr now logged). Source: `docs/foundation/known-gaps.md`.
 
@@ -137,15 +136,12 @@ What exists on `main` is foundation feasibility data. It is not a quality score 
 
 Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-gaps.md`, `docs/roadmap.md`. Update this section from those files at the release commit, since they change.
 
-- Reviews make no model calls (specialists are R1.5). The R1.3 gateway, four provider adapters, key verification, shared review budgets and per-call `model_usage` accounting are built and tested in this repository against mocked providers; real-provider tests are kept in `backend/tests/test_model_gateway_live.py` and skip without a supplied key. Live key verification was reported done by the team on 2 Dec 2026, according to the project owner. No provider names, run dates or logs are kept in this repository, so the repository holds no evidence of it. No AWS Secrets Manager verification is reported. `docs/foundation/model-gateway.md`, `known-gaps.md`.
-- GitHub intake: no route exists yet, so `/v1/github/installations` and the repository routes answer 404 (R1.6). The
-  `NotImplementedYet` (501) class in `backend/src/tracex/core/errors.py` is defined but nothing raises it. `known-gaps.md`.
+- Model use is opt-in per scan (ADR-037) and source code is sent only when the account turned on code sharing (off by default). The R1.3 gateway, four provider adapters, key verification, shared review budgets and per-call `model_usage` accounting are built and tested against mocked providers; real-provider tests are kept in `backend/tests/test_model_gateway_live.py` and skip without a supplied key. The team reported one live key verification (`openrouter`, 4 Dec 2026, create 201 then verify `ready`) and one run of that live suite with a key (3 passed, 9 skipped); the repository keeps no evidence of either beyond that report. No scan has been run with a real model and no hybrid result exists. `known-gaps.md`.
+- GitHub intake: `POST /v1/projects/{project_id}/github-intakes` reads a granted repository at a pinned commit into a project artifact, with the same bytes and snapshot digest as the same files uploaded as a ZIP (a real scan of each reports the same findings). It is tested offline against a stub and a fake HTTP transport: nothing here has talked to api.github.com. The web app has no screen for it. `docs/foundation/github-intake.md`.
 - Ten checks, all `experimental`: the Express checks, the package.json checks and three npm supply-chain checks (a dependency from a git, URL, path or shorthand source; a lockfile that resolves over http or git; an .npmrc with strict-ssl off or a plain-http registry). Precision on real code is not measured. `roadmap.md` (C2).
-<<<<<<< HEAD
-- Secret findings are deferred (ADR-025). The rest of C5 is built (ADR-030): pinned KEV and EPSS signals, the owner override and cross-run finding states. Exposure escalation is deferred, because no source says what is internet-facing. `roadmap.md`.
->>>>>>> 7f83cf93
-- The web app has the sign-in, projects, workspace, upload, scan, report and settings screens (PRs #90, #94, #95, #97, #98 and #100), axe checks over the four signed-in screens and five Playwright journeys. The journeys answer the API by route interception, so they exercise no real backend; NFR-004 has automated evidence but no third-party audit and no screen-reader pass. `known-gaps.md`.
-- Privacy (ADR-019): only deletion is decided (48-hour restore window, then permanent deletion). Model-provider data flow, other retention periods, backups, region and privacy rules are open. The 48 hours is still a minimum rather than a promise: #101 puts the purge on a schedule in `compose.yaml`, and a pass runs on an interval. `known-gaps.md`.
+- Secret findings are deferred (ADR-025). The rest of C5 is built (ADR-030, ADR-036): pinned KEV and EPSS signals, the owner override, cross-run finding states, and a one-band escalation for an asset the owner declares internet-facing and critical. That declaration is not verified by anything. `roadmap.md`.
+- The web app has the sign-in, projects, workspace, upload, scan, report and settings screens (PRs #90, #94, #95, #97, #98 and #100), axe checks over the four signed-in screens and the Playwright journeys. The five `web-e2e` journeys answer the API by route interception, and the same five also run against a real backend in `web-e2e-real`; NFR-004 has automated evidence but no third-party audit and no screen-reader pass. `known-gaps.md`.
+- Privacy (ADR-019): only deletion is decided (48-hour restore window, then permanent deletion). Model-provider data flow, other retention periods, backups, region and privacy rules are open. The 48 hours is still a minimum rather than a promise: the `maintenance` service in `compose.yaml` runs the purge on an interval (ADR-034), so the data goes at the first pass after the window. `known-gaps.md`.
 - Hosting and cost (ADR-018) is the last step of the work and nothing now in progress waits on it. Sequenced after it, and unverified until then: the pilot against a hosted analyser, Docker-host verification, isolation verification on the dedicated host. `docs/adr/README.md`.
 - Authentication gaps: no MFA, no email verification, no web reset-confirm screen, registration reveals whether an email exists, a 15-minute lockout can be used for denial of service on a known address, password reset delivery has no retry queue. `known-gaps.md`.
 - Sandbox: only bubblewrap is tested, on CI and the authoring host; the rootless OCI backend and a dedicated analyzer host are not verified (both are sequenced after hosting, ADR-018, and stay unverified until then). `known-gaps.md`.
@@ -189,6 +185,8 @@ Command, from `backend/` (alembic config in `backend/alembic.ini`, `TRACEX_DATAB
 | `0003` to `0002` | Drops `password_reset_tokens`; drops `email`, `password_hash`, `failed_login_count`, `locked_until` and their constraints from `accounts`; re-adds `issuer` and `subject` filled with `password-auth` and the account id (`0003_password_auth.py`) | Emails and password hashes are lost for every account, and the data cannot be rebuilt from the downgrade. No account can sign in with email and password afterwards, and the database is back in the OIDC-shaped schema ADR-015 replaced. Treat this step as a one-way door. |
 | `0002` to `0001` | Drops the immutability triggers and `tracex_forbid_mutation()` (`0002_immutability_triggers.py`) | No data lost, but evidence, audit and report tables become editable until `0002` is applied again. |
 | `0001` to `base` | Drops every table (`DROPS` in `0001_r1_core.py`) | Everything in the database is lost. Only `test_downgrade_to_base_and_back` covers it, on an empty database. |
+
+Not tabulated: the downgrades above `0013` (`0014` to `0020`, which add agent and activity tables, the shared review budget, asset exposure, the model connection pin on a run and the account code-sharing column). Read each file in `backend/migrations/versions/` before downgrading past `0013`; `migration-rollback` in CI applies and reverses all of them on an empty database, which says nothing about rows.
 
 State outside the database that a downgrade does not touch: the object store in the `data` volume (uploaded ZIPs, artifacts, reports' stored objects), which only the purge job deletes; the session and CSRF configuration; the `.env` secrets. After a downgrade, objects may exist that no database row refers to. Restoring means `pg_restore` of the step 2 dump into an empty database and starting the matching image.
 

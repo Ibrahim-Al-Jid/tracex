@@ -1,6 +1,6 @@
 # ADR-031: Specialist profiles, the Analysis Lead as code, the validation policy and the conditional reviewer
 
-Status: **proposed** (2026-12-03), R1.5 deliverable D5 (TRX-05, TRX-18, with TRX-04 as already met by D1-D4). Not yet reviewed by a person.
+Status: **accepted** (proposed 2026-12-03, accepted 2026-12-04), R1.5 deliverable D5 (TRX-05, TRX-18, with TRX-04 as already met by D1-D4). It was merged through the reviewed pull request flow; ADR-037 wires its seam into the running app. The parts it records as proved only by reading (below) stay as written.
 
 ## Context
 Blueprint 04 lists three R1 agents (AGT-001 source and configuration, AGT-002 dependency, AGT-003 validation reviewer) and says the Analysis Lead stays code. Blueprint 05 defines evidence levels E0 to E4, and says only E3 is `validated`. Until now the pipeline had no model stage, and validation was one line: `validated` when the capability is `supported`, else `needs_review`.

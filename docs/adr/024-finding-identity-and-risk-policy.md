@@ -1,6 +1,6 @@
 # ADR-024: Finding identity v2 and rule-based risk policy
 
-Status: **proposed** (needs review by the tech lead).
+Status: **accepted** (4 Dec 2026). Recorded as accepted by the tech lead because the finding identity and risk policy it describes are merged and in use. Its text was not re-reviewed line by line in this change. ADR-030 and ADR-036 extend it.
 
 ## Context
 The spike fingerprinted a finding as weakness + rule id + path. Two matches of one rule in one file collapsed into one finding and then failed on the unique occurrence key. Blueprint 05 asks for a fingerprint that excludes run id and snapshot digest, merging only where weakness and logical root cause match, and never merging on weakness or file alone. Risk was always `unassessed`.
