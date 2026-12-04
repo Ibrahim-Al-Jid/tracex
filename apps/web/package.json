@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "gen:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o src/generated/schema.d.ts",
-    "check:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o /tmp/schema.check.d.ts && diff -q /tmp/schema.check.d.ts src/generated/schema.d.ts"
+    "check:types": "openapi-typescript ../../contracts/openapi/tracex-r1.openapi.json -o /tmp/schema.check.d.ts && diff -q /tmp/schema.check.d.ts src/generated/schema.d.ts",
+    "test:e2e:real": "playwright test -c playwright.real.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.10",
