@@ -14,12 +14,28 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sqlalchemy import Engine
+
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.maintenance.service import MaintenanceReport, run_pass
+
+
+def build_engine(settings: Settings) -> Engine:
+    """The engine this pass runs on: the shared builder, with the process's own statement bounds (ADR-035).
+
+    The pass builds its own engine instead of sharing the API's, so it has to pass both bounds itself. Without them an
+    operator's ``TRACEX_STATEMENT_TIMEOUT_MS`` would apply everywhere except here, which is how this entrypoint was
+    left out when the bounds were added.
+    """
+    return make_engine(
+        settings.database_url,
+        statement_timeout_ms=settings.statement_timeout_ms,
+        idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms,
+    )
 
 
 def main() -> None:
@@ -32,7 +48,7 @@ def main() -> None:
 
     settings: Settings = get_settings()
     configure_logging(settings.log_level)
-    engine = make_engine(settings.database_url)
+    engine = build_engine(settings)
     store = LocalObjectStore(Path(settings.object_store_dir))
     limits: Limits = load_limits()
     report: MaintenanceReport = run_pass(
