@@ -87,6 +87,13 @@ Reference hosting retains React static frontend and same-origin gateway, FastAPI
 5. dependency/image license and integrity review; publish immutable artifacts to staging; smoke, backup and rollback check; external evaluation release gate.
 6. explicit approved promotion; monitor errors and roll back on gate violation. Migration rollback strategy reviewed; destructive schema changes use expand/migrate/contract and backups. 
 
+### Sequence change: hosting last
+Decided 4 Dec 2026 with the project owner. Everything that needs the real host (ADR-018, a cost decision) moves to the last step of the delivery sequence, after the work that does not need it. It is recorded here as a change to the order, not as done:
+- the hosting choice itself (real host, staging, managed PostgreSQL and S3), and publishing immutable artifacts to staging (the staging part of gate 5);
+- the dedicated analyzer host and verifying runtime isolation on it (the isolation part of gate 3; gVisor or Firecracker if the rootless-OCI result is not enough);
+- the hosted-analyzer pilot, and the "verify on actual host" items in the P1 foundation paragraph above (runtime isolation, hosting cost and privacy).
+Until then the local Compose stack and CI are the reference, the smoke test and backup restore run against them, and anything that needs the host is stated as not verified. Nothing paid is started.
+
 ## Observability and operations
 Correlation IDs across web/API/worker; trace stage timings and queue age, provider wait, analyzer time, tokens, actual cost where available, failure reason, cache hits, first usable result, p50/p95. Avoid high-cardinality IDs in metric labels, raw prompts/code/keys in logs. Health endpoints separate liveness/readiness; alert on queue backlog, stale leases, repeated provider failures, storage errors, budget spikes or scope denial anomalies. Proposed initial queue age alert 5 min and stale heartbeat 60s; verify during P1. No silent background retries after cancellation. User notices safe and actionable. 
 
