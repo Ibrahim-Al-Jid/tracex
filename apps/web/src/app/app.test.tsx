@@ -105,6 +105,7 @@ describe("projects", () => {
 describe("settings and model connections", () => {
   it("lists connections with the Blueprint state names and revokes one", async () => {
     const { calls } = setup("/settings", {
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": json(200, { items: [{ id: "c1", provider: "fake", status: "ready", created_at: "" }] }),
       "DELETE /v1/model-connections/c1": json(204, null),
     });
@@ -117,6 +118,7 @@ describe("settings and model connections", () => {
     const connection = { id: "router1", provider: "openrouter", created_at: "" };
     let status = "pending_verification";
     const { calls } = setup("/settings", {
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
       "POST /v1/model-connections/router1/verify": () => {
         status = "ready";
@@ -134,6 +136,7 @@ describe("settings and model connections", () => {
     let status = "invalid";
     let rotationBody: unknown;
     const { calls } = setup("/settings", {
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
       "POST /v1/model-connections/router1/rotate": (init) => {
         rotationBody = JSON.parse(init.body as string);
@@ -158,6 +161,7 @@ describe("settings and model connections", () => {
   it("validates the key client-side and never stores it in browser storage", async () => {
     let body = "";
     setup("/settings", {
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": json(200, { items: [] }),
       "POST /v1/model-connections": (init) => { body = init.body as string; return json(201, { id: "c2", provider: "fake", status: "ready", created_at: "" }); },
     });

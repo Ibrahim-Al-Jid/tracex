@@ -63,7 +63,10 @@ describe("accessibility (B5)", () => {
   });
 
   it("settings has no structural violations", async () => {
-    setup("/settings", { "GET /v1/model-connections": json(200, { items: [] }) });
+    setup("/settings", {
+      "GET /v1/model-connections": json(200, { items: [] }),
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
+    });
     await screen.findByText("No model connections.");
     expect(await violations()).toEqual([]);
   });

@@ -1,0 +1,89 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders, createQueryClient } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+
+function setup(handlers: Record<string, Response | ((init: RequestInit) => Response)>) {
+  const calls: string[] = [];
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    calls.push(key);
+    const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h(init) : h.clone();
+  });
+  render(
+    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+      <RouterProvider router={createTestRouter("/settings")} />
+    </AppProviders>,
+  );
+  return { calls };
+}
+
+const connections = { "GET /v1/model-connections": json(200, { items: [] }) };
+
+describe("code sharing (B7)", () => {
+  it("turns source sharing on and shows the answer the server stored", async () => {
+    let stored = false;
+    let body: unknown = null;
+    setup({
+      ...connections,
+      "GET /v1/account/code-sharing": () => json(200, { share_code_with_models: stored }),
+      "PUT /v1/account/code-sharing": (init) => {
+        body = JSON.parse(init.body as string);
+        stored = (body as { share_code_with_models: boolean }).share_code_with_models;
+        return json(200, { share_code_with_models: stored });
+      },
+    });
+
+    const toggle = await screen.findByLabelText("Send source code to the model");
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(screen.getByText("off")).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    await waitFor(() => expect(body).toEqual({ share_code_with_models: true }));
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(screen.getByText("on")).toBeInTheDocument();
+  });
+
+  it("turns sharing off again without an idempotency-driven replay", async () => {
+    let stored = true;
+    const bodies: unknown[] = [];
+    const { calls } = setup({
+      ...connections,
+      "GET /v1/account/code-sharing": () => json(200, { share_code_with_models: stored }),
+      "PUT /v1/account/code-sharing": (init) => {
+        bodies.push(JSON.parse(init.body as string));
+        stored = false;
+        return json(200, { share_code_with_models: stored });
+      },
+    });
+
+    const toggle = await screen.findByLabelText("Send source code to the model");
+    await waitFor(() => expect(toggle).toBeChecked());
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(bodies).toEqual([{ share_code_with_models: false }]);
+    expect(calls.filter((c) => c === "PUT /v1/account/code-sharing")).toHaveLength(1);
+  });
+
+  it("keeps the stored value and explains a failed change", async () => {
+    setup({
+      ...connections,
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
+      "PUT /v1/account/code-sharing": json(500, { code: "internal_error", message: "The setting could not be saved.", request_id: "req-9" }),
+    });
+
+    const toggle = await screen.findByLabelText("Send source code to the model");
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    await userEvent.click(toggle);
+    expect((await screen.findByRole("alert")).textContent).toContain("The setting could not be saved.");
+    expect((await screen.findByRole("alert")).textContent).toContain("req-9");
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText("off")).toBeInTheDocument();
+  });
+});
