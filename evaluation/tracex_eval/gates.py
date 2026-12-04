@@ -11,7 +11,8 @@ guessed later:
   have holdout labels.
 - min_precision_wilson95_lower_bound: applied to the POOLED precision (sum tp / sum of findings). A per-weakness reading
   cannot pass on the current holdout (see docs: at most 5 findings per weakness, Wilson lower bound 0.57), so the
-  per-weakness bounds are reported but not gated.
+  per-weakness bounds are reported but not gated. Decided by Ibrahim Hamdy on 2026-12-04
+  (delegated); see docs/foundation/evaluation-protocol.md.
 Weaknesses listed in `weaknesses_without_holdout_labels` are reported, never gated.
 """
 
@@ -63,7 +64,10 @@ def evaluate(baseline: dict[str, dict[str, int]], hybrid: dict[str, dict[str, in
         "precision_lower_bound": {"passed": lb is not None and lb >= g["min_precision_wilson95_lower_bound"],
                                   "wilson95_lower": lb, "findings": htp + hfp},
     }
+    per_weakness = {w: {"findings": hybrid[w]["tp"] + hybrid[w]["fp"], "wilson95_lower": _wilson_lb(hybrid[w]["tp"], hybrid[w]["tp"] + hybrid[w]["fp"])}
+                    for w in gated}
     return {"passed": all(c["passed"] for c in checks.values()), "checks": checks, "gated_weaknesses": gated,
+            "precision_per_weakness_reported_not_gated": per_weakness,
             "reported_only": sorted(skip), "spent": sorted(spent & set(hybrid)), "labels": labels}
 
 

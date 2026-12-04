@@ -63,3 +63,14 @@ def test_committed_spent_file_names_the_two_rules_and_the_reserve_gates_everythi
     assert not gates.evaluate_half("reserve", BASE, hyb, G)["passed"]
     with pytest.raises(ValueError):
         gates.evaluate_half("development", BASE, hyb, G)
+
+
+def test_per_weakness_precision_bound_is_reported_but_never_gated():
+    # Every weakness has fewer than 9 correct findings, so each per-weakness Wilson bound is below 0.7, yet the pooled bound
+    # (9 of 9) is 0.70 and the run passes. This pins the pooled reading of the gate (`docs/foundation/evaluation-protocol.md`, Thresholds).
+    hyb = {"WK-001": c(2, 0, 0), "WK-014": c(0, 0, 0), "WK-015": c(5, 0, 0), "WK-016": c(2, 0, 1)}
+    r = gates.evaluate(BASE, hyb, G)
+    per = r["precision_per_weakness_reported_not_gated"]
+    assert set(per) == {"WK-001", "WK-015", "WK-016"}
+    assert all(v["wilson95_lower"] < 0.7 for v in per.values())
+    assert r["passed"]
