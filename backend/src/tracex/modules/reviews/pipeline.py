@@ -19,7 +19,7 @@ import hashlib
 import json
 import logging
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -125,14 +125,21 @@ def failure_reason(exc: BaseException) -> str:
 def process_job(
     engine: Engine, job: leases.ClaimedJob, store: ObjectStore, reg: Registry, limits: Limits, tool_root: Path,
     now: datetime, model_units: Sequence[ModelUnit] = (), specialists: SpecialistSeam | None = None,
+    seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
-    ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is deterministic.
+    ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is
+    deterministic. ``seam_for`` is the production form of the same thing: the worker passes a callable that builds the
+    seam from the connection this run pinned (``intelligence/orchestration/seam.py``), because the connection belongs
+    to the run and cannot be known before the job is claimed. The two are one seam: a run is handed at most one, and
+    ``specialists`` wins when a caller passes both, so the existing tests and any direct caller keep working.
     ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
     orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
     earlier attempts.
     """
+    if specialists is None and seam_for is not None:
+        specialists = seam_for(job)
     stage = "ingest"
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
