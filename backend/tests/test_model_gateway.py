@@ -527,6 +527,22 @@ def test_verification_distinguishes_bad_response_and_missing_secret_from_authent
     adapter.verify.assert_awaited_once()
 
 
+def test_verification_tells_a_missing_secret_from_a_store_that_did_not_answer():
+    """A gone secret has to be replaced; a store that did not answer is nothing to do with the key (D2)."""
+    model_gateway, adapter = gateway()
+    model_gateway.secrets.get.side_effect = KeyError(CANARY)
+    missing = asyncio.run(model_gateway.verify(CONNECTION))
+    assert (missing.status, missing.error_code) == ("unavailable", "credential_unavailable")
+    assert "Replace the key" in missing.message and "later" not in missing.message
+    for failure in (SecretStoreUnavailable("store down"), OSError("connection reset")):
+        model_gateway.secrets.get.side_effect = failure
+        outage = asyncio.run(model_gateway.verify(CONNECTION))
+        assert (outage.status, outage.error_code) == ("unavailable", None)
+        assert "Try again later" in outage.message and "down" not in outage.model_dump_json()
+    adapter.verify.assert_not_awaited()
+    assert CANARY not in missing.model_dump_json()
+
+
 def test_verification_does_not_treat_model_permission_as_an_invalid_key():
     # Only a model lookup can tell these apart, so the adapter raises ModelNotAvailable rather than
     # leaving the gateway to read a bare 403. The real per-adapter lookups are covered in

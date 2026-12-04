@@ -151,8 +151,13 @@ class ModelGateway:
             key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, None)
         except TimeoutError:
             return result("timeout", "verification_timeout")
-        except (KeyError, OSError, SecretStoreUnavailable):
+        except KeyError:
+            # The secret is gone or cannot be read: permanent, the key has to be replaced (the same answer the
+            # generation path gives), so the code says so and the message does not promise a retry will help.
             return result("unavailable", "credential_unavailable")
+        except (OSError, SecretStoreUnavailable):
+            # The store did not answer: transient, and nothing is wrong with the key, so it carries no key fault.
+            return result("unavailable")
         except Exception as exc:
             log.warning("Model verification failed: %s", type(exc).__name__)
             return result("error", "verification_failed")
