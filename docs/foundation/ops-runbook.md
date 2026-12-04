@@ -22,3 +22,12 @@ In-process only (`tracex.infrastructure.observability.metrics`): `http_request_s
 
 ## Operating stats
 `python -m tracex.worker.stats` prints one JSON report from `stage_runs`, `resource_usage`, `model_usage` and `jobs`: stage timing, resource and model use, and job outcomes. It only reads. Run it on demand or from the same scheduler as the alerts. It reports what the tables hold; cache hits are not recorded anywhere yet, so they are not in the report.
+
+## Smoke test
+`scripts/smoke.sh <base-url>` runs 11 checks and creates nothing. CI runs it in the `docker` job against `http://localhost:8080`. For staging: `scripts/smoke.sh https://<staging host>` after each deploy; a deploy is not accepted until it prints `SMOKE OK`.
+
+## Backup and restore
+`scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). Row counts show that data came back, not that it is correct. `backup_retention_days` (30) is still declared but not enforced; nothing creates or prunes backups on a schedule.
+
+## Staging (not done)
+Blocked on the hosting decision (ADR-018, a cost number from the product owner). Nothing paid is started. When approved: deploy the compose stack, set `TRACEX_COOKIE_SECURE=true`, `TRACEX_ENVIRONMENT` to anything but `development`, a real SMTP relay, `TRACEX_ALLOWED_ORIGINS` to the staging origin, `TRACEX_TRUSTED_PROXIES` to the real proxy network, then run the smoke test and the backup smoke.
