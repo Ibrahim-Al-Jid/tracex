@@ -116,6 +116,8 @@ export type RotateConnectionBody = components["schemas"]["RotateIn"];
 export type ScanBody = components["schemas"]["ScanIn"];
 /** The account-wide answer a scan reads before it may send source to a model. */
 export type CodeSharingBody = components["schemas"]["CodeSharingIn"];
+/** One repository read into a project: the asset, the installation, `owner/name` and an optional ref. */
+export type GitHubIntakeBody = components["schemas"]["IntakeIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
 export interface Asset { id: string; identifier: string; kind: string }
@@ -246,3 +248,30 @@ export const getReport = (c: ApiClient, projectId: string, scanId: string) =>
 export const cancelScan = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<{ state: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/cancel`);
 export const revokeConnection = (c: ApiClient, id: string) => c.request<void>("DELETE", `/v1/model-connections/${encodeURIComponent(id)}`);
+
+/** A read-only GitHub App installation the account registered. Nothing here writes to GitHub. */
+export interface GitHubInstallation {
+  id: string;
+  installation_id: string;
+  permissions: Record<string, string>;
+  state: string;
+  created_at: string;
+}
+export interface GitHubInstallationList { items: GitHubInstallation[]; next_cursor: string | null }
+export interface GitHubRepository { repository_id: number; full_name: string; private: boolean; default_branch: string }
+export interface GitHubIntake {
+  artifact_id: string;
+  artifact_version_id: string;
+  reused: boolean;
+  repository: string;
+  commit: string;
+  ref: string;
+}
+export const listGitHubInstallations = (c: ApiClient) =>
+  c.request<GitHubInstallationList>("GET", "/v1/github/installations");
+export const registerGitHubInstallation = (c: ApiClient, installationId: string) =>
+  c.request<GitHubInstallation>("POST", "/v1/github/installations", { installation_id: installationId });
+export const listGitHubRepositories = (c: ApiClient, connectionId: string) =>
+  c.request<{ items: GitHubRepository[] }>("GET", `/v1/github/installations/${encodeURIComponent(connectionId)}/repositories`);
+export const importGitHubRepository = (c: ApiClient, projectId: string, body: GitHubIntakeBody) =>
+  c.request<GitHubIntake>("POST", `/v1/projects/${encodeURIComponent(projectId)}/github-intakes`, body);
