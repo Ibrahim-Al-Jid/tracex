@@ -60,6 +60,19 @@ carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without 
   case with `malformed_response`: the model reasons before it writes, and a 16-token ceiling left empty content with
   `finish_reason=length`, which is the test's ceiling and not the adapter's answer. The live prompt now asks for 256
   tokens.
+- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](live-runs/2026-12-04-pr160-70d9c10-nemotron-run1.md): all
+  four cases passed in each of three consecutive runs (5.20 s, 4.69 s, 7.61 s) on
+  `nvidia/nemotron-3-ultra-550b-a55b:free`, which is what the 256-token prompt above was changed for;
+  [run 2](live-runs/2026-12-04-pr160-70d9c10-nemotron-run2.md) and
+  [run 3](live-runs/2026-12-04-pr160-70d9c10-nemotron-run3.md) are the other two. The test-only no-ZDR opt-out was on
+  in all three, as a free endpoint requires, so they prove the adapter and the cases against a real endpoint and say
+  nothing about the policy the product ships with.
+- [2026-12-04, PR #160 on `036b7c1`, gemma run](live-runs/2026-12-04-pr160-gemma-run1.md): the one run that met real
+  429s, on `google/gemma-4-31b-it:free`. Verification and the wait passed; generation and the duplicate refusal ended
+  `rate_limited` after the wait spent about 43 s per case and reached its one-minute deadline without the pool
+  freeing. So the wait was exercised against a real 429 and did not hang, but it was not observed recovering: the
+  attempt count is inferred from the timing, not printed. One run of one free model is a small sample, and a retry
+  that recovers under contention is still unobserved.
 
 ## What was checked without a key
 
