@@ -1,6 +1,6 @@
 # ADR-025: Experimental redacted secret findings are deferred (R1.2, C8, TRX-20)
 
-Status: **accepted as a recorded deferral** (4 Dec 2026). It changes no code, and C8 is merged as deferred. The product owner's agreement to the deferral is not recorded in this repository; it stays open until the owner confirms it.
+Status: **accepted as a recorded deferral** (4 Dec 2026). It changes no code, and C8 is merged as deferred. The deferral is confirmed by Ibrahim Hamdy (4 Dec 2026), as a delegated decision, pending Ahmed's proposal.
 
 ## Context
 The plan and Blueprint 08 allow redacted secret findings in R1 only if three gates pass: licence, redaction and quality. Otherwise the capability is recorded as deferred (to X1). The candidate tool is Gitleaks (TOOL-004).
@@ -31,6 +31,6 @@ Gates re-checked at `c9fb1a2` plus the corpus work of this date. The decision st
 | Quality | **Not met.** No corpus labels any secret. The Express configuration corpus (ADR-020 update of this date) labels four configuration weaknesses and no secrets, and it holds no planted secret values, so no false-positive or miss rate for secrets exists. | `evaluation/datasets/express-config-corpus/PROVENANCE.md` |
 
 Two of the three gates are unmet, so C8 is complete as the roadmap defines it: the deferral gates are documented as unmet, and
-nothing builds secret findings. This stays a proposal until the product owner agrees. No Gitleaks definition, rule or capability
+nothing builds secret findings. The deferral is confirmed (see Status); Ahmed's proposal is still pending. No Gitleaks definition, rule or capability
 is added, and reports still must not claim secret scanning. To reopen: a small dedicated set of planted test values plus clean
 files with a measured false-positive rate, and a finding-path test that carries a planted value through evidence and export.

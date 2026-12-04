@@ -207,7 +207,7 @@ Done (merged, tested locally):
 
 - C6 follow-up, npm checks beyond Express, merged in pull request #24: three more reviewed checks in the internal-checks tool, WK-017 (a dependency from a git, URL, path or shorthand source), WK-018 (a lockfile that resolves over http or git) and WK-019 (an `.npmrc` with strict-ssl off or a plain-http registry), each with a weakness record, a capability, positive and clean fixtures and coverage. That makes ten checks, all `experimental`.
 
-Not done: redacted secret findings (deferred, ADR-025); precision of the dependency, npm and exposure checks on real code (the four configuration rules are measured, see C2; all ten checks stay `experimental`); the full advisory database (the snapshot is every reviewed npm advisory, 7,844 records covering 3,778 packages, but still not the malware or unreviewed records); a confirmed EPSS licence (FIRST asks for attribution and states no licence text, recorded in `docs/foundation/known-gaps.md`).
+Not done: redacted secret findings (deferred, ADR-025); precision of the dependency, npm and exposure checks on real code (the four configuration rules are measured, see C2; all ten checks stay `experimental`); the full advisory database (the snapshot is every reviewed npm advisory, 7,844 records covering 3,778 packages, but still not the malware or unreviewed records); a formal EPSS licence text (none exists; use rests on FIRST's stated free-use-with-attribution policy, accepted on 2 Dec 2026 in `docs/foundation/licence-decisions.md`).
 
 ### R1.3 Model gateway and bring-your-own-key (P4) - In progress
 

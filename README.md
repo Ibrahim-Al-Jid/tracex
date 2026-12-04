@@ -46,10 +46,10 @@ Prerequisite: Docker Desktop running.
 .\stop.ps1                 # keeps your data
 .\stop.ps1 -DeleteData     # deletes the database and uploads after you type DELETE
 ```
-CI builds and runs this compose stack on every pull request; the scripts themselves have not been run on Windows. See `docs/foundation/docker.md` for exactly what is verified. The stack has no worker (it needs bubblewrap on the host), so no scan runs through it. `start.sh` and `stop.sh` are the shell equivalents.
+CI builds and runs this compose stack on every pull request; the scripts themselves have not been run on Windows. See `docs/foundation/docker.md` for exactly what is verified. The stack includes the review worker (bubblewrap inside the container, so the worker service relaxes seccomp, AppArmor and the masked `/proc` paths, see the Docker doc), and the CI job runs a real scan through it; that has been run in CI on a Linux runner only, not on Windows or any other Docker host. `start.sh` and `stop.sh` are the shell equivalents.
 
 ## Where things are
-- `docs/adr/`: decisions (ADR-018 deferred and ADR-019 partly decided; ADR-025 is accepted as a recorded deferral whose owner agreement is not recorded; the rest are accepted)
+- `docs/adr/`: decisions (ADR-018 deferred and ADR-019 partly decided; ADR-025 is accepted as a recorded deferral, confirmed by Ibrahim Hamdy on 4 Dec 2026 (delegated, pending Ahmed's proposal); the rest are accepted)
 - `docs/foundation/`: known gaps, the dead and unnecessary file report, version and licence manifest, Docker status
 - `docs/security/`: the authorization matrix, one row per route, generated from the policy table
 - `docs/releases/`: release manifests and sign-off packs (R1 is a draft skeleton, not a release)
