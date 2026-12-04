@@ -91,5 +91,18 @@ def seam_for_run(engine: Engine, gateway: ModelGateway, project_id: Any, run_id:
     if share_code is not None:  # a caller that fixes the choice (tests, a replay) gets exactly that choice
         return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=share_code)
     source = partial(share_code_for_run, engine, project_id)
-    return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=source(),
-                      share_code_source=source)
+    return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id,
+                      share_code=_starting_share_code(source), share_code_source=source)
+
+
+def _starting_share_code(source: Callable[[], bool]) -> bool:
+    """The account's choice when it can be read now, and off when it cannot.
+
+    This value is only the seam's starting point: the task loop asks ``sharing_now()`` before each task, and that
+    answer is what a call obeys. A settings read that fails at this moment must not fail the run, which has nothing to
+    do with code sharing, and the safe answer to "may source be sent?" is no.
+    """
+    try:
+        return bool(source())
+    except Exception:  # noqa: BLE001 - a run starts with sharing off whatever went wrong reading the setting
+        return False
