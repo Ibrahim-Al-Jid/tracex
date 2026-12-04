@@ -298,8 +298,11 @@ def process_job(
         raise
     except Exception as exc:  # noqa: BLE001 - recorded as failed run with a safe reason code
         # The exception type and the tool's status say what failed. The tool's own detail is not logged: it is
-        # a slice of the tool's stderr, which can quote the source it was reading (Blueprint 06, TEST-012).
-        log.error("run failed: %s status=%s", type(exc).__name__, getattr(exc, "status", ""), exc_info=True)
+        # a slice of the tool's stderr, which can quote the source it was reading (Blueprint 06, TEST-012). What is
+        # logged beside the status is the runner's own numbers (exit code, signal, elapsed time, peak memory, memory
+        # limit), which ToolFailure keeps as whole numbers only, so a failed run can be diagnosed without any text.
+        log.error("run failed: %s status=%s facts=%s", type(exc).__name__, getattr(exc, "status", ""),
+                  getattr(exc, "facts", {}), exc_info=True)
         reason = failure_reason(exc)
         with engine.begin() as c:
             leases.require_current(c, job)

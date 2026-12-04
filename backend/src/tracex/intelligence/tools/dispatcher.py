@@ -25,11 +25,26 @@ from tracex.intelligence.tools.registry import Registry
 POLL_SECONDS = 1.0
 
 
+#: The numbers of a failed tool run that are safe to log: they are counts and codes the runner measured, never text from
+#: the tool or from the scanned source. Anything else the runner reports (its stderr tail above all) stays out.
+FAILURE_FACT_KEYS = ("exit_code", "signal", "elapsed_ms", "peak_rss_kb")
+
+
+def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
+    """The loggable facts of a failed run: only the allowed keys, only whole numbers (a string value is dropped)."""
+    facts = {k: outcome[k] for k in FAILURE_FACT_KEYS if type(outcome.get(k)) is int}
+    limit = (outcome.get("limits") or {}).get("memory_bytes") if isinstance(outcome.get("limits"), dict) else None
+    if type(limit) is int:
+        facts["memory_limit"] = limit
+    return facts
+
+
 class ToolFailure(Exception):
-    def __init__(self, status: str, detail: str = "") -> None:
+    def __init__(self, status: str, detail: str = "", facts: dict[str, int] | None = None) -> None:
         super().__init__(status)
         self.status = status
         self.detail = detail
+        self.facts = {k: v for k, v in (facts or {}).items() if type(v) is int}  # numbers only, whatever the caller passed
 
 
 class ToolCancelled(Exception):
@@ -123,7 +138,7 @@ def run_registered_tool(
                 f"exit_code={outcome.get('exit_code')} signal={outcome.get('signal')} elapsed_ms={outcome.get('elapsed_ms')} "
                 f"peak_rss_kb={outcome.get('peak_rss_kb')} memory_limit={outcome.get('limits', {}).get('memory_bytes')} "
                 f"stderr_tail={str(outcome.get('stderr_tail', ''))[-400:]}")
-            raise ToolFailure(str(outcome.get("status")), detail)
+            raise ToolFailure(str(outcome.get("status")), detail, failure_facts(outcome))
         output = Path(out_dir) / tool["output_file"]
         if not output.is_file():
             raise ToolFailure("missing_output")
