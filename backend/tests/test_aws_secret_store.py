@@ -83,8 +83,10 @@ def test_delete_schedules_a_recovery_window_and_a_secret_already_gone_is_not_an_
     store, stub = _store()
     stub.add_response("delete_secret", {"ARN": ARN, "Name": "n"}, {"SecretId": ARN, "RecoveryWindowInDays": 7})
     stub.add_client_error("delete_secret", "ResourceNotFoundException", "gone", 400)
+    stub.add_client_error("delete_secret", "InvalidRequestException", "already scheduled for deletion", 400)
     stub.add_client_error("delete_secret", "AccessDeniedException", "no", 400)
     with stub:
+        store.delete(ARN)
         store.delete(ARN)
         store.delete(ARN)
         with pytest.raises(SecretStoreUnavailable):

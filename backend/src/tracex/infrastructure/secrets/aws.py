@@ -67,7 +67,9 @@ class AwsSecretStore:
         try:
             self.client.delete_secret(SecretId=ref, RecoveryWindowInDays=7)
         except ClientError as exc:
-            if exc.response["Error"]["Code"] != "ResourceNotFoundException":
+            # Gone, or already scheduled for deletion (AWS answers InvalidRequestException for that): the secret is
+            # as deleted as it will get, so a retried or repeated delete is done, not an outage.
+            if exc.response["Error"]["Code"] not in {"ResourceNotFoundException", "InvalidRequestException"}:
                 raise SecretStoreUnavailable from None
         except Exception:
             raise SecretStoreUnavailable from None
