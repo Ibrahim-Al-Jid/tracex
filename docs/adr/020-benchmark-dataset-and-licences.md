@@ -22,3 +22,11 @@ Model-assisted analysis, evidence and report quality, cost, or weaknesses nobody
 - psycopg (LGPL-3.0) is accepted (ADR-012, 2026-12-02): used unmodified as a separate library and run as a service, not distributed. Re-review before any distribution.
 - The manifest records tool and dataset licences (`docs/foundation/version-manifest.json`, from `configs/licence-policy.json`); `scripts/version_manifest.py` fails if a pinned tool has no recorded licence.
 - Licences come from package metadata and vendor pages. This is not legal advice.
+
+## Update 2026-12-04 (C2: detection quality of the configuration pack)
+The OpenSSF benchmark has no case for CWE-614, CWE-1004, CWE-215 or CWE-942, so it cannot score the `configuration` rule pack.
+A second dataset, `evaluation/datasets/express-config-corpus/`, does: 88 pinned public Express repositories (permissive licences,
+sources fetched, not vendored) with 44 hand-labelled instances. First measurement with Semgrep 1.187.0: no false positives on
+any rule; recall 0.82 (WK-001), 1.0 (WK-014, 2 labels), 0.72 (WK-015), 0.85 (WK-016), with wide intervals. Method, limits and the
+misses are in that folder's `PROVENANCE.md`. The labels were made with Semgrep output in view and by text search, so they are
+not blind and not exhaustive. The OpenSSF benchmark stays the measure for the weaknesses it labels.
