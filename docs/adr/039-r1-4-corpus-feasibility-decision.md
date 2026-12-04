@@ -24,3 +24,11 @@ This follows the framework-scope recommendation (Express only in R1; no coverage
 ## Consequences
 The pilot (E5, E6) is scoped to this cohort. Growing it (more repositories, other weakness classes) needs owner 3 for rules and the
 framework-scope decision, and any new labels need the blind process in `docs/foundation/evaluation-second-reader.md`.
+
+## Amendment (4 Dec 2026): status and what is waiting on Ibrahim Hamdy
+- Status stays **proposed**. Nobody with the authority to accept it has accepted it. The cohort is already in use (the frozen split,
+  the rules-only baseline per half, the gate evaluator and the pilot design all rely on it), so the decision is in effect by
+  use but not by acceptance. That is a gap in the record, not an approval.
+- To accept: Ibrahim Hamdy (tech lead) and owner 5 (evaluation) change the status line to `accepted` with the date and who decided.
+  Until then, no document may say the cohort decision was accepted.
+- Accepting does not close the accepted gaps above. They remain open and are carried in `docs/foundation/known-gaps.md`.
