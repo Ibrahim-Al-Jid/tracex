@@ -36,12 +36,19 @@ from tracex_eval import express_corpus as ec
 from tracex_eval import ossf, split
 from tracex_eval.blind_sheet import EXT, PATTERNS, SKIP
 
-MANIFEST = ec.ROOT / "reserve-manifest.json"
-CANDIDATES = ec.ROOT / "reserve-candidates.json"
-SOURCES = ec.ROOT / "reserve-sources"
+# Two batches share this code. The default batch is the first reserve (candidates from repository search). The enriched batch
+# (TRACEX_RESERVE_BATCH=enriched) is chosen by a code search for the weakness patterns themselves, so it holds many more
+# positive lines and is biased toward projects that write these settings. Each batch has its own files and its own freeze.
+BATCH = os.environ.get("TRACEX_RESERVE_BATCH", "")
+if BATCH not in ("", "enriched"):
+    raise ValueError("TRACEX_RESERVE_BATCH must be empty or 'enriched'")
+PREFIX = "reserve-enriched" if BATCH else "reserve"
+MANIFEST = ec.ROOT / f"{PREFIX}-manifest.json"
+CANDIDATES = ec.ROOT / f"{PREFIX}-candidates.json"
+SOURCES = ec.ROOT / f"{PREFIX}-sources"
 VERSION = 2
-SALT = "tracex-express-reserve-v2:"
-SPDX = {"MIT": "MIT", "Apache-2.0": "Apache-2.0", "ISC": "ISC", "BSD-2-Clause": "BSD", "BSD-3-Clause": "BSD"}
+SALT = "tracex-express-reserve-v2-enriched:" if BATCH else "tracex-express-reserve-v2:"
+SPDX = {"MIT": "MIT", "Apache-2.0": "Apache-2.0", "ISC": "ISC", "BSD-2-Clause": "BSD-2-Clause", "BSD-3-Clause": "BSD-3-Clause"}
 MAX_KB = 30_000
 _SLUG = re.compile(r"[\w.-]+/[\w.-]+")
 
@@ -78,7 +85,12 @@ def select(candidates: list[dict[str, Any]], taken: set[str]) -> list[dict[str, 
 
 
 def corpus_slugs() -> set[str]:
-    return {slug_of(c["repository"]).lower() for c in ec.load_cases()}
+    """Repositories a reserve may not contain: the corpus, and for the enriched batch also the first reserve."""
+    taken = {slug_of(c["repository"]).lower() for c in ec.load_cases()}
+    if BATCH:
+        first = json.loads((ec.ROOT / "reserve-manifest.json").read_text(encoding="utf-8"))
+        taken |= {slug_of(c["repository"]).lower() for c in first["cases"]}
+    return taken
 
 
 def text_hits(root: Path, limit: int = 1000) -> int:
@@ -215,8 +227,85 @@ def build(candidates: list[dict[str, Any]], want: int, attempts: int) -> dict[st
             "candidates_considered": len(order), "cases": kept}
 
 
+LOOKUPS = 600
+ENRICHED_QUERIES = {
+    "WK-001": '"secure: false" session',
+    "WK-014": '"httpOnly: false"',
+    "WK-015": '"app.use(errorhandler("',
+    "WK-016": '"credentials: true" "origin: true"',
+}
+
+
+def discover_enriched(pushed_after: str, pages: int = 3, pause: float | None = None, budget_s: float = 100.0) -> list[dict[str, Any]] | None:
+    """Network, needs TRACEX_EVAL_GITHUB_TOKEN (code search is not available unauthenticated). Lists repositories that have a
+    file matching one of the four weakness patterns, then reads each one's licence, fork, archived and size from the repository
+    record. The queries are text queries about the code; no Semgrep or rule result is used. Progress is cached next to the
+    candidates file, so an interrupted run resumes; returns None while unfinished (call again)."""
+    if pause is None:
+        pause = 7.0
+    cache_path = CANDIDATES.with_suffix(".cache.json")
+    cache: dict[str, Any] = json.loads(cache_path.read_text()) if cache_path.exists() else {"pages": {}, "repos": {}}
+    t0 = time.monotonic()
+
+    def out_of_time() -> bool:
+        if time.monotonic() - t0 > budget_s:
+            cache_path.write_text(json.dumps(cache))
+            return True
+        return False
+
+    for weakness, q in ENRICHED_QUERIES.items():
+        for lang in ("JavaScript", "TypeScript"):
+            for page in range(1, pages + 1):
+                key = f"{weakness}|{lang}|{page}"
+                if key in cache["pages"]:
+                    continue
+                if out_of_time():
+                    return None
+                url = "https://api.github.com/search/code?" + urllib.parse.urlencode(
+                    {"q": f"{q} language:{lang} -path:test -path:tests -path:node_modules", "per_page": 100, "page": page})
+                items = _api(url).get("items", [])
+                time.sleep(pause)
+                cache["pages"][key] = [[i["repository"]["full_name"], weakness] for i in items]
+                if len(items) < 100:
+                    for rest in range(page + 1, pages + 1):
+                        cache["pages"][f"{weakness}|{lang}|{rest}"] = []
+                    break
+    repos: dict[str, str] = {}
+    for hits in cache["pages"].values():
+        for name, weakness in hits:
+            repos.setdefault(name.lower(), weakness)
+    # the repository records are read in the committed salted-hash order and only for the first LOOKUPS, so the cost stays bounded
+    # and the choice among the hits is outcome-blind
+    for slug in sorted(repos, key=order_key)[:LOOKUPS]:
+        if slug in cache["repos"]:
+            continue
+        if out_of_time():
+            return None
+        try:
+            r = _api(f"https://api.github.com/repos/{slug}")
+            lic = SPDX.get((r.get("license") or {}).get("spdx_id") or "")
+            ok = bool(lic and not r["fork"] and not r["archived"] and r["size"] < MAX_KB and r["pushed_at"] > pushed_after)
+            cache["repos"][slug] = {"full_name": r["full_name"], "license": lic, "fork": r["fork"], "archived": r["archived"],
+                                    "size_kb": r["size"], "pushed_at": r["pushed_at"], "default_branch": r["default_branch"],
+                                    "found_by": repos[slug]} if ok else None
+        except Exception as exc:  # noqa: BLE001  a repository that cannot be read is left out and counted
+            print(f"skipped {slug}: {exc}", file=sys.stderr)
+            cache["repos"][slug] = None
+        time.sleep(0.3)
+    cache_path.write_text(json.dumps(cache))
+    return [cache["repos"][x] for x in sorted(repos, key=order_key)[:LOOKUPS] if cache["repos"].get(x)]
+
+
 def main() -> None:
     a = sys.argv[1:]
+    if a[:1] == ["discover-enriched"] and len(a) == 2 and BATCH:
+        found = discover_enriched(a[1])
+        if found is None:
+            print("unfinished: run again")
+            return
+        CANDIDATES.write_text(json.dumps(sorted(found, key=lambda c: c["full_name"].lower()), indent=1) + "\n")
+        print(f"{len(found)} repositories")
+        return
     if a[:1] == ["discover"] and len(a) in (2, 3):
         # one licence per call keeps a call under the search rate limit; results are merged into the committed candidate file
         old = json.loads(CANDIDATES.read_text()) if CANDIDATES.exists() else []

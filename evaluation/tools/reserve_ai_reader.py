@@ -42,7 +42,7 @@ WINDOW = 3
 API = "https://openrouter.ai/api/v1/chat/completions"
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "evaluation" / "datasets" / "express-config-corpus"
-SOURCES = CORPUS / "reserve-sources"
+SOURCES = CORPUS / ("reserve-enriched-sources" if os.environ.get("TRACEX_RESERVE_BATCH") == "enriched" else "reserve-sources")
 
 SYSTEM = """You are an independent code-label reader for a security-review evaluation. You judge candidate source lines for four Express configuration weaknesses.
 

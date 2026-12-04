@@ -24,9 +24,9 @@ from typing import Any
 from tracex_eval import express_corpus as ec
 from tracex_eval import reserve, thresholds
 
-DIR = ec.ROOT / "reserve-labels"
-LABELS = ec.ROOT / "reserve-labels.json"
-LOG = Path(__file__).resolve().parents[1] / "reports" / "reserve-access-log.jsonl"
+DIR = ec.ROOT / f"{reserve.PREFIX}-labels"
+LABELS = ec.ROOT / f"{reserve.PREFIX}-labels.json"
+LOG = Path(__file__).resolve().parents[1] / "reports" / f"{reserve.PREFIX}-access-log.jsonl"
 JUDGEMENTS = ("weakness", "not_weakness", "unsure")
 REQUIRED_BLIND = {"labels", "semgrep", "other reader"}
 

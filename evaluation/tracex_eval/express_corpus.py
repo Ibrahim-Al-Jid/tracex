@@ -34,7 +34,7 @@ SOURCES = ROOT / "sources"
 DIGESTS = ROOT / "sources.digests.json"
 LINE_WINDOW = ossf.LINE_WINDOW
 WEAKNESSES = ("WK-001", "WK-014", "WK-015", "WK-016")
-PERMISSIVE = {"MIT", "Apache-2.0", "ISC", "BSD"}
+PERMISSIVE = {"MIT", "Apache-2.0", "ISC", "BSD", "BSD-2-Clause", "BSD-3-Clause"}
 _SHA = re.compile(r"[0-9a-f]{40}")
 _REPO = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+\.git")
 

@@ -66,5 +66,21 @@ def test_the_extra_candidates_are_new_and_leave_the_manifest_s_own_candidate_fil
     more = json.loads((ec.ROOT / "reserve-candidates-more.json").read_text())
     assert len(used) == 600 and more
     assert not used & {c["full_name"].lower() for c in more}
-    assert {c["license"] for c in more} <= {"Apache-2.0", "ISC", "BSD"}
+    assert {c["license"] for c in more} <= {"Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause"}
     assert all(not c["fork"] and not c["archived"] for c in more)
+
+
+def test_bsd_keeps_its_two_spdx_ids():
+    assert reserve.SPDX["BSD-2-Clause"] == "BSD-2-Clause" and reserve.SPDX["BSD-3-Clause"] == "BSD-3-Clause"
+    assert {"BSD-2-Clause", "BSD-3-Clause"} <= ec.PERMISSIVE
+
+
+def test_the_enriched_manifest_shares_no_repository_with_the_corpus_or_the_first_reserve_and_holds_no_label():
+    doc = json.loads((ec.ROOT / "reserve-enriched-manifest.json").read_text())
+    first = {reserve.slug_of(c["repository"]).lower() for c in json.loads((ec.ROOT / "reserve-manifest.json").read_text())["cases"]}
+    mine = {reserve.slug_of(c["repository"]).lower() for c in doc["cases"]}
+    assert doc["cases"] and len(mine) == len(doc["cases"])
+    assert not mine & (first | reserve.corpus_slugs())
+    assert doc["status"] in ("unlabelled", "labelled")
+    for c in doc["cases"]:
+        assert "labels" not in c and ec._SHA.fullmatch(c["commit"]) and c["license"] in reserve.SPDX.values()
