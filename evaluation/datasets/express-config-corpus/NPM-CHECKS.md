@@ -36,7 +36,7 @@ reviewer, and the interval is wide because there are few independent cases:
 - Most unpinned ranges are `*` or `latest` on runtime dependencies (47 of 59); 9 are in `devDependencies`, 1 in a vendored
   package and 2 in a manifest written with leading commas.
 - Lifecycle scripts found: 8, all hooks of the project's own setup (`husky install`, `patch-package`, `bower install`, build steps).
-  None fetches and runs unknown code. The check cannot tell these from a hostile hook, so every one needs a person.
+  `bower install` fetches packages, and none of them runs a script from a stranger. The check cannot tell these from a hostile hook, so every one needs a person.
 
 ## One defect found: a wrong line
 
