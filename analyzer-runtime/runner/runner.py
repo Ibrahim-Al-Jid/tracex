@@ -5,8 +5,9 @@ Boundary: the worker never executes a tool itself. It sends this runner a reques
 *registered* tool definition and a profile. There is no way to pass a command line. The runner
 builds the sandbox and enforces limits; it uses Python's standard library only.
 
-Backend implemented here: bubblewrap (rootless Linux namespaces). Rootless OCI images are the
-production target and are not implemented in the foundation (ADR-007, docs/foundation/known-gaps.md).
+Backends: bubblewrap (rootless Linux namespaces, the default) and rootless Podman (an OCI container run
+without root, ADR-038). The operator picks one with TRACEX_ANALYZER_BACKEND ("bwrap" or "podman"); a request
+cannot choose. Both take the same registered tool, profile and limits and return the same result.
 
 Isolation applied (each is verified by analyzer-runtime/tests/test_isolation.py):
   * new user, pid, ipc, uts, cgroup and network namespaces; no network interface but loopback-less lo
@@ -23,6 +24,7 @@ import json
 import os
 import re
 import resource
+import secrets
 import shutil
 import signal
 import subprocess
@@ -38,6 +40,11 @@ PLACEHOLDERS = {"{src}": "/work/src", "{rules}": "/work/rules", "{out}": "/work/
 # {tool_root} is substituted from the request's tool_root (installed tool location), never from user input
 SYSTEM_BINDS = ["/usr", "/etc/alternatives", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d",
                 "/etc/ssl/certs", "/etc/localtime"]
+
+
+BACKENDS = ("bwrap", "podman")
+# Podman runs the tool from an image that already holds it; {tool_root} is the tool's path inside that image.
+DEFAULT_IMAGE_TOOL_ROOT = "/opt/sg"
 
 
 class RunnerError(Exception):
@@ -163,6 +170,49 @@ def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out:
     return cmd
 
 
+def podman_command(profile: dict, tool: dict, src: Path, rules: Path | None, out: Path, image: str, name: str,
+                   extra_ro: list[tuple[str, str]], extra_args: dict[str, str], limits: dict,
+                   image_tool_root: str | None, targets: list[str] | None = None) -> list[str]:
+    """The rootless Podman equivalent of bwrap_command: the same read-only inputs, one writable scratch dir, no
+    network, no capabilities, a read-only root and private tmpfs mounts, with the limits the container runtime can
+    express. RLIMIT_AS has no Podman flag, so the memory bound there is the cgroup limit (see ADR-040)."""
+    # No --userns=keep-id: it makes Podman copy and re-own every image layer for the new mapping, which fails for
+    # files whose owner is outside the user's subuid range (Semgrep's wheel has some). With the default rootless
+    # mapping the container's root is the unprivileged host user, so the scratch directory is writable and nothing
+    # is root on the host; every capability is dropped. --user=0:0 is explicit because an image may name another
+    # user (the worker image runs as 'tracex'), which would map to a subuid that cannot write the scratch directory.
+    cmd = ["podman", "run", "--rm", "--name", name, "--pull=never", "--network=none", "--read-only",
+           "--cap-drop=all", "--security-opt=no-new-privileges", "--security-opt=label=disable",
+           "--user=0:0", "--no-hosts", "--workdir=/work", "--log-driver=none",
+           "--tmpfs=/tmp:rw,exec,nosuid,nodev", "--tmpfs=/home:rw,exec,nosuid,nodev"]
+    if "wall_seconds" in limits:
+        cmd.append(f"--timeout={int(limits['wall_seconds'])}")
+    if "memory_bytes" in limits:
+        cmd += [f"--memory={limits['memory_bytes']}", f"--memory-swap={limits['memory_bytes']}"]
+    if "max_processes" in limits:
+        cmd += [f"--pids-limit={limits['max_processes']}", f"--ulimit=nproc={limits['max_processes']}:{limits['max_processes']}"]
+    if "cpu_seconds" in limits:
+        cmd.append(f"--ulimit=cpu={limits['cpu_seconds']}:{limits['cpu_seconds'] + 5}")
+    if "max_open_files" in limits:
+        cmd.append(f"--ulimit=nofile={limits['max_open_files']}:{limits['max_open_files']}")
+    if "max_file_bytes" in limits:
+        cmd.append(f"--ulimit=fsize={limits['max_file_bytes']}:{limits['max_file_bytes']}")
+    cmd.append("--ulimit=core=0:0")
+    cmd += ["-v", f"{src}:/work/src:ro", "-v", f"{out}:/work/out:rw"]
+    if rules is not None:
+        cmd += ["-v", f"{rules}:/work/rules:ro"]
+    for host, inside in extra_ro:
+        cmd += ["-v", f"{host}:{inside}:ro"]
+    for key, val in profile.get("env", {}).items():
+        cmd += ["--env", f"{key}={val}"]
+    placeholders = dict(extra_args)
+    if image_tool_root:
+        placeholders["{tool_root}"] = image_tool_root
+    cmd += [image]
+    cmd += expand_argv(tool["argv"], placeholders, targets)
+    return cmd
+
+
 def _limiter(limits: dict):
     def apply() -> None:
         os.setsid()
@@ -178,6 +228,24 @@ def _limiter(limits: dict):
         if "max_file_bytes" in limits:
             resource.setrlimit(resource.RLIMIT_FSIZE, (limits["max_file_bytes"], limits["max_file_bytes"]))
     return apply
+
+
+def _runner_env(backend: str) -> dict[str, str]:
+    """Podman needs its own session variables to find the user's runtime directory; nothing else is passed on."""
+    env = {"PATH": "/usr/bin:/bin"}
+    if backend == "podman":
+        for key in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "CONTAINERS_CONF", "CONTAINERS_STORAGE_CONF"):
+            if key in os.environ:
+                env[key] = os.environ[key]
+    return env
+
+
+def _remove_container(name: str) -> None:
+    try:
+        subprocess.run(["podman", "rm", "--force", "--ignore", name], stdin=subprocess.DEVNULL, capture_output=True,
+                       timeout=30, env=_runner_env("podman"), check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def dir_size(path: Path) -> int:
@@ -197,11 +265,17 @@ def run(request: dict) -> dict:
     out = Path(request["output_dir"]).resolve()
     rules = Path(request["rules_dir"]).resolve() if request.get("rules_dir") else None
     tool_root = Path(request["tool_root"]).resolve() if request.get("tool_root") else None
+    backend = os.environ.get("TRACEX_ANALYZER_BACKEND", "bwrap")
+    if backend not in BACKENDS:
+        raise RunnerError("TRACEX_ANALYZER_BACKEND must be one of: " + ", ".join(BACKENDS))
     for p, label in ((src, "source_dir"), (out, "output_dir")):
         if not p.is_dir():
             raise RunnerError(f"{label} is not a directory")
-    if shutil.which("bwrap") is None:
-        raise RunnerError("bubblewrap is not installed on this host")
+    if shutil.which(backend) is None:
+        raise RunnerError(("bubblewrap" if backend == "bwrap" else "podman") + " is not installed on this host")
+    image = os.environ.get("TRACEX_ANALYZER_IMAGE", "")
+    if backend == "podman" and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@-]{0,200}", image):
+        raise RunnerError("TRACEX_ANALYZER_IMAGE must name the image that holds the tools")
     extra_ro = []
     for host, inside in tool.get("extra_ro_binds", []):
         host_path = (REPO_ROOT / host).resolve()
@@ -217,11 +291,17 @@ def run(request: dict) -> dict:
     if not all(isinstance(k, str) and isinstance(v, str) and re.fullmatch(r"[A-Z_]{1,40}", k) for k, v in fixed_env.items()):
         raise RunnerError("malformed fixed_env in tool definition")
     profile = {**profile, "env": {**profile.get("env", {}), **fixed_env, **env_extra}}
-    cmd = bwrap_command(profile, tool, src, rules, out, tool_root, extra_ro, request.get("args", {}), request.get("targets"))
+    container = "tracex-" + secrets.token_hex(8)
+    if backend == "podman":
+        image_tool_root = os.environ.get("TRACEX_ANALYZER_IMAGE_TOOL_ROOT", DEFAULT_IMAGE_TOOL_ROOT)
+        cmd = podman_command(profile, tool, src, rules, out, image, container, extra_ro, request.get("args", {}), limits,
+                             image_tool_root if tool_root is not None else None, request.get("targets"))
+    else:
+        cmd = bwrap_command(profile, tool, src, rules, out, tool_root, extra_ro, request.get("args", {}), request.get("targets"))
     started = time.monotonic()
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            preexec_fn=_limiter(limits), env={"PATH": "/usr/bin:/bin"})  # noqa: PLW1509
+                            preexec_fn=_limiter(limits), env=_runner_env(backend))  # noqa: PLW1509
     status = "ok"
     try:
         stdout, stderr = proc.communicate(timeout=limits["wall_seconds"])
@@ -229,6 +309,8 @@ def run(request: dict) -> dict:
         status = "timeout"
         os.killpg(proc.pid, signal.SIGKILL)
         stdout, stderr = proc.communicate()
+    if backend == "podman":
+        _remove_container(container)  # killing the client does not stop the container
     elapsed_ms = int((time.monotonic() - started) * 1000)
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     peak_rss_kb = after.ru_maxrss  # largest child so far (Linux: kilobytes); a diagnostic, not a limit
@@ -246,6 +328,8 @@ def run(request: dict) -> dict:
     # declares an output file and produced none, are failures even when the exit code is in ok_exit_codes.
     if status == "ok" and stderr.lstrip().startswith(b"bwrap:"):
         status = "sandbox_failed"
+    if status != "timeout" and backend == "podman" and proc.returncode == 125:
+        status = "sandbox_failed"  # Podman itself failed (no image, no user namespace, bad option)
     if status == "ok" and tool.get("output_file") and not (out / tool["output_file"]).is_file():
         status = "missing_output"
     scratch = dir_size(out)
@@ -265,7 +349,7 @@ def run(request: dict) -> dict:
         "stdout_tail": stdout[-2000:].decode("utf-8", "replace"),
         "stderr_tail": stderr[-2000:].decode("utf-8", "replace"),
         "tool_id": tool["id"], "tool_version": tool.get("version", "unknown"),
-        "profile": profile["id"], "limits": limits,
+        "profile": profile["id"], "limits": limits, "backend": backend,
     }
 
 
