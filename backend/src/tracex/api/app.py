@@ -6,7 +6,6 @@ import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
-from functools import partial
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
@@ -32,15 +31,13 @@ from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.database.session import is_statement_timeout
 from tracex.infrastructure.observability.logging import request_id_var
-from tracex.infrastructure.secrets.aws import AwsSecretStore
-from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
+from tracex.infrastructure.secrets.store import SecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
-from tracex.intelligence.models.gateway import ModelGateway, create_gateway
-from tracex.intelligence.models.selector import ModelSelector
+from tracex.intelligence.models import wiring
+from tracex.intelligence.models.gateway import ModelGateway
 from tracex.modules.github_intake.client import DisabledGitHubClient, GitHubClient, LazyKeyGitHubClient
 from tracex.modules.identity import sessions
 from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
-from tracex.modules.model_connections.verification import is_current_ready
 from tracex.modules.reviews.service import find_scan
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
@@ -66,14 +63,9 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     limiter = limiter or PostgresRateLimiter(engine, DEFAULT_RULES)
     secret = settings.require_session_secret()
     store = store or LocalObjectStore(settings.object_store_dir)
-    development = settings.environment == "development"
     if secrets is None:
-        secrets = (LocalSecretStore(settings.secret_store_dir, secret) if development else
-                   AwsSecretStore(settings.secret_store_aws_region, settings.secret_store_aws_prefix))
-    model_gateway = model_gateway or create_gateway(
-        ModelSelector.load(settings.model_profiles_path), secrets, limits, development=development,
-        verification_timeout=settings.model_verification_timeout_seconds, is_current_ready=partial(is_current_ready, engine),
-    )
+        secrets = wiring.secret_store(settings)
+    model_gateway = model_gateway or wiring.build_gateway(engine, settings, limits, secrets=secrets)
     app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/v1/openapi.json")
 
     @app.middleware("http")

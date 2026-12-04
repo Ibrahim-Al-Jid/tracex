@@ -11,7 +11,7 @@ Foundation is built and release R1 is in progress. Reviews run the static pipeli
 Much of what is in this repository (projects, uploads, scans, findings, evidence, report, model connections, the four web screens, the single Semgrep rule) is a **reference spike** that proves the foundation end to end. It is deliberately minimal and **is not finished R1 work**; R1 replaces or extends it. Spike files carry a `REFERENCE SPIKE` comment. Everything built so far, spike included, is stage zero scope: stage zero is our own addition that covers and extends the Blueprint's P1 foundation package, and R1 starts clean. The exact inventory of what is spike, what is foundation and what does not exist is in `docs/foundation/r1-boundary.md`.
 
 ## What it does not do
-It does not run your code dynamically, does not claim to find every weakness, does not send code to a model provider (a connection can be verified with a no-content request, but no review calls a model yet), and does not replace a human review.
+It does not run your code dynamically, does not claim to find every weakness, does not send code to a model provider unless the account has a verified connection and has turned code sharing on (a scan with a ready connection sends only the JavaScript or TypeScript files its specialists asked for, with known secret shapes redacted; a connection can also be verified with a no-content request), and does not replace a human review.
 "Express" in the docs is the framework TraceX *analyses*, not the framework TraceX is built with.
 
 ## Architecture in one paragraph

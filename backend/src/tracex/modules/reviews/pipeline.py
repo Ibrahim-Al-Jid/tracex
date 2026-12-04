@@ -146,10 +146,15 @@ def process_job(
     engine: Engine, job: leases.ClaimedJob, store: ObjectStore, reg: Registry, limits: Limits, tool_root: Path,
     now: datetime, model_units: Sequence[ModelUnit] = (), specialists: SpecialistSeam | None = None,
     clock: Callable[[], datetime] | None = None,
+    seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
-    ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is deterministic.
+    ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is
+    deterministic. ``seam_for`` is the production form of the same thing: the worker passes a callable that builds the
+    seam from the connection this run pinned (``intelligence/orchestration/seam.py``), because the connection belongs
+    to the run and cannot be known before the job is claimed. The two are one seam: a run is handed at most one, and
+    ``specialists`` wins when a caller passes both, so the existing tests and any direct caller keep working.
     ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
     orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
@@ -160,7 +165,11 @@ def process_job(
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
         # the run as failed. Raised from outside, it escaped the worker's loop and the job came back for ever.
+        # Building the seam is inside for the same reason: reading the run's connection is a database read, and a
+        # read that fails has to end this attempt with a reason instead of escaping into the worker's loop.
         require_valid(reg)
+        if specialists is None and seam_for is not None:
+            specialists = seam_for(job)
         if specialists is not None:
             specialists.totals(limits)  # a seam asking for more than the review's limits is refused before any work
         with engine.begin() as c:
@@ -501,6 +510,27 @@ def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, mode
     return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now) for unit in model_units]
 
 
+def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any]:
+    """What the model layer did on this run, from the run's own rows: no prompt, no key, no provider text.
+
+    ``provider`` and ``connection_id`` are the connection the scan pinned (null for a deterministic-only run), the
+    counters are the review's own budget row, and ``models`` is what the provider was actually asked for. A reader can
+    therefore tell "no model was configured", "a model ran and spent this much", and "the model was unreachable" (the
+    fallbacks list) apart without reading a log.
+    """
+    row = c.execute(
+        text("SELECT mc.id AS connection_id, mc.provider, rb.calls, rb.charged_tokens, rb.stopped "
+             "FROM review_runs r LEFT JOIN model_connections mc ON mc.id=r.model_connection_id "
+             "LEFT JOIN review_budgets rb ON rb.project_id=r.project_id AND rb.run_id=r.id "
+             "WHERE r.project_id=:p AND r.id=:r"), {"p": project_id, "r": run_id}).one()
+    models = c.execute(
+        text("SELECT DISTINCT model FROM model_usage WHERE project_id=:p AND run_id=:r AND model IS NOT NULL "
+             "ORDER BY model"), {"p": project_id, "r": run_id}).scalars().all()
+    return {"connection_id": str(row.connection_id) if row.connection_id is not None else None,
+            "provider": row.provider, "calls": int(row.calls or 0), "charged_tokens": int(row.charged_tokens or 0),
+            "stopped": bool(row.stopped), "models": list(models)}
+
+
 def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
              plan: ScanPlan, analysis: Analysis, inventory_note: str | None, scanned: set[str],
              outcomes: list[UnitOutcome], model_enabled: bool = False) -> str:
@@ -723,13 +753,20 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
                    "exclusions": plan.exclusions + list(snap.exclusions),
                    "comparison": comparison,
                    "limitations": limitations, "partial": partial, "code_index": index.summary()}
-        if outcomes:
-            # The static answers that stood in for model judgment (D4's fallback, surfaced at review level):
-            # marked degraded, with the fixed safe message and the model accounting of the failed request.
-            payload["fallbacks"] = [
-                {"unit": o.key, "reason": o.fallback.reason, "message": o.fallback.message, "degraded": True,
-                 "model_calls": o.fallback.model_calls, "charged_tokens": o.fallback.charged_tokens}
-                for o in sorted(outcomes, key=lambda x: x.key) if o.fallback is not None]
+        # The static answers that stood in for model judgment (D4's fallback, surfaced at review level): marked
+        # degraded, with the fixed safe message and the model accounting of the failed request. Model units carry
+        # theirs (D6); the specialists and the reviewer carry theirs here, because a run that dispatched them through
+        # the worker's seam never produces a model unit at all, and a reader of the report must still be told that a
+        # model was unreachable and that the deterministic findings are what stand.
+        fallbacks = [{"unit": o.key, "reason": o.fallback.reason, "message": o.fallback.message, "degraded": True,
+                      "model_calls": o.fallback.model_calls, "charged_tokens": o.fallback.charged_tokens}
+                     for o in outcomes if o.fallback is not None]
+        fallbacks += [{"unit": f"agent:{a.agent_id}", "reason": a.fallback.reason, "message": a.fallback.message,
+                       "degraded": True, "model_calls": a.fallback.model_calls,
+                       "charged_tokens": a.fallback.charged_tokens}
+                      for a in analysis.agents if a.fallback is not None]
+        payload["fallbacks"] = sorted(fallbacks, key=lambda f: f["unit"])
+        payload["model"] = _model_summary(c, p, r)
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing
