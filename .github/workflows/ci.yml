@@ -63,6 +63,58 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+  # The journeys against a real API, database and worker: PostgreSQL, migrations, uvicorn, one worker, then the
+  # Playwright suite in apps/web/e2e/real. The mock suite above stays for fast feedback; this one proves the screens
+  # against the contracts the backend actually serves, including upload to report.
+  web-e2e-real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TRACEX_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      TRACEX_SESSION_SECRET: ci-only-secret-0123456789012345678901234567890123
+      TRACEX_OBJECT_STORE_DIR: /tmp/tracex-objects
+      TRACEX_SECRET_STORE_DIR: /tmp/tracex-secrets
+      TRACEX_ENVIRONMENT: development
+      TRACEX_COOKIE_SECURE: "false"
+      TRACEX_ALLOWED_ORIGINS: '["http://127.0.0.1:4173"]'
+      TRACEX_ANALYZER_TOOL_ROOT: /tmp/sg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -c backend/requirements.lock -e "backend[dev]"
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: /usr/bin/python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
+      - run: |
+          curl -fsSL -o /tmp/sg/bin/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/sg/bin/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/sg/bin/osv-scanner
+      - run: cd backend && alembic upgrade head
+      - name: Start the API and one worker
+        run: |
+          mkdir -p "$TRACEX_OBJECT_STORE_DIR" "$TRACEX_SECRET_STORE_DIR"
+          nohup uvicorn --factory tracex.api.main:create --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+          nohup python -m tracex.worker.main > /tmp/worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/v1/health > /dev/null && exit 0 || sleep 1; done
+          echo "the API did not become healthy"
+          tail -50 /tmp/api.log
+          exit 1
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package-lock.json}
+      - run: cd apps/web && npm ci
+      - run: cd apps/web && npx playwright install --with-deps chromium
+      - run: cd apps/web && npm run test:e2e:real
+      - if: failure()
+        run: tail -100 /tmp/api.log /tmp/worker.log
+
   evaluation:
     runs-on: ubuntu-24.04
     steps:

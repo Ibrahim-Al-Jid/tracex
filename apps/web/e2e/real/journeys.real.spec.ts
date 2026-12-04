@@ -1,0 +1,111 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/**
+ * R1 journeys against a real API, a real database and a real worker (B6). The mock suite in `e2e/journeys.spec.ts`
+ * stays for fast feedback; this one proves the screens against the contracts the backend actually serves, including
+ * the full path from an uploaded archive to the report it produced.
+ */
+const BASE = "http://127.0.0.1:4173";
+const API = "http://127.0.0.1:8000";
+const PASSWORD = "a long enough password";
+const ARCHIVE = fileURLToPath(new URL("../fixtures/express-app.zip", import.meta.url));
+const FILE_INPUT = 'input[type="file"]';
+
+// One account for the run, so the journeys do not fight over project names.
+const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async ({ request }) => {
+  const res = await request.post(`${API}/auth/register`, {
+    headers: { Origin: BASE },
+    data: { email, password: PASSWORD },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+});
+
+async function signIn(page: Page) {
+  await page.goto("/");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+}
+
+test("signs in and lands on the projects screen", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("main").getByText("No projects yet")).toBeVisible();
+});
+
+test("creates a project and lands on its workspace", async ({ page }) => {
+  await signIn(page);
+  await page.getByLabel("Project name").fill("e2e-workspace");
+  await page.getByRole("button", { name: "New Project" }).click();
+  // Creating a project opens it, so the workspace is the next screen, not the list.
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/overview$/);
+  await expect(page.getByRole("heading", { name: "e2e-workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Uploaded snapshots" })).toBeVisible();
+});
+
+test("uploads an archive, runs the review and reads the report it produced", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects");
+  await page.getByRole("main").getByRole("link", { name: "e2e-workspace" }).click();
+  await expect(page.getByRole("heading", { name: "e2e-workspace" })).toBeVisible();
+
+  await page.setInputFiles(FILE_INPUT, ARCHIVE);
+  await page.getByRole("button", { name: "Upload archive" }).click();
+  await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
+
+  await page.getByRole("button", { name: "Start scan" }).click();
+  await expect(page.getByRole("heading", { name: "Scan" })).toBeVisible();
+
+  // The worker runs the real pipeline: ingest, static analysis, report.
+  const openReport = page.getByRole("link", { name: /Open report/ });
+  await expect(openReport).toBeVisible({ timeout: 180_000 });
+  await openReport.click();
+
+  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coverage" })).toBeVisible();
+  const coverageRows = page.locator("table tbody tr");
+  await expect(coverageRows.first()).toBeVisible();
+  const rowCount = await coverageRows.count();
+  expect(rowCount).toBeGreaterThan(0);
+
+  // The export is the stored report, not a second rendering of it.
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export JSON/ }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const exported = JSON.parse(readFileSync(path, "utf8"));
+  expect(exported.format).toBe("tracex-export-2");
+  expect(exported.report.coverage.records.length).toBe(rowCount);
+
+  // Reload parity: the same stored report comes back.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await expect(coverageRows).toHaveCount(rowCount);
+});
+
+test("sends an expired session back to sign-in", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await page.goto("/projects");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("rejects a non-zip archive before uploading", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects");
+  await page.getByRole("main").getByRole("link", { name: "e2e-workspace" }).click();
+  await page.setInputFiles(FILE_INPUT, {
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not an archive"),
+  });
+  await expect(page.getByText("Upload a .zip archive. Other file types are not accepted.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+});
