@@ -73,6 +73,8 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     # One id for everything this job writes to the log and the audit trail, so a report can be followed from the
     # job's first log line to its last (the API's request id is a different, per-request id).
     request_id_var.set(f"job-{job.job_id}")
+    # The one line that joins the two ids: the API request that asked for this scan and the job that runs it.
+    log.info("job claimed", extra={"fields": {"origin_request_id": job.origin_request_id, "attempt": job.attempt}})
     metrics.observe("job_queue_age_seconds", waited)
     if waited > limits.queue_age_alert_seconds:
         log.warning("job %s waited %.0fs in the queue, past the %ds alert threshold",

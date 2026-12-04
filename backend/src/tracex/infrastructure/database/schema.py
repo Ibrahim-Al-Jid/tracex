@@ -364,7 +364,8 @@ scope_artifacts.append_constraint(sa.UniqueConstraint("scope_id", "artifact_vers
 jobs = table(
     "jobs", c("run_id", UUID), c("state", sa.Text, default="'queued'"), c("lease_generation", sa.BigInteger, default="0"),
     c("lease_until", TS, nullable=True), c("heartbeat_at", TS, nullable=True), c("attempt", sa.Integer, default="1"),
-    c("idempotency_key", sa.Text), c("leased_by", sa.Text, nullable=True), mutable=True,
+    c("idempotency_key", sa.Text), c("leased_by", sa.Text, nullable=True), c("request_id", sa.Text, nullable=True),
+    mutable=True,
 )
 project_fk(jobs, "run_id", "review_runs")
 jobs.append_constraint(sa.UniqueConstraint("run_id", "idempotency_key"))
