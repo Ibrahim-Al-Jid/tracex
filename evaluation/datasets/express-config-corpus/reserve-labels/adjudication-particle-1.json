@@ -1,0 +1,118 @@
+{
+ "adjudicator": "ai-adjudicator-particle-1",
+ "model": "particle-ai/particle-1:free",
+ "blind_to": [
+  "labels",
+  "semgrep",
+  "reader judgements"
+ ],
+ "date": "2026-12-04",
+ "lines_to_adjudicate": 15,
+ "decisions": [
+  {
+   "case": "Elpis-alpha__Teacat-Books-BE",
+   "file": "src/index.ts",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Manu577228__Fullstack-3-series-2-MERN-Login-Register-App",
+   "file": "server/index.js",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Manu577228__Fullstack-3-series-2-MERN-Login-Register-App",
+   "file": "server/index.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Manu577228__Fullstack-3-series-2-MERN-Login-Register-App",
+   "file": "server/index.js",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Mario-Mohar__little-bear-game",
+   "file": "server/app.js",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Mario-Mohar__little-bear-game",
+   "file": "server/app.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Mario-Mohar__little-bear-game",
+   "file": "server/app.js",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NazarenoCarlesso__rick-and-morty",
+   "file": "backend/src/server.ts",
+   "line": 27,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Skyborg141__Jatrify",
+   "file": "Jatrify_Backend/index.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Suats7__suaron-auction",
+   "file": "server/src/app.ts",
+   "line": 221,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Suats7__suaron-auction",
+   "file": "server/src/app.ts",
+   "line": 372,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "kaelumjs__kaelum",
+   "file": "packages/kaelum/src/app.ts",
+   "line": 404,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "kaelumjs__kaelum",
+   "file": "packages/kaelum/src/middleware/csrf.ts",
+   "line": 237,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "qodalis-solutions__cli-server-node",
+   "file": "src/create-cli-server.ts",
+   "line": 407,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "stalniy__casl-examples",
+   "file": "packages/feathersjs-blog/src/app.ts",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  }
+ ]
+}
