@@ -7,9 +7,10 @@ import { createRequire } from "node:module";
  * jsdom, which cannot judge colour or target size. This runs axe in a real browser with both rules on, in both
  * colour schemes, at a desktop width and at 320px. It answers requests by interception, like the other journeys.
  */
-// Chromium only: in the headless Firefox used for the cross-browser run the page crashed under axe on most screens, which says
-// nothing about the app. Firefox still runs every other journey (see docs/foundation/web-regression-checklist.md).
-test.skip(({ browserName }) => browserName !== "chromium", "axe runs on Chromium only");
+
+// Chromium and WebKit only. Headless Firefox lost its content process ("Page crashed") on roughly half of the axe runs on the
+// one-CPU, 2 GB machine this was tried on, with and without retries, so it gives no usable result and is not claimed.
+test.skip(({ browserName }) => browserName === "firefox", "axe crashes headless Firefox on a small machine");
 
 const axeSource = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
