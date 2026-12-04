@@ -1,0 +1,215 @@
+{
+ "source_report": "express-config-corpus-semgrep-1.187.0.json",
+ "tool": "semgrep 1.187.0, TraceX rules only, no model",
+ "split_version": 1,
+ "development": {
+  "cases": 64,
+  "cases_scanned": 64,
+  "labels": {
+   "WK-001": 9,
+   "WK-014": 2,
+   "WK-015": 13,
+   "WK-016": 10
+  },
+  "by_weakness": {
+   "WK-001": {
+    "labelled": 9,
+    "tp": 8,
+    "fp": 0,
+    "fn": 1,
+    "precision": {
+     "value": 1.0,
+     "k": 8,
+     "n": 8,
+     "wilson95": [
+      0.676,
+      1.0
+     ]
+    },
+    "recall": {
+     "value": 0.889,
+     "k": 8,
+     "n": 9,
+     "wilson95": [
+      0.565,
+      0.98
+     ]
+    }
+   },
+   "WK-014": {
+    "labelled": 2,
+    "tp": 2,
+    "fp": 0,
+    "fn": 0,
+    "precision": {
+     "value": 1.0,
+     "k": 2,
+     "n": 2,
+     "wilson95": [
+      0.342,
+      1.0
+     ]
+    },
+    "recall": {
+     "value": 1.0,
+     "k": 2,
+     "n": 2,
+     "wilson95": [
+      0.342,
+      1.0
+     ]
+    }
+   },
+   "WK-015": {
+    "labelled": 13,
+    "tp": 10,
+    "fp": 0,
+    "fn": 3,
+    "precision": {
+     "value": 1.0,
+     "k": 10,
+     "n": 10,
+     "wilson95": [
+      0.722,
+      1.0
+     ]
+    },
+    "recall": {
+     "value": 0.769,
+     "k": 10,
+     "n": 13,
+     "wilson95": [
+      0.497,
+      0.918
+     ]
+    }
+   },
+   "WK-016": {
+    "labelled": 10,
+    "tp": 9,
+    "fp": 0,
+    "fn": 1,
+    "precision": {
+     "value": 1.0,
+     "k": 9,
+     "n": 9,
+     "wilson95": [
+      0.701,
+      1.0
+     ]
+    },
+    "recall": {
+     "value": 0.9,
+     "k": 9,
+     "n": 10,
+     "wilson95": [
+      0.596,
+      0.982
+     ]
+    }
+   }
+  }
+ },
+ "holdout": {
+  "cases": 24,
+  "cases_scanned": 24,
+  "labels": {
+   "WK-001": 2,
+   "WK-014": 0,
+   "WK-015": 5,
+   "WK-016": 3
+  },
+  "by_weakness": {
+   "WK-001": {
+    "labelled": 2,
+    "tp": 1,
+    "fp": 0,
+    "fn": 1,
+    "precision": {
+     "value": 1.0,
+     "k": 1,
+     "n": 1,
+     "wilson95": [
+      0.207,
+      1.0
+     ]
+    },
+    "recall": {
+     "value": 0.5,
+     "k": 1,
+     "n": 2,
+     "wilson95": [
+      0.095,
+      0.905
+     ]
+    }
+   },
+   "WK-014": {
+    "labelled": 0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": {
+     "value": null,
+     "k": 0,
+     "n": 0,
+     "wilson95": null
+    },
+    "recall": {
+     "value": null,
+     "k": 0,
+     "n": 0,
+     "wilson95": null
+    }
+   },
+   "WK-015": {
+    "labelled": 5,
+    "tp": 3,
+    "fp": 0,
+    "fn": 2,
+    "precision": {
+     "value": 1.0,
+     "k": 3,
+     "n": 3,
+     "wilson95": [
+      0.438,
+      1.0
+     ]
+    },
+    "recall": {
+     "value": 0.6,
+     "k": 3,
+     "n": 5,
+     "wilson95": [
+      0.231,
+      0.882
+     ]
+    }
+   },
+   "WK-016": {
+    "labelled": 3,
+    "tp": 2,
+    "fp": 0,
+    "fn": 1,
+    "precision": {
+     "value": 1.0,
+     "k": 2,
+     "n": 2,
+     "wilson95": [
+      0.342,
+      1.0
+     ]
+    },
+    "recall": {
+     "value": 0.667,
+     "k": 2,
+     "n": 3,
+     "wilson95": [
+      0.208,
+      0.939
+     ]
+    }
+   }
+  }
+ }
+}

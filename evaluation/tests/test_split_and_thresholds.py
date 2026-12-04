@@ -1,0 +1,56 @@
+"""The frozen split, its baseline, and the unapproved thresholds. Offline: no network, no Semgrep."""
+
+import json
+from pathlib import Path
+
+import pytest
+from tracex_eval import express_corpus as ec
+from tracex_eval import split, thresholds
+
+BASELINE = Path(__file__).resolve().parents[1] / "reports" / "express-config-baseline-by-split.json"
+REPORT = Path(__file__).resolve().parents[1] / "reports" / "express-config-corpus-semgrep-1.187.0.json"
+
+
+def test_committed_split_is_exactly_what_the_rule_produces():
+    assert split.load() == split.freeze(), "the split moved: freezing again must give the committed file"
+
+
+def test_split_is_a_partition_of_the_corpus_and_keeps_every_multi_case_weakness_on_both_sides():
+    s = split.load()
+    ids = {c["id"] for c in ec.load_cases()}
+    assert set(s["development"]) | set(s["holdout"]) == ids and not set(s["development"]) & set(s["holdout"])
+    assert s["cases_sha256"] == split.cases_digest(), "a label changed: the split must be re-frozen under a new version"
+    held = {x["weakness_id"] for c in ec.load_cases() if c["id"] in set(s["holdout"]) for x in c["labels"]}
+    assert {"WK-001", "WK-015", "WK-016"} <= held
+
+
+def test_split_does_not_depend_on_any_scan_result(monkeypatch):
+    cases = ec.load_cases()
+    before = split.assign(cases)
+    for c in cases:  # only labels and ids are read; a changed finding list on the case changes nothing
+        c["findings"] = ["x"]
+    assert split.assign(cases) == before
+
+
+def test_changing_one_label_is_caught_by_the_digest(monkeypatch, tmp_path):
+    changed = tmp_path / "cases.json"
+    changed.write_bytes(ec.CASES.read_bytes() + b" ")
+    monkeypatch.setattr(ec, "CASES", changed)
+    assert split.cases_digest() != split.load()["cases_sha256"]
+
+
+def test_baseline_by_split_adds_up_to_the_archived_whole_run():
+    base = json.loads(BASELINE.read_text(encoding="utf-8"))
+    whole = json.loads(REPORT.read_text(encoding="utf-8"))["by_weakness"]
+    for w in ec.WEAKNESSES:
+        for k in ("tp", "fp", "fn"):
+            assert sum(base[p]["by_weakness"][w][k] for p in ("development", "holdout")) == whole[w][k]
+    again = split.summarise_by_split(json.loads(REPORT.read_text(encoding="utf-8")), split.load())
+    assert {k: base[k] for k in again} == json.loads(json.dumps(again)), "regenerate with `python -m tracex_eval.split baseline`"
+
+
+def test_thresholds_are_a_proposal_until_the_owner_approves_and_scoring_refuses_them():
+    doc = thresholds.load()
+    assert doc["status"] == "proposed" and doc["approved_by"] is None
+    with pytest.raises(thresholds.ThresholdsNotApproved):
+        thresholds.require_approved()

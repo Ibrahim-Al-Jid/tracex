@@ -1,0 +1,53 @@
+# Evaluation protocol (R1.4)
+
+Covers the Express configuration corpus (`evaluation/datasets/express-config-corpus`) and the OpenSSF subset. Both already
+existed with a rules-only run; R1.4 adds the frozen split, the per-half baseline, the adjudication protocol and the
+threshold gates.
+
+## Datasets and licences
+- Express configuration corpus: 88 public repositories pinned to full commit shas. Licences recorded per case in
+  `cases.json`: MIT 74, Apache-2.0 11, ISC 2, BSD 1. Sources are downloaded, never vendored.
+- OpenSSF CVE Benchmark: metadata vendored under MIT (`datasets/ossf-cve-benchmark/LICENSE`), sources not vendored.
+  It labels none of the four configuration weaknesses, so it cannot measure them (ADR-020).
+
+## Frozen split
+`split.json` assigns every case to `development` (64) or `holdout` (24). The rule is in `tracex_eval/split.py`: group cases
+by the weaknesses they are labelled with, order each group by a salted hash of the case id, send the first 30 percent of
+each group of two or more to the holdout. It reads labels and ids only, never a scan result. `cases_sha256` ties the split
+to the committed labels: a changed label fails the tests and needs a new split version, not an edit.
+Rules of use: development may be read and tuned on. The holdout is scored once per frozen configuration and never informs
+a rule change, prompt or threshold.
+
+Limits, stated plainly:
+- The labels were made with Semgrep output in view (`PROVENANCE.md`), and the rules were read against the whole corpus
+  before this split existed. The holdout is therefore blind from now on, not for the past. A hybrid result on it is a fair
+  test of the hybrid, not of the original rules.
+- WK-014 has two labels and both fell in development: no holdout label, so no holdout claim about WK-014.
+- Holdout counts are small (WK-001 2, WK-015 5, WK-016 3). Intervals are wide and are printed with every rate.
+
+## Rules-only baseline (Semgrep 1.187.0, TraceX rules, no model)
+Re-aggregated from the archived whole-run report, nothing re-run. Archive: `reports/express-config-baseline-by-split.json`
+from `reports/express-config-corpus-semgrep-1.187.0.json`. False positives are 0 in both halves for every rule.
+
+| Weakness | Dev labelled | Dev recall (95%) | Holdout labelled | Holdout recall (95%) |
+|---|---|---|---|---|
+| WK-001 | 9 | 0.889 (0.565 to 0.98) | 2 | 0.5 (0.095 to 0.905) |
+| WK-014 | 2 | 1.0 (0.342 to 1.0) | 0 | not measurable |
+| WK-015 | 13 | 0.769 (0.497 to 0.918) | 5 | 0.6 (0.231 to 0.882) |
+| WK-016 | 10 | 0.9 (0.596 to 0.982) | 3 | 0.667 (0.208 to 0.939) |
+
+## Adjudication protocol
+1. A label is a weakness instance judged against the weakness record in `knowledge/weaknesses/`, read in context.
+2. A second reader decides any case marked ambiguous; an unresolved one stays in `ambiguous` and is excluded from scoring,
+   never counted as a hit or a false positive.
+3. A scoring dispute is settled by changing the label with a note in the PR, which changes `cases_sha256` and so forces a new
+   split version. No label changes after a holdout result is read.
+4. Labels so far have one author (the corpus builder); no second reader has reviewed them. That is a known gap.
+
+## Thresholds
+`datasets/express-config-corpus/thresholds.json` holds proposed gates for a hybrid against this baseline. Status is
+`proposed`: the owner has not approved them, and `tracex_eval.thresholds.require_approved()` refuses until `approved_by` and
+`approved_on` are filled. They were written before any hybrid result exists. Approval is the owner's decision and is open.
+
+## Not done
+No hybrid (model) run exists, so no hybrid number is reported. The corpus was not re-scanned for this change.
