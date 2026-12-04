@@ -69,10 +69,13 @@ def summarise_by_split(report: dict[str, Any], split: dict[str, Any]) -> dict[st
     by_id = {r["id"]: r for r in report["results"]}
     out: dict[str, Any] = {}
     for part in ("development", "holdout"):
-        scored = [by_id[i]["score"] for i in split[part] if by_id[i]["status"] == "ok"]
+        # failure-inclusive: a case that was not scanned counts every label as a miss
+        cases_by_id = {c["id"]: c for c in ec.load_cases()}
+        scored = [by_id[i]["score"] if by_id[i]["status"] == "ok" else ec.failed_case_score(cases_by_id[i])
+                  for i in split[part]]
         counts = {w: sum(len([x for x in ec_case["labels"] if x["weakness_id"] == w])
                          for ec_case in ec.load_cases() if ec_case["id"] in set(split[part])) for w in ec.WEAKNESSES}
-        out[part] = {"cases": len(split[part]), "cases_scanned": len(scored), "labels": counts,
+        out[part] = {"cases": len(split[part]), "cases_scanned": sum(by_id[i]["status"] == "ok" for i in split[part]), "labels": counts,
                      "by_weakness": ec.summarise(scored)}
     return out
 
