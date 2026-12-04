@@ -50,9 +50,11 @@ export function ModelConnectionPicker({
         ))}
       </select>
       <p id={hintId} className="mt-1 text-xs text-fg-subtle">
-        {ready.length === 0
-          ? "No ready connection. Add and verify one in Settings to opt a scan in."
-          : "The scan keeps this connection for its whole run."}
+        {connections.isPending
+          ? "Loading connections…"
+          : ready.length === 0
+            ? "No ready connection. Add and verify one in Settings to opt a scan in."
+            : "The scan keeps this connection for its whole run."}
       </p>
       {connections.isError && (
         <p role="alert" className="mt-1 text-xs text-danger">
