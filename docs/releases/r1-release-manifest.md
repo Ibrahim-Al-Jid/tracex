@@ -26,26 +26,26 @@ Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return 
 
 | Capability (file in `capabilities/`) | Weakness | Capability version | Support state | Capability digest |
 |---|---|---|---|---|
-| `CAP-WK-001-express-session` | WK-001 | 1 | experimental | `7add3e7584a0a0e5b6a0fa06b0fbfc73ad3c5fc6b19d7d1e0ee34d05bddca242` |
+| `CAP-WK-001-express-session` | WK-001 | 1 | experimental | `d8d4bfa12fe5b0a36b59fc5e2bc884c2c6a3a8d0bcc8e40f9b0cc1761cb6ad4e` |
 | `CAP-WK-002-npm-lockfile` | WK-002 | 1 | experimental | `92aaef30cfd2fcb5de88b071d79e6a19ddb21e3cae2b1cfc8d5c777d17f4a6bb` |
 | `CAP-WK-003-npm-lifecycle-script` | WK-003 | 2 | experimental | `08cd929969f83584c2c528577f81d4c080f72eb3030978ba1e199783a0d0c4ea` |
 | `CAP-WK-003-npm-unpinned-range` | WK-003 | 2 | experimental | `2772748572dd2343805c7edd47db7042f4b1e73d169c1f8b2b5b9b1156cfb25a` |
-| `CAP-WK-014-express-session-httponly` | WK-014 | 1 | experimental | `27c24c665a6269a7eff08b9719fd2a536660f0ff9ff757a2423b3800c15e06fb` |
-| `CAP-WK-015-errorhandler-unconditional` | WK-015 | 1 | experimental | `59aed214dccdcea019d2d70d88e99cd615cd8204219282c8277e0f4b32f8fe10` |
-| `CAP-WK-016-cors-any-origin-credentials` | WK-016 | 1 | experimental | `8b9369769226f4096663f5eca3265d6017f89cdf8fff3283c48c954863d8b3e6` |
+| `CAP-WK-014-express-session-httponly` | WK-014 | 1 | experimental | `18acb8f834b0586d63ee27a7336302ed035d02a721a07417626a59fa7944ae4a` |
+| `CAP-WK-015-errorhandler-unconditional` | WK-015 | 1 | experimental | `782838ed9bf4e5ddc1278b67b978e7b0b7b7907e1459f825ca4875efcd5c6f09` |
+| `CAP-WK-016-cors-any-origin-credentials` | WK-016 | 1 | experimental | `5d0f8e34a94afb2382841778f7ff6c7668456db5d076358ede4a8daa0333b9d2` |
 | `CAP-WK-017-npm-non-registry-dependency` | WK-017 | 1 | experimental | `76710b0974e2e060d149a119d68c1bafafb0605dce6b903ccb08bda8945c33a6` |
 | `CAP-WK-018-npm-insecure-lockfile-source` | WK-018 | 1 | experimental | `de945f2fd4243bc3f57b9fc9f9d1323f6d1df361b9f8db8de649aaa47aa47064` |
 | `CAP-WK-019-npm-insecure-npmrc` | WK-019 | 1 | experimental | `8d251b8476f80a72ba693bded782ae9ca584de8308306022f476b9c9632278d1` |
 
 | Rule pack (`rules/<pack>/manifest.json`) | Version | Tool | Pack digest |
 |---|---|---|---|
-| `configuration` | 1 | semgrep | `afa638dfc991e7f5456a7a50ead7b373eb43c1cfc3f5dc72b6cfb7a4f3899ba0` |
+| `configuration` | 1 | semgrep | `ae31b5a8c3b2fea6d3679f9ff398fc1550b97401608e251e49750e6c597aea5c` |
 | `dependency` | 1 | osv-scanner | `1e654ff5f189e7d7db183c3914e2fbbad49bc24fee1b90e4404d5771b94defdf` |
 | `internal-checks` | 1 | internal-checks | `e0a0f6a8b1252f9bd279c16f5e3cc494f34a29559886b0838390f201ff18e626` |
 
 - Supported capability set today: all ten capabilities are `experimental`. None is `supported`. Source: the `support_state` field in each `capabilities/*.json`; `docs/roadmap.md` (C2) says the same.
 - Scope limits that bound the claim: Express only for R1 (ADR-017, `docs/adr/017-framework-scope.md`); JavaScript and TypeScript only (`languages` in the capability files).
-- These digests are for `96c71e1`, recomputed there from `load_registry()` + `require_valid()`; every value is the same as at the previous draft's commit (`4748ac3`), because no capability, tool definition, rule or weakness file changed in between. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
+- These digests are for `96c71e1`, recomputed there from `load_registry()` + `require_valid()`; five values differ from the previous draft's commit (`96c71e1`): `CAP-WK-001`, `CAP-WK-014`, `CAP-WK-015`, `CAP-WK-016` and the `configuration` pack digest, because the four Express configuration rules were widened (variable options, a namespace import) and their capability records and the pack manifest changed. The other nine digests are the same, because no capability, tool definition, rule or weakness file behind them changed. The capability versions are still 1, and the support states are still `experimental`. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
 - To reproduce (needs the backend dependencies installed): from `backend/src`, load with `load_registry()`, check with `require_valid()`, and print `capability_digest(reg, id)` and `pack_digest(reg, pack)`.
 
 ## 3. Tool, model and rule versions
@@ -75,7 +75,7 @@ Rules and knowledge:
 Model (a scan calls a model only when the caller names a ready connection for it, ADR-037):
 
 - Providers: `openai`, `anthropic`, `gemini` and `openrouter`, plus the development-only `fake` provider. Real provider adapters exist for all four (`backend/src/tracex/intelligence/models/providers.py`) and every connection is verified against the provider before use. A scan that names a ready `model_connection_id` pins it and the worker builds the model layer for that run; a scan that names none stays deterministic and says `model_not_configured`. Source code goes to a model only when the account has turned on `share_code_with_models` (`GET` and `PUT /v1/account/code-sharing`, off by default). Source: `docs/foundation/model-gateway.md`, `known-gaps.md`, ADR-037.
-- Models: the server catalogue `configs/model-profiles.json` currently names `gpt-5.4-mini` (OpenAI), `claude-haiku-5-5` (Anthropic), `gemini-3.5-flash-lite` (Gemini) and `openai/gpt-5.4-mini` through OpenRouter, with a 2,048-token output cap and a 30-second timeout each. They are configuration, not measured choices.
+- Models: the server catalogue `configs/model-profiles.json` (with a price per million input and output tokens for each, and where each was read) currently names `gpt-5.4-mini` (OpenAI), `claude-haiku-5-5` (Anthropic), `gemini-3.5-flash-lite` (Gemini) and `openai/gpt-5.4-mini` through OpenRouter, with a 2,048-token output cap and a 30-second timeout each. They are configuration, not measured choices.
 - **PLACEHOLDER (R1.3)**: the provider, model identifiers and model versions the pilot actually used.
 - Prompt and profile versions (R1.5, `backend/src/tracex/intelligence/agents/profiles/`): `AGT-001` source configuration and `AGT-002` dependency, both specialists, version 1, release R1, prompt hashes `b64ac37b` and `cb6b529e`; `AGT-003` validation reviewer, version 1, prompt hash `a47b40ce`. A run records `id@version+prompt_sha256[:8]` in `agent_runs.profile_version`. These are the profiles as committed, not a measured choice. Source: each `profile.json` and its `prompt.md`; the loader refuses a prompt whose hash does not match.
 - **PLACEHOLDER (R1.7)**: the effective configuration digest of the pilot runs.
@@ -83,7 +83,7 @@ Model (a scan calls a model only when the caller names a ready connection for it
 
 ## 4. Migration head
 
-- Alembic head: **`0020`** (`account_code_sharing`, merged in #125 at `a874b3e`). Chain from the files in `backend/migrations/versions/`: `0001` r1_core, `0002` immutability_triggers, `0003` password_auth, `0004` idempotency_records, `0005` project_purge_and_byte_reuse, `0006` rate_limit_buckets, `0007` finding_overrides, `0008` model_connection_verification, `0009` verification_history, `0010` model_not_available_status, `0011` model_usage_charged_tokens, `0012` model_usage_call_fields, `0013` verification_history_immutable, `0014` agent_runs_and_validation_evidence, `0015` review_activity_and_checkpoints, `0016` agent_rows_carry_a_unit, `0017` review_budget_in_shared_storage, `0018` asset_exposure_and_declared_criticality, `0019` review_runs_pin_a_model_connection, `0020` account_code_sharing. Each `down_revision` points to the one before; `0001` has none. `0014` to `0017` landed with R1.5 and the shared review budget after the previous draft.
+- Alembic head: **`0021`** (`job_origin_request_id`, which adds the nullable `jobs.request_id`; `0020` `account_code_sharing` was merged in #125 at `a874b3e`). Chain from the files in `backend/migrations/versions/`: `0001` r1_core, `0002` immutability_triggers, `0003` password_auth, `0004` idempotency_records, `0005` project_purge_and_byte_reuse, `0006` rate_limit_buckets, `0007` finding_overrides, `0008` model_connection_verification, `0009` verification_history, `0010` model_not_available_status, `0011` model_usage_charged_tokens, `0012` model_usage_call_fields, `0013` verification_history_immutable, `0014` agent_runs_and_validation_evidence, `0015` review_activity_and_checkpoints, `0016` agent_rows_carry_a_unit, `0017` review_budget_in_shared_storage, `0018` asset_exposure_and_declared_criticality, `0019` review_runs_pin_a_model_connection, `0020` account_code_sharing. Each `down_revision` points to the one before; `0001` has none. `0014` to `0017` landed with R1.5 and the shared review budget after the previous draft.
 - Applied by: the `migrate` service in `compose.yaml` (`alembic upgrade head`).
 - Tested: `backend/tests/test_migrations.py` has an upgrade from the previous revision with data, a schema/migration drift check, `test_downgrade_to_base_and_back` (empty database only), and the immutability, constraint, foreign-key and cascade tests, including `test_verification_history_is_append_only`. CI runs the backend job (`ci.yml`).
 - **PLACEHOLDER (R1.7)**: head at the release commit. If R1.3 to R1.7 add a migration, this number, section 8 and the CI row must change together.
@@ -109,7 +109,7 @@ What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names m
 - `isolation`: `analyzer-runtime` tests with `TRACEX_REQUIRE_ISOLATION=1` on bubblewrap, then again under rootless Podman, plus one real Semgrep scan through Podman (ADR-040). Podman is verified on that CI runner only.
 - `docker`: build both images, include the review worker, run a real scan through the stack, run the HTTP smoke test, bring the stack up, smoke test through the web proxy (health, register, sign in, session), stop, start, sign in again.
 
-Not covered by CI at `96c71e1`: `rules_manifest.py --check` is not a CI step (it was run for this draft, exit 0); the rootless OCI backend on any host other than the CI runner, the PowerShell scripts, a dedicated analyzer host, the backup and restore smoke script (`scripts/backup_restore_smoke.sh`), a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
+Not covered by CI at `96c71e1`: `rules_manifest.py --check` is not a CI step (it was run for this refresh); the rootless OCI backend on any host other than the CI runner, the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
 
 One CI flake is on record (two real-Semgrep end-to-end tests failed once and passed on re-run; cause unknown, stderr now logged). Source: `docs/foundation/known-gaps.md`.
 
@@ -146,7 +146,7 @@ Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-
 - Authentication gaps: no MFA, no email verification, no web reset-confirm screen, registration reveals whether an email exists, a 15-minute lockout can be used for denial of service on a known address, password reset delivery has no retry queue. `known-gaps.md`.
 - Sandbox: bubblewrap is tested on CI and the authoring host; the rootless Podman backend is verified on the CI runner only (ADR-040) and a dedicated analyzer host is not verified (both are sequenced after hosting, ADR-018, and stay unverified until then). `known-gaps.md`.
 - Licence items: psycopg LGPL-3.0 accepted with a re-review trigger before any distribution (ADR-012); `pgserver` (test only) declares no licence and is still open. `known-gaps.md`.
-- A backup and restore smoke script exists (`scripts/backup_restore_smoke.sh`, `docs/foundation/ops-runbook.md`): it dumps the database, restores into a scratch database and compares table row counts. It is not a CI step, this refresh did not run it, and no drill with measured RPO and RTO exists. The R6.4 backup procedure is not built (`docs/roadmap.md`).
+- A backup and restore smoke script exists (`scripts/backup_restore_smoke.sh`, `docs/foundation/ops-runbook.md`): it dumps the database, restores into a scratch database and compares table row counts. CI runs it in `migration-rollback` against the CI database. It is not a drill: no hosted database, no measured RPO or RTO. This refresh did not run it; it read the CI result. The R6.4 backup procedure is not built (`docs/roadmap.md`).
 - Security checklist, unresolved critical security issues, and approved deviations: **PLACEHOLDER (AppSec)**. This draft does not assert that none exist.
 
 ## 8. Rollback plan
@@ -186,7 +186,7 @@ Command, from `backend/` (alembic config in `backend/alembic.ini`, `TRACEX_DATAB
 | `0002` to `0001` | Drops the immutability triggers and `tracex_forbid_mutation()` (`0002_immutability_triggers.py`) | No data lost, but evidence, audit and report tables become editable until `0002` is applied again. |
 | `0001` to `base` | Drops every table (`DROPS` in `0001_r1_core.py`) | Everything in the database is lost. Only `test_downgrade_to_base_and_back` covers it, on an empty database. |
 
-Not tabulated: the downgrades above `0013` (`0014` to `0020`, which add agent and activity tables, the shared review budget, asset exposure, the model connection pin on a run and the account code-sharing column). Read each file in `backend/migrations/versions/` before downgrading past `0013`; `migration-rollback` in CI applies and reverses all of them on an empty database, which says nothing about rows.
+Not tabulated: the downgrades above `0013` (`0014` to `0021`, which add agent and activity tables, the shared review budget, asset exposure, the model connection pin on a run the account code-sharing column and the job request id column). Read each file in `backend/migrations/versions/` before downgrading past `0013`; `migration-rollback` in CI applies and reverses all of them on an empty database, which says nothing about rows.
 
 State outside the database that a downgrade does not touch: the object store in the `data` volume (uploaded ZIPs, artifacts, reports' stored objects), which only the purge job deletes; the session and CSRF configuration; the `.env` secrets. After a downgrade, objects may exist that no database row refers to. Restoring means `pg_restore` of the step 2 dump into an empty database and starting the matching image.
 
