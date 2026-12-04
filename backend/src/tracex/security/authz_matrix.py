@@ -84,6 +84,8 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("GET", "/v1/github/installations", ACCOUNT, NO_SCOPE, "List the caller's GitHub installations"),
     RoutePolicy("GET", "/v1/github/installations/{github_connection_id}/repositories", ACCOUNT, ACCOUNT_SCOPE,
                 "Repositories an installation grants"),
+    RoutePolicy("POST", "/v1/projects/{project_id}/github-intakes", ACCOUNT, PROJECT_SCOPE,
+                "Read a granted GitHub repository at a pinned commit into the project"),
     # Projects
     RoutePolicy("GET", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Read one project"),
     RoutePolicy("PATCH", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Rename a project"),

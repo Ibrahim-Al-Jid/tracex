@@ -32,6 +32,18 @@ class AccessRevoked(Exception):
     """GitHub no longer lets this installation be read."""
 
 
+class RepositoryNotGranted(Exception):
+    """The installation was not granted this repository."""
+
+
+class RefNotFound(Exception):
+    """The branch, tag or commit does not exist in the repository."""
+
+
+class ArchiveTooLarge(Exception):
+    """The repository archive is over the compressed size limit. Nothing past the limit was kept."""
+
+
 class GitHubUnavailable(Exception):
     """GitHub could not be reached or answered something unusable."""
 
@@ -51,16 +63,29 @@ class Repository:
     default_branch: str
 
 
+@dataclass(frozen=True)
+class PinnedArchive:
+    """A repository at one commit: the 40-character commit id the ref resolved to, and the archive of that commit."""
+
+    commit: str
+    data: bytes
+
+
 class GitHubClient(Protocol):
     def get_installation(self, installation_id: str) -> Installation: ...
     def list_repositories(self, installation_id: str) -> list[Repository]: ...
+    def fetch_snapshot(self, installation_id: str, full_name: str, ref: str, max_bytes: int) -> PinnedArchive: ...
 
 
 class StubGitHubClient:
     """Offline stand-in. ``installations`` maps an installation id to its repositories; ``revoked`` ids raise."""
 
     def __init__(self, installations: dict[str, list[Repository]] | None = None, revoked: set[str] | None = None,
-                 permissions: dict[str, str] | None = None) -> None:
+                 permissions: dict[str, str] | None = None,
+                 commits: dict[tuple[str, str], str] | None = None,
+                 archives: dict[tuple[str, str], bytes] | None = None) -> None:
+        self.commits = commits or {}
+        self.archives = archives or {}
         self.installations = installations or {}
         self.revoked = revoked if revoked is not None else set()
         self.permissions = permissions or dict(READ_ONLY_PERMISSIONS)
@@ -79,6 +104,20 @@ class StubGitHubClient:
         if installation_id in self.revoked or installation_id not in self.installations:
             raise AccessRevoked()
         return list(self.installations[installation_id])
+
+    def fetch_snapshot(self, installation_id: str, full_name: str, ref: str, max_bytes: int) -> PinnedArchive:
+        self.calls.append(("fetch_snapshot", f"{installation_id}:{full_name}@{ref}"))
+        if installation_id in self.revoked or installation_id not in self.installations:
+            raise AccessRevoked()
+        if full_name not in {r.full_name for r in self.installations[installation_id]}:
+            raise RepositoryNotGranted()
+        commit = self.commits.get((full_name, ref))
+        if commit is None:
+            raise RefNotFound()
+        data = self.archives[(full_name, commit)]
+        if len(data) > max_bytes:
+            raise ArchiveTooLarge()
+        return PinnedArchive(commit, data)
 
 
 def _b64(data: bytes) -> bytes:
@@ -146,6 +185,63 @@ class HttpGitHubClient:
                           json={"permissions": READ_ONLY_PERMISSIONS}).json()
         return str(body["token"])
 
+    def fetch_snapshot(self, installation_id: str, full_name: str, ref: str, max_bytes: int) -> PinnedArchive:
+        """Resolve ``ref`` to a commit and download that commit's archive, with a token limited to this one repository.
+
+        No submodule is fetched (a GitHub archive carries none) and nothing is cloned. The download is read in chunks and
+        stops, keeping nothing, as soon as it passes ``max_bytes``.
+        """
+        owner, _, name = full_name.partition("/")
+        if not owner or not name or "/" in name:
+            raise RepositoryNotGranted()
+        try:
+            response = self._http.request(
+                "POST", f"/app/installations/{installation_id}/access_tokens",
+                headers={"Authorization": f"Bearer {self._jwt()}"},
+                json={"permissions": READ_ONLY_PERMISSIONS, "repositories": [name]})
+        except httpx.HTTPError:
+            raise GitHubUnavailable() from None
+        if response.status_code == 422:
+            raise RepositoryNotGranted()
+        if response.status_code in (401, 403, 404):
+            raise AccessRevoked()
+        if response.status_code >= 400:
+            raise GitHubUnavailable()
+        token = str(response.json()["token"])
+        auth = {"Authorization": f"Bearer {token}"}
+        try:
+            found = self._http.get(f"/repos/{full_name}/commits/{ref}", headers=auth)
+        except httpx.HTTPError:
+            raise GitHubUnavailable() from None
+        if found.status_code in (404, 422):
+            raise RefNotFound()
+        if found.status_code in (401, 403):
+            raise AccessRevoked()
+        if found.status_code >= 400:
+            raise GitHubUnavailable()
+        commit = str(found.json()["sha"])
+        if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+            raise GitHubUnavailable()
+        chunks: list[bytes] = []
+        size = 0
+        try:
+            with self._http.stream("GET", f"/repos/{full_name}/zipball/{commit}", headers=auth,
+                                   follow_redirects=True) as download:
+                if download.status_code in (404, 422):
+                    raise RefNotFound()
+                if download.status_code in (401, 403):
+                    raise AccessRevoked()
+                if download.status_code >= 400:
+                    raise GitHubUnavailable()
+                for chunk in download.iter_bytes(65536):
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise ArchiveTooLarge()
+                    chunks.append(chunk)
+        except httpx.HTTPError:
+            raise GitHubUnavailable() from None
+        return PinnedArchive(commit, b"".join(chunks))
+
     def list_repositories(self, installation_id: str) -> list[Repository]:
         token = self._installation_token(installation_id)
         found: list[Repository] = []
@@ -167,6 +263,9 @@ class DisabledGitHubClient:
         raise GitHubUnavailable()
 
     def list_repositories(self, installation_id: str) -> list[Repository]:
+        raise GitHubUnavailable()
+
+    def fetch_snapshot(self, installation_id: str, full_name: str, ref: str, max_bytes: int) -> PinnedArchive:
         raise GitHubUnavailable()
 
 
@@ -191,3 +290,6 @@ class LazyKeyGitHubClient:
 
     def list_repositories(self, installation_id: str) -> list[Repository]:
         return self._real().list_repositories(installation_id)
+
+    def fetch_snapshot(self, installation_id: str, full_name: str, ref: str, max_bytes: int) -> PinnedArchive:
+        return self._real().fetch_snapshot(installation_id, full_name, ref, max_bytes)

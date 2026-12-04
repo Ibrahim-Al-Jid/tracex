@@ -46,7 +46,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
 | R1.5 | Controlled specialists and activity | P5 | In progress |
-| R1.6 | GitHub read-only intake | G1 | In progress (installations contract done, intake at a pinned commit and ZIP parity not started) |
+| R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; nothing run against real GitHub) |
 | R1.7 | Hardening, pilot and release gate | Q1, B3 | Not started |
 | R2.1 | OpenAPI and supplied evidence intake | E1 | Not started |
 | R2.2 | Contract checks, provenance and gate | E1 | Not started |
@@ -216,7 +216,7 @@ Implemented: [model gateway, provider adapters, connection verification and shar
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
-Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Not done: reading files at a pinned commit, ZIP parity, any run against the real GitHub API. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
+Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Also done, offline: reading a granted repository at a pinned commit into a project artifact, normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test. Not done: any run against the real GitHub API, and the fetch still runs inside the request transaction. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
 ### R1.5 Controlled specialists and activity (P5) - In progress
 

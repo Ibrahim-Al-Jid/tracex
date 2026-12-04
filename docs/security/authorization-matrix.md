@@ -60,6 +60,7 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | GET | `/v1/projects/{project_id}/assets` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List assets |
 | POST | `/v1/projects/{project_id}/assets` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Register a source asset |
 | PUT | `/v1/projects/{project_id}/findings/{finding_id}/override` | Signed-in account | Project belongs to the caller and the finding belongs to that project (404 otherwise) | Required | 401 | 404 | Set or remove the owner override of one finding's priority |
+| POST | `/v1/projects/{project_id}/github-intakes` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Read a granted GitHub repository at a pinned commit into the project |
 | POST | `/v1/projects/{project_id}/restore` | Signed-in account | Project belongs to the caller and is deleted, inside its restore window (410 after it, 404 once purged) | Required | 401 | 404 | Restore a deleted project inside its window |
 | GET | `/v1/projects/{project_id}/scans` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List scans |
 | POST | `/v1/projects/{project_id}/scans` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Queue a scan |
