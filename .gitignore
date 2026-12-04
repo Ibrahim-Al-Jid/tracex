@@ -13,3 +13,5 @@ evaluation/datasets/ossf-cve-benchmark/sources/
 loadtest/.data/
 evaluation/datasets/express-config-corpus/sources/
 evaluation/datasets/express-config-corpus/reserve-sources/
+evaluation/datasets/express-config-corpus/reserve-enriched-sources/
+evaluation/datasets/express-config-corpus/reserve-enriched-candidates.cache.json

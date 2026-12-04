@@ -703,7 +703,7 @@
  },
  {
   "full_name": "ares-system/abc-express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1677,
@@ -712,7 +712,7 @@
  },
  {
   "full_name": "arifmahmudrana/express-ts-mongo-grafana-loki-promtail-example",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 30,
@@ -721,7 +721,7 @@
  },
  {
   "full_name": "arifmahmudrana/node-express-typescript",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 67,
@@ -901,7 +901,7 @@
  },
  {
   "full_name": "Atlas-Tutoring/workshop-expressive-web-components",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3692,
@@ -946,7 +946,7 @@
  },
  {
   "full_name": "avoidwork/woodland",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3000,
@@ -1099,7 +1099,7 @@
  },
  {
   "full_name": "beenotung/express-long-polling",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 26,
@@ -1108,7 +1108,7 @@
  },
  {
   "full_name": "beenotung/mediapipe-nodejs",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3288,
@@ -1117,7 +1117,7 @@
  },
  {
   "full_name": "beenotung/node-data-template",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 51,
@@ -1171,7 +1171,7 @@
  },
  {
   "full_name": "Bhushith95/Zicher",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 23,
@@ -1234,7 +1234,7 @@
  },
  {
   "full_name": "BonatoGuilherme/FeedbackCell",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 218,
@@ -1252,7 +1252,7 @@
  },
  {
   "full_name": "Bowuigi/Justify",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 593,
@@ -1315,7 +1315,7 @@
  },
  {
   "full_name": "brainey/node-express-file-upload-example",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 12,
@@ -1468,7 +1468,7 @@
  },
  {
   "full_name": "centroidjs/web",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 210,
@@ -1603,7 +1603,7 @@
  },
  {
   "full_name": "coderextreme/carers.org",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 770,
@@ -1612,7 +1612,7 @@
  },
  {
   "full_name": "codespede/pwoli",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 17076,
@@ -1621,7 +1621,7 @@
  },
  {
   "full_name": "CodeureusesEnLiberte/observatoire-vif",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1902,
@@ -1639,7 +1639,7 @@
  },
  {
   "full_name": "ColorSeth22/express-spark",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 27,
@@ -1747,7 +1747,7 @@
  },
  {
   "full_name": "daggilli/express_skeleton",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 31,
@@ -1864,7 +1864,7 @@
  },
  {
   "full_name": "deandradevladimir-gif/Vinovault-2.0",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1762,
@@ -1909,7 +1909,7 @@
  },
  {
   "full_name": "detekoi/chat-theme-proxy",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1726,
@@ -2017,7 +2017,7 @@
  },
  {
   "full_name": "dianaadvancedtechacademy/JavaScript-Professional",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 31,
@@ -2044,7 +2044,7 @@
  },
  {
   "full_name": "digitalbazaar/ezcap-express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 205,
@@ -2107,7 +2107,7 @@
  },
  {
   "full_name": "divio/getting-started-with-express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 118,
@@ -2197,7 +2197,7 @@
  },
  {
   "full_name": "drae/expressive-climate-card",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 109,
@@ -2206,7 +2206,7 @@
  },
  {
   "full_name": "drae/expressive-kiosk-card",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 933,
@@ -2215,7 +2215,7 @@
  },
  {
   "full_name": "drae/expressive-library-card",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 61,
@@ -2224,7 +2224,7 @@
  },
  {
   "full_name": "drae/expressive-media-card",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 93,
@@ -2233,7 +2233,7 @@
  },
  {
   "full_name": "drae/expressive-schedule-card",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 17,
@@ -2242,7 +2242,7 @@
  },
  {
   "full_name": "drae/expressive-slider-card",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 170,
@@ -2350,7 +2350,7 @@
  },
  {
   "full_name": "ellisgl/epsiom",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1218,
@@ -2539,7 +2539,7 @@
  },
  {
   "full_name": "express-handlebars/express-handlebars",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 5502,
@@ -2548,7 +2548,7 @@
  },
  {
   "full_name": "extrawest/express-js-mongoose-crud",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 111,
@@ -2782,7 +2782,7 @@
  },
  {
   "full_name": "fluid-project/fluid-express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 704,
@@ -2791,7 +2791,7 @@
  },
  {
   "full_name": "fochkun/simple-task-manager",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 277,
@@ -2863,7 +2863,7 @@
  },
  {
   "full_name": "friends-of-hyva/magento2-react-checkout-paypal-express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 34,
@@ -2881,7 +2881,7 @@
  },
  {
   "full_name": "fu3nori/express-and-react-image-post",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 244,
@@ -2980,7 +2980,7 @@
  },
  {
   "full_name": "GeGuNa/e-cmrc-app",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2797,
@@ -3124,7 +3124,7 @@
  },
  {
   "full_name": "gmunozc/mongoose-user-history-plugin",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1148,
@@ -3133,7 +3133,7 @@
  },
  {
   "full_name": "goddtriffin/Oasis",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1412,
@@ -3277,7 +3277,7 @@
  },
  {
   "full_name": "harish-gurjar-758/chat_website",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1523,
@@ -3286,7 +3286,7 @@
  },
  {
   "full_name": "harshitj2005/node-backend-boilerplate",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 48,
@@ -3403,7 +3403,7 @@
  },
  {
   "full_name": "hritesh-saha/ZapNotes",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1293,
@@ -3430,7 +3430,7 @@
  },
  {
   "full_name": "hunter-0404/Clanvas",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3316,
@@ -3466,7 +3466,7 @@
  },
  {
   "full_name": "iamHaneef/fullstack-development-labs",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 19294,
@@ -3475,7 +3475,7 @@
  },
  {
   "full_name": "iamkabelomoobi/work-whiz",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2226,
@@ -3538,7 +3538,7 @@
  },
  {
   "full_name": "Ielfran/URL-shortner-CLI-node-express-",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 12,
@@ -3745,7 +3745,7 @@
  },
  {
   "full_name": "iplaylf2/shajara",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2633,
@@ -4060,7 +4060,7 @@
  },
  {
   "full_name": "johnson-elugbadebo/rag-chatbot-ai-sdk",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 253,
@@ -4240,7 +4240,7 @@
  },
  {
   "full_name": "kaanbusu/collabcore",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 45,
@@ -4276,7 +4276,7 @@
  },
  {
   "full_name": "kaku-coder/expense-tracker-ts",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 65,
@@ -4303,7 +4303,7 @@
  },
  {
   "full_name": "kanishkas-93/express",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 45,
@@ -4537,7 +4537,7 @@
  },
  {
   "full_name": "krittikabiswas/Simple-Auth-API",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 17,
@@ -4564,7 +4564,7 @@
  },
  {
   "full_name": "kubiak-calpoly/csc-307-cypress",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 4,
@@ -4636,7 +4636,7 @@
  },
  {
   "full_name": "labithiotis/express-list-routes",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 257,
@@ -4708,7 +4708,7 @@
  },
  {
   "full_name": "leontappe/rest-counters-express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2828,
@@ -4744,7 +4744,7 @@
  },
  {
   "full_name": "LinusAuditore/claude-m3-expressive-theme",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 41,
@@ -4843,7 +4843,7 @@
  },
  {
   "full_name": "lucerion/express-app-template",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 103,
@@ -4852,7 +4852,7 @@
  },
  {
   "full_name": "lucerion/express-datastar-app-template",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 49,
@@ -4861,7 +4861,7 @@
  },
  {
   "full_name": "lucmsilva651/http-codes-test-api",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2,
@@ -4870,7 +4870,7 @@
  },
  {
   "full_name": "lucmsilva651/last-fm-status-api",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3,
@@ -4996,7 +4996,7 @@
  },
  {
   "full_name": "mapbox/expression-jamsession",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 319,
@@ -5014,7 +5014,7 @@
  },
  {
   "full_name": "marcoarruda/express-api-chart",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1439,
@@ -5068,7 +5068,7 @@
  },
  {
   "full_name": "matheusGta5HUb/biblioteca-express-pg",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 12,
@@ -5122,7 +5122,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_AbkVerz",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 59,
@@ -5131,7 +5131,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_BMI",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 62,
@@ -5140,7 +5140,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_Cassandra_Microblogging",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 86,
@@ -5149,7 +5149,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_GraphQL_Artikel",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 132,
@@ -5158,7 +5158,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_GraphQL_Buecher",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 52,
@@ -5167,7 +5167,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_IataCodes",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 45,
@@ -5176,7 +5176,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_IataCodesMitSQLite",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 130,
@@ -5185,7 +5185,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_Kantinenplan",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 46,
@@ -5194,7 +5194,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_KfzKennzeichenMitLowdb",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 121,
@@ -5203,7 +5203,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_KfzKennzeicherChecker",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 35,
@@ -5212,7 +5212,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_LinkShortenerMitMQTT",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 199,
@@ -5221,7 +5221,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_Palindromchecker",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 29,
@@ -5230,7 +5230,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_Redis_LinkBaum",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 23,
@@ -5239,7 +5239,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_Redis_Produktdatenbank",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 206,
@@ -5248,7 +5248,7 @@
  },
  {
   "full_name": "MDecker-MobileComputing/Nodejs_Express_StudiVerwaltung",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 117,
@@ -5302,7 +5302,7 @@
  },
  {
   "full_name": "Mehver/Timetender",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3987,
@@ -5491,7 +5491,7 @@
  },
  {
   "full_name": "montasim/github-readme-counter",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 77,
@@ -5527,7 +5527,7 @@
  },
  {
   "full_name": "moxondev/api",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1579,
@@ -5599,7 +5599,7 @@
  },
  {
   "full_name": "mstatt/expressivity_docker_No_Deepgram",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2669,
@@ -5653,7 +5653,7 @@
  },
  {
   "full_name": "MustafaAjnawala/NodeJS-URL-shortener",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 52,
@@ -6103,7 +6103,7 @@
  },
  {
   "full_name": "ovokpus/us-city-api",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1520,
@@ -6148,7 +6148,7 @@
  },
  {
   "full_name": "papandreou/express-compiless",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 183,
@@ -6157,7 +6157,7 @@
  },
  {
   "full_name": "papandreou/express-extractheaders",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 167,
@@ -6166,7 +6166,7 @@
  },
  {
   "full_name": "papandreou/express-processimage",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 4094,
@@ -6292,7 +6292,7 @@
  },
  {
   "full_name": "pieter19998/nodejs-express-graphql",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 62,
@@ -6661,7 +6661,7 @@
  },
  {
   "full_name": "RajatYadav01/agentapply",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 240,
@@ -6670,7 +6670,7 @@
  },
  {
   "full_name": "RajatYadav01/dealsignal",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 166,
@@ -6679,7 +6679,7 @@
  },
  {
   "full_name": "RajatYadav01/kube-credential-system",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2484,
@@ -6688,7 +6688,7 @@
  },
  {
   "full_name": "RajatYadav01/noter",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 9096,
@@ -6697,7 +6697,7 @@
  },
  {
   "full_name": "RajatYadav01/rent-your-place",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 14393,
@@ -6706,7 +6706,7 @@
  },
  {
   "full_name": "RajatYadav01/taskpilot",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 183,
@@ -6913,7 +6913,7 @@
  },
  {
   "full_name": "Robonomics/xrt-total-supply",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 33,
@@ -6994,7 +6994,7 @@
  },
  {
   "full_name": "RyanMakesAndBreaksStuff/ExpressionBuilder_PPTB",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3387,
@@ -7237,7 +7237,7 @@
  },
  {
   "full_name": "SBU-BMI/cancer-data-bridge",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 60,
@@ -7246,7 +7246,7 @@
  },
  {
   "full_name": "SBU-BMI/redis-kue-express-test",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 16,
@@ -7354,7 +7354,7 @@
  },
  {
   "full_name": "Sergey-Hakobyan/my-wheather",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 756,
@@ -7372,7 +7372,7 @@
  },
  {
   "full_name": "seth-aker/infinite-sudoku",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 3517,
@@ -7705,7 +7705,7 @@
  },
  {
   "full_name": "sm1else-bot/soundcell",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 440,
@@ -7804,7 +7804,7 @@
  },
  {
   "full_name": "Soumyadeeps006/shiny-octo-spoon",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 59,
@@ -8011,7 +8011,7 @@
  },
  {
   "full_name": "SynapStore/Synapstore",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1917,
@@ -8137,7 +8137,7 @@
  },
  {
   "full_name": "tejasash2005-sketch/voting-system-",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 271,
@@ -8254,7 +8254,7 @@
  },
  {
   "full_name": "themost-framework/express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 2357,
@@ -8263,7 +8263,7 @@
  },
  {
   "full_name": "themost-framework/express-batch",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 577,
@@ -8344,7 +8344,7 @@
  },
  {
   "full_name": "tomaschochola/react-material-design-expressive",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1838,
@@ -8353,7 +8353,7 @@
  },
  {
   "full_name": "tomaschochola/template-express-api",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 587,
@@ -8380,7 +8380,7 @@
  },
  {
   "full_name": "toyoshim/momolog",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 9,
@@ -8407,7 +8407,7 @@
  },
  {
   "full_name": "trenskow/app-express",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 799,
@@ -8416,7 +8416,7 @@
  },
  {
   "full_name": "trenskow/express-addons",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 151,
@@ -8452,7 +8452,7 @@
  },
  {
   "full_name": "tvanbeek/express-iiif",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 10976,
@@ -8497,7 +8497,7 @@
  },
  {
   "full_name": "undeadbeef/random-api",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 23,
@@ -8506,7 +8506,7 @@
  },
  {
   "full_name": "unexpectedjs/unexpected-express",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 754,
@@ -8515,7 +8515,7 @@
  },
  {
   "full_name": "UNIITY-Team/SEDAP-Express-WebValidator",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 46,
@@ -8641,7 +8641,7 @@
  },
  {
   "full_name": "VROOM-Project/vroom-express",
-  "license": "BSD",
+  "license": "BSD-2-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 124,
@@ -8731,7 +8731,7 @@
  },
  {
   "full_name": "Web4Jobs-afr/express-bground-pkg",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 24,
@@ -8740,7 +8740,7 @@
  },
  {
   "full_name": "Web4Jobs/boilerplate-backend-express-bground-pkg",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 11,
@@ -8866,7 +8866,7 @@
  },
  {
   "full_name": "Xerren09/express-route-loader",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 24,
@@ -8893,7 +8893,7 @@
  },
  {
   "full_name": "xx2468171796/nodepass112",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 671,
@@ -8911,7 +8911,7 @@
  },
  {
   "full_name": "y-ra/NUCircle",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 1157,
@@ -9028,7 +9028,7 @@
  },
  {
   "full_name": "Zack-911/ForgeExpress",
-  "license": "BSD",
+  "license": "BSD-3-Clause",
   "fork": false,
   "archived": false,
   "size_kb": 152,
