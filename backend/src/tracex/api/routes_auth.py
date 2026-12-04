@@ -129,9 +129,9 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
                          conn: Connection = Depends(conn_dep)) -> dict[str, bool]:
         """Choose whether a scan that uses a model may send source code to it. Off by default.
 
-        Setting the same value twice changes nothing, so the route needs no Idempotency-Key. The worker reads the
-        value on each run (``seam.share_code_for_run``), so the next run follows it and a run already started keeps
-        what it started with.
+        Setting the same value twice changes nothing, so the route needs no Idempotency-Key. The worker asks
+        ``seam.share_code_for_run`` before every task of a run, so the change follows it before the next task:
+        turning it off mid-scan stops source going out for the remaining tasks.
         """
         before = conn.execute(text("SELECT share_code_with_models FROM accounts WHERE id=:a FOR UPDATE"),
                               {"a": p.account_id}).scalar_one()
