@@ -182,7 +182,7 @@ export function ReportPage() {
       )}
 
       <h2 id="coverage-h" className="mt-8 text-sm font-semibold">Coverage</h2>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface">
+      <div role="region" aria-labelledby="coverage-h" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">
         <table className="w-full text-left text-xs">
           <caption className="sr-only">Every registered check and whether it ran</caption>
           <thead className="border-b border-border text-fg-subtle">
