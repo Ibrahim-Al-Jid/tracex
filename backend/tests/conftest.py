@@ -73,3 +73,33 @@ def engine(migrated_url: str) -> Iterator[Engine]:
         yield eng
     finally:
         eng.dispose()
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """CI splits the suite across machines: TRACEX_TEST_SHARD="i/n" keeps every n-th test of the sorted test ids.
+
+    The split is by test, deterministic and disjoint, so n shards together run exactly the tests one run would
+    (the CI aggregate job checks that against a full collection). TRACEX_TEST_SHARD_IDS names a file that receives
+    the ids this shard selected. Unset, nothing changes and every test runs.
+    """
+    spec = os.environ.get("TRACEX_TEST_SHARD")
+    if not spec:
+        return
+    try:
+        index_text, count_text = spec.split("/")
+        index, count = int(index_text), int(count_text)
+    except ValueError:
+        raise pytest.UsageError(f"TRACEX_TEST_SHARD must look like 2/4, got {spec!r}") from None
+    if not 1 <= index <= count:
+        raise pytest.UsageError(f"TRACEX_TEST_SHARD index out of range: {spec!r}")
+    ordered = sorted(item.nodeid for item in items)
+    if len(set(ordered)) != len(ordered):
+        raise pytest.UsageError("duplicate test ids, so the suite cannot be split safely")
+    keep = {nodeid for position, nodeid in enumerate(ordered) if position % count == index - 1}
+    selected = [item for item in items if item.nodeid in keep]
+    dropped = [item for item in items if item.nodeid not in keep]
+    config.hook.pytest_deselected(items=dropped)
+    items[:] = selected
+    ids_file = os.environ.get("TRACEX_TEST_SHARD_IDS")
+    if ids_file:
+        Path(ids_file).write_text("".join(item.nodeid + "\n" for item in selected), encoding="utf-8")

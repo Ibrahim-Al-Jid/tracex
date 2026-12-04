@@ -6,8 +6,29 @@ on:
 permissions:
   contents: read
 jobs:
-  backend:
+  # The backend suite is split over four machines (a matrix of shards) and the required check keeps its name:
+  # `backend` below is an aggregate that fails unless the static checks and every shard passed and the shards
+  # together ran exactly the tests a full collection finds. Branch protection keeps requiring `backend`;
+  # `backend-static` and `backend-tests (n)` are new check names behind it.
+  backend-static:
     runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
+      - run: pip install -c backend/requirements.lock -e "backend[dev]"
+      - run: ruff check backend evaluation loadtest
+      - run: cd backend && mypy src
+      - run: python backend/scripts/export_openapi.py --check
+      - run: python scripts/version_manifest.py
+      - run: python scripts/advisory_snapshot.py
+      - run: TRACEX_SESSION_SECRET=0123456789012345678901234567890123456789 docker compose config -q
+  backend-tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:16
@@ -17,13 +38,13 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TRACEX_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      TRACEX_TEST_SHARD: ${{ matrix.shard }}/4
+      TRACEX_TEST_SHARD_IDS: /tmp/shard-ids.txt
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
       - run: pip install -c backend/requirements.lock -e "backend[dev]"
-      - run: ruff check backend evaluation loadtest
-      - run: cd backend && mypy src
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: /usr/bin/python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
@@ -31,11 +52,47 @@ jobs:
           curl -fsSL -o /tmp/sg/bin/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
           echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/sg/bin/osv-scanner" | sha256sum -c -
           chmod +x /tmp/sg/bin/osv-scanner
+      # What a full run would collect depends on the tools present (some tests are skipped at import without Semgrep,
+      # OSV-Scanner or bubblewrap), so the reference list is collected here, in the shards' own environment.
+      - name: Collect every test id in this environment (the shards must add up to this list)
+        run: |
+          set -e
+          cd backend
+          env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q | grep '::' | sort > /tmp/collected-ids.txt
+          test -s /tmp/collected-ids.txt
+          wc -l /tmp/collected-ids.txt
       - run: cd backend && python -m pytest tests -q
-      - run: python backend/scripts/export_openapi.py --check
-      - run: python scripts/version_manifest.py
-      - run: python scripts/advisory_snapshot.py
-      - run: TRACEX_SESSION_SECRET=0123456789012345678901234567890123456789 docker compose config -q
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "shard-ids-${{ matrix.shard }}"
+          path: |
+            /tmp/shard-ids.txt
+            /tmp/collected-ids.txt
+          retention-days: 3
+          if-no-files-found: error
+  backend:
+    needs: [backend-static, backend-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Static checks and every shard must have passed
+        run: |
+          echo "static: ${{ needs.backend-static.result }}  shards: ${{ needs.backend-tests.result }}"
+          test "${{ needs.backend-static.result }}" = success
+          test "${{ needs.backend-tests.result }}" = success
+      - uses: actions/download-artifact@v4
+        with: {path: /tmp/ids}
+      - name: The shards ran exactly the tests a full collection finds, each once
+        run: |
+          set -e
+          ls /tmp/ids
+          test "$(ls -d /tmp/ids/shard-ids-* | wc -l)" = 4
+          for d in /tmp/ids/shard-ids-*; do cmp "$d/collected-ids.txt" /tmp/ids/shard-ids-1/collected-ids.txt; done  # every shard saw the same suite
+          cat /tmp/ids/shard-ids-*/shard-ids.txt | sort > /tmp/ran.txt
+          sort /tmp/ids/shard-ids-1/collected-ids.txt > /tmp/collected.txt
+          echo "collected: $(wc -l < /tmp/collected.txt)  ran across shards: $(wc -l < /tmp/ran.txt)"
+          cmp /tmp/collected.txt /tmp/ran.txt
   web:
     runs-on: ubuntu-24.04
     defaults:
