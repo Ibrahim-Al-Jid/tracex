@@ -125,6 +125,19 @@ export type StageState = "queued" | "running" | "completed" | "skipped" | "faile
 export interface Scan { scan_id: string; state: ScanState; message: string; ended_at: string | null }
 export interface ScanList { items: Scan[]; next_cursor: string | null }
 export interface Stage { stage: string; label: string; state: StageState; message: string | null; reason_code: string | null; started_at: string | null; ended_at: string | null }
+/** One specialist or reviewer run, in public words (the status contract's `agents`). */
+export interface ScanAgent {
+  agent_id: string;
+  name: string;
+  state: StageState;
+  reason_code: string | null;
+  message: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  model_calls: number;
+  tokens: number;
+}
+
 export interface ScanStatus {
   scan_id: string;
   state: ScanState;
@@ -134,6 +147,8 @@ export interface ScanStatus {
   ended_at: string | null;
   failure: { reason_code?: string; message?: string } | null;
   stages: Stage[];
+  /** Specialist and reviewer runs; empty when no model analysis ran. */
+  agents: ScanAgent[];
   report_available: boolean;
 }
 export interface ProjectList { items: Project[]; next_cursor: string | null }
