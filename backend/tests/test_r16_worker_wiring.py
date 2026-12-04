@@ -1,0 +1,99 @@
+"""D3/D4/D5: the worker is wired to the seam, and the seam it builds is the run's own.
+
+The seam module is tested against a real dispatch; this is the wire above it. It is pinned here because the gap the
+R1 handover found was exactly a missing wire: every piece worked and the worker passed ``specialists=None``, so a
+real scan never sent a request. A later change that drops the factory, or hands the pipeline a seam built for another
+run, fails these tests rather than quietly returning every scan to deterministic-only.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+from sqlalchemy import Engine, text
+
+from helpers import make_world
+from tracex.core.limits import load_limits
+from tracex.core.settings import Settings
+from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.modules.reviews import pipeline
+from tracex.worker import main as worker_main
+
+LIMITS = load_limits()
+
+
+class _Gateway:
+    """Enough of a gateway to build a seam with: nothing here dispatches."""
+
+
+def _connection(engine: Engine, account_id, provider: str = "openai") -> uuid.UUID:
+    with engine.begin() as c:
+        return c.execute(
+            text("INSERT INTO model_connections(account_id,provider,secret_ref,status,verified_at) "
+                 "VALUES (:a,:p,'secret://k','ready',now()) RETURNING id"),
+            {"a": account_id, "p": provider},
+        ).scalar_one()
+
+
+def _pin(engine: Engine, run_id, connection_id) -> None:
+    with engine.begin() as c:
+        c.execute(text("UPDATE review_runs SET model_connection_id=:c WHERE id=:r"), {"c": connection_id, "r": run_id})
+
+
+def _job(engine: Engine) -> leases.ClaimedJob:
+    with engine.begin() as c:
+        claimed = leases.claim_next(c, "w1", dt.datetime(2026, 1, 1, tzinfo=dt.UTC), 60)
+    assert isinstance(claimed, leases.ClaimedJob)
+    return claimed
+
+
+def test_the_worker_builds_a_seam_for_the_connection_the_run_pinned(engine: Engine) -> None:
+    world = make_world(engine, with_job=True)
+    _pin(engine, world["run_id"], _connection(engine, world["account_id"], "anthropic"))
+    factory = worker_main.SeamFactory(engine, _Gateway(), Settings(session_secret="s" * 40))  # type: ignore[arg-type]
+    seam = factory(_job(engine))
+    assert seam is not None
+    assert seam.model.provider == "anthropic"
+    # the account has not turned code sharing on, so the seam sends no source (D7)
+    assert seam.share_code is False
+
+
+def test_the_seam_reads_the_code_sharing_setting_at_dispatch_time(engine: Engine) -> None:
+    """A setting turned off between the scan and the call is honoured: it is read per run, never remembered on the run."""
+    world = make_world(engine, with_job=True)
+    _pin(engine, world["run_id"], _connection(engine, world["account_id"]))
+    with engine.begin() as c:
+        c.execute(text("UPDATE accounts SET share_code_with_models=true WHERE id=:a"), {"a": world["account_id"]})
+    seam = worker_main.SeamFactory(engine, _Gateway(), Settings(session_secret="s" * 40))(_job(engine))  # type: ignore[arg-type]
+    assert seam is not None and seam.share_code is True
+
+
+def test_a_run_that_pinned_no_connection_gets_no_seam(engine: Engine) -> None:
+    """The deterministic-only scan, which is what every scan was before this wire existed, stays one."""
+    make_world(engine, with_job=True)
+    factory = worker_main.SeamFactory(engine, _Gateway(), Settings(session_secret="s" * 40))  # type: ignore[arg-type]
+    assert factory(_job(engine)) is None
+
+
+def test_run_once_hands_the_factory_to_the_pipeline(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The wire under test: a claimed job is processed with the factory, not with a seam and not with nothing."""
+    make_world(engine, with_job=True)
+    seen: dict[str, object] = {}
+
+    def capture(*_args: object, **kwargs: object) -> str:
+        seen.update(kwargs)
+        return "completed"
+
+    monkeypatch.setattr(pipeline, "process_job", capture)
+    factory = Mock(name="seam_for")
+    settings = Settings(session_secret="s" * 40, analyzer_tool_root=Path("/tmp/sg"))
+    state = worker_main.run_once(engine, settings, LIMITS, LocalObjectStore(tmp_path / "obj"), "w1",
+                                 lambda: dt.datetime(2026, 1, 1, tzinfo=dt.UTC), seam_for=factory)
+    assert state == "completed"
+    assert seen["seam_for"] is factory
+    assert seen["specialists"] is None  # the factory is the only way model work reaches the pipeline
