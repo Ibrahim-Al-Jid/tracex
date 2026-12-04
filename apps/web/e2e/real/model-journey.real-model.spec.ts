@@ -10,10 +10,14 @@ import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./suppor
  *
  *   TRACEX_REAL_MODEL_KEY=...  TRACEX_REAL_MODEL_PROVIDER=openrouter  npm run test:e2e:real -- model-journey
  *
+ * A run with a key must show the model was called. TRACEX_REAL_MODEL_ALLOW_ZERO_CALLS=1 is the explicit no-key mode
+ * that lets a run finish on zero calls, for a check of the page rather than of the model path.
+ *
  * Steps to run it, what it proves and what it does not are in docs/foundation/real-model-journey.md.
  */
 const key = process.env.TRACEX_REAL_MODEL_KEY ?? "";
 const provider = process.env.TRACEX_REAL_MODEL_PROVIDER ?? "openrouter";
+const allowZeroCalls = process.env.TRACEX_REAL_MODEL_ALLOW_ZERO_CALLS === "1";
 
 test.skip(key === "", "TRACEX_REAL_MODEL_KEY is not set, so the real-model journey does not run");
 
@@ -52,7 +56,22 @@ test("verifies a real provider connection, pins it to a scan and opens a report 
   await expect(openReport).toBeVisible({ timeout: 480_000 });
   await openReport.click();
   await expect(page.getByRole("heading", { name: "Model use" })).toBeVisible();
-  // The report names the provider that was pinned. Whether the count is above zero depends on what the review sends to a
-  // model today, so the spec checks the line is there and the runner reads the number (see the runbook).
-  await expect(page.getByText(new RegExp(`${provider} \\(.+\\): \\d+ calls?`))).toBeVisible();
+  // The report names the provider that was pinned, and it has to say the model was called. A key was set and the
+  // connection is ready, so a report that records no call did not exercise the model path: that is a failed journey,
+  // not a green one that proves nothing. Only the explicit no-key mode may finish on zero calls.
+  const modelUse = page.locator("#model-h + p");
+  await expect(modelUse).toBeVisible();
+  const line = (await modelUse.textContent()) ?? "";
+  const match = new RegExp(`${provider} \\(.*\\): (\\d+) calls?`).exec(line);
+  expect(match, `the Model use line records no call count: "${line}"`).not.toBeNull();
+  const calls = Number(match?.[1]);
+  if (calls === 0 && !allowZeroCalls) {
+    throw new Error(
+      `the report records 0 model calls for ${provider} with TRACEX_REAL_MODEL_KEY set, so this run did not exercise ` +
+        "the model path. Either the review sent nothing to the model, or the call was refused: read the coverage " +
+        "records and the limitations on the report before recording this run as anything. " +
+        "TRACEX_REAL_MODEL_ALLOW_ZERO_CALLS=1 is for a deliberate no-key-mode check, which proves the page and not " +
+        "the model.",
+    );
+  }
 });
