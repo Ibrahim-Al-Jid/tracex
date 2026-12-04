@@ -67,6 +67,19 @@ carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without 
   `openrouter_upstream`. Prices came from the same providers' pricing pages on the same day; see
   [model-gateway.md](model-gateway.md). This is a documentation check, not a live one: it proves the ids exist and are
   spelled as the provider spells them, not that a key can reach them, which is what the catalogue check above does.
+- **Catalogue prices, 4 Dec 2026.** Each rate in [the catalogue](../../configs/model-profiles.json) was read from the
+  provider's own pricing page rather than a reseller or an aggregator. [OpenAI's pricing
+  page](https://platform.openai.com/docs/pricing) lists `gpt-5.4-mini` at $0.75 in / $4.50 out per million for short
+  context (up to 272,000 input tokens; the flex and priority tiers are cheaper and dearer, and the catalogue carries
+  the standard rate). [Anthropic's pricing
+  page](https://platform.claude.com/docs/en/about-claude/pricing) lists Claude Haiku 5.5 at $0.10 / $0.50 per MTok for
+  prompts up to 100,000 tokens and $0.50 / $2.50 above that; the catalogue carries the up-to-100k rate, and a prompt
+  that crossed the threshold would cost more than the recorded cost says. [Google's pricing
+  page](https://ai.google.dev/gemini-api/docs/pricing) lists `gemini-3.5-flash-lite` at $0.30 in / $2.50 out, output
+  including thinking tokens. [OpenRouter's model page](https://openrouter.ai/openai/gpt-5.4-mini) lists $0.75 / $4.50
+  and OpenAI among the providers it routes to, which is the catalogue's `openrouter_upstream`; its Azure route is
+  $0.825 / $4.95 and is not the one the catalogue pins. No rate here is marked unverified: each was read on the page
+  named on the date named. A provider that changes a rate is a catalogue edit, not a code change.
 - **AWS store error shapes.** The mapping is pinned against stubbed Secrets Manager answers in
   `backend/tests/test_aws_secret_store.py`: a secret scheduled for deletion and an unknown reference read as permanent
   misses, an `AccessDeniedException` reads as a refused permission, and anything else reads as an outage. What the real
