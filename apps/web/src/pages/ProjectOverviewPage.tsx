@@ -1,10 +1,12 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
 import { ArrowRight, ChevronRight, PlayCircle, ScrollText } from "lucide-react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { useProject } from "../features/projects/hooks";
+import { ModelConnectionPicker } from "../features/scans/ModelConnectionPicker";
 import { useCreateScan, useScans } from "../features/scans/hooks";
 import { useArtifacts } from "../features/uploads/hooks";
 import { UploadPanel } from "../features/uploads/UploadPanel";
@@ -28,6 +30,8 @@ export function ProjectOverviewPage() {
   const artifacts = useArtifacts(projectId);
   const scans = useScans(projectId);
   const startScan = useCreateScan(projectId);
+  // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
+  const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
 
   if (project.isPending) return <p role="status">Loading…</p>;
   if (project.error instanceof ApiError && project.error.status === 404) {
@@ -69,7 +73,13 @@ export function ProjectOverviewPage() {
         <UploadPanel projectId={projectId} />
 
         <section aria-labelledby="artifacts-h" className="rounded-lg border border-border bg-surface">
-          <h2 id="artifacts-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Uploaded snapshots</h2>
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-3">
+            <div className="min-w-0">
+              <h2 id="artifacts-h" className="text-sm font-semibold">Uploaded snapshots</h2>
+              <p className="mt-0.5 text-xs text-fg-subtle">A scan reads one snapshot. Model analysis is opt-in and pinned to the connection you pick.</p>
+            </div>
+            <ModelConnectionPicker value={modelConnectionId} onChange={setModelConnectionId} disabled={startScan.isPending} />
+          </div>
           {artifacts.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
           {artifacts.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
           {artifacts.isSuccess && artifacts.data.items.length === 0 && (
@@ -88,7 +98,7 @@ export function ProjectOverviewPage() {
                     variant="outline"
                     disabled={startScan.isPending}
                     onClick={() => {
-                      startScan.mutate({ asset_id: a.asset_id, model_connection_id: null }, { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) });
+                      startScan.mutate({ asset_id: a.asset_id, model_connection_id: modelConnectionId }, { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) });
                     }}
                   >
                     <PlayCircle size={13} aria-hidden="true" /> Start scan
