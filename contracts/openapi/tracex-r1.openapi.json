@@ -2186,6 +2186,44 @@
         "summary": "Health"
       }
     },
+    "/v1/health/live": {
+      "get": {
+        "operationId": "health_live_v1_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Live V1 Health Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Live"
+      }
+    },
+    "/v1/health/ready": {
+      "get": {
+        "operationId": "health_ready_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Ready"
+      }
+    },
     "/v1/logout": {
       "post": {
         "operationId": "logout_v1_logout_post",
