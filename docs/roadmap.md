@@ -124,14 +124,14 @@ Written but not verified on this host:
 
 - The PowerShell scripts. They have not been run on Windows, so their behaviour on Windows is unverified. The shell scripts and the compose stack are exercised on Linux in CI.
 - Rootless OCI isolation backend. Only bubblewrap is tested, and only on this host.
-- Verification of isolation on the actual dedicated analyzer host.
+- Verification of isolation on the actual dedicated analyzer host. Sequenced after hosting (ADR-018), which is the last step; not verified until then.
 
 Accepted gaps and open decisions (each is a recorded decision, not an oversight):
 
 - Offline OSV-Scanner mode. Semgrep is the only registered tool. Deferred to R1.2.
 - Licence decisions: psycopg (LGPL-3.0) accepted on 2026-12-02 (ADR-012), re-review before any distribution; pgserver declares no licence (test-only). Open.
 - Numeric limits are decided but unmeasured (ADR-016). They get revised by ADR before the pilot.
-- Framework scope (ADR-017) decided 2026-12-02: Express only. Deletion in the privacy requirements (ADR-019) decided 2026-12-02: 48-hour restore window, then permanent deletion; the rest of ADR-019 is open. Hosting and cost (ADR-018) deferred by the product owner until the project is complete.
+- Framework scope (ADR-017) decided 2026-12-02: Express only. Deletion in the privacy requirements (ADR-019) decided 2026-12-02: 48-hour restore window, then permanent deletion; the rest of ADR-019 is open. Hosting and cost (ADR-018) is the last step of the work, after everything else; the pilot against a hosted analyser, Docker-host verification and isolation verification on the dedicated host are sequenced after it and remain unverified.
 - Dataset feasibility is measured but not yet favourable: the rules cover none of the scanned cases' weakness classes. Recorded, not hidden.
 - The review worker runs static analysis. Model connections and adapters are tracked under R1.3.
 - Blueprint contract gaps: the upload content PUT step is an addition the Blueprint does not list. Idempotency-Key is enforced on every side-effect mutation (ADR-026), with no expiry on the records yet.
@@ -174,7 +174,7 @@ Done (merged, tested locally):
 Decisions and follow-ups recorded on 2 Dec 2026 (merged in pull request #19):
 - Privacy (ADR-019), deletion decided: 48-hour restore window, then permanent deletion of code, stored objects and reports. `project_purge_grace_seconds` is 48 h; `POST /v1/projects/{project_id}/restore` (matrix row added, migration-free) returns a deleting project to active inside the window, `410 restore_window_closed` after it, `404` once purged. Tests in `backend/tests/test_project_restore.py`. The rest of ADR-019 stays open.
 - Framework scope (ADR-017) decided: Express only for R1. Coverage records mark every other detected framework `unsupported` and make the run partial (`framework:<name>`), tested through the real pipeline.
-- Hosting and cost (ADR-018) deferred until the project is complete; questions left open.
+- Hosting and cost (ADR-018) placed last in the sequence, after everything else; its questions stay open and nothing now in progress waits on it. Sequenced after it, and not verified until then: the pilot against a hosted analyser, Docker-host verification, isolation verification on the dedicated host.
 - psycopg LGPL-3.0 accepted (ADR-012): unmodified separate library, service not distributed; re-review before any distribution. `configs/licence-policy.json` exception closed.
 - Rate limiter (ADR-016): counters moved to PostgreSQL (migration 0006, `rate_limit_buckets`), shared by every process, fails closed. Chosen over an in-process limiter with a worker-count guard because such a guard cannot see a second instance. Tests in `backend/tests/test_rate_limit_postgres.py`.
 
