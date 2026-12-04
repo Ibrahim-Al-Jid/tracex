@@ -57,6 +57,9 @@ class Settings(BaseSettings):
 
     runtime_endpoint: str = "local-bwrap"
     analyzer_tool_root: Path | None = None
+    # How many static-analysis tools one review may run at once (R1.7, F3). 1 is the serial baseline. Each tool is a
+    # sandboxed process with its own memory limit, so the host needs room for this many.
+    analyzer_parallelism: int = Field(default=1, ge=1, le=8)
 
     log_level: str = "INFO"
     environment: str = "development"
