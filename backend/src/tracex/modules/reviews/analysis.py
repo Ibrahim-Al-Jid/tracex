@@ -388,7 +388,7 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
             rid = _record_run(engine, job, "specialist_analysis", task.agent_id, task.task_id, prof.profile_version,
                               {"max_calls": calls, "max_tokens": toks, "restore_tokens": _per_call(budget)}, "running", now, unit_id=unit)
             ctx = build_context(prof, task, root=snap_root, files=files, index=index, weaknesses=reg.weaknesses,
-                                max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.share_code)
+                                max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
             if calls <= 0 or toks <= 0:  # the one budget has nothing left for this task: no call is made
                 outcome = TaskOutcome("failed", R_BUDGET, "budget_limited", eligible=len(task.items), shown=len(ctx.included_refs))
             else:
@@ -524,7 +524,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
             items = tuple(evidence_item(o) for o in cl.observations)
             task = AgentTask(f"{job.run_id}:{REVIEWER_ID}:{cl.fingerprint}", REVIEWER_ID, items, (), left_calls, left_tokens)
             ctx = build_context(prof, task, root=root, files=files, index=index, weaknesses=reg.weaknesses,
-                                max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.share_code)
+                                max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
             summary = "POLICY RESULT (computed by the application): " + "; ".join(
                 f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)
             outcome = asyncio.run(run_task(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget), asyncio.Event()))
