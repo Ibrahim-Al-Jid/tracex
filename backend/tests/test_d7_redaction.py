@@ -34,7 +34,7 @@ from tracex.intelligence.models.contracts import GenerationRequest, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord
 from tracex.intelligence.models.providers import ProviderOutput
 from tracex.intelligence.models.selector import ModelSelector
-from tracex.intelligence.tools.dispatcher import ToolFailure, failure_facts
+from tracex.intelligence.tools.dispatcher import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 
@@ -292,8 +292,11 @@ def test_a_failed_run_logs_the_runner_numbers_and_still_no_text(env, caplog) -> 
                "limits": {"memory_bytes": 8589934592}, "stderr_tail": f"syntax error near {SOURCE}", "error": SOURCE,
                "cpu_ms": SOURCE, "stdout_tail": SOURCE}
     facts = failure_facts(outcome)
-    assert facts == {"exit_code": 2, "elapsed_ms": 1234, "peak_rss_kb": 56789, "memory_limit": 8589934592}
-    assert failure_facts({"exit_code": SOURCE, "elapsed_ms": True, "limits": {"memory_bytes": SOURCE}}) == {}
+    assert facts == {"exit_code": 2, "elapsed_ms": 1234, "peak_rss_kb": 56789, "memory_limit": 8589934592,
+                     "stderr_class": STDERR_CLASSES.index(r"invalid|parse|syntax|config") + 1}
+    assert failure_facts({"exit_code": SOURCE, "elapsed_ms": True, "limits": {"memory_bytes": SOURCE}}) == {"stderr_class": 0}
+    assert stderr_class(None) == 0 and stderr_class("nothing recognisable") == 0
+    assert stderr_class("Semgrep: rule timed out") == 1 and stderr_class("MemoryError") == 2
     assert ToolFailure("failed", SOURCE, {"exit_code": 2, "note": SOURCE}).facts == {"exit_code": 2}  # type: ignore[dict-item]
 
     class FailingStore:

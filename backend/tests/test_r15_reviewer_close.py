@@ -10,7 +10,8 @@ from pathlib import Path
 
 from sqlalchemy import text
 from tests.test_api_flow import env, zip_bytes  # noqa: F401
-from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
+from tests.test_d6_recovery import NEEDS_TOOLS, Crash
+from tests.test_d6_recovery import _reclaim as _claim_later
 from tests.test_foundation_units import NOW
 from tests.test_pipeline_e2e import _setup
 from tests.test_r15_closeout import _two_files
@@ -65,6 +66,19 @@ def _reviewer_seam(calls: Counter, *, fail_second: str | None = None, crash_seco
                                       charged_tokens=100, model_calls=1)
         return gen
     return SpecialistSeam(make, RunModel("fake", "m"), share_code=True, **seam_kw), order
+
+
+def _reclaim(eng):
+    """Claim the job a crashed first run left behind. When there is none the first run did not crash where the test
+    needs it to (it finished, or a tool failed), so say what state the job and run were left in instead of failing later
+    on ``None.job_id``."""
+    claimed = _claim_later(eng)
+    if claimed is None:
+        with eng.connect() as c:
+            jobs = c.execute(text("SELECT state, attempt FROM jobs")).all()
+            runs = c.execute(text("SELECT state FROM review_runs")).all()
+        raise AssertionError(f"nothing to reclaim: jobs={[tuple(r) for r in jobs]} runs={[tuple(r) for r in runs]}")
+    return claimed
 
 
 def _run(eng, job, store, seam):

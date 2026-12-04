@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -30,9 +31,35 @@ POLL_SECONDS = 1.0
 FAILURE_FACT_KEYS = ("exit_code", "signal", "elapsed_ms", "peak_rss_kb")
 
 
+#: What a failed tool's stderr was about, as a number from this fixed list (1 is the first entry, 0 means none matched or
+#: there was no stderr). The runner's stderr is never logged; only the position of the first pattern it matches is, so a
+#: failure that cannot be reproduced still says whether it was a timeout, memory, a file limit and so on.
+STDERR_CLASSES = (
+    r"time(d)? ?out",
+    r"out of memory|memoryerror|cannot allocate|std::bad_alloc",
+    r"too many open files|resource temporarily unavailable",
+    r"permission denied|operation not permitted",
+    r"no space left",
+    r"no such file|not found",
+    r"killed|terminated|interrupt",
+    r"network|connection|resolve|ssl|certificate",
+    r"fatal|crash|segmentation|core dumped|exception",
+    r"invalid|parse|syntax|config",
+)
+_STDERR_PATTERNS = tuple(re.compile(p, re.IGNORECASE) for p in STDERR_CLASSES)
+
+
+def stderr_class(stderr: object) -> int:
+    """The 1-based position of the first STDERR_CLASSES pattern the text matches, or 0. Never the text itself."""
+    if not isinstance(stderr, str) or not stderr:
+        return 0
+    return next((i for i, pat in enumerate(_STDERR_PATTERNS, 1) if pat.search(stderr)), 0)
+
+
 def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
     """The loggable facts of a failed run: only the allowed keys, only whole numbers (a string value is dropped)."""
     facts = {k: outcome[k] for k in FAILURE_FACT_KEYS if type(outcome.get(k)) is int}
+    facts["stderr_class"] = stderr_class(outcome.get("stderr_tail"))
     limit = (outcome.get("limits") or {}).get("memory_bytes") if isinstance(outcome.get("limits"), dict) else None
     if type(limit) is int:
         facts["memory_limit"] = limit
