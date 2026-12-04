@@ -107,3 +107,39 @@ test("pins the model connection picked for a scan", async ({ page }) => {
   await expect(page).toHaveURL(/\/projects\/p1\/scans\/s1$/);
   expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" });
 });
+
+test("imports a repository through the intake screen", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/v1/github/installations", (r) =>
+    r.fulfill(json(200, {
+      items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T09:00:00Z" }],
+      next_cursor: null,
+    })),
+  );
+  await page.route("**/v1/github/installations/g1/repositories", (r) =>
+    r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/api", private: true, default_branch: "main" }] })),
+  );
+  await page.route("**/v1/projects/p1/assets", (r) =>
+    r.request().method() === "POST"
+      ? r.fulfill(json(201, { id: "a9", identifier: "acme/api", kind: "source" }))
+      : r.fulfill(json(200, { items: [], next_cursor: null })),
+  );
+  let body: unknown = null;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/v1/projects/p1/github-intakes")) body = r.postDataJSON();
+  });
+  await page.route("**/v1/projects/p1/github-intakes", (r) =>
+    r.fulfill(json(201, {
+      artifact_id: "art1", artifact_version_id: "ver1", reused: false, repository: "acme/api",
+      commit: "9f1c2b7d4e5a6b8c0d1e2f3a4b5c6d7e8f901234", ref: "main",
+    })),
+  );
+
+  await page.goto("/projects/p1/overview");
+  await page.getByRole("link", { name: "Import from GitHub" }).click();
+  await expect(page).toHaveURL(/\/projects\/p1\/intake$/);
+  await page.getByLabel("Repository", { exact: true }).selectOption("acme/api");
+  await page.getByRole("button", { name: "Import repository" }).click();
+  await expect(page.getByText(/Imported acme\/api at/)).toBeVisible();
+  expect(body).toEqual({ asset_id: "a9", github_connection_id: "g1", repository: "acme/api", ref: null });
+});
