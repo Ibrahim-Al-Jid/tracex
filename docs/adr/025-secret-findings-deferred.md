@@ -34,3 +34,30 @@ Two of the three gates are unmet, so C8 is complete as the roadmap defines it: t
 nothing builds secret findings. The deferral is confirmed (see Status); Ahmed's proposal is still pending. No Gitleaks definition, rule or capability
 is added, and reports still must not claim secret scanning. To reopen: a small dedicated set of planted test values plus clean
 files with a measured false-positive rate, and a finding-path test that carries a planted value through evidence and export.
+
+## Proposed amendment 2026-12-04 (Ahmed Sameh's proposal; **not accepted**)
+This section is a proposal. It changes nothing above, it does not change the Status line, and no decision on it is recorded. It needs
+the owner's decision before it counts, and until then the Status and the two updates above are the whole record.
+
+Proposal: take secret findings out of the scope of R1 (so out of R1.2 as well, not only deferred inside it), keep C8 closed as the
+documented deferral it already is, and move the work to X1. Nothing in R1 would claim, list or promise secret scanning. This
+asks for no code, no rule, no tool definition and no capability.
+
+Why the proposal and not a scheduled build: of the three gates, the quality gate is not met and nothing in the repository can meet it
+without new labelled data, and the redaction gate is met only for logs, metrics and model requests. A tool added now would have a
+false-positive rate nobody has measured, on a finding type whose output is a credential.
+
+Conditions to reopen it in X1 (the open conditions from the earlier proposal, unchanged):
+1. A small labelled corpus of planted fake secrets and clean look-alike files, with a measured false-positive and miss rate. The
+   values are fake and generated for the corpus; no real credential is collected or stored. Real repositories are not scanned for
+   this (they may hold live secrets), unless the owner decides otherwise in writing.
+2. A test that a planted value is never stored in evidence, the report, the JSON export or any log line, through the finding path
+   itself (a run that has a finding), not only the no-finding run ADR-033 covered. This also needs a model request that is
+   actually built, because no running code builds one yet.
+3. A licence review of the Gitleaks default rules before any of them is bundled, recorded in `docs/foundation/licence-decisions.md`.
+   The engine licence (MIT) is already settled; the rules are not.
+4. Until 1 to 3 hold, any secret check stays `experimental` and its findings stay `needs_review`, in line with every other check.
+
+What this proposal does not claim: it does not say the owner agrees, it does not say any of the four conditions is met or close to
+met, and it does not measure anything. The README, the roadmap, the known gaps, the R1 boundary and the release manifest are not
+changed by it; if it is accepted, they need the owner's own edit.
