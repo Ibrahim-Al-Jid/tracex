@@ -1,4 +1,4 @@
-"""A per-project cache of static-analysis tool results (R1.7, F3, ADR-037).
+"""A per-project cache of static-analysis tool results (R1.7, F3, ADR-038).
 
 What it caches: the normalised result of one deterministic tool run (Semgrep, OSV-Scanner) on one uploaded archive. Never
 a model response, a validation decision, a finding, a risk score or anything that depends on a person or a model
