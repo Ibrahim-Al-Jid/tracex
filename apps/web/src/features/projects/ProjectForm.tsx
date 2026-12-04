@@ -1,6 +1,7 @@
 // Owner 2, B1: create a project from the projects screen.
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router";
 import { z } from "zod";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -14,13 +15,18 @@ type Values = z.infer<typeof schema>;
 
 export function ProjectForm() {
   const create = useCreateProject();
+  const navigate = useNavigate();
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema) });
   return (
     <form
       className="mt-4"
       noValidate
       onSubmit={handleSubmit(async (v) => {
-        await create.mutateAsync(v.name).then(() => reset(), () => undefined);
+        // A new project has nothing to show on the list yet, so the form hands the user to its workspace (TRX-02).
+        const created = await create.mutateAsync(v.name).catch(() => null);
+        if (created === null) return;
+        reset();
+        navigate(`/projects/${created.id}/overview`);
       })}
     >
       <Label htmlFor="project-name">Project name</Label>
