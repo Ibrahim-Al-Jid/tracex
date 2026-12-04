@@ -26,6 +26,7 @@ from sqlalchemy import Engine, text
 from tracex.core.limits import Limits
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.projects.purge import purge_due_projects
+from tracex.modules.reviews.tool_cache import sweep_expired
 
 log = logging.getLogger("tracex.maintenance")
 
@@ -40,6 +41,7 @@ class MaintenanceReport:
     intents_expired: int = 0
     intent_objects: int = 0
     idempotency_records: int = 0
+    cache_entries: int = 0
 
 
 def _referenced(conn: Any, project_id: Any, key: str) -> bool:
@@ -126,6 +128,7 @@ def run_pass(
     purged = purge_due_projects(engine, store, limits, now, limit=project_limit)
     expired, intent_objects = expire_upload_intents(engine, store, now, limit=intent_limit)
     keys = expire_idempotency_records(engine, limits, now, limit=key_limit)
+    cached = sweep_expired(engine, store, now)
     report = MaintenanceReport(
         projects=len(purged),
         rows=sum(item.rows_removed for item in purged),
@@ -133,15 +136,17 @@ def run_pass(
         intents_expired=expired,
         intent_objects=intent_objects,
         idempotency_records=keys,
+        cache_entries=cached,
     )
     log.info(
         "maintenance pass finished: %d projects (%d rows, %d object versions), %d intents expired (%d object versions), "
-        "%d idempotency records",
+        "%d idempotency records, %d expired cache entries",
         report.projects,
         report.rows,
         report.objects,
         report.intents_expired,
         report.intent_objects,
         report.idempotency_records,
+        report.cache_entries,
     )
     return report

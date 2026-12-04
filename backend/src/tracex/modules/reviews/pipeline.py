@@ -47,6 +47,7 @@ from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
 from tracex.modules.reviews import recovery, stages
 from tracex.modules.reviews import status as pub
+from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.reviews.recovery import Checkpoint, RunCancelled
@@ -149,6 +150,7 @@ def process_job(
     clock: Callable[[], datetime] | None = None,
     seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
     parallelism: int = 1,
+    tool_cache: bool = False,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
@@ -161,7 +163,8 @@ def process_job(
     orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
-    static-analysis tools may run at once; 1 is the serial baseline (``static_run``).
+    static-analysis tools may run at once; 1 is the serial baseline (``static_run``). ``tool_cache`` turns on the
+    per-project cache of tool results (``tool_cache``, ADR-037); it is off unless the caller asks.
     """
     clock = clock or (lambda: now)
     stage = "ingest"
@@ -219,17 +222,30 @@ def process_job(
 
             if checkpoint is None:
                 _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
+                provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
+
+                def run_one(tool_id: str, stop: Callable[[], bool]) -> Any:
+                    targets = plan.targets if tool_id == "semgrep" else None
+                    doc = (tool_cache_mod.inputs(reg, tool_id, project_id=job.project_id, artifact_digest=ctx.digest,
+                                                 limits=limits, targets=targets) if tool_cache else None)
+                    if doc is not None:
+                        hit = tool_cache_mod.lookup(engine, store, job.project_id, doc, clock())
+                        if hit is not None:
+                            provenance[tool_id] = "hit"
+                            return hit
+                    result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
+                                                 targets=targets, should_stop=stop)
+                    if doc is not None:
+                        provenance[tool_id] = "miss"
+                        tool_cache_mod.store_result(engine, store, job.project_id, doc, result, clock())
+                    return result
+
                 try:
-                    results = run_tools(
-                        _tools_to_run(reg, snap.files),
-                        lambda tool_id, stop: run_registered_tool(
-                            reg, tool_id, snap.root, "configuration", tool_root, limits,
-                            targets=plan.targets if tool_id == "semgrep" else None, should_stop=stop),
-                        cancelled, parallelism)
+                    results = run_tools(_tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}
-                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now)
+                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance)
             else:
                 results = None
                 # A committed unit is never re-executed: reload what the committed attempt stored, verified
@@ -405,7 +421,8 @@ def _results_digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[
 
 
 def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
-                         scanned: set[str], snap: Any, plan: ScanPlan, now: datetime) -> None:
+                         scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
+                         provenance: dict[str, str] | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
     One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
@@ -433,11 +450,17 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
                  "cd": pack_digest(reg, pack)}).scalar_one()
             # What the tool cost, for the operating stats (F2). Same transaction as the tool run, so a unit that is
             # committed has its figures and a unit that is not has none.
-            c.execute(
-                text("INSERT INTO resource_usage(project_id,run_id,task_id,cpu_ms,elapsed_ms,bytes,tool_calls) "
-                     "VALUES (:p,:r,:t,:cpu,:ms,:b,1)"),
-                {"p": job.project_id, "r": job.run_id, "t": res.tool_id, "cpu": res.cpu_ms, "ms": res.elapsed_ms,
-                 "b": res.output_bytes})
+            # A cache hit did no analysis on this run, so it is counted as a hit and its stored figures are not
+            # reported again as time spent; a miss is counted next to the figures of the run that did the work.
+            served = (provenance or {}).get(res.tool_id)
+            usage = [("cache_hit:" + res.tool_id, 0, 0, 0)] if served == "hit" else [
+                (res.tool_id, res.cpu_ms, res.elapsed_ms, res.output_bytes)] + (
+                [("cache_miss:" + res.tool_id, 0, 0, 0)] if served == "miss" else [])
+            for task, cpu, ms, size in usage:
+                c.execute(
+                    text("INSERT INTO resource_usage(project_id,run_id,task_id,cpu_ms,elapsed_ms,bytes,tool_calls) "
+                         "VALUES (:p,:r,:t,:cpu,:ms,:b,1)"),
+                    {"p": job.project_id, "r": job.run_id, "t": task, "cpu": cpu, "ms": ms, "b": size})
             fresh = [_ObsRow(None, tool_run_id, o["rule_id"], o["locator"], res.tool_id, dict(o.get("payload", {})),
                              o.get("identity"))
                      for o in res.observations]
