@@ -42,6 +42,8 @@ A free OpenRouter endpoint is not zero-data-retention, and the shipped request r
 policy: `TRACEX_TEST_OPENROUTER_MODEL` (with `TRACEX_TEST_OPENROUTER_UPSTREAM`) names a model the catalogue does not
 carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without the requirement. Both are read only by
 `backend/tests/test_model_gateway_live.py`; nothing in the application, the catalogue or a request can reach them.
+The application has a separate development-only path for the real-model journey, with its own `TRACEX_E2E_*` names:
+[real-model-journey.md](real-model-journey.md).
 
 ## Recorded runs
 
