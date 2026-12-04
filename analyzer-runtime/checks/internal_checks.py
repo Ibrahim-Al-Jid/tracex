@@ -24,7 +24,7 @@ SKIP_DIRS = {"node_modules", ".git"}
 LOCKFILES = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"}
 NON_REGISTRY = re.compile(r"^(git\+|git://|github:|gitlab:|bitbucket:|gist:|https?://|file:|link:|\.{1,2}/|/|[\w.-]+/[\w.-]+(#.*)?$)", re.I)
 INSECURE_SOURCE = re.compile(r'(resolved|tarball)"?\s*[:=]?\s*"?(http://|git://|git\+http://)', re.I)
-INSECURE_NPMRC = re.compile(r"^\s*(strict-ssl\s*=\s*false|(@[\w.-]+:)?registry\s*=\s*http://)", re.I)
+INSECURE_NPMRC = re.compile(r"^\s*(strict-ssl\s*=\s*false|(@[\w.-]+:)?registry\s*=\s*[\"']?http://)", re.I)
 
 
 def _line_of(lines: list[str], key: str, after: int) -> int:
