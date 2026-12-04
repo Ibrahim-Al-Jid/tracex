@@ -1,6 +1,6 @@
 # Web accessibility: the manual audit
 
-The automated part of WCAG 2.2 AA coverage is `apps/web/src/app/a11y.test.tsx`, which runs axe over the four signed-in screens in the unit suite and fails the build on a structural violation. axe cannot judge colour, target size, focus order or keyboard behaviour, so this document records the manual pass that completes it. NFR-004 asks for both.
+This audit was written when an automated axe check ran over the four signed-in screens in the unit suite (`a11y.test.tsx`). That check was removed on 4 Dec 2026 by Ibrahim Hamdy's decision, so no automatic accessibility check runs now and this manual pass is the only accessibility evidence. It could not judge colour, target size, focus order or keyboard behaviour even when it ran.
 
 Audited on 4 December 2026 against `main` at 7c67cd8 plus the fixes merged in the same pull request as this document. Chrome 141 (headless), Linux, against the app served by `vite` with the demo API. Six screens: sign in, projects, project workspace, scan, report, settings. Viewports: 1440x900 and 1280x900, then 640px and 320px for reflow, in both colour schemes.
 
@@ -51,7 +51,7 @@ Colour and geometry were read from the rendered page rather than from the token 
 
 - **No assistive-technology pass.** No NVDA, JAWS or VoiceOver session was run, so the reading order and announcements are judged from the accessibility tree, not from a screen reader's speech. That is the largest remaining gap.
 - **No third-party audit.** WCAG 2.2 AA has evidence behind it, not certification.
-- **axe still covers four screens.** The scan and report screens are covered by this manual pass and by unit tests, not by an automated structural check; adding them to the axe suite is a follow-up.
+- **No automatic accessibility check.** The axe suite was removed on 4 Dec 2026 by Ibrahim Hamdy's decision; the scan and report screens are covered by this manual pass and by unit tests only.
 - **Empty, loading and error states** were exercised where the demo data produced them, not each one systematically.
 - **No cognitive or reading-level review**, and no test with browser zoom on a physical mobile device.
 
