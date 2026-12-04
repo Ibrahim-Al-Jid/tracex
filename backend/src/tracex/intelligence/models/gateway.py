@@ -163,8 +163,12 @@ class ModelGateway:
             # The store did not answer: transient, and nothing is wrong with the key, so it carries no key fault.
             return result("unavailable")
         except Exception as exc:
-            log.warning("Model verification failed: %s", type(exc).__name__)
-            return result("error", "verification_failed")
+            # Everything above covers the store's own answers. What is left came from reading the store too: no
+            # request reached the provider and nothing has shown the key to be wrong, so verification_failed would
+            # claim a verification that never ran and send the user to replace a key that may be fine. The retry
+            # answer is the true one, and the adapter's own failures below are what verification_failed is for.
+            log.warning("Credential read failed during verification: %s", type(exc).__name__)
+            return result("unavailable")
         guard.enter_context(protect(key))
 
         adapter = self.providers[connection.provider]
