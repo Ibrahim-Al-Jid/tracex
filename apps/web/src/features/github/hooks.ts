@@ -1,0 +1,81 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ApiError,
+  createAsset,
+  importGitHubRepository,
+  listAssets,
+  listGitHubInstallations,
+  listGitHubRepositories,
+  registerGitHubInstallation,
+  type GitHubIntake,
+  type GitHubIntakeBody,
+} from "../../api/client";
+import { useApiClient } from "../../hooks/useApiClient";
+import { useSession } from "../auth/session";
+import { artifactKeys } from "../uploads/hooks";
+
+export const githubKeys = {
+  installations: (account: string) => ["account", account, "github", "installations"] as const,
+  repositories: (account: string, connectionId: string) =>
+    ["account", account, "github", "installations", connectionId, "repositories"] as const,
+};
+
+export function useGitHubInstallations() {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({ queryKey: githubKeys.installations(account_id), queryFn: () => listGitHubInstallations(client) });
+}
+
+export function useRegisterGitHubInstallation() {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (installationId: string) => registerGitHubInstallation(client, installationId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: githubKeys.installations(account_id) }),
+  });
+}
+
+/** Nothing is asked of GitHub until an installation is chosen. */
+export function useGitHubRepositories(connectionId: string | null) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: githubKeys.repositories(account_id, connectionId ?? "none"),
+    queryFn: () => listGitHubRepositories(client, connectionId ?? ""),
+    enabled: connectionId !== null,
+  });
+}
+
+/**
+ * A source asset is one entry in a project's list of sources, named by the user, and an import needs one. The
+ * repository name is that name, so a second import of the same repository lands on the same asset; a concurrent
+ * create that wins the race is answered by reading the asset back.
+ */
+async function ensureAssetId(client: ReturnType<typeof useApiClient>, projectId: string, identifier: string): Promise<string> {
+  const find = async () => (await listAssets(client, projectId)).items.find((a) => a.identifier === identifier)?.id ?? null;
+  const existing = await find();
+  if (existing !== null) return existing;
+  try {
+    return (await createAsset(client, projectId, identifier)).id;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      const raced = await find();
+      if (raced !== null) return raced;
+    }
+    throw error;
+  }
+}
+
+export function useImportRepository(projectId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Omit<GitHubIntakeBody, "asset_id">): Promise<GitHubIntake> => {
+      const assetId = await ensureAssetId(client, projectId, body.repository);
+      return importGitHubRepository(client, projectId, { ...body, asset_id: assetId });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: artifactKeys(account_id, projectId) }),
+  });
+}
