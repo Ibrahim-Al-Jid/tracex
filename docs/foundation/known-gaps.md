@@ -2,7 +2,7 @@
 
 Stated plainly so nothing is assumed to work.
 
-- Rootless OCI isolation backend: not built or tested (no Docker on the build host). Only bubblewrap is tested. 
+- Rootless OCI isolation backend: not built or tested (no Docker on the build host). Only bubblewrap is tested. Docker-host and dedicated-host verification are sequenced after hosting (ADR-018, the last step) and stay unverified until then. 
 - Offline OSV-Scanner: integrated and tested with the real binary. The advisory snapshot is a reviewed subset (531 GHSA advisories for a fixed package list), so a package outside that list is never matched and a clean result means no match in the snapshot. See docs/foundation/dependency-scan.md.
 - S3 object store adapter: not implemented (local adapter only).
 - EPSS licence: FIRST publishes EPSS free of charge with no registration and asks for attribution, but no formal licence text exists as of 2 Dec 2026 (checked on first.org/epss, the EPSS FAQ and data pages, api.first.org and the empiricalsec/epss_scores repository, which has no LICENSE file). Use rests on the publisher's stated free-use policy with attribution, which the report's limitations carry; re-review if FIRST publishes terms or changes them. CISA KEV is CC0 1.0 and settled.

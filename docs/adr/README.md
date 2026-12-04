@@ -19,8 +19,8 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 015 Email and password authentication (deviation from the Blueprint)
 - 016 Starting numeric limits (and the rate limiter decision, 2026-12-02)
 - 017 Framework scope (accepted 2026-12-02: Express only for R1)
-- 018 Hosting and running cost (deferred 2026-12-02 until the project is complete)
-- 019 Privacy requirements (partly decided 2026-12-02: 48-hour restore window, then permanent deletion)
+- 018 Hosting and running cost (deferred 2026-12-02 to the last step of the work; nothing in progress waits on it)
+- 019 Privacy requirements (partly decided: 48-hour retention of a deleted project, decided 2026-12-02 and confirmed 2026-12-04, then permanent deletion)
 - 020 Public benchmark dataset and tool licences
 - 021 Password reset delivery over SMTP
 - 022 Cursor pagination on every list endpoint

@@ -1,7 +1,7 @@
 # ADR-019: Privacy requirements
 
-Status: **partly decided**. Deletion (item 3, below) was decided by the product owner on 2026-12-02. The other four items are still
-open. No legal or privacy review has happened.
+Status: **partly decided**. Deletion (item 3, below) was decided by the product owner on 2026-12-02 and the 48-hour retention of a deleted
+project was confirmed by the product owner on 2026-12-04. The other four items are still open. No legal or privacy review has happened.
 
 ## Question
 What must TraceX promise about uploaded source code and account data?
@@ -26,6 +26,9 @@ What must TraceX promise about uploaded source code and account data?
 ## Decision
 **Deletion (item 3), decided by the product owner on 2026-12-02.** After a user deletes a project there is a **48-hour window**
 in which the owner can restore it. After that window the code, the stored objects and the reports are deleted permanently.
+
+Confirmed by the product owner on 2026-12-04: a deleted project is retained for 48 hours and then deleted permanently. The value and
+the behaviour did not change with the confirmation; it records that this is the owner's decision and not a placeholder.
 
 How it is built:
 - `project_purge_grace_seconds` is 172,800 (48 h) in `configs/limits.json`, version `2026-12-02.starting-4`. It is the single
