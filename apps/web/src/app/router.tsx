@@ -1,6 +1,7 @@
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
 import { RequireSession } from "../features/auth/session";
 import { AppLayout } from "../layouts/AppLayout";
+import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
@@ -10,7 +11,8 @@ import { ScanDetailPage } from "../pages/ScanDetailPage";
 import { SettingsPage } from "../pages/SettingsPage";
 
 /**
- * The single route registry. Public: "/". Private: "/projects", "/projects/:projectId/overview", "/settings".
+ * The single route registry. Public: "/". Private: "/projects", "/projects/:projectId/overview",
+ * "/projects/:projectId/intake", "/projects/:projectId/scans/:scanId", "/settings".
  * "/auth/*" and "/v1/*" are served by the API, never by this router. Later releases add their routes here, behind their feature gate.
  */
 export const routes: RouteObject[] = [
@@ -24,6 +26,7 @@ export const routes: RouteObject[] = [
           { path: "/projects", element: <ProjectsPage /> },
           { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
           { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
+          { path: "/projects/:projectId/intake", element: <GitHubIntakePage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
           { path: "/settings", element: <SettingsPage /> },

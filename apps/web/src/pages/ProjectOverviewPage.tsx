@@ -1,5 +1,5 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
-import { ArrowRight, ChevronRight, PlayCircle, ScrollText } from "lucide-react";
+import { ArrowRight, ChevronRight, FolderGit2, PlayCircle, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
@@ -60,13 +60,20 @@ export function ProjectOverviewPage() {
             <span className="font-mono">{p.id}</span>
           </p>
         </div>
-        {latest && (
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" asChild>
-            <Link to={`/projects/${projectId}/scans/${latest.scan_id}`}>
-              Latest scan <ArrowRight size={13} aria-hidden="true" />
+            <Link to={`/projects/${projectId}/intake`}>
+              <FolderGit2 size={13} aria-hidden="true" /> Import from GitHub
             </Link>
           </Button>
-        )}
+          {latest && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/scans/${latest.scan_id}`}>
+                Latest scan <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="mt-6 space-y-4">
