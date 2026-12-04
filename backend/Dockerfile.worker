@@ -1,0 +1,27 @@
+# Review worker image: the API's Python install plus the analysis tools and bubblewrap. Built from the repository root
+# (see compose.yaml). Versions match the CI jobs: Semgrep 1.187.0 and OSV-Scanner v2.7.1 (sha256 checked at build).
+# Not built on the authoring host (no Docker there); the `docker` CI job builds and runs it.
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+# The tool root the sandbox binds read-only: bin/semgrep and bin/osv-scanner (TRACEX_ANALYZER_TOOL_ROOT).
+RUN python -m venv /opt/sg && /opt/sg/bin/pip install --no-cache-dir semgrep==1.187.0
+ADD --chmod=0755 --checksum=sha256:fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 \
+    https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 /opt/sg/bin/osv-scanner
+WORKDIR /app
+COPY backend/requirements.lock backend/pyproject.toml /app/backend/
+COPY backend/src /app/backend/src
+COPY backend/migrations /app/backend/migrations
+COPY backend/alembic.ini /app/backend/alembic.ini
+COPY configs /app/configs
+COPY rules /app/rules
+COPY capabilities /app/capabilities
+COPY tool-definitions /app/tool-definitions
+# The sandbox runner and the pinned advisory snapshot are read by path from the repository root.
+COPY analyzer-runtime /app/analyzer-runtime
+COPY knowledge /app/knowledge
+RUN pip install --no-cache-dir -c backend/requirements.lock -e ./backend
+RUN useradd --system --uid 10001 --create-home tracex && mkdir -p /data && chown tracex /data
+USER tracex
+WORKDIR /app/backend
+CMD ["python", "-m", "tracex.worker.main"]

@@ -1,4 +1,4 @@
-# Local stack: PostgreSQL, one-shot migration, API, web. The worker is not included (needs bubblewrap on the host).
+# Local stack: PostgreSQL, one-shot migration, API, review worker, maintenance, web.
 # Credentials below are local-only placeholders. Real secrets live in .env (git-ignored).
 # Verification status: see docs/foundation/docker.md (written, config checked in CI, not yet run on a Docker host).
 services:
@@ -69,6 +69,32 @@ services:
     # Not before the API is healthy: both mount the `data` volume, and on its first creation two containers copying the
     # image's /data into it at the same moment collide ("mkdir ... secrets: file exists"). The image now ships an empty
     # /data and the stores create their own directories, and this ordering keeps the first mount to one container.
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      api: {condition: service_healthy}
+
+  # The review worker: claims scan jobs and runs Semgrep and OSV-Scanner inside bubblewrap (backend/Dockerfile.worker).
+  # Without it a scan stays queued forever. bubblewrap needs to create user, mount and PID namespaces and mount /proc,
+  # which Docker's default seccomp profile, AppArmor profile and masked /proc paths forbid, so this one service
+  # relaxes the three. It gets no added capabilities, no privileged mode and no network of its own beyond the
+  # default network (to reach postgres). The analysis tools themselves still run in bubblewrap's namespaces with
+  # no network. The healthcheck starts that same sandbox, so a host that cannot run it shows as unhealthy here
+  # instead of as scans that never finish. Details and the trade-off: docs/foundation/docker.md.
+  worker:
+    build: {context: ., dockerfile: backend/Dockerfile.worker}
+    command: ["python", "-m", "tracex.worker.main"]
+    environment:
+      <<: *backend-env
+      TRACEX_ANALYZER_TOOL_ROOT: /opt/sg
+    volumes: [data:/data]
+    security_opt: ["seccomp=unconfined", "apparmor=unconfined", "systempaths=unconfined"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bwrap", "--unshare-all", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--proc", "/proc", "--dev", "/dev", "true"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
     depends_on:
       migrate: {condition: service_completed_successfully}
       api: {condition: service_healthy}
