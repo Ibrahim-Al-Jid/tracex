@@ -1,6 +1,6 @@
 # ADR-039: Corpus feasibility for R1.4 (task E4)
 
-Status: proposed for owner 5 (evaluation) and the tech lead. Not a feasibility claim for any weakness class.
+Status: **accepted** (2026-12-04) by Ibrahim Hamdy, delegated; the tech lead decided as an expert. Not a feasibility claim for any weakness class.
 
 ## Context
 The foundation scan of the OpenSSF CVE Benchmark produced 0 findings and covered none of the weakness classes the rules claim
@@ -25,10 +25,14 @@ This follows the framework-scope recommendation (Express only in R1; no coverage
 The pilot (E5, E6) is scoped to this cohort. Growing it (more repositories, other weakness classes) needs owner 3 for rules and the
 framework-scope decision, and any new labels need the blind process in `docs/foundation/evaluation-second-reader.md`.
 
-## Amendment (4 Dec 2026): status and what is waiting on Ibrahim Hamdy
-- Status stays **proposed**. Nobody with the authority to accept it has accepted it. The cohort is already in use (the frozen split,
-  the rules-only baseline per half, the gate evaluator and the pilot design all rely on it), so the decision is in effect by
-  use but not by acceptance. That is a gap in the record, not an approval.
-- To accept: Ibrahim Hamdy (tech lead) and owner 5 (evaluation) change the status line to `accepted` with the date and who decided.
-  Until then, no document may say the cohort decision was accepted.
-- Accepting does not close the accepted gaps above. They remain open and are carried in `docs/foundation/known-gaps.md`.
+## Acceptance (4 Dec 2026)
+Decided by Ibrahim Hamdy, delegated; the tech lead accepted it as an expert. The reasoning:
+- The three E4 options were a different benchmark, rules for the OpenSSF classes, or the Express configuration corpus. The benchmark labels none of the
+  four classes the `configuration` pack covers, so it cannot measure that pack. Writing rules for classes the benchmark covers would add
+  scope the framework decision (ADR-017, Express only) rules out for R1. The corpus is the only option that measures something the product claims.
+- The accepted gaps below stay open and are not hidden by accepting: one label author, labels made with Semgrep output in view, a
+  selection by code search, and no judgement-heavy cohort. Accepting the cohort is not accepting its labels as sound. The second-reader
+  protocol and the spent-holdout note in the evaluation protocol still apply.
+- The cohort was already in use (frozen split, per-half baseline, gate evaluator, pilot design), so accepting it records what the work
+  depends on. It makes no feasibility claim for any weakness class, and the pilot must say it measures a narrow slice.
+- Thresholds are unchanged by this decision.
