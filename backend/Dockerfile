@@ -10,6 +10,6 @@ COPY rules /app/rules
 COPY capabilities /app/capabilities
 COPY tool-definitions /app/tool-definitions
 RUN pip install --no-cache-dir -c backend/requirements.lock -e ./backend
-RUN useradd --system --uid 10001 --create-home tracex && mkdir -p /data/objects /data/secrets && chown -R tracex /data
+RUN useradd --system --uid 10001 --create-home tracex && mkdir -p /data && chown tracex /data
 USER tracex
 WORKDIR /app/backend

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the first `docker compose up` no longer races two containers over the data volume (owner 1)
+- On a new `data` volume the `api` and `maintenance` containers both copied the image's `/data/objects` and `/data/secrets` into it at the same moment, and one failed with "mkdir ... secrets: file exists" (CI run 47296657909 on `f73789f`). It was latent since #101 added the second service.
+- The image now creates only an empty `/data` owned by the service user, since the object and secret stores already create their own directories (`mkdir(parents=True, exist_ok=True)`). `maintenance` also waits for a healthy `api`, so the first mount of the volume is by one container. Either change alone removes the collision; both are kept so a later service sharing the volume does not bring it back by one of them being reverted.
+- The `docker` CI job cold-starts the stack three times, each on a freshly removed volume, before the existing smoke test. That is the check for this: it is a race, so a pass is evidence and not proof, and it has not been run from this environment (no Docker here). The compose and workflow files parse as YAML here; `docker compose config` runs in CI.
+
 ## Unreleased: an upload PUT and a project delete that arrive together write once (owner 1)
 - `known-gaps.md` listed two races with no test of their own: the upload content PUT and the project delete. Both are now covered by `backend/tests/test_upload_delete_race.py`, two tests that fire eight requests at one intent or one project and pin the order rather than a row count.
 - The upload needed no production change, and the test says why: `ingestion.find_intent` reads the intent `FOR UPDATE`, so a second PUT of the same bytes waits for the first, then sees `object_key` already carrying a `@version` and answers 204 without a second `store.put_stream`. The test asserts one version in the key's directory, the version the intent points at, and one `artifact_version` after a finalize. With the `FOR UPDATE` removed it stores eight versions.
