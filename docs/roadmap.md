@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1 to R1.3 are In progress. R1.4 to R1.7 and R2 to R6 are Not started.**
+- **Stage 0 (foundation) is Done. R1.1, R1.2, R1.3 and R1.5 are In progress. R1.4, R1.6, R1.7 and R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -149,7 +149,7 @@ Scope (Blueprint): private React UI, ZIP and GitHub read-only intake, JS/TS Expr
 Release gate: end-to-end source pilot, seven arms, isolation and parity.
 Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch preview and PRs, live target requests.
 
-**Review governance (A7).** Standing arrangement from 3 Dec 2026: every pull request on this repository is reviewed before merge by the dedicated review agent, which merges only when all five CI jobs are green and keeps the author of the commit. The tech lead does not review or merge other owners' pull requests; the review agent does.
+**Review governance (A7).** Standing arrangement from 3 Dec 2026: every pull request on this repository is reviewed before merge by the dedicated review agent, which merges only when all seven CI jobs are green (`backend`, `web`, `web-e2e`, `evaluation`, `isolation`, `docker`, `migration-rollback`) and keeps the author of the commit. The tech lead does not review or merge other owners' pull requests; the review agent does. Dependency and licence decisions are logged as they happen in [licence-decisions.md](foundation/licence-decisions.md), with the date, the reasoning and what would reopen each one; `python scripts/version_manifest.py` fails the build when a licence is neither allowed nor recorded.
 
 Recorded honestly: pull requests merged before 3 Dec 2026 were merged by their own authors with no review. None of them carries an approving review, a review comment or an inline comment; four comments exist in total (#6, #7, #15, #12). Reviews begin with #31 and #32 on 3 Dec 2026. This note changes nothing about what those pull requests landed, which is recorded under each stage below.
 
