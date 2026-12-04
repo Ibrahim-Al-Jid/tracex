@@ -52,6 +52,12 @@ Wilson lower bound of at least 0.7. They were written before any hybrid result e
 `approved_by` Ibrahim Hamdy and the delegation. `tracex_eval.thresholds.require_approved()` refuses a file that is not
 approved and signed. WK-014 has no holdout label, so it is reported but not gated.
 
+## Holdout state after the 4 Dec 2026 rule fixes
+The holdout is spent for WK-015 and WK-016 (three misses read there led to rule changes; `datasets/express-config-corpus/PROVENANCE.md`).
+A gated hybrid run needs first: a new untouched reserve (new repositories, labels made blind by a second reader, a new split
+version), a rules-only baseline recomputed on the post-fix rules, and the same thresholds. Thresholds are not lowered to fit
+what the current holdout can show. This is a requirement, not work done: none of it exists.
+
 ## Not done
 No hybrid (model) run exists, so no hybrid number is reported. The corpus was not re-scanned for this change.
 

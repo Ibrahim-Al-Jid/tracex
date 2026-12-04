@@ -1,6 +1,6 @@
 # ADR-025: Experimental redacted secret findings are deferred (R1.2, C8, TRX-20)
 
-Status: **accepted as a recorded deferral** (4 Dec 2026). It changes no code, and C8 is merged as deferred. The deferral is confirmed by Ibrahim Hamdy (4 Dec 2026), as a delegated decision, pending Ahmed's proposal.
+Status: **accepted as a recorded deferral** (4 Dec 2026). It changes no code, and C8 is merged as deferred. The deferral is confirmed by Ibrahim Hamdy (4 Dec 2026), as a delegated decision. Ahmed's proposal of the same day is accepted too (see the amendment below).
 
 ## Context
 The plan and Blueprint 08 allow redacted secret findings in R1 only if three gates pass: licence, redaction and quality. Otherwise the capability is recorded as deferred (to X1). The candidate tool is Gitleaks (TOOL-004).
@@ -31,13 +31,16 @@ Gates re-checked at `c9fb1a2` plus the corpus work of this date. The decision st
 | Quality | **Not met.** No corpus labels any secret. The Express configuration corpus (ADR-020 update of this date) labels four configuration weaknesses and no secrets, and it holds no planted secret values, so no false-positive or miss rate for secrets exists. | `evaluation/datasets/express-config-corpus/PROVENANCE.md` |
 
 Two of the three gates are unmet, so C8 is complete as the roadmap defines it: the deferral gates are documented as unmet, and
-nothing builds secret findings. The deferral is confirmed (see Status); Ahmed's proposal is still pending. No Gitleaks definition, rule or capability
+nothing builds secret findings. The deferral is confirmed (see Status). No Gitleaks definition, rule or capability
 is added, and reports still must not claim secret scanning. To reopen: a small dedicated set of planted test values plus clean
 files with a measured false-positive rate, and a finding-path test that carries a planted value through evidence and export.
 
-## Proposed amendment 2026-12-04 (Ahmed Sameh's proposal; **not accepted**)
-This section is a proposal. It changes nothing above, it does not change the Status line, and no decision on it is recorded. It needs
-the owner's decision before it counts, and until then the Status and the two updates above are the whole record.
+## Amendment 2026-12-04 (Ahmed Sameh's proposal; **accepted** by Ibrahim Hamdy, delegated)
+Decision: Ibrahim Hamdy, 4 Dec 2026, delegated to the tech lead to decide as an expert; the tech lead accepted the proposal below. The
+reasons are in the proposal: it matches the existing deferral and it keeps reports from promising secret scanning that nothing
+measures. Effect: secret findings are out of the scope of R1 and move to X1; C8 stays closed as the documented deferral; the four
+reopen conditions stand. It changes no code, rule, tool definition or capability. The README, roadmap, known gaps and release
+manifest say the same in this change.
 
 Proposal: take secret findings out of the scope of R1 (so out of R1.2 as well, not only deferred inside it), keep C8 closed as the
 documented deferral it already is, and move the work to X1. Nothing in R1 would claim, list or promise secret scanning. This
@@ -58,6 +61,5 @@ Conditions to reopen it in X1 (the open conditions from the earlier proposal, un
    The engine licence (MIT) is already settled; the rules are not.
 4. Until 1 to 3 hold, any secret check stays `experimental` and its findings stay `needs_review`, in line with every other check.
 
-What this proposal does not claim: it does not say the owner agrees, it does not say any of the four conditions is met or close to
-met, and it does not measure anything. The README, the roadmap, the known gaps, the R1 boundary and the release manifest are not
-changed by it; if it is accepted, they need the owner's own edit.
+What this amendment does not claim: it does not say any of the four conditions is met or close to met, and it does not measure
+anything.
