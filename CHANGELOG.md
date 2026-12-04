@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased: the hosting-dependent work listed as the last roadmap step (owner 1)
-- Docs only. `docs/roadmap.md` has a closing section that gathers what depends on ADR-018 (staging and production, image digests, Podman and any isolation backend on another host, the dedicated analyzer host, gVisor and Firecracker, the hosted pilot, a hosted backup drill, region) and says it comes after every stage. It was already last in the sequence in the R1 text; this makes the order one list. Hosting itself is not decided. Wording for Ibrahim's instruction was written from main's relay; exact lines from Rana's Instinct, if they arrive, may replace it.
+- Docs only. `docs/roadmap.md` has a closing section that gathers what depends on ADR-018 (staging and production, image digests, Podman and any isolation backend on another host, the dedicated analyzer host, gVisor and Firecracker, the hosted pilot, a hosted backup drill, region) and says it comes after every stage. It was already last in the sequence in the R1 text; this makes the order one list. Hosting itself is not decided. The R1.7 Scope line carries the same order in the exact wording sent for Ibrahim's instruction; the closing section was written from main's relay.
 
 ## Unreleased: ADR-039 amendment and the pooled-precision reading written down (owner 1)
 - Docs only. ADR-039 gets an amendment section: its status stays proposed, acceptance is for Ibrahim Hamdy and owner 5, and the cohort is in use without being accepted. The ADR index says acceptance is pending.
