@@ -117,6 +117,9 @@ class AgentRecord:
     reviewed: int = 0  # how many of them it was actually shown, or actually reviewed
     omissions: list[tuple[str, str]] = field(default_factory=list)  # (path, reason) the context builder left out
     coverage_reason: str | None = None  # the coverage row's reason; ``reason`` stays the agent row's own
+    # D4: the marked static answer when this agent's model was unreachable, so the report can say so. The agent row
+    # keeps the public reason code; this is the contract object the report copies into its fallbacks list.
+    fallback: StaticFallback | None = None
 
 
 @dataclass
@@ -307,7 +310,7 @@ def _agent_record(agent_id: str, outcome: TaskOutcome) -> AgentRecord:
         elif outcome.shown < outcome.eligible:
             cov_reason = R_PARTIAL_SOURCE
     return AgentRecord(agent_id, outcome.state, reason, coverage, outcome.model_calls, outcome.charged_tokens,
-                       outcome.eligible, outcome.shown, list(outcome.omissions), cov_reason)
+                       outcome.eligible, outcome.shown, list(outcome.omissions), cov_reason, outcome.fallback)
 
 
 def _per_call(budget: ReviewBudget) -> int:

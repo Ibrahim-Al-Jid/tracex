@@ -185,3 +185,23 @@ def test_a_seam_sends_no_source_unless_the_account_allows_it(engine: Engine) -> 
                            run_id=world["run_id"]).share_code is False
     assert seam.build_seam(engine, _gateway(Scripted()), connection, project_id=world["project_id"],
                            run_id=world["run_id"], share_code=True).share_code is True
+
+
+def test_the_report_summary_says_what_the_model_layer_did(engine: Engine) -> None:
+    """The report's model block comes from the run's own rows: the connection, the models and the review's spend."""
+    from tracex.modules.reviews.pipeline import _model_summary
+
+    world = make_world(engine)
+    with engine.begin() as c:
+        idle = _model_summary(c, world["project_id"], world["run_id"])
+    assert idle == {"connection_id": None, "provider": None, "calls": 0, "charged_tokens": 0, "stopped": False,
+                    "models": []}
+    agent_run_id = _agent_row(engine, world)
+    _pin(engine, world)
+    budget = _budget(engine, world)
+    built = seam.seam_for_run(engine, _gateway(Scripted()), world["project_id"], world["run_id"])
+    asyncio.run(built.generate_for(agent_run_id, budget)(_request(), uuid.uuid4(), None))  # type: ignore[union-attr]
+    with engine.begin() as c:
+        used = _model_summary(c, world["project_id"], world["run_id"])
+    assert used["provider"] == "scripted" and used["calls"] == 1 and used["charged_tokens"] == 14
+    assert used["models"] == ["m"] and used["stopped"] is False and used["connection_id"]
