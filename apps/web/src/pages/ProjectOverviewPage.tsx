@@ -41,7 +41,7 @@ export function ProjectOverviewPage() {
   return (
     <section aria-labelledby="overview-h">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-fg-subtle">
-        <Link to="/projects" className="hover:text-fg-muted">Projects</Link>
+        <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
         <ChevronRight size={12} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">{p.name}</span>
       </nav>

@@ -72,9 +72,9 @@ export function AuthPanel() {
       {notice !== null && <p role="status" className="mt-1 text-sm">{notice}</p>}
       <Button type="submit" className="mt-3" disabled={isSubmitting}>{title}</Button>
       <div className="mt-4 flex gap-4 text-sm">
-        {mode !== "signin" && <button type="button" className="underline" onClick={() => switchTo("signin")}>Back to sign in</button>}
-        {mode === "signin" && <button type="button" className="underline" onClick={() => switchTo("register")}>Create an account</button>}
-        {mode === "signin" && <button type="button" className="underline" onClick={() => switchTo("reset")}>Forgot password</button>}
+        {mode !== "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => switchTo("signin")}>Back to sign in</button>}
+        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => switchTo("register")}>Create an account</button>}
+        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => switchTo("reset")}>Forgot password</button>}
       </div>
     </form>
   );
