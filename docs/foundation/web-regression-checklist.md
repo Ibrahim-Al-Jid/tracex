@@ -31,8 +31,14 @@ Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. W
 
 ## Real-model journey
 
-- [ ] **Prepared only, not run.** Handed to the side that holds a provider key; no key was passed to this work. `e2e/real/model-journey.real-model.spec.ts` and `real-model-journey.md`. It skips without `TRACEX_REAL_MODEL_KEY`. Running it and checking the result belongs to whoever holds a provider key.
+- [x] Run twice on 4 Dec 2026 at commit 20d3914 with a real OpenRouter key and the free `nvidia/nemotron-3-ultra-550b-a55b:free` model, through the development-only no-ZDR path (`TRACEX_E2E_ALLOW_NO_ZDR=1`). Nothing was spent. Evidence: `docs/foundation/live-runs/2026-12-04-real-model-journey-notes.md`, `2026-12-04-real-model-journey-run1-capped-hollow.md` and `2026-12-04-real-model-journey-run2-free-nemotron.md` (both Playwright runs passed). The spec is `e2e/real/model-journey.real-model.spec.ts`, the how-to is `real-model-journey.md`.
+- What the two runs show: **run 1 was hollow.** It passed, but all 3 calls were `rate_limited` (the free daily cap), 0 tokens, and the spec only needs more than 0 calls, so a pass there does not show a model answered. **Run 2 answered:** 5 calls, 8,780 tokens, 4 of 5 completed and **1 of 5 was `malformed_response`**; the run state was `partial` (AGT-003 left 1 of 3 candidates unreviewed, AGT-001 saw no source because code sharing is off on purpose, AGT-002 skipped for lack of a lockfile).
+- What it does not prove: the shipped zero-data-retention policy (**ZDR is not proven**: the requirement was off, on a free endpoint), the quality of any answer, behaviour under rate limits, a paid endpoint, or any provider other than OpenRouter.
+
+## Status: complete for the Chromium scope
+
+B7 is complete for the scope Ibrahim Hamdy decided on 4 Dec 2026: Chromium only. Edge is covered by the Chromium engine, not run separately. Out of scope by that decision, and not checked: a physical phone, WebKit, Firefox and a screen reader. Complete here means every item above is ticked or is an out-of-scope decision with its reason; it does not mean those engines work. The one unticked item (the rotate-key and GitHub installation forms were not extended) is an accepted note, since `app.test.tsx` and `intake.test.tsx` already cover them. Reviewer sign-off is not recorded on this page and is the reviewer's to add.
 
 ## Not touched on purpose
 
-ADR statuses are unchanged. The roadmap, README-level status, known gaps, R1 boundary note and release manifest only change where they mentioned the axe checks or the B7 scope. B7 is not marked complete: the real-model journey above has not run. Edge is covered by the Chromium scope decision and a physical phone is out of scope.
+ADR statuses are unchanged.
