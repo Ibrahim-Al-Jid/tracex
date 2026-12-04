@@ -80,7 +80,7 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
           {finding.evidence.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
               <span className="font-mono">{e.source_kind}</span>
-              <span className="font-mono">{JSON.stringify(e.locator)}</span>
+              <span className="min-w-0 break-all font-mono">{JSON.stringify(e.locator)}</span>
               <span className="font-mono">sha256:{e.content_digest.slice(0, 10)}…</span>
             </li>
           ))}
@@ -113,11 +113,11 @@ export function ReportPage() {
   return (
     <section aria-labelledby="report-h">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-fg-subtle">
-        <Link to="/projects" className="hover:text-fg-muted">Projects</Link>
+        <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <Link to={`/projects/${projectId}/overview`} className="hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
+        <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <Link to={`/projects/${projectId}/scans/${scanId}`} className="font-mono hover:text-fg-muted">{scanId}</Link>
+        <Link to={`/projects/${projectId}/scans/${scanId}`} className="inline-flex min-h-6 items-center font-mono hover:text-fg-muted">{scanId}</Link>
       </nav>
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">

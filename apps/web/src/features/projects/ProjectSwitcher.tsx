@@ -43,6 +43,9 @@ export function ProjectSwitcher({ open, onOpenChange }: { open: boolean; onOpenC
           value={query}
           placeholder="Find a project..."
           aria-label="Find a project"
+          role="combobox"
+          aria-expanded
+          aria-autocomplete="list"
           aria-controls="switcher-list"
           aria-activedescendant={current ? `switcher-${current.id}` : undefined}
           onChange={(e) => { setQuery(e.target.value); setActive(0); }}
