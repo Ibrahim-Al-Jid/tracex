@@ -79,3 +79,16 @@ def test_a_failed_case_counts_as_misses_in_its_half():
     assert after["by_weakness"][w]["tp"] == base["by_weakness"][w]["tp"] - 1
     assert after["by_weakness"][w]["fn"] == base["by_weakness"][w]["fn"] + 1
     assert after["by_weakness"][w]["labelled"] == base["by_weakness"][w]["labelled"]
+
+
+AFTER_FIXES_REPORT = Path(__file__).resolve().parents[1] / "reports" / "express-config-corpus-semgrep-1.187.0-after-r1-2-rule-fixes.json"
+AFTER_FIXES_BASELINE = Path(__file__).resolve().parents[1] / "reports" / "express-config-baseline-by-split-after-r1-2-fixes.json"
+
+
+def test_after_fix_baseline_is_the_archived_report_re_aggregated_per_half():
+    doc = json.loads(AFTER_FIXES_BASELINE.read_text(encoding="utf-8"))
+    report = json.loads(AFTER_FIXES_REPORT.read_text(encoding="utf-8"))
+    again = split.summarise_by_split(report, split.load())
+    assert doc["source_report"] == AFTER_FIXES_REPORT.name and doc["split_version"] == split.VERSION
+    assert {p: doc[p] for p in ("development", "holdout")} == json.loads(json.dumps(again))  # tuples become lists on disk
+    assert report["cases_scanned"] == report["cases_total"] == 88, "the baseline must rest on a complete run"
