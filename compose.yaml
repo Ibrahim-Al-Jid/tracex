@@ -66,8 +66,12 @@ services:
       <<: *backend-env
       TRACEX_MAINTENANCE_INTERVAL_SECONDS: "${TRACEX_MAINTENANCE_INTERVAL_SECONDS:-900}"
     volumes: [data:/data]
+    # Not before the API is healthy: both mount the `data` volume, and on its first creation two containers copying the
+    # image's /data into it at the same moment collide ("mkdir ... secrets: file exists"). The image now ships an empty
+    # /data and the stores create their own directories, and this ordering keeps the first mount to one container.
     depends_on:
       migrate: {condition: service_completed_successfully}
+      api: {condition: service_healthy}
 
   web:
     build: {context: ., dockerfile: apps/web/Dockerfile}
