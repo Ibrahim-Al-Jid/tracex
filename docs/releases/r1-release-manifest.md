@@ -2,7 +2,7 @@
 
 **Status: DRAFT SKELETON. R1 is not released and no gate has passed.** R1.7 (hardening, pilot and release gate) has not started (`docs/roadmap.md`). This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves today. Each value names the file or command it came from. Anything that only R1.7 or another owner can supply is a `PLACEHOLDER` marker. Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
 
-Re-measured against `main` at `96c71e15e69c71ca3ff78ae4a86bd7fc3c12d51d` on 4 Dec 2026 (second refresh, after the 4748ac3 draft). Owner: owner 1 (A8). Not a release claim. No pull request was open when this draft was prepared. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
+Re-measured against `main` at `9d32d5ef950e2103164fc6d36818221adebf4110` on 4 Dec 2026 (third refresh; the earlier ones were measured at `4748ac3` and `96c71e1`). Owner: owner 1 (A8). Not a release claim. No pull request was open when this draft was prepared. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
 
 How to read the markers:
 
@@ -16,13 +16,13 @@ How to read the markers:
 |---|---|---|
 | Release label | R1 / v0.1 "Hybrid Security MVP" (planned label, not yet released) | `docs/roadmap.md` (R1 heading), `TraceX_Blueprint/08-delivery.md` (release table) |
 | Release version string | **PLACEHOLDER (R1.7)**. No git tag exists. `backend/pyproject.toml` says `0.0.0`, `backend/src/tracex/__init__.py` says `0.0.0`, the API title in `backend/src/tracex/api/app.py` says `0.1.0`. These three disagree; R1.7 decides the one string and aligns them. | files named |
-| Commit measured for this draft | `96c71e15e69c71ca3ff78ae4a86bd7fc3c12d51d` (`Bring the roadmap, README and known gaps up to date with the web screens and the AWS store checks`) | `git log` on `main` |
+| Commit measured for this draft | `9d32d5ef950e2103164fc6d36818221adebf4110` (`Record the gemma run that met real 429s and the three nemotron runs that passed`) | `git log` on `main` |
 | Release commit | **PLACEHOLDER (R1.7)**. The commit the pilot and gate actually ran on. Every other section must be re-checked against it. | none yet |
 | Stage status at this commit | Stage 0 Done. R1.1 to R1.6 In progress. R1.7 Not started (observability, cache and parallel-tool work that the roadmap lists under R1.7 has merged, but its pilot and gate have not run). | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
 
 ## 2. Capability digest
 
-Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, recomputed at `96c71e1` from `load_registry()` + `require_valid()`; they change again with any later capability, tool definition, rule or weakness edit. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
+Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, recomputed at `9d32d5e` from `load_registry()` + `require_valid()`; they change again with any later capability, tool definition, rule or weakness edit. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
 
 | Capability (file in `capabilities/`) | Weakness | Capability version | Support state | Capability digest |
 |---|---|---|---|---|
@@ -45,12 +45,12 @@ Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return 
 
 - Supported capability set today: all ten capabilities are `experimental`. None is `supported`. Source: the `support_state` field in each `capabilities/*.json`; `docs/roadmap.md` (C2) says the same.
 - Scope limits that bound the claim: Express only for R1 (ADR-017, `docs/adr/017-framework-scope.md`); JavaScript and TypeScript only (`languages` in the capability files).
-- These digests are for `96c71e1`, recomputed there from `load_registry()` + `require_valid()`; five values differ from the previous draft's commit (`96c71e1`): `CAP-WK-001`, `CAP-WK-014`, `CAP-WK-015`, `CAP-WK-016` and the `configuration` pack digest, because the four Express configuration rules were widened (variable options, a namespace import) and their capability records and the pack manifest changed. The other nine digests are the same, because no capability, tool definition, rule or weakness file behind them changed. The capability versions are still 1, and the support states are still `experimental`. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
+- These digests are for `9d32d5e`, recomputed there from `load_registry()` + `require_valid()`; five values differ from the previous refresh's commit (`96c71e1`): `CAP-WK-001`, `CAP-WK-014`, `CAP-WK-015`, `CAP-WK-016` and the `configuration` pack digest, because the four Express configuration rules were widened (variable options, a namespace import) and their capability records and the pack manifest changed. The other nine digests are the same, because no capability, tool definition, rule or weakness file behind them changed. The capability versions are still 1, and the support states are still `experimental`. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
 - To reproduce (needs the backend dependencies installed): from `backend/src`, load with `load_registry()`, check with `require_valid()`, and print `capability_digest(reg, id)` and `pack_digest(reg, pack)`.
 
 ## 3. Tool, model and rule versions
 
-Tools (pins from `.github/workflows/ci.yml`, definitions in `tool-definitions/`, licences in `configs/licence-policy.json`; `python scripts/version_manifest.py` exits 0 at `96c71e1`, which checks that these agree):
+Tools (pins from `.github/workflows/ci.yml`, definitions in `tool-definitions/`, licences in `configs/licence-policy.json`; `python scripts/version_manifest.py` exits 0 at `9d32d5e`, which checks that these agree):
 
 | Tool | Version | Licence (policy file) | Pin source |
 |---|---|---|---|
@@ -93,9 +93,9 @@ Model (a scan calls a model only when the caller names a ready connection for it
 
 | Field | Value | Source |
 |---|---|---|
-| Last green run on `main` | Run id `47394023921`, event `push`, commit `96c71e15e69c71ca3ff78ae4a86bd7fc3c12d51d` (the head measured above), conclusion `success`, read from the API on 4 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47394023921 |
-| Jobs in that run, all `success` (13 check runs) | `backend` (an aggregate that needs `backend-static` and `backend-tests (1)` to `backend-tests (4)`, all `success`), `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback` | same run, jobs list |
-| Previous measured run | Run id `47343729314` on `4748ac3`, the head of the previous draft, `success` | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47343729314 |
+| Last green run on `main` | Run id `47417179997`, event `push`, commit `9d32d5ef950e2103164fc6d36818221adebf4110` (the head measured above), conclusion `success`, read from the API on 4 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47417179997 |
+| Jobs in that run, all `success` (14 check runs) | `backend` (an aggregate that needs `backend-static` and `backend-tests (1)` to `backend-tests (4)`, all `success`), `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback`, and `image-scan` (report-only: it exits 0 on findings, so its `success` says the scan ran or could not run, not that the images are clean; `docs/foundation/image-scan.md`) | same run, jobs list |
+| Previous measured run | Run id `47394023921` on `96c71e1`, the head of the previous refresh, `success` (13 check runs, before `image-scan`) | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47394023921 |
 | Release CI run | **PLACEHOLDER (R1.7)**: id, commit and conclusion of the last green run on the release commit | none yet |
 
 What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names match):
@@ -109,7 +109,7 @@ What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names m
 - `isolation`: `analyzer-runtime` tests with `TRACEX_REQUIRE_ISOLATION=1` on bubblewrap, then again under rootless Podman, plus one real Semgrep scan through Podman (ADR-040). Podman is verified on that CI runner only.
 - `docker`: build both images, include the review worker, run a real scan through the stack, run the HTTP smoke test, bring the stack up, smoke test through the web proxy (health, register, sign in, session), stop, start, sign in again.
 
-Not covered by CI at `96c71e1`: `rules_manifest.py --check` is not a CI step (it was run for this refresh); the rootless OCI backend on any host other than the CI runner, the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
+Not covered by CI at `9d32d5e`: `rules_manifest.py --check` is not a CI step (it was run for this refresh); the rootless OCI backend on any host other than the CI runner, the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
 
 One CI flake is on record (two real-Semgrep end-to-end tests failed once and passed on re-run; cause unknown, stderr now logged). Source: `docs/foundation/known-gaps.md`.
 
