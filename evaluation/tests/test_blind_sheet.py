@@ -29,3 +29,8 @@ def test_sheet_rows_carry_no_label_or_tool_columns_and_leave_the_judgement_empty
     row = next(iter(bs.rows(["case-a"])))
     assert set(row) == {"case", "file", "line", "kind", "context", "judgement", "weakness_id", "note"}
     assert row["judgement"] == "" and row["weakness_id"] == ""
+
+
+def test_sheet_reads_another_source_root_when_given_one(tmp_path):
+    _tree(tmp_path)
+    assert [r["line"] for r in bs.rows(["case-a"], tmp_path)] == [1, 2, 4]

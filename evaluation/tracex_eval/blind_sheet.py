@@ -5,7 +5,7 @@ WITHOUT any Semgrep result, so the second reader is independent of both. The sea
 used for the first labels (it also lists every `session(`, `cors(` and `errorhandler` call, so options held in a variable or
 written as `secure: !!flag` are visible), and it skips the same paths Semgrep skips (tests, node_modules, minified files).
 
-    python -m tracex_eval.blind_sheet holdout > sheet.csv     # or: development | all
+    python -m tracex_eval.blind_sheet holdout > sheet.csv     # or: development | reserve | all
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import re
 import sys
+from pathlib import Path
 
 from tracex_eval import express_corpus as ec
 from tracex_eval import split
@@ -26,9 +27,9 @@ SKIP = re.compile(r"(^|/)(node_modules|\.git|dist|build|coverage|test|tests|__te
 EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".json"}
 
 
-def rows(case_ids: list[str]):
+def rows(case_ids: list[str], sources: Path | None = None):
     for cid in case_ids:
-        root = ec.SOURCES / cid
+        root = (sources or ec.SOURCES) / cid
         for f in sorted(p for p in root.rglob("*") if p.is_file() and p.suffix in EXT):
             rel = f.relative_to(root).as_posix()
             if SKIP.search(rel) or f.stat().st_size > 1_000_000:
@@ -44,11 +45,16 @@ def rows(case_ids: list[str]):
 
 
 def main() -> None:
+    from tracex_eval import reserve
+
     part = sys.argv[1] if len(sys.argv) > 1 else "holdout"
-    s = split.load()
-    ids = s["development"] + s["holdout"] if part == "all" else s[part]
     w = csv.DictWriter(sys.stdout, fieldnames=["case", "file", "line", "kind", "context", "judgement", "weakness_id", "note"])
     w.writeheader()
+    if part == "reserve":
+        w.writerows(rows(sorted(c["id"] for c in reserve.load()["cases"]), reserve.SOURCES))
+        return
+    s = split.load()
+    ids = s["development"] + s["holdout"] if part == "all" else s[part]
     w.writerows(rows(sorted(ids)))
 
 
