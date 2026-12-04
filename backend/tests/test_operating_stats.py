@@ -17,7 +17,7 @@ def test_an_empty_database_reports_zeroes_not_errors(engine) -> None:  # type: i
         out = collect(c, NOW)
     assert out["queue"] == {"queued": 0, "leased": 0, "oldest_queued_age_seconds": None}
     assert out["stages"] == out["analyzers"] == out["models"] == []
-    assert out["not_measured"] == ["time_to_first_usable_result"]
+    assert out["not_measured"] == []
 
 
 def test_stage_analyzer_model_and_queue_figures(engine) -> None:  # type: ignore[no-untyped-def]
@@ -83,3 +83,19 @@ def test_model_wait_tokens_and_cost(engine) -> None:  # type: ignore[no-untyped-
     assert (m["tokens_in"], m["tokens_out"], m["charged_tokens"]) == (20, 10, 30)
     assert m["cost"] == 0.01  # a call with no price contributes nothing; the total is not invented
     assert m["p50_provider_wait_ms"] == 200.0
+
+
+def test_time_to_first_usable_result_counts_queue_wait_and_only_published_reports(engine) -> None:  # type: ignore[no-untyped-def]
+    w = make_world(engine)
+    p, r = w["project_id"], w["run_id"]
+    with engine.begin() as c:
+        c.execute(text("UPDATE review_runs SET state='completed', created_at=:c, started_at=:c, ended_at=:e WHERE id=:r"),
+                  {"r": r, "c": NOW - timedelta(seconds=90), "e": NOW})
+        c.execute(text("INSERT INTO stage_runs(project_id,run_id,stage_id,state,started_at,ended_at) "
+                       "VALUES (:p,:r,'report','completed',:s,:e)"), {"p": p, "r": r, "s": NOW - timedelta(seconds=1), "e": NOW})
+    with engine.connect() as c:
+        assert collect(c, NOW)["time_to_first_usable_result"] == {"count": 1, "p50_seconds": 90.0, "p95_seconds": 90.0}
+    with engine.begin() as c:
+        c.execute(text("UPDATE review_runs SET state='failed' WHERE id=:r"), {"r": r})
+    with engine.connect() as c:
+        assert collect(c, NOW)["time_to_first_usable_result"]["count"] == 0
