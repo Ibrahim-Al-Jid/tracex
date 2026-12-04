@@ -1,6 +1,6 @@
 {
  "version": 1,
- "manifest_sha256": "1425292fdf92a6f256d2272ba3171511ea59aa423981e35d75c270f38c389ba7",
+ "manifest_sha256": "6dbf281b4aad83163ac311e6f152f9efa3460eed9dd1bc8729a1235d65e193e8",
  "readers": [
   "ai-reader-1-baidu-ernie-5.5-flash-preview",
   "ai-reader-2-nvidia-nemotron-3-ultra-550b-a55b"
