@@ -1,7 +1,12 @@
 # Changelog
 
+## Unreleased: ADR-039 amendment and the pooled-precision reading written down (owner 1)
+- Docs only. ADR-039 gets an amendment section: its status stays proposed, acceptance is for Ibrahim Hamdy and owner 5, and the cohort is in use without being accepted. The ADR index says acceptance is pending.
+- `docs/foundation/evaluation-protocol.md` (Thresholds) states that the precision Wilson bound is applied to pooled precision, as `evaluation/tracex_eval/gates.py` does, and that this is our interpretation, not yet confirmed by Ibrahim Hamdy. The approval on 2026-12-04 covered the numbers in `thresholds.json`; the threshold text does not say pooled or per weakness.
+- No code, threshold or gate result changed. No hybrid run exists.
+
 ## Unreleased: roadmap lines for A8 and the 13 CI check runs (owner 1)
-- Docs only. `docs/roadmap.md` says the A8 manifest was re-measured at `96c71e1` with its placeholders unchanged, and that a pull request shows 13 check runs because `backend` aggregates `backend-static` and four test shards. Nothing else in the roadmap statuses changed: they were checked against main after #153 and match.
+- Docs only. `docs/roadmap.md` says the A8 manifest was re-measured at `96c71e1` with its placeholders unchanged, and that a pull request shows 13 check runs because `backend` aggregates `backend-static` and four test shards. No other status line was changed: the stage table was read against the merged work listed after #153 and no mismatch was found. That was a read, not a script.
 
 ## Unreleased: the R1 release manifest re-measured at main 96c71e1 (owner 1, A8)
 - Docs only. `docs/releases/r1-release-manifest.md` was measured on `4748ac3`; it is now measured on `96c71e1`. Run for this refresh: the capability and rule pack digests from `load_registry()` and `require_valid()` (all 13 are identical to the previous draft, and no capability, tool, rule or weakness file changed between the two commits), `scripts/version_manifest.py --check` and `scripts/rules_manifest.py --check` (both exit 0), SHA-256 of the three lock files and the advisory snapshot zip (unchanged), the migration head (still `0020`), the limits version and the risk policy version. Read from the GitHub API: the CI run `47394023921` on `96c71e1`, `success`, with 13 check runs.
