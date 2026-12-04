@@ -16,7 +16,7 @@ reports. It does not say how dangerous that condition is.
 
 | Check | Findings | Correct | Precision (Wilson 95 percent) | Exact line | Repositories |
 |---|---|---|---|---|---|
-| `ic.npm.unpinned-dependency-range` | 59 | 59 | 1.0 (0.939 to 1.0) | 58 of 59 | 10 |
+| `ic.npm.unpinned-dependency-range` | 59 | 59 | 1.0 (0.939 to 1.0) | 59 of 59 | 10 |
 | `ic.npm.lifecycle-script` | 8 | 8 | 1.0 (0.676 to 1.0) | 8 of 8 | 8 |
 | `ic.npm.non-registry-dependency` | 3 | 3 | 1.0 (0.438 to 1.0) | 3 of 3 | 3 |
 | `ic.npm.insecure-lockfile-source` | 2,068 | 2,068 | 1.0 by line; by lockfile 5 of 5 (0.566 to 1.0) | all | 4 |
@@ -38,13 +38,18 @@ reviewer, and the interval is wide because there are few independent cases:
 - Lifecycle scripts found: 8, all hooks of the project's own setup (`husky install`, `patch-package`, `bower install`, build steps).
   `bower install` fetches packages, and none of them runs a script from a stranger. The check cannot tell these from a hostile hook, so every one needs a person.
 
-## One defect found: a wrong line
+## One defect found, then fixed: a wrong line
 
 `sergiogama__chatbot/package.json` writes its dependencies with the comma first (`, "dotenv": "*",`). The line finder in
-`_line_of` anchors on a line that starts with the quoted key, does not match, and falls back to line 1, so the dotenv finding is
-reported at line 1 instead of line 19 (the labels record `actual_line`). The finding itself is correct. Findings are keyed by
-path and line, so this also gives that finding an identity that moves with the first line of the file. It is not fixed in this
-change; the measured rate for the locator is 58 of 59.
+`_line_of` anchored on a line that starts with the quoted key, did not match, and fell back to line 1, so the dotenv finding was
+reported at line 1 instead of line 19. The finding was correct and its identity, which is keyed by path and line, moved with the
+first line of the file. The first run of this measurement therefore scored the locator 58 of 59.
+
+The finder now accepts a leading comma (`backend/tests/test_npm_checks.py::test_a_dependency_written_comma_first_is_reported_on_its_own_line`,
+which failed before the change). Re-run on the same 88 pinned sources, the finding is at line 19, the label was updated to say so,
+and the locator rate is 59 of 59. That is a fix of one known layout, not a check that a locator is right for every way a
+`package.json` can be written: a key that shares a line with another key, or a multi-line string, still falls back to the
+section's first line.
 
 ## What this does not show
 

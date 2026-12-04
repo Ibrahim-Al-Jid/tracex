@@ -68,6 +68,14 @@ def test_insecure_npmrc_pattern(line, hit):
     assert bool(ic.INSECURE_NPMRC.search(line)) is hit
 
 
+def test_a_dependency_written_comma_first_is_reported_on_its_own_line():
+    # Found on the Express corpus (sergiogama__chatbot): a leading comma hid the key from the line finder, which fell back
+    # to line 1 and gave the finding an identity that moves with the first line of the file.
+    text = '{\n  "name": "x",\n  "dependencies": {\n    "a": "1.0.0"\n  , "dotenv": "*"\n  }\n}\n'
+    found, parsed = ic.check_package("package.json", text)
+    assert parsed and [(f["check_id"], f["start"]) for f in found] == [("ic.npm.unpinned-dependency-range", 5)]
+
+
 def test_results_carry_a_line_number_and_never_the_line(tmp_path):
     (tmp_path / ".npmrc").write_text("//registry.example.com/:_authToken=SECRET-TOKEN-VALUE\nstrict-ssl=false\n")
     (tmp_path / "package-lock.json").write_text('{"packages": {"a": {\n"resolved": "http://h.example/a.tgz"}}}\n')

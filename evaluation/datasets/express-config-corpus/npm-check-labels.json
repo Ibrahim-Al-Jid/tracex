@@ -520,11 +520,10 @@
    "case": "sergiogama__chatbot",
    "check_id": "ic.npm.unpinned-dependency-range",
    "path": "package.json",
-   "line": 1,
+   "line": 19,
    "correct": true,
-   "locator": "wrong",
-   "actual_line": 19,
-   "note": "fallback line: the key sits on a line that starts with a comma, which the line finder does not match"
+   "locator": "exact",
+   "note": "the key sits on a line that starts with a comma; the line finder reported line 1 until the comma-first fix, and reports line 19 now"
   },
   {
    "case": "sergiogama__chatbot",
