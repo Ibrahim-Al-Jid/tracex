@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     environment: str = "development"
 
+    # Connection bounds (ADR-035). Every connection the API, the worker and the purge open carries these, so a runaway
+    # query or a transaction left idle cannot hold a pooled connection until Postgres or the client gives up. The
+    # publish transaction widens its own statement bound to PUBLISH_STATEMENT_TIMEOUT_MS.
+    statement_timeout_ms: int = Field(default=15_000, gt=0, le=3_600_000)
+    idle_in_transaction_timeout_ms: int = Field(default=30_000, gt=0, le=3_600_000)
+
     # Addresses or networks of the proxies in front of the API. X-Forwarded-For is believed only from these peers, and
     # with none configured the header is ignored and the socket peer is the caller: the header is whatever the caller
     # sends unless a proxy we put there wrote it. compose.yaml sets the edge network it puts nginx on.

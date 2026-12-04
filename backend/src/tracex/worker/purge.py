@@ -40,7 +40,11 @@ def main() -> None:
 
     settings: Settings = get_settings()
     configure_logging(settings.log_level)
-    engine = make_engine(settings.database_url)
+    engine = make_engine(
+        settings.database_url,
+        statement_timeout_ms=settings.statement_timeout_ms,
+        idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms,
+    )
     store = LocalObjectStore(Path(settings.object_store_dir))
     projects, rows, objects = run_pass(engine, store, load_limits(), datetime.now(UTC), limit=args.limit)
     logging.getLogger("tracex.purge").info(

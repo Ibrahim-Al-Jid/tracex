@@ -29,6 +29,7 @@ from typing import Any
 from sqlalchemy import Connection, Engine, text
 
 from tracex.core.limits import Limits
+from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
@@ -476,6 +477,9 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
              outcomes: list[UnitOutcome], model_enabled: bool = False) -> str:
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
+        # Publication is the one transaction that runs long by design: one statement per finding. Its bound is wider
+        # than the connection default for that reason, and transaction-local, so nothing else inherits it (ADR-035).
+        widen_statement_timeout(c, PUBLISH_STATEMENT_TIMEOUT_MS)
         leases.require_current(c, job)
         _check_not_cancelled(c, job)  # last check before publication
         snapshot_id = c.execute(
