@@ -426,6 +426,13 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
                      "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
                 {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
                  "cd": pack_digest(reg, pack)}).scalar_one()
+            # What the tool cost, for the operating stats (F2). Same transaction as the tool run, so a unit that is
+            # committed has its figures and a unit that is not has none.
+            c.execute(
+                text("INSERT INTO resource_usage(project_id,run_id,task_id,cpu_ms,elapsed_ms,bytes,tool_calls) "
+                     "VALUES (:p,:r,:t,:cpu,:ms,:b,1)"),
+                {"p": job.project_id, "r": job.run_id, "t": res.tool_id, "cpu": res.cpu_ms, "ms": res.elapsed_ms,
+                 "b": res.output_bytes})
             fresh = [_ObsRow(None, tool_run_id, o["rule_id"], o["locator"], res.tool_id, dict(o.get("payload", {})),
                              o.get("identity"))
                      for o in res.observations]

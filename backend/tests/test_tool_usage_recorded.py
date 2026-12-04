@@ -1,0 +1,32 @@
+"""A review records what each static-analysis tool cost, and the stats report reads it back (F2)."""
+from __future__ import annotations
+
+import shutil
+from datetime import UTC, datetime
+
+import pytest
+from sqlalchemy import create_engine, text
+from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+
+from tracex.core.limits import load_limits
+from tracex.infrastructure.observability import stats
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.reviews.pipeline import process_job
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
+                                reason="needs semgrep at /tmp/sg and bubblewrap")
+
+
+def test_each_tool_run_leaves_one_resource_usage_row_and_stats_reports_it(fresh_db_url, tmp_path):
+    eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    with eng.connect() as c:
+        rows = c.execute(text("SELECT task_id, tool_calls, elapsed_ms, bytes FROM resource_usage")).all()
+        assert [(r.task_id, r.tool_calls) for r in rows] == [("semgrep", 1)]
+        assert rows[0].elapsed_ms > 0
+        runs = c.execute(text("SELECT count(*) FROM tool_runs")).scalar_one()
+        assert runs == 1
+    with create_engine(fresh_db_url).connect() as c:
+        report = stats.collect(c, datetime.now(UTC))
+    assert [(a["task"], a["count"]) for a in report["analyzers"]] == [("semgrep", 1)]
