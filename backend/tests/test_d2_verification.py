@@ -419,6 +419,38 @@ def test_failed_verification_never_ready(env, monkeypatch):  # noqa: F811
     assert verified.json()["status"] == "invalid"
 
 
+def test_a_missing_secret_and_a_silent_store_are_stored_and_served_differently(env, monkeypatch):  # noqa: F811
+    """Through the API and the row: a gone secret says to replace the key, a store that did not answer says retry."""
+    from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStoreUnavailable
+
+    eng, _, login = env
+    cl, h = login("a")
+    cid = cl.post("/v1/model-connections", json={"provider": "openrouter", "api_key": CANARY}, headers=h).json()["id"]
+    real_get = LocalSecretStore.get
+
+    def gone(self, ref):
+        raise KeyError("secret not available")
+
+    monkeypatch.setattr(LocalSecretStore, "get", gone)
+    missing = cl.post(f"/v1/model-connections/{cid}/verify", headers=h).json()
+    assert (missing["status"], missing["error_code"]) == ("unavailable", "credential_unavailable")
+    assert "Replace the key" in missing["message"]
+
+    def silent(self, ref):
+        raise SecretStoreUnavailable
+
+    monkeypatch.setattr(LocalSecretStore, "get", silent)
+    outage = cl.post(f"/v1/model-connections/{cid}/verify", headers=h).json()
+    assert (outage["status"], outage["error_code"]) == ("unavailable", None)
+    assert "Try again later" in outage["message"]
+    listed = cl.get("/v1/model-connections", headers=h).json()["items"][0]
+    assert listed["error_code"] is None and "Try again later" in listed["message"]
+    history = cl.get(f"/v1/model-connections/{cid}/history", headers=h).json()["items"]
+    assert [i["error_code"] for i in history] == [None, "credential_unavailable"]
+    assert CANARY not in repr((missing, outage, listed, history))
+    monkeypatch.setattr(LocalSecretStore, "get", real_get)
+
+
 def test_new_credentials_start_pending(env):  # noqa: F811
     """A newly created connection has status pending_verification."""
     eng, _, login = env
