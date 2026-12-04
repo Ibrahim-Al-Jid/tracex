@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: three delegated decisions recorded (owner 1)
+- Ibrahim Hamdy delegated three decisions to the tech lead, recorded as "Ibrahim Hamdy, delegated" like ADR-025. ADR-039 is accepted (the Express configuration corpus is the R1 cohort; its accepted gaps stay open). The pooled reading of the precision gate is the reading: the 0.7 Wilson bound applies to pooled precision, no threshold is lowered, and a new test pins it. ADR-036 keeps `risk-policy-3` for the evidence amendment, with the reason (no release, no tag, no hosted data) and a firm rule for bumping once a release exists.
+- Correction: the evaluation-protocol paragraph on the pooled reading, which an earlier changelog entry said was added, never landed (its text match failed and went unnoticed). It is added now.
+- Code: `evaluate()` in `evaluation/tracex_eval/gates.py` also returns the per-weakness precision bound as `precision_per_weakness_reported_not_gated`, which its docstring already promised. No gate result changes. Ran: the evaluation tests (99 passed) and ruff on `evaluation`. No hybrid run exists.
+
 ## Unreleased: the R1.4 reserve selected, unlabelled, and the spent holdout enforced (owner 5, E1 to E4)
 - Evaluation code and docs only; no rule, label, split or threshold changed. Nothing was run on the reserve and no model was run.
 - `holdout-spent.json` names WK-015 and WK-016. `gates.evaluate_half` does not gate spent weaknesses on the holdout and gates every weakness on a reserve; `holdout_guard.check` refuses a gate on a spent weakness.
