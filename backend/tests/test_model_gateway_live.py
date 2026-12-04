@@ -18,19 +18,30 @@ application:
   requirement, which a free endpoint cannot meet: it answers 404 "No endpoints found matching your
   data policy". Everywhere else the requirement stays on, so a run with this set proves the
   credential and the adapter, not the policy the product ships with.
+
+A free endpoint is a shared pool, so it answers 429 while other people are using it. That is not a
+regression and the check waits it out: a rate-limited generation is tried again, with the same
+growing pause, for up to a minute in total, and only then fails. A real failure is not rate-limited
+and fails on the first answer.
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
+import time
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.models.contracts import GenerationRequest
+from tracex.intelligence.models.contracts import (
+    GATEWAY_ERROR_MESSAGES,
+    OUTAGE_CODES,
+    GenerationRequest,
+    GenerationResponse,
+)
 from tracex.intelligence.models.gateway import (
     ModelConnection,
     ModelGateway,
@@ -101,6 +112,35 @@ def _prompt(provider: str, **overrides) -> GenerationRequest:
     })
 
 
+#: How long a live check waits out a shared free pool's rate limit, and how long it sleeps first. The pool refills in
+#: seconds to tens of seconds; a minute of waiting separates contention from a regression without hiding one.
+RATE_LIMIT_WAIT_SECONDS = 60.0
+RATE_LIMIT_FIRST_SLEEP = 2.0
+
+
+def _call_that_waits_out_a_rate_limit(provider: str, key: str, *, build=_gateway):
+    """One generation, tried again while the provider is rate limiting, up to a minute in total.
+
+    Each attempt gets its own budget, request id and usage records, so what the caller asserts on is one real call and
+    not a mixture of a refused one and a completed one. The returned gateway, connection, budget and request id are
+    the ones the completed attempt used, which is what the duplicate check needs.
+    """
+    deadline = time.monotonic() + RATE_LIMIT_WAIT_SECONDS
+    delay = RATE_LIMIT_FIRST_SLEEP
+    while True:
+        records: list[ModelUsageRecord] = []
+        model_gateway = build(provider, key, records)
+        budget = model_gateway.new_budget()
+        request_id = uuid4()
+        connection = ModelConnection(provider, "secret://test", "ready")
+        result = asyncio.run(model_gateway.generate(connection, _prompt(provider), budget, request_id))
+        rate_limited = result.error is not None and result.error.code == "rate_limited"
+        if not rate_limited or time.monotonic() + delay > deadline:
+            return model_gateway, connection, budget, request_id, result, records
+        time.sleep(delay)
+        delay = min(delay * 2, 30.0)
+
+
 @pytest.mark.parametrize("provider", sorted(KEY_ENV))
 def test_live_credential_verification(provider: str) -> None:
     key = _key(provider)
@@ -112,13 +152,7 @@ def test_live_credential_verification(provider: str) -> None:
 @pytest.mark.parametrize("provider", sorted(KEY_ENV))
 def test_live_generation_is_bounded_and_recorded(provider: str) -> None:
     key = _key(provider)
-    records: list[ModelUsageRecord] = []
-    model_gateway = _gateway(provider, key, records)
-    budget = model_gateway.new_budget()
-    request_id = uuid4()
-    result = asyncio.run(model_gateway.generate(
-        ModelConnection(provider, "secret://test", "ready"), _prompt(provider), budget, request_id,
-    ))
+    _model_gateway, _connection, budget, request_id, result, records = _call_that_waits_out_a_rate_limit(provider, key)
     assert key not in result.model_dump_json()
     assert result.status == "completed", f"{provider} generation returned {result.status}: {result.error}"
     assert result.content and result.content.strip()
@@ -132,17 +166,79 @@ def test_live_generation_is_bounded_and_recorded(provider: str) -> None:
 @pytest.mark.parametrize("provider", sorted(KEY_ENV))
 def test_live_duplicate_request_is_refused_without_a_second_call(provider: str) -> None:
     key = _key(provider)
-    model_gateway = _gateway(provider, key)
-    budget = model_gateway.new_budget()
-    request_id = uuid4()
-    connection = ModelConnection(provider, "secret://test", "ready")
-
-    async def run():
-        first = await model_gateway.generate(connection, _prompt(provider), budget, request_id)
-        second = await model_gateway.generate(connection, _prompt(provider), budget, request_id)
-        return first, second
-
-    first, second = asyncio.run(run())
+    model_gateway, connection, budget, request_id, first, _records = _call_that_waits_out_a_rate_limit(provider, key)
+    second = asyncio.run(model_gateway.generate(connection, _prompt(provider), budget, request_id))
     assert first.status == "completed", first.error
     assert second.error is not None and second.error.code == "duplicate_request"
     assert budget.usage.calls == 1
+
+
+def test_the_wait_ends_on_a_real_answer_and_gives_up_at_the_deadline(monkeypatch) -> None:
+    """The wait itself, checked without a provider: it retries a rate limit and stops on anything else.
+
+    A live run cannot be asked to be rate limited on purpose, so this is where the rule is pinned: rate_limited is
+    waited out and tried again, a real answer ends the wait, and the deadline ends it too rather than looping.
+    """
+    slept: list[float] = []
+    clock = {"now": 0.0}
+
+    def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+        clock["now"] += seconds
+
+    monkeypatch.setattr(time, "sleep", fake_sleep)
+    monkeypatch.setattr(time, "monotonic", lambda: clock["now"])
+
+    class _Budget:
+        pass
+
+    class _FakeGateway:
+        def __init__(self, outcomes):
+            self.outcomes = list(outcomes)
+
+        def new_budget(self):
+            return _Budget()
+
+        async def generate(self, *_args):
+            return self.outcomes.pop(0)
+
+    def gateway_building(outcomes):
+        gateway = _FakeGateway(outcomes)  # one gateway, so the answers are handed out across attempts
+
+        def build(_provider, _key, _records):
+            return gateway
+
+        return build
+
+    def answer(code: str | None):
+        if code is None:
+            return GenerationResponse.model_validate({
+                "provider": "openrouter", "model": "openai/gpt-5.4-mini", "status": "completed",
+                "duration_seconds": 0.1, "content": "ok",
+            })
+        message, retryable = GATEWAY_ERROR_MESSAGES[code]
+        payload = {"provider": "openrouter", "model": "openai/gpt-5.4-mini", "status": "error",
+                   "duration_seconds": 0.1, "error": {"code": code, "message": message, "retryable": retryable}}
+        if code in OUTAGE_CODES:  # an outage answer always carries the marked static answer
+            payload["fallback"] = {"reason": code, "message": message, "model_calls": 0, "charged_tokens": 0}
+        return GenerationResponse.model_validate(payload)
+
+    # A rate limit, then a real answer: the wait returns the answer, having slept once.
+    result = _call_that_waits_out_a_rate_limit(
+        "openrouter", "k", build=gateway_building([answer("rate_limited"), answer(None)]))[4]
+    assert result.status == "completed" and slept == [RATE_LIMIT_FIRST_SLEEP]
+
+    # Nothing but rate limits: the wait ends at the deadline and hands back the last answer.
+    slept.clear()
+    clock["now"] = 0.0
+    result = _call_that_waits_out_a_rate_limit(
+        "openrouter", "k", build=gateway_building([answer("rate_limited")] * 20))[4]
+    assert result.error is not None and result.error.code == "rate_limited"
+    assert sum(slept) <= RATE_LIMIT_WAIT_SECONDS
+
+    # A real failure is not waited out at all.
+    slept.clear()
+    result = _call_that_waits_out_a_rate_limit(
+        "openrouter", "k", build=gateway_building([answer("provider_error"), answer(None)]))[4]
+    assert result.error is not None and result.error.code == "provider_error"
+    assert slept == []
