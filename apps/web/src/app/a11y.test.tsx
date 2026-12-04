@@ -62,6 +62,21 @@ describe("accessibility (B5)", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("github intake has no structural violations", async () => {
+    setup("/projects/p1/intake", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/github/installations": json(200, {
+        items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T00:00:00Z" }],
+        next_cursor: null,
+      }),
+      "GET /v1/github/installations/g1/repositories": json(200, {
+        items: [{ repository_id: 7, full_name: "acme/api", private: true, default_branch: "main" }],
+      }),
+    });
+    await screen.findByText("Installation 188919860");
+    expect(await violations()).toEqual([]);
+  });
+
   it("settings has no structural violations", async () => {
     setup("/settings", {
       "GET /v1/model-connections": json(200, { items: [] }),

@@ -1,0 +1,146 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders, createQueryClient } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+
+function setup(handlers: Record<string, Response | ((init: RequestInit) => Response)>) {
+  const calls: string[] = [];
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    calls.push(key);
+    const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h(init) : h.clone();
+  });
+  render(
+    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+      <RouterProvider router={createTestRouter("/projects/p1/intake")} />
+    </AppProviders>,
+  );
+  return { calls };
+}
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T00:00:00Z" };
+const installation = {
+  id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" },
+  state: "active", created_at: "2026-12-01T00:00:00Z",
+};
+const repository = { repository_id: 7, full_name: "acme/api", private: true, default_branch: "main" };
+const commit = "9f1c2b7d4e5a6b8c0d1e2f3a4b5c6d7e8f901234";
+
+function handlers(overrides: Record<string, Response | ((init: RequestInit) => Response)> = {}) {
+  return {
+    "GET /v1/projects/p1": json(200, project),
+    "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+    "GET /v1/github/installations": json(200, { items: [installation], next_cursor: null }),
+    "GET /v1/github/installations/g1/repositories": json(200, { items: [repository] }),
+    "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
+    "POST /v1/projects/p1/assets": json(201, { id: "a9", identifier: "acme/api", kind: "source" }),
+    ...overrides,
+  };
+}
+
+describe("github intake (B7)", () => {
+  it("imports the chosen repository at the chosen commit", async () => {
+    let body: unknown = null;
+    const { calls } = setup(handlers({
+      "POST /v1/projects/p1/github-intakes": (init) => {
+        body = JSON.parse(init.body as string);
+        return json(201, { artifact_id: "art1", artifact_version_id: "ver1", reused: false, repository: "acme/api", commit, ref: "main" });
+      },
+    }));
+
+    expect(await screen.findByText("Installation 188919860")).toBeInTheDocument();
+    const picker = await screen.findByLabelText("Repository");
+    await waitFor(() => expect(picker).toBeEnabled());
+    await userEvent.selectOptions(picker, "acme/api");
+    await userEvent.type(screen.getByLabelText("Ref"), "main");
+    await userEvent.click(screen.getByRole("button", { name: "Import repository" }));
+
+    await waitFor(() => expect(body).toEqual({
+      asset_id: "a9", github_connection_id: "g1", repository: "acme/api", ref: "main",
+    }));
+    // The repository name is the asset's name, so the import creates the source it needs.
+    expect(calls).toContain("POST /v1/projects/p1/assets");
+    const result = await screen.findByText(/Imported acme\/api at/);
+    expect(result.textContent).toContain(commit.slice(0, 12));
+    expect(result.textContent).toContain("from main");
+  });
+
+  it("reuses the source asset an earlier import created", async () => {
+    let body: unknown = null;
+    const { calls } = setup(handlers({
+      "GET /v1/projects/p1/assets": json(200, { items: [{ id: "a1", identifier: "acme/api", kind: "source" }], next_cursor: null }),
+      "POST /v1/projects/p1/github-intakes": (init) => {
+        body = JSON.parse(init.body as string);
+        return json(201, { artifact_id: "art1", artifact_version_id: "ver1", reused: true, repository: "acme/api", commit, ref: "main" });
+      },
+    }));
+
+    const picker = await screen.findByLabelText("Repository");
+    await waitFor(() => expect(picker).toBeEnabled());
+    await userEvent.selectOptions(picker, "acme/api");
+    await userEvent.click(screen.getByRole("button", { name: "Import repository" }));
+
+    await waitFor(() => expect(body).toEqual({
+      asset_id: "a1", github_connection_id: "g1", repository: "acme/api", ref: null,
+    }));
+    expect(calls).not.toContain("POST /v1/projects/p1/assets");
+    expect(await screen.findByText(/already stored, so they were reused/)).toBeInTheDocument();
+  });
+
+  it("registers an installation id and lists it", async () => {
+    let registered = false;
+    let body: unknown = null;
+    setup({
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/github/installations": () => json(200, { items: registered ? [installation] : [], next_cursor: null }),
+      "POST /v1/github/installations": (init) => { body = JSON.parse(init.body as string); registered = true; return json(201, installation); },
+    });
+
+    expect(await screen.findByText(/No installation yet/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Installation id"), "188919860");
+    await userEvent.click(screen.getByRole("button", { name: "Register installation" }));
+    await waitFor(() => expect(body).toEqual({ installation_id: "188919860" }));
+    expect(await screen.findByText("Installation 188919860")).toBeInTheDocument();
+  });
+
+  it("refuses a non-numeric installation id before any request", async () => {
+    const { calls } = setup(handlers());
+    await screen.findByText("Installation 188919860");
+    await userEvent.type(screen.getByLabelText("Installation id"), "acme");
+    await userEvent.click(screen.getByRole("button", { name: "Register installation" }));
+    expect(await screen.findByText(/numeric installation id/)).toBeInTheDocument();
+    expect(calls).not.toContain("POST /v1/github/installations");
+  });
+
+  it("explains a repository list GitHub no longer grants", async () => {
+    setup(handlers({
+      "GET /v1/github/installations/g1/repositories": json(409, {
+        code: "github_access_revoked", message: "GitHub no longer gives TraceX access to this installation.", request_id: "req-3",
+      }),
+    }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("no longer gives TraceX access");
+    expect(alert.textContent).toContain("req-3");
+  });
+
+  it("explains an import the server cannot run", async () => {
+    setup(handlers({
+      "POST /v1/projects/p1/github-intakes": json(503, {
+        code: "github_not_configured", message: "GitHub intake is not set up on this server.", request_id: "req-4",
+      }),
+    }));
+    const picker = await screen.findByLabelText("Repository");
+    await waitFor(() => expect(picker).toBeEnabled());
+    await userEvent.selectOptions(picker, "acme/api");
+    await userEvent.click(screen.getByRole("button", { name: "Import repository" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("not set up on this server");
+  });
+});
