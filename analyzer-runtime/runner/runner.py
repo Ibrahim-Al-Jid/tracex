@@ -43,6 +43,8 @@ SYSTEM_BINDS = ["/usr", "/etc/alternatives", "/etc/ld.so.cache", "/etc/ld.so.con
 
 
 BACKENDS = ("bwrap", "podman")
+# Seconds Podman's own --timeout sits past the client's wall-clock deadline; see podman_command.
+PODMAN_TIMEOUT_BACKSTOP = 5
 # Podman runs the tool from an image that already holds it; {tool_root} is the tool's path inside that image.
 DEFAULT_IMAGE_TOOL_ROOT = "/opt/sg"
 
@@ -186,7 +188,11 @@ def podman_command(profile: dict, tool: dict, src: Path, rules: Path | None, out
            "--user=0:0", "--no-hosts", "--workdir=/work", "--log-driver=none",
            "--tmpfs=/tmp:rw,exec,nosuid,nodev", "--tmpfs=/home:rw,exec,nosuid,nodev"]
     if "wall_seconds" in limits:
-        cmd.append(f"--timeout={int(limits['wall_seconds'])}")
+        # Podman's timer starts before the container does, so with the two equal it can fire first and end the run
+        # with its own exit code (124 on some versions, a plain failure on others) a little before the client's
+        # deadline. The client's clock decides the answer; this is only a backstop for a client that was starved or
+        # killed, so it sits well after the deadline and cannot race it.
+        cmd.append(f"--timeout={int(limits['wall_seconds']) + PODMAN_TIMEOUT_BACKSTOP}")
     if "memory_bytes" in limits:
         cmd += [f"--memory={limits['memory_bytes']}", f"--memory-swap={limits['memory_bytes']}"]
     if "max_processes" in limits:
