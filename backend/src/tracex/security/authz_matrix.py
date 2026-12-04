@@ -29,7 +29,7 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 # The only routes answered without a session. Everything else under /v1 needs one, and everything under /auth
 # runs before one exists.
-PUBLIC_PATHS = frozenset({"/v1/health", "/v1/openapi.json"})
+PUBLIC_PATHS = frozenset({"/v1/health", "/v1/health/live", "/v1/health/ready", "/v1/openapi.json"})
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,9 @@ class RoutePolicy:
 
 POLICY: tuple[RoutePolicy, ...] = (
     # Public
-    RoutePolicy("GET", "/v1/health", PUBLIC, NO_SCOPE, "Liveness probe"),
+    RoutePolicy("GET", "/v1/health", PUBLIC, NO_SCOPE, "Liveness probe (kept for existing probes)"),
+    RoutePolicy("GET", "/v1/health/live", PUBLIC, NO_SCOPE, "Liveness probe: the process answers"),
+    RoutePolicy("GET", "/v1/health/ready", PUBLIC, NO_SCOPE, "Readiness probe: the database answers"),
     RoutePolicy("GET", "/v1/openapi.json", PUBLIC, NO_SCOPE, "OpenAPI contract document"),
     # Before a session exists (ADR-015): Origin checked, no CSRF token yet, rate limited per client address
     RoutePolicy("POST", "/auth/register", PRE_SESSION, NO_SCOPE, "Create an account"),

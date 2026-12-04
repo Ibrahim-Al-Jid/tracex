@@ -42,7 +42,9 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | GET | `/v1/github/installations` | Signed-in account | - | - | 401 | - | List the caller's GitHub installations |
 | POST | `/v1/github/installations` | Signed-in account | - | Required | 401 | - | Register a GitHub App installation (read-only) |
 | GET | `/v1/github/installations/{github_connection_id}/repositories` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Repositories an installation grants |
-| GET | `/v1/health` | Anyone | - | - | - | - | Liveness probe |
+| GET | `/v1/health` | Anyone | - | - | - | - | Liveness probe (kept for existing probes) |
+| GET | `/v1/health/live` | Anyone | - | - | - | - | Liveness probe: the process answers |
+| GET | `/v1/health/ready` | Anyone | - | - | - | - | Readiness probe: the database answers |
 | POST | `/v1/logout` | Signed-in account | - | Required | 401 | - | Revoke the presented session |
 | GET | `/v1/model-connections` | Signed-in account | - | - | 401 | - | List the caller's model connections |
 | POST | `/v1/model-connections` | Signed-in account | - | Required | 401 | - | Store a provider key |

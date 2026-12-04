@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import re
+import time
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -30,6 +32,8 @@ from tracex.core.errors import (
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.database.session import is_statement_timeout
+from tracex.infrastructure.observability import health as health_mod
+from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.infrastructure.secrets.store import SecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
@@ -46,6 +50,7 @@ from tracex.security.session_policy import COOKIE_NAME, CSRF_HEADER, csrf_ok, or
 
 log = logging.getLogger("tracex.api")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+REQUEST_ID_RE = re.compile(r"[A-Za-z0-9_.-]{8,64}")
 
 
 def _err(status: int, code: str, message: str, retryable: bool = False) -> JSONResponse:
@@ -70,8 +75,12 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):  # type: ignore[no-untyped-def]
-        rid = uuid.uuid4().hex
+        # A well-formed id from the edge proxy is kept, so one id follows a request from the browser's proxy through
+        # the API and into its audit rows. Anything else is replaced: an id is written into logs and audit rows.
+        incoming = request.headers.get("x-request-id", "")
+        rid = incoming if REQUEST_ID_RE.fullmatch(incoming) else uuid.uuid4().hex
         request_id_var.set(rid)
+        started = time.monotonic()
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > limits.max_json_body_bytes and not request.url.path.endswith("/content"):
             return _err(413, "limit_exceeded", "Request body is too large.")
@@ -91,6 +100,8 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             else:
                 log.error("unhandled error", exc_info=True)
                 response = _err(500, "internal_error", "Something went wrong.")
+        metrics.observe("http_request_seconds", time.monotonic() - started, method=request.method,
+                        status_class=f"{response.status_code // 100}xx")
         response.headers["X-Request-Id"] = rid
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
@@ -160,7 +171,17 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
 
     @app.get("/v1/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        return health_mod.liveness()  # kept for existing probes; same as /v1/health/live
+
+    @app.get("/v1/health/live")
+    def health_live() -> dict[str, str]:
+        return health_mod.liveness()
+
+    @app.get("/v1/health/ready")
+    def health_ready() -> JSONResponse:
+        if health_mod.readiness(engine):
+            return JSONResponse(status_code=200, content={"status": "ready"})
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
 
 
     d = Deps(engine, settings, limits, now, limiter, secret, store, audit_denied, project_for, principal_dep, conn_dep)
