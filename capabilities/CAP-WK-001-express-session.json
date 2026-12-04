@@ -35,10 +35,10 @@
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/positive",
-    "clean": "rules/configuration/fixtures/clean"
+    "positive": "rules/configuration/fixtures/wk-001/positive",
+    "clean": "rules/configuration/fixtures/wk-001/clean"
   },
   "limitations": [
-    "Only the literal secure: false setting inside a session(...) options object is detected."
+    "Only the literal secure: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."
   ]
 }

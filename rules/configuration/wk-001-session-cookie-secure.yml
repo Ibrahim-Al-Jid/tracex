@@ -9,5 +9,12 @@ rules:
       cwe: ["CWE-614"]
       rule_pack: configuration
       rule_version: "1"
-    pattern: |
-      session({..., cookie: {..., secure: false, ...}, ...})
+    pattern-either:
+      - pattern: |
+          session({..., cookie: {..., secure: false, ...}, ...})
+      # The options sit in a variable of the same file: const config = {...}; session(config).
+      - patterns:
+          - pattern-inside: |
+              $CFG = {..., cookie: {..., secure: false, ...}, ...};
+              ...
+          - pattern: session($CFG)
