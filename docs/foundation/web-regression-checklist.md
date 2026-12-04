@@ -20,12 +20,13 @@ Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. W
 
 - [x] Chrome 157 (installed Chrome channel): `e2e/journeys.spec.ts` and `e2e/regression.spec.ts`, 14 passed, run by the author on their machine. CI runs the same specs on Chromium in the `web-e2e` job.
 - [x] Real-backend journeys (`npm run test:e2e:real`): CI's `web-e2e-real` job runs them on Chromium and is a required check on every pull request. They were not run locally (the author's machine has no PostgreSQL server, no root, Python 3.10 and no semgrep or osv-scanner). That is CI's run, not a local one.
-- [ ] Edge and a physical phone: not run.
+- Edge: covered by the Chromium engine as a scope decision by Ibrahim Hamdy (Chromium only), not a separate Edge run.
+- Physical phone: not run, out of scope under the Chromium-only decision.
 
-## Structure check, Chromium
+## Accessibility fixes kept
 
 - [x] Two defects found by the earlier axe audit were fixed in code and stay fixed: the Rotate key button name (2.5.3) and the keyboard-unreachable coverage table scroll region (2.1.1).
-- [x] `e2e/a11y-tree.spec.ts` checks landmarks, heading order, control names and the coverage table headers (4 tests, run on Chromium by the author). It is a structure check on the page, not an accessibility audit and not a screen reader pass.
+- `e2e/a11y-tree.spec.ts` (landmarks, headings, control names) was removed by Ibrahim Hamdy's decision on 4 Dec 2026: it stood in for a screen reader check, which is out of scope.
 - No automatic accessibility check (axe) runs. Ibrahim Hamdy decided on 4 Dec 2026 that it is not run, and it was removed.
 
 ## Real-model journey
@@ -34,4 +35,4 @@ Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. W
 
 ## Not touched on purpose
 
-ADR statuses are unchanged. The roadmap, README-level status, known gaps, R1 boundary note and release manifest only change where they mentioned the axe checks or the B7 scope. B7 is not marked complete: the real-model journey above has not run, and Edge and a physical phone have not been checked.
+ADR statuses are unchanged. The roadmap, README-level status, known gaps, R1 boundary note and release manifest only change where they mentioned the axe checks or the B7 scope. B7 is not marked complete: the real-model journey above has not run. Edge is covered by the Chromium scope decision and a physical phone is out of scope.
