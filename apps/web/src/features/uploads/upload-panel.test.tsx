@@ -1,0 +1,91 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders, createQueryClient } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+import { MAX_ARCHIVE_BYTES } from "../../lib/upload-validation";
+
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01-01T00:00:00Z" };
+
+function setup(extra: Record<string, Response | ((init: RequestInit) => Response)> = {}) {
+  const calls: string[] = [];
+  const handlers: Record<string, Response | ((init: RequestInit) => Response)> = {
+    "GET /v1/projects/p1": json(200, project),
+    "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+    "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+    "GET /v1/model-connections": json(200, { items: [] }),
+    ...extra,
+  };
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    calls.push(key);
+    const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h(init) : h.clone();
+  });
+  render(
+    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+      <RouterProvider router={createTestRouter("/projects/p1/overview")} />
+    </AppProviders>,
+  );
+  return { calls };
+}
+
+const choose = async (file: File) => userEvent.upload(await screen.findByLabelText("Source archive"), file, { applyAccept: false });
+const zip = (name = "src.zip") => new File([new Uint8Array([80, 75, 3, 4])], name, { type: "application/zip" });
+
+describe("upload panel, the cases B2 left out (B7)", () => {
+  it("rejects an empty archive before any request is sent", async () => {
+    const { calls } = setup();
+    await choose(new File([], "empty.zip"));
+    expect(await screen.findByText("This file is empty.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+
+  it("rejects an archive over the size limit and says so in its own words", async () => {
+    const { calls } = setup();
+    const big = zip("big.zip");
+    Object.defineProperty(big, "size", { value: MAX_ARCHIVE_BYTES + 1 });
+    await choose(big);
+    expect(await screen.findByText(/larger than 200 MB/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+
+  it("marks the input invalid and points to the error while the file is refused, then clears both", async () => {
+    setup();
+    const input = await screen.findByLabelText("Source archive");
+    await userEvent.upload(input, new File(["x"], "notes.txt"), { applyAccept: false });
+    await screen.findByText(/Upload a .zip archive/);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute("aria-describedby", "archive-error");
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(input).not.toHaveAttribute("aria-invalid");
+    expect(input).toHaveAttribute("aria-describedby", "archive-hint");
+    expect(screen.getByText("No file chosen")).toBeInTheDocument();
+  });
+
+  it("names the step that failed and shows the server's reference, with no raw server text", async () => {
+    setup({
+      "POST /v1/projects/p1/assets": json(500, { code: "internal", message: "Something failed.", request_id: "req-3", detail: "psycopg.OperationalError: connection refused" }),
+    });
+    await choose(zip());
+    await userEvent.click(screen.getByRole("button", { name: "Upload archive" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Reserving an upload: Something failed. (ref req-3)");
+    expect(alert).not.toHaveTextContent("psycopg");
+  });
+
+  it("lets the person try again after a failure and offers Clear", async () => {
+    setup({ "POST /v1/projects/p1/assets": json(500, { code: "internal", message: "Something failed.", request_id: "req-3" }) });
+    await choose(zip());
+    await userEvent.click(screen.getByRole("button", { name: "Upload archive" }));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upload archive" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
