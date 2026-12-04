@@ -1,0 +1,2860 @@
+{
+ "dataset": "express-config-corpus@1",
+ "line_window": 3,
+ "cases_total": 88,
+ "cases_scanned": 88,
+ "cases_sources_missing": 0,
+ "cases_tool_error": 0,
+ "ambiguous_findings": 0,
+ "by_weakness": {
+  "WK-001": {
+   "labelled": 11,
+   "tp": 9,
+   "fp": 0,
+   "fn": 2,
+   "precision": {
+    "value": 1.0,
+    "k": 9,
+    "n": 9,
+    "wilson95": [
+     0.701,
+     1.0
+    ]
+   },
+   "recall": {
+    "value": 0.818,
+    "k": 9,
+    "n": 11,
+    "wilson95": [
+     0.523,
+     0.949
+    ]
+   }
+  },
+  "WK-014": {
+   "labelled": 2,
+   "tp": 2,
+   "fp": 0,
+   "fn": 0,
+   "precision": {
+    "value": 1.0,
+    "k": 2,
+    "n": 2,
+    "wilson95": [
+     0.342,
+     1.0
+    ]
+   },
+   "recall": {
+    "value": 1.0,
+    "k": 2,
+    "n": 2,
+    "wilson95": [
+     0.342,
+     1.0
+    ]
+   }
+  },
+  "WK-015": {
+   "labelled": 18,
+   "tp": 13,
+   "fp": 0,
+   "fn": 5,
+   "precision": {
+    "value": 1.0,
+    "k": 13,
+    "n": 13,
+    "wilson95": [
+     0.772,
+     1.0
+    ]
+   },
+   "recall": {
+    "value": 0.722,
+    "k": 13,
+    "n": 18,
+    "wilson95": [
+     0.491,
+     0.875
+    ]
+   }
+  },
+  "WK-016": {
+   "labelled": 13,
+   "tp": 11,
+   "fp": 0,
+   "fn": 2,
+   "precision": {
+    "value": 1.0,
+    "k": 11,
+    "n": 11,
+    "wilson95": [
+     0.741,
+     1.0
+    ]
+   },
+   "recall": {
+    "value": 0.846,
+    "k": 11,
+    "n": 13,
+    "wilson95": [
+     0.578,
+     0.957
+    ]
+   }
+  }
+ },
+ "missed": [
+  {
+   "weakness_id": "WK-015",
+   "file": "src/server.ts",
+   "line": 70,
+   "case": "helmuthdu__typescript-express-api-starter"
+  },
+  {
+   "weakness_id": "WK-015",
+   "file": "src/libs/app.ts",
+   "line": 32,
+   "case": "legalthings__web3-server"
+  },
+  {
+   "weakness_id": "WK-015",
+   "file": "src/lib/server.ts",
+   "line": 62,
+   "case": "materiahq__materia-server"
+  },
+  {
+   "weakness_id": "WK-016",
+   "file": "app.js",
+   "line": 69,
+   "case": "mrmihi__unievent"
+  },
+  {
+   "weakness_id": "WK-001",
+   "file": "src/utils/sessionConfig.ts",
+   "line": 8,
+   "case": "nicolasleigh__hotel-app-backend"
+  },
+  {
+   "weakness_id": "WK-001",
+   "file": "app.js",
+   "line": 166,
+   "case": "reaby__infoscreen3"
+  },
+  {
+   "weakness_id": "WK-015",
+   "file": "src/webapp/server.ts",
+   "line": 29,
+   "case": "status-board__status-board"
+  },
+  {
+   "weakness_id": "WK-015",
+   "file": "src/server.ts",
+   "line": 73,
+   "case": "thomasgazzoni__graphql-server-typescript"
+  },
+  {
+   "weakness_id": "WK-016",
+   "file": "scripts/index.js",
+   "line": 172,
+   "case": "xxmathias__da_backend"
+  }
+ ],
+ "false_positives": [],
+ "results": [
+  {
+   "id": "0xnullsys__flashmind-api",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "Alex3496__TSM_server",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "Ayush-12-Singh__Odoo_GlobalTrotter",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "D-Monkam__game-recommender",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "DerEnderKeks__Yanius",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "EXXETA__openapi-cop",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "ForeseTech__OAuthKeeper2.0",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "HERBAYUR-Shopping-Platform-DS-Y3S2__herbayur-sms-email-service",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "JunaidUsmani2468__WanderLust",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "Kreijstal__ponytown",
+   "status": "ok",
+   "findings": 2,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "Lulu54368__WebIT",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "MarkLyck__keycloak-pkce-error-reproduction",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "MegaGnarly__Project-Group-30",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "Midden__packRat-backend2",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "Nastarii__auth",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "Nathn__Squakr",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "StellarFlare__nogichu",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "aaronshaf__dynamodb-admin",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "abhinavxdd__YelpCamp",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "antrannguyen__E-Commerce-project",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "astron98__movie_booking_application",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "atalaykarahan__home_libraryWEB",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "cnodejs__nodeclub",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "cumt-robin__express-blog-backend",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "danvk__localturk",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "deeumiya-huang__node-express-blog",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "drewblaisdell__conway",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "dstroot__skeleton",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "endeavourmonk__ChessGram-API",
+   "status": "ok",
+   "findings": 2,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "ganry__fabricjs-collaboration-example",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "gerardobort__mongorilla",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "ging__fiware-pep-proxy",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "giscafer__Vue-order",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "gozman__chatform",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "helmuthdu__typescript-express-api-starter",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-015",
+      "file": "src/server.ts",
+      "line": 70
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "hmcts__probate-frontend",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "iomega__paired-data-form",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "isitchristmas__web",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "jacobvkjaer__Backend-NodeJS-2023-Exam-Project",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "jmaitz__twilio-sfmc",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "jsdelivr__bootstrapcdn",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "karan__s",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "kenu__okdevtv",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "kir-dev__tanulo-next",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "knowsuchagency__allauth-fetch",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "kylekww__cop-4331-mern-project",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "legalthings__web3-server",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-015",
+      "file": "src/libs/app.ts",
+      "line": 32
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "linkFly6__said",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "luoyjx__gaoqi-blog",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "magic8bot__magic8bot",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "materiahq__materia-server",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-015",
+      "file": "src/lib/server.ts",
+      "line": 62
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "mayeaux__nodetube",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "mikeal__node.couchapp.js",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "minhd-vu__covid-restaurant-ratings",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "mohd7469__oauth2orize-examples",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "mrmihi__unievent",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-016",
+      "file": "app.js",
+      "line": 69
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "munrexio__yandex2mqtt",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "nathan-hyan__wolf-backend",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "naver__graphql-server-boilerplate",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "nicolasleigh__hotel-app-backend",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-001",
+      "file": "src/utils/sessionConfig.ts",
+      "line": 8
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "nodelog__nodelog",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "orenfromberg__dvar-torah-project",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "paritosh9199__mern-microservices",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "pchab__ProjectRTC",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "pwagnerde__ecommerce-backend",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "rabiran__Kartoffel",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "reaby__infoscreen3",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-001",
+      "file": "app.js",
+      "line": 166
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "rexfordessilfie__html-to-file",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "sahat__hackathon-starter",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "samuelyuan__online-junqi",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "sasha7__notes-app",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "scalvert__ember-setup-middleware-reporter",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "seamys__example-angularjs",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "sergiogama__chatbot",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "smart-on-fhir__ehi-server",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "stanford-oval__genie-server",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "stanford-oval__genie-toolkit",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "status-board__status-board",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-015",
+      "file": "src/webapp/server.ts",
+      "line": 29
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "sumanpoluri__canvas-starter-kit",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "thomasgazzoni__graphql-server-typescript",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-015",
+      "file": "src/server.ts",
+      "line": 73
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "vinitkumar__node-twitter",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "wbhob__nest-middlewares",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "xxmathias__da_backend",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 1
+    },
+    "ambiguous_findings": 0,
+    "missed": [
+     {
+      "weakness_id": "WK-016",
+      "file": "scripts/index.js",
+      "line": 172
+     }
+    ],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "yashvardhanshah__BlogHub",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "yhnavein__express-starter",
+   "status": "ok",
+   "findings": 1,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "yuanzm__Live-Chat",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "yubowenok__coda",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  },
+  {
+   "id": "yubowenok__visflow",
+   "status": "ok",
+   "findings": 0,
+   "score": {
+    "WK-001": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-014": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-015": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "WK-016": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0
+    },
+    "ambiguous_findings": 0,
+    "missed": [],
+    "false_positives": []
+   }
+  }
+ ]
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: detection quality of the configuration rules is measured on real code (C2, owner 3)
+- The OpenSSF benchmark labels no case for CWE-614, 1004, 215 or 942, so the four `configuration` rules had no measured quality. New dataset `evaluation/datasets/express-config-corpus/`: 88 pinned public Express repositories (permissive licences, sources fetched not vendored) and 44 hand-labelled instances; harness `tracex_eval.express_corpus` scores each rule per instance with Wilson intervals.
+- First run, Semgrep 1.187.0: no false positives; recall 0.82 (WK-001), 1.0 on 2 labels (WK-014), 0.72 (WK-015), 0.85 (WK-016). Misses are named in the dataset's `PROVENANCE.md`; no rule was changed.
+- C8: ADR-025 now records the gate re-check. Quality gate unmet, redaction gate partly met, so secret findings stay deferred. Documentation only for C8.
+- Tests: `evaluation/tests/test_express_corpus.py` (offline).
+
 ## Unreleased: the review's budget and its duplicate guard are in the database, not in one process (owner 1)
 - The 12-call and 24,000-token ceilings and the `duplicate_request` guard lived in the memory of one process. A review runs under one lease, but a second process that held the same review (a restarted attempt, a second worker, a manual re-run) restored the counters from `model_usage` and then spent up to the full ceilings again, and its request map knew nothing of the first process's requests. [known-gaps.md](docs/foundation/known-gaps.md) recorded this as an R1.5 obligation, and it is closed.
 - `ReviewBudget` keeps its interface and is now the process-local implementation; `SharedReviewBudget` is the one `process_job` builds. Two tables carry the state (migration 0017): `review_budgets`, one row per run with the ceilings, the five counters, the cost and the hard-stop flag, and `model_requests`, one row per dispatch with its reservation and the request's state.

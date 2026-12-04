@@ -20,3 +20,17 @@ R1.3 delivers redaction of model requests and a test with planted test values pa
 
 ## Update 2026-12-03 (ADR-033, D7)
 The redaction gate is now met for logs, metrics and model requests: a planted value is held by no table, report or log line of a run, the key and prompt are scrubbed from logs while a gateway call is in flight, and file text is redacted before it can enter a model request. Two parts of the test are narrower than the gate asks: the run in the test has no finding (the finding path needs Semgrep), and no running code builds a model request yet. The quality gate (a measured false-positive rate) is still open, so the decision stands.
+
+## Update 2026-12-04 (C8 closed as documented deferral)
+Gates re-checked at `c9fb1a2` plus the corpus work of this date. The decision stands: secret findings stay deferred.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Licence | Met for the engine (Gitleaks, MIT). Its default rules still need a rule-licence review before bundling. | unchanged from the 2 Dec check |
+| Redaction | Partly met. Logs, metrics and model requests are covered (ADR-033, D7). Not met for evidence and JSON export of a finding: the test run has no finding, and no running code builds a model request. | update of 2026-12-03 above |
+| Quality | **Not met.** No corpus labels any secret. The Express configuration corpus (ADR-020 update of this date) labels four configuration weaknesses and no secrets, and it holds no planted secret values, so no false-positive or miss rate for secrets exists. | `evaluation/datasets/express-config-corpus/PROVENANCE.md` |
+
+Two of the three gates are unmet, so C8 is complete as the roadmap defines it: the deferral gates are documented as unmet, and
+nothing builds secret findings. This stays a proposal until the product owner agrees. No Gitleaks definition, rule or capability
+is added, and reports still must not claim secret scanning. To reopen: a small dedicated set of planted test values plus clean
+files with a measured false-positive rate, and a finding-path test that carries a planted value through evidence and export.
