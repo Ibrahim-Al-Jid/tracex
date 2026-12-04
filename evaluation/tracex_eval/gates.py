@@ -17,10 +17,19 @@ Weaknesses listed in `weaknesses_without_holdout_labels` are reported, never gat
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
-from tracex_eval.express_corpus import wilson
+from tracex_eval.express_corpus import ROOT, wilson
 from tracex_eval.thresholds import require_approved
+
+SPENT = ROOT / "holdout-spent.json"
+
+
+def spent_weaknesses(path: Path = SPENT) -> set[str]:
+    """Weaknesses whose holdout is no longer blind (rule 3 of the holdout discipline). Empty when the file is absent."""
+    return set(json.loads(path.read_text(encoding="utf-8"))["spent_weaknesses"]) if path.exists() else set()
 
 
 def _wilson_lb(k: int, n: int) -> float | None:
@@ -29,9 +38,11 @@ def _wilson_lb(k: int, n: int) -> float | None:
 
 
 def evaluate(baseline: dict[str, dict[str, int]], hybrid: dict[str, dict[str, int]],
-             gates: dict[str, Any] | None = None) -> dict[str, Any]:
+             gates: dict[str, Any] | None = None, spent: set[str] | None = None) -> dict[str, Any]:
+    """`spent` names weaknesses whose half was read before a rule change: they are reported, never gated."""
     g = gates if gates is not None else require_approved()["gates"]
-    skip = set(g.get("weaknesses_without_holdout_labels", []))
+    spent = spent or set()
+    skip = set(g.get("weaknesses_without_holdout_labels", [])) | spent
     gated = [w for w in hybrid if w not in skip and (hybrid[w]["tp"] + hybrid[w]["fn"]) > 0]
 
     def pooled(d: dict[str, dict[str, int]]) -> tuple[int, int, int]:
@@ -53,4 +64,12 @@ def evaluate(baseline: dict[str, dict[str, int]], hybrid: dict[str, dict[str, in
                                   "wilson95_lower": lb, "findings": htp + hfp},
     }
     return {"passed": all(c["passed"] for c in checks.values()), "checks": checks, "gated_weaknesses": gated,
-            "reported_only": sorted(skip), "labels": labels}
+            "reported_only": sorted(skip), "spent": sorted(spent & set(hybrid)), "labels": labels}
+
+
+def evaluate_half(half: str, baseline: dict[str, dict[str, int]], hybrid: dict[str, dict[str, int]],
+                  gates: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Judge a result on `holdout` (spent weaknesses are not gated) or on the untouched `reserve` (all gated)."""
+    if half not in ("holdout", "reserve"):
+        raise ValueError("half must be 'holdout' or 'reserve'")
+    return evaluate(baseline, hybrid, gates, spent_weaknesses() if half == "holdout" else set())

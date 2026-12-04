@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from tracex_eval import split, thresholds
+from tracex_eval import gates, split, thresholds
 
 LOG = Path(__file__).resolve().parents[1] / "reports" / "holdout-access-log.jsonl"
 
@@ -27,8 +27,14 @@ def read_log(path: Path = LOG) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def check(config_digest: str, path: Path = LOG) -> None:
-    """Raise `HoldoutRefused` unless this configuration may be scored on the holdout now."""
+def check(config_digest: str, path: Path = LOG, gate_weaknesses: set[str] | None = None) -> None:
+    """Raise `HoldoutRefused` unless this configuration may be scored on the holdout now.
+
+    `gate_weaknesses`, when given, are the weaknesses the run would be gated on: a spent one is refused (use the reserve).
+    """
+    spent = gates.spent_weaknesses() & (gate_weaknesses or set())
+    if spent:
+        raise HoldoutRefused(f"the holdout is spent for {sorted(spent)}: gate them on the untouched reserve")
     if not config_digest:
         raise HoldoutRefused("a frozen configuration digest is required")
     try:
