@@ -97,6 +97,8 @@ POLICY: tuple[RoutePolicy, ...] = (
                 ownership="Project belongs to the caller and the finding belongs to that project (404 otherwise)"),
     # Assets, uploads and artifacts
     RoutePolicy("POST", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "Register a source asset"),
+    RoutePolicy("PATCH", "/v1/projects/{project_id}/assets/{asset_id}", ACCOUNT, PROJECT_SCOPE,
+                "Declare an asset's exposure and business criticality"),
     RoutePolicy("GET", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "List assets"),
     RoutePolicy("GET", "/v1/projects/{project_id}/artifacts", ACCOUNT, PROJECT_SCOPE, "List artifact versions"),
     RoutePolicy("POST", "/v1/projects/{project_id}/upload-intents", ACCOUNT, PROJECT_SCOPE, "Open an upload intent"),

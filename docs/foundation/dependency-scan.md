@@ -51,7 +51,7 @@ network-less namespace and inside the analysis sandbox. The integration is not b
 Each dependency finding can carry a CISA KEV flag and a FIRST EPSS score, taken from the pinned file
 `knowledge/advisories/exploit-signals/SIGNALS.json`. The file is keyed by CVE. `python scripts/exploit_signals.py verify` runs offline and fails when the file no longer
 covers exactly the CVEs of the committed advisory snapshot or its own digest line does not match. Nothing is
-fetched at scan time. Under `risk-policy-2` a signal only raises the risk of a finding that already matched an advisory.
+fetched at scan time. Under `risk-policy-3` a signal only raises the risk of a finding that already matched an advisory.
 It never creates one.
 
 The build reads the CISA KEV catalog and FIRST's daily EPSS bulk file
@@ -60,6 +60,7 @@ of about 300,000 scores reduced to the CVEs in the snapshot. `SIGNALS.json` reco
 score date and the EPSS model version, so a stale score set is visible rather than assumed current. KEV is CC0. The
 EPSS terms are not stated as a licence, so the report limitations carry the attribution FIRST asks for, the decision is
 recorded in `configs/licence-policy.json` and `licence-decisions.md`, and the gap is listed in `known-gaps.md`.
+>>>>>>> 7f83cf93
 
 ## Found while doing this
 
