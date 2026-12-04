@@ -19,9 +19,9 @@ import hashlib
 import json
 import logging
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -58,6 +58,25 @@ from tracex.modules.risk.policy import assess
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
 REPORT_SCHEMA = "report-1"
+
+
+class WallClockExceeded(Exception):
+    """The review used its whole wall clock (``review_wall_seconds``), so it stops before starting more work.
+
+    A reason code of its own, so a run stopped this way reads as the bound it hit rather than as an internal fault.
+    """
+
+    code = "review_wall_seconds_exceeded"
+
+
+def _require_within_wall_clock(deadline: datetime | None, clock: Callable[[], datetime]) -> None:
+    """Stop before the next piece of work when the review's wall clock is spent.
+
+    Checked between stages rather than inside a tool: the analyzer already has its own timeout, and this bound is the
+    envelope around the whole review, including the stages that run no tool.
+    """
+    if deadline is not None and clock() > deadline:
+        raise WallClockExceeded()
 
 
 def _check_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
@@ -126,14 +145,17 @@ def failure_reason(exc: BaseException) -> str:
 def process_job(
     engine: Engine, job: leases.ClaimedJob, store: ObjectStore, reg: Registry, limits: Limits, tool_root: Path,
     now: datetime, model_units: Sequence[ModelUnit] = (), specialists: SpecialistSeam | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
     ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is deterministic.
     ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
     orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
-    earlier attempts.
+    earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
+    that does not pass one has no elapsed time to measure, and the worker passes its own.
     """
+    clock = clock or (lambda: now)
     stage = "ingest"
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
@@ -154,6 +176,11 @@ def process_job(
                      "WHERE s.run_id=:r ORDER BY av.created_at DESC LIMIT 1"),
                 {"r": job.run_id},
             ).one()
+            # The bound is read from the run's own start, so a resumed attempt inherits the time already spent instead
+            # of getting a fresh window: one review, one wall clock.
+            started_at = c.execute(text("SELECT started_at FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one()
+        deadline = None if started_at is None else started_at + timedelta(seconds=limits.review_wall_seconds)
+        _require_within_wall_clock(deadline, clock)
         data = store.get(ctx.object_key, ctx.object_version)
         if hashlib.sha256(data).hexdigest() != ctx.digest:
             raise ToolFailure("artifact_digest_mismatch")
@@ -179,6 +206,7 @@ def process_job(
                 return str(state) == "cancelled"
 
             if checkpoint is None:
+                _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
                 try:
                     results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
                                                    targets=plan.targets if tool_id == "semgrep" else None,
@@ -210,6 +238,7 @@ def process_job(
                 _stage(c, job, "specialist_analysis", "running" if specialists else "skipped", now,
                        None if specialists else "model_not_configured")
             stage = "specialist_analysis"
+            _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
             budget = _restored_budget(engine, job, limits) if (specialists is not None or model_units) else None
             stop = lambda: _is_cancelled(engine, job)  # noqa: E731

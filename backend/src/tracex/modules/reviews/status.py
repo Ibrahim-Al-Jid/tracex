@@ -43,6 +43,7 @@ REASON_MESSAGES = {
     "artifact_digest_mismatch": "The stored source no longer matches the digest it was accepted with, so it was not analysed.",
     "archive_rejected": "The source archive could not be unpacked safely.",
     "tool_timeout": "The analysis tool did not finish within its time limit.",
+    "review_wall_seconds_exceeded": "The review used its whole wall-clock limit and was stopped before it finished.",
     "tool_resource_limit": "The analysis tool stopped at its resource limit.",
     "tool_unavailable": "The analysis tool could not be started.",
     "tool_failed": "The analysis tool reported an error.",

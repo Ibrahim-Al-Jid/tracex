@@ -36,20 +36,28 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     """
     if settings.analyzer_tool_root is None:
         raise RuntimeError("TRACEX_ANALYZER_TOOL_ROOT is required to run the worker")
+    claimed_at = now()
     with engine.begin() as conn:
-        claimed = leases.claim_next(conn, worker_id, now(), limits.lease_seconds)
+        claimed = leases.claim_next(conn, worker_id, claimed_at, limits.lease_seconds)
         if isinstance(claimed, leases.Exhausted):
             pipeline.abandon(conn, claimed, now())
             return None
     job = claimed
     if job is None:
         return None
+    # A job that waited in the queue is a queue that is falling behind, and nothing else reports it. The threshold is
+    # an alert, not a refusal: the job still runs, and the line carries the age so the size of the backlog is visible.
+    waited = (claimed_at - job.queued_at).total_seconds()
+    if waited > limits.queue_age_alert_seconds:
+        log.warning("job %s waited %.0fs in the queue, past the %ds alert threshold",
+                    job.job_id, waited, limits.queue_age_alert_seconds)
     # The lease is short on purpose (a crashed worker must not hold a job). A long run therefore has to keep
     # renewing it, or another worker legitimately reclaims the job and runs it twice.
     stop = threading.Event()
+    interval = leases.renewal_interval(limits.lease_seconds, limits.heartbeat_stale_seconds)
 
     def beat() -> None:
-        while not stop.wait(max(1.0, limits.lease_seconds / 3)):
+        while not stop.wait(interval):
             try:
                 with engine.begin() as c:
                     leases.heartbeat(c, job, now(), limits.lease_seconds)
@@ -61,7 +69,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     beat_thread.start()
     try:
         return pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now(),
-                                    specialists=specialists)
+                                    specialists=specialists, clock=now)
     finally:
         stop.set()
         beat_thread.join(timeout=5.0)
