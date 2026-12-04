@@ -6,7 +6,7 @@ Boundary: the worker never executes a tool itself. It sends this runner a reques
 builds the sandbox and enforces limits; it uses Python's standard library only.
 
 Backends: bubblewrap (rootless Linux namespaces, the default) and rootless Podman (an OCI container run
-without root, ADR-038). The operator picks one with TRACEX_ANALYZER_BACKEND ("bwrap" or "podman"); a request
+without root, ADR-040). The operator picks one with TRACEX_ANALYZER_BACKEND ("bwrap" or "podman"); a request
 cannot choose. Both take the same registered tool, profile and limits and return the same result.
 
 Isolation applied (each is verified by analyzer-runtime/tests/test_isolation.py):
