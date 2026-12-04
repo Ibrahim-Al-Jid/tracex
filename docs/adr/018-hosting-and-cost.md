@@ -1,6 +1,7 @@
 # ADR-018: Hosting and running cost
 
-Status: **deferred** on 2026-12-02. This costs money, so it is not decided or assumed.
+Status: **deferred** on 2026-12-02 and placed last: hosting is the final step of the work, after everything else. This costs money,
+so it is not decided or assumed.
 
 Deferred by the product owner on 2026-12-02 until the project is complete. Reason: nothing needs a hosting decision before
 then. Development and testing run locally with Docker Compose, and picking a host, a region and a budget now would commit
@@ -27,6 +28,14 @@ No prices are given here because none were quoted. Needed from the decision make
 
 ## Decision
 **Deferred, not made** (2026-12-02, see Status). Still to fill in when the project is complete: option, budget, region, who decided.
+
+## Sequence
+Hosting comes last. Nothing that is being built or reviewed now waits on it. Three pieces of work need a hosted environment and are
+therefore sequenced after it, not blocked by an open question today:
+- the pilot against a hosted analyser;
+- verification of the Docker host (the rootless OCI backend and the compose stack on a real host);
+- verification of isolation on the dedicated analyzer host.
+Until hosting happens these three are **not verified**. Sequencing them later does not count as verifying them.
 
 What the deferral does not change: the rate limiter no longer depends on the deployment shape (ADR-016), so choosing more
 than one API instance later needs no limiter work.
