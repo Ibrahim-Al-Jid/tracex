@@ -6,6 +6,11 @@
 - Why not pytest-xdist: every test already gets its own database, but GitHub's runners have few cores, and several tests assert timings and shared limits that parallel workers on one machine would disturb. Separate machines keep each test's environment as it was.
 - Checks on a pull request are now: `backend`, `backend-static`, `backend-tests (1..4)` and the seven others. Branch protection that requires `backend` keeps working, because the aggregate keeps that name.
 
+## Unreleased: two documentation corrections (owner 1)
+- Docs only. ADR-025 and the README now record that the C8 secret-findings deferral is confirmed by Ibrahim Hamdy (4 Dec 2026, a delegated decision, pending Ahmed's proposal), replacing the wording that said the owner's agreement was not recorded.
+- README, known-gaps and docker.md no longer say the Docker stack has no worker: it has one (#134), and the CI `docker` job runs a real scan through it. Run in CI on a Linux runner only.
+- `docs/roadmap.md` R1.2 no longer lists a "confirmed EPSS licence" as not done: the EPSS use is accepted on FIRST's stated free-use-with-attribution policy (`docs/foundation/licence-decisions.md`, `configs/licence-policy.json`); only a formal licence text is missing, and FIRST has published none.
+
 ## Unreleased: the docs are brought up to date with `main` at 4748ac3 (owner 1)
 - Docs and configuration only; no code, schema or contract changes. Every claim below was checked against the code, the CI run or a script run on `4748ac3`.
 - `README.md`: the current-stage paragraph now says what exists (GitHub intake routes, opt-in model use, code sharing, the web screens, no worker in Docker) and what does not (any real GitHub or real-model run), and no longer points at a PR branch.
@@ -13,7 +18,7 @@
 - `docs/foundation/known-gaps.md` and `docs/foundation/r1-boundary.md`: intake, offline OSV scanning, live verification, the R1.4 corpus and the code-sharing route are no longer listed as missing; what is still missing is listed instead.
 - `docs/releases/r1-release-manifest.md` re-measured at `4748ac3`: digests, lockfile hashes, limits version, migration head, CI run and jobs, model and GitHub status. A leftover merge-conflict marker is removed. The ten capability digests and three pack digests were recomputed and are unchanged.
 - `docs/foundation/dependency-scan.md` also had a leftover conflict marker; it is removed.
-- ADR-023, 024 and 031 are accepted. ADR-025 is accepted as a recorded deferral and says the owner's agreement is not recorded. ADR-037's header explains its number. `.env.example` lists every setting the code reads (checked against the settings class with a one-off script; no test was added). `docs/foundation/idempotency.md` links ADR-026.
+- ADR-023, 024 and 031 are accepted. ADR-025 is accepted as a recorded deferral and records the owner's confirmation (see the entry above). ADR-037's header explains its number. `.env.example` lists every setting the code reads (checked against the settings class with a one-off script; no test was added). `docs/foundation/idempotency.md` links ADR-026.
 - Not changed, because they need the owner: the GitHub repository description, old branches and the LICENSE.
 
 ## Unreleased: the GitHub fetch leaves the request transaction, and the code-sharing choice has an API route (R1.6, owner 1)
