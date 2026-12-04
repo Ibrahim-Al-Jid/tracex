@@ -243,6 +243,7 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override"): {"priority": "P3", "reason": "matrix override"},
         ("POST", "/v1/projects/{project_id}/github-intakes"): {
             "asset_id": i["asset"], "github_connection_id": i["github_connection"], "repository": "owner/repo"},
+        ("PUT", "/v1/account/code-sharing"): {"share_code_with_models": True},
         ("POST", "/v1/github/installations"): {"installation_id": "188919860"},
         ("POST", "/v1/model-connections"): {"provider": "fake", "api_key": "matrix-key-0001"},
         ("POST", "/v1/model-connections/{connection_id}/rotate"): {"api_key": "matrix-key-rotated-0001"},

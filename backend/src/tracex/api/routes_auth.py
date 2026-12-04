@@ -9,11 +9,12 @@ from typing import Any
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import Connection
+from sqlalchemy import Connection, text
 
 from tracex.api.deps import Deps
 from tracex.core.errors import Forbidden, Malformed, Unauthenticated
 from tracex.modules.identity import reset, service, sessions
+from tracex.security import audit
 from tracex.security.authorization import Principal
 from tracex.security.rate_limit import client_key
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, origin_ok
@@ -41,6 +42,14 @@ class ResetRequestIn(BaseModel):
 class ResetConfirmIn(BaseModel):
     token: str = Field(max_length=200)
     new_password: str = Field(max_length=1024)
+
+
+class CodeSharingIn(BaseModel):
+    share_code_with_models: bool
+
+
+class CodeSharingOut(BaseModel):
+    share_code_with_models: bool
 
 
 def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
@@ -109,6 +118,29 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
     @app.get("/v1/session")
     def get_session(p: Principal = Depends(principal_dep)) -> dict[str, Any]:
         return {"account_id": str(p.account_id), "csrf_token": csrf_for(secret, p.token_hash)}
+
+    @app.get("/v1/account/code-sharing", response_model=CodeSharingOut)
+    def get_code_sharing(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, bool]:
+        value = conn.execute(text("SELECT share_code_with_models FROM accounts WHERE id=:a"), {"a": p.account_id}).scalar_one()
+        return {"share_code_with_models": bool(value)}
+
+    @app.put("/v1/account/code-sharing", response_model=CodeSharingOut)
+    def set_code_sharing(body: CodeSharingIn, p: Principal = Depends(principal_dep),
+                         conn: Connection = Depends(conn_dep)) -> dict[str, bool]:
+        """Choose whether a scan that uses a model may send source code to it. Off by default.
+
+        Setting the same value twice changes nothing, so the route needs no Idempotency-Key. The worker reads the
+        value on each run (``seam.share_code_for_run``), so the next run follows it and a run already started keeps
+        what it started with.
+        """
+        before = conn.execute(text("SELECT share_code_with_models FROM accounts WHERE id=:a FOR UPDATE"),
+                              {"a": p.account_id}).scalar_one()
+        if bool(before) != body.share_code_with_models:
+            conn.execute(text("UPDATE accounts SET share_code_with_models=:v, updated_at=now() WHERE id=:a"),
+                         {"v": body.share_code_with_models, "a": p.account_id})
+            audit.record(conn, event_type="account.code_sharing_on" if body.share_code_with_models else "account.code_sharing_off",
+                         outcome="allowed", actor_id=p.account_id, target_id=str(p.account_id))
+        return {"share_code_with_models": body.share_code_with_models}
 
     @app.post("/v1/logout", status_code=204)
     def logout(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> JSONResponse:

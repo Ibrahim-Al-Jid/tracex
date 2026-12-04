@@ -14,7 +14,7 @@ from tracex.api.deps import Deps
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.modules.assets import service as assets
 from tracex.modules.github_intake import service
-from tracex.modules.github_intake.client import GitHubClient
+from tracex.modules.github_intake.client import AccessRevoked, GitHubClient
 from tracex.security.authorization import Principal
 
 
@@ -101,19 +101,45 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
 
     @app.post("/v1/projects/{project_id}/github-intakes", status_code=201, response_model=IntakeOut)
     def import_repository(project_id: str, body: IntakeIn, idempotency_key: idempotency.IdempotencyKey,
-                          p: Principal = Depends(principal_dep),
-                          conn: Connection = Depends(conn_dep)) -> Any:
-        """Read one granted repository at one commit into the project, as an artifact a scan can run against."""
-        proj = d.project_for(conn, p, project_id)
-        asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
-        done = idempotency.begin(conn, secret=d.secret, account_id=p.account_id, action="github_intake.import",
-                                 key=idempotency_key, project_id=proj.id,
-                                 payload={"asset_id": str(asset.asset_id), "connection": body.github_connection_id,
-                                          "repository": body.repository, "ref": body.ref})
-        if (stored := done.stored()) is not None:
-            return done.replay(stored)
-        out = service.import_repository(conn, client, d.store, d.limits, account_id=p.account_id, project_id=proj.id,
-                                        asset_id=asset.asset_id, github_connection_id=body.github_connection_id,
-                                        full_name=body.repository, ref=body.ref)
-        done.record(status_code=201, body=out)
-        return out
+                          p: Principal = Depends(verify_principal_dep)) -> Any:
+        """Read one granted repository at one commit into the project, as an artifact a scan can run against.
+
+        Three short transactions around the GitHub fetch, so no database transaction waits on GitHub: (1) check the
+        caller's project, asset and installation and look up the idempotency key; (2) fetch, with no connection held;
+        (3) take the key's lock again, re-check, store and record. Two requests with one key can both fetch; the lock
+        in (3) lets one write and replays the other.
+        """
+        payload = {"asset_id": body.asset_id, "connection": body.github_connection_id, "repository": body.repository,
+                   "ref": body.ref}
+
+        def checked(conn: Connection) -> tuple[Any, Any, Any, Any]:
+            proj = d.project_for(conn, p, project_id)
+            asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
+            done = idempotency.begin(conn, secret=d.secret, account_id=p.account_id, action="github_intake.import",
+                                     key=idempotency_key, project_id=proj.id,
+                                     payload={**payload, "asset_id": str(asset.asset_id)})
+            return proj, asset, done, done.stored()
+
+        with d.engine.begin() as conn:
+            proj, asset, done, stored = checked(conn)
+            if stored is not None:
+                return done.replay(stored)
+            installation = service.open_installation(conn, p.account_id, body.github_connection_id)
+        wanted = body.ref or "HEAD"
+        try:
+            snapshot = service.read_snapshot(client, d.limits, install_id=installation.install_id,
+                                             full_name=body.repository, wanted=wanted)
+        except AccessRevoked:
+            with d.engine.begin() as conn:  # the answer is the record: commit it, then answer
+                service.mark_revoked(conn, p.account_id, installation.id)
+            raise service.GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.") from None
+        with d.engine.begin() as conn:
+            proj, asset, done, stored = checked(conn)
+            if stored is not None:
+                return done.replay(stored)
+            installation = service.open_installation(conn, p.account_id, body.github_connection_id)
+            out = service.store_snapshot(conn, d.store, account_id=p.account_id, project_id=proj.id,
+                                         asset_id=asset.asset_id, row=installation, full_name=body.repository,
+                                         wanted=wanted, snapshot=snapshot)
+            done.record(status_code=201, body=out)
+            return out
