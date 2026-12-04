@@ -75,3 +75,18 @@ def test_the_shipped_checks_run_over_a_tree_and_report_a_planted_unpinned_range(
     (tmp_path / "package.json").write_text('{\n "dependencies": {\n  "left-pad": "*"\n }\n}\n')
     out = nc.run_checks(tmp_path)
     assert [(r["check_id"], r["start"]) for r in out["results"]] == [(UNPINNED, 3)]
+
+
+def test_the_committed_report_agrees_with_the_committed_labels():
+    import json
+    from pathlib import Path
+
+    rep = json.loads((Path(__file__).resolve().parents[1] / "reports" / "npm-checks-express-corpus.json").read_text())
+    labels = nc.load_labels()
+    assert rep["cases_scanned"] == rep["cases_total"] == 88 and not rep["cases_sources_missing"]
+    assert rep["files_unparsed"] == 0
+    assert rep["problems"]["unlabelled"] == [] and rep["problems"]["stale_label"] == [] and rep["problems"]["count_differs"] == []
+    per_line = sum(1 for e in labels["findings"] if e["check_id"] == UNPINNED)
+    assert rep["by_check"][UNPINNED]["findings"] == per_line
+    assert rep["by_check"][LOCK]["findings"] == sum(e["findings"] for e in labels["lockfile_files"])
+    assert len(rep["problems"]["wrong_locator"]) == sum(e["locator"] == "wrong" for e in labels["findings"])
