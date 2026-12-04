@@ -52,6 +52,14 @@ carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without 
 - [2026-12-04, OpenRouter gateway, on PR #155](live-runs/2026-12-04-openrouter-gateway.md): the same checks rerun by
   Ibrahim's side against `e56320d`, all three passing on `nvidia/nemotron-3-ultra-550b-a55b:free` with the test-only
   opt-out above: key verification, a bounded generation with usage recorded, and the duplicate refusal making one call.
+- [2026-12-04, OpenRouter live retry, three runs](live-runs/2026-12-04-openrouter-live-429-retry-pr160-run0.md):
+  the same four cases three times on PR #160 with `nvidia/nemotron-3-ultra-550b-a55b:free` and the test-only opt-out;
+  [run 1](live-runs/2026-12-04-openrouter-live-429-retry-pr160-run1.md) and
+  [run 2](live-runs/2026-12-04-openrouter-live-429-retry-pr160-run2.md) are the other two. No 429 arrived, so the
+  wait was never exercised live and its rule is tested with a fake clock instead. Two of the three runs failed one
+  case with `malformed_response`: the model reasons before it writes, and a 16-token ceiling left empty content with
+  `finish_reason=length`, which is the test's ceiling and not the adapter's answer. The live prompt now asks for 256
+  tokens.
 
 ## What was checked without a key
 
