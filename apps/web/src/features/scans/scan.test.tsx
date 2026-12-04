@@ -28,7 +28,7 @@ const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01
 
 const running = {
   scan_id: "s1", state: "running", message: "Static analysis is running.", partial: false,
-  started_at: "2026-12-03T10:00:00Z", ended_at: null, failure: null, report_available: false,
+  started_at: "2026-12-03T10:00:00Z", ended_at: null, failure: null, report_available: false, agents: [],
   stages: [
     { stage: "ingest", label: "Prepare source", state: "completed", message: "Source prepared.", reason_code: null, started_at: null, ended_at: null },
     { stage: "static_analysis", label: "Static analysis", state: "running", message: null, reason_code: null, started_at: null, ended_at: null },
@@ -52,6 +52,29 @@ describe("scan detail (B2)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
     await waitFor(() => expect(calls).toContain("POST /v1/projects/p1/scans/s1/cancel"));
+  });
+
+  it("lists the specialists that ran, with their state", async () => {
+    setup("/projects/p1/scans/s3", {
+      "GET /v1/projects/p1/scans/s3/status": json(200, {
+        ...running,
+        scan_id: "s3",
+        state: "completed",
+        message: "The review finished.",
+        report_available: true,
+        stages: running.stages.map((s) => ({ ...s, state: "completed" })),
+        agents: [
+          { agent_id: "AGT-001", name: "Source and configuration specialist", state: "completed", reason_code: null, message: null, started_at: null, ended_at: null, model_calls: 2, tokens: 1200 },
+          { agent_id: "AGT-002", name: "Dependency specialist", state: "skipped", reason_code: "no_lockfile", message: "No lockfile was found.", started_at: null, ended_at: null, model_calls: 0, tokens: 0 },
+        ],
+      }),
+    });
+
+    expect(await screen.findByRole("heading", { name: "Specialists" })).toBeInTheDocument();
+    expect(screen.getByText("Source and configuration specialist")).toBeInTheDocument();
+    expect(screen.getByText("Dependency specialist")).toBeInTheDocument();
+    expect(screen.getByText("2 model calls · 1,200 tokens")).toBeInTheDocument();
+    expect(screen.getByText("reason: no_lockfile")).toBeInTheDocument();
   });
 
   it("shows the safe reason code of a failed stage and no cancel button", async () => {
