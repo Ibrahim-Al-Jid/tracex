@@ -20,5 +20,4 @@ the ADRs and [structure.md](structure.md).
   start the dev server on 127.0.0.1:4173 themselves and answer the API by route interception, so no backend and no
   database are needed. vitest excludes `e2e/` on purpose; keep the two runners apart.
 - Web screens are built on the token layer in `apps/web/src/styles/index.css` and the primitives in
-  `apps/web/src/components/ui`. Status and severity are never carried by colour alone, and a new screen ships with
-  its axe check.
+  `apps/web/src/components/ui`. Status and severity are never carried by colour alone.
