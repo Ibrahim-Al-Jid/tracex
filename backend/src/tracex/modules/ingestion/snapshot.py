@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tracex.core.limits import Limits
-from tracex.modules.ingestion.validators.archive import ValidatedArchive, validate_zip
+from tracex.modules.ingestion.validators.archive import STREAM_CHUNK, ValidatedArchive, validate_zip
 
 LANGUAGES = {".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "javascript",
              ".ts": "typescript", ".tsx": "typescript", ".json": "json"}
@@ -57,8 +57,15 @@ def extract_zip(data: bytes, dest: Path, limits: Limits) -> Snapshot:
             if root not in target.parents:
                 raise AssertionError("validated path escaped the snapshot root")  # defence in depth
             target.parent.mkdir(parents=True, exist_ok=True)
-            content = zf.read(entry.raw_name)
-            target.write_bytes(content)
-            files.append(SnapshotFile(entry.path, hashlib.sha256(content).hexdigest(), len(content),
+            # Each entry is copied to its file in fixed chunks, hashing and counting as it goes, so the snapshot
+            # costs one chunk of memory per entry instead of holding the entry to digest it.
+            digest = hashlib.sha256()
+            size = 0
+            with zf.open(entry.raw_name) as src, target.open("wb") as out:
+                for chunk in iter(lambda: src.read(STREAM_CHUNK), b""):
+                    digest.update(chunk)
+                    out.write(chunk)
+                    size += len(chunk)
+            files.append(SnapshotFile(entry.path, digest.hexdigest(), size,
                                       LANGUAGES.get(Path(entry.path).suffix.lower())))
     return Snapshot(root=root, normalized_digest=snapshot_digest(files), files=files, exclusions=exclusions)
