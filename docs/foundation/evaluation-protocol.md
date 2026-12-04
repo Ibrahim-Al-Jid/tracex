@@ -45,9 +45,12 @@ from `reports/express-config-corpus-semgrep-1.187.0.json`. False positives are 0
 4. Labels so far have one author (the corpus builder); no second reader has reviewed them. That is a known gap.
 
 ## Thresholds
-`datasets/express-config-corpus/thresholds.json` holds proposed gates for a hybrid against this baseline. Status is
-`proposed`: the owner has not approved them, and `tracex_eval.thresholds.require_approved()` refuses until `approved_by` and
-`approved_on` are filled. They were written before any hybrid result exists. Approval is the owner's decision and is open.
+`datasets/express-config-corpus/thresholds.json` holds the gates a hybrid must meet against this baseline on the holdout:
+0 false positives per weakness, a pooled recall gain of at least 0.10 over the rules-only baseline, and a precision
+Wilson lower bound of at least 0.7. They were written before any hybrid result existed and were approved unchanged on
+2026-12-04 by the tech lead under the owner's delegation (source: the owner's voice note of that day); the file records
+`approved_by` Ibrahim Hamdy and the delegation. `tracex_eval.thresholds.require_approved()` refuses a file that is not
+approved and signed. WK-014 has no holdout label, so it is reported but not gated.
 
 ## Not done
 No hybrid (model) run exists, so no hybrid number is reported. The corpus was not re-scanned for this change.

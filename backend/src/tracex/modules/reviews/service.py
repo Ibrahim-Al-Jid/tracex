@@ -24,6 +24,7 @@ from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.modules.model_connections import selection
 from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import ReportIntegrity, load_report
@@ -112,11 +113,16 @@ def page(conn: Connection, *, project_id: Any, size: int, cursor: str | None, se
 
 
 def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any, limits: Limits, limiter: Any,
-           digest: str, key: str) -> Any:
+           digest: str, key: str, model_connection_id: str | None = None) -> Any:
     """Start a scan of one asset and return the review id. The caller has already locked the account and checked the key.
 
     ``digest`` is the idempotency digest of the request, recorded on the review so a retry with the same key and a
     different body cannot create a second review.
+
+    The run also records the model connection it was created with (D5). The caller opts in per scan by naming the
+    connection (``model_connection_id``); it is checked here (404 not the account's or revoked, 422 not ready) before
+    anything is stored. A scan that names none is deterministic only: the worker sees no connection and skips the
+    specialist stage with ``model_not_configured``.
     """
     limiter.check("scan", str(account_id))
     active = conn.execute(
@@ -130,14 +136,17 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
              "WHERE a.asset_id=:a AND a.project_id=:p LIMIT 1"), {"a": asset_id, "p": project_id}).first()
     if has_artifact is None:
         raise Unprocessable("The asset has no uploaded artifact.")
+    # Checked before anything is written, so a refused connection leaves no review behind.
+    pinned = selection.pin_for_scan(conn, account_id, model_connection_id)
     rid = conn.execute(
         text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) VALUES (:p,:d,:k,:a) "
              "ON CONFLICT (project_id,requested_by,idempotency_key) DO NOTHING RETURNING id"),
         {"p": project_id, "d": digest, "k": key, "a": account_id}).scalar()
     if rid is None:  # defensive: the account lock above already serialises this key
         raise Conflict("A request with this Idempotency-Key is in progress.")
-    run = conn.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
-                       {"p": project_id, "r": rid}).scalar_one()
+    run = conn.execute(
+        text("INSERT INTO review_runs(project_id,review_id,model_connection_id) VALUES (:p,:r,:m) RETURNING id"),
+        {"p": project_id, "r": rid, "m": pinned.connection_id if pinned is not None else None}).scalar_one()
     # The manifest records the configuration this request applied: the limits digest here, and the rule-pack and
     # tool-version digest of each tool run in tool_runs.config_digest (blueprint 03). No endpoint reads the manifest
     # yet; the read arrives with the stage that exposes it.

@@ -48,7 +48,7 @@ Stated plainly so nothing is assumed to work.
 
 ### D6 seams: the specialist planner and the app-side model connection
 
-- D6 builds the recovery half of R1.5 behind an injected `ModelUnit` seam. Which specialists exist, how the planner chooses them and how a review's model connection is selected are D5's and R1.1's decisions; they are not invented in the D6 branch. Nothing in the running app gives the worker a model connection (scan creation has no model selection), so scans dispatch no model units today and the seam is exercised by tests.
+- D6 builds the recovery half of R1.5 behind an injected `ModelUnit` seam. Which specialists exist, how the planner chooses them and how a review's model connection is selected are D5's and R1.1's decisions; they are not invented in the D6 branch. The running app gives the worker a model connection now: a scan that names a ready `model_connection_id` pins it and the worker builds a seam per run (ADR-037), so a scan dispatches model units only when the caller opted in. What is still D5's is which specialists exist and how the planner chooses them.
 - The budget restore (`_run_model_units`) trusts `model_usage` rows to reconcile with what the budget charged, one row per dispatched call, which is the usage sink's contract. A future write path that skips the sink would undercount a resumed attempt's spend; the sink is wired in `run_model_unit` and is the only caller today.
 - The R1.4 evaluation corpus and thresholds do not exist in this repository. The `ModelUnit` seam is where they plug in.
 
@@ -70,8 +70,8 @@ Stated plainly so nothing is assumed to work.
 
 ### R1.5 D7: redaction and model request scope (ADR-033)
 
-- No running scan builds a model request (the worker has no model connection and scan creation has no model selection). The D5 context builder is the caller of `intelligence/models/scope.py` where a seam is injected, and `model_eligible_file_bytes` is enforced there and read by the pipeline (it is not in the unenforced list). A crash after a repair call whose first call wrote a usage row is not charged again on resume (ADR-032).
-- There is no account setting for code sharing. `plan_model_files(..., share_code=...)` takes it as an argument and the first caller must read the real setting. Hard-coding `True` removes the control.
+- A running scan builds a model request when it named a ready `model_connection_id` at creation (ADR-037, opt-in per scan); a scan that names none stays deterministic-only and says `model_not_configured`. The D5 context builder is the caller of `intelligence/models/scope.py` where a seam is injected, and `model_eligible_file_bytes` is enforced there and read by the pipeline (it is not in the unenforced list). A crash after a repair call whose first call wrote a usage row is not charged again on resume (ADR-032).
+- Code sharing is an account setting now (`accounts.share_code_with_models`, migration 0020), read per run by `seam.share_code_for_run`, so it is false for every scan created before it existed and turning it off takes effect on the next call. It has no API route: it can only be changed in the database, and that is the remaining gap.
 - File redaction replaces known secret shapes only. A secret of another shape inside an allowed file is sent to the provider; the allowed-file rule and the 2 MiB cap are the limits that hold.
 - `protect` scrubs exact values inside one process while a call is in flight. It does not reach another process's logs, and an SDK that writes a fragment of a prompt (a truncated header, a hash) is not caught.
 - The planted-value test follows the value through every table, the report and the logs of a run with no finding. The finding path (evidence, report, export with a finding) was not run with a planted value, because it needs Semgrep, which the environment for this change did not have; the stored evidence there is locators and digests only (`test_pipeline_e2e`).
@@ -79,7 +79,7 @@ Stated plainly so nothing is assumed to work.
 - Metrics: `tracex.infrastructure.observability.metrics` still has no caller and no exporter. Its label rules are tested, and no gateway or worker metric exists yet.
 
 ## D5 (specialists, conditional reviewer, validation)
-- Nothing in the running app supplies a model connection or gateway to the worker: scan creation has no model selection. Specialist analysis runs only through `SpecialistSeam`; otherwise the stage is skipped with `model_not_configured`.
+- The running app supplies a model connection and gateway to the worker now (ADR-037): a scan that names a ready `model_connection_id` pins it (opt-in per scan), `run_once` hands the pipeline a `seam_for(job)` factory, and specialist analysis runs through the seam that factory builds. A scan that named no connection is still skipped with `model_not_configured`.
 - No R1.4 corpus or frozen split exists, so no specialist quality, threshold or cohort result is claimed. Profiles name a cohort as not frozen.
 - Family predicates are the minimum the weakness records state. Every capability is `experimental`, so no finding reaches E3 or `validated` in practice.
 - The gateway-to-`generate_for` helper with per-agent usage rows is not written (D6 persisted activity).

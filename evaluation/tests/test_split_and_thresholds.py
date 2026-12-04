@@ -49,8 +49,16 @@ def test_baseline_by_split_adds_up_to_the_archived_whole_run():
     assert {k: base[k] for k in again} == json.loads(json.dumps(again)), "regenerate with `python -m tracex_eval.split baseline`"
 
 
-def test_thresholds_are_a_proposal_until_the_owner_approves_and_scoring_refuses_them():
-    doc = thresholds.load()
-    assert doc["status"] == "proposed" and doc["approved_by"] is None
-    with pytest.raises(thresholds.ThresholdsNotApproved):
-        thresholds.require_approved()
+def test_thresholds_are_approved_unchanged_and_scoring_accepts_them():
+    doc = thresholds.require_approved()
+    assert doc["approved_by"] == "Ibrahim Hamdy" and doc["approved_on"] == "2026-12-04"
+    assert doc["gates"] == {"max_false_positives_per_weakness": 0, "min_pooled_recall_gain_over_baseline": 0.1,
+                            "min_precision_wilson95_lower_bound": 0.7, "weaknesses_without_holdout_labels": ["WK-014"]}
+
+
+def test_a_proposed_or_unsigned_threshold_file_is_refused(monkeypatch):
+    base = thresholds.load()
+    for change in ({"status": "proposed"}, {"approved_by": None}, {"approved_on": None}):
+        monkeypatch.setattr(thresholds, "load", lambda change=change: {**base, **change})
+        with pytest.raises(thresholds.ThresholdsNotApproved):
+            thresholds.require_approved()
