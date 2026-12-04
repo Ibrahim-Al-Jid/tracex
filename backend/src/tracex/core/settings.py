@@ -6,7 +6,7 @@ from functools import lru_cache
 from ipaddress import ip_network
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -73,6 +73,15 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     environment: str = "development"
 
+    # The no-ZDR path the real-model journey needs (B7). A free OpenRouter endpoint cannot meet the shipped
+    # zero-data-retention requirement, so the journey can only be exercised with the requirement off. E2E_* because
+    # TRACEX_TEST_* already belongs to the credential-gated live tests, which relax their own adapter and nothing else:
+    # one variable must not both relax a test's adapter and relax the application's policy. Off by default, honoured
+    # only in development, and refused at startup anywhere else.
+    e2e_allow_no_zdr: bool = False
+    e2e_openrouter_model: str = ""
+    e2e_openrouter_upstream: str = ""
+
     # Connection bounds (ADR-035). Every connection the API, the worker and the purge open carries these, so a runaway
     # query or a transaction left idle cannot hold a pooled connection until Postgres or the client gives up. The
     # publish transaction widens its own statement bound to PUBLISH_STATEMENT_TIMEOUT_MS.
@@ -115,6 +124,28 @@ class Settings(BaseSettings):
         if v.get_secret_value() and len(v.get_secret_value()) < 32:
             raise ValueError("TRACEX_SESSION_SECRET must be at least 32 characters")
         return v
+
+    @model_validator(mode="after")
+    def _e2e_no_zdr_is_development_only(self) -> Settings:
+        """Refuse the test switch anywhere but development, and refuse it without a model to use.
+
+        A deployment that set it by accident has to hear about it at startup: the zero-data-retention requirement is
+        the policy the product ships, and a flag that quietly relaxed it would be a silent downgrade.
+        """
+        if not self.e2e_allow_no_zdr:
+            return self
+        if self.environment != "development":
+            raise ValueError(
+                "TRACEX_E2E_ALLOW_NO_ZDR is a test-only switch for the real-model journey and is refused outside "
+                "development: the zero-data-retention requirement is the shipped policy, not a setting")
+        if not self.e2e_openrouter_model:
+            raise ValueError(
+                "TRACEX_E2E_OPENROUTER_MODEL must name the free model when TRACEX_E2E_ALLOW_NO_ZDR is set")
+        if not self.e2e_openrouter_upstream:
+            raise ValueError(
+                "TRACEX_E2E_OPENROUTER_UPSTREAM must name the upstream the free model is served by when "
+                "TRACEX_E2E_ALLOW_NO_ZDR is set")
+        return self
 
     @property
     def github_enabled(self) -> bool:
