@@ -741,6 +741,33 @@ def test_the_committed_catalogue_prices_every_real_provider_model():
                for profile in selector.profiles["fake"].models.values())
 
 
+def test_a_swapped_price_changes_what_a_call_costs():
+    """The catalogue's own rates, read through ``cost_for``: a model priced the wrong way round fails here.
+
+    The test above proves every model has prices. This one proves the two are charged for what they name: a rate
+    entered in the other column would still pass a presence check and would record every call's cost wrongly.
+    """
+    selector = ModelSelector.load()
+    expected = {
+        ("openai", "gpt-5.4-mini"): (Decimal("0.75"), Decimal("4.50")),
+        ("anthropic", "claude-haiku-5-5"): (Decimal("0.10"), Decimal("0.50")),
+        ("gemini", "gemini-3.5-flash-lite"): (Decimal("0.30"), Decimal("2.50")),
+        ("openrouter", "openai/gpt-5.4-mini"): (Decimal("0.75"), Decimal("4.50")),
+    }
+    for (provider, model), (price_in, price_out) in expected.items():
+        profile = selector.profiles[provider].models[model]
+        assert (profile.input_cost_per_million_tokens, profile.output_cost_per_million_tokens) == (price_in, price_out)
+        # A million tokens each way costs the sum of the two rates, and each rate is charged for its own side only.
+        assert profile.cost_for(1_000_000, 1_000_000) == price_in + price_out
+        assert profile.cost_for(1_000_000, 0) == price_in
+        assert profile.cost_for(0, 1_000_000) == price_out
+        # The same model with the two rates the other way round costs something different, so a swap cannot pass.
+        swapped = profile.model_copy(update={"input_cost_per_million_tokens": price_out,
+                                             "output_cost_per_million_tokens": price_in})
+        assert swapped.cost_for(1_000_000, 0) != profile.cost_for(1_000_000, 0)
+        assert swapped.cost_for(0, 1_000_000) != profile.cost_for(0, 1_000_000)
+
+
 def test_model_profile_prices_must_be_set_in_pairs():
     with pytest.raises(ValueError):
         ModelProfile(max_output_tokens=16, timeout_seconds=1, input_cost_per_million_tokens=Decimal("1"))
