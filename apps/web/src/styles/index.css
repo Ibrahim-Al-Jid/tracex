@@ -16,6 +16,8 @@
   --color-surface-hover: #1d2129;
   --color-border: #262a33;
   --color-border-strong: #3a404c;
+  /* form controls need 3:1 against their surface to be identifiable (WCAG 1.4.11) */
+  --color-border-control: #5c6474;
 
   /* text */
   --color-fg: #e8eaf0;
@@ -57,14 +59,15 @@
     --color-surface-hover: #e9ecf2;
     --color-border: #dde1e9;
     --color-border-strong: #c3c9d6;
+    --color-border-control: #828b9e;
     --color-fg: #12151c;
     --color-fg-muted: #4d5668;
-    --color-fg-subtle: #6b7488;
+    --color-fg-subtle: #5f6879;
     --color-accent: #4b57d6;
     --color-accent-strong: #3f4bc7;
     --color-accent-fg: #ffffff;
     --color-accent-soft: #e8eaff;
-    --color-ok: #12805c;
+    --color-ok: #10704f;
     --color-ok-soft: #e2f6ee;
     --color-warn: #8a5a00;
     --color-warn-soft: #fdf1da;
