@@ -39,6 +39,6 @@
     "clean": "rules/configuration/fixtures/wk-015/clean"
   },
   "limitations": [
-    "Detection needs errorhandler imported in the same file as the app.use call."
+    "Detection needs errorhandler imported in the same file as the app.use call, with require, a default import or a namespace import (import * as name)."
   ]
 }
