@@ -46,3 +46,14 @@ def test_manifest_with_a_label_or_a_corpus_repository_is_refused():
     clash = {**good, "id": first["id"], "repository": first["repository"]}
     with pytest.raises(reserve.ReserveError, match="already in the corpus"):
         reserve.validate({**doc, "cases": [clash]})
+
+
+def test_committed_manifest_is_valid_unlabelled_and_follows_the_selection_order():
+    doc = reserve.load()
+    assert doc["status"] == "unlabelled"
+    assert doc["parent_split"]["cases_sha256"] == json.loads((ec.ROOT / "split.json").read_text())["cases_sha256"]
+    ids = [c["id"] for c in doc["cases"]]
+    ordered = [reserve.case_id(c["full_name"]) for c in reserve.select(json.loads(reserve.CANDIDATES.read_text()), reserve.corpus_slugs())]
+    positions = [ordered.index(i) for i in ids]
+    assert positions == sorted(positions), "kept cases must be a subsequence of the committed hash order"
+    assert all(c["text_search_lines"] > 0 and len(c["tree_sha256"]) == 64 for c in doc["cases"])
