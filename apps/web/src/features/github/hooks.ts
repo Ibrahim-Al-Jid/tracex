@@ -20,6 +20,9 @@ export const githubKeys = {
     ["account", account, "github", "installations", connectionId, "repositories"] as const,
 };
 
+/** The server answers 409 and marks the installation revoked when GitHub withdraws its access. */
+export const isAccessRevoked = (error: unknown) => error instanceof ApiError && error.status === 409 && error.code === "github_access_revoked";
+
 export function useGitHubInstallations() {
   const client = useApiClient();
   const { account_id } = useSession();
@@ -77,5 +80,9 @@ export function useImportRepository(projectId: string) {
       return importGitHubRepository(client, projectId, { ...body, asset_id: assetId });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: artifactKeys(account_id, projectId) }),
+    // GitHub withdrawing access marks the connection revoked on the server; read the list again so it shows that.
+    onError: (error) => {
+      if (isAccessRevoked(error)) void qc.invalidateQueries({ queryKey: githubKeys.installations(account_id) });
+    },
   });
 }

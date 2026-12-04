@@ -1,5 +1,6 @@
 // Owner 2, B7 (R1.6): read one granted repository at one commit into the project (docs/foundation/github-intake.md).
 import { ChevronRight, FolderGit2, GitBranch, Lock, PlayCircle, ShieldCheck } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
@@ -8,11 +9,14 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import {
+  isAccessRevoked,
+  githubKeys,
   useGitHubInstallations,
   useGitHubRepositories,
   useImportRepository,
   useRegisterGitHubInstallation,
 } from "../features/github/hooks";
+import { useSession } from "../features/auth/session";
 import { useProject } from "../features/projects/hooks";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
@@ -24,6 +28,8 @@ const selectClass =
 export function GitHubIntakePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
+  const qc = useQueryClient();
+  const { account_id } = useSession();
   const installations = useGitHubInstallations();
   const register = useRegisterGitHubInstallation();
   const [connectionId, setConnectionId] = useState<string | null>(null);
@@ -31,6 +37,7 @@ export function GitHubIntakePage() {
   const [ref, setRef] = useState("");
   const [installationId, setInstallationId] = useState("");
   const [installationError, setInstallationError] = useState<string | null>(null);
+  const [revokedNotice, setRevokedNotice] = useState<string | null>(null);
 
   const repositorySelectId = useId();
   const refId = useId();
@@ -44,9 +51,20 @@ export function GitHubIntakePage() {
   const selectedRepository = repositoryList.data?.items.find((r) => r.full_name === repository) ?? null;
 
   // The first active installation is the one an owner almost always means; a single one needs no choice at all.
+  // A choice that is no longer active (revoked since) falls back to the first one that still is.
   useEffect(() => {
-    if (connectionId === null && active.length > 0) setConnectionId(active[0]?.id ?? null);
-  }, [connectionId, active]);
+    if (chosen === null && active.length > 0) setConnectionId(active[0]?.id ?? null);
+  }, [chosen, active]);
+
+  // GitHub withdrew access: the server marked the installation revoked, so read the list again and keep the reason.
+  const listError = repositoryList.error;
+  useEffect(() => {
+    if (isAccessRevoked(listError)) {
+      setRevokedNotice(describeError(listError));
+      void qc.invalidateQueries({ queryKey: githubKeys.installations(account_id) });
+    }
+  }, [listError, qc, account_id]);
+  const repositoryProblem = repositoryList.isError ? describeError(repositoryList.error) : revokedNotice;
 
   async function submitInstallation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -176,7 +194,7 @@ export function GitHubIntakePage() {
                 id="intake-installation"
                 className={selectClass}
                 value={connectionId ?? ""}
-                onChange={(e) => { setConnectionId(e.target.value); setRepository(""); }}
+                onChange={(e) => { setConnectionId(e.target.value); setRepository(""); setRevokedNotice(null); }}
               >
                 {active.map((i) => (
                   <option key={i.id} value={i.id}>Installation {i.installation_id}</option>
@@ -204,7 +222,7 @@ export function GitHubIntakePage() {
             {chosen !== null && repositoryList.isSuccess && repositoryList.data.items.length === 0 && (
               <p className="mt-1 text-xs text-fg-subtle">This installation can read no repositories. Grant it one on GitHub, then register the installation again.</p>
             )}
-            {repositoryList.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(repositoryList.error)}</p>}
+            {repositoryProblem !== null && <p role="alert" className="mt-1 text-xs text-danger">{repositoryProblem}</p>}
           </div>
 
           <div className="max-w-md">
