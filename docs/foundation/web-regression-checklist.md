@@ -17,20 +17,22 @@ Sign-off: the author signs off the ticked items below as run. Open items are not
 
 - [x] Chrome 157 (installed Chrome channel): `e2e/journeys.spec.ts` and `e2e/regression.spec.ts`, 14 passed.
 - [x] Firefox 1572 build from Playwright (headless, Linux): the same 14 passed with `TRACEX_BROWSERS=firefox`.
-- [ ] WebKit: **not run.** The bundled WebKit would not start in the environment used (a system library was missing and could not be installed). No result either way.
+- [x] WebKit (Playwright build 2388, WebKit 27.2, Linux; not Safari): the same 14 passed with `TRACEX_BROWSERS=webkit`. It was started without root, see `web-webkit-user-space.md`.
 - [ ] Safari, Edge, a physical phone: not run.
-- [ ] Real-backend journeys (`npm run test:e2e:real`): not run here. They need the backend stack and run in the `web-e2e-real` CI job.
+- [ ] Real-backend journeys (`npm run test:e2e:real`): **not run locally.** The machine used has no PostgreSQL server, no root, Python 3.10 and no semgrep or osv-scanner, which the stack needs. The only real-backend run is CI's `web-e2e-real` job, which passed on the head of pull request #159 (8f5be1dd). That is CI's run, not a local one.
 
 ## Accessibility re-audit of the new screens
 
 - [x] Done for the GitHub intake, the model picker, the code-sharing switch and the report additions: `web-accessibility-audit-b7.md`. axe in Chrome with contrast and target size on, both colour schemes, 1280px and 320px, 16 of 16 pass after two fixes (`e2e/a11y-new-screens.spec.ts`, 18 tests including two keyboard checks).
 - [x] Two defects found and fixed: the Rotate key button name (2.5.3) and the keyboard-unreachable coverage table scroll region (2.1.1).
-- [ ] Screen reader pass: not run.
-- [ ] axe in Firefox or WebKit: not run (the headless Firefox crashed under axe in this environment).
+- [x] axe in WebKit: 18 passed (`e2e/a11y-new-screens.spec.ts`, `TRACEX_BROWSERS=webkit`). Chromium: 18 passed.
+- [x] Accessibility tree check on Chromium, Firefox and WebKit: 4 tests each, 12 passed (`e2e/a11y-tree.spec.ts`). It checks landmarks, heading order, control names and the coverage table headers. It is an automated stand-in, not a screen reader.
+- [ ] axe in Firefox: **not claimed.** Headless Firefox lost its content process ("Page crashed") on roughly half of the axe runs on a one-CPU, 2 GB machine, also with fewer content processes, split passes and retries. Runs that finished showed no violation, but the suite never completed, so nothing is signed. The spec skips Firefox.
+- [ ] Screen reader pass (NVDA, JAWS, VoiceOver, TalkBack): not run. For the reviewer, with the screens listed in `web-accessibility-audit-b7.md`. Other manual items (a physical phone, Safari, Edge) are also for the reviewer.
 
 ## Real-model journey
 
-- [ ] **Prepared only, not run.** `e2e/real/model-journey.real-model.spec.ts` and `real-model-journey.md`. It skips without `TRACEX_REAL_MODEL_KEY`. Running it and checking the result belongs to whoever holds a provider key.
+- [ ] **Prepared only, not run.** Handed to the side that holds a provider key; no key was passed to this work. `e2e/real/model-journey.real-model.spec.ts` and `real-model-journey.md`. It skips without `TRACEX_REAL_MODEL_KEY`. Running it and checking the result belongs to whoever holds a provider key.
 
 ## Not touched on purpose
 
