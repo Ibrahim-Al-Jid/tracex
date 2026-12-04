@@ -1,0 +1,48 @@
+"""The reserve selection and its committed manifest. Offline: nothing is fetched."""
+
+import json
+
+import pytest
+from tracex_eval import express_corpus as ec
+from tracex_eval import reserve
+
+
+def cand(name, **kw):
+    return {"full_name": name, "license": "MIT", "fork": False, "archived": False, "size_kb": 100, **kw}
+
+
+def test_select_drops_corpus_forks_archived_big_and_repeats_and_orders_by_hash():
+    pool = [cand("a/one"), cand("A/One"), cand("b/two", fork=True), cand("c/three", archived=True), cand("d/four", size_kb=40000),
+            cand("e/five", license=None), cand("f/six"), cand("g/seven"), cand("taken/repo")]
+    out = reserve.select(pool, {"taken/repo"})
+    names = [c["full_name"] for c in out]
+    assert sorted(n.lower() for n in names) == ["a/one", "f/six", "g/seven"]
+    assert names == sorted(names, key=reserve.order_key)
+
+
+def test_order_does_not_depend_on_anything_but_the_name():
+    assert reserve.order_key("A/One") == reserve.order_key("a/one")
+    assert reserve.order_key("a/one") != reserve.order_key("a/two")
+
+
+def test_text_hits_and_express_check(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.js").write_text("app.use(session({ cookie: { secure: false } }))\n")
+    (tmp_path / "test").mkdir()
+    (tmp_path / "test" / "a.js").write_text("secure: false\n")  # skipped path
+    (tmp_path / "package.json").write_text(json.dumps({"dependencies": {"express": "^4"}}))
+    assert reserve.text_hits(tmp_path) == 1 and reserve.uses_express(tmp_path)
+    (tmp_path / "package.json").write_text(json.dumps({"dependencies": {"koa": "^2"}}))
+    assert not reserve.uses_express(tmp_path)
+
+
+def test_manifest_with_a_label_or_a_corpus_repository_is_refused():
+    good = {"id": "x__y", "repository": "https://github.com/x/y.git", "commit": "a" * 40, "license": "MIT"}
+    doc = {"version": 2, "status": "unlabelled", "cases": [good]}
+    assert reserve.validate(doc)
+    with pytest.raises(reserve.ReserveError, match="no labels"):
+        reserve.validate({**doc, "cases": [{**good, "labels": []}]})
+    first = ec.load_cases()[0]
+    clash = {**good, "id": first["id"], "repository": first["repository"]}
+    with pytest.raises(reserve.ReserveError, match="already in the corpus"):
+        reserve.validate({**doc, "cases": [clash]})
