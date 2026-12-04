@@ -48,12 +48,23 @@ def test_manifest_with_a_label_or_a_corpus_repository_is_refused():
         reserve.validate({**doc, "cases": [clash]})
 
 
-def test_committed_manifest_is_valid_unlabelled_and_follows_the_selection_order():
+def test_committed_manifest_is_valid_labelled_and_follows_the_selection_order():
     doc = reserve.load()
-    assert doc["status"] == "unlabelled"
+    assert doc["status"] == "labelled", "the labels are frozen against this file; the status says so"
     assert doc["parent_split"]["cases_sha256"] == json.loads((ec.ROOT / "split.json").read_text())["cases_sha256"]
     ids = [c["id"] for c in doc["cases"]]
     ordered = [reserve.case_id(c["full_name"]) for c in reserve.select(json.loads(reserve.CANDIDATES.read_text()), reserve.corpus_slugs())]
     positions = [ordered.index(i) for i in ids]
     assert positions == sorted(positions), "kept cases must be a subsequence of the committed hash order"
     assert all(c["text_search_lines"] > 0 and len(c["tree_sha256"]) == 64 for c in doc["cases"])
+
+
+def test_the_extra_candidates_are_new_and_leave_the_manifest_s_own_candidate_file_alone():
+    """The manifest was built from `reserve-candidates.json` (600 MIT repositories) and must stay reproducible from it. The
+    candidates found later, under the other licences, live in their own file and share no repository with it."""
+    used = {c["full_name"].lower() for c in json.loads(reserve.CANDIDATES.read_text())}
+    more = json.loads((ec.ROOT / "reserve-candidates-more.json").read_text())
+    assert len(used) == 600 and more
+    assert not used & {c["full_name"].lower() for c in more}
+    assert {c["license"] for c in more} <= {"Apache-2.0", "ISC", "BSD"}
+    assert all(not c["fork"] and not c["archived"] for c in more)

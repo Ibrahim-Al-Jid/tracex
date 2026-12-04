@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -137,14 +138,20 @@ def load() -> dict[str, Any]:
 
 
 def _api(url: str) -> Any:
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "tracex-eval"})
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "tracex-eval"}
+    token = os.environ.get("TRACEX_EVAL_GITHUB_TOKEN")  # optional: only raises the search limit; it is never written anywhere
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read())
 
 
-def discover(pushed_after: str, licenses: tuple[str, ...] = tuple(SPDX), pages: int = 3, pause: float = 7.0) -> list[dict[str, Any]]:
-    """Network. Unauthenticated repository search (10 requests a minute), so it waits between calls."""
+def discover(pushed_after: str, licenses: tuple[str, ...] = tuple(SPDX), pages: int = 3, pause: float | None = None) -> list[dict[str, Any]]:
+    """Network. Repository search: 10 requests a minute unauthenticated, 30 with TRACEX_EVAL_GITHUB_TOKEN, so it waits between calls."""
     out: list[dict[str, Any]] = []
+    if pause is None:
+        pause = 2.5 if os.environ.get("TRACEX_EVAL_GITHUB_TOKEN") else 7.0
     for spdx in licenses:
         for lang in ("JavaScript", "TypeScript"):
             for page in range(1, pages + 1):
