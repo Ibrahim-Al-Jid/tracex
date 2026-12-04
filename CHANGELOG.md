@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the R1 release manifest refreshed at main 9d32d5e (owner 1, A8)
+- Docs only. Measured at `9d32d5e`. Run: the capability and pack digests from `load_registry()` and `require_valid()` (five changed since the last refresh: CAP-WK-001, 014, 015, 016 and the `configuration` pack, after the rule fixes), `version_manifest.py` and `rules_manifest.py --check` (both exit 0), SHA-256 of the three lock files (unchanged). Read, not run: Alembic head `0021`, the limits version `2026-12-04.starting-5` and `risk-policy-3` from their files, and CI run `47417179997` (success, 14 check runs, including the report-only `image-scan`) from the API.
+- The precision line in the roadmap now names what is measured (the Express corpus, the npm checks, 124 real `.npmrc` files, the dependency matches) and what is not (general code; exposure escalation is not a detection).
+- Every PLACEHOLDER is unchanged.
+
 ## Unreleased: ADR-025 amendment accepted and the holdout state recorded (owner 1)
 - Docs only. Ibrahim Hamdy delegated the decision on Ahmed Sameh's ADR-025 amendment, and it is accepted: secret findings are out of R1 scope and move to X1, C8 stays closed as a deferral, the four reopen conditions stand. ADR-025, the ADR index, the README, the roadmap and the release manifest say so. No code, rule, tool definition or capability changed.
 - Known gaps, the evaluation protocol and the roadmap record that the R1.4 holdout is spent for WK-015 and WK-016, and that a gated hybrid run needs a new untouched reserve (new repositories, blind second-reader labels, a new split version), a rules-only baseline on the post-fix rules, and unchanged thresholds. Nothing of that exists and no hybrid run has been made.
