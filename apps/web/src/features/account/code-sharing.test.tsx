@@ -86,4 +86,18 @@ describe("code sharing (B7)", () => {
     expect(toggle).not.toBeChecked();
     expect(screen.getByText("off")).toBeInTheDocument();
   });
+
+  it("does not offer a change while the current value is unknown", async () => {
+    const { calls } = setup({
+      ...connections,
+      "GET /v1/account/code-sharing": json(403, { code: "forbidden", message: "The setting could not be read.", request_id: "req-7" }),
+    });
+
+    const toggle = await screen.findByLabelText("Send source code to the model");
+    expect((await screen.findByRole("alert")).textContent).toContain("The setting could not be read.");
+    expect(toggle).toBeDisabled();
+    expect(screen.queryByText("off")).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(calls.some((c) => c.startsWith("PUT"))).toBe(false);
+  });
 });

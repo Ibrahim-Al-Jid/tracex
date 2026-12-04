@@ -30,7 +30,7 @@ export function CodeSharingToggle() {
           id={inputId}
           type="checkbox"
           checked={on}
-          disabled={setting.isPending || update.isPending}
+          disabled={setting.isPending || setting.isError || update.isPending}
           aria-describedby={hintId}
           onChange={(event) => update.mutate(event.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-accent-strong"
