@@ -71,6 +71,9 @@ describe("projects", () => {
     const { calls } = setup("/projects", {
       "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
       "POST /v1/projects": (init) => { created = init; return json(201, { ...project, id: "p2", name: "Beta" }); },
+      "GET /v1/projects/p2": json(200, { ...project, id: "p2", name: "Beta" }),
+      "GET /v1/projects/p2/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p2/scans": json(200, { items: [], next_cursor: null }),
     });
     expect(await (await inMain()).findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
     await userEvent.type(screen.getByLabelText("Project name"), "Beta");
@@ -79,6 +82,9 @@ describe("projects", () => {
     expect((created as unknown as RequestInit).headers).toMatchObject({ "X-CSRF-Token": "tok" });
     expect(JSON.parse((created as unknown as RequestInit).body as string)).toEqual({ name: "Beta" });
     await waitFor(() => expect(calls.filter((c) => c === "GET /v1/projects").length).toBe(2));
+    // Creating opens the new project's workspace, so the next step is a scan rather than an empty list (TRX-02).
+    expect(await (await inMain()).findByRole("heading", { name: "Beta" })).toBeInTheDocument();
+    expect(calls).toContain("GET /v1/projects/p2");
   });
 
   it("validates the name before any request is sent", async () => {
