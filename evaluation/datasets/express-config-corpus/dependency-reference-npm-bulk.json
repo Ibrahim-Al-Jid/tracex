@@ -1,0 +1,5899 @@
+{
+ "version": 1,
+ "source": "https://registry.npmjs.org/-/npm/v1/security/advisories/bulk",
+ "fetched_at": "2026-12-04T14:18:19+00:00",
+ "queried_packages": 5813,
+ "queried_pairs": 14473,
+ "advisories": {
+  "@adobe/css-tools": [
+   {
+    "id": "GHSA-hpx4-r86g-5jrg",
+    "vulnerable_versions": "<4.3.1"
+   },
+   {
+    "id": "GHSA-prr3-c3m5-p7q2",
+    "vulnerable_versions": "<4.3.2"
+   }
+  ],
+  "@angular/common": [
+   {
+    "id": "GHSA-39pv-4j6c-2g6v",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-48r7-hpm6-gfxm",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-58c5-g7wp-6w37",
+    "vulnerable_versions": "<19.2.16"
+   },
+   {
+    "id": "GHSA-jfgx-762w-99vr",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-jhpw-976m-542j",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-p297-fm68-3q8c",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-p3vc-36g9-x9gr",
+    "vulnerable_versions": "<=18.2.14"
+   },
+   {
+    "id": "GHSA-q6f4-qqrg-jv6x",
+    "vulnerable_versions": "<=18.2.14"
+   }
+  ],
+  "@angular/compiler": [
+   {
+    "id": "GHSA-58w9-8g37-x9v5",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-f3m7-gqxr-g87x",
+    "vulnerable_versions": "<=18.2.14"
+   },
+   {
+    "id": "GHSA-hh8m-fm6v-7cvg",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-jj27-h5hq-8x99",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-jrmj-c5cx-3cw6",
+    "vulnerable_versions": "<=18.2.14"
+   },
+   {
+    "id": "GHSA-v4hv-rgfq-gp49",
+    "vulnerable_versions": "<=18.2.14"
+   }
+  ],
+  "@angular/core": [
+   {
+    "id": "GHSA-692r-grfm-v8x7",
+    "vulnerable_versions": "<=18.2.14"
+   },
+   {
+    "id": "GHSA-c75v-2vq8-878f",
+    "vulnerable_versions": "<10.2.5"
+   },
+   {
+    "id": "GHSA-f3m7-gqxr-g87x",
+    "vulnerable_versions": "<=18.2.14"
+   },
+   {
+    "id": "GHSA-hh8m-fm6v-7cvg",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-jj27-h5hq-8x99",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-jrmj-c5cx-3cw6",
+    "vulnerable_versions": "<=18.2.14"
+   },
+   {
+    "id": "GHSA-prjf-86w9-mfqv",
+    "vulnerable_versions": "<=18.2.14"
+   },
+   {
+    "id": "GHSA-rgjc-h3x7-9mwg",
+    "vulnerable_versions": "<=19.2.25"
+   }
+  ],
+  "@angular/router": [
+   {
+    "id": "GHSA-62vg-58rm-qff7",
+    "vulnerable_versions": "<=19.2.25"
+   },
+   {
+    "id": "GHSA-ff3f-86qr-9cv3",
+    "vulnerable_versions": "<=19.2.25"
+   }
+  ],
+  "@auth/core": [
+   {
+    "id": "GHSA-7rqj-j65f-68wh",
+    "vulnerable_versions": ">=0.1.0 <0.41.3"
+   },
+   {
+    "id": "GHSA-x445-f3h2-j279",
+    "vulnerable_versions": "<=0.41.2"
+   },
+   {
+    "id": "GHSA-xmf8-cvqr-rfgj",
+    "vulnerable_versions": ">=0.1.0 <0.41.3"
+   }
+  ],
+  "@babel/core": [
+   {
+    "id": "GHSA-4x5r-pxfx-6jf8",
+    "vulnerable_versions": "<=7.29.0"
+   }
+  ],
+  "@babel/helpers": [
+   {
+    "id": "GHSA-968p-4wvh-cqc8",
+    "vulnerable_versions": "<7.26.10"
+   }
+  ],
+  "@babel/plugin-transform-modules-systemjs": [
+   {
+    "id": "GHSA-fv7c-fp4j-7gwp",
+    "vulnerable_versions": ">=7.12.0 <=7.29.3"
+   }
+  ],
+  "@babel/runtime": [
+   {
+    "id": "GHSA-968p-4wvh-cqc8",
+    "vulnerable_versions": "<7.26.10"
+   }
+  ],
+  "@babel/runtime-corejs2": [
+   {
+    "id": "GHSA-968p-4wvh-cqc8",
+    "vulnerable_versions": "<7.26.10"
+   }
+  ],
+  "@babel/runtime-corejs3": [
+   {
+    "id": "GHSA-968p-4wvh-cqc8",
+    "vulnerable_versions": "<7.26.10"
+   }
+  ],
+  "@babel/traverse": [
+   {
+    "id": "GHSA-67hx-6x53-jw92",
+    "vulnerable_versions": "<7.23.2"
+   }
+  ],
+  "@braintree/sanitize-url": [
+   {
+    "id": "GHSA-hqq7-2q2v-82xq",
+    "vulnerable_versions": "<6.0.0"
+   },
+   {
+    "id": "GHSA-q8gg-vj6m-hgmj",
+    "vulnerable_versions": "<6.0.1"
+   }
+  ],
+  "@cypress/request": [
+   {
+    "id": "GHSA-p8p7-x288-28g6",
+    "vulnerable_versions": "<=2.88.12"
+   }
+  ],
+  "@fastify/busboy": [
+   {
+    "id": "GHSA-gxm5-99cw-xjw9",
+    "vulnerable_versions": "<3.2.2"
+   },
+   {
+    "id": "GHSA-x8mw-p69m-v3mx",
+    "vulnerable_versions": ">=1.0.0 <3.2.1"
+   }
+  ],
+  "@hapi/hoek": [
+   {
+    "id": "GHSA-c429-5p7v-vgjp",
+    "vulnerable_versions": "<8.5.1"
+   }
+  ],
+  "@humanfs/node": [
+   {
+    "id": "GHSA-p498-v437-472g",
+    "vulnerable_versions": "<0.16.8"
+   }
+  ],
+  "@messageformat/runtime": [
+   {
+    "id": "GHSA-6xv4-9cqp-92rh",
+    "vulnerable_versions": "=3.0.1"
+   }
+  ],
+  "@nestjs/common": [
+   {
+    "id": "GHSA-cj7v-w2c7-cp7c",
+    "vulnerable_versions": "<10.4.16"
+   }
+  ],
+  "@octokit/plugin-paginate-rest": [
+   {
+    "id": "GHSA-h5c3-5r3r-rr8q",
+    "vulnerable_versions": ">=1.0.0 <9.2.2"
+   }
+  ],
+  "@octokit/request": [
+   {
+    "id": "GHSA-rmvr-2pp2-xj38",
+    "vulnerable_versions": ">=1.0.0 <8.4.1"
+   }
+  ],
+  "@octokit/request-error": [
+   {
+    "id": "GHSA-xx4v-prfh-6cgc",
+    "vulnerable_versions": ">=1.0.0 <5.1.1"
+   }
+  ],
+  "@protobufjs/utf8": [
+   {
+    "id": "GHSA-q6x5-8v7m-xcrf",
+    "vulnerable_versions": "<=1.1.0"
+   }
+  ],
+  "@remix-run/router": [
+   {
+    "id": "GHSA-2w69-qvjg-hvjx",
+    "vulnerable_versions": "<=1.23.1"
+   }
+  ],
+  "@sideway/formula": [
+   {
+    "id": "GHSA-c2jc-4fpr-4vhg",
+    "vulnerable_versions": "<3.0.1"
+   }
+  ],
+  "@simplewebauthn/server": [
+   {
+    "id": "GHSA-6hxq-p678-4hr2",
+    "vulnerable_versions": "<=13.3.1"
+   }
+  ],
+  "@smithy/config-resolver": [
+   {
+    "id": "GHSA-6475-r3vj-m8vf",
+    "vulnerable_versions": "<4.4.0"
+   }
+  ],
+  "@tootallnate/once": [
+   {
+    "id": "GHSA-vpq2-c234-7xj6",
+    "vulnerable_versions": "<2.0.1"
+   }
+  ],
+  "@vitest/mocker": [
+   {
+    "id": "GHSA-82fw-gwwq-j7x9",
+    "vulnerable_versions": ">=2.1.0 <4.1.11"
+   },
+   {
+    "id": "GHSA-qxg6-89mg-rqv8",
+    "vulnerable_versions": ">=2.1.0-beta.7 <4.1.12"
+   }
+  ],
+  "@xmldom/xmldom": [
+   {
+    "id": "GHSA-27p8-2357-5qqv",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-2v35-w6hq-6mfw",
+    "vulnerable_versions": "<0.8.13"
+   },
+   {
+    "id": "GHSA-4w3w-2rp5-g8jm",
+    "vulnerable_versions": ">=0.7.0 <=0.8.13"
+   },
+   {
+    "id": "GHSA-6gmq-8vp8-gcm6",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-6h8r-xr42-gp59",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-8344-3jmq-59r6",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-93r5-fhx6-vmg9",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-965w-775f-mr7g",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-c7q8-3ch8-vqpv",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-f6ww-3ggp-fr8h",
+    "vulnerable_versions": "<0.8.13"
+   },
+   {
+    "id": "GHSA-j759-j44w-7fr8",
+    "vulnerable_versions": "<0.8.13"
+   },
+   {
+    "id": "GHSA-w2rr-34g9-rvrj",
+    "vulnerable_versions": ">=0.7.0 <=0.8.13"
+   },
+   {
+    "id": "GHSA-wh4c-j3r5-mjhp",
+    "vulnerable_versions": "<0.8.12"
+   },
+   {
+    "id": "GHSA-x4fp-j954-r2f4",
+    "vulnerable_versions": ">=0.7.0 <=0.8.14"
+   },
+   {
+    "id": "GHSA-x6wf-f3px-wcqx",
+    "vulnerable_versions": "<0.8.13"
+   }
+  ],
+  "acorn": [
+   {
+    "id": "GHSA-6chw-6frg-f759",
+    "vulnerable_versions": ">=5.5.0 <5.7.4"
+   },
+   {
+    "id": "GHSA-6chw-6frg-f759",
+    "vulnerable_versions": ">=7.0.0 <7.1.1"
+   },
+   {
+    "id": "GHSA-6chw-6frg-f759",
+    "vulnerable_versions": ">=6.0.0 <6.4.1"
+   }
+  ],
+  "adm-zip": [
+   {
+    "id": "GHSA-3v6h-hqm4-2rg6",
+    "vulnerable_versions": "<0.4.11"
+   },
+   {
+    "id": "GHSA-7q85-xj36-vmfc",
+    "vulnerable_versions": "<0.6.1"
+   },
+   {
+    "id": "GHSA-8238-w5pm-2374",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-c6fg-446q-cg94",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-j5f4-cc29-5x44",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-p634-w6r4-rjp2",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-rcw4-f5rp-g42v",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-xcpc-8h2w-3j85",
+    "vulnerable_versions": "<0.6.0"
+   }
+  ],
+  "ajv": [
+   {
+    "id": "GHSA-2g4f-4pwh-qvx6",
+    "vulnerable_versions": "<6.14.0"
+   },
+   {
+    "id": "GHSA-2g4f-4pwh-qvx6",
+    "vulnerable_versions": ">=7.0.0-alpha.0 <8.18.0"
+   },
+   {
+    "id": "GHSA-v88g-cgmw-v5xw",
+    "vulnerable_versions": "<6.12.3"
+   }
+  ],
+  "ansi-html": [
+   {
+    "id": "GHSA-whgm-jr23-g3j9",
+    "vulnerable_versions": "<0.0.8"
+   }
+  ],
+  "ansi-regex": [
+   {
+    "id": "GHSA-93q8-gq69-wqmw",
+    "vulnerable_versions": ">=3.0.0 <3.0.1"
+   },
+   {
+    "id": "GHSA-93q8-gq69-wqmw",
+    "vulnerable_versions": ">=4.0.0 <4.1.1"
+   },
+   {
+    "id": "GHSA-93q8-gq69-wqmw",
+    "vulnerable_versions": ">=5.0.0 <5.0.1"
+   }
+  ],
+  "apollo-server-core": [
+   {
+    "id": "GHSA-9q82-xgwf-vj6h",
+    "vulnerable_versions": "<=3.13.0"
+   },
+   {
+    "id": "GHSA-j5g3-5c8r-7qfx",
+    "vulnerable_versions": "<2.26.1"
+   },
+   {
+    "id": "GHSA-w42g-7vfc-xf37",
+    "vulnerable_versions": "<2.14.2"
+   }
+  ],
+  "apollo-server-express": [
+   {
+    "id": "GHSA-w42g-7vfc-xf37",
+    "vulnerable_versions": "<2.14.2"
+   }
+  ],
+  "async": [
+   {
+    "id": "GHSA-fwr7-v2mv-hh25",
+    "vulnerable_versions": ">=2.0.0 <2.6.4"
+   },
+   {
+    "id": "GHSA-fwr7-v2mv-hh25",
+    "vulnerable_versions": ">=3.0.0 <3.2.2"
+   }
+  ],
+  "atob": [
+   {
+    "id": "GHSA-8w4h-3cm3-2pm2",
+    "vulnerable_versions": "<2.1.0"
+   }
+  ],
+  "aws-sdk": [
+   {
+    "id": "GHSA-j965-2qgj-vjmq",
+    "vulnerable_versions": ">=2.0.0 <=3.0.0"
+   },
+   {
+    "id": "GHSA-rrc9-gqf8-8rwg",
+    "vulnerable_versions": "<2.814.0"
+   }
+  ],
+  "axios": [
+   {
+    "id": "GHSA-35jp-ww65-95wh",
+    "vulnerable_versions": ">=1.0.0 <1.16.0"
+   },
+   {
+    "id": "GHSA-3g43-6gmg-66jw",
+    "vulnerable_versions": ">=0.19.0 <0.31.1"
+   },
+   {
+    "id": "GHSA-3g43-6gmg-66jw",
+    "vulnerable_versions": ">=1.0.0 <1.15.2"
+   },
+   {
+    "id": "GHSA-3p68-rc4w-qgx5",
+    "vulnerable_versions": "<0.31.0"
+   },
+   {
+    "id": "GHSA-3p68-rc4w-qgx5",
+    "vulnerable_versions": ">=1.0.0 <1.15.0"
+   },
+   {
+    "id": "GHSA-3pq3-5fj3-cg6v",
+    "vulnerable_versions": ">=1.13.0 <1.20.0"
+   },
+   {
+    "id": "GHSA-3w6x-2g7m-8v23",
+    "vulnerable_versions": ">=1.0.0 <1.15.2"
+   },
+   {
+    "id": "GHSA-42h9-826w-cgv3",
+    "vulnerable_versions": ">=1.0.0 <1.18.0"
+   },
+   {
+    "id": "GHSA-42xw-2xvc-qx8m",
+    "vulnerable_versions": "<=0.18.0"
+   },
+   {
+    "id": "GHSA-43fc-jf86-j433",
+    "vulnerable_versions": "<=0.30.2"
+   },
+   {
+    "id": "GHSA-43fc-jf86-j433",
+    "vulnerable_versions": ">=1.0.0 <=1.13.4"
+   },
+   {
+    "id": "GHSA-445q-vr5w-6q77",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-4hjh-wcwx-xvwj",
+    "vulnerable_versions": ">=1.0.0 <1.12.0"
+   },
+   {
+    "id": "GHSA-4hqw-qxg8-jxx2",
+    "vulnerable_versions": ">=1.12.0 <1.20.0"
+   },
+   {
+    "id": "GHSA-4w2v-q235-vp99",
+    "vulnerable_versions": "<0.21.1"
+   },
+   {
+    "id": "GHSA-542g-h47m-68v8",
+    "vulnerable_versions": ">=1.13.0 <1.20.0"
+   },
+   {
+    "id": "GHSA-5c9x-8gcm-mpgx",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-5c9x-8gcm-mpgx",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-62hf-57xw-28j9",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-62hf-57xw-28j9",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-6chq-wfr3-2hj9",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-6chq-wfr3-2hj9",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-777c-7fjr-54vf",
+    "vulnerable_versions": ">=1.7.0 <1.16.0"
+   },
+   {
+    "id": "GHSA-7q8q-rj6j-mhjq",
+    "vulnerable_versions": ">=1.0.0 <1.18.0"
+   },
+   {
+    "id": "GHSA-7q8q-rj6j-mhjq",
+    "vulnerable_versions": ">=0.8.0 <0.33.0"
+   },
+   {
+    "id": "GHSA-898c-q2cr-xwhg",
+    "vulnerable_versions": "<=0.31.1"
+   },
+   {
+    "id": "GHSA-898c-q2cr-xwhg",
+    "vulnerable_versions": ">=1.0.0 <1.16.0"
+   },
+   {
+    "id": "GHSA-8hc4-vh64-cxmj",
+    "vulnerable_versions": ">=1.3.2 <=1.7.3"
+   },
+   {
+    "id": "GHSA-9fr6-4gfg-395g",
+    "vulnerable_versions": ">=1.0.0 <1.20.0"
+   },
+   {
+    "id": "GHSA-cph5-m8f7-6c5x",
+    "vulnerable_versions": "<0.21.2"
+   },
+   {
+    "id": "GHSA-fvcv-3m26-pcqx",
+    "vulnerable_versions": "<0.31.0"
+   },
+   {
+    "id": "GHSA-fvcv-3m26-pcqx",
+    "vulnerable_versions": ">=1.0.0 <1.15.0"
+   },
+   {
+    "id": "GHSA-hfxv-24rg-xrqf",
+    "vulnerable_versions": "<=0.31.1"
+   },
+   {
+    "id": "GHSA-hfxv-24rg-xrqf",
+    "vulnerable_versions": ">=1.0.0 <1.16.0"
+   },
+   {
+    "id": "GHSA-j5f8-grm9-p9fc",
+    "vulnerable_versions": "<=0.31.1"
+   },
+   {
+    "id": "GHSA-j5f8-grm9-p9fc",
+    "vulnerable_versions": ">=1.0.0 <1.16.0"
+   },
+   {
+    "id": "GHSA-j8rh-479h-cp32",
+    "vulnerable_versions": ">=1.0.0 <1.20.0"
+   },
+   {
+    "id": "GHSA-jqh4-m9w3-8hp9",
+    "vulnerable_versions": ">=1.7.0 <1.18.0"
+   },
+   {
+    "id": "GHSA-jr5f-v2jv-69x6",
+    "vulnerable_versions": "<0.30.0"
+   },
+   {
+    "id": "GHSA-jr5f-v2jv-69x6",
+    "vulnerable_versions": ">=1.0.0 <1.8.2"
+   },
+   {
+    "id": "GHSA-m7pr-hjqh-92cm",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-m7pr-hjqh-92cm",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-mmx7-hfxf-jppx",
+    "vulnerable_versions": "<0.33.0"
+   },
+   {
+    "id": "GHSA-mmx7-hfxf-jppx",
+    "vulnerable_versions": ">=1.0.0 <1.18.0"
+   },
+   {
+    "id": "GHSA-mwf2-3pr3-8698",
+    "vulnerable_versions": ">=1.13.0 <1.18.0"
+   },
+   {
+    "id": "GHSA-p92q-9vqr-4j8v",
+    "vulnerable_versions": "<=0.31.1"
+   },
+   {
+    "id": "GHSA-p92q-9vqr-4j8v",
+    "vulnerable_versions": ">=1.0.0 <1.16.0"
+   },
+   {
+    "id": "GHSA-pf86-5x62-jrwf",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-pf86-5x62-jrwf",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-pjwm-pj3p-43mv",
+    "vulnerable_versions": "<=0.31.1"
+   },
+   {
+    "id": "GHSA-pmv8-rq9r-6j72",
+    "vulnerable_versions": ">=1.0.0 <1.18.0"
+   },
+   {
+    "id": "GHSA-pmwg-cvhr-8vh7",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-pmwg-cvhr-8vh7",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-q8qp-cvcw-x6jj",
+    "vulnerable_versions": ">=1.0.0 <1.15.2"
+   },
+   {
+    "id": "GHSA-vf2m-468p-8v99",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-vf2m-468p-8v99",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-vh66-26gq-q6x8",
+    "vulnerable_versions": ">=1.7.0 <1.20.0"
+   },
+   {
+    "id": "GHSA-w9j2-pvgh-6h63",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-w9j2-pvgh-6h63",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-wf5p-g6vw-rhxx",
+    "vulnerable_versions": ">=0.8.1 <0.28.0"
+   },
+   {
+    "id": "GHSA-xhjh-pmcv-23jw",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-xhjh-pmcv-23jw",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   },
+   {
+    "id": "GHSA-xx6v-rp6x-q39c",
+    "vulnerable_versions": "<=0.31.0"
+   },
+   {
+    "id": "GHSA-xx6v-rp6x-q39c",
+    "vulnerable_versions": ">=1.0.0 <1.15.1"
+   }
+  ],
+  "babel-traverse": [
+   {
+    "id": "GHSA-67hx-6x53-jw92",
+    "vulnerable_versions": "<7.23.2"
+   }
+  ],
+  "baseline-browser-mapping": [
+   {
+    "id": "GHSA-w5vr-8v7q-w6rv",
+    "vulnerable_versions": ">=2.0.0 <2.11.0"
+   }
+  ],
+  "basic-ftp": [
+   {
+    "id": "GHSA-5pm8-86m8-9m6r",
+    "vulnerable_versions": "<=6.2.3"
+   },
+   {
+    "id": "GHSA-5rq4-664w-9x2c",
+    "vulnerable_versions": "<5.2.0"
+   },
+   {
+    "id": "GHSA-6v7q-wjvx-w8wg",
+    "vulnerable_versions": "<=5.2.1"
+   },
+   {
+    "id": "GHSA-c475-qrg2-pj4r",
+    "vulnerable_versions": "<=6.2.0"
+   },
+   {
+    "id": "GHSA-r4jh-29pc-gfqr",
+    "vulnerable_versions": "<=6.2.2"
+   },
+   {
+    "id": "GHSA-rp42-5vxx-qpwr",
+    "vulnerable_versions": "<=5.2.2"
+   },
+   {
+    "id": "GHSA-rpmf-866q-6p89",
+    "vulnerable_versions": "<=5.3.0"
+   }
+  ],
+  "bcrypt": [
+   {
+    "id": "GHSA-5wg4-74h6-q47v",
+    "vulnerable_versions": "<5.0.0"
+   }
+  ],
+  "bl": [
+   {
+    "id": "GHSA-pp7h-53gx-mx7r",
+    "vulnerable_versions": "<1.2.3"
+   }
+  ],
+  "bn.js": [
+   {
+    "id": "GHSA-378v-28hj-76wf",
+    "vulnerable_versions": ">=5.0.0 <5.2.3"
+   },
+   {
+    "id": "GHSA-378v-28hj-76wf",
+    "vulnerable_versions": "<4.12.3"
+   }
+  ],
+  "body-parser": [
+   {
+    "id": "GHSA-27r3-jxmh-p828",
+    "vulnerable_versions": "<1.20.9"
+   },
+   {
+    "id": "GHSA-27r3-jxmh-p828",
+    "vulnerable_versions": ">=2.0.0 <2.4.0"
+   },
+   {
+    "id": "GHSA-qwcr-r2fm-qrc7",
+    "vulnerable_versions": "<1.20.3"
+   },
+   {
+    "id": "GHSA-v422-hmwv-36x6",
+    "vulnerable_versions": ">=2.0.0 <2.3.0"
+   },
+   {
+    "id": "GHSA-v422-hmwv-36x6",
+    "vulnerable_versions": "<1.20.6"
+   },
+   {
+    "id": "GHSA-wqch-xfxh-vrr4",
+    "vulnerable_versions": ">=2.2.0 <2.2.1"
+   }
+  ],
+  "bootstrap": [
+   {
+    "id": "GHSA-9v3m-8fp8-mj99",
+    "vulnerable_versions": ">=4.0.0 <4.3.1"
+   },
+   {
+    "id": "GHSA-q58r-hwc8-rm9j",
+    "vulnerable_versions": "=3.4.1"
+   },
+   {
+    "id": "GHSA-vxmc-5x29-h64v",
+    "vulnerable_versions": ">=1.4.0 <=3.4.1"
+   }
+  ],
+  "bootstrap-vue": [
+   {
+    "id": "GHSA-c7pp-x73h-4m2v",
+    "vulnerable_versions": "<=2.0.0-rc.11"
+   }
+  ],
+  "brace-expansion": [
+   {
+    "id": "GHSA-3jxr-9vmj-r5cp",
+    "vulnerable_versions": ">=2.0.0 <2.1.2"
+   },
+   {
+    "id": "GHSA-3jxr-9vmj-r5cp",
+    "vulnerable_versions": "<1.1.16"
+   },
+   {
+    "id": "GHSA-3jxr-9vmj-r5cp",
+    "vulnerable_versions": ">=3.0.0 <5.0.7"
+   },
+   {
+    "id": "GHSA-6j4f-fj2g-mc7p",
+    "vulnerable_versions": "<1.1.19"
+   },
+   {
+    "id": "GHSA-6j4f-fj2g-mc7p",
+    "vulnerable_versions": ">=2.0.0 <2.1.5"
+   },
+   {
+    "id": "GHSA-6j4f-fj2g-mc7p",
+    "vulnerable_versions": ">=4.0.0 <5.0.10"
+   },
+   {
+    "id": "GHSA-f886-m6hf-6m8v",
+    "vulnerable_versions": "<1.1.13"
+   },
+   {
+    "id": "GHSA-f886-m6hf-6m8v",
+    "vulnerable_versions": ">=2.0.0 <2.0.3"
+   },
+   {
+    "id": "GHSA-mh99-v99m-4gvg",
+    "vulnerable_versions": "<1.1.17"
+   },
+   {
+    "id": "GHSA-mh99-v99m-4gvg",
+    "vulnerable_versions": ">=2.0.0 <2.1.3"
+   },
+   {
+    "id": "GHSA-mh99-v99m-4gvg",
+    "vulnerable_versions": ">=4.0.0 <5.0.8"
+   },
+   {
+    "id": "GHSA-q2hr-2g5m-vwhr",
+    "vulnerable_versions": "<1.1.21"
+   },
+   {
+    "id": "GHSA-q2hr-2g5m-vwhr",
+    "vulnerable_versions": ">=2.0.0 <2.1.7"
+   },
+   {
+    "id": "GHSA-q2hr-2g5m-vwhr",
+    "vulnerable_versions": ">=4.0.0 <5.0.12"
+   },
+   {
+    "id": "GHSA-qhr7-859c-m2p7",
+    "vulnerable_versions": ">=4.0.0 <5.0.11"
+   },
+   {
+    "id": "GHSA-qhr7-859c-m2p7",
+    "vulnerable_versions": "<1.1.20"
+   },
+   {
+    "id": "GHSA-qhr7-859c-m2p7",
+    "vulnerable_versions": ">=2.0.0 <2.1.6"
+   },
+   {
+    "id": "GHSA-rgw5-rvv9-x895",
+    "vulnerable_versions": ">=4.0.0 <5.0.9"
+   },
+   {
+    "id": "GHSA-rgw5-rvv9-x895",
+    "vulnerable_versions": ">=2.0.0 <2.1.4"
+   },
+   {
+    "id": "GHSA-rgw5-rvv9-x895",
+    "vulnerable_versions": "<1.1.18"
+   },
+   {
+    "id": "GHSA-v6h2-p8h4-qcjw",
+    "vulnerable_versions": ">=1.0.0 <=1.1.11"
+   },
+   {
+    "id": "GHSA-v6h2-p8h4-qcjw",
+    "vulnerable_versions": ">=2.0.0 <=2.0.1"
+   }
+  ],
+  "braces": [
+   {
+    "id": "GHSA-cwfw-4gq5-mrqx",
+    "vulnerable_versions": ">=2.2.0 <2.3.1"
+   },
+   {
+    "id": "GHSA-grv7-fg5c-xmjg",
+    "vulnerable_versions": "<3.0.3"
+   }
+  ],
+  "browserify-sign": [
+   {
+    "id": "GHSA-x9w5-v3q2-3rhw",
+    "vulnerable_versions": ">=2.6.0 <=4.2.1"
+   }
+  ],
+  "browserslist": [
+   {
+    "id": "GHSA-73wf-gq98-2v4g",
+    "vulnerable_versions": "<=4.28.6"
+   },
+   {
+    "id": "GHSA-c83g-rgw3-j3cx",
+    "vulnerable_versions": "<=4.28.6"
+   },
+   {
+    "id": "GHSA-w8qv-6jwh-64r5",
+    "vulnerable_versions": ">=4.0.0 <4.16.5"
+   }
+  ],
+  "bson": [
+   {
+    "id": "GHSA-4jwp-vfvf-657p",
+    "vulnerable_versions": "<1.1.4"
+   },
+   {
+    "id": "GHSA-8462-q7x7-g2x4",
+    "vulnerable_versions": ">=0.5.0 <1.0.5"
+   },
+   {
+    "id": "GHSA-v8w9-2789-6hhr",
+    "vulnerable_versions": "<1.1.4"
+   }
+  ],
+  "chownr": [
+   {
+    "id": "GHSA-c6rq-rjc2-86v2",
+    "vulnerable_versions": "<1.1.0"
+   }
+  ],
+  "cipher-base": [
+   {
+    "id": "GHSA-cpq7-6gpm-g9rc",
+    "vulnerable_versions": "<=1.0.4"
+   }
+  ],
+  "clean-css": [
+   {
+    "id": "GHSA-wxhq-pm8v-cw75",
+    "vulnerable_versions": "<4.1.11"
+   }
+  ],
+  "cloudinary": [
+   {
+    "id": "GHSA-g4mf-96x5-5m2c",
+    "vulnerable_versions": "<2.7.0"
+   }
+  ],
+  "codemirror": [
+   {
+    "id": "GHSA-4gw3-8f77-f72c",
+    "vulnerable_versions": "<5.58.2"
+   }
+  ],
+  "color-string": [
+   {
+    "id": "GHSA-257v-vj4p-3w2h",
+    "vulnerable_versions": "<1.5.5"
+   }
+  ],
+  "colord": [
+   {
+    "id": "GHSA-2wm5-q62r-hmrv",
+    "vulnerable_versions": "<2.9.4"
+   }
+  ],
+  "compression": [
+   {
+    "id": "GHSA-vc2v-76pw-4v95",
+    "vulnerable_versions": "<1.8.2"
+   }
+  ],
+  "connect-multiparty": [
+   {
+    "id": "GHSA-w2xw-44r3-4v9g",
+    "vulnerable_versions": "<=2.2.0"
+   }
+  ],
+  "constantinople": [
+   {
+    "id": "GHSA-4vmm-mhcq-4x9j",
+    "vulnerable_versions": "<3.1.1"
+   }
+  ],
+  "cookie": [
+   {
+    "id": "GHSA-pxg6-pf52-xh8x",
+    "vulnerable_versions": "<0.7.0"
+   }
+  ],
+  "cookiejar": [
+   {
+    "id": "GHSA-h452-7996-h45h",
+    "vulnerable_versions": "<2.1.4"
+   }
+  ],
+  "copy-props": [
+   {
+    "id": "GHSA-897m-rjf5-jp39",
+    "vulnerable_versions": "<2.0.5"
+   }
+  ],
+  "cross-spawn": [
+   {
+    "id": "GHSA-3xgq-45jj-v275",
+    "vulnerable_versions": "<6.0.6"
+   },
+   {
+    "id": "GHSA-3xgq-45jj-v275",
+    "vulnerable_versions": ">=7.0.0 <7.0.5"
+   },
+   {
+    "id": "GHSA-ghv9-86vm-4v8m",
+    "vulnerable_versions": "<6.0.7"
+   },
+   {
+    "id": "GHSA-ghv9-86vm-4v8m",
+    "vulnerable_versions": ">=7.0.0 <7.1.0"
+   },
+   {
+    "id": "GHSA-m6qr-m48x-3xhh",
+    "vulnerable_versions": "=6.0.6"
+   },
+   {
+    "id": "GHSA-m6qr-m48x-3xhh",
+    "vulnerable_versions": ">=7.0.4 <7.1.0"
+   }
+  ],
+  "cryptiles": [
+   {
+    "id": "GHSA-rq8g-5pc5-wrhr",
+    "vulnerable_versions": ">=3.1.0 <3.1.3"
+   }
+  ],
+  "css-what": [
+   {
+    "id": "GHSA-p28h-cc7q-c4fg",
+    "vulnerable_versions": "<2.1.3"
+   }
+  ],
+  "csv-parse": [
+   {
+    "id": "GHSA-8cw4-87c7-c6xx",
+    "vulnerable_versions": "<7.0.2"
+   }
+  ],
+  "d3-color": [
+   {
+    "id": "GHSA-36jr-mh4h-2g58",
+    "vulnerable_versions": ">=1.0.2 <3.1.0"
+   }
+  ],
+  "datatables.net": [
+   {
+    "id": "GHSA-h73q-5wmj-q8pj",
+    "vulnerable_versions": "<1.11.3"
+   },
+   {
+    "id": "GHSA-m7j4-fhg6-xf5v",
+    "vulnerable_versions": "<1.10.22"
+   }
+  ],
+  "debug": [
+   {
+    "id": "GHSA-9vvw-cc9w-f27h",
+    "vulnerable_versions": "<2.6.9"
+   },
+   {
+    "id": "GHSA-gxpj-cx7g-858c",
+    "vulnerable_versions": ">=4.0.0 <4.3.1"
+   },
+   {
+    "id": "GHSA-gxpj-cx7g-858c",
+    "vulnerable_versions": ">=3.2.0 <3.2.7"
+   },
+   {
+    "id": "GHSA-gxpj-cx7g-858c",
+    "vulnerable_versions": "<2.6.9"
+   }
+  ],
+  "decode-uri-component": [
+   {
+    "id": "GHSA-qr28-fpjm-wq7f",
+    "vulnerable_versions": "<=0.5.0"
+   },
+   {
+    "id": "GHSA-vcc3-ghjq-m6fr",
+    "vulnerable_versions": "<=0.4.2"
+   },
+   {
+    "id": "GHSA-w573-4hg7-7wgq",
+    "vulnerable_versions": "<0.2.1"
+   }
+  ],
+  "decompress": [
+   {
+    "id": "GHSA-h39j-r5qq-r9mm",
+    "vulnerable_versions": "<=4.2.1"
+   },
+   {
+    "id": "GHSA-hrh2-vp3x-79xf",
+    "vulnerable_versions": "<=4.2.1"
+   },
+   {
+    "id": "GHSA-jwp9-9v96-94mx",
+    "vulnerable_versions": "<=4.2.1"
+   },
+   {
+    "id": "GHSA-mp2f-45pm-3cg9",
+    "vulnerable_versions": "<=4.2.1"
+   },
+   {
+    "id": "GHSA-qgfr-5hqp-vrw9",
+    "vulnerable_versions": "<4.2.1"
+   }
+  ],
+  "deep-extend": [
+   {
+    "id": "GHSA-hr2v-3952-633q",
+    "vulnerable_versions": "<0.5.1"
+   }
+  ],
+  "defu": [
+   {
+    "id": "GHSA-737v-mqg7-c878",
+    "vulnerable_versions": "<=6.1.4"
+   }
+  ],
+  "degenerator": [
+   {
+    "id": "GHSA-9j49-mfvp-vmhm",
+    "vulnerable_versions": "<3.0.1"
+   }
+  ],
+  "dicer": [
+   {
+    "id": "GHSA-wm7h-9275-46v2",
+    "vulnerable_versions": "<=0.3.1"
+   }
+  ],
+  "diff": [
+   {
+    "id": "GHSA-73rr-hh4g-fpgx",
+    "vulnerable_versions": "<3.5.1"
+   },
+   {
+    "id": "GHSA-73rr-hh4g-fpgx",
+    "vulnerable_versions": ">=4.0.0 <4.0.4"
+   },
+   {
+    "id": "GHSA-73rr-hh4g-fpgx",
+    "vulnerable_versions": ">=5.0.0 <5.2.2"
+   },
+   {
+    "id": "GHSA-h6ch-v84p-w6p9",
+    "vulnerable_versions": "<3.5.0"
+   }
+  ],
+  "dns-packet": [
+   {
+    "id": "GHSA-3wcq-x3mq-6r9p",
+    "vulnerable_versions": "<1.3.2"
+   }
+  ],
+  "dompurify": [
+   {
+    "id": "GHSA-39q2-94rc-95cp",
+    "vulnerable_versions": "<=3.3.3"
+   },
+   {
+    "id": "GHSA-55q2-fjhq-7xh7",
+    "vulnerable_versions": "<=3.4.12"
+   },
+   {
+    "id": "GHSA-6688-9rhm-gjv2",
+    "vulnerable_versions": "<=3.4.15"
+   },
+   {
+    "id": "GHSA-76mc-f452-cxcm",
+    "vulnerable_versions": "<3.4.7"
+   },
+   {
+    "id": "GHSA-c2j3-45gr-mqc4",
+    "vulnerable_versions": "<=3.4.11"
+   },
+   {
+    "id": "GHSA-c6gr-qvv4-5v3f",
+    "vulnerable_versions": "<=3.4.16"
+   },
+   {
+    "id": "GHSA-cj63-jhhr-wcxv",
+    "vulnerable_versions": "<=3.3.1"
+   },
+   {
+    "id": "GHSA-cjmm-f4jc-qw8r",
+    "vulnerable_versions": "<=3.3.1"
+   },
+   {
+    "id": "GHSA-cmwh-pvxp-8882",
+    "vulnerable_versions": "<=3.4.10"
+   },
+   {
+    "id": "GHSA-crv5-9vww-q3g8",
+    "vulnerable_versions": ">=1.0.10 <3.4.0"
+   },
+   {
+    "id": "GHSA-gx9m-whjm-85jf",
+    "vulnerable_versions": "<2.5.0"
+   },
+   {
+    "id": "GHSA-h7mw-gpvr-xq4m",
+    "vulnerable_versions": "<3.4.0"
+   },
+   {
+    "id": "GHSA-h8r8-wccr-v5f2",
+    "vulnerable_versions": "<3.3.2"
+   },
+   {
+    "id": "GHSA-hpcv-96wg-7vj8",
+    "vulnerable_versions": "<=3.4.5"
+   },
+   {
+    "id": "GHSA-hrxw-jjj6-2g2j",
+    "vulnerable_versions": "<3.5.0"
+   },
+   {
+    "id": "GHSA-mmhx-hmjr-r674",
+    "vulnerable_versions": "<2.5.4"
+   },
+   {
+    "id": "GHSA-mrv2-3pqr-j5jr",
+    "vulnerable_versions": "<=3.4.16"
+   },
+   {
+    "id": "GHSA-p3vf-v8qc-cwcr",
+    "vulnerable_versions": "<2.4.2"
+   },
+   {
+    "id": "GHSA-qm7q-q8h9-jg8q",
+    "vulnerable_versions": "<3.4.18"
+   },
+   {
+    "id": "GHSA-r47g-fvhr-h676",
+    "vulnerable_versions": "<=3.4.5"
+   },
+   {
+    "id": "GHSA-rp9w-3fw7-7cwq",
+    "vulnerable_versions": "<=3.4.6"
+   },
+   {
+    "id": "GHSA-vhxf-7vqr-mrjg",
+    "vulnerable_versions": "<3.2.4"
+   },
+   {
+    "id": "GHSA-vxr8-fq34-vvx9",
+    "vulnerable_versions": "<3.4.9"
+   },
+   {
+    "id": "GHSA-x4vx-rjvf-j5p4",
+    "vulnerable_versions": "<=3.4.6"
+   }
+  ],
+  "dot-prop": [
+   {
+    "id": "GHSA-ff7x-qrg7-qggm",
+    "vulnerable_versions": "<4.2.1"
+   }
+  ],
+  "dottie": [
+   {
+    "id": "GHSA-4gxf-g5gf-22h4",
+    "vulnerable_versions": "<2.0.4"
+   },
+   {
+    "id": "GHSA-r5mx-6wc6-7h9w",
+    "vulnerable_versions": ">=2.0.4 <=2.0.6"
+   }
+  ],
+  "ejs": [
+   {
+    "id": "GHSA-ghr5-ch3p-vcr6",
+    "vulnerable_versions": "<3.1.10"
+   },
+   {
+    "id": "GHSA-phwq-j96m-2c2q",
+    "vulnerable_versions": "<3.1.7"
+   }
+  ],
+  "elliptic": [
+   {
+    "id": "GHSA-434g-2637-qmqr",
+    "vulnerable_versions": "<6.5.6"
+   },
+   {
+    "id": "GHSA-49q7-c7j4-3p7m",
+    "vulnerable_versions": ">=5.2.1 <=6.5.6"
+   },
+   {
+    "id": "GHSA-848j-6mx2-7j84",
+    "vulnerable_versions": "<=6.6.1"
+   },
+   {
+    "id": "GHSA-977x-g7h5-7qgw",
+    "vulnerable_versions": ">=2.0.0 <=6.5.6"
+   },
+   {
+    "id": "GHSA-f7q4-pwc6-w24p",
+    "vulnerable_versions": ">=4.0.0 <=6.5.6"
+   },
+   {
+    "id": "GHSA-fc9h-whq2-v747",
+    "vulnerable_versions": "<6.6.0"
+   },
+   {
+    "id": "GHSA-r9p9-mrjm-926w",
+    "vulnerable_versions": "<6.5.4"
+   },
+   {
+    "id": "GHSA-vh7m-p724-62c2",
+    "vulnerable_versions": "<6.5.3"
+   },
+   {
+    "id": "GHSA-vjh7-7g9h-fjfh",
+    "vulnerable_versions": "<=6.6.0"
+   }
+  ],
+  "engine.io": [
+   {
+    "id": "GHSA-2gc4-cqfq-p2gv",
+    "vulnerable_versions": ">=6.6.0 <6.6.10"
+   },
+   {
+    "id": "GHSA-gr94-w7qr-f4j3",
+    "vulnerable_versions": ">=6.5.0 <6.6.7"
+   },
+   {
+    "id": "GHSA-j4f2-536g-r55m",
+    "vulnerable_versions": "<3.6.0"
+   },
+   {
+    "id": "GHSA-r635-g3xr-vw7x",
+    "vulnerable_versions": ">=4.1.0 <6.6.7"
+   },
+   {
+    "id": "GHSA-r7qp-cfhv-p84w",
+    "vulnerable_versions": "<3.6.1"
+   },
+   {
+    "id": "GHSA-v775-f652-7rv6",
+    "vulnerable_versions": "<6.6.12"
+   }
+  ],
+  "es5-ext": [
+   {
+    "id": "GHSA-4gmj-3p3h-gm8h",
+    "vulnerable_versions": ">=0.10.0 <0.10.63"
+   }
+  ],
+  "esbuild": [
+   {
+    "id": "GHSA-67mh-4wv8-2f99",
+    "vulnerable_versions": "<=0.24.2"
+   },
+   {
+    "id": "GHSA-g7r4-m6w7-qqqr",
+    "vulnerable_versions": ">=0.27.3 <0.28.1"
+   }
+  ],
+  "eventsource": [
+   {
+    "id": "GHSA-6h5x-7c5m-7cr7",
+    "vulnerable_versions": "<1.1.1"
+   }
+  ],
+  "expo": [
+   {
+    "id": "GHSA-wr5g-q49g-548w",
+    "vulnerable_versions": "<48.0.0"
+   }
+  ],
+  "express": [
+   {
+    "id": "GHSA-qw6h-vgh9-j6wx",
+    "vulnerable_versions": "<4.20.0"
+   },
+   {
+    "id": "GHSA-rv95-896h-c2vc",
+    "vulnerable_versions": "<4.19.2"
+   }
+  ],
+  "express-fileupload": [
+   {
+    "id": "GHSA-w4m6-x6c2-j5c9",
+    "vulnerable_versions": "<=1.3.1"
+   }
+  ],
+  "extend": [
+   {
+    "id": "GHSA-qrmc-fj45-qfc2",
+    "vulnerable_versions": ">=3.0.0 <3.0.2"
+   }
+  ],
+  "extract-zip": [
+   {
+    "id": "GHSA-7pqw-9j4j-h8q3",
+    "vulnerable_versions": "<=2.0.1"
+   },
+   {
+    "id": "GHSA-jmr9-qjv8-65gv",
+    "vulnerable_versions": "<=2.0.1"
+   }
+  ],
+  "fast-copy": [
+   {
+    "id": "GHSA-jggr-w7fw-pc2j",
+    "vulnerable_versions": ">=3.0.0 <3.1.0"
+   }
+  ],
+  "fast-uri": [
+   {
+    "id": "GHSA-333x-w4r6-6crp",
+    "vulnerable_versions": ">=3.0.0 <3.1.9"
+   },
+   {
+    "id": "GHSA-4c8g-83qw-93j6",
+    "vulnerable_versions": ">=3.0.0 <3.1.3"
+   },
+   {
+    "id": "GHSA-7p8r-x3mc-p8w7",
+    "vulnerable_versions": ">=3.0.0 <3.1.5"
+   },
+   {
+    "id": "GHSA-f65p-4m7j-42xc",
+    "vulnerable_versions": ">=3.0.0 <3.1.6"
+   },
+   {
+    "id": "GHSA-hrr3-gc8f-f4qj",
+    "vulnerable_versions": ">=3.0.0 <3.1.8"
+   },
+   {
+    "id": "GHSA-jqff-g426-hqxp",
+    "vulnerable_versions": ">=3.0.0 <3.1.6"
+   },
+   {
+    "id": "GHSA-q3j6-qgpj-74h6",
+    "vulnerable_versions": ">=3.0.0 <=3.1.0"
+   },
+   {
+    "id": "GHSA-qw65-cvwx-89v3",
+    "vulnerable_versions": ">=3.0.0 <3.1.7"
+   },
+   {
+    "id": "GHSA-v2hh-gcrm-f6hx",
+    "vulnerable_versions": ">=3.0.0 <=3.1.3"
+   },
+   {
+    "id": "GHSA-v39h-62p7-jpjc",
+    "vulnerable_versions": ">=3.0.0 <=3.1.1"
+   },
+   {
+    "id": "GHSA-w74x-v6f9-j3xg",
+    "vulnerable_versions": ">=3.0.0 <3.1.9"
+   },
+   {
+    "id": "GHSA-xhq7-xmqj-769h",
+    "vulnerable_versions": ">=3.0.0 <3.1.9"
+   }
+  ],
+  "fast-xml-parser": [
+   {
+    "id": "GHSA-474x-hrwr-fgx4",
+    "vulnerable_versions": "<=5.11.2"
+   },
+   {
+    "id": "GHSA-7cfw-w2rf-f3jc",
+    "vulnerable_versions": "<=5.12.0"
+   },
+   {
+    "id": "GHSA-8gc5-j5rx-235r",
+    "vulnerable_versions": ">=4.0.0-beta.3 <4.5.5"
+   },
+   {
+    "id": "GHSA-fj3w-jwp8-x2g3",
+    "vulnerable_versions": ">=4.0.0-beta.0 <4.5.4"
+   },
+   {
+    "id": "GHSA-gh4j-gqv2-49f6",
+    "vulnerable_versions": "<4.5.7"
+   },
+   {
+    "id": "GHSA-jmr7-xgp7-cmfj",
+    "vulnerable_versions": ">=4.1.3 <4.5.4"
+   },
+   {
+    "id": "GHSA-jp2q-39xq-3w4g",
+    "vulnerable_versions": ">=4.0.0-beta.3 <4.5.5"
+   },
+   {
+    "id": "GHSA-m7jm-9gc2-mpf2",
+    "vulnerable_versions": ">=4.1.3 <4.5.4"
+   },
+   {
+    "id": "GHSA-x3cc-x39p-42qx",
+    "vulnerable_versions": "<4.1.2"
+   }
+  ],
+  "file-type": [
+   {
+    "id": "GHSA-5v7r-6r5c-r473",
+    "vulnerable_versions": ">=13.0.0 <21.3.1"
+   },
+   {
+    "id": "GHSA-mhxj-85r3-2x55",
+    "vulnerable_versions": ">=13.0.0 <16.5.4"
+   }
+  ],
+  "flatted": [
+   {
+    "id": "GHSA-25h7-pfq9-p65f",
+    "vulnerable_versions": "<3.4.0"
+   },
+   {
+    "id": "GHSA-rf6f-7fwh-wjgh",
+    "vulnerable_versions": "<=3.4.1"
+   }
+  ],
+  "follow-redirects": [
+   {
+    "id": "GHSA-74fj-2j2h-c42q",
+    "vulnerable_versions": "<1.14.7"
+   },
+   {
+    "id": "GHSA-cxjh-pqwp-8mfp",
+    "vulnerable_versions": "<=1.15.5"
+   },
+   {
+    "id": "GHSA-jchw-25xp-jwwc",
+    "vulnerable_versions": "<1.15.4"
+   },
+   {
+    "id": "GHSA-pw2r-vq6v-hr8c",
+    "vulnerable_versions": "<1.14.8"
+   },
+   {
+    "id": "GHSA-r4q5-vmmm-2653",
+    "vulnerable_versions": "<=1.15.11"
+   }
+  ],
+  "form-data": [
+   {
+    "id": "GHSA-fjxv-7rqg-78g4",
+    "vulnerable_versions": ">=4.0.0 <4.0.4"
+   },
+   {
+    "id": "GHSA-fjxv-7rqg-78g4",
+    "vulnerable_versions": ">=3.0.0 <3.0.4"
+   },
+   {
+    "id": "GHSA-fjxv-7rqg-78g4",
+    "vulnerable_versions": "<2.5.4"
+   },
+   {
+    "id": "GHSA-hmw2-7cc7-3qxx",
+    "vulnerable_versions": ">=4.0.0 <4.0.6"
+   },
+   {
+    "id": "GHSA-hmw2-7cc7-3qxx",
+    "vulnerable_versions": ">=3.0.0 <3.0.5"
+   },
+   {
+    "id": "GHSA-hmw2-7cc7-3qxx",
+    "vulnerable_versions": "<2.5.6"
+   }
+  ],
+  "fsevents": [
+   {
+    "id": "GHSA-8r6j-v8pm-fqw3",
+    "vulnerable_versions": "<=1.2.10"
+   },
+   {
+    "id": "GHSA-xv2f-5jw4-v95m",
+    "vulnerable_versions": ">=1.0.0 <1.2.11"
+   }
+  ],
+  "fstream": [
+   {
+    "id": "GHSA-xf7w-r453-m56c",
+    "vulnerable_versions": "<1.0.12"
+   }
+  ],
+  "get-func-name": [
+   {
+    "id": "GHSA-4q6p-r6v2-jvc5",
+    "vulnerable_versions": "<2.0.1"
+   }
+  ],
+  "gh-pages": [
+   {
+    "id": "GHSA-8mmm-9v2q-x3f9",
+    "vulnerable_versions": "<5.0.0"
+   }
+  ],
+  "glob": [
+   {
+    "id": "GHSA-3g3m-2fjr-6pw4",
+    "vulnerable_versions": ">=9.0.0 <13.0.7"
+   },
+   {
+    "id": "GHSA-5j98-mcp5-4vw2",
+    "vulnerable_versions": ">=10.2.0 <10.5.0"
+   },
+   {
+    "id": "GHSA-qxr8-q827-836c",
+    "vulnerable_versions": ">=13.0.5 <=14.0.5"
+   }
+  ],
+  "glob-parent": [
+   {
+    "id": "GHSA-ww39-953v-wcq6",
+    "vulnerable_versions": ">=4.0.0 <5.1.2"
+   }
+  ],
+  "got": [
+   {
+    "id": "GHSA-pfrx-2q88-qq97",
+    "vulnerable_versions": "<11.8.5"
+   }
+  ],
+  "growl": [
+   {
+    "id": "GHSA-qh2h-chj9-jffq",
+    "vulnerable_versions": "<1.10.0"
+   }
+  ],
+  "gsap": [
+   {
+    "id": "GHSA-6g8v-hpgw-h2v7",
+    "vulnerable_versions": "<3.6.0"
+   }
+  ],
+  "h3": [
+   {
+    "id": "GHSA-22cc-p3c6-wpvm",
+    "vulnerable_versions": "<1.15.6"
+   },
+   {
+    "id": "GHSA-4hxc-9384-m385",
+    "vulnerable_versions": "<1.15.9"
+   },
+   {
+    "id": "GHSA-72gr-qfp7-vwhw",
+    "vulnerable_versions": "<=1.15.8"
+   },
+   {
+    "id": "GHSA-mp2g-9vg9-f4cg",
+    "vulnerable_versions": "<=1.15.4"
+   },
+   {
+    "id": "GHSA-wr4h-v87w-p3r7",
+    "vulnerable_versions": "<1.15.6"
+   }
+  ],
+  "handlebars": [
+   {
+    "id": "GHSA-2cf5-4w76-r9qv",
+    "vulnerable_versions": ">=4.0.0 <4.5.2"
+   },
+   {
+    "id": "GHSA-2qvq-rjwj-gvw9",
+    "vulnerable_versions": ">=4.0.0 <4.7.9"
+   },
+   {
+    "id": "GHSA-2w6w-674q-4c4q",
+    "vulnerable_versions": ">=4.0.0 <=4.7.8"
+   },
+   {
+    "id": "GHSA-3cqr-58rm-57f8",
+    "vulnerable_versions": ">=4.0.0 <4.5.3"
+   },
+   {
+    "id": "GHSA-3mfm-83xf-c92r",
+    "vulnerable_versions": ">=4.0.0 <=4.7.8"
+   },
+   {
+    "id": "GHSA-442j-39wm-28r2",
+    "vulnerable_versions": ">=4.0.0 <=4.7.8"
+   },
+   {
+    "id": "GHSA-62gr-4qp9-h98f",
+    "vulnerable_versions": ">=4.0.0 <4.4.5"
+   },
+   {
+    "id": "GHSA-765h-qjxv-5f44",
+    "vulnerable_versions": "<4.7.7"
+   },
+   {
+    "id": "GHSA-7rx3-28cr-v5wh",
+    "vulnerable_versions": ">=4.6.0 <=4.7.8"
+   },
+   {
+    "id": "GHSA-8r5x-fm3f-whwj",
+    "vulnerable_versions": ">=4.0.0 <=4.7.9"
+   },
+   {
+    "id": "GHSA-9cx6-37pm-9jff",
+    "vulnerable_versions": ">=4.0.0 <=4.7.8"
+   },
+   {
+    "id": "GHSA-f2jv-r9rf-7988",
+    "vulnerable_versions": "<4.7.7"
+   },
+   {
+    "id": "GHSA-f52g-6jhx-586p",
+    "vulnerable_versions": ">=4.0.0 <4.4.5"
+   },
+   {
+    "id": "GHSA-g9r4-xpmj-mj65",
+    "vulnerable_versions": ">=4.0.0 <4.5.3"
+   },
+   {
+    "id": "GHSA-p8wg-vrv2-v86f",
+    "vulnerable_versions": ">=3.0.0 <=4.7.9"
+   },
+   {
+    "id": "GHSA-q2c6-c6pm-g3gh",
+    "vulnerable_versions": ">=4.0.0 <4.5.3"
+   },
+   {
+    "id": "GHSA-q42p-pg8m-cqh6",
+    "vulnerable_versions": ">=4.0.0 <4.0.14"
+   },
+   {
+    "id": "GHSA-w457-6q6x-cgp9",
+    "vulnerable_versions": ">=4.0.0 <4.3.0"
+   },
+   {
+    "id": "GHSA-xhpv-hc6g-r9c6",
+    "vulnerable_versions": ">=4.0.0 <=4.7.8"
+   },
+   {
+    "id": "GHSA-xjpj-3mr7-gcpf",
+    "vulnerable_versions": ">=4.0.0 <=4.7.8"
+   },
+   {
+    "id": "GHSA-xw65-4hp5-5hc7",
+    "vulnerable_versions": ">=4.0.0 <=4.7.9"
+   }
+  ],
+  "hawk": [
+   {
+    "id": "GHSA-44pw-h2cw-w3vq",
+    "vulnerable_versions": "<9.0.1"
+   }
+  ],
+  "highlight.js": [
+   {
+    "id": "GHSA-7wwv-vh3v-89cq",
+    "vulnerable_versions": ">=9.0.0 <10.4.1"
+   },
+   {
+    "id": "GHSA-vfrc-7r7c-w9mx",
+    "vulnerable_versions": "<9.18.2"
+   }
+  ],
+  "hoek": [
+   {
+    "id": "GHSA-c429-5p7v-vgjp",
+    "vulnerable_versions": "<=6.1.3"
+   },
+   {
+    "id": "GHSA-jp4x-w63m-7wgm",
+    "vulnerable_versions": "<4.2.1"
+   }
+  ],
+  "hosted-git-info": [
+   {
+    "id": "GHSA-43f8-2h32-f4cj",
+    "vulnerable_versions": "<2.8.9"
+   }
+  ],
+  "html-minifier": [
+   {
+    "id": "GHSA-9wmg-23wv-h297",
+    "vulnerable_versions": ">=3.1.1 <5.0.1"
+   },
+   {
+    "id": "GHSA-pfq8-rq6v-vf5m",
+    "vulnerable_versions": "<=4.0.0"
+   }
+  ],
+  "http-cache-semantics": [
+   {
+    "id": "GHSA-rc47-6667-2j5j",
+    "vulnerable_versions": "<4.1.1"
+   }
+  ],
+  "http-proxy": [
+   {
+    "id": "GHSA-6x33-pw7p-hmpq",
+    "vulnerable_versions": "<1.18.1"
+   }
+  ],
+  "http-proxy-middleware": [
+   {
+    "id": "GHSA-4www-5p9h-95mh",
+    "vulnerable_versions": ">=1.3.0 <2.0.8"
+   },
+   {
+    "id": "GHSA-64mm-vxmg-q3vj",
+    "vulnerable_versions": ">=0.16.0 <2.0.10"
+   },
+   {
+    "id": "GHSA-9gqv-wp59-fq42",
+    "vulnerable_versions": ">=1.3.0 <2.0.9"
+   },
+   {
+    "id": "GHSA-c7qv-q95q-8v27",
+    "vulnerable_versions": "<2.0.7"
+   },
+   {
+    "id": "GHSA-hvp5-3mrg-q5hg",
+    "vulnerable_versions": ">=0.8.0 <2.0.12"
+   }
+  ],
+  "https-proxy-agent": [
+   {
+    "id": "GHSA-8g7p-74h8-hg48",
+    "vulnerable_versions": "<2.2.0"
+   },
+   {
+    "id": "GHSA-pc5p-h8pf-mvwp",
+    "vulnerable_versions": "<2.2.3"
+   }
+  ],
+  "i18next": [
+   {
+    "id": "GHSA-6jcc-5g8w-32mx",
+    "vulnerable_versions": "<26.3.4"
+   }
+  ],
+  "i18next-fs-backend": [
+   {
+    "id": "GHSA-2933-q333-qg83",
+    "vulnerable_versions": "<2.6.6"
+   },
+   {
+    "id": "GHSA-8847-338w-5hcj",
+    "vulnerable_versions": "<2.6.4"
+   }
+  ],
+  "i18next-http-middleware": [
+   {
+    "id": "GHSA-5fgg-jcpf-8jjw",
+    "vulnerable_versions": "<3.9.3"
+   },
+   {
+    "id": "GHSA-c3h8-g69v-pjrg",
+    "vulnerable_versions": "<3.9.3"
+   },
+   {
+    "id": "GHSA-f49m-vf83-692w",
+    "vulnerable_versions": "<3.9.7"
+   },
+   {
+    "id": "GHSA-jfgf-83c5-2c4m",
+    "vulnerable_versions": "<3.9.3"
+   }
+  ],
+  "image-size": [
+   {
+    "id": "GHSA-w3rx-r6r6-pgpr",
+    "vulnerable_versions": ">=0.6.3 <=2.0.2"
+   }
+  ],
+  "immutable": [
+   {
+    "id": "GHSA-v56q-mh7h-f735",
+    "vulnerable_versions": "<3.8.4"
+   },
+   {
+    "id": "GHSA-v56q-mh7h-f735",
+    "vulnerable_versions": ">=4.0.0-rc.1 <4.3.9"
+   },
+   {
+    "id": "GHSA-v56q-mh7h-f735",
+    "vulnerable_versions": ">=5.0.0-beta.1 <5.1.8"
+   },
+   {
+    "id": "GHSA-wf6x-7x77-mvgw",
+    "vulnerable_versions": "<3.8.3"
+   },
+   {
+    "id": "GHSA-wf6x-7x77-mvgw",
+    "vulnerable_versions": ">=4.0.0-rc.1 <4.3.8"
+   },
+   {
+    "id": "GHSA-wf6x-7x77-mvgw",
+    "vulnerable_versions": ">=5.0.0 <5.1.5"
+   },
+   {
+    "id": "GHSA-xvcm-6775-5m9r",
+    "vulnerable_versions": ">=5.0.0-beta.1 <5.1.8"
+   },
+   {
+    "id": "GHSA-xvcm-6775-5m9r",
+    "vulnerable_versions": "<3.8.4"
+   },
+   {
+    "id": "GHSA-xvcm-6775-5m9r",
+    "vulnerable_versions": ">=4.0.0-beta.1 <4.3.9"
+   }
+  ],
+  "ini": [
+   {
+    "id": "GHSA-qqgx-2p2h-9c37",
+    "vulnerable_versions": "<1.3.6"
+   }
+  ],
+  "ip": [
+   {
+    "id": "GHSA-2p57-rm9w-gvfp",
+    "vulnerable_versions": "<=2.0.1"
+   },
+   {
+    "id": "GHSA-78xj-cgh5-2h22",
+    "vulnerable_versions": "<1.1.9"
+   },
+   {
+    "id": "GHSA-78xj-cgh5-2h22",
+    "vulnerable_versions": "=2.0.0"
+   }
+  ],
+  "ip-address": [
+   {
+    "id": "GHSA-h3mg-xc3c-68pw",
+    "vulnerable_versions": "<=10.7.0"
+   },
+   {
+    "id": "GHSA-j6r3-76f7-8jcv",
+    "vulnerable_versions": "<=10.7.0"
+   },
+   {
+    "id": "GHSA-mwp4-54f8-5fhr",
+    "vulnerable_versions": "<=10.3.0"
+   },
+   {
+    "id": "GHSA-rpw4-54j3-4h4q",
+    "vulnerable_versions": "<=10.5.0"
+   },
+   {
+    "id": "GHSA-rxp7-6hxx-x8q5",
+    "vulnerable_versions": "<=10.7.3"
+   },
+   {
+    "id": "GHSA-v2v4-37r5-5v8g",
+    "vulnerable_versions": "<=10.1.0"
+   }
+  ],
+  "is-my-json-valid": [
+   {
+    "id": "GHSA-4hpf-3wq7-5rpr",
+    "vulnerable_versions": ">=2.0.0 <2.17.2"
+   }
+  ],
+  "is-svg": [
+   {
+    "id": "GHSA-7r28-3m3f-r2pr",
+    "vulnerable_versions": ">=2.1.0 <4.2.2"
+   },
+   {
+    "id": "GHSA-r8j5-h5cx-65gg",
+    "vulnerable_versions": ">=2.1.0 <4.3.0"
+   }
+  ],
+  "joi": [
+   {
+    "id": "GHSA-4528-x5fx-h6hg",
+    "vulnerable_versions": ">=18.0.0 <18.3.1"
+   },
+   {
+    "id": "GHSA-4528-x5fx-h6hg",
+    "vulnerable_versions": ">=17.1.1 <17.13.9"
+   },
+   {
+    "id": "GHSA-6h2x-m376-mqjq",
+    "vulnerable_versions": ">=18.0.0 <18.2.6"
+   },
+   {
+    "id": "GHSA-6h2x-m376-mqjq",
+    "vulnerable_versions": ">=17.2.0 <17.13.7"
+   },
+   {
+    "id": "GHSA-6w3j-5fw6-r9vr",
+    "vulnerable_versions": ">=18.0.0 <18.2.5"
+   },
+   {
+    "id": "GHSA-6w3j-5fw6-r9vr",
+    "vulnerable_versions": ">=17.2.0 <17.13.6"
+   },
+   {
+    "id": "GHSA-gg4h-3hg2-grpc",
+    "vulnerable_versions": ">=18.0.0 <18.2.4"
+   },
+   {
+    "id": "GHSA-gg4h-3hg2-grpc",
+    "vulnerable_versions": ">=16.0.0 <17.13.5"
+   },
+   {
+    "id": "GHSA-q7cg-457f-vx79",
+    "vulnerable_versions": "<17.13.4"
+   },
+   {
+    "id": "GHSA-q7cg-457f-vx79",
+    "vulnerable_versions": ">=18.0.0 <18.2.1"
+   },
+   {
+    "id": "GHSA-wr44-6hxh-3jwq",
+    "vulnerable_versions": ">=18.0.0 <18.2.9"
+   },
+   {
+    "id": "GHSA-wr44-6hxh-3jwq",
+    "vulnerable_versions": "<17.13.8"
+   }
+  ],
+  "jquery": [
+   {
+    "id": "GHSA-6c3j-c64m-qhgq",
+    "vulnerable_versions": ">=1.1.4 <3.4.0"
+   },
+   {
+    "id": "GHSA-gxr4-xjj5-5px2",
+    "vulnerable_versions": ">=1.12.0 <3.5.0"
+   },
+   {
+    "id": "GHSA-jpcq-cgw6-v4j6",
+    "vulnerable_versions": ">=1.0.3 <3.5.0"
+   }
+  ],
+  "js-cookie": [
+   {
+    "id": "GHSA-qjx8-664m-686j",
+    "vulnerable_versions": "<=3.0.5"
+   }
+  ],
+  "js-yaml": [
+   {
+    "id": "GHSA-2883-xcg3-v3hh",
+    "vulnerable_versions": ">=3.0.0 <3.15.2"
+   },
+   {
+    "id": "GHSA-2883-xcg3-v3hh",
+    "vulnerable_versions": ">=4.0.0 <4.3.2"
+   },
+   {
+    "id": "GHSA-2pr6-76vf-7546",
+    "vulnerable_versions": "<3.13.0"
+   },
+   {
+    "id": "GHSA-52cp-r559-cp3m",
+    "vulnerable_versions": ">=4.0.0 <4.3.0"
+   },
+   {
+    "id": "GHSA-52cp-r559-cp3m",
+    "vulnerable_versions": ">=3.0.0 <3.15.0"
+   },
+   {
+    "id": "GHSA-5p4m-2wfm-xmqj",
+    "vulnerable_versions": ">=3.0.0 <3.15.1"
+   },
+   {
+    "id": "GHSA-5p4m-2wfm-xmqj",
+    "vulnerable_versions": ">=4.0.0 <4.3.1"
+   },
+   {
+    "id": "GHSA-8j8c-7jfh-h6hx",
+    "vulnerable_versions": "<3.13.1"
+   },
+   {
+    "id": "GHSA-h67p-54hq-rp68",
+    "vulnerable_versions": "<3.15.0"
+   },
+   {
+    "id": "GHSA-h67p-54hq-rp68",
+    "vulnerable_versions": ">=4.0.0 <=4.1.1"
+   },
+   {
+    "id": "GHSA-mh29-5h37-fv8m",
+    "vulnerable_versions": "<3.14.2"
+   },
+   {
+    "id": "GHSA-mh29-5h37-fv8m",
+    "vulnerable_versions": ">=4.0.0 <4.1.1"
+   }
+  ],
+  "json-schema": [
+   {
+    "id": "GHSA-896r-f27r-55mw",
+    "vulnerable_versions": "<0.4.0"
+   }
+  ],
+  "json5": [
+   {
+    "id": "GHSA-9c47-m6qq-7p4h",
+    "vulnerable_versions": "<1.0.2"
+   },
+   {
+    "id": "GHSA-9c47-m6qq-7p4h",
+    "vulnerable_versions": ">=2.0.0 <2.2.2"
+   }
+  ],
+  "jsonpath": [
+   {
+    "id": "GHSA-6c59-mwgh-r2x6",
+    "vulnerable_versions": "<1.2.0"
+   },
+   {
+    "id": "GHSA-87r5-mp6g-5w5j",
+    "vulnerable_versions": "<=1.2.1"
+   }
+  ],
+  "jsonpath-plus": [
+   {
+    "id": "GHSA-hw8r-x6gr-5gjp",
+    "vulnerable_versions": "<10.3.0"
+   },
+   {
+    "id": "GHSA-pppg-cpfq-h7wr",
+    "vulnerable_versions": "<10.2.0"
+   }
+  ],
+  "jsonpointer": [
+   {
+    "id": "GHSA-282f-qqgm-c34q",
+    "vulnerable_versions": "<5.0.0"
+   }
+  ],
+  "jsonwebtoken": [
+   {
+    "id": "GHSA-8cf7-32gw-wr33",
+    "vulnerable_versions": "<=8.5.1"
+   },
+   {
+    "id": "GHSA-hjrf-2m68-5959",
+    "vulnerable_versions": "<=8.5.1"
+   },
+   {
+    "id": "GHSA-qwph-4952-7xr6",
+    "vulnerable_versions": "<9.0.0"
+   }
+  ],
+  "jszip": [
+   {
+    "id": "GHSA-36fh-84j7-cv5h",
+    "vulnerable_versions": "<3.8.0"
+   }
+  ],
+  "jws": [
+   {
+    "id": "GHSA-869p-cjfg-cm3x",
+    "vulnerable_versions": "=4.0.0"
+   },
+   {
+    "id": "GHSA-869p-cjfg-cm3x",
+    "vulnerable_versions": "<3.2.3"
+   }
+  ],
+  "karma": [
+   {
+    "id": "GHSA-7x7c-qm48-pq9c",
+    "vulnerable_versions": "<6.3.14"
+   },
+   {
+    "id": "GHSA-rc3x-jf5g-xvc5",
+    "vulnerable_versions": "<6.3.16"
+   }
+  ],
+  "kind-of": [
+   {
+    "id": "GHSA-6c8f-qphg-qjgp",
+    "vulnerable_versions": ">=6.0.0 <6.0.3"
+   }
+  ],
+  "knex": [
+   {
+    "id": "GHSA-4jv9-3563-23j3",
+    "vulnerable_versions": "<2.4.0"
+   }
+  ],
+  "koa": [
+   {
+    "id": "GHSA-593f-38f6-jp5m",
+    "vulnerable_versions": ">=2.0.0 <2.15.4"
+   },
+   {
+    "id": "GHSA-7gcc-r8m5-44qm",
+    "vulnerable_versions": "<2.16.4"
+   },
+   {
+    "id": "GHSA-jgmv-j7ww-jx2x",
+    "vulnerable_versions": ">=2.0.0 <2.16.2"
+   },
+   {
+    "id": "GHSA-x2rg-q646-7m2v",
+    "vulnerable_versions": "<2.16.1"
+   }
+  ],
+  "launch-editor": [
+   {
+    "id": "GHSA-587h-7wmj-h5pm",
+    "vulnerable_versions": "<=2.14.1"
+   },
+   {
+    "id": "GHSA-698v-4r3x-3vcv",
+    "vulnerable_versions": "<=2.14.1"
+   },
+   {
+    "id": "GHSA-c27g-q93r-2cwf",
+    "vulnerable_versions": "<=2.8.2"
+   },
+   {
+    "id": "GHSA-r825-w8mm-5pxw",
+    "vulnerable_versions": "<=2.14.1"
+   },
+   {
+    "id": "GHSA-v6wh-96g9-6wx3",
+    "vulnerable_versions": "<=2.14.0"
+   }
+  ],
+  "linkify-it": [
+   {
+    "id": "GHSA-22p9-wv53-3rq4",
+    "vulnerable_versions": "<=5.0.0"
+   },
+   {
+    "id": "GHSA-v245-v573-v5vm",
+    "vulnerable_versions": "<=5.0.1"
+   }
+  ],
+  "loader-utils": [
+   {
+    "id": "GHSA-3rfm-jhwj-7488",
+    "vulnerable_versions": ">=3.0.0 <3.2.1"
+   },
+   {
+    "id": "GHSA-3rfm-jhwj-7488",
+    "vulnerable_versions": ">=2.0.0 <2.0.4"
+   },
+   {
+    "id": "GHSA-3rfm-jhwj-7488",
+    "vulnerable_versions": ">=1.0.0 <1.4.2"
+   },
+   {
+    "id": "GHSA-76p3-8jx3-jpfq",
+    "vulnerable_versions": "<1.4.1"
+   },
+   {
+    "id": "GHSA-76p3-8jx3-jpfq",
+    "vulnerable_versions": ">=2.0.0 <2.0.3"
+   },
+   {
+    "id": "GHSA-hhq3-ff78-jv3g",
+    "vulnerable_versions": ">=3.0.0 <3.2.1"
+   },
+   {
+    "id": "GHSA-hhq3-ff78-jv3g",
+    "vulnerable_versions": ">=2.0.0 <2.0.4"
+   },
+   {
+    "id": "GHSA-hhq3-ff78-jv3g",
+    "vulnerable_versions": ">=1.0.0 <1.4.2"
+   }
+  ],
+  "lockfile-lint-api": [
+   {
+    "id": "GHSA-7cfr-5cjf-32p4",
+    "vulnerable_versions": "<5.9.2"
+   }
+  ],
+  "locutus": [
+   {
+    "id": "GHSA-4mph-v827-f877",
+    "vulnerable_versions": "<3.0.25"
+   },
+   {
+    "id": "GHSA-fp25-p6mj-qqg6",
+    "vulnerable_versions": "<=2.0.39"
+   },
+   {
+    "id": "GHSA-rxrv-835q-v5mh",
+    "vulnerable_versions": ">=2.0.12 <2.0.39"
+   },
+   {
+    "id": "GHSA-vh9h-29pq-r5m8",
+    "vulnerable_versions": "<=3.0.13"
+   }
+  ],
+  "lodash": [
+   {
+    "id": "GHSA-29mw-wpgm-hmr9",
+    "vulnerable_versions": ">=4.0.0 <4.17.21"
+   },
+   {
+    "id": "GHSA-35jh-r3h4-6jhm",
+    "vulnerable_versions": "<4.17.21"
+   },
+   {
+    "id": "GHSA-4xc9-xhrj-v574",
+    "vulnerable_versions": "<4.17.11"
+   },
+   {
+    "id": "GHSA-f23m-r3pf-42rh",
+    "vulnerable_versions": "=4.17.23"
+   },
+   {
+    "id": "GHSA-fvqr-27wr-82fm",
+    "vulnerable_versions": "<4.17.5"
+   },
+   {
+    "id": "GHSA-jf85-cpcp-j695",
+    "vulnerable_versions": "<4.17.12"
+   },
+   {
+    "id": "GHSA-p6mc-m468-83gw",
+    "vulnerable_versions": ">=3.7.0 <4.17.19"
+   },
+   {
+    "id": "GHSA-r5fr-rjxr-66jc",
+    "vulnerable_versions": ">=4.0.0 <=4.17.23"
+   },
+   {
+    "id": "GHSA-x5rq-j2xg-h7qm",
+    "vulnerable_versions": ">=4.7.0 <4.17.11"
+   },
+   {
+    "id": "GHSA-xxjr-mmjv-4gpg",
+    "vulnerable_versions": ">=4.0.0 <=4.17.22"
+   }
+  ],
+  "lodash-es": [
+   {
+    "id": "GHSA-29mw-wpgm-hmr9",
+    "vulnerable_versions": ">=4.0.0 <4.17.21"
+   },
+   {
+    "id": "GHSA-35jh-r3h4-6jhm",
+    "vulnerable_versions": "<4.17.21"
+   },
+   {
+    "id": "GHSA-p6mc-m468-83gw",
+    "vulnerable_versions": ">=3.7.0 <4.17.20"
+   },
+   {
+    "id": "GHSA-r5fr-rjxr-66jc",
+    "vulnerable_versions": ">=4.0.0 <=4.17.23"
+   },
+   {
+    "id": "GHSA-xxjr-mmjv-4gpg",
+    "vulnerable_versions": ">=4.0.0 <4.17.23"
+   }
+  ],
+  "lodash.defaultsdeep": [
+   {
+    "id": "GHSA-46fh-8fc5-xcwx",
+    "vulnerable_versions": "<4.6.1"
+   },
+   {
+    "id": "GHSA-h5mp-5q4p-ggf5",
+    "vulnerable_versions": "<4.6.1"
+   },
+   {
+    "id": "GHSA-jf85-cpcp-j695",
+    "vulnerable_versions": "<4.6.1"
+   }
+  ],
+  "lodash.merge": [
+   {
+    "id": "GHSA-h726-x36v-rx45",
+    "vulnerable_versions": "<4.6.2"
+   }
+  ],
+  "lodash.mergewith": [
+   {
+    "id": "GHSA-5947-m4fg-xhqg",
+    "vulnerable_versions": "<4.6.1"
+   },
+   {
+    "id": "GHSA-779f-wgxg-qr8f",
+    "vulnerable_versions": "<4.6.2"
+   }
+  ],
+  "lodash.omit": [
+   {
+    "id": "GHSA-f23m-r3pf-42rh",
+    "vulnerable_versions": "<4.18.0"
+   },
+   {
+    "id": "GHSA-xxjr-mmjv-4gpg",
+    "vulnerable_versions": ">=4.0.0 <4.18.0"
+   }
+  ],
+  "lodash.pick": [
+   {
+    "id": "GHSA-p6mc-m468-83gw",
+    "vulnerable_versions": ">=4.0.0 <=4.4.0"
+   }
+  ],
+  "lodash.set": [
+   {
+    "id": "GHSA-p6mc-m468-83gw",
+    "vulnerable_versions": ">=3.7.0 <=4.3.2"
+   }
+  ],
+  "lodash.template": [
+   {
+    "id": "GHSA-35jh-r3h4-6jhm",
+    "vulnerable_versions": "<=4.5.0"
+   },
+   {
+    "id": "GHSA-r5fr-rjxr-66jc",
+    "vulnerable_versions": ">=4.0.0 <4.18.0"
+   }
+  ],
+  "log4js": [
+   {
+    "id": "GHSA-82v2-mx6x-wq7q",
+    "vulnerable_versions": "<6.4.0"
+   }
+  ],
+  "macaddress": [
+   {
+    "id": "GHSA-pp57-mqmh-44h7",
+    "vulnerable_versions": "<0.2.9"
+   }
+  ],
+  "mailparser": [
+   {
+    "id": "GHSA-7gmj-h9xc-mcxc",
+    "vulnerable_versions": "<3.9.3"
+   }
+  ],
+  "markdown-it": [
+   {
+    "id": "GHSA-253c-mchw-3w2r",
+    "vulnerable_versions": "<14.3.1"
+   },
+   {
+    "id": "GHSA-38c4-r59v-3vqw",
+    "vulnerable_versions": ">=13.0.0 <14.1.1"
+   },
+   {
+    "id": "GHSA-6v5v-wf23-fmfq",
+    "vulnerable_versions": "<=14.1.1"
+   },
+   {
+    "id": "GHSA-6vfc-qv3f-vr6c",
+    "vulnerable_versions": "<12.3.2"
+   },
+   {
+    "id": "GHSA-gfr2-rv44-r23c",
+    "vulnerable_versions": ">=14.1.0 <14.3.3"
+   },
+   {
+    "id": "GHSA-r7fv-28h4-cvq7",
+    "vulnerable_versions": "<14.3.2"
+   },
+   {
+    "id": "GHSA-vfgh-jcmw-g37q",
+    "vulnerable_versions": "<14.3.3"
+   }
+  ],
+  "marked": [
+   {
+    "id": "GHSA-5v2h-r2cx-5xgj",
+    "vulnerable_versions": "<4.0.10"
+   },
+   {
+    "id": "GHSA-rrrm-qjm4-v8hf",
+    "vulnerable_versions": "<4.0.10"
+   },
+   {
+    "id": "GHSA-xf5p-87ch-gxw2",
+    "vulnerable_versions": ">=0.3.14 <0.6.2"
+   }
+  ],
+  "mem": [
+   {
+    "id": "GHSA-4xcv-9jjx-gfj3",
+    "vulnerable_versions": "<4.0.0"
+   }
+  ],
+  "merge": [
+   {
+    "id": "GHSA-7wpw-2hjm-89gp",
+    "vulnerable_versions": "<2.1.1"
+   },
+   {
+    "id": "GHSA-f9cm-qmx5-m98h",
+    "vulnerable_versions": "<1.2.1"
+   }
+  ],
+  "merge-deep": [
+   {
+    "id": "GHSA-r6rj-9ch6-g264",
+    "vulnerable_versions": "<3.0.3"
+   }
+  ],
+  "micromatch": [
+   {
+    "id": "GHSA-952p-6rrq-rcjv",
+    "vulnerable_versions": "<4.0.8"
+   }
+  ],
+  "mime": [
+   {
+    "id": "GHSA-wrvr-8mpx-r7pp",
+    "vulnerable_versions": "<1.4.1"
+   }
+  ],
+  "min-document": [
+   {
+    "id": "GHSA-rx8g-88g5-qh64",
+    "vulnerable_versions": "<=2.19.0"
+   }
+  ],
+  "minimatch": [
+   {
+    "id": "GHSA-23c5-xmqv-rm74",
+    "vulnerable_versions": "<3.1.4"
+   },
+   {
+    "id": "GHSA-23c5-xmqv-rm74",
+    "vulnerable_versions": ">=4.0.0 <4.2.5"
+   },
+   {
+    "id": "GHSA-23c5-xmqv-rm74",
+    "vulnerable_versions": ">=5.0.0 <5.1.8"
+   },
+   {
+    "id": "GHSA-23c5-xmqv-rm74",
+    "vulnerable_versions": ">=7.0.0 <7.4.8"
+   },
+   {
+    "id": "GHSA-23c5-xmqv-rm74",
+    "vulnerable_versions": ">=8.0.0 <8.0.6"
+   },
+   {
+    "id": "GHSA-23c5-xmqv-rm74",
+    "vulnerable_versions": ">=9.0.0 <9.0.7"
+   },
+   {
+    "id": "GHSA-23c5-xmqv-rm74",
+    "vulnerable_versions": ">=10.0.0 <10.2.3"
+   },
+   {
+    "id": "GHSA-3ppc-4f35-3m26",
+    "vulnerable_versions": "<3.1.3"
+   },
+   {
+    "id": "GHSA-3ppc-4f35-3m26",
+    "vulnerable_versions": ">=4.0.0 <4.2.4"
+   },
+   {
+    "id": "GHSA-3ppc-4f35-3m26",
+    "vulnerable_versions": ">=5.0.0 <5.1.7"
+   },
+   {
+    "id": "GHSA-3ppc-4f35-3m26",
+    "vulnerable_versions": ">=7.0.0 <7.4.7"
+   },
+   {
+    "id": "GHSA-3ppc-4f35-3m26",
+    "vulnerable_versions": ">=8.0.0 <8.0.5"
+   },
+   {
+    "id": "GHSA-3ppc-4f35-3m26",
+    "vulnerable_versions": ">=9.0.0 <9.0.6"
+   },
+   {
+    "id": "GHSA-3ppc-4f35-3m26",
+    "vulnerable_versions": ">=10.0.0 <10.2.1"
+   },
+   {
+    "id": "GHSA-7r86-cg39-jmmj",
+    "vulnerable_versions": "<3.1.3"
+   },
+   {
+    "id": "GHSA-7r86-cg39-jmmj",
+    "vulnerable_versions": ">=4.0.0 <4.2.5"
+   },
+   {
+    "id": "GHSA-7r86-cg39-jmmj",
+    "vulnerable_versions": ">=5.0.0 <5.1.8"
+   },
+   {
+    "id": "GHSA-7r86-cg39-jmmj",
+    "vulnerable_versions": ">=7.0.0 <7.4.8"
+   },
+   {
+    "id": "GHSA-7r86-cg39-jmmj",
+    "vulnerable_versions": ">=8.0.0 <8.0.6"
+   },
+   {
+    "id": "GHSA-7r86-cg39-jmmj",
+    "vulnerable_versions": ">=9.0.0 <9.0.7"
+   },
+   {
+    "id": "GHSA-7r86-cg39-jmmj",
+    "vulnerable_versions": ">=10.0.0 <10.2.3"
+   },
+   {
+    "id": "GHSA-c859-jr93-m5j4",
+    "vulnerable_versions": ">=7.4.0 <=11.0.7"
+   },
+   {
+    "id": "GHSA-f8q6-p94x-37v3",
+    "vulnerable_versions": "<3.0.5"
+   },
+   {
+    "id": "GHSA-g3hv-75wg-m249",
+    "vulnerable_versions": ">=7.0.0 <11.0.1"
+   }
+  ],
+  "minimist": [
+   {
+    "id": "GHSA-vh95-rmgr-6w4m",
+    "vulnerable_versions": ">=1.0.0 <1.2.3"
+   },
+   {
+    "id": "GHSA-vh95-rmgr-6w4m",
+    "vulnerable_versions": "<0.2.1"
+   },
+   {
+    "id": "GHSA-xvch-5gv4-984h",
+    "vulnerable_versions": "<0.2.4"
+   },
+   {
+    "id": "GHSA-xvch-5gv4-984h",
+    "vulnerable_versions": ">=1.0.0 <1.2.6"
+   }
+  ],
+  "mixin-deep": [
+   {
+    "id": "GHSA-3mpr-hq3p-49h9",
+    "vulnerable_versions": "<1.3.1"
+   },
+   {
+    "id": "GHSA-fhjf-83wg-r2j9",
+    "vulnerable_versions": "<1.3.2"
+   }
+  ],
+  "mjml": [
+   {
+    "id": "GHSA-45h5-66jx-r2wf",
+    "vulnerable_versions": "<5.0.0-alpha.9"
+   }
+  ],
+  "mockery": [
+   {
+    "id": "GHSA-gmwp-3pwc-3j3g",
+    "vulnerable_versions": "<=2.1.0"
+   }
+  ],
+  "moment": [
+   {
+    "id": "GHSA-4p3w-j4w9-5jqw",
+    "vulnerable_versions": ">=2.29.2 <2.31.0"
+   },
+   {
+    "id": "GHSA-8hfj-j24r-96c4",
+    "vulnerable_versions": "<2.29.2"
+   },
+   {
+    "id": "GHSA-wc69-rhjr-hc9g",
+    "vulnerable_versions": ">=2.18.0 <2.29.4"
+   }
+  ],
+  "moment-timezone": [
+   {
+    "id": "GHSA-56x4-j7p9-fcf9",
+    "vulnerable_versions": ">=0.1.0 <0.5.35"
+   },
+   {
+    "id": "GHSA-v78c-4p63-2j6c",
+    "vulnerable_versions": ">=0.1.0 <0.5.35"
+   }
+  ],
+  "mongodb": [
+   {
+    "id": "GHSA-mh5c-679w-hh4r",
+    "vulnerable_versions": "<3.1.13"
+   },
+   {
+    "id": "GHSA-vxvm-qww3-2fh7",
+    "vulnerable_versions": ">=5.0.0 <5.8.0"
+   },
+   {
+    "id": "GHSA-vxvm-qww3-2fh7",
+    "vulnerable_versions": ">=4.0.0 <4.17.0"
+   },
+   {
+    "id": "GHSA-vxvm-qww3-2fh7",
+    "vulnerable_versions": ">=3.6.0 <3.6.10"
+   }
+  ],
+  "mongoose": [
+   {
+    "id": "GHSA-25v4-hrwm-qj9f",
+    "vulnerable_versions": ">=9.0.0 <9.12.2"
+   },
+   {
+    "id": "GHSA-25v4-hrwm-qj9f",
+    "vulnerable_versions": ">=8.0.0 <8.24.10"
+   },
+   {
+    "id": "GHSA-25v4-hrwm-qj9f",
+    "vulnerable_versions": ">=7.0.0 <7.8.14"
+   },
+   {
+    "id": "GHSA-25v4-hrwm-qj9f",
+    "vulnerable_versions": "<6.13.13"
+   },
+   {
+    "id": "GHSA-664h-wqgq-64gw",
+    "vulnerable_versions": ">=9.0.0 <9.7.2"
+   },
+   {
+    "id": "GHSA-664h-wqgq-64gw",
+    "vulnerable_versions": ">=8.0.0 <8.24.1"
+   },
+   {
+    "id": "GHSA-664h-wqgq-64gw",
+    "vulnerable_versions": ">=7.0.0 <7.8.10"
+   },
+   {
+    "id": "GHSA-664h-wqgq-64gw",
+    "vulnerable_versions": "<6.13.10"
+   },
+   {
+    "id": "GHSA-6972-9mcm-vhwj",
+    "vulnerable_versions": ">=9.0.0 <9.11.4"
+   },
+   {
+    "id": "GHSA-6972-9mcm-vhwj",
+    "vulnerable_versions": ">=8.0.0 <8.24.7"
+   },
+   {
+    "id": "GHSA-6972-9mcm-vhwj",
+    "vulnerable_versions": ">=7.0.0 <7.8.13"
+   },
+   {
+    "id": "GHSA-6972-9mcm-vhwj",
+    "vulnerable_versions": "<6.13.12"
+   },
+   {
+    "id": "GHSA-8332-j7wj-wjw4",
+    "vulnerable_versions": ">=9.0.0 <9.11.4"
+   },
+   {
+    "id": "GHSA-8332-j7wj-wjw4",
+    "vulnerable_versions": ">=8.0.0 <8.24.7"
+   },
+   {
+    "id": "GHSA-8332-j7wj-wjw4",
+    "vulnerable_versions": ">=7.0.0 <7.8.13"
+   },
+   {
+    "id": "GHSA-8332-j7wj-wjw4",
+    "vulnerable_versions": "<6.13.12"
+   },
+   {
+    "id": "GHSA-8687-vv9j-hgph",
+    "vulnerable_versions": "<4.13.21"
+   },
+   {
+    "id": "GHSA-8687-vv9j-hgph",
+    "vulnerable_versions": ">=5.0.0 <5.7.5"
+   },
+   {
+    "id": "GHSA-9m93-w8w6-76hh",
+    "vulnerable_versions": "<5.13.20"
+   },
+   {
+    "id": "GHSA-9m93-w8w6-76hh",
+    "vulnerable_versions": ">=6.0.0 <6.11.3"
+   },
+   {
+    "id": "GHSA-9m93-w8w6-76hh",
+    "vulnerable_versions": ">=7.0.0 <7.3.3"
+   },
+   {
+    "id": "GHSA-f825-f98c-gj3g",
+    "vulnerable_versions": "<5.13.15"
+   },
+   {
+    "id": "GHSA-f825-f98c-gj3g",
+    "vulnerable_versions": ">=6.0.0 <6.4.6"
+   },
+   {
+    "id": "GHSA-gg4r-jv3p-qx3c",
+    "vulnerable_versions": ">=9.0.0 <9.11.4"
+   },
+   {
+    "id": "GHSA-gg4r-jv3p-qx3c",
+    "vulnerable_versions": ">=8.0.0 <8.24.7"
+   },
+   {
+    "id": "GHSA-gg4r-jv3p-qx3c",
+    "vulnerable_versions": ">=7.0.0 <7.8.13"
+   },
+   {
+    "id": "GHSA-gg4r-jv3p-qx3c",
+    "vulnerable_versions": ">=6.0.0 <6.13.12"
+   },
+   {
+    "id": "GHSA-h8hf-x3f4-xwgp",
+    "vulnerable_versions": "<5.13.15"
+   },
+   {
+    "id": "GHSA-h8hf-x3f4-xwgp",
+    "vulnerable_versions": ">=6.0.0 <6.4.6"
+   },
+   {
+    "id": "GHSA-m7xq-9374-9rvx",
+    "vulnerable_versions": ">=3.6.0-rc0 <5.13.23"
+   },
+   {
+    "id": "GHSA-m7xq-9374-9rvx",
+    "vulnerable_versions": ">=6.0.0-rc0 <6.13.5"
+   },
+   {
+    "id": "GHSA-m7xq-9374-9rvx",
+    "vulnerable_versions": ">=7.0.0-rc0 <7.8.3"
+   },
+   {
+    "id": "GHSA-m7xq-9374-9rvx",
+    "vulnerable_versions": ">=8.0.0-rc0 <8.8.3"
+   },
+   {
+    "id": "GHSA-pcrw-h46h-c93h",
+    "vulnerable_versions": ">=9.0.0 <9.9.2"
+   },
+   {
+    "id": "GHSA-pcrw-h46h-c93h",
+    "vulnerable_versions": ">=8.0.0 <8.24.3"
+   },
+   {
+    "id": "GHSA-pcrw-h46h-c93h",
+    "vulnerable_versions": ">=7.0.0 <7.8.12"
+   },
+   {
+    "id": "GHSA-pcrw-h46h-c93h",
+    "vulnerable_versions": "<6.13.11"
+   },
+   {
+    "id": "GHSA-rxm2-55pg-68q6",
+    "vulnerable_versions": ">=6.3.5 <6.13.13"
+   },
+   {
+    "id": "GHSA-vg7j-7cwx-8wgw",
+    "vulnerable_versions": "<6.13.6"
+   },
+   {
+    "id": "GHSA-vg7j-7cwx-8wgw",
+    "vulnerable_versions": ">=7.0.0-rc0 <7.8.4"
+   },
+   {
+    "id": "GHSA-vg7j-7cwx-8wgw",
+    "vulnerable_versions": ">=8.0.0-rc0 <8.9.5"
+   },
+   {
+    "id": "GHSA-wpg9-53fq-2r8h",
+    "vulnerable_versions": ">=9.0.0 <=9.1.5"
+   },
+   {
+    "id": "GHSA-wpg9-53fq-2r8h",
+    "vulnerable_versions": ">=8.0.0 <=8.22.0"
+   },
+   {
+    "id": "GHSA-wpg9-53fq-2r8h",
+    "vulnerable_versions": ">=7.0.0 <=7.8.8"
+   },
+   {
+    "id": "GHSA-wpg9-53fq-2r8h",
+    "vulnerable_versions": "<6.13.9"
+   },
+   {
+    "id": "GHSA-wr5m-5jph-8m96",
+    "vulnerable_versions": ">=9.0.0 <9.11.4"
+   },
+   {
+    "id": "GHSA-wr5m-5jph-8m96",
+    "vulnerable_versions": ">=8.0.0 <8.24.7"
+   },
+   {
+    "id": "GHSA-wr5m-5jph-8m96",
+    "vulnerable_versions": ">=7.0.0 <7.8.13"
+   },
+   {
+    "id": "GHSA-wr5m-5jph-8m96",
+    "vulnerable_versions": "<6.13.12"
+   },
+   {
+    "id": "GHSA-xfcm-rmv3-crmq",
+    "vulnerable_versions": ">=9.0.0 <9.12.2"
+   },
+   {
+    "id": "GHSA-xfcm-rmv3-crmq",
+    "vulnerable_versions": ">=8.5.0 <8.24.10"
+   }
+  ],
+  "morgan": [
+   {
+    "id": "GHSA-4vj7-5mj6-jm8m",
+    "vulnerable_versions": ">=1.2.0 <=1.10.1"
+   },
+   {
+    "id": "GHSA-9f6g-j8ch-79g4",
+    "vulnerable_versions": "<1.12.1"
+   },
+   {
+    "id": "GHSA-gwg9-rgvj-4h5j",
+    "vulnerable_versions": "<1.9.1"
+   },
+   {
+    "id": "GHSA-jxfw-x594-9x9m",
+    "vulnerable_versions": "<1.12.0"
+   }
+  ],
+  "mpath": [
+   {
+    "id": "GHSA-h466-j336-74wx",
+    "vulnerable_versions": "<0.5.1"
+   },
+   {
+    "id": "GHSA-p92x-r36w-9395",
+    "vulnerable_versions": "<0.8.4"
+   }
+  ],
+  "mquery": [
+   {
+    "id": "GHSA-45q2-34rf-mr94",
+    "vulnerable_versions": "<3.2.3"
+   }
+  ],
+  "ms": [
+   {
+    "id": "GHSA-w9mr-4mfr-499f",
+    "vulnerable_versions": "<2.0.0"
+   }
+  ],
+  "multer": [
+   {
+    "id": "GHSA-3p4h-7m6x-2hcm",
+    "vulnerable_versions": ">=2.0.0-alpha.1 <2.2.0"
+   },
+   {
+    "id": "GHSA-3pph-fpjx-jg34",
+    "vulnerable_versions": ">=2.2.0 <2.4.0"
+   },
+   {
+    "id": "GHSA-44fp-w29j-9vj5",
+    "vulnerable_versions": "<2.0.0"
+   },
+   {
+    "id": "GHSA-4pg4-qvpc-4q3h",
+    "vulnerable_versions": ">=1.4.4-lts.1 <2.0.0"
+   },
+   {
+    "id": "GHSA-535w-7cp7-47q4",
+    "vulnerable_versions": "<2.3.0"
+   },
+   {
+    "id": "GHSA-5528-5vmv-3xc2",
+    "vulnerable_versions": "<2.1.1"
+   },
+   {
+    "id": "GHSA-72gw-mp4g-v24j",
+    "vulnerable_versions": ">=1.0.0 <2.2.0"
+   },
+   {
+    "id": "GHSA-fjgf-rc76-4x9p",
+    "vulnerable_versions": ">=1.4.4-lts.1 <2.0.2"
+   },
+   {
+    "id": "GHSA-g5hg-p3ph-g8qg",
+    "vulnerable_versions": ">=1.4.4-lts.1 <2.0.1"
+   },
+   {
+    "id": "GHSA-q7qp-rjg7-q26m",
+    "vulnerable_versions": ">=2.0.0 <2.5.0"
+   },
+   {
+    "id": "GHSA-qfvm-cv95-jqjf",
+    "vulnerable_versions": "=2.2.0"
+   },
+   {
+    "id": "GHSA-qvfw-j98x-7q72",
+    "vulnerable_versions": "<2.3.0"
+   },
+   {
+    "id": "GHSA-v52c-386h-88mc",
+    "vulnerable_versions": "<2.1.0"
+   },
+   {
+    "id": "GHSA-wc9g-mqfw-jrwm",
+    "vulnerable_versions": "<2.3.0"
+   },
+   {
+    "id": "GHSA-xf7r-hgr6-v32p",
+    "vulnerable_versions": "<2.1.0"
+   }
+  ],
+  "multiparty": [
+   {
+    "id": "GHSA-65x3-rw7q-gx94",
+    "vulnerable_versions": "<=4.2.3"
+   },
+   {
+    "id": "GHSA-qxch-whhj-8956",
+    "vulnerable_versions": "<=4.2.3"
+   },
+   {
+    "id": "GHSA-xh3c-6gcq-g4rv",
+    "vulnerable_versions": "<=4.2.3"
+   }
+  ],
+  "music-metadata": [
+   {
+    "id": "GHSA-53v6-4h7p-p4gj",
+    "vulnerable_versions": "<11.16.0"
+   },
+   {
+    "id": "GHSA-5gfj-9q3v-qfp3",
+    "vulnerable_versions": "<11.16.0"
+   },
+   {
+    "id": "GHSA-8j4c-6x6g-rq3j",
+    "vulnerable_versions": "<=11.14.0"
+   },
+   {
+    "id": "GHSA-f94x-6692-553q",
+    "vulnerable_versions": "<11.16.0"
+   },
+   {
+    "id": "GHSA-jjpr-9cvf-cq55",
+    "vulnerable_versions": "<11.16.0"
+   },
+   {
+    "id": "GHSA-v6c2-xwv6-8xf7",
+    "vulnerable_versions": "<=11.12.1"
+   }
+  ],
+  "mysql2": [
+   {
+    "id": "GHSA-3f6p-5ww8-9rcr",
+    "vulnerable_versions": "<3.22.0"
+   },
+   {
+    "id": "GHSA-49j4-86m8-q2jw",
+    "vulnerable_versions": "<3.9.4"
+   },
+   {
+    "id": "GHSA-4rch-2fh8-94vw",
+    "vulnerable_versions": "<3.9.7"
+   },
+   {
+    "id": "GHSA-fpw7-j2hg-69v5",
+    "vulnerable_versions": "<3.9.4"
+   },
+   {
+    "id": "GHSA-mqr2-w7wj-jjgr",
+    "vulnerable_versions": "<3.9.3"
+   },
+   {
+    "id": "GHSA-pmh2-wpjm-fj45",
+    "vulnerable_versions": "<3.9.8"
+   },
+   {
+    "id": "GHSA-rgwj-5xj2-c3m3",
+    "vulnerable_versions": "<=3.23.0"
+   }
+  ],
+  "nanoid": [
+   {
+    "id": "GHSA-28wg-ghj8-5hjv",
+    "vulnerable_versions": "<3.3.16"
+   },
+   {
+    "id": "GHSA-2v37-7h3g-55p8",
+    "vulnerable_versions": "<3.3.18"
+   },
+   {
+    "id": "GHSA-mwcw-c2x4-8c55",
+    "vulnerable_versions": "<3.3.8"
+   },
+   {
+    "id": "GHSA-qrpm-p2h7-hrv2",
+    "vulnerable_versions": ">=3.0.0 <3.1.31"
+   },
+   {
+    "id": "GHSA-xwg4-73v4-xw9w",
+    "vulnerable_versions": "<3.3.12"
+   }
+  ],
+  "nconf": [
+   {
+    "id": "GHSA-6xwr-q98w-rvg7",
+    "vulnerable_versions": "<0.11.4"
+   }
+  ],
+  "netmask": [
+   {
+    "id": "GHSA-4c7m-wxvm-r7gc",
+    "vulnerable_versions": "<1.1.0"
+   },
+   {
+    "id": "GHSA-pch5-whg9-qr2r",
+    "vulnerable_versions": "<2.0.1"
+   }
+  ],
+  "next": [
+   {
+    "id": "GHSA-2464-fhr4-w9xw",
+    "vulnerable_versions": ">=10.0.0 <=15.5.27"
+   },
+   {
+    "id": "GHSA-267c-6grr-h53f",
+    "vulnerable_versions": ">=15.2.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-26hh-7cqf-hhc6",
+    "vulnerable_versions": ">=15.2.0 <15.5.18"
+   },
+   {
+    "id": "GHSA-2xp9-vwfh-vxw4",
+    "vulnerable_versions": ">=10.0.0 <15.5.24"
+   },
+   {
+    "id": "GHSA-36qx-fr4f-26g5",
+    "vulnerable_versions": ">=12.2.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-3g8h-86w9-wvmq",
+    "vulnerable_versions": ">=12.2.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-3h52-269p-cp9r",
+    "vulnerable_versions": ">=13.0 <14.2.30"
+   },
+   {
+    "id": "GHSA-3x4c-7xq6-9pq8",
+    "vulnerable_versions": ">=10.0.0 <15.5.14"
+   },
+   {
+    "id": "GHSA-4342-x723-ch2f",
+    "vulnerable_versions": ">=0.9.9 <14.2.32"
+   },
+   {
+    "id": "GHSA-4342-x723-ch2f",
+    "vulnerable_versions": ">=15.0.0-canary.0 <15.4.7"
+   },
+   {
+    "id": "GHSA-4633-3j49-mh5q",
+    "vulnerable_versions": ">=13.0.0 <15.5.21"
+   },
+   {
+    "id": "GHSA-4c39-4ccg-62r3",
+    "vulnerable_versions": ">=13.0.0 <15.5.21"
+   },
+   {
+    "id": "GHSA-4jqv-mc3x-m676",
+    "vulnerable_versions": ">=15.0.0 <15.5.27"
+   },
+   {
+    "id": "GHSA-5j59-xgg2-r9c4",
+    "vulnerable_versions": ">=13.3.1-canary.0 <14.2.35"
+   },
+   {
+    "id": "GHSA-68g3-v927-f742",
+    "vulnerable_versions": ">=13.0.0 <15.5.21"
+   },
+   {
+    "id": "GHSA-7gfc-8cq8-jh5f",
+    "vulnerable_versions": ">=9.5.5 <14.2.15"
+   },
+   {
+    "id": "GHSA-7m27-7ghc-44w9",
+    "vulnerable_versions": ">=14.0.0 <14.2.21"
+   },
+   {
+    "id": "GHSA-7qx7-33qx-rqx2",
+    "vulnerable_versions": ">=15.0.0 <=15.5.28"
+   },
+   {
+    "id": "GHSA-89xv-2m56-2m9x",
+    "vulnerable_versions": ">=14.1.1 <15.5.21"
+   },
+   {
+    "id": "GHSA-8h8q-6873-q5fj",
+    "vulnerable_versions": ">=13.0.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-955p-x3mx-jcvp",
+    "vulnerable_versions": ">=13.0.0 <15.5.21"
+   },
+   {
+    "id": "GHSA-9g9p-9gw9-jx7f",
+    "vulnerable_versions": ">=10.0.0 <15.5.10"
+   },
+   {
+    "id": "GHSA-9qr9-h5gf-34mp",
+    "vulnerable_versions": ">=15.2.0-canary.0 <15.2.6"
+   },
+   {
+    "id": "GHSA-c4j6-fc7j-m34r",
+    "vulnerable_versions": ">=13.4.13 <15.5.16"
+   },
+   {
+    "id": "GHSA-f3mh-rxg3-f5g2",
+    "vulnerable_versions": ">=15.0.0 <=15.5.28"
+   },
+   {
+    "id": "GHSA-f82v-jwr5-mffw",
+    "vulnerable_versions": ">=14.0.0 <14.2.25"
+   },
+   {
+    "id": "GHSA-ffhc-5mcf-pf4q",
+    "vulnerable_versions": ">=13.4.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-fr5h-rqp8-mj6g",
+    "vulnerable_versions": ">=13.4.0 <14.1.1"
+   },
+   {
+    "id": "GHSA-g5qg-72qw-gw5v",
+    "vulnerable_versions": ">=0.9.9 <14.2.31"
+   },
+   {
+    "id": "GHSA-g5qg-72qw-gw5v",
+    "vulnerable_versions": ">=15.0.0 <=15.4.4"
+   },
+   {
+    "id": "GHSA-g77x-44xx-532m",
+    "vulnerable_versions": ">=10.0.0 <14.2.7"
+   },
+   {
+    "id": "GHSA-ggv3-7p47-pfv8",
+    "vulnerable_versions": ">=9.5.0 <15.5.13"
+   },
+   {
+    "id": "GHSA-gp8f-8m3g-qvj9",
+    "vulnerable_versions": ">=14.0.0 <14.2.10"
+   },
+   {
+    "id": "GHSA-gx5p-jg67-6x7h",
+    "vulnerable_versions": ">=13.0.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-h25m-26qc-wcjf",
+    "vulnerable_versions": ">=15.2.0-canary.0 <15.2.9"
+   },
+   {
+    "id": "GHSA-h25m-26qc-wcjf",
+    "vulnerable_versions": ">=13.0.0 <15.0.8"
+   },
+   {
+    "id": "GHSA-h64f-5h5j-jqjh",
+    "vulnerable_versions": ">=10.0.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-m99w-x7hq-7vfj",
+    "vulnerable_versions": ">=13.0.0 <15.5.21"
+   },
+   {
+    "id": "GHSA-mcj8-r9mp-w47p",
+    "vulnerable_versions": ">=15.0.0 <15.5.27"
+   },
+   {
+    "id": "GHSA-mg66-mrh9-m8jx",
+    "vulnerable_versions": ">=15.0.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-mwv6-3258-q52c",
+    "vulnerable_versions": ">=15.2.0-canary.0 <15.2.7"
+   },
+   {
+    "id": "GHSA-mwv6-3258-q52c",
+    "vulnerable_versions": ">=13.3.0 <14.2.34"
+   },
+   {
+    "id": "GHSA-p293-qw3h-jr36",
+    "vulnerable_versions": ">=13.4.0 <15.5.24"
+   },
+   {
+    "id": "GHSA-p3m5-59mp-jv5r",
+    "vulnerable_versions": ">=13.0.0 <=15.5.27"
+   },
+   {
+    "id": "GHSA-p9j2-gv94-2wf4",
+    "vulnerable_versions": ">=12.0.0 <15.5.21"
+   },
+   {
+    "id": "GHSA-pc58-hwjq-p385",
+    "vulnerable_versions": "<=15.5.28"
+   },
+   {
+    "id": "GHSA-q4gf-8mx6-v5v3",
+    "vulnerable_versions": ">=13.0.0 <15.5.15"
+   },
+   {
+    "id": "GHSA-qpjv-v59x-3qc4",
+    "vulnerable_versions": ">=0.9.9 <14.2.24"
+   },
+   {
+    "id": "GHSA-vfv6-92ff-j949",
+    "vulnerable_versions": ">=13.4.6 <15.5.16"
+   },
+   {
+    "id": "GHSA-w37m-7fhw-fmv9",
+    "vulnerable_versions": ">=15.2.0-canary.0 <15.2.7"
+   },
+   {
+    "id": "GHSA-wfc6-r584-vfw7",
+    "vulnerable_versions": ">=14.2.0 <15.5.16"
+   },
+   {
+    "id": "GHSA-xv57-4mr9-wg8v",
+    "vulnerable_versions": ">=0.9.9 <14.2.31"
+   },
+   {
+    "id": "GHSA-xv57-4mr9-wg8v",
+    "vulnerable_versions": ">=15.0.0 <=15.4.4"
+   }
+  ],
+  "next-auth": [
+   {
+    "id": "GHSA-5jpx-9hw9-2fx4",
+    "vulnerable_versions": ">=5.0.0-beta.0 <5.0.0-beta.30"
+   },
+   {
+    "id": "GHSA-7rqj-j65f-68wh",
+    "vulnerable_versions": ">=5.0.0-beta.1 <=5.0.0-beta.31"
+   },
+   {
+    "id": "GHSA-8fpg-xm3f-6cx3",
+    "vulnerable_versions": ">=5.0.0-beta.0 <=5.0.0-beta.31"
+   },
+   {
+    "id": "GHSA-x445-f3h2-j279",
+    "vulnerable_versions": ">=5.0.0-beta.1 <=5.0.0-beta.31"
+   },
+   {
+    "id": "GHSA-xmf8-cvqr-rfgj",
+    "vulnerable_versions": ">=5.0.0-beta.0 <=5.0.0-beta.31"
+   }
+  ],
+  "node-fetch": [
+   {
+    "id": "GHSA-r683-j2x4-v87g",
+    "vulnerable_versions": "<2.6.7"
+   },
+   {
+    "id": "GHSA-r683-j2x4-v87g",
+    "vulnerable_versions": ">=3.0.0 <3.1.1"
+   },
+   {
+    "id": "GHSA-vp56-6g26-6827",
+    "vulnerable_versions": ">=3.0.0 <3.2.10"
+   },
+   {
+    "id": "GHSA-w7rc-rwvf-8q5r",
+    "vulnerable_versions": ">=2.0.0 <2.6.1"
+   }
+  ],
+  "node-forge": [
+   {
+    "id": "GHSA-2328-f5f3-gj25",
+    "vulnerable_versions": "<=1.3.3"
+   },
+   {
+    "id": "GHSA-2g46-22mc-6gwp",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-2r2c-g63r-vccr",
+    "vulnerable_versions": "<1.3.0"
+   },
+   {
+    "id": "GHSA-2vgq-wchc-25w7",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-4487-j8r4-4g2f",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-4642-5mcj-2rqw",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-525v-9gp9-w22h",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-554w-wpv2-vw27",
+    "vulnerable_versions": "<1.3.2"
+   },
+   {
+    "id": "GHSA-5cwg-6vw7-rj6p",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-5gfm-wpxj-wjgq",
+    "vulnerable_versions": "<1.3.2"
+   },
+   {
+    "id": "GHSA-5m6q-g25r-mvwx",
+    "vulnerable_versions": "<1.4.0"
+   },
+   {
+    "id": "GHSA-5rrq-pxf6-6jx5",
+    "vulnerable_versions": "<1.0.0"
+   },
+   {
+    "id": "GHSA-5x38-2vff-x55p",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-65ch-62r8-g69g",
+    "vulnerable_versions": "<1.3.2"
+   },
+   {
+    "id": "GHSA-6889-vf6x-f3g5",
+    "vulnerable_versions": "<=1.4.2"
+   },
+   {
+    "id": "GHSA-6cv4-p8m7-4r25",
+    "vulnerable_versions": ">=0.1.2 <=1.4.2"
+   },
+   {
+    "id": "GHSA-6qrw-m8cv-hcxf",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-6wvx-3r32-xmcg",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-7wch-p9px-956x",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-8fr3-hfg3-gpgp",
+    "vulnerable_versions": "<1.0.0"
+   },
+   {
+    "id": "GHSA-8hrf-8g6f-7xwp",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-92xj-mqp7-vmcj",
+    "vulnerable_versions": "<0.10.0"
+   },
+   {
+    "id": "GHSA-9wg5-mj3p-v49q",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-cfm4-qjh2-4765",
+    "vulnerable_versions": "<1.3.0"
+   },
+   {
+    "id": "GHSA-gf8q-jrpm-jvxq",
+    "vulnerable_versions": "<1.0.0"
+   },
+   {
+    "id": "GHSA-h46v-rmh6-fq4f",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-h6cr-wjv9-3cpp",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-hqq3-7jhf-c5jx",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-j8rw-jp99-435v",
+    "vulnerable_versions": "<=1.4.2"
+   },
+   {
+    "id": "GHSA-jc66-7q78-782g",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-ppp5-5v6c-4jwp",
+    "vulnerable_versions": "<1.4.0"
+   },
+   {
+    "id": "GHSA-q67f-28xg-22rw",
+    "vulnerable_versions": "<1.4.0"
+   },
+   {
+    "id": "GHSA-rhr8-3pm8-cq29",
+    "vulnerable_versions": "<=1.4.0"
+   },
+   {
+    "id": "GHSA-w4xr-hqv8-ch44",
+    "vulnerable_versions": "<=1.4.2"
+   },
+   {
+    "id": "GHSA-w73w-hhm4-q25p",
+    "vulnerable_versions": "<=1.4.3"
+   },
+   {
+    "id": "GHSA-wxgw-qj99-44c2",
+    "vulnerable_versions": "<0.10.0"
+   },
+   {
+    "id": "GHSA-x4jg-mjrx-434g",
+    "vulnerable_versions": "<1.3.0"
+   }
+  ],
+  "node-gettext": [
+   {
+    "id": "GHSA-g974-hxvm-x689",
+    "vulnerable_versions": "<=3.0.0"
+   }
+  ],
+  "node-notifier": [
+   {
+    "id": "GHSA-5fw9-fq32-wv5p",
+    "vulnerable_versions": "<8.0.1"
+   }
+  ],
+  "node-sass": [
+   {
+    "id": "GHSA-9v62-24cr-58cx",
+    "vulnerable_versions": ">=3.3.0 <4.13.1"
+   },
+   {
+    "id": "GHSA-r8f7-9pfq-mjmv",
+    "vulnerable_versions": ">=2.0.0 <7.0.0"
+   }
+  ],
+  "nodemailer": [
+   {
+    "id": "GHSA-268h-hp4c-crq3",
+    "vulnerable_versions": "<=8.0.8"
+   },
+   {
+    "id": "GHSA-2x7j-588g-ccc2",
+    "vulnerable_versions": "<9.1.0"
+   },
+   {
+    "id": "GHSA-39m8-27wv-hr27",
+    "vulnerable_versions": ">=3.0.0 <=10.0.9"
+   },
+   {
+    "id": "GHSA-48ww-j4fc-435p",
+    "vulnerable_versions": "<6.4.16"
+   },
+   {
+    "id": "GHSA-4ffr-jq9g-5ffx",
+    "vulnerable_versions": ">=3.0.0 <=10.0.12"
+   },
+   {
+    "id": "GHSA-4g23-2xm8-66gc",
+    "vulnerable_versions": ">=3.0.0 <=10.0.9"
+   },
+   {
+    "id": "GHSA-6vj9-mwq6-2f5v",
+    "vulnerable_versions": ">=5.0.0 <10.0.2"
+   },
+   {
+    "id": "GHSA-85x2-q946-cp5h",
+    "vulnerable_versions": ">=3.0.0 <10.1.4"
+   },
+   {
+    "id": "GHSA-8c8m-p3m8-cjg8",
+    "vulnerable_versions": ">=3.0.0 <10.1.4"
+   },
+   {
+    "id": "GHSA-8m3c-c648-2xjj",
+    "vulnerable_versions": "<=9.1.0"
+   },
+   {
+    "id": "GHSA-8vvx-rff5-p5rq",
+    "vulnerable_versions": "<10.0.2"
+   },
+   {
+    "id": "GHSA-9h6g-pr28-7cqp",
+    "vulnerable_versions": "<=6.9.8"
+   },
+   {
+    "id": "GHSA-c7w3-x93f-qmm8",
+    "vulnerable_versions": "<8.0.4"
+   },
+   {
+    "id": "GHSA-cc9r-2j5m-2m83",
+    "vulnerable_versions": ">=6.9.16 <9.1.0"
+   },
+   {
+    "id": "GHSA-g73g-hqqh-jr95",
+    "vulnerable_versions": ">=3.0.0 <=10.0.12"
+   },
+   {
+    "id": "GHSA-hwqf-gcqm-7353",
+    "vulnerable_versions": "<6.6.1"
+   },
+   {
+    "id": "GHSA-m943-m63m-w62w",
+    "vulnerable_versions": ">=3.0.0 <10.1.4"
+   },
+   {
+    "id": "GHSA-mm7p-fcc7-pg87",
+    "vulnerable_versions": "<7.0.7"
+   },
+   {
+    "id": "GHSA-p6gq-j5cr-w38f",
+    "vulnerable_versions": "<=9.0.0"
+   },
+   {
+    "id": "GHSA-r7g4-qg5f-qqm2",
+    "vulnerable_versions": "<=8.0.7"
+   },
+   {
+    "id": "GHSA-rcmh-qjqh-p98v",
+    "vulnerable_versions": ">=3.0.0 <=7.0.10"
+   },
+   {
+    "id": "GHSA-v53p-9fqp-m79j",
+    "vulnerable_versions": "<=10.0.5"
+   },
+   {
+    "id": "GHSA-vvjj-xcjg-gr5g",
+    "vulnerable_versions": "<=8.0.4"
+   },
+   {
+    "id": "GHSA-wmmp-3585-3rmp",
+    "vulnerable_versions": "<9.1.0"
+   },
+   {
+    "id": "GHSA-wqvq-jvpq-h66f",
+    "vulnerable_versions": "<=8.0.8"
+   }
+  ],
+  "normalize-url": [
+   {
+    "id": "GHSA-px4h-xg32-q955",
+    "vulnerable_versions": ">=4.3.0 <4.5.1"
+   }
+  ],
+  "nth-check": [
+   {
+    "id": "GHSA-rp65-9cf3-cjxr",
+    "vulnerable_versions": "<2.0.1"
+   }
+  ],
+  "nwmatcher": [
+   {
+    "id": "GHSA-6394-6h9h-cfjg",
+    "vulnerable_versions": "<1.4.4"
+   }
+  ],
+  "nx": [
+   {
+    "id": "GHSA-hrvq-x7jp-36xv",
+    "vulnerable_versions": ">=13.10.0 <22.7.10"
+   },
+   {
+    "id": "GHSA-w2vw-w76x-qr89",
+    "vulnerable_versions": ">=14.0.0 <22.7.8"
+   },
+   {
+    "id": "GHSA-w3vv-58gj-gw77",
+    "vulnerable_versions": ">=14.6.0 <22.7.9"
+   }
+  ],
+  "object-path": [
+   {
+    "id": "GHSA-8v63-cqqc-6r2c",
+    "vulnerable_versions": "<0.11.8"
+   },
+   {
+    "id": "GHSA-cwx2-736x-mf6w",
+    "vulnerable_versions": "<0.11.5"
+   },
+   {
+    "id": "GHSA-v39p-96qg-c8rf",
+    "vulnerable_versions": "<0.11.6"
+   }
+  ],
+  "on-headers": [
+   {
+    "id": "GHSA-76c9-3jph-rj3q",
+    "vulnerable_versions": "<1.1.0"
+   }
+  ],
+  "pac-resolver": [
+   {
+    "id": "GHSA-9j49-mfvp-vmhm",
+    "vulnerable_versions": "<5.0.0"
+   }
+  ],
+  "pacote": [
+   {
+    "id": "GHSA-w4pp-8pjf-rmxw",
+    "vulnerable_versions": ">=11.2.7 <21.5.1"
+   }
+  ],
+  "parse-path": [
+   {
+    "id": "GHSA-3j8f-xvm3-ffx4",
+    "vulnerable_versions": "<5.0.0"
+   }
+  ],
+  "parse-url": [
+   {
+    "id": "GHSA-4p35-cfcx-8653",
+    "vulnerable_versions": "<6.0.1"
+   },
+   {
+    "id": "GHSA-7f3x-x4pr-wqhj",
+    "vulnerable_versions": "<6.0.1"
+   },
+   {
+    "id": "GHSA-j9fq-vwqv-2fm2",
+    "vulnerable_versions": "<8.1.0"
+   },
+   {
+    "id": "GHSA-jpp7-7chh-cf67",
+    "vulnerable_versions": "<6.0.1"
+   },
+   {
+    "id": "GHSA-pqw5-jmp5-px4v",
+    "vulnerable_versions": "<8.1.0"
+   },
+   {
+    "id": "GHSA-q6wq-5p59-983w",
+    "vulnerable_versions": "<6.0.1"
+   }
+  ],
+  "parsejson": [
+   {
+    "id": "GHSA-q75g-2496-mxpp",
+    "vulnerable_versions": "<=0.0.3"
+   }
+  ],
+  "parseuri": [
+   {
+    "id": "GHSA-6fx8-h7jm-663j",
+    "vulnerable_versions": "<2.0.0"
+   }
+  ],
+  "passport": [
+   {
+    "id": "GHSA-v923-w3x8-wh69",
+    "vulnerable_versions": "<0.6.0"
+   }
+  ],
+  "passport-oauth2": [
+   {
+    "id": "GHSA-f794-r6xc-hf3v",
+    "vulnerable_versions": "<1.6.1"
+   }
+  ],
+  "path-parse": [
+   {
+    "id": "GHSA-hj48-42vr-x3v9",
+    "vulnerable_versions": "<1.0.7"
+   }
+  ],
+  "path-to-regexp": [
+   {
+    "id": "GHSA-27v5-c462-wpq7",
+    "vulnerable_versions": ">=8.0.0 <8.4.0"
+   },
+   {
+    "id": "GHSA-37ch-88jc-xwx2",
+    "vulnerable_versions": "<0.1.13"
+   },
+   {
+    "id": "GHSA-9wv6-86v2-598j",
+    "vulnerable_versions": ">=4.0.0 <6.3.0"
+   },
+   {
+    "id": "GHSA-9wv6-86v2-598j",
+    "vulnerable_versions": ">=2.0.0 <3.3.0"
+   },
+   {
+    "id": "GHSA-9wv6-86v2-598j",
+    "vulnerable_versions": ">=0.2.0 <1.9.0"
+   },
+   {
+    "id": "GHSA-9wv6-86v2-598j",
+    "vulnerable_versions": "<0.1.10"
+   },
+   {
+    "id": "GHSA-j3q9-mxjg-w52f",
+    "vulnerable_versions": ">=8.0.0 <8.4.0"
+   },
+   {
+    "id": "GHSA-rhx6-c78j-4q9w",
+    "vulnerable_versions": "<0.1.12"
+   }
+  ],
+  "pathval": [
+   {
+    "id": "GHSA-g6ww-v8xp-vmwg",
+    "vulnerable_versions": "<1.1.1"
+   }
+  ],
+  "pbkdf2": [
+   {
+    "id": "GHSA-477h-4r7f-fvrx",
+    "vulnerable_versions": "<=3.1.6"
+   },
+   {
+    "id": "GHSA-h7cp-r72f-jxh6",
+    "vulnerable_versions": ">=3.0.10 <=3.1.2"
+   },
+   {
+    "id": "GHSA-v62p-rq8g-8h59",
+    "vulnerable_versions": ">=1.0.0 <=3.1.2"
+   }
+  ],
+  "picomatch": [
+   {
+    "id": "GHSA-3v7f-55p6-f55p",
+    "vulnerable_versions": "<2.3.2"
+   },
+   {
+    "id": "GHSA-3v7f-55p6-f55p",
+    "vulnerable_versions": ">=4.0.0 <4.0.4"
+   },
+   {
+    "id": "GHSA-c2c7-rcm5-vvqj",
+    "vulnerable_versions": "<2.3.2"
+   },
+   {
+    "id": "GHSA-c2c7-rcm5-vvqj",
+    "vulnerable_versions": ">=4.0.0 <4.0.4"
+   }
+  ],
+  "postcss": [
+   {
+    "id": "GHSA-566m-qj78-rww5",
+    "vulnerable_versions": "<7.0.36"
+   },
+   {
+    "id": "GHSA-6g55-p6wh-862q",
+    "vulnerable_versions": "<=8.5.11"
+   },
+   {
+    "id": "GHSA-7fh5-64p2-3v2j",
+    "vulnerable_versions": "<8.4.31"
+   },
+   {
+    "id": "GHSA-fxqj-rqcc-2cmp",
+    "vulnerable_versions": "<=8.5.22"
+   },
+   {
+    "id": "GHSA-hwj9-h5mp-3pm3",
+    "vulnerable_versions": ">=7.0.0 <7.0.36"
+   },
+   {
+    "id": "GHSA-qx2v-qp2m-jg93",
+    "vulnerable_versions": "<8.5.10"
+   },
+   {
+    "id": "GHSA-r28c-9q8g-f849",
+    "vulnerable_versions": "<=8.5.17"
+   }
+  ],
+  "postcss-selector-parser": [
+   {
+    "id": "GHSA-rj75-hqrm-r3gf",
+    "vulnerable_versions": "<6.1.5"
+   }
+  ],
+  "prismjs": [
+   {
+    "id": "GHSA-3949-f494-cm99",
+    "vulnerable_versions": ">=1.14.0 <1.27.0"
+   },
+   {
+    "id": "GHSA-gj77-59wh-66hg",
+    "vulnerable_versions": "<1.24.0"
+   },
+   {
+    "id": "GHSA-h4hr-7fg3-h35w",
+    "vulnerable_versions": "<1.23.0"
+   },
+   {
+    "id": "GHSA-hqhp-5p83-hx96",
+    "vulnerable_versions": "<1.25.0"
+   },
+   {
+    "id": "GHSA-wvhm-4hhf-97x9",
+    "vulnerable_versions": ">=1.1.0 <1.21.0"
+   },
+   {
+    "id": "GHSA-x7hr-w5r2-h6wg",
+    "vulnerable_versions": "<1.30.0"
+   }
+  ],
+  "protobufjs": [
+   {
+    "id": "GHSA-2pr8-phx7-x9h3",
+    "vulnerable_versions": "<=7.5.5"
+   },
+   {
+    "id": "GHSA-66ff-xgx4-vchm",
+    "vulnerable_versions": "<=7.5.5"
+   },
+   {
+    "id": "GHSA-685m-2w69-288q",
+    "vulnerable_versions": "<=7.5.5"
+   },
+   {
+    "id": "GHSA-75px-5xx7-5xc7",
+    "vulnerable_versions": "<=7.5.5"
+   },
+   {
+    "id": "GHSA-f38q-mgvj-vph7",
+    "vulnerable_versions": "<=7.6.2"
+   },
+   {
+    "id": "GHSA-fx83-v9x8-x52w",
+    "vulnerable_versions": "<=7.5.5"
+   },
+   {
+    "id": "GHSA-jggg-4jg4-v7c6",
+    "vulnerable_versions": "<=7.5.7"
+   },
+   {
+    "id": "GHSA-jvwf-75h9-cwgg",
+    "vulnerable_versions": "<=7.5.5"
+   },
+   {
+    "id": "GHSA-q6x5-8v7m-xcrf",
+    "vulnerable_versions": "<=7.5.5"
+   },
+   {
+    "id": "GHSA-wcpc-wj8m-hjx6",
+    "vulnerable_versions": "<=7.6.0"
+   },
+   {
+    "id": "GHSA-xq3m-2v4x-88gg",
+    "vulnerable_versions": "<6.11.6"
+   }
+  ],
+  "proxy-addr": [
+   {
+    "id": "GHSA-jqcg-44mw-7w3h",
+    "vulnerable_versions": ">=1.1.0 <2.0.8"
+   }
+  ],
+  "pug": [
+   {
+    "id": "GHSA-3965-hpx2-q597",
+    "vulnerable_versions": "<=3.0.2"
+   },
+   {
+    "id": "GHSA-p493-635q-r6gr",
+    "vulnerable_versions": "<3.0.1"
+   }
+  ],
+  "pug-code-gen": [
+   {
+    "id": "GHSA-3965-hpx2-q597",
+    "vulnerable_versions": "<=3.0.2"
+   },
+   {
+    "id": "GHSA-p493-635q-r6gr",
+    "vulnerable_versions": "<2.0.3"
+   }
+  ],
+  "qs": [
+   {
+    "id": "GHSA-4mjr-xmp4-gh2g",
+    "vulnerable_versions": ">=2.2.5 <6.16.0"
+   },
+   {
+    "id": "GHSA-6pq8-jhm2-2vcw",
+    "vulnerable_versions": ">=6.7.0 <=6.16.0"
+   },
+   {
+    "id": "GHSA-6rw7-vpxm-498p",
+    "vulnerable_versions": "<6.14.1"
+   },
+   {
+    "id": "GHSA-gqgv-6jq5-jjj9",
+    "vulnerable_versions": "<6.0.4"
+   },
+   {
+    "id": "GHSA-hrpp-h998-j3pp",
+    "vulnerable_versions": "<6.2.4"
+   },
+   {
+    "id": "GHSA-hrpp-h998-j3pp",
+    "vulnerable_versions": ">=6.3.0 <6.3.3"
+   },
+   {
+    "id": "GHSA-hrpp-h998-j3pp",
+    "vulnerable_versions": ">=6.4.0 <6.4.1"
+   },
+   {
+    "id": "GHSA-hrpp-h998-j3pp",
+    "vulnerable_versions": ">=6.5.0 <6.5.3"
+   },
+   {
+    "id": "GHSA-hrpp-h998-j3pp",
+    "vulnerable_versions": ">=6.7.0 <6.7.3"
+   },
+   {
+    "id": "GHSA-hrpp-h998-j3pp",
+    "vulnerable_versions": ">=6.9.0 <6.9.7"
+   },
+   {
+    "id": "GHSA-hrpp-h998-j3pp",
+    "vulnerable_versions": ">=6.10.0 <6.10.3"
+   },
+   {
+    "id": "GHSA-q8mj-m7cp-5q26",
+    "vulnerable_versions": ">=6.11.1 <=6.15.1"
+   },
+   {
+    "id": "GHSA-w7fw-mjwx-w883",
+    "vulnerable_versions": ">=6.7.0 <=6.14.1"
+   },
+   {
+    "id": "GHSA-x5fp-wj9c-mxmx",
+    "vulnerable_versions": ">=6.14.2 <=6.15.3"
+   }
+  ],
+  "querystringify": [
+   {
+    "id": "GHSA-hxcm-v35h-mg2x",
+    "vulnerable_versions": "<2.0.0"
+   }
+  ],
+  "randomatic": [
+   {
+    "id": "GHSA-6g33-f262-xjp4",
+    "vulnerable_versions": "<3.0.0"
+   }
+  ],
+  "react-dev-utils": [
+   {
+    "id": "GHSA-5q6m-3h65-w53x",
+    "vulnerable_versions": ">=0.4.0 <11.0.4"
+   }
+  ],
+  "react-devtools-core": [
+   {
+    "id": "GHSA-rxrc-rgv4-jpvx",
+    "vulnerable_versions": "<4.28.4"
+   }
+  ],
+  "react-router": [
+   {
+    "id": "GHSA-2j2x-hqr9-3h42",
+    "vulnerable_versions": ">=7.0.0 <7.14.1"
+   },
+   {
+    "id": "GHSA-2rq8-3rm6-2w8f",
+    "vulnerable_versions": ">=7.0.0 <7.18.5"
+   },
+   {
+    "id": "GHSA-2w69-qvjg-hvjx",
+    "vulnerable_versions": ">=7.0.0 <=7.11.0"
+   },
+   {
+    "id": "GHSA-337j-9hxr-rhxg",
+    "vulnerable_versions": ">=6.4.0 <7.18.0"
+   },
+   {
+    "id": "GHSA-3cgp-3xvw-98x8",
+    "vulnerable_versions": ">=7.0.0 <=7.8.2"
+   },
+   {
+    "id": "GHSA-49rj-9fvp-4h2h",
+    "vulnerable_versions": ">=7.0.0 <=7.14.1"
+   },
+   {
+    "id": "GHSA-7m2v-44vx-v55w",
+    "vulnerable_versions": ">=6.4.0 <7.18.3"
+   },
+   {
+    "id": "GHSA-84g9-w2xq-vcv6",
+    "vulnerable_versions": ">=7.12.0 <7.15.1"
+   },
+   {
+    "id": "GHSA-8646-j5j9-6r62",
+    "vulnerable_versions": ">=7.7.0 <7.13.2"
+   },
+   {
+    "id": "GHSA-8v8x-cx79-35w7",
+    "vulnerable_versions": ">=7.0.0 <7.12.0"
+   },
+   {
+    "id": "GHSA-8wpx-2pj4-ggvx",
+    "vulnerable_versions": ">=7.12.0 <7.18.3"
+   },
+   {
+    "id": "GHSA-8x6r-g9mw-2r78",
+    "vulnerable_versions": ">=7.0.0 <7.15.0"
+   },
+   {
+    "id": "GHSA-9jcx-v3wj-wh4m",
+    "vulnerable_versions": ">=7.0.0 <7.9.6"
+   },
+   {
+    "id": "GHSA-9jcx-v3wj-wh4m",
+    "vulnerable_versions": ">=6.0.0 <6.30.2"
+   },
+   {
+    "id": "GHSA-chx6-hx7r-mcp5",
+    "vulnerable_versions": ">=7.0.0 <7.18.0"
+   },
+   {
+    "id": "GHSA-f22v-gfqf-p8f3",
+    "vulnerable_versions": ">=7.5.1 <7.13.2"
+   },
+   {
+    "id": "GHSA-h5cw-625j-3rxh",
+    "vulnerable_versions": ">=7.0.0 <=7.11.0"
+   },
+   {
+    "id": "GHSA-h8fp-f39c-q6mh",
+    "vulnerable_versions": ">=7.11.0 <7.18.0"
+   },
+   {
+    "id": "GHSA-mjj8-rxh9-q8f5",
+    "vulnerable_versions": ">=7.11.0 <7.18.4"
+   },
+   {
+    "id": "GHSA-qhgm-jj2j-75wj",
+    "vulnerable_versions": ">=7.0.0 <7.18.5"
+   },
+   {
+    "id": "GHSA-qwww-vcr4-c8h2",
+    "vulnerable_versions": ">=7.12.0 <7.18.2"
+   },
+   {
+    "id": "GHSA-rxv8-25v2-qmq8",
+    "vulnerable_versions": ">=7.0.0 <7.14.0"
+   },
+   {
+    "id": "GHSA-wrjc-x8rr-h8h6",
+    "vulnerable_versions": ">=6.0.0 <7.18.0"
+   },
+   {
+    "id": "GHSA-x8j4-g9rr-8j87",
+    "vulnerable_versions": ">=6.0.0 <7.18.3"
+   }
+  ],
+  "react-router-dom": [
+   {
+    "id": "GHSA-jjmj-jmhj-qwj2",
+    "vulnerable_versions": ">=6.30.2 <=6.30.5"
+   }
+  ],
+  "redis": [
+   {
+    "id": "GHSA-35q2-47q7-3pc3",
+    "vulnerable_versions": ">=2.6.0 <3.1.1"
+   }
+  ],
+  "request": [
+   {
+    "id": "GHSA-p8p7-x288-28g6",
+    "vulnerable_versions": "<=2.88.2"
+   }
+  ],
+  "rollup": [
+   {
+    "id": "GHSA-gcx4-mw62-g8wm",
+    "vulnerable_versions": "<2.79.2"
+   },
+   {
+    "id": "GHSA-mw96-cpmx-2vgc",
+    "vulnerable_versions": ">=4.0.0 <4.59.0"
+   },
+   {
+    "id": "GHSA-mw96-cpmx-2vgc",
+    "vulnerable_versions": "<2.80.0"
+   }
+  ],
+  "sanitize-html": [
+   {
+    "id": "GHSA-374f-7chj-9948",
+    "vulnerable_versions": ">=2.17.7 <2.18.0"
+   },
+   {
+    "id": "GHSA-cgfm-xwp7-2cvr",
+    "vulnerable_versions": "<2.7.1"
+   },
+   {
+    "id": "GHSA-cv27-6wvh-8x7j",
+    "vulnerable_versions": "<2.18.0"
+   },
+   {
+    "id": "GHSA-g8qq-57p8-ggw5",
+    "vulnerable_versions": ">=1.9.0 <=2.17.6"
+   },
+   {
+    "id": "GHSA-jxwj-j7wr-gfrw",
+    "vulnerable_versions": "<=2.17.5"
+   },
+   {
+    "id": "GHSA-rm97-x556-q36h",
+    "vulnerable_versions": "<2.12.1"
+   },
+   {
+    "id": "GHSA-vccv-cmxp-4j9h",
+    "vulnerable_versions": ">=1.18.0 <=2.17.4"
+   },
+   {
+    "id": "GHSA-x3q4-9hxx-gx8m",
+    "vulnerable_versions": "<2.18.0"
+   }
+  ],
+  "scss-tokenizer": [
+   {
+    "id": "GHSA-7mwh-4pqv-wmr8",
+    "vulnerable_versions": "<=0.4.2"
+   }
+  ],
+  "semver": [
+   {
+    "id": "GHSA-c2qf-rxjj-qqgw",
+    "vulnerable_versions": ">=2.0.0-alpha <5.7.2"
+   },
+   {
+    "id": "GHSA-c2qf-rxjj-qqgw",
+    "vulnerable_versions": ">=7.0.0 <7.5.2"
+   },
+   {
+    "id": "GHSA-c2qf-rxjj-qqgw",
+    "vulnerable_versions": ">=6.0.0 <6.3.1"
+   }
+  ],
+  "send": [
+   {
+    "id": "GHSA-m6fv-jmcg-4jfg",
+    "vulnerable_versions": "<0.19.0"
+   }
+  ],
+  "sequelize": [
+   {
+    "id": "GHSA-6457-6jrx-69cr",
+    "vulnerable_versions": ">=6.0.0-beta.1 <=6.37.7"
+   },
+   {
+    "id": "GHSA-8c25-f3mj-v6h8",
+    "vulnerable_versions": "<6.28.1"
+   },
+   {
+    "id": "GHSA-f598-mfpv-gmfx",
+    "vulnerable_versions": "<6.29.0"
+   },
+   {
+    "id": "GHSA-v8fg-2rw7-q452",
+    "vulnerable_versions": "<6.37.4"
+   },
+   {
+    "id": "GHSA-vqfx-gj96-3w95",
+    "vulnerable_versions": "<6.28.1"
+   },
+   {
+    "id": "GHSA-wrh9-cjv3-2hpw",
+    "vulnerable_versions": "<6.19.1"
+   }
+  ],
+  "serialize-javascript": [
+   {
+    "id": "GHSA-5c6j-r48x-rmvq",
+    "vulnerable_versions": "<=7.0.2"
+   },
+   {
+    "id": "GHSA-76p7-773f-r4q5",
+    "vulnerable_versions": ">=6.0.0 <6.0.2"
+   },
+   {
+    "id": "GHSA-h9rv-jmmf-4pgx",
+    "vulnerable_versions": "<2.1.1"
+   },
+   {
+    "id": "GHSA-hxcc-f52p-wc94",
+    "vulnerable_versions": "<3.1.0"
+   },
+   {
+    "id": "GHSA-m5mm-p8h7-m29v",
+    "vulnerable_versions": "<7.1.3"
+   },
+   {
+    "id": "GHSA-qj8w-gfj5-8c6v",
+    "vulnerable_versions": ">=5.0.0 <7.0.5"
+   }
+  ],
+  "serve-static": [
+   {
+    "id": "GHSA-cm22-4g7w-348p",
+    "vulnerable_versions": "<1.16.0"
+   }
+  ],
+  "set-getter": [
+   {
+    "id": "GHSA-jv35-xqg7-f92r",
+    "vulnerable_versions": "<0.1.1"
+   }
+  ],
+  "set-value": [
+   {
+    "id": "GHSA-4g88-fppr-53pp",
+    "vulnerable_versions": "<2.0.1"
+   },
+   {
+    "id": "GHSA-4jqc-8m5r-9rpr",
+    "vulnerable_versions": "<2.0.1"
+   }
+  ],
+  "sha.js": [
+   {
+    "id": "GHSA-95m3-7q98-8xr5",
+    "vulnerable_versions": "<=2.4.11"
+   }
+  ],
+  "sharp": [
+   {
+    "id": "GHSA-f88m-g3jw-g9cj",
+    "vulnerable_versions": "<0.35.0"
+   },
+   {
+    "id": "GHSA-rgj7-g3m4-5g8c",
+    "vulnerable_versions": "<0.35.4"
+   },
+   {
+    "id": "GHSA-wq5f-xc86-pv6w",
+    "vulnerable_versions": "<0.35.5"
+   }
+  ],
+  "shell-quote": [
+   {
+    "id": "GHSA-395f-4hp3-45gv",
+    "vulnerable_versions": "<=1.8.4"
+   },
+   {
+    "id": "GHSA-g4rg-993r-mgx7",
+    "vulnerable_versions": ">=1.6.3 <=1.7.2"
+   },
+   {
+    "id": "GHSA-pqg4-j6r4-53mv",
+    "vulnerable_versions": ">=1.8.4 <1.11.0"
+   },
+   {
+    "id": "GHSA-w7jw-789q-3m8p",
+    "vulnerable_versions": ">=1.1.0 <=1.8.3"
+   }
+  ],
+  "shelljs": [
+   {
+    "id": "GHSA-4rq4-32rv-6wp6",
+    "vulnerable_versions": "<0.8.5"
+   },
+   {
+    "id": "GHSA-64g7-mvw6-v9qj",
+    "vulnerable_versions": "<0.8.5"
+   }
+  ],
+  "sigstore": [
+   {
+    "id": "GHSA-52v5-jr5w-gjxr",
+    "vulnerable_versions": "<=4.1.0"
+   }
+  ],
+  "simple-git": [
+   {
+    "id": "GHSA-28xr-mwxg-3qc8",
+    "vulnerable_versions": "<3.5.0"
+   },
+   {
+    "id": "GHSA-3f95-r44v-8mrg",
+    "vulnerable_versions": "<3.3.0"
+   },
+   {
+    "id": "GHSA-858h-whjf-mvg5",
+    "vulnerable_versions": "<=3.36.0"
+   },
+   {
+    "id": "GHSA-9p95-fxvg-qgq2",
+    "vulnerable_versions": "<3.15.0"
+   },
+   {
+    "id": "GHSA-9w5j-4mwv-2wj8",
+    "vulnerable_versions": "<3.16.0"
+   },
+   {
+    "id": "GHSA-g4wm-2vf7-vfgr",
+    "vulnerable_versions": "<=3.36.0"
+   },
+   {
+    "id": "GHSA-hffm-xvc3-vprc",
+    "vulnerable_versions": "<3.36.0"
+   },
+   {
+    "id": "GHSA-jcxm-m3jx-f287",
+    "vulnerable_versions": "<3.32.0"
+   }
+  ],
+  "smol-toml": [
+   {
+    "id": "GHSA-7w5x-hrqm-74c2",
+    "vulnerable_versions": "<=1.7.0"
+   },
+   {
+    "id": "GHSA-pqhp-25j4-6hq9",
+    "vulnerable_versions": "<=1.3.0"
+   },
+   {
+    "id": "GHSA-r4xh-jqrq-34v2",
+    "vulnerable_versions": "<=1.8.0"
+   },
+   {
+    "id": "GHSA-v3rj-xjv7-4jmq",
+    "vulnerable_versions": "<1.6.1"
+   }
+  ],
+  "socket.io": [
+   {
+    "id": "GHSA-25hc-qcg6-38wj",
+    "vulnerable_versions": ">=3.0.0 <4.6.2"
+   },
+   {
+    "id": "GHSA-25hc-qcg6-38wj",
+    "vulnerable_versions": "<2.5.1"
+   },
+   {
+    "id": "GHSA-fxwf-4rqh-v8g3",
+    "vulnerable_versions": "<2.4.0"
+   }
+  ],
+  "socket.io-parser": [
+   {
+    "id": "GHSA-2m8v-j782-fhvr",
+    "vulnerable_versions": "<3.3.6"
+   },
+   {
+    "id": "GHSA-2m8v-j782-fhvr",
+    "vulnerable_versions": ">=3.4.0 <3.4.5"
+   },
+   {
+    "id": "GHSA-2m8v-j782-fhvr",
+    "vulnerable_versions": ">=4.0.0 <4.2.7"
+   },
+   {
+    "id": "GHSA-677m-j7p3-52f9",
+    "vulnerable_versions": ">=4.0.0 <4.2.6"
+   },
+   {
+    "id": "GHSA-677m-j7p3-52f9",
+    "vulnerable_versions": ">=3.4.0 <3.4.4"
+   },
+   {
+    "id": "GHSA-677m-j7p3-52f9",
+    "vulnerable_versions": "<3.3.5"
+   },
+   {
+    "id": "GHSA-cqmj-92xf-r6r9",
+    "vulnerable_versions": "<3.3.4"
+   },
+   {
+    "id": "GHSA-cqmj-92xf-r6r9",
+    "vulnerable_versions": ">=3.4.0 <3.4.3"
+   },
+   {
+    "id": "GHSA-qm95-pgcg-qqfq",
+    "vulnerable_versions": ">=3.4.0 <3.4.2"
+   },
+   {
+    "id": "GHSA-qm95-pgcg-qqfq",
+    "vulnerable_versions": "<3.3.3"
+   },
+   {
+    "id": "GHSA-xfhh-g9f5-x4m4",
+    "vulnerable_versions": "=3.4.0"
+   },
+   {
+    "id": "GHSA-xfhh-g9f5-x4m4",
+    "vulnerable_versions": "<3.3.2"
+   }
+  ],
+  "sockjs": [
+   {
+    "id": "GHSA-c9g6-9335-x697",
+    "vulnerable_versions": "<0.3.20"
+   }
+  ],
+  "source-map-js": [
+   {
+    "id": "GHSA-68fv-2mgg-jv7q",
+    "vulnerable_versions": ">=1.0.0 <1.2.2"
+   }
+  ],
+  "sqlite3": [
+   {
+    "id": "GHSA-9qrh-qjmc-5w2p",
+    "vulnerable_versions": ">=5.0.0 <5.0.3"
+   },
+   {
+    "id": "GHSA-jqv5-7xpx-qj74",
+    "vulnerable_versions": ">=5.0.0 <5.1.5"
+   }
+  ],
+  "sshpk": [
+   {
+    "id": "GHSA-2m39-62fm-q8r3",
+    "vulnerable_versions": "<1.13.2"
+   }
+  ],
+  "ssri": [
+   {
+    "id": "GHSA-325j-24f4-qv5x",
+    "vulnerable_versions": "<5.2.2"
+   },
+   {
+    "id": "GHSA-vx3p-948g-6vhq",
+    "vulnerable_versions": ">=7.0.0 <7.1.1"
+   },
+   {
+    "id": "GHSA-vx3p-948g-6vhq",
+    "vulnerable_versions": ">=5.2.2 <6.0.2"
+   }
+  ],
+  "static-eval": [
+   {
+    "id": "GHSA-5mjw-6jrh-hvfq",
+    "vulnerable_versions": "<2.0.0"
+   },
+   {
+    "id": "GHSA-x9hc-rw35-f44h",
+    "vulnerable_versions": "<=2.0.1"
+   }
+  ],
+  "stream-json": [
+   {
+    "id": "GHSA-528h-pc64-c93x",
+    "vulnerable_versions": "<=3.4.0"
+   },
+   {
+    "id": "GHSA-hqr4-qq8f-hg3x",
+    "vulnerable_versions": "<=3.5.0"
+   },
+   {
+    "id": "GHSA-mjw6-4jj6-33hc",
+    "vulnerable_versions": "<3.6.0"
+   }
+  ],
+  "stringstream": [
+   {
+    "id": "GHSA-mf6x-7mm4-x2g7",
+    "vulnerable_versions": "<0.0.6"
+   }
+  ],
+  "superagent": [
+   {
+    "id": "GHSA-8225-6cvr-8pqp",
+    "vulnerable_versions": "<3.7.0"
+   }
+  ],
+  "svgo": [
+   {
+    "id": "GHSA-2p49-hgcm-8545",
+    "vulnerable_versions": ">=1.0.0 <2.8.3"
+   },
+   {
+    "id": "GHSA-4vpr-x523-8j87",
+    "vulnerable_versions": ">=1.0.0 <2.8.4"
+   },
+   {
+    "id": "GHSA-w27v-7q3p-w38r",
+    "vulnerable_versions": ">=1.0.0 <2.8.4"
+   },
+   {
+    "id": "GHSA-xpqw-6gx7-v673",
+    "vulnerable_versions": ">=2.1.0 <2.8.1"
+   }
+  ],
+  "swagger-ui": [
+   {
+    "id": "GHSA-cr3q-pqgq-m8c2",
+    "vulnerable_versions": "<4.1.3"
+   },
+   {
+    "id": "GHSA-qrmm-w75w-3wpx",
+    "vulnerable_versions": "<4.1.3"
+   }
+  ],
+  "taffydb": [
+   {
+    "id": "GHSA-mxhp-79qh-mcx6",
+    "vulnerable_versions": "<=2.7.3"
+   }
+  ],
+  "tar": [
+   {
+    "id": "GHSA-23hp-3jrh-7fpw",
+    "vulnerable_versions": "<=7.5.18"
+   },
+   {
+    "id": "GHSA-34x7-hfp2-rc4v",
+    "vulnerable_versions": "<7.5.7"
+   },
+   {
+    "id": "GHSA-3jfq-g458-7qm9",
+    "vulnerable_versions": ">=4.0.0 <4.4.14"
+   },
+   {
+    "id": "GHSA-3jfq-g458-7qm9",
+    "vulnerable_versions": "<3.2.2"
+   },
+   {
+    "id": "GHSA-3wwj-8j6r-q339",
+    "vulnerable_versions": ">=7.5.5 <8.0.0"
+   },
+   {
+    "id": "GHSA-4pf9-5fpx-xmr6",
+    "vulnerable_versions": ">=7.5.5 <8.0.0"
+   },
+   {
+    "id": "GHSA-5955-9wpr-37jh",
+    "vulnerable_versions": ">=6.0.0 <6.1.9"
+   },
+   {
+    "id": "GHSA-5955-9wpr-37jh",
+    "vulnerable_versions": "<4.4.18"
+   },
+   {
+    "id": "GHSA-7c32-79xj-j3jp",
+    "vulnerable_versions": "<8.0.2"
+   },
+   {
+    "id": "GHSA-83g3-92jg-28cx",
+    "vulnerable_versions": "<7.5.8"
+   },
+   {
+    "id": "GHSA-8qq5-rm4j-mr97",
+    "vulnerable_versions": "<=7.5.2"
+   },
+   {
+    "id": "GHSA-8x88-c5mf-7j5w",
+    "vulnerable_versions": "<=7.5.17"
+   },
+   {
+    "id": "GHSA-9hmx-4f52-v64x",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-9ppj-qmqm-q256",
+    "vulnerable_versions": "<=7.5.10"
+   },
+   {
+    "id": "GHSA-9r2w-394v-53qc",
+    "vulnerable_versions": ">=3.0.0 <4.4.16"
+   },
+   {
+    "id": "GHSA-9r2w-394v-53qc",
+    "vulnerable_versions": ">=6.0.0 <6.1.7"
+   },
+   {
+    "id": "GHSA-f5x3-32g6-xq36",
+    "vulnerable_versions": "<6.2.1"
+   },
+   {
+    "id": "GHSA-ffhw-4r4q-5cwv",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-gvrf-jx37-rjv5",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-gvwx-54wh-qm9j",
+    "vulnerable_versions": "<=7.5.16"
+   },
+   {
+    "id": "GHSA-hqgx-p3r3-2cfg",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-j44m-qm6p-hp7m",
+    "vulnerable_versions": ">=3.0.0 <4.4.2"
+   },
+   {
+    "id": "GHSA-j44m-qm6p-hp7m",
+    "vulnerable_versions": "<2.2.2"
+   },
+   {
+    "id": "GHSA-jmj2-9c5q-vw73",
+    "vulnerable_versions": ">=7.5.5 <8.0.0"
+   },
+   {
+    "id": "GHSA-mhqm-9wj8-w7r4",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-mpg7-vg3p-wc3m",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-p96f-8xj2-g85p",
+    "vulnerable_versions": ">=7.0.0 <8.0.0"
+   },
+   {
+    "id": "GHSA-ph3c-p786-j4rp",
+    "vulnerable_versions": ">=7.0.0 <7.5.24"
+   },
+   {
+    "id": "GHSA-qffp-2rhf-9h96",
+    "vulnerable_versions": "<=7.5.9"
+   },
+   {
+    "id": "GHSA-qq89-hq3f-393p",
+    "vulnerable_versions": ">=3.0.0 <4.4.18"
+   },
+   {
+    "id": "GHSA-qq89-hq3f-393p",
+    "vulnerable_versions": ">=6.0.0 <6.1.9"
+   },
+   {
+    "id": "GHSA-qv2w-fc3h-pm27",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-r292-9mhp-454m",
+    "vulnerable_versions": "<=7.5.20"
+   },
+   {
+    "id": "GHSA-r628-mhmh-qjhw",
+    "vulnerable_versions": ">=4.0.0 <4.4.15"
+   },
+   {
+    "id": "GHSA-r6q2-hw4h-h46w",
+    "vulnerable_versions": "<=7.5.3"
+   },
+   {
+    "id": "GHSA-rgjp-p5j7-w36x",
+    "vulnerable_versions": ">=7.5.0 <8.0.0"
+   },
+   {
+    "id": "GHSA-vmf3-w455-68vh",
+    "vulnerable_versions": "<=7.5.15"
+   },
+   {
+    "id": "GHSA-w8wr-v893-vjvp",
+    "vulnerable_versions": "<=7.5.17"
+   },
+   {
+    "id": "GHSA-wpwg-r92p-fjjh",
+    "vulnerable_versions": "<8.0.0"
+   },
+   {
+    "id": "GHSA-xm6h-2993-3ch9",
+    "vulnerable_versions": "<8.0.0"
+   }
+  ],
+  "tar-fs": [
+   {
+    "id": "GHSA-8cj5-5rvv-wf4v",
+    "vulnerable_versions": ">=2.0.0 <2.1.3"
+   },
+   {
+    "id": "GHSA-pq67-2wwv-3xjx",
+    "vulnerable_versions": ">=2.0.0 <2.1.2"
+   },
+   {
+    "id": "GHSA-vj76-c3g6-qr5v",
+    "vulnerable_versions": ">=2.0.0 <2.1.4"
+   }
+  ],
+  "terser": [
+   {
+    "id": "GHSA-4wf5-vphf-c2xc",
+    "vulnerable_versions": ">=5.0.0 <5.14.2"
+   },
+   {
+    "id": "GHSA-4wf5-vphf-c2xc",
+    "vulnerable_versions": "<4.8.1"
+   },
+   {
+    "id": "GHSA-6jpm-p5cq-9q44",
+    "vulnerable_versions": ">=5.0.0 <5.51.3"
+   },
+   {
+    "id": "GHSA-6jpm-p5cq-9q44",
+    "vulnerable_versions": "<4.8.2"
+   }
+  ],
+  "thenify": [
+   {
+    "id": "GHSA-29xr-v42j-r956",
+    "vulnerable_versions": "<3.3.1"
+   }
+  ],
+  "tinypool": [
+   {
+    "id": "GHSA-5gmw-xhrv-c9v3",
+    "vulnerable_versions": "<=2.1.0"
+   },
+   {
+    "id": "GHSA-85c8-ppgw-ccpr",
+    "vulnerable_versions": "<2.1.2"
+   }
+  ],
+  "tmp": [
+   {
+    "id": "GHSA-52f5-9888-hmc6",
+    "vulnerable_versions": "<=0.2.3"
+   },
+   {
+    "id": "GHSA-ph9p-34f9-6g65",
+    "vulnerable_versions": "<0.2.6"
+   }
+  ],
+  "tmpl": [
+   {
+    "id": "GHSA-jgrx-mgxx-jf9v",
+    "vulnerable_versions": "<1.0.5"
+   }
+  ],
+  "toml": [
+   {
+    "id": "GHSA-4qx8-w7c3-pj3p",
+    "vulnerable_versions": "<=5.0.0"
+   },
+   {
+    "id": "GHSA-82x6-q7mm-w9cf",
+    "vulnerable_versions": "<4.2.0"
+   },
+   {
+    "id": "GHSA-9j65-hcg3-gc64",
+    "vulnerable_versions": "<=5.0.0"
+   },
+   {
+    "id": "GHSA-9qmh-m7c6-f92p",
+    "vulnerable_versions": "<=5.0.0"
+   },
+   {
+    "id": "GHSA-h895-cgqg-jf52",
+    "vulnerable_versions": "<=5.0.0"
+   },
+   {
+    "id": "GHSA-v5mp-jgw5-2x6j",
+    "vulnerable_versions": "<4.1.2"
+   }
+  ],
+  "tough-cookie": [
+   {
+    "id": "GHSA-72xf-g2v4-qvf3",
+    "vulnerable_versions": "<4.1.3"
+   },
+   {
+    "id": "GHSA-g7q5-pjjr-gqvp",
+    "vulnerable_versions": "<2.3.3"
+   }
+  ],
+  "tree-kill": [
+   {
+    "id": "GHSA-884p-74jh-xrg2",
+    "vulnerable_versions": "<1.2.2"
+   },
+   {
+    "id": "GHSA-j7fq-p9q7-5wfv",
+    "vulnerable_versions": "<1.2.2"
+   }
+  ],
+  "trim": [
+   {
+    "id": "GHSA-w5p7-h5w8-2hfq",
+    "vulnerable_versions": "<0.0.3"
+   }
+  ],
+  "trim-newlines": [
+   {
+    "id": "GHSA-7p7h-4mm5-852v",
+    "vulnerable_versions": "<3.0.1"
+   }
+  ],
+  "trim-off-newlines": [
+   {
+    "id": "GHSA-38fc-wpqx-33j7",
+    "vulnerable_versions": "<1.0.3"
+   }
+  ],
+  "tunnel-agent": [
+   {
+    "id": "GHSA-xc7v-wxcw-j472",
+    "vulnerable_versions": "<0.6.0"
+   }
+  ],
+  "ua-parser-js": [
+   {
+    "id": "GHSA-394c-5j6w-4xmx",
+    "vulnerable_versions": "<0.7.23"
+   },
+   {
+    "id": "GHSA-662x-fhqg-9p8v",
+    "vulnerable_versions": "<0.7.22"
+   },
+   {
+    "id": "GHSA-78cj-fxph-m83p",
+    "vulnerable_versions": ">=0.7.14 <0.7.24"
+   },
+   {
+    "id": "GHSA-fhg7-m89q-25r3",
+    "vulnerable_versions": ">=0.7.30 <0.7.33"
+   }
+  ],
+  "uglify-js": [
+   {
+    "id": "GHSA-34r7-q49f-h37c",
+    "vulnerable_versions": "<2.4.24"
+   },
+   {
+    "id": "GHSA-c9f4-xj24-8jqx",
+    "vulnerable_versions": "<2.6.0"
+   }
+  ],
+  "undefsafe": [
+   {
+    "id": "GHSA-332q-7ff2-57h2",
+    "vulnerable_versions": "<2.0.3"
+   }
+  ],
+  "underscore": [
+   {
+    "id": "GHSA-cf4h-3jhx-xvhq",
+    "vulnerable_versions": ">=1.3.2 <1.12.1"
+   },
+   {
+    "id": "GHSA-qpx9-hpmf-5gmw",
+    "vulnerable_versions": "<=1.13.7"
+   }
+  ],
+  "undici": [
+   {
+    "id": "GHSA-2gqq-gqf2-x968",
+    "vulnerable_versions": ">=7.1.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-2jfj-6hjv-fm6j",
+    "vulnerable_versions": ">=7.0.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-2m5v-pch6-74hx",
+    "vulnerable_versions": ">=7.0.0 <7.30.1"
+   },
+   {
+    "id": "GHSA-2m5v-pch6-74hx",
+    "vulnerable_versions": ">=4.0.0 <6.29.1"
+   },
+   {
+    "id": "GHSA-2mjp-6q6p-2qxm",
+    "vulnerable_versions": "<6.24.0"
+   },
+   {
+    "id": "GHSA-35p6-xmwp-9g52",
+    "vulnerable_versions": "<6.27.0"
+   },
+   {
+    "id": "GHSA-3wwx-pv8p-q78v",
+    "vulnerable_versions": ">=7.28.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-3xpg-4rpp-hhhm",
+    "vulnerable_versions": ">=7.15.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-4992-7rv2-5pvq",
+    "vulnerable_versions": "<6.24.0"
+   },
+   {
+    "id": "GHSA-4cwx-7wf7-3272",
+    "vulnerable_versions": ">=7.0.0 <7.29.0"
+   },
+   {
+    "id": "GHSA-4qv8-2p9j-2685",
+    "vulnerable_versions": ">=7.0.0 <7.30.1"
+   },
+   {
+    "id": "GHSA-4w7w-5xrc-9h26",
+    "vulnerable_versions": ">=7.0.0 <7.30.1"
+   },
+   {
+    "id": "GHSA-55wc-3pg8-jfw6",
+    "vulnerable_versions": ">=7.15.0 <7.30.1"
+   },
+   {
+    "id": "GHSA-8436-99hf-9mmv",
+    "vulnerable_versions": ">=7.0.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-8xcm-r25x-g524",
+    "vulnerable_versions": ">=7.0.0 <7.29.0"
+   },
+   {
+    "id": "GHSA-8xcm-r25x-g524",
+    "vulnerable_versions": "<6.28.0"
+   },
+   {
+    "id": "GHSA-9fm3-97px-rjf6",
+    "vulnerable_versions": ">=7.0.0 <7.30.1"
+   },
+   {
+    "id": "GHSA-9fm3-97px-rjf6",
+    "vulnerable_versions": ">=5.15.0 <6.29.1"
+   },
+   {
+    "id": "GHSA-c76h-2ccp-4975",
+    "vulnerable_versions": ">=4.5.0 <5.28.5"
+   },
+   {
+    "id": "GHSA-cxrh-j4jr-qwg3",
+    "vulnerable_versions": "<5.29.0"
+   },
+   {
+    "id": "GHSA-f72v-6w45-q472",
+    "vulnerable_versions": ">=7.15.0 <7.30.1"
+   },
+   {
+    "id": "GHSA-g8m3-5g58-fq7m",
+    "vulnerable_versions": "<6.27.0"
+   },
+   {
+    "id": "GHSA-g9mf-h72j-4rw9",
+    "vulnerable_versions": "<6.23.0"
+   },
+   {
+    "id": "GHSA-jr45-8vmc-qm54",
+    "vulnerable_versions": ">=7.0.0 <7.29.0"
+   },
+   {
+    "id": "GHSA-m8rv-5g2x-5cg5",
+    "vulnerable_versions": ">=7.0.0 <7.29.0"
+   },
+   {
+    "id": "GHSA-m8rv-5g2x-5cg5",
+    "vulnerable_versions": "<6.28.0"
+   },
+   {
+    "id": "GHSA-p88m-4jfj-68fv",
+    "vulnerable_versions": "<6.27.0"
+   },
+   {
+    "id": "GHSA-pmjh-fq2x-6v4x",
+    "vulnerable_versions": ">=7.11.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-qrxm-fqhp-jwvm",
+    "vulnerable_versions": ">=7.0.0 <7.30.1"
+   },
+   {
+    "id": "GHSA-qrxm-fqhp-jwvm",
+    "vulnerable_versions": ">=4.2.1 <6.29.1"
+   },
+   {
+    "id": "GHSA-r53p-7pc4-xj5r",
+    "vulnerable_versions": ">=7.0.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-r53p-7pc4-xj5r",
+    "vulnerable_versions": "<6.28.1"
+   },
+   {
+    "id": "GHSA-rfgv-xxqx-mfg5",
+    "vulnerable_versions": ">=7.0.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-rx4f-c7p8-82vq",
+    "vulnerable_versions": ">=7.0.0 <7.29.1"
+   },
+   {
+    "id": "GHSA-v3r7-h72x-cjcm",
+    "vulnerable_versions": ">=7.0.0 <7.29.0"
+   },
+   {
+    "id": "GHSA-v3r7-h72x-cjcm",
+    "vulnerable_versions": "<6.28.0"
+   },
+   {
+    "id": "GHSA-v9p9-hfj2-hcw8",
+    "vulnerable_versions": "<6.24.0"
+   },
+   {
+    "id": "GHSA-vrm6-8vpv-qv8q",
+    "vulnerable_versions": "<6.24.0"
+   },
+   {
+    "id": "GHSA-vxpw-j846-p89q",
+    "vulnerable_versions": "<6.27.0"
+   },
+   {
+    "id": "GHSA-w293-vg96-wgc3",
+    "vulnerable_versions": ">=7.24.1 <7.29.1"
+   },
+   {
+    "id": "GHSA-xjj6-f33q-929c",
+    "vulnerable_versions": ">=7.18.0 <7.30.1"
+   }
+  ],
+  "url-parse": [
+   {
+    "id": "GHSA-46c4-8wrp-j99v",
+    "vulnerable_versions": ">=0.1.0 <1.4.5"
+   },
+   {
+    "id": "GHSA-8v38-pw62-9cw2",
+    "vulnerable_versions": ">=1.0.0 <1.5.7"
+   },
+   {
+    "id": "GHSA-9m6j-fcg5-2442",
+    "vulnerable_versions": ">=0.1.0 <1.5.0"
+   },
+   {
+    "id": "GHSA-hgjh-723h-mx2j",
+    "vulnerable_versions": "<1.5.8"
+   },
+   {
+    "id": "GHSA-hh27-ffr2-f2jc",
+    "vulnerable_versions": ">=0.1.0 <1.5.2"
+   },
+   {
+    "id": "GHSA-jf5r-8hm2-f872",
+    "vulnerable_versions": ">=0.1.0 <1.5.9"
+   },
+   {
+    "id": "GHSA-pv4c-p2j5-38j4",
+    "vulnerable_versions": ">=1.0.0 <1.4.3"
+   },
+   {
+    "id": "GHSA-rqff-837h-mm52",
+    "vulnerable_versions": ">=0.1.0 <1.5.6"
+   }
+  ],
+  "urllib": [
+   {
+    "id": "GHSA-hq3h-g68c-hp78",
+    "vulnerable_versions": "<=2.44.0"
+   }
+  ],
+  "useragent": [
+   {
+    "id": "GHSA-mgfv-m47x-4wqp",
+    "vulnerable_versions": "<=2.3.0"
+   }
+  ],
+  "uuid": [
+   {
+    "id": "GHSA-w5hq-g745-h8pq",
+    "vulnerable_versions": "<11.1.1"
+   }
+  ],
+  "validator": [
+   {
+    "id": "GHSA-9965-vmph-33xx",
+    "vulnerable_versions": "<13.15.20"
+   },
+   {
+    "id": "GHSA-qgmg-gppg-76g5",
+    "vulnerable_versions": "<13.7.0"
+   },
+   {
+    "id": "GHSA-vghf-hv5q-vc2g",
+    "vulnerable_versions": "<13.15.22"
+   },
+   {
+    "id": "GHSA-xx4c-jj58-r7x6",
+    "vulnerable_versions": ">=11.1.0 <13.7.0"
+   }
+  ],
+  "vite": [
+   {
+    "id": "GHSA-4w7w-66w2-5vf9",
+    "vulnerable_versions": "<=6.4.1"
+   },
+   {
+    "id": "GHSA-4w7w-66w2-5vf9",
+    "vulnerable_versions": ">=7.0.0 <=7.3.1"
+   },
+   {
+    "id": "GHSA-587h-7wmj-h5pm",
+    "vulnerable_versions": ">=7.0.0 <=7.3.6"
+   },
+   {
+    "id": "GHSA-587h-7wmj-h5pm",
+    "vulnerable_versions": "<=6.4.3"
+   },
+   {
+    "id": "GHSA-698v-4r3x-3vcv",
+    "vulnerable_versions": "<=6.4.3"
+   },
+   {
+    "id": "GHSA-698v-4r3x-3vcv",
+    "vulnerable_versions": ">=7.0.0 <=7.3.6"
+   },
+   {
+    "id": "GHSA-93m4-6634-74q7",
+    "vulnerable_versions": ">=7.1.0 <=7.1.10"
+   },
+   {
+    "id": "GHSA-9jrq-w75r-8gcw",
+    "vulnerable_versions": "<=6.4.3"
+   },
+   {
+    "id": "GHSA-9jrq-w75r-8gcw",
+    "vulnerable_versions": ">=7.0.0 <=7.3.6"
+   },
+   {
+    "id": "GHSA-fx2h-pf6j-xcff",
+    "vulnerable_versions": "<=6.4.2"
+   },
+   {
+    "id": "GHSA-fx2h-pf6j-xcff",
+    "vulnerable_versions": ">=7.0.0 <=7.3.4"
+   },
+   {
+    "id": "GHSA-g4jq-h2w9-997c",
+    "vulnerable_versions": ">=7.1.0 <=7.1.4"
+   },
+   {
+    "id": "GHSA-jqfw-vq24-v9c3",
+    "vulnerable_versions": ">=7.1.0 <=7.1.4"
+   },
+   {
+    "id": "GHSA-p9ff-h696-f583",
+    "vulnerable_versions": ">=7.0.0 <=7.3.1"
+   },
+   {
+    "id": "GHSA-r825-w8mm-5pxw",
+    "vulnerable_versions": "<=6.4.3"
+   },
+   {
+    "id": "GHSA-r825-w8mm-5pxw",
+    "vulnerable_versions": ">=7.0.0 <=7.3.6"
+   },
+   {
+    "id": "GHSA-rq7h-c2jc-7f22",
+    "vulnerable_versions": "<=6.4.3"
+   },
+   {
+    "id": "GHSA-rq7h-c2jc-7f22",
+    "vulnerable_versions": ">=7.0.0 <=7.3.6"
+   },
+   {
+    "id": "GHSA-v2wj-q39q-566r",
+    "vulnerable_versions": ">=7.1.0 <=7.3.1"
+   },
+   {
+    "id": "GHSA-v6wh-96g9-6wx3",
+    "vulnerable_versions": "<=6.4.2"
+   },
+   {
+    "id": "GHSA-v6wh-96g9-6wx3",
+    "vulnerable_versions": ">=7.0.0 <=7.3.4"
+   }
+  ],
+  "vitest": [
+   {
+    "id": "GHSA-5xrq-8626-4rwp",
+    "vulnerable_versions": "<3.2.6"
+   },
+   {
+    "id": "GHSA-82fw-gwwq-j7x9",
+    "vulnerable_versions": ">=2.1.0 <4.1.11"
+   }
+  ],
+  "vm2": [
+   {
+    "id": "GHSA-248r-7h7q-cr24",
+    "vulnerable_versions": "<=3.11.2"
+   },
+   {
+    "id": "GHSA-2cm2-m3w5-gp2f",
+    "vulnerable_versions": "<3.11.2"
+   },
+   {
+    "id": "GHSA-2v2p-6j97-cjg9",
+    "vulnerable_versions": "<=3.12.1"
+   },
+   {
+    "id": "GHSA-47x8-96vw-5wg6",
+    "vulnerable_versions": "<=3.10.5"
+   },
+   {
+    "id": "GHSA-489w-w794-jq94",
+    "vulnerable_versions": "<=3.12.1"
+   },
+   {
+    "id": "GHSA-55hx-c926-fr95",
+    "vulnerable_versions": "<3.11.0"
+   },
+   {
+    "id": "GHSA-5h3f-q97h-ccvc",
+    "vulnerable_versions": "<=3.12.1"
+   },
+   {
+    "id": "GHSA-633r-hq9m-c4ff",
+    "vulnerable_versions": ">=3.9.6 <=3.11.6"
+   },
+   {
+    "id": "GHSA-6785-pvv7-mvg7",
+    "vulnerable_versions": "<=3.10.5"
+   },
+   {
+    "id": "GHSA-6j2x-vhqr-qr7q",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-6rh5-qq4q-97xh",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-76w7-j9cq-rx2j",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-7jxr-cg7f-gpgv",
+    "vulnerable_versions": "<3.9.15"
+   },
+   {
+    "id": "GHSA-7q3f-wx44-378m",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-8686-vhfx-7r3j",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-88hf-g992-jg85",
+    "vulnerable_versions": "<=3.11.7"
+   },
+   {
+    "id": "GHSA-8hg8-63c5-gwmx",
+    "vulnerable_versions": "<=3.11.0"
+   },
+   {
+    "id": "GHSA-99p7-6v5w-7xg8",
+    "vulnerable_versions": "<=3.10.1"
+   },
+   {
+    "id": "GHSA-9g8x-92q2-p28f",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-9qj6-qjgg-37qq",
+    "vulnerable_versions": "<=3.11.1"
+   },
+   {
+    "id": "GHSA-9vg3-4rfj-wgcm",
+    "vulnerable_versions": "<3.11.2"
+   },
+   {
+    "id": "GHSA-c48m-32m9-vx93",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-c4cf-2hgv-2qv6",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-cchq-frgv-rjh5",
+    "vulnerable_versions": "<=3.9.19"
+   },
+   {
+    "id": "GHSA-cfcw-xp6x-25gj",
+    "vulnerable_versions": "<=3.11.5"
+   },
+   {
+    "id": "GHSA-ch3r-j5x3-6q2m",
+    "vulnerable_versions": "<3.9.17"
+   },
+   {
+    "id": "GHSA-f8gf-w286-fmq2",
+    "vulnerable_versions": "<=3.11.7"
+   },
+   {
+    "id": "GHSA-fcqc-726x-5wfc",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-ffh4-j6h5-pg66",
+    "vulnerable_versions": "<=3.10.4"
+   },
+   {
+    "id": "GHSA-g644-9gfx-q4q4",
+    "vulnerable_versions": "<=3.9.19"
+   },
+   {
+    "id": "GHSA-gmc2-2x9w-cgh9",
+    "vulnerable_versions": "<=3.11.5"
+   },
+   {
+    "id": "GHSA-grj5-jjm8-h35p",
+    "vulnerable_versions": "<3.11.0"
+   },
+   {
+    "id": "GHSA-hw58-p9xv-2mjh",
+    "vulnerable_versions": "<=3.10.5"
+   },
+   {
+    "id": "GHSA-j3hm-6rg5-mchv",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-jxxv-8r27-vm4p",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-m283-3h24-438v",
+    "vulnerable_versions": "<=3.11.5"
+   },
+   {
+    "id": "GHSA-m4wx-m65x-ghrr",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-m5q2-4fm3-vfqp",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-m5w8-4gq2-6f8x",
+    "vulnerable_versions": "<=3.11.5"
+   },
+   {
+    "id": "GHSA-mpf8-4hx2-7cjg",
+    "vulnerable_versions": "<=3.10.5"
+   },
+   {
+    "id": "GHSA-p5gc-c584-jj6v",
+    "vulnerable_versions": "<3.9.18"
+   },
+   {
+    "id": "GHSA-pq68-rvw4-xp4r",
+    "vulnerable_versions": "<=3.12.0"
+   },
+   {
+    "id": "GHSA-q3fm-4wcw-g57x",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-qcp4-v2jj-fjx8",
+    "vulnerable_versions": "<=3.10.5"
+   },
+   {
+    "id": "GHSA-qhwx-74w5-xhxq",
+    "vulnerable_versions": ">=3.9.6 <=3.11.6"
+   },
+   {
+    "id": "GHSA-qvjj-29qf-hp7p",
+    "vulnerable_versions": "<=3.10.3"
+   },
+   {
+    "id": "GHSA-r273-hxvj-fxhp",
+    "vulnerable_versions": "<=3.11.7"
+   },
+   {
+    "id": "GHSA-r4fx-v8hh-22mv",
+    "vulnerable_versions": "<=3.11.6"
+   },
+   {
+    "id": "GHSA-r9pm-gxmw-wv6p",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-rp36-8xq3-r6c4",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-v27g-jcqj-v8rw",
+    "vulnerable_versions": "<=3.10.5"
+   },
+   {
+    "id": "GHSA-v37h-5mfm-c47c",
+    "vulnerable_versions": "<3.11.0"
+   },
+   {
+    "id": "GHSA-v6mx-mf47-r5wg",
+    "vulnerable_versions": "<=3.11.3"
+   },
+   {
+    "id": "GHSA-v836-6xw4-9cx3",
+    "vulnerable_versions": "<=3.11.5"
+   },
+   {
+    "id": "GHSA-vwrp-x96c-mhwq",
+    "vulnerable_versions": ">=3.9.6 <=3.10.5"
+   },
+   {
+    "id": "GHSA-whpj-8f3w-67p5",
+    "vulnerable_versions": "<3.9.18"
+   },
+   {
+    "id": "GHSA-wp5r-2gw5-m7q7",
+    "vulnerable_versions": "<=3.10.5"
+   },
+   {
+    "id": "GHSA-x965-fc75-jpqh",
+    "vulnerable_versions": "<=3.11.7"
+   },
+   {
+    "id": "GHSA-xj72-wvfv-8985",
+    "vulnerable_versions": "<3.9.16"
+   }
+  ],
+  "vue": [
+   {
+    "id": "GHSA-5j4c-8p2g-v4jx",
+    "vulnerable_versions": ">=2.0.0-alpha.1 <3.0.0-alpha.0"
+   }
+  ],
+  "vue-template-compiler": [
+   {
+    "id": "GHSA-g3ch-rx76-35fx",
+    "vulnerable_versions": ">=2.0.0 <3.0.0"
+   }
+  ],
+  "webpack": [
+   {
+    "id": "GHSA-38r7-794h-5758",
+    "vulnerable_versions": ">=5.49.0 <5.104.0"
+   },
+   {
+    "id": "GHSA-4vvj-4cpr-p986",
+    "vulnerable_versions": ">=5.0.0-alpha.0 <5.94.0"
+   },
+   {
+    "id": "GHSA-8fgc-7cc6-rx7x",
+    "vulnerable_versions": ">=5.49.0 <=5.104.0"
+   },
+   {
+    "id": "GHSA-hc6q-2mpp-qw7j",
+    "vulnerable_versions": ">=5.0.0 <5.76.0"
+   }
+  ],
+  "webpack-bundle-analyzer": [
+   {
+    "id": "GHSA-pgr8-jg6h-8gw6",
+    "vulnerable_versions": "<3.3.2"
+   }
+  ],
+  "webpack-dev-middleware": [
+   {
+    "id": "GHSA-g84c-rxfj-3j2c",
+    "vulnerable_versions": "<7.4.6"
+   },
+   {
+    "id": "GHSA-wr3j-pwj9-hqq6",
+    "vulnerable_versions": "<=5.3.3"
+   }
+  ],
+  "webpack-dev-server": [
+   {
+    "id": "GHSA-4v9v-hfq4-rm2v",
+    "vulnerable_versions": "<=5.2.0"
+   },
+   {
+    "id": "GHSA-79cf-xcqc-c78w",
+    "vulnerable_versions": "<=5.2.3"
+   },
+   {
+    "id": "GHSA-9jgg-88mc-972h",
+    "vulnerable_versions": "<=5.2.0"
+   },
+   {
+    "id": "GHSA-cf66-xwfp-gvc4",
+    "vulnerable_versions": "<3.1.11"
+   },
+   {
+    "id": "GHSA-f5vj-f2hx-8m93",
+    "vulnerable_versions": "<=5.2.5"
+   },
+   {
+    "id": "GHSA-m28w-2pqf-7qgj",
+    "vulnerable_versions": "<=5.2.5"
+   },
+   {
+    "id": "GHSA-mx8g-39q3-5c79",
+    "vulnerable_versions": "<5.2.5"
+   }
+  ],
+  "webpack-subresource-integrity": [
+   {
+    "id": "GHSA-4fc4-chg7-h8gh",
+    "vulnerable_versions": "<1.5.1"
+   }
+  ],
+  "websocket-driver": [
+   {
+    "id": "GHSA-7487-9gcw-9w8w",
+    "vulnerable_versions": "<0.8.1"
+   },
+   {
+    "id": "GHSA-9g4r-f5gq-qjrr",
+    "vulnerable_versions": "<0.8.0"
+   },
+   {
+    "id": "GHSA-c4gv-fww2-jp3r",
+    "vulnerable_versions": "<0.8.0"
+   },
+   {
+    "id": "GHSA-j7r2-xppq-m353",
+    "vulnerable_versions": "<0.8.2"
+   },
+   {
+    "id": "GHSA-mp7j-qc5w-4988",
+    "vulnerable_versions": "<0.7.5"
+   },
+   {
+    "id": "GHSA-v36f-rjg3-3v46",
+    "vulnerable_versions": "<0.8.0"
+   },
+   {
+    "id": "GHSA-v674-7268-hvqh",
+    "vulnerable_versions": "<0.8.1"
+   },
+   {
+    "id": "GHSA-xv26-6w52-cph6",
+    "vulnerable_versions": "<0.7.5"
+   }
+  ],
+  "websocket-extensions": [
+   {
+    "id": "GHSA-g78m-2chm-r7qv",
+    "vulnerable_versions": "<0.1.4"
+   }
+  ],
+  "word-wrap": [
+   {
+    "id": "GHSA-j8xg-fqg3-53r7",
+    "vulnerable_versions": "<1.2.4"
+   }
+  ],
+  "ws": [
+   {
+    "id": "GHSA-37g9-w4hg-h9qr",
+    "vulnerable_versions": ">=8.0.0 <8.23.0"
+   },
+   {
+    "id": "GHSA-37g9-w4hg-h9qr",
+    "vulnerable_versions": ">=7.0.0 <7.5.14"
+   },
+   {
+    "id": "GHSA-37g9-w4hg-h9qr",
+    "vulnerable_versions": ">=6.0.0 <6.2.7"
+   },
+   {
+    "id": "GHSA-37g9-w4hg-h9qr",
+    "vulnerable_versions": "<5.2.8"
+   },
+   {
+    "id": "GHSA-3h5v-q93c-6h6q",
+    "vulnerable_versions": ">=8.0.0 <8.17.1"
+   },
+   {
+    "id": "GHSA-3h5v-q93c-6h6q",
+    "vulnerable_versions": ">=7.0.0 <7.5.10"
+   },
+   {
+    "id": "GHSA-3h5v-q93c-6h6q",
+    "vulnerable_versions": ">=6.0.0 <6.2.3"
+   },
+   {
+    "id": "GHSA-3h5v-q93c-6h6q",
+    "vulnerable_versions": ">=2.1.0 <5.2.4"
+   },
+   {
+    "id": "GHSA-58qx-3vcg-4xpx",
+    "vulnerable_versions": ">=8.0.0 <8.20.1"
+   },
+   {
+    "id": "GHSA-5v72-xg48-5rpm",
+    "vulnerable_versions": ">=0.6.0 <1.1.5"
+   },
+   {
+    "id": "GHSA-6fc8-4gx4-v693",
+    "vulnerable_versions": ">=5.0.0 <5.2.3"
+   },
+   {
+    "id": "GHSA-6fc8-4gx4-v693",
+    "vulnerable_versions": ">=6.0.0 <6.2.2"
+   },
+   {
+    "id": "GHSA-6fc8-4gx4-v693",
+    "vulnerable_versions": ">=7.0.0 <7.4.6"
+   },
+   {
+    "id": "GHSA-96hv-2xvq-fx4p",
+    "vulnerable_versions": ">=8.0.0 <8.21.0"
+   },
+   {
+    "id": "GHSA-96hv-2xvq-fx4p",
+    "vulnerable_versions": ">=7.0.0 <7.5.11"
+   },
+   {
+    "id": "GHSA-96hv-2xvq-fx4p",
+    "vulnerable_versions": ">=6.0.0 <6.2.4"
+   },
+   {
+    "id": "GHSA-96hv-2xvq-fx4p",
+    "vulnerable_versions": ">=1.1.0 <5.2.5"
+   }
+  ],
+  "xml2js": [
+   {
+    "id": "GHSA-776f-qx25-q3cc",
+    "vulnerable_versions": "<0.5.0"
+   }
+  ],
+  "xmldom": [
+   {
+    "id": "GHSA-27p8-2357-5qqv",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-2v35-w6hq-6mfw",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-4w3w-2rp5-g8jm",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-5fg8-2547-mr8q",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-6gmq-8vp8-gcm6",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-6h8r-xr42-gp59",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-8344-3jmq-59r6",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-965w-775f-mr7g",
+    "vulnerable_versions": ">=0.1.5 <=0.6.0"
+   },
+   {
+    "id": "GHSA-c7q8-3ch8-vqpv",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-crh6-fp67-6883",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-f6ww-3ggp-fr8h",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-h6q6-9hqw-rwfv",
+    "vulnerable_versions": "<0.5.0"
+   },
+   {
+    "id": "GHSA-j759-j44w-7fr8",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-w2rr-34g9-rvrj",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-wh4c-j3r5-mjhp",
+    "vulnerable_versions": "<=0.6.0"
+   },
+   {
+    "id": "GHSA-x6wf-f3px-wcqx",
+    "vulnerable_versions": "<=0.6.0"
+   }
+  ],
+  "xmlhttprequest-ssl": [
+   {
+    "id": "GHSA-72mh-269x-7mh5",
+    "vulnerable_versions": "<1.6.1"
+   },
+   {
+    "id": "GHSA-h4j5-c7cj-74xg",
+    "vulnerable_versions": "<1.6.2"
+   }
+  ],
+  "y18n": [
+   {
+    "id": "GHSA-c4w7-xm78-47vh",
+    "vulnerable_versions": "=4.0.0"
+   },
+   {
+    "id": "GHSA-c4w7-xm78-47vh",
+    "vulnerable_versions": "<3.2.2"
+   }
+  ],
+  "yaml": [
+   {
+    "id": "GHSA-48c2-rrv3-qjmp",
+    "vulnerable_versions": ">=1.0.0 <1.10.3"
+   },
+   {
+    "id": "GHSA-48c2-rrv3-qjmp",
+    "vulnerable_versions": ">=2.0.0 <2.8.3"
+   }
+  ],
+  "yargs-parser": [
+   {
+    "id": "GHSA-p9pc-299p-vxgp",
+    "vulnerable_versions": "<=5.0.0"
+   },
+   {
+    "id": "GHSA-p9pc-299p-vxgp",
+    "vulnerable_versions": ">=6.0.0 <13.1.2"
+   },
+   {
+    "id": "GHSA-p9pc-299p-vxgp",
+    "vulnerable_versions": ">=16.0.0 <18.1.1"
+   }
+  ],
+  "zod": [
+   {
+    "id": "GHSA-mrhx-c7xc-m3w5",
+    "vulnerable_versions": "<4.6.6"
+   }
+  ]
+ }
+}
