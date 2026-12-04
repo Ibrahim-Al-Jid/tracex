@@ -148,6 +148,7 @@ def process_job(
     now: datetime, model_units: Sequence[ModelUnit] = (), specialists: SpecialistSeam | None = None,
     clock: Callable[[], datetime] | None = None,
     seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
+    parallelism: int = 1,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
@@ -159,7 +160,8 @@ def process_job(
     ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
     orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
-    that does not pass one has no elapsed time to measure, and the worker passes its own.
+    that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
+    static-analysis tools may run at once; 1 is the serial baseline (``static_run``).
     """
     clock = clock or (lambda: now)
     stage = "ingest"
@@ -223,7 +225,7 @@ def process_job(
                         lambda tool_id, stop: run_registered_tool(
                             reg, tool_id, snap.root, "configuration", tool_root, limits,
                             targets=plan.targets if tool_id == "semgrep" else None, should_stop=stop),
-                        cancelled)
+                        cancelled, parallelism)
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}

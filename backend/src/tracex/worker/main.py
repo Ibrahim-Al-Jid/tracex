@@ -97,7 +97,8 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     outcome = "error"
     try:
         result = pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root),
-                                      now(), specialists=specialists, clock=now, seam_for=seam_for)
+                                      now(), specialists=specialists, clock=now, seam_for=seam_for,
+                                      parallelism=settings.analyzer_parallelism)
         outcome = "done"
         return result
     finally:
