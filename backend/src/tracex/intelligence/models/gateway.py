@@ -613,10 +613,17 @@ async def _run[T](operation: Callable[[], Awaitable[T]], deadline: float, cancel
 
 
 def create_gateway(selector: ModelSelector, secrets: SecretStore, limits: Limits, *, development: bool,
+                   openrouter_requires_zdr: bool = True,
                    verification_timeout: float = 10,
                    is_current_ready: Callable[[ModelConnection], bool] | None = None,
                    usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> ModelGateway:
-    providers: list[Provider] = [OpenAIProvider(), AnthropicProvider(), GeminiProvider(), OpenRouterProvider()]
+    """Every wired gateway requires zero-data retention from OpenRouter unless it is told otherwise.
+
+    ``openrouter_requires_zdr`` exists for one caller only, the development-only test path the real-model journey
+    needs, and defaults to on so a gateway built without thinking about it keeps the shipped policy.
+    """
+    providers: list[Provider] = [OpenAIProvider(), AnthropicProvider(), GeminiProvider(),
+                                 OpenRouterProvider(require_zero_data_retention=openrouter_requires_zdr)]
     if development:
         providers.append(FakeProvider())
     return ModelGateway(selector, secrets, limits, providers, verification_timeout=verification_timeout,
