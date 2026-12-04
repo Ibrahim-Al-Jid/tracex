@@ -16,10 +16,13 @@ import openai
 import pytest
 from google import genai
 from google.genai import types as google_types
+from pydantic import ValidationError
 
 from tracex.core.limits import load_limits
+from tracex.core.settings import Settings
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
+from tracex.intelligence.models import wiring
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
@@ -939,3 +942,77 @@ def test_a_fault_between_the_reservation_and_the_call_gives_the_slot_back():
 
     retried = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
     assert retried.status == "completed"
+
+
+# --- The development-only no-ZDR test path (B7 real-model journey) ---------------------------------------------
+#
+# A free OpenRouter endpoint cannot satisfy the zero-data-retention requirement, so the journey can only be driven
+# with the requirement off. The switch that does it is a test switch: off by default, refused outside development,
+# and confined to the one place that builds a gateway for the journey.
+
+FREE_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+FREE_UPSTREAM = "Nvidia"
+
+
+def test_the_no_zdr_test_switch_is_off_by_default():
+    """Nothing set means the shipped policy: the flag is off, the gateway requires ZDR, and the catalogue is untouched."""
+    settings = Settings()
+    assert settings.e2e_allow_no_zdr is False
+    gateway = wiring.build_gateway(Mock(), settings, load_limits(), secrets=Mock())
+    assert gateway.providers["openrouter"].require_zero_data_retention is True
+    assert gateway.selector.profiles["openrouter"] == ModelSelector.load().profiles["openrouter"]
+
+
+def test_a_gateway_built_without_naming_the_switch_still_requires_zero_data_retention():
+    """The parameter defaults to the shipped policy, so a caller that has never heard of the switch keeps it."""
+    gateway = create_gateway(ModelSelector.load(), Mock(), load_limits(), development=True)
+    assert gateway.providers["openrouter"].require_zero_data_retention is True
+
+
+@pytest.mark.parametrize("environment", ["production", "staging", "test"])
+def test_the_no_zdr_test_switch_is_refused_outside_development(environment):
+    """Refused at settings construction, which is startup: the deployment hears about it instead of quietly losing ZDR."""
+    with pytest.raises(ValidationError) as refused:
+        Settings(environment=environment, e2e_allow_no_zdr=True,
+                 e2e_openrouter_model=FREE_MODEL, e2e_openrouter_upstream=FREE_UPSTREAM)
+    assert "refused outside development" in str(refused.value)
+
+
+def test_the_no_zdr_test_switch_is_refused_when_it_arrives_from_the_environment(monkeypatch: pytest.MonkeyPatch):
+    """The refusal is on the setting, not on how a test happened to pass it: an exported flag fails the same way."""
+    monkeypatch.setenv("TRACEX_ENVIRONMENT", "production")
+    monkeypatch.setenv("TRACEX_E2E_ALLOW_NO_ZDR", "true")
+    monkeypatch.setenv("TRACEX_E2E_OPENROUTER_MODEL", FREE_MODEL)
+    monkeypatch.setenv("TRACEX_E2E_OPENROUTER_UPSTREAM", FREE_UPSTREAM)
+    with pytest.raises(ValidationError) as refused:
+        Settings()
+    assert "refused outside development" in str(refused.value)
+
+
+@pytest.mark.parametrize(("model", "upstream", "missing"), [
+    ("", FREE_UPSTREAM, "TRACEX_E2E_OPENROUTER_MODEL"),
+    (FREE_MODEL, "", "TRACEX_E2E_OPENROUTER_UPSTREAM"),
+])
+def test_the_no_zdr_test_switch_is_refused_without_a_model_to_use(model, upstream, missing):
+    """A switch with no free model behind it would relax the policy and still dispatch to the paid entry."""
+    with pytest.raises(ValidationError) as refused:
+        Settings(environment="development", e2e_allow_no_zdr=True,
+                 e2e_openrouter_model=model, e2e_openrouter_upstream=upstream)
+    assert missing in str(refused.value)
+
+
+def test_the_no_zdr_test_switch_is_honoured_in_development():
+    """Development with the flag set is the one path that reaches the free model without the requirement."""
+    settings = Settings(environment="development", e2e_allow_no_zdr=True,
+                        e2e_openrouter_model=FREE_MODEL, e2e_openrouter_upstream=FREE_UPSTREAM)
+    gateway = wiring.build_gateway(Mock(), settings, load_limits(), secrets=Mock())
+    assert gateway.providers["openrouter"].require_zero_data_retention is False
+    profile = gateway.profile("openrouter")
+    assert profile is not None and list(profile.models) == [FREE_MODEL]
+    free = profile.models[FREE_MODEL]
+    assert free.openrouter_upstream == FREE_UPSTREAM
+    # a free endpoint is left unpriced, so no cost is recorded for a call that was not charged
+    assert (free.input_cost_per_million_tokens, free.output_cost_per_million_tokens) == (None, None)
+    # and the switch reaches OpenRouter only: every other provider keeps the catalogue it shipped with
+    assert {name: gateway.selector.profiles[name] for name in gateway.selector.profiles if name != "openrouter"} == {
+        name: profile for name, profile in ModelSelector.load().profiles.items() if name != "openrouter"}
