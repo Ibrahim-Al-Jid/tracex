@@ -88,7 +88,7 @@ export function ProjectOverviewPage() {
                     variant="outline"
                     disabled={startScan.isPending}
                     onClick={() => {
-                      startScan.mutate(a.asset_id, { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) });
+                      startScan.mutate({ asset_id: a.asset_id, model_connection_id: null }, { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) });
                     }}
                   >
                     <PlayCircle size={13} aria-hidden="true" /> Start scan
