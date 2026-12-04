@@ -1,0 +1,72 @@
+# Live checks
+
+Every check in this repository that needs a credential: where it lives, how to run it, what a pass proves, and where
+its output goes. None of them runs on this side. A credential lives with the person who owns it, the run happens where
+the key is, and what comes back is recorded here rather than pasted into a conversation.
+
+## Recording a run
+
+```sh
+python scripts/record_live_check.py --name <slug> -- <command>
+```
+
+It writes `docs/foundation/live-runs/<date>-<slug>.md` with the date, the commit the check ran against, the command,
+the exit code, how long it took and the output, and it replaces anything shaped like a credential before writing. It
+returns the check's own exit code, so a failing run is recorded and still fails. The backend's tests are run from
+`backend`, so a recorded run looks like this:
+
+```sh
+python scripts/record_live_check.py --name openrouter-gateway -- \
+    sh -c 'cd backend && python -m pytest tests/test_model_gateway_live.py -k openrouter -q -rs'
+```
+
+## The checks
+
+| Check | Test file | Needs | A pass means |
+|---|---|---|---|
+| Catalogue model ids | `backend/tests/test_model_catalogue_live.py` | `TRACEX_TEST_<PROVIDER>_API_KEY` | every model id the catalogue names for that provider is one the provider lists |
+| Model gateway | `backend/tests/test_model_gateway_live.py` | the same keys | the key verifies, one bounded generation completes, and a duplicate request is refused without a second call |
+| One real scan | `backend/tests/test_r16_live_opt_in_scan.py` | a provider key, Semgrep at `TRACEX_ANALYZER_TOOL_ROOT`, `bwrap` | a scan that names a ready connection finishes with a `model` block and charged tokens, and the same account's scan that names none runs no model |
+| AWS Secrets Manager | `backend/tests/test_aws_secret_store_live.py` | AWS credentials, `AWS_REGION`, `TRACEX_TEST_AWS_SECRET_PREFIX` | a secret round-trips, a secret scheduled for deletion reads as a permanent miss, and an unknown reference reads as a permanent miss |
+| GitHub App intake | `backend/tests/test_github_live.py` | `TRACEX_LIVE_GITHUB_APP_ID`, `TRACEX_LIVE_GITHUB_INSTALLATION_ID`, `TRACEX_LIVE_GITHUB_KEY_FILE` | the installation is read-only and active, a pinned snapshot normalises to identical bytes twice, an unknown ref is a `RefNotFound` |
+
+Every one of them skips without its variables, so the default test run is unaffected. `-rs` prints why a case skipped.
+
+The GitHub check has its own page with the App id, the installation id and what was checked without the key:
+[github-live-check.md](github-live-check.md).
+
+### A free OpenRouter model
+
+A free OpenRouter endpoint is not zero-data-retention, and the shipped request requires it, so a free model answers
+404 "No endpoints found matching your data policy". The gateway check can still use one, without changing the shipped
+policy: `TRACEX_TEST_OPENROUTER_MODEL` (with `TRACEX_TEST_OPENROUTER_UPSTREAM`) names a model the catalogue does not
+carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without the requirement. Both are read only by
+`backend/tests/test_model_gateway_live.py`; nothing in the application, the catalogue or a request can reach them.
+
+## Recorded runs
+
+- [2026-12-04, OpenRouter gateway](live-runs/2026-12-04-openrouter.md): run by Ibrahim's side with their own key. An
+  inference key verifies with the committed code, and generation, the bounded budget and the duplicate guard work
+  against a real endpoint; free endpoints needed the zero-data-retention requirement off, which is why the record says
+  what it took to run.
+
+## What was checked without a key
+
+- **Catalogue ids, 4 Dec 2026.** Each id was checked against the provider's own documentation rather than a reseller
+  or an aggregator: `gpt-5.4-mini` is the model id on
+  [OpenAI's model page](https://platform.openai.com/docs/models/gpt-5.4-mini) (default snapshot
+  `gpt-5.4-mini-2026-03-17`, Responses endpoint supported); `claude-haiku-5-5` is the Claude API ID on
+  [Anthropic's models overview](https://platform.claude.com/docs/en/models/overview); `gemini-3.5-flash-lite` is the
+  model code on [Google's model list](https://ai.google.dev/gemini-api/docs/models), and
+  [the thinking guide](https://ai.google.dev/gemini-api/docs/thinking) lists `minimal` for it, which is the catalogue's
+  `thinking_level`; `openai/gpt-5.4-mini` is served on
+  [OpenRouter](https://openrouter.ai/openai/gpt-5.4-mini) with OpenAI as a listed upstream, which is the catalogue's
+  `openrouter_upstream`. Prices came from the same providers' pricing pages on the same day; see
+  [model-gateway.md](model-gateway.md). This is a documentation check, not a live one: it proves the ids exist and are
+  spelled as the provider spells them, not that a key can reach them, which is what the catalogue check above does.
+- **AWS store error shapes.** The mapping is pinned against stubbed Secrets Manager answers in
+  `backend/tests/test_aws_secret_store.py`: a secret scheduled for deletion and an unknown reference read as permanent
+  misses, an `AccessDeniedException` reads as a refused permission, and anything else reads as an outage. What the real
+  service answers is unverified until the live check runs.
+- **What no check here covers.** The scan check needs Semgrep and `bwrap` on the host as well as a key, and neither
+  this host's test run nor CI supplies a key, so nothing in this repository has run a real scan with a real model.
