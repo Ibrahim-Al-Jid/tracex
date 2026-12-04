@@ -2,7 +2,7 @@
 
 **Status: DRAFT SKELETON. R1 is not released and no gate has passed.** R1.7 (hardening, pilot and release gate) has not started (`docs/roadmap.md`). This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves today. Each value names the file or command it came from. Anything that only R1.7 or another owner can supply is a `PLACEHOLDER` marker. Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
 
-Prepared against `main` at `4748ac34c71181adf2583c6a15a5fb588991b558` on 4 Dec 2026. Owner: owner 1 (A8). Not a release claim. No pull request was open when this draft was prepared. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
+Re-measured against `main` at `96c71e15e69c71ca3ff78ae4a86bd7fc3c12d51d` on 4 Dec 2026 (second refresh, after the 4748ac3 draft). Owner: owner 1 (A8). Not a release claim. No pull request was open when this draft was prepared. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
 
 How to read the markers:
 
@@ -16,13 +16,13 @@ How to read the markers:
 |---|---|---|
 | Release label | R1 / v0.1 "Hybrid Security MVP" (planned label, not yet released) | `docs/roadmap.md` (R1 heading), `TraceX_Blueprint/08-delivery.md` (release table) |
 | Release version string | **PLACEHOLDER (R1.7)**. No git tag exists. `backend/pyproject.toml` says `0.0.0`, `backend/src/tracex/__init__.py` says `0.0.0`, the API title in `backend/src/tracex/api/app.py` says `0.1.0`. These three disagree; R1.7 decides the one string and aligns them. | files named |
-| Commit measured for this draft | `4748ac34c71181adf2583c6a15a5fb588991b558` (`Move the GitHub fetch out of the request transaction and add the code-sharing route`) | `git log` on `main` |
+| Commit measured for this draft | `96c71e15e69c71ca3ff78ae4a86bd7fc3c12d51d` (`Bring the roadmap, README and known gaps up to date with the web screens and the AWS store checks`) | `git log` on `main` |
 | Release commit | **PLACEHOLDER (R1.7)**. The commit the pilot and gate actually ran on. Every other section must be re-checked against it. | none yet |
-| Stage status at this commit | Stage 0 Done. R1.1 to R1.6 In progress. R1.7 Not started. | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
+| Stage status at this commit | Stage 0 Done. R1.1 to R1.6 In progress. R1.7 Not started (observability, cache and parallel-tool work that the roadmap lists under R1.7 has merged, but its pilot and gate have not run). | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
 
 ## 2. Capability digest
 
-Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, recomputed at `4748ac3` from `load_registry()` + `require_valid()`; they change again with any later capability, tool definition, rule or weakness edit. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
+Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return in `backend/src/tracex/intelligence/tools/registry.py`, recomputed at `96c71e1` from `load_registry()` + `require_valid()`; they change again with any later capability, tool definition, rule or weakness edit. A digest covers the capability record, its tool and exact tool version, its rule pack digest and the weakness definition version, so any change to one of them changes it.
 
 | Capability (file in `capabilities/`) | Weakness | Capability version | Support state | Capability digest |
 |---|---|---|---|---|
@@ -45,12 +45,12 @@ Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return 
 
 - Supported capability set today: all ten capabilities are `experimental`. None is `supported`. Source: the `support_state` field in each `capabilities/*.json`; `docs/roadmap.md` (C2) says the same.
 - Scope limits that bound the claim: Express only for R1 (ADR-017, `docs/adr/017-framework-scope.md`); JavaScript and TypeScript only (`languages` in the capability files).
-- These digests are for `4748ac3`, recomputed there from `load_registry()` + `require_valid()`; every value is the same as at the previous draft's commit (`c9fb1a2`), because no capability, tool definition, rule or weakness file changed in between. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
+- These digests are for `96c71e1`, recomputed there from `load_registry()` + `require_valid()`; every value is the same as at the previous draft's commit (`4748ac3`), because no capability, tool definition, rule or weakness file changed in between. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
 - To reproduce (needs the backend dependencies installed): from `backend/src`, load with `load_registry()`, check with `require_valid()`, and print `capability_digest(reg, id)` and `pack_digest(reg, pack)`.
 
 ## 3. Tool, model and rule versions
 
-Tools (pins from `.github/workflows/ci.yml`, definitions in `tool-definitions/`, licences in `configs/licence-policy.json`; `python scripts/version_manifest.py` exits 0 at `4748ac3`, which checks that these agree):
+Tools (pins from `.github/workflows/ci.yml`, definitions in `tool-definitions/`, licences in `configs/licence-policy.json`; `python scripts/version_manifest.py` exits 0 at `96c71e1`, which checks that these agree):
 
 | Tool | Version | Licence (policy file) | Pin source |
 |---|---|---|---|
@@ -93,23 +93,23 @@ Model (a scan calls a model only when the caller names a ready connection for it
 
 | Field | Value | Source |
 |---|---|---|
-| Last green run on `main` | Run id `47343729314`, event `push`, commit `4748ac34c71181adf2583c6a15a5fb588991b558` (the head measured above), conclusion `success`, checked on 4 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47343729314 |
-| Jobs in that run, all `success` | `backend`, `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback` | same run, jobs list |
-| Previous measured run | Run id `47227629462` on `c9fb1a2`, the head of the previous draft, `success` | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47227629462 |
+| Last green run on `main` | Run id `47394023921`, event `push`, commit `96c71e15e69c71ca3ff78ae4a86bd7fc3c12d51d` (the head measured above), conclusion `success`, read from the API on 4 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47394023921 |
+| Jobs in that run, all `success` (13 check runs) | `backend` (an aggregate that needs `backend-static` and `backend-tests (1)` to `backend-tests (4)`, all `success`), `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback` | same run, jobs list |
+| Previous measured run | Run id `47343729314` on `4748ac3`, the head of the previous draft, `success` | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47343729314 |
 | Release CI run | **PLACEHOLDER (R1.7)**: id, commit and conclusion of the last green run on the release commit | none yet |
 
 What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names match):
 
-- `backend`: ruff, mypy on `src`, Semgrep 1.187.0 and OSV-Scanner 2.7.1 installed so the real end-to-end tests run, backend pytest against PostgreSQL 16, `export_openapi.py --check`, `version_manifest.py`, `advisory_snapshot.py`, `docker compose config -q`.
+- `backend-static` (ruff, mypy on `src`, `export_openapi.py --check`, `version_manifest.py`, `advisory_snapshot.py`, `docker compose config -q`) and `backend-tests (1)` to `(4)` (backend pytest shards against PostgreSQL 16 with the pinned tools installed); `backend` only aggregates them. Before the split, one `backend` job ran: ruff, mypy on `src`, Semgrep 1.187.0 and OSV-Scanner 2.7.1 installed so the real end-to-end tests run, backend pytest against PostgreSQL 16, `export_openapi.py --check`, `version_manifest.py`, `advisory_snapshot.py`, `docker compose config -q`.
 - `web`: `npm ci`, lint, typecheck, `check:types` (generated types drift), tests (which include the axe accessibility checks), build.
 - `web-e2e`: Playwright with Chromium and the five journeys in `apps/web`, which answer the API by route interception and therefore exercise no backend.
 - `web-e2e-real`: the same five journeys against a real API, worker and PostgreSQL with the pinned Semgrep and OSV-Scanner (#113).
 - `migration-rollback`: applies every migration, downgrades them, and checks the schema comes back, so a migration that cannot be reversed fails here.
 - `evaluation`: pytest in `evaluation/`.
-- `isolation`: `analyzer-runtime` tests with `TRACEX_REQUIRE_ISOLATION=1` on bubblewrap.
-- `docker`: build both images, bring the stack up, smoke test through the web proxy (health, register, sign in, session), stop, start, sign in again.
+- `isolation`: `analyzer-runtime` tests with `TRACEX_REQUIRE_ISOLATION=1` on bubblewrap, then again under rootless Podman, plus one real Semgrep scan through Podman (ADR-040). Podman is verified on that CI runner only.
+- `docker`: build both images, include the review worker, run a real scan through the stack, run the HTTP smoke test, bring the stack up, smoke test through the web proxy (health, register, sign in, session), stop, start, sign in again.
 
-Not covered by CI at `4748ac3`: `rules_manifest.py --check` is not a CI step (it was run for this draft, exit 0); a rootless OCI backend, the review worker inside Docker (it needs bubblewrap on the host), the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
+Not covered by CI at `96c71e1`: `rules_manifest.py --check` is not a CI step (it was run for this draft, exit 0); the rootless OCI backend on any host other than the CI runner, the PowerShell scripts, a dedicated analyzer host, the backup and restore smoke script (`scripts/backup_restore_smoke.sh`), a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
 
 One CI flake is on record (two real-Semgrep end-to-end tests failed once and passed on re-run; cause unknown, stderr now logged). Source: `docs/foundation/known-gaps.md`.
 
@@ -144,9 +144,9 @@ Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-
 - Privacy (ADR-019): only deletion is decided (48-hour restore window, then permanent deletion). Model-provider data flow, other retention periods, backups, region and privacy rules are open. The 48 hours is still a minimum rather than a promise: the `maintenance` service in `compose.yaml` runs the purge on an interval (ADR-034), so the data goes at the first pass after the window. `known-gaps.md`.
 - Hosting and cost (ADR-018) is the last step of the work and nothing now in progress waits on it. Sequenced after it, and unverified until then: the pilot against a hosted analyser, Docker-host verification, isolation verification on the dedicated host. `docs/adr/README.md`.
 - Authentication gaps: no MFA, no email verification, no web reset-confirm screen, registration reveals whether an email exists, a 15-minute lockout can be used for denial of service on a known address, password reset delivery has no retry queue. `known-gaps.md`.
-- Sandbox: only bubblewrap is tested, on CI and the authoring host; the rootless OCI backend and a dedicated analyzer host are not verified (both are sequenced after hosting, ADR-018, and stay unverified until then). `known-gaps.md`.
+- Sandbox: only bubblewrap is tested, on CI and the authoring host; the rootless Podman backend is verified on the CI runner only (ADR-040) and a dedicated analyzer host is not verified (both are sequenced after hosting, ADR-018, and stay unverified until then). `known-gaps.md`.
 - Licence items: psycopg LGPL-3.0 accepted with a re-review trigger before any distribution (ADR-012); `pgserver` (test only) declares no licence and is still open. `known-gaps.md`.
-- No backup or restore procedure or drill exists. `docs/roadmap.md` (R6.4), `08-delivery.md`.
+- A backup and restore smoke script exists (`scripts/backup_restore_smoke.sh`, `docs/foundation/ops-runbook.md`): it dumps the database, restores into a scratch database and compares table row counts. It is not a CI step, this refresh did not run it, and no drill with measured RPO and RTO exists. The R6.4 backup procedure is not built (`docs/roadmap.md`).
 - Security checklist, unresolved critical security issues, and approved deviations: **PLACEHOLDER (AppSec)**. This draft does not assert that none exist.
 
 ## 8. Rollback plan

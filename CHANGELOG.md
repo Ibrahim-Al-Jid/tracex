@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: the R1 release manifest re-measured at main 96c71e1 (owner 1, A8)
+- Docs only. `docs/releases/r1-release-manifest.md` was measured on `4748ac3`; it is now measured on `96c71e1`. Run for this refresh: the capability and rule pack digests from `load_registry()` and `require_valid()` (all 13 are identical to the previous draft, and no capability, tool, rule or weakness file changed between the two commits), `scripts/version_manifest.py --check` and `scripts/rules_manifest.py --check` (both exit 0), SHA-256 of the three lock files and the advisory snapshot zip (unchanged), the migration head (still `0020`), the limits version and the risk policy version. Read from the GitHub API: the CI run `47394023921` on `96c71e1`, `success`, with 13 check runs.
+- The CI section describes the sharded `backend` job, the Podman isolation run and the Docker real-scan step. The limitations section describes the backup and restore smoke script as present, not run, and not a drill.
+- Every PLACEHOLDER (R1.7, R1.3, owner) is unchanged. No sign-off, release version, release commit, pilot or benchmark result exists.
+
 ## Unreleased: roadmap, README and known-gaps status brought up to date again (owner 1)
 - Docs only. The web app now has a GitHub intake screen, a model connection choice on the scan and the code-sharing switch (#133, #129, #131); R1.6, the README and known-gaps no longer say the web has none of them. The README's second "no worker in Docker" line is fixed. B7, the frontend regression pass, may start (decided 4 Dec 2026); the roadmap says so and that it is not complete.
 - known-gaps: the AWS secret store lines say what is tested (stubbed answers, including a delete of a secret scheduled for deletion) and that the opt-in live check against the real service has not been run. Live AWS and live provider runs remain unverified.
