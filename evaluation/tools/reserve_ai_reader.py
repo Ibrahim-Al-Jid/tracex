@@ -181,7 +181,7 @@ def call(model: str, messages: list[dict], max_tokens: int, retries: int = 5) ->
 def parse(content: str, field: str = "judgements") -> dict[tuple[str, str, int], tuple[str, str]]:
     if not content:
         return {}
-    text = re.sub(r"^```(?:json)?|```$", "", content.strip(), flags=re.M).strip()
+    text = re.sub(r"^```(?:json)?|```$", "", content.strip(), flags=re.MULTILINE).strip()
     i, j = text.find("{"), text.rfind("}")
     if i < 0 or j < 0:
         return {}
