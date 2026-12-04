@@ -73,6 +73,25 @@ def test_the_seam_reads_the_code_sharing_setting_at_dispatch_time(engine: Engine
     assert seam is not None and seam.share_code is True
 
 
+def test_the_seam_follows_the_account_setting_after_it_was_built(engine: Engine) -> None:
+    """Off means off for the tasks that have not started: the seam asks the account row each time, not once at build."""
+    world = make_world(engine, with_job=True)
+    _pin(engine, world["run_id"], _connection(engine, world["account_id"]))
+
+    def set_sharing(value: bool) -> None:
+        with engine.begin() as c:
+            c.execute(text("UPDATE accounts SET share_code_with_models=:v WHERE id=:a"),
+                      {"v": value, "a": world["account_id"]})
+
+    set_sharing(True)
+    seam = worker_main.SeamFactory(engine, _Gateway())(_job(engine))  # type: ignore[arg-type]
+    assert seam is not None and seam.sharing_now() is True
+    set_sharing(False)
+    assert seam.sharing_now() is False  # built while on, answers off once the account turns it off
+    set_sharing(True)
+    assert seam.sharing_now() is True
+
+
 def test_a_run_that_pinned_no_connection_gets_no_seam(engine: Engine) -> None:
     """The deterministic-only scan, which is what every scan was before this wire existed, stays one."""
     make_world(engine, with_job=True)
