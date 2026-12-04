@@ -261,6 +261,19 @@ jobs:
         run: docker compose ps -a; docker compose logs --no-color | tail -200
       - if: always()
         run: docker compose down --volumes --remove-orphans
+  # Scans the images the stack builds for fixable HIGH and CRITICAL vulnerabilities (scripts/image_scan.sh). Report-only
+  # for now: the python, postgres, node and nginx base images are moving tags that carry fixed findings the repository
+  # cannot fix itself (docs/foundation/image-scan.md has the counts and the condition for making this block a merge).
+  # The script exits 0 on findings and when a scan cannot run, so a registry or advisory-database outage cannot turn
+  # the pipeline red; the numbers are on the job's summary page.
+  image-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
+      - run: docker compose build
+      - name: Scan the built images
+        run: scripts/image_scan.sh
   migration-rollback:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

@@ -1,0 +1,5 @@
+# Findings accepted for scripts/image_scan.sh. One CVE id per line, each with an expiry so it cannot be forgotten:
+#
+#   CVE-2026-00000 exp:2027-01-31
+#
+# Put the reason in a comment above the line. Nothing is accepted today.
