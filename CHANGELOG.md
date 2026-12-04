@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: the R1.4 reserve selected, unlabelled, and the spent holdout enforced (owner 5, E1 to E4)
+- Evaluation code and docs only; no rule, label, split or threshold changed. Nothing was run on the reserve and no model was run.
+- `holdout-spent.json` names WK-015 and WK-016. `gates.evaluate_half` does not gate spent weaknesses on the holdout and gates every weakness on a reserve; `holdout_guard.check` refuses a gate on a spent weakness.
+- `reports/express-config-baseline-by-split-after-r1-2-fixes.json`: the after-fix run aggregated per half (counts only), with a test that it equals the archived report re-aggregated.
+- `reserve.py`, `reserve-candidates.json`, `reserve-manifest.json`: 100 new MIT repositories pinned to commits, chosen by a salted hash order from 600 search results, kept if they use express and a text search lists a line. The Apache-2.0 and ISC searches were stopped by the unauthenticated search limit. No label, no Semgrep result.
+- `blind_sheet.py reserve` (767 lines), `reserve_labels.py` (two blind readers, adjudication, freeze, one run per configuration) and `arm_results.py` (one scorer for every arm). The reserve cannot be scored until `reserve-labels.json` exists.
+- `docs/foundation/evaluation-reserve.md` gives the steps, the number of positive labels the gates need (about 18), and the limits. Open: the two readers and the adjudicator, the rules-only run on the reserve after the labels freeze, and the model arms.
+
 ## Unreleased: the R1 release manifest refreshed at main 9d32d5e (owner 1, A8)
 - Docs only. Measured at `9d32d5e`. Run: the capability and pack digests from `load_registry()` and `require_valid()` (five changed since the last refresh: CAP-WK-001, 014, 015, 016 and the `configuration` pack, after the rule fixes), `version_manifest.py` and `rules_manifest.py --check` (both exit 0), SHA-256 of the three lock files (unchanged). Read, not run: Alembic head `0021`, the limits version `2026-12-04.starting-5` and `risk-policy-3` from their files, and CI run `47417179997` (success, 14 check runs, including the report-only `image-scan`) from the API.
 - The precision line in the roadmap now names what is measured (the Express corpus, the npm checks, 124 real `.npmrc` files, the dependency matches) and what is not (general code; exposure escalation is not a detection).
