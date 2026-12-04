@@ -192,6 +192,36 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pip install pytest
       - run: python -m pytest analyzer-runtime/tests -q
+      # The same isolation tests against the rootless Podman backend (ADR-038), as the runner user without root.
+      - name: Podman backend, probe image
+        run: |
+          set -e
+          podman --version
+          podman build -t tracex-probe -f analyzer-runtime/tests/Containerfile.probe analyzer-runtime/tests
+      - name: Podman backend, isolation tests
+        env:
+          TRACEX_TEST_BACKEND: podman
+          TRACEX_ANALYZER_IMAGE: localhost/tracex-probe
+        run: python -m pytest analyzer-runtime/tests -q
+      # A real Semgrep scan through Podman, with the worker image (built by Docker, loaded into Podman) as the tool image.
+      - name: Podman backend, real scan with the worker image
+        env:
+          TRACEX_TEST_BACKEND: podman
+        run: |
+          set -e
+          docker build -f backend/Dockerfile.worker -t tracex-worker-tools .
+          # Podman names a loaded Docker archive with its own registry prefix, so take the name it prints.
+          docker save tracex-worker-tools | podman load | tee /tmp/podman-load.txt
+          TRACEX_TEST_TOOL_IMAGE=$(sed -n 's/^Loaded image[^:]*: //p' /tmp/podman-load.txt | head -n 1)
+          test -n "$TRACEX_TEST_TOOL_IMAGE"
+          export TRACEX_TEST_TOOL_IMAGE
+          echo "tool image: $TRACEX_TEST_TOOL_IMAGE"
+          # On failure, put the tail of the output into an annotation: the job log is not readable from outside Actions.
+          if ! python -m pytest analyzer-runtime/tests/test_podman_real_tool.py -q > /tmp/podman-real.txt 2>&1; then
+            body=$(tail -c 3500 /tmp/podman-real.txt | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+            echo "::error title=podman real scan failed::$body"
+            exit 1
+          fi
   docker:
     runs-on: ubuntu-24.04
     steps:
