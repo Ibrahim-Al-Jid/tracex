@@ -16,11 +16,13 @@ separate statement of the rule. It checks that:
 
 The test fails if the rule changes: setting the escalating criticality to `high` fails 8 of its 11 tests.
 
-## One behaviour to know about
+## Evidence is part of the rule
 
-A finding that is `validated` with no stored evidence is escalated like any other validated finding, while its confidence stays
-`low`. ADR-036 gates on the validation state alone, so this is what it says, and the test records it. Whether an escalation should
-also need evidence is a decision for the policy's owner, not changed here.
+A finding that is `validated` with no stored evidence is not escalated. Its confidence is `low`, because the policy does not
+make that claim, and a finding the policy will not call high-confidence is not moved up a band on the same claim. The rationale
+says "no stored evidence, so nothing is escalated". This was first recorded here as the behaviour of the policy, then changed
+by the ADR-036 amendment of 2026-12-04. The matrix test now takes the evidence count into the written rule, and
+`test_risk_exposure_needs_evidence.py` names the case.
 
 ## Not covered
 
