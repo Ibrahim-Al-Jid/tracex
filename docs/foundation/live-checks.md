@@ -49,6 +49,9 @@ carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without 
   inference key verifies with the committed code, and generation, the bounded budget and the duplicate guard work
   against a real endpoint; free endpoints needed the zero-data-retention requirement off, which is why the record says
   what it took to run.
+- [2026-12-04, OpenRouter gateway, on PR #155](live-runs/2026-12-04-openrouter-gateway.md): the same checks rerun by
+  Ibrahim's side against `e56320d`, all three passing on `nvidia/nemotron-3-ultra-550b-a55b:free` with the test-only
+  opt-out above: key verification, a bounded generation with usage recorded, and the duplicate refusal making one call.
 
 ## What was checked without a key
 
