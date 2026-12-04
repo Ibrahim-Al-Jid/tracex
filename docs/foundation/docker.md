@@ -33,3 +33,8 @@ The defect it caught: the API Dockerfile copied a `policies/` directory that exi
 
 ## Not in the stack
 The worker. The sandbox needs bubblewrap with unprivileged user namespaces on the host, or a rootless OCI runner that is not built. Without it no review runs through Docker.
+
+The `maintenance` service is in the stack and needs nothing from the host: one `python -m tracex.worker.maintenance`
+pass every `TRACEX_MAINTENANCE_INTERVAL_SECONDS` (900 by default), which purges projects whose restore window has
+closed, expires abandoned upload intents and deletes Idempotency-Key records past their retention (ADR-034). The
+service itself has not been run on a Docker host; the `docker` CI job only checks that the compose file is valid.
