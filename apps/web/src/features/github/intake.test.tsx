@@ -119,6 +119,16 @@ describe("github intake (B7)", () => {
     expect(calls).not.toContain("POST /v1/github/installations");
   });
 
+  it("asks for an installation before a repository can be chosen", async () => {
+    setup({
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/github/installations": json(200, { items: [], next_cursor: null }),
+    });
+    expect(await screen.findByText(/No installation yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Register an active installation above/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import repository" })).toBeDisabled();
+  });
+
   it("explains a repository list GitHub no longer grants", async () => {
     setup(handlers({
       "GET /v1/github/installations/g1/repositories": json(409, {
