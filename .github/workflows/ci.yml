@@ -141,6 +141,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
       - run: docker compose build
+      # The worker's sandbox (bubblewrap) needs unprivileged user namespaces on the runner, as the isolation job does.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Cold start three times (each time on a new data volume)
         run: |
           set -e
