@@ -359,8 +359,10 @@ class OpenRouterProvider:
     def __init__(self, *, require_zero_data_retention: bool = True) -> None:
         # Zero Data Retention is the deployment's policy, and every wired gateway gets it. A live check against a
         # free OpenRouter endpoint is the one case that needs it off: free endpoints are not zero-data-retention and
-        # answer 404 "No endpoints found matching your data policy" to a request that requires it. Nothing in the
-        # application wiring passes False, so this cannot be turned off by a request, a catalogue entry or a setting.
+        # answer 404 "No endpoints found matching your data policy" to a request that requires it. A request and a
+        # catalogue entry cannot turn it off. The one caller that passes False is the development-only test path in
+        # wiring, behind TRACEX_E2E_ALLOW_NO_ZDR, which settings refuse in every other environment: a run through
+        # that path exercises the journey, not the shipped policy.
         self.require_zero_data_retention = require_zero_data_retention
 
     @staticmethod
