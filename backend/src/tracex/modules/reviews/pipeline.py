@@ -521,6 +521,12 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         # re-inserted here, so a resumed run publishes exactly what a fresh run would.
         occurrences: list[dict[str, Any]] = []
         rejected_claims = 0
+        # The asset declaration the risk policy reads (ADR-036). It is read once, in this transaction, so every finding of
+        # the run is assessed against the same declaration, and it is written onto each assessment beside the result.
+        declared = c.execute(text("SELECT exposure,criticality FROM assets WHERE id=:a AND project_id=:p"),
+                             {"a": ctx.asset_id, "p": p}).first()
+        exposure = declared.exposure if declared is not None else "unknown"
+        criticality = declared.criticality if declared is not None else "unknown"
         history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
         # One finding row per fingerprint, as the unique key says. A rejected model-only claim is not a finding (L1), so
         # it gets no finding row either.
@@ -586,10 +592,10 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             aliases = sorted({a for o in cluster.observations for a in o.get("payload", {}).get("aliases", [])}
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})
             risk = assess(reg.weaknesses.get(wk), status, stored, risk_signals.lookup(aliases),
-                          risk_overrides.current(c, p, fid))
+                          risk_overrides.current(c, p, fid), exposure=exposure, criticality=criticality)
             service.record_risk_assessment(c, project_id=p, occurrence_id=occ, policy_version=POLICY_VERSION_RISK,
                                            severity=risk.severity, confidence=risk.confidence, priority=risk.priority,
-                                           rationale=risk.rationale)
+                                           rationale=risk.rationale, exposure=exposure, criticality=criticality)
             first = cluster.observations[0]["locator"]
             loc0 = ({"path": cluster.path, "start_line": cluster.start_line, "end_line": cluster.end_line}
                     if "start_line" in first else dict(first))  # dependency findings have no line, only a package version
@@ -597,6 +603,7 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
                                 "locator": loc0, "evidence_digest": files[cluster.path].digest,
                                 "merged_observations": len(cluster.observations), "severity": risk.severity,
                                 "confidence": risk.confidence, "priority": risk.priority,
+                                "exposure": exposure, "asset_criticality": criticality,
                                 "occurrence_id": str(occ), "needs_review": status == "needs_review",
                                 "origin": "agent" if is_agent else "rule", "agent_notes": analysis.notes.get(cluster.fingerprint, []),
                                 "validation": {"evidence_level": decision.level, "method": decision.method,
@@ -665,7 +672,9 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             base = [] if model_enabled else ["no model analysis: deterministic rules only"]
         limitations = base + [
             "risk is a rule-based policy: severity comes from the reviewed weakness record, plus KEV and EPSS signals from a "
-            "pinned snapshot for dependency advisories and an owner override when one is set; no CVSS vector or exposure data",
+            "pinned snapshot for dependency advisories, exposure escalation from the asset's declared exposure and business "
+            "criticality, and an owner override when one is set; no CVSS vector is produced, and exposure is a declaration "
+            "the owner makes because nothing in a repository proves internet reachability",
             "exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
             "no formal licence text exists as of 2026-12-02) from pinned snapshots"] + list(analysis.limitations)
         if rejected_claims:

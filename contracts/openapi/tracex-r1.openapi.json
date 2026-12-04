@@ -229,6 +229,37 @@
         "title": "ArtifactOut",
         "type": "object"
       },
+      "AssetDeclarationIn": {
+        "description": "The owner's declaration of how the asset is reached and how important it is (ADR-036). Omitted fields keep their value.",
+        "properties": {
+          "criticality": {
+            "anyOf": [
+              {
+                "pattern": "^(unknown|low|medium|high|critical)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criticality"
+          },
+          "exposure": {
+            "anyOf": [
+              {
+                "pattern": "^(unknown|internal|internet)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exposure"
+          }
+        },
+        "title": "AssetDeclarationIn",
+        "type": "object"
+      },
       "AssetIn": {
         "properties": {
           "identifier": {
@@ -275,6 +306,14 @@
       },
       "AssetOut": {
         "properties": {
+          "criticality": {
+            "title": "Criticality",
+            "type": "string"
+          },
+          "exposure": {
+            "title": "Exposure",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -291,7 +330,9 @@
         "required": [
           "id",
           "identifier",
-          "kind"
+          "kind",
+          "exposure",
+          "criticality"
         ],
         "title": "AssetOut",
         "type": "object"
@@ -2919,9 +2960,81 @@
         "summary": "Create Asset"
       }
     },
+    "/v1/projects/{project_id}/assets/{asset_id}": {
+      "patch": {
+        "description": "The owner declares the asset's exposure and business criticality, which is what the risk policy reads (ADR-036).\n\nNothing in a repository proves internet reachability, so this declaration is the only input the escalation rule\nhas. It applies to the assessments of later scans; a stored assessment keeps the declaration it read.",
+        "operationId": "declare_asset_v1_projects__project_id__assets__asset_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetDeclarationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Declare Asset"
+      }
+    },
     "/v1/projects/{project_id}/findings/{finding_id}/override": {
       "put": {
-        "description": "The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-2).\n\nIt is recorded as a new row and applies to the assessments of later scans. A stored assessment is never edited.",
+        "description": "The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-3).\n\nIt is recorded as a new row and applies to the assessments of later scans. A stored assessment is never edited.",
         "operationId": "override_finding_v1_projects__project_id__findings__finding_id__override_put",
         "parameters": [
           {

@@ -16,19 +16,29 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
-from tracex.core.errors import Conflict, NotFound
+from tracex.core.errors import Conflict, NotFound, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.security import audit
+
+EXPOSURES = ("unknown", "internal", "internet")
+CRITICALITIES = ("unknown", "low", "medium", "high", "critical")
 
 
 @dataclass(frozen=True)
 class Asset:
-    """One asset as the domain sees it."""
+    """One asset as the domain sees it.
+
+    ``exposure`` and ``criticality`` are the owner's declaration, and both default to ``unknown``: code cannot prove
+    internet reachability, so the declaration is the only input the risk policy has (ADR-036).
+    """
 
     asset_id: Any
     identifier: str
     kind: str
     created_at: datetime | None = None
+    exposure: str = "unknown"
+    criticality: str = "unknown"
 
 
 def owned(conn: Connection, *, project_id: Any, asset_id: str) -> Asset:
@@ -38,11 +48,38 @@ def owned(conn: Connection, *, project_id: Any, asset_id: str) -> Asset:
     never learns that an asset it does not own exists.
     """
     aid = parse_id(asset_id)
-    row = conn.execute(text("SELECT id,identifier,kind FROM assets WHERE id=:a AND project_id=:p"),
+    row = conn.execute(text("SELECT id,identifier,kind,exposure,criticality FROM assets WHERE id=:a AND project_id=:p"),
                        {"a": aid, "p": project_id}).first() if aid else None
     if row is None:
         raise NotFound()
-    return Asset(asset_id=row.id, identifier=row.identifier, kind=row.kind)
+    return Asset(asset_id=row.id, identifier=row.identifier, kind=row.kind, exposure=row.exposure,
+                 criticality=row.criticality)
+
+
+def declare(conn: Connection, *, project_id: Any, asset_id: str, exposure: str | None, criticality: str | None,
+            actor_id: Any) -> Asset:
+    """Set how the asset is reached and how important it is, as its owner declares them (ADR-036).
+
+    Both values are optional so one can change without restating the other; a value of ``None`` leaves that field as it
+    is. The change is audited, and it applies to the assessments of later scans: a stored assessment keeps what it read.
+    """
+    if exposure is not None and exposure not in EXPOSURES:
+        raise Unprocessable(f"exposure must be one of {', '.join(EXPOSURES)}")
+    if criticality is not None and criticality not in CRITICALITIES:
+        raise Unprocessable(f"criticality must be one of {', '.join(CRITICALITIES)}")
+    if exposure is None and criticality is None:
+        raise Unprocessable("declare exposure, criticality, or both")
+    asset = owned(conn, project_id=project_id, asset_id=asset_id)
+    row = conn.execute(
+        text("UPDATE assets SET exposure=COALESCE(:e,exposure), criticality=COALESCE(:c,criticality) "
+             "WHERE id=:a AND project_id=:p RETURNING exposure,criticality"),
+        {"e": exposure, "c": criticality, "a": asset.asset_id, "p": project_id}).first()
+    if row is None:  # the asset was deleted between the read and the write; the caller answers as if it never existed
+        raise NotFound()
+    audit.record(conn, event_type="asset.declaration", outcome="allowed", actor_id=actor_id, project_id=project_id,
+                 target_id=str(asset.asset_id), policy_version="risk-policy-3")
+    return Asset(asset_id=asset.asset_id, identifier=asset.identifier, kind=asset.kind, created_at=asset.created_at,
+                 exposure=row.exposure, criticality=row.criticality)
 
 
 def create(conn: Connection, *, project_id: Any, identifier: str) -> Asset:
@@ -62,11 +99,12 @@ def page(conn: Connection, *, project_id: Any, size: int, cursor: str | None, se
     scope = f"assets:{project_id}"
     after = decode_cursor(secret, scope, cursor, 2) if cursor else None
     rows = conn.execute(
-        text("SELECT id,kind,identifier,created_at FROM assets WHERE project_id=:p "
+        text("SELECT id,kind,identifier,created_at,exposure,criticality FROM assets WHERE project_id=:p "
              "AND (CAST(:ts AS timestamptz) IS NULL OR (created_at, id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
              "ORDER BY created_at,id LIMIT :l"),
         {"p": project_id, "l": size + 1, "ts": after[0] if after else None,
          "id": after[1] if after else None}).all()
     found = paginate(rows, size, secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
-    return [Asset(asset_id=r.id, identifier=r.identifier, kind=r.kind, created_at=r.created_at)
+    return [Asset(asset_id=r.id, identifier=r.identifier, kind=r.kind, created_at=r.created_at,
+                  exposure=r.exposure, criticality=r.criticality)
             for r in found.rows], found.next_cursor

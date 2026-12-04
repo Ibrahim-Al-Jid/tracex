@@ -46,7 +46,10 @@ CANDIDATE_DISPOSITIONS = ("open", "validated", "needs_review", "rejected")
 UPLOAD_STATES = ("pending", "finalized", "expired", "rejected")
 PROJECT_STATES = ("active", "deleting", "deleted")
 ACCOUNT_STATES = ("active", "disabled")
-CRITICALITY = ("low", "medium", "high", "critical")
+CRITICALITY = ("unknown", "low", "medium", "high", "critical")
+# How an asset is reached, as its owner declares it (ADR-036). Code cannot confirm internet exposure, so the declaration is
+# the only input, and the default is "unknown", which escalates nothing.
+EXPOSURES = ("unknown", "internal", "internet")
 
 
 def _col_id() -> sa.Column[Any]:
@@ -255,9 +258,11 @@ check(rate_limit_buckets, "key_len", "length(bucket_key) BETWEEN 1 AND 128")
 check(rate_limit_buckets, "tokens_nonneg", "tokens >= 0")
 sa.Index("ix_rate_limit_buckets_refilled_at", rate_limit_buckets.c.refilled_at)
 
-assets = table("assets", c("kind", sa.Text), c("identifier", sa.Text), c("criticality", sa.Text, default="'medium'"), mutable=True)
+assets = table("assets", c("kind", sa.Text), c("identifier", sa.Text), c("criticality", sa.Text, default="'unknown'"),
+               c("exposure", sa.Text, default="'unknown'"), mutable=True)
 assets.append_constraint(sa.UniqueConstraint("project_id", "kind", "identifier"))
 check(assets, "criticality", _in("criticality", CRITICALITY))
+check(assets, "exposure", _in("exposure", EXPOSURES))
 check(assets, "kind", _in("kind", ("source",)))  # R2 adds url/openapi through a migration
 
 artifacts = table("artifacts", c("asset_id", UUID), c("kind", sa.Text), c("label", sa.Text))
@@ -495,12 +500,18 @@ risk_assessments = table(
     "risk_assessments", c("occurrence_id", UUID), c("policy_version", sa.Text), c("score", sa.Numeric(3, 1), nullable=True),
     c("vector", sa.Text, nullable=True), c("cvss_version", sa.Text, nullable=True), c("severity", sa.Text),
     c("confidence", sa.Text), c("priority", sa.Text), c("rationale", sa.Text),
+    # The asset declaration the assessment used, kept with it so a later change to the asset does not rewrite history
+    # (ADR-036). Null on the assessments policy 2 wrote, which read neither.
+    c("exposure", sa.Text, nullable=True), c("asset_criticality", sa.Text, nullable=True),
 )
 project_fk(risk_assessments, "occurrence_id", "finding_occurrences")
 check(risk_assessments, "score_range", "score IS NULL OR (score >= 0 AND score <= 10)")
 check(risk_assessments, "severity", _in("severity", ("none", "low", "medium", "high", "critical", "unassessed")))
 check(risk_assessments, "priority", _in("priority", ("P0", "P1", "P2", "P3", "triage", "excluded")))
 check(risk_assessments, "vector_needs_version", "(vector IS NULL) = (cvss_version IS NULL)")
+check(risk_assessments, "exposure", "exposure IS NULL OR exposure IN ('unknown', 'internal', 'internet')")
+check(risk_assessments, "asset_criticality",
+      "asset_criticality IS NULL OR asset_criticality IN ('unknown', 'low', 'medium', 'high', 'critical')")
 risk_assessments.append_constraint(sa.UniqueConstraint("occurrence_id", "policy_version"))
 
 coverage_records = table(

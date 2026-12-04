@@ -44,8 +44,8 @@ def _sig(epss: float | None, kev: bool = False) -> Signal:
 
 # ---- policy -----------------------------------------------------------------------------------------------------
 
-def test_policy_version_is_2():
-    assert POLICY_VERSION == "risk-policy-2"
+def test_policy_version_is_3():
+    assert POLICY_VERSION == "risk-policy-3"
 
 
 def test_no_signal_changes_nothing():
@@ -219,7 +219,7 @@ def test_signals_raise_the_priority_of_a_dependency_finding_with_a_stated_reason
         why = {r.fingerprint: r.rationale for r in c.execute(text(
             "SELECT f.fingerprint, a.rationale FROM risk_assessments a JOIN finding_occurrences o ON o.id=a.occurrence_id "
             "JOIN findings f ON f.id=o.finding_id"))}
-        assert {a.policy_version for a in c.execute(text("SELECT policy_version FROM risk_assessments"))} == {"risk-policy-2"}
+        assert {a.policy_version for a in c.execute(text("SELECT policy_version FROM risk_assessments"))} == {"risk-policy-3"}
     raised = [f for f in findings.values() if f["priority"] != "triage"]
     assert raised, "lodash GHSA-35jh has an EPSS above 0.1 in the pinned data"
     assert all("EPSS" in why[f["fingerprint"]] and "raised from triage" in why[f["fingerprint"]] for f in raised)

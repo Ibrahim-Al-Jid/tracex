@@ -300,7 +300,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
     @app.put("/v1/projects/{project_id}/findings/{finding_id}/override", response_model=OverrideOut)
     def override_finding(project_id: str, finding_id: str, body: OverrideIn, idempotency_key: idempotency.IdempotencyKey,
                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
-        """The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-2).
+        """The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-3).
 
         It is recorded as a new row and applies to the assessments of later scans. A stored assessment is never edited.
         """

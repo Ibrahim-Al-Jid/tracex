@@ -38,6 +38,15 @@ class AssetOut(BaseModel):
     id: str
     identifier: str
     kind: str
+    exposure: str
+    criticality: str
+
+
+class AssetDeclarationIn(BaseModel):
+    """The owner's declaration of how the asset is reached and how important it is (ADR-036). Omitted fields keep their value."""
+
+    exposure: str | None = Field(default=None, pattern=r"^(unknown|internal|internet)$")
+    criticality: str | None = Field(default=None, pattern=r"^(unknown|low|medium|high|critical)$")
 
 
 class AssetListOut(BaseModel):
@@ -86,7 +95,31 @@ def register(app: FastAPI, d: Deps) -> None:
                      conn: Connection = Depends(conn_dep)) -> AssetOut:
         proj = project_for(conn, p, project_id)
         asset = assets.create(conn, project_id=proj.id, identifier=body.identifier)
-        return AssetOut(id=str(asset.asset_id), identifier=asset.identifier, kind=asset.kind)
+        return AssetOut(id=str(asset.asset_id), identifier=asset.identifier, kind=asset.kind,
+                        exposure=asset.exposure, criticality=asset.criticality)
+
+    @app.patch("/v1/projects/{project_id}/assets/{asset_id}", response_model=AssetOut)
+    def declare_asset(project_id: str, asset_id: str, body: AssetDeclarationIn,
+                      idempotency_key: idempotency.IdempotencyKey, p: Principal = Depends(principal_dep),
+                      conn: Connection = Depends(conn_dep)) -> Any:
+        """The owner declares the asset's exposure and business criticality, which is what the risk policy reads (ADR-036).
+
+        Nothing in a repository proves internet reachability, so this declaration is the only input the escalation rule
+        has. It applies to the assessments of later scans; a stored assessment keeps the declaration it read.
+        """
+        proj = project_for(conn, p, project_id)
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="asset.declare", key=idempotency_key,
+                                 project_id=proj.id,
+                                 payload={"asset_id": asset_id, "exposure": body.exposure,
+                                          "criticality": body.criticality})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
+        asset = assets.declare(conn, project_id=proj.id, asset_id=asset_id, exposure=body.exposure,
+                               criticality=body.criticality, actor_id=p.account_id)
+        view = AssetOut(id=str(asset.asset_id), identifier=asset.identifier, kind=asset.kind,
+                        exposure=asset.exposure, criticality=asset.criticality).model_dump()
+        done.record(status_code=200, body=view)
+        return view
 
     @app.get("/v1/projects/{project_id}/assets", response_model=AssetListOut)
     def list_assets(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
@@ -94,7 +127,8 @@ def register(app: FastAPI, d: Deps) -> None:
         proj = project_for(conn, p, project_id)
         rows, next_cursor = assets.page(conn, project_id=proj.id, size=page_size(limits, limit), cursor=cursor,
                                         secret=d.secret)
-        return AssetListOut(items=[AssetOut(id=str(r.asset_id), kind=r.kind, identifier=r.identifier) for r in rows],
+        return AssetListOut(items=[AssetOut(id=str(r.asset_id), kind=r.kind, identifier=r.identifier,
+                                            exposure=r.exposure, criticality=r.criticality) for r in rows],
                             next_cursor=next_cursor)
 
     @app.get("/v1/projects/{project_id}/artifacts", response_model=ArtifactListOut)

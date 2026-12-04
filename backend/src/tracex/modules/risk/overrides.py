@@ -1,4 +1,4 @@
-"""Owner override of one finding's priority (risk-policy-2).
+"""Owner override of one finding's priority (risk-policy-3).
 
 Append-only history in `finding_overrides`: the newest row for a finding is the one in force, and a row with no priority
 removes the override. An override is applied to the risk assessment of later runs (the pipeline reads it when it
@@ -41,4 +41,4 @@ def set_override(conn: Connection, project_id: Any, finding_id: Any, priority: s
     conn.execute(text("INSERT INTO finding_overrides(project_id,finding_id,priority,reason,actor_id) VALUES (:p,:f,:pr,:r,:a)"),
                  {"p": project_id, "f": finding_id, "pr": priority, "r": reason, "a": actor_id})
     audit.record(conn, event_type="finding.override" if priority else "finding.override_removed", outcome="allowed",
-                 actor_id=actor_id, project_id=project_id, target_id=str(finding_id), policy_version="risk-policy-2")
+                 actor_id=actor_id, project_id=project_id, target_id=str(finding_id), policy_version="risk-policy-3")
