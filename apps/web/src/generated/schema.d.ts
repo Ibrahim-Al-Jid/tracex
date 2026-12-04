@@ -72,6 +72,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account/code-sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Code Sharing */
+        get: operations["get_code_sharing_v1_account_code_sharing_get"];
+        /**
+         * Set Code Sharing
+         * @description Choose whether a scan that uses a model may send source code to it. Off by default.
+         *
+         *     Setting the same value twice changes nothing, so the route needs no Idempotency-Key. The worker reads the
+         *     value on each run (``seam.share_code_for_run``), so the next run follows it and a run already started keeps
+         *     what it started with.
+         */
+        put: operations["set_code_sharing_v1_account_code_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/github/installations": {
         parameters: {
             query?: never;
@@ -393,6 +418,11 @@ export interface paths {
         /**
          * Import Repository
          * @description Read one granted repository at one commit into the project, as an artifact a scan can run against.
+         *
+         *     Three short transactions around the GitHub fetch, so no database transaction waits on GitHub: (1) check the
+         *     caller's project, asset and installation and look up the idempotency key; (2) fetch, with no connection held;
+         *     (3) take the key's lock again, re-check, store and record. Two requests with one key can both fetch; the lock
+         *     in (3) lets one write and replays the other.
          */
         post: operations["import_repository_v1_projects__project_id__github_intakes_post"];
         delete?: never;
@@ -748,6 +778,16 @@ export interface components {
             identifier: string;
             /** Kind */
             kind: string;
+        };
+        /** CodeSharingIn */
+        CodeSharingIn: {
+            /** Share Code With Models */
+            share_code_with_models: boolean;
+        };
+        /** CodeSharingOut */
+        CodeSharingOut: {
+            /** Share Code With Models */
+            share_code_with_models: boolean;
         };
         /** ConnectionIn */
         ConnectionIn: {
@@ -1336,6 +1376,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_code_sharing_v1_account_code_sharing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSharingOut"];
+                };
+            };
+        };
+    };
+    set_code_sharing_v1_account_code_sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeSharingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSharingOut"];
                 };
             };
             /** @description Validation Error */

@@ -37,6 +37,8 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | POST | `/auth/password-reset/confirm` | Anyone, no session yet | - | Origin only | - | - | Set a new password from a reset token |
 | POST | `/auth/password-reset/request` | Anyone, no session yet | - | Origin only | - | - | Start a password reset |
 | POST | `/auth/register` | Anyone, no session yet | - | Origin only | - | - | Create an account |
+| GET | `/v1/account/code-sharing` | Signed-in account | - | - | 401 | - | Whether scans may send source code to a model |
+| PUT | `/v1/account/code-sharing` | Signed-in account | - | Required | 401 | - | Choose whether scans may send source code to a model |
 | GET | `/v1/github/installations` | Signed-in account | - | - | 401 | - | List the caller's GitHub installations |
 | POST | `/v1/github/installations` | Signed-in account | - | Required | 401 | - | Register a GitHub App installation (read-only) |
 | GET | `/v1/github/installations/{github_connection_id}/repositories` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Repositories an installation grants |

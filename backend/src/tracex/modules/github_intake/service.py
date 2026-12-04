@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -97,25 +98,38 @@ def repositories(conn: Connection, client: GitHubClient, account_id: UUID, conne
         raise Unavailable("GitHub could not be reached.") from None
 
 
-def import_repository(conn: Connection, client: GitHubClient, store: ObjectStore, limits: Limits, *, account_id: UUID,
-                      project_id: UUID, asset_id: UUID, github_connection_id: str, full_name: str, ref: str | None
-                      ) -> dict[str, Any]:
-    """Read one repository at one commit and keep it as an artifact, exactly as an uploaded archive is kept.
+@dataclass(frozen=True)
+class Snapshot:
+    """What GitHub returned for one repository at one commit, normalised and validated, with its digest."""
 
-    Nothing is cloned and no URL is accepted: the repository has to be one this installation was granted, the ref is
-    resolved to a commit id by GitHub, and that id is what is stored. The same commit is stored once per project
-    (the archive is normalised, so its digest depends only on the files), and a second import of it reuses the bytes.
-    """
+    commit: str
+    data: bytes
+    digest: str
+
+
+def open_installation(conn: Connection, account_id: UUID, github_connection_id: str) -> Any:
+    """The caller's installation row, or the revoked answer. Phase one of an import: a short read, no GitHub call."""
     row = owned_installation(conn, account_id, github_connection_id)
     if row.state == "revoked":
         raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.")
-    wanted = ref or "HEAD"
+    return row
+
+
+def mark_revoked(conn: Connection, account_id: UUID, installation_row_id: UUID) -> None:
+    conn.execute(text("UPDATE github_connections SET state='revoked', updated_at=now() WHERE id=:i"),
+                 {"i": installation_row_id})
+    audit.record(conn, event_type="github_connection.revoked", outcome="allowed", actor_id=account_id,
+                 target_id=str(installation_row_id))
+
+
+def read_snapshot(client: GitHubClient, limits: Limits, *, install_id: str, full_name: str, wanted: str) -> Snapshot:
+    """Fetch, unwrap and validate one repository at one commit. Holds no database connection: it can take as long as
+    GitHub takes (up to three bounded calls), and nothing else waits on it.
+
+    ``AccessRevoked`` is not translated here: the caller records it in its own transaction and then answers.
+    """
     try:
-        pinned = client.fetch_snapshot(row.install_id, full_name, wanted, limits.zip_max_compressed_bytes)
-    except AccessRevoked:
-        conn.execute(text("UPDATE github_connections SET state='revoked', updated_at=now() WHERE id=:i"), {"i": row.id})
-        audit.record(conn, event_type="github_connection.revoked", outcome="allowed", actor_id=account_id, target_id=str(row.id))
-        raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.") from None
+        pinned = client.fetch_snapshot(install_id, full_name, wanted, limits.zip_max_compressed_bytes)
     except RepositoryNotGranted:
         raise Unprocessable("This installation was not granted that repository.", code="github_repository_not_granted") from None
     except RefNotFound:
@@ -129,15 +143,24 @@ def import_repository(conn: Connection, client: GitHubClient, store: ObjectStore
         validate_zip(data, limits)
     except ArchiveRejected as exc:
         raise Unprocessable(f"Repository archive rejected: {exc.code}", code="archive_rejected") from None
-    digest = hashlib.sha256(data).hexdigest()
+    return Snapshot(pinned.commit, data, hashlib.sha256(data).hexdigest())
+
+
+def store_snapshot(conn: Connection, store: ObjectStore, *, account_id: UUID, project_id: UUID, asset_id: UUID,
+                   row: Any, full_name: str, wanted: str, snapshot: Snapshot) -> dict[str, Any]:
+    """Keep a snapshot as an artifact, exactly as an uploaded archive is kept.
+
+    The same commit is stored once per project (the archive is normalised, so its digest depends only on the files),
+    and a second import of it reuses the bytes.
+    """
     existing = conn.execute(
         text("SELECT object_key, object_version FROM artifact_versions WHERE project_id=:p AND digest=:d "
-             "ORDER BY created_at, id LIMIT 1"), {"p": project_id, "d": digest}).first()
+             "ORDER BY created_at, id LIMIT 1"), {"p": project_id, "d": snapshot.digest}).first()
     if existing is not None:
         key, version, reused = existing.object_key, existing.object_version, True
     else:
         try:
-            stored = store.put(f"projects/{project_id}/artifacts/github-{new_id()}.zip", data)
+            stored = store.put(f"projects/{project_id}/artifacts/github-{new_id()}.zip", snapshot.data)
         except ObjectStoreError:
             raise Unprocessable("Object could not be stored.") from None
         key, version, reused = stored.key, stored.version, False
@@ -147,9 +170,9 @@ def import_repository(conn: Connection, client: GitHubClient, store: ObjectStore
     version_id = conn.execute(
         text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes,provenance) "
              "VALUES (:p,:a,:k,:v,:d,:s,CAST(:prov AS jsonb)) RETURNING id"),
-        {"p": project_id, "a": art, "k": key, "v": version, "d": digest, "s": len(data),
-         "prov": json.dumps({"github": {"repository": full_name, "commit": pinned.commit, "ref": wanted,
+        {"p": project_id, "a": art, "k": key, "v": version, "d": snapshot.digest, "s": len(snapshot.data),
+         "prov": json.dumps({"github": {"repository": full_name, "commit": snapshot.commit, "ref": wanted,
                                         "installation_id": row.install_id}, "reused": reused})}).scalar_one()
     audit.record(conn, event_type="github_intake.import", outcome="allowed", actor_id=account_id, target_id=str(version_id))
     return {"artifact_id": str(art), "artifact_version_id": str(version_id), "reused": reused,
-            "repository": full_name, "commit": pinned.commit, "ref": wanted}
+            "repository": full_name, "commit": snapshot.commit, "ref": wanted}
