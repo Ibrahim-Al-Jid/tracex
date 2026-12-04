@@ -31,6 +31,9 @@ behaviour except the secret store fix listed first.
    session secret as not rotatable once secrets are stored. The AWS store option avoids the problem.
 2. **Unpinned base images.** `backend/Dockerfile` uses `python:3.12-slim`; the compose file and CI use `postgres:16`
    and an nginx tag. A tag moves. Pin by digest once the staging host exists, and let a dated PR move the digest.
+   The images are now scanned (`scripts/image_scan.sh`, CI job `image-scan`, report only; see `image-scan.md`), which
+   shows what a pin would be worth: the first run listed fixable HIGH and CRITICAL findings in all four, most in
+   `nginx:1.27-alpine`. The scan does not pin anything.
    The tools themselves (Semgrep, OSV-Scanner, the advisory snapshot) are already pinned and checked in CI.
 3. **Backup retention is declared, not enforced.** `backup_retention_days` (30) is validated in
    `core/limits.py` but nothing creates or prunes backups. Deleted-project retention is a separate, decided and
@@ -40,7 +43,7 @@ behaviour except the secret store fix listed first.
 4. **Required checks.** Branch protection requires 5 of the 8 CI jobs. `web-e2e`, `web-e2e-real` and
    `migration-rollback` run but do not block a merge. Read from the public API on 4 Dec 2026 (classic protection on
    `main`, GitHub Actions app). Whether strict mode is on was not visible. Changing it is a repository settings
-   action for the owner.
+   action for the owner. The new `image-scan` job is not required either.
 
 ## Not reviewed
 
