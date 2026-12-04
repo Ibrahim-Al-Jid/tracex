@@ -117,9 +117,13 @@ def test_recorded_cost_follows_the_configured_prices(engine) -> None:
 
 
 def test_unpriced_models_record_no_cost(engine) -> None:
+    """A model the catalogue does not price records no cost: NULL means "not priced here", never "free"."""
     world = make_world(engine)
     scope = UsageScope(world["project_id"], world["run_id"], _agent_run(engine, world))
-    model_gateway, _ = _gateway(sink=ModelUsageWriter(engine, scope))
+    selector = ModelSelector({"openai": ProviderProfile(models={"gpt-5.4-mini": ModelProfile(
+        max_output_tokens=2048, timeout_seconds=30, allow_temperature=False,
+    )})})
+    model_gateway, _ = _gateway(selector=selector, sink=ModelUsageWriter(engine, scope))
     asyncio.run(model_gateway.generate(CONNECTION, _request(), model_gateway.new_budget(), uuid.uuid4()))
     with engine.connect() as conn:
         assert conn.execute(model_usage.select()).one().cost is None
