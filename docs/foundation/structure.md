@@ -17,6 +17,7 @@ move so a move can be argued with before it is made.
 
 Kept as they are, with the reason written down so a later pass does not reopen them:
 
+- `modules/github_intake/` (the read-only GitHub client seam, its offline stub and the installation records) and `api/routes_github.py`.
 - `intelligence/models/` (gateway, providers, budget, outage) and `modules/model_connections/` (connection storage and
   verification) are two homes for model code, but they are two different jobs: the model layer and the module that owns
   a customer's connection. The boundary belongs in a docstring in each, not in a move.

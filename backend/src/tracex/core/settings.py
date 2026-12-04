@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     allowed_origins: list[str] = ["https://localhost"]
 
+    # GitHub App read-only intake (R1.6). Off unless an App id is set. The private key is never a setting: it lives in
+    # the secret store and this names its reference, read only when intake is on.
+    github_app_id: str = ""
+    github_app_key_ref: str = ""
+    github_timeout_seconds: float = Field(default=10, gt=0, le=60)
+
     runtime_endpoint: str = "local-bwrap"
     analyzer_tool_root: Path | None = None
 
@@ -97,6 +103,15 @@ class Settings(BaseSettings):
         if v.get_secret_value() and len(v.get_secret_value()) < 32:
             raise ValueError("TRACEX_SESSION_SECRET must be at least 32 characters")
         return v
+
+    @property
+    def github_enabled(self) -> bool:
+        return bool(self.github_app_id)
+
+    def require_github_key_ref(self) -> str:
+        if self.github_enabled and not self.github_app_key_ref:
+            raise RuntimeError("TRACEX_GITHUB_APP_KEY_REF is required when TRACEX_GITHUB_APP_ID is set")
+        return self.github_app_key_ref
 
     def require_session_secret(self) -> bytes:
         value = self.session_secret.get_secret_value()

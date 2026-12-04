@@ -33,6 +33,8 @@ STATUS_BY_CODE: Final[dict[str, int]] = {
     "limit_exceeded": 413,
     "unprocessable": 422,
     "archive_rejected": 422,
+    "github_access_revoked": 409,
+    "github_permissions_not_read_only": 422,
     "invalid_email": 422,
     "weak_password": 422,
     "quota_exceeded": 429,

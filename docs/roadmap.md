@@ -46,7 +46,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
 | R1.5 | Controlled specialists and activity | P5 | In progress |
-| R1.6 | GitHub read-only intake | G1 | Not started |
+| R1.6 | GitHub read-only intake | G1 | In progress (installations contract done, intake at a pinned commit and ZIP parity not started) |
 | R1.7 | Hardening, pilot and release gate | Q1, B3 | Not started |
 | R2.1 | OpenAPI and supplied evidence intake | E1 | Not started |
 | R2.2 | Contract checks, provenance and gate | E1 | Not started |
@@ -216,7 +216,7 @@ Implemented: [model gateway, provider adapters, connection verification and shar
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
-Done: nothing. Not done: everything in the scope above.
+Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Not done: reading files at a pinned commit, ZIP parity, any run against the real GitHub API. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
 ### R1.5 Controlled specialists and activity (P5) - In progress
 
@@ -226,16 +226,16 @@ D7 (redaction and scope tests): built and tested, ADR-033. The redacting log han
 Done (D6): persisted activity and partial recovery: committed checkpoints with digest-verified resume, per-attempt persisted activity projected into the status route, static fallback on provider outage, partial reports whose coverage says exactly what ran, and the shared review budget restored across attempts (ADR-032, `docs/foundation/review-activity.md`).
 Done: D5, D6 and D7. Not done: the R1.4 corpus and thresholds the specialists draw on, and wiring a model connection into scan creation so the running app can dispatch the units the seams accept.
 
-### R1.6 GitHub read-only intake (G1) - Not started
+### R1.6 GitHub read-only intake (G1) - In progress
 
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
-Done: nothing. Not done: everything in the scope above.
+Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Not done: reading files at a pinned commit, ZIP parity, any run against the real GitHub API. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
 Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. Depends on R1.5, R1.6 and R1.4.
 Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder): `docs/releases/r1-release-manifest.md`.
-Done: nothing. Not done: everything in the scope above.
+Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Not done: reading files at a pinned commit, ZIP parity, any run against the real GitHub API. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
 ---
 
