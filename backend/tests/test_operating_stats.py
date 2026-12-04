@@ -17,7 +17,7 @@ def test_an_empty_database_reports_zeroes_not_errors(engine) -> None:  # type: i
         out = collect(c, NOW)
     assert out["queue"] == {"queued": 0, "leased": 0, "oldest_queued_age_seconds": None}
     assert out["stages"] == out["analyzers"] == out["models"] == []
-    assert out["not_measured"] == ["cache_hits", "time_to_first_usable_result"]
+    assert out["not_measured"] == ["time_to_first_usable_result"]
 
 
 def test_stage_analyzer_model_and_queue_figures(engine) -> None:  # type: ignore[no-untyped-def]
