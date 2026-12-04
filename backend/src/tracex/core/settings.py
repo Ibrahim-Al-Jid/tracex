@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     github_app_key_ref: str = ""
     github_timeout_seconds: float = Field(default=10, gt=0, le=60)
 
+    # Alert watcher (F2): how often it checks, how long a still-firing alert waits before it is announced again, and the
+    # optional webhook. The webhook URL is a credential for the channel, so it is a secret. Empty means log only.
+    alert_interval_seconds: int = Field(default=60, ge=10, le=3600)
+    alert_repeat_seconds: int = Field(default=900, ge=60, le=86400)
+    alert_webhook_url: SecretStr = Field(default=SecretStr(""))
+
     runtime_endpoint: str = "local-bwrap"
     analyzer_tool_root: Path | None = None
     # How many static-analysis tools one review may run at once (R1.7, F3). 1 is the serial baseline. Each tool is a

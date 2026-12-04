@@ -73,6 +73,22 @@ services:
       migrate: {condition: service_completed_successfully}
       api: {condition: service_healthy}
 
+  # The alert watcher (F2): checks the queue alerts every TRACEX_ALERT_INTERVAL_SECONDS and prints one JSON line when an alert
+  # starts firing, is still firing after TRACEX_ALERT_REPEAT_SECONDS, or clears (`docker compose logs alerts`). The log is the
+  # alert path that always works; TRACEX_ALERT_WEBHOOK_URL adds a webhook when someone sets one. It reads only the jobs
+  # table, so it keeps working when the API or the worker is down, and it needs neither bubblewrap nor the data volume.
+  alerts:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: ["python", "-m", "tracex.worker.alerts", "--watch"]
+    environment:
+      <<: *backend-env
+      TRACEX_ALERT_INTERVAL_SECONDS: "${TRACEX_ALERT_INTERVAL_SECONDS:-60}"
+      TRACEX_ALERT_REPEAT_SECONDS: "${TRACEX_ALERT_REPEAT_SECONDS:-900}"
+      TRACEX_ALERT_WEBHOOK_URL: "${TRACEX_ALERT_WEBHOOK_URL:-}"
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
   # The review worker: claims scan jobs and runs Semgrep and OSV-Scanner inside bubblewrap (backend/Dockerfile.worker).
   # Without it a scan stays queued forever. bubblewrap needs to create user, mount and PID namespaces and mount /proc,
   # which Docker's default seccomp profile, AppArmor profile and masked /proc paths forbid, so this one service
