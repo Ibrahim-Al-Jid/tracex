@@ -17,7 +17,8 @@ from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
-from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
+from tracex.infrastructure.observability import metrics
+from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks, request_id_var
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.intelligence.models import wiring
 from tracex.intelligence.models.gateway import ModelGateway
@@ -69,6 +70,10 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     # A job that waited in the queue is a queue that is falling behind, and nothing else reports it. The threshold is
     # an alert, not a refusal: the job still runs, and the line carries the age so the size of the backlog is visible.
     waited = (claimed_at - job.queued_at).total_seconds()
+    # One id for everything this job writes to the log and the audit trail, so a report can be followed from the
+    # job's first log line to its last (the API's request id is a different, per-request id).
+    request_id_var.set(f"job-{job.job_id}")
+    metrics.observe("job_queue_age_seconds", waited)
     if waited > limits.queue_age_alert_seconds:
         log.warning("job %s waited %.0fs in the queue, past the %ds alert threshold",
                     job.job_id, waited, limits.queue_age_alert_seconds)
@@ -88,10 +93,16 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
 
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
+    started = time.monotonic()
+    outcome = "error"
     try:
-        return pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now(),
-                                    specialists=specialists, clock=now, seam_for=seam_for)
+        result = pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root),
+                                      now(), specialists=specialists, clock=now, seam_for=seam_for)
+        outcome = "done"
+        return result
     finally:
+        metrics.observe("job_duration_seconds", time.monotonic() - started, outcome=outcome)
+        request_id_var.set("-")
         stop.set()
         beat_thread.join(timeout=5.0)
 
