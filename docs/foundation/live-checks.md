@@ -84,5 +84,8 @@ carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without 
   `backend/tests/test_aws_secret_store.py`: a secret scheduled for deletion and an unknown reference read as permanent
   misses, an `AccessDeniedException` reads as a refused permission, and anything else reads as an outage. What the real
   service answers is unverified until the live check runs.
+- **Running the ones that need no key.** `make no-key-checks` runs the checks above that need no credential (ruff,
+  mypy, the OpenAPI contract and the web types) in one command, which is the same set CI runs on every push. The
+  checks that need a key stay manual, and each one is recorded with `scripts/record_live_check.py`.
 - **What no check here covers.** The scan check needs Semgrep and `bwrap` on the host as well as a key, and neither
   this host's test run nor CI supplies a key, so nothing in this repository has run a real scan with a real model.
