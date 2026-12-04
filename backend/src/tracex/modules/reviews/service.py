@@ -24,6 +24,7 @@ from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.modules.model_connections import selection
 from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import ReportIntegrity, load_report
@@ -117,6 +118,11 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
 
     ``digest`` is the idempotency digest of the request, recorded on the review so a retry with the same key and a
     different body cannot create a second review.
+
+    The run also records the model connection it was created with (D5). The choice is made here, under the account
+    lock the caller took, so two scans created at the same moment pin the same connection, and an account with no
+    verified connection creates the deterministic-only scan instead of failing: the worker sees no connection and
+    skips the specialist stage with ``model_not_configured``.
     """
     limiter.check("scan", str(account_id))
     active = conn.execute(
@@ -136,8 +142,10 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
         {"p": project_id, "d": digest, "k": key, "a": account_id}).scalar()
     if rid is None:  # defensive: the account lock above already serialises this key
         raise Conflict("A request with this Idempotency-Key is in progress.")
-    run = conn.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
-                       {"p": project_id, "r": rid}).scalar_one()
+    pinned = selection.select_for_scan(conn, account_id)
+    run = conn.execute(
+        text("INSERT INTO review_runs(project_id,review_id,model_connection_id) VALUES (:p,:r,:m) RETURNING id"),
+        {"p": project_id, "r": rid, "m": pinned.connection_id if pinned is not None else None}).scalar_one()
     # The manifest records the configuration this request applied: the limits digest here, and the rule-pack and
     # tool-version digest of each tool run in tool_runs.config_digest (blueprint 03). No endpoint reads the manifest
     # yet; the read arrives with the stage that exposes it.
