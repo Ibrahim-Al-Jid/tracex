@@ -11,7 +11,9 @@ are three. These queries read what the worker persisted, so one command answers 
 * tool cache: hits, misses and hit rate per tool, from the ``cache_hit:`` and ``cache_miss:`` rows a review writes when the
   cache is on (all zero rows, so an empty list, while it is off).
 
-Not here, because nothing records it yet: time to first usable result.
+* time to first usable result: seconds from the scan being requested (``review_runs.created_at``, so queue wait counts)
+  to its report stage completing, for runs that published a report (completed or partial).
+
 Only counts, durations, tokens, cost and the ids already in the tables' own vocabulary are returned: no project,
 account or run identifier, no file name, no prompt.
 """
@@ -42,6 +44,14 @@ SELECT split_part(task_id, chr(58), 2) AS tool,
        count(*) FILTER (WHERE task_id LIKE 'cache\\_miss:%') AS misses
 FROM resource_usage WHERE created_at >= :since AND task_id LIKE 'cache\\_%' GROUP BY 1 ORDER BY 1
 """
+_FIRST_RESULT = """
+SELECT count(*) AS n,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM s.ended_at - r.created_at)) AS p50,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM s.ended_at - r.created_at)) AS p95
+FROM review_runs r JOIN stage_runs s ON s.project_id = r.project_id AND s.run_id = r.id
+WHERE s.stage_id = 'report' AND s.state = 'completed' AND s.ended_at IS NOT NULL AND s.ended_at >= :since
+  AND r.state IN ('completed', 'partial')
+"""
 _MODELS = """
 SELECT provider, COALESCE(model, '') AS model, status, count(*) AS n,
        sum(tokens_in) AS tokens_in, sum(tokens_out) AS tokens_out, sum(charged_tokens) AS charged_tokens,
@@ -64,6 +74,7 @@ def _num(v: Any) -> float | None:
 def collect(conn: Connection, now: datetime, window: timedelta = timedelta(hours=24)) -> dict[str, Any]:
     since = now - window
     q = conn.execute(text(_QUEUE)).one()
+    first = conn.execute(text(_FIRST_RESULT), {"since": since}).one()
     return {
         "window_seconds": int(window.total_seconds()),
         "queue": {
@@ -90,5 +101,6 @@ def collect(conn: Connection, now: datetime, window: timedelta = timedelta(hours
              "cost": _num(r.cost), "p50_provider_wait_ms": _num(r.p50_ms), "p95_provider_wait_ms": _num(r.p95_ms)}
             for r in conn.execute(text(_MODELS), {"since": since})
         ],
-        "not_measured": ["time_to_first_usable_result"],
+        "time_to_first_usable_result": {"count": int(first.n), "p50_seconds": _num(first.p50), "p95_seconds": _num(first.p95)},
+        "not_measured": [],
     }
