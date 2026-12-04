@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the backend CI job is split over four machines (owner 1)
+- `.github/workflows/ci.yml`: the old `backend` job (about 15 minutes, 13 of them pytest) is now `backend-static` (ruff, mypy strict, OpenAPI check, version manifest, advisory snapshot, compose config), `backend-tests (1)` to `(4)` (the suite split by test) and an aggregate job that is still called `backend`. The aggregate fails unless the static job and all four shards passed and the test ids the shards ran, put together, equal a full collection exactly, each once. Every check the old job ran still runs; nothing was loosened and mypy stays strict.
+- `backend/tests/conftest.py`: with `TRACEX_TEST_SHARD=i/n` a run keeps every n-th test of the sorted test ids (disjoint, deterministic, no timing data needed). Unset, every test runs as before. Checked here: 1,398 tests collected, the four shards select 350, 350, 349 and 349 and their union is the full list with no repeats. Not measured here: the new wall-clock time, which only a CI run shows.
+- Why not pytest-xdist: every test already gets its own database, but GitHub's runners have few cores, and several tests assert timings and shared limits that parallel workers on one machine would disturb. Separate machines keep each test's environment as it was.
+- Checks on a pull request are now: `backend`, `backend-static`, `backend-tests (1..4)` and the seven others. Branch protection that requires `backend` keeps working, because the aggregate keeps that name.
+
 ## Unreleased: the docs are brought up to date with `main` at 4748ac3 (owner 1)
 - Docs and configuration only; no code, schema or contract changes. Every claim below was checked against the code, the CI run or a script run on `4748ac3`.
 - `README.md`: the current-stage paragraph now says what exists (GitHub intake routes, opt-in model use, code sharing, the web screens, no worker in Docker) and what does not (any real GitHub or real-model run), and no longer points at a PR branch.
