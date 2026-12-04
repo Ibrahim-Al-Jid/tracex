@@ -154,18 +154,21 @@ def record_candidate(conn: Connection, *, project_id: Any, run_id: Any, scope_id
 
 
 def record_risk_assessment(conn: Connection, *, project_id: Any, occurrence_id: Any, policy_version: str,
-                           severity: str, confidence: Any, priority: str, rationale: str) -> None:
+                           severity: str, confidence: Any, priority: str, rationale: str,
+                           exposure: str | None = None, criticality: str | None = None) -> None:
     """Record the assessment the versioned policy made of one occurrence.
 
     The judgement is not made here: ``modules/risk/policy.py`` decides severity, confidence and priority from the
-    reviewed weakness, the evidence count and the exploit signals, and this writes the result next to the occurrence.
-    ``policy_version`` is stored with it, because a severity without the policy that produced it cannot be re-read.
+    reviewed weakness, the evidence count, the exploit signals and the asset declaration, and this writes the result
+    next to the occurrence. ``policy_version`` is stored with it, because a severity without the policy that produced it
+    cannot be re-read. ``exposure`` and ``criticality`` are the asset declaration the policy read, kept so a later change
+    to the asset does not rewrite the reasoning of a stored assessment (ADR-036); they are null for policy 2 rows.
     """
     conn.execute(
-        text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale) "
-             "VALUES (:p,:o,:v,:s,:c,:pr,:ra)"),
+        text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,priority,rationale,"
+             "exposure,asset_criticality) VALUES (:p,:o,:v,:s,:c,:pr,:ra,:e,:ac)"),
         {"p": project_id, "o": occurrence_id, "v": policy_version, "s": severity, "c": confidence, "pr": priority,
-         "ra": rationale})
+         "ra": rationale, "e": exposure, "ac": criticality})
 
 
 @dataclass(frozen=True)

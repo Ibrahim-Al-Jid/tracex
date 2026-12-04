@@ -217,6 +217,7 @@ def _path_values(world: World) -> dict[str, str]:
     return {
         "project_id": i["project"],
         "scan_id": i["scan"],
+        "asset_id": i["asset"],
         "evidence_id": i["evidence"],
         "finding_id": i["finding"],
         "intent_id": i["intent"],
@@ -235,6 +236,7 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects"): {"name": "created by the matrix"},
         ("PATCH", "/v1/projects/{project_id}"): {"name": "renamed by the matrix"},
         ("POST", "/v1/projects/{project_id}/assets"): {"identifier": "second"},
+        ("PATCH", "/v1/projects/{project_id}/assets/{asset_id}"): {"exposure": "internet"},
         ("POST", "/v1/projects/{project_id}/upload-intents"): {"asset_id": i["asset"], "expected_size": 7, "expected_digest": "a" * 64},
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},

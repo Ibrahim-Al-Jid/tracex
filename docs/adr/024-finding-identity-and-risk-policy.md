@@ -13,5 +13,5 @@ The spike fingerprinted a finding as weakness + rule id + path. Two matches of o
 ## Consequences
 - A renamed or moved file, or a renamed enclosing function, produces a new fingerprint. Blueprint 05 says uncertain cross-revision matches need review, so this is not guessed. Cross-run comparison states are not implemented yet.
 - The ordinal is by line order, so inserting a new problem above an existing one in the same unit changes the ordinals after it.
-- No KEV, EPSS, exposure escalation or owner override in this ADR. KEV, EPSS, owner override and cross-run states are in ADR-030 (`risk-policy-2`); exposure escalation still has no data source.
+- No KEV, EPSS, exposure escalation or owner override in this ADR. KEV, EPSS, owner override and cross-run states are in ADR-030 (`risk-policy-2`); exposure escalation is in ADR-036 (`risk-policy-3`), from a declaration the asset owner makes rather than a data source.
 - Older fingerprints (version 1) are not migrated: the stored version stays on each finding row.

@@ -336,6 +336,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Declare Asset
+         * @description The owner declares the asset's exposure and business criticality, which is what the risk policy reads (ADR-036).
+         *
+         *     Nothing in a repository proves internet reachability, so this declaration is the only input the escalation rule
+         *     has. It applies to the assessments of later scans; a stored assessment keeps the declaration it read.
+         */
+        patch: operations["declare_asset_v1_projects__project_id__assets__asset_id__patch"];
+        trace?: never;
+    };
     "/v1/projects/{project_id}/findings/{finding_id}/override": {
         parameters: {
             query?: never;
@@ -346,7 +369,7 @@ export interface paths {
         get?: never;
         /**
          * Override Finding
-         * @description The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-2).
+         * @description The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-3).
          *
          *     It is recorded as a new row and applies to the assessments of later scans. A stored assessment is never edited.
          */
@@ -691,6 +714,16 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /**
+         * AssetDeclarationIn
+         * @description The owner's declaration of how the asset is reached and how important it is (ADR-036). Omitted fields keep their value.
+         */
+        AssetDeclarationIn: {
+            /** Criticality */
+            criticality?: string | null;
+            /** Exposure */
+            exposure?: string | null;
+        };
         /** AssetIn */
         AssetIn: {
             /** Identifier */
@@ -705,6 +738,10 @@ export interface components {
         };
         /** AssetOut */
         AssetOut: {
+            /** Criticality */
+            criticality: string;
+            /** Exposure */
+            exposure: string;
             /** Id */
             id: string;
             /** Identifier */
@@ -1974,6 +2011,45 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    declare_asset_v1_projects__project_id__assets__asset_id__patch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetDeclarationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
