@@ -12,3 +12,4 @@ dist/
 evaluation/datasets/ossf-cve-benchmark/sources/
 loadtest/.data/
 evaluation/datasets/express-config-corpus/sources/
+evaluation/datasets/express-config-corpus/reserve-sources/
