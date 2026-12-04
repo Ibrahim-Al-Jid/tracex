@@ -30,6 +30,21 @@ SENSITIVE_VALUES: list[re.Pattern[str]] = [
     re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     re.compile(r"\bAIza[0-9A-Za-z_-]{20,}"),  # Google API key
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),  # GitHub token
+    # D7 widened the list beyond the first four shapes. A provider key of another shape that a provider SDK logs at
+    # debug level, or that a tool echoes back, is still a key, and the layer that was supposed to be the net has to
+    # know it. Each entry is anchored on a prefix the service itself assigns, so it cannot match ordinary prose.
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),  # GitHub fine-grained token
+    re.compile(r"\bglpat-[A-Za-z0-9_-]{16,}\b"),  # GitLab personal access token
+    re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b"),  # Stripe secret or restricted key
+    re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),  # Slack token (bot, user, app, refresh, workspace)
+    re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),  # npm automation token
+    re.compile(r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b"),  # SendGrid key
+    re.compile(r"\bSK[0-9a-fA-F]{32}\b"),  # Twilio account key
+    re.compile(r"\bhf_[A-Za-z0-9]{30,}\b"),  # Hugging Face token
+    re.compile(r"\bdop_v1_[a-f0-9]{64}\b"),  # DigitalOcean token
+    re.compile(r"\bya29\.[A-Za-z0-9_-]{20,}\b"),  # Google OAuth access token
+    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),  # JWT
+    re.compile(r"(?i)[?&]sig=[A-Za-z0-9%_-]{20,}"),  # Azure SAS signature
     re.compile(r"\bTXCANARY[-_][A-Za-z0-9_-]{6,}\b"),  # synthetic canary used by redaction tests
 ]
 #: ``name = "value"`` where the name says it is a secret. Only the value is replaced.
