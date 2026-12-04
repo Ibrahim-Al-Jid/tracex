@@ -54,3 +54,8 @@ approved and signed. WK-014 has no holdout label, so it is reported but not gate
 
 ## Not done
 No hybrid (model) run exists, so no hybrid number is reported. The corpus was not re-scanned for this change.
+
+## See also
+- `docs/foundation/evaluation-gates-rederivation.md`: what the gates above need on this holdout.
+- `docs/foundation/evaluation-second-reader.md`: how the single-author label gap is closed.
+- `docs/foundation/pilot-design.md`, `pilot-report-template.md`, `holdout-discipline.md`: the R1.7 pilot plan and the holdout rules of use.
