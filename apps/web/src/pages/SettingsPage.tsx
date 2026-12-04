@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { CodeSharingToggle } from "../features/account/CodeSharingToggle";
 import { ConnectionForm } from "../features/models/ConnectionForm";
 import { useConnectionMutations, useConnections } from "../features/models/hooks";
 import { formatDate } from "../lib/date";
@@ -119,6 +120,8 @@ export function SettingsPage() {
         {verify.isError && <p role="alert" className="px-4 py-2 text-xs text-danger">{describeError(verify.error)}</p>}
         {revoke.isError && <p role="alert" className="px-4 py-2 text-xs text-danger">{describeError(revoke.error)}</p>}
       </section>
+
+      <CodeSharingToggle />
 
       <section aria-labelledby="add-connection-h" className="mt-4 rounded-lg border border-border bg-surface p-4">
         <h2 id="add-connection-h" className="text-sm font-semibold">Add a connection</h2>
