@@ -22,8 +22,10 @@ training data with an arm it is supposed to judge, so none of the three seats is
 different families from each other, which is what makes a disagreement worth adjudicating.
 
 All three ran on free OpenRouter endpoints. Free endpoints carry no zero-data-retention guarantee: the key's own data
-policy decided that, and the no-ZDR requirement was off for this labelling run only. Nothing in the application, the
-catalogue or a request can turn that requirement off; no key is stored in the repository or sent anywhere.
+policy decided that, and the no-ZDR requirement was off for this labelling run only. This labelling script is not part of the application. In the application, the
+catalogue and a request cannot turn that requirement off, with one exception: the development-only E2E flag
+`TRACEX_E2E_ALLOW_NO_ZDR` added in #166, which is refused outside the development environment, is off by default and needs a
+model and an upstream set by hand (`docs/foundation/real-model-journey.md`). No key is stored in the repository or sent anywhere.
 
 ## What each reader saw
 - The blind sheet: `python -m tracex_eval.blind_sheet reserve`, 767 lines, each with case, file, line and the kind of
