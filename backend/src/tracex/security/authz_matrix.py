@@ -80,6 +80,10 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("GET", "/v1/model-connections/{connection_id}/history", ACCOUNT, ACCOUNT_SCOPE,
                 "Safe verification history of a connection"),
     RoutePolicy("DELETE", "/v1/model-connections/{connection_id}", ACCOUNT, ACCOUNT_SCOPE, "Revoke a connection"),
+    RoutePolicy("POST", "/v1/github/installations", ACCOUNT, NO_SCOPE, "Register a GitHub App installation (read-only)"),
+    RoutePolicy("GET", "/v1/github/installations", ACCOUNT, NO_SCOPE, "List the caller's GitHub installations"),
+    RoutePolicy("GET", "/v1/github/installations/{github_connection_id}/repositories", ACCOUNT, ACCOUNT_SCOPE,
+                "Repositories an installation grants"),
     # Projects
     RoutePolicy("GET", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Read one project"),
     RoutePolicy("PATCH", "/v1/projects/{project_id}", ACCOUNT, PROJECT_SCOPE, "Rename a project"),
@@ -137,9 +141,10 @@ def _shape_problems(p: RoutePolicy) -> list[str]:
         out.append(f"{where}: carries a project id but is not scoped to a project")
     if p.scope == PROJECT_SCOPE and "{project_id}" not in p.path:
         out.append(f"{where}: claims project scope without a project id in the path")
-    if "{connection_id}" in p.path and p.scope != ACCOUNT_SCOPE:
+    has_connection = "{connection_id}" in p.path or "{github_connection_id}" in p.path
+    if has_connection and p.scope != ACCOUNT_SCOPE:
         out.append(f"{where}: carries a connection id but is not account scoped")
-    if p.scope == ACCOUNT_SCOPE and "{connection_id}" not in p.path:
+    if p.scope == ACCOUNT_SCOPE and not has_connection:
         out.append(f"{where}: claims account scope without a connection id in the path")
     if p.path.startswith("/auth/") and p.access != PRE_SESSION:
         out.append(f"{where}: /auth routes run before a session exists")

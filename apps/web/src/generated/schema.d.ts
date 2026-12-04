@@ -72,6 +72,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/github/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Installations */
+        get: operations["list_installations_v1_github_installations_get"];
+        put?: never;
+        /** Register Installation */
+        post: operations["register_installation_v1_github_installations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/installations/{github_connection_id}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Repositories */
+        get: operations["list_repositories_v1_github_installations__github_connection_id__repositories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -834,6 +869,33 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InstallationIn */
+        InstallationIn: {
+            /** Installation Id */
+            installation_id: string;
+        };
+        /** InstallationListOut */
+        InstallationListOut: {
+            /** Items */
+            items: components["schemas"]["InstallationOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** InstallationOut */
+        InstallationOut: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Installation Id */
+            installation_id: string;
+            /** Permissions */
+            permissions: {
+                [key: string]: string;
+            };
+            /** State */
+            state: string;
+        };
         /** IntentIn */
         IntentIn: {
             /** Asset Id */
@@ -909,6 +971,22 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** RepositoryListOut */
+        RepositoryListOut: {
+            /** Items */
+            items: components["schemas"]["RepositoryOut"][];
+        };
+        /** RepositoryOut */
+        RepositoryOut: {
+            /** Default Branch */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /** Private */
+            private: boolean;
+            /** Repository Id */
+            repository_id: number;
         };
         /** ResetConfirmIn */
         ResetConfirmIn: {
@@ -1173,6 +1251,105 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_installations_v1_github_installations_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_installation_v1_github_installations_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_repositories_v1_github_installations__github_connection_id__repositories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                github_connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryListOut"];
                 };
             };
             /** @description Validation Error */
