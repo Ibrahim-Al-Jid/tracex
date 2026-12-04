@@ -160,6 +160,8 @@ jobs:
           curl -fsS -X POST http://localhost:8080/auth/register -H "$O" -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
           curl -fsS -c /tmp/jar -X POST http://localhost:8080/auth/login -H "$O" -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
           curl -fsS -b /tmp/jar http://localhost:8080/v1/session
+      - name: Run one real scan through the stack (worker, sandbox, report)
+        run: scripts/docker_scan_smoke.sh http://localhost:8080
       - name: Stop keeps data (what stop.ps1 does without -DeleteData), then start again and sign in
         run: |
           set -e
