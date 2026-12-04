@@ -10,6 +10,7 @@ plus a unique suffix, so a finalized version cannot be replaced by a retried upl
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
 import tempfile
@@ -19,6 +20,8 @@ from pathlib import Path
 from typing import IO, Protocol
 
 from tracex.infrastructure.storage.checksums import sha256_bytes
+
+log = logging.getLogger("tracex.objects")
 
 _KEY = re.compile(r"^projects/[0-9a-f-]{36}/(artifacts|runs|uploads)/[A-Za-z0-9._/-]{1,200}$")
 _COPY_CHUNK = 1 << 20
@@ -115,15 +118,30 @@ class LocalObjectStore:
         return StoredObject(key, version, len(data), sha256_bytes(data))
 
     def delete_all_versions(self, key: str) -> int:
+        """Remove every version of one key, and count the versions this call actually removed.
+
+        Deleting is idempotent and safe to do from two workers at once: a version another worker already removed is
+        skipped rather than raising, and a directory that has gone or that still holds a version written by a
+        concurrent upload is left for the next pass. The purge is the only caller, and two purge passes can name the
+        same project (ADR-027), so the alternative is a crash in one of them.
+        """
         directory = self._dir(key)
         if not directory.is_dir():
             return 0
         count = 0
         for f in directory.iterdir():
-            f.chmod(0o640)
-            f.unlink()
+            try:
+                f.chmod(0o640)
+                f.unlink()
+            except FileNotFoundError:
+                continue  # another worker removed this version first
             count += 1
-        directory.rmdir()
+        try:
+            directory.rmdir()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            log.warning("object directory %s still holds versions; a later pass removes them", directory)
         return count
 
     def list_keys(self, prefix: str) -> list[str]:
