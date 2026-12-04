@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1, R1.2, R1.3 and R1.5 are In progress. R1.4, R1.6, R1.7 and R2 to R6 are Not started.**
+- **Stage 0 (foundation) is Done. R1.1, R1.2, R1.3, R1.4 and R1.5 are In progress. R1.6, R1.7 and R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -44,7 +44,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | R1.1 | Private web app, accounts and uploads | P2 | In progress |
 | R1.2 | Deterministic source pipeline | P3 | In progress |
 | R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
-| R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Not started |
+| R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | In progress |
 | R1.5 | Controlled specialists and activity | P5 | In progress |
 | R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; nothing run against real GitHub) |
 | R1.7 | Hardening, pilot and release gate | Q1, B3 | Not started |
@@ -213,10 +213,11 @@ Not done: exposure escalation (deferred, ADR-030); redacted secret findings (def
 Scope: model gateway, real provider adapters, key verification against a real provider, model selector and profiles, budget enforcement, bring-your-own-key storage rules, invalid and revoked key tests, malformed response and rate limit tests against real behaviour.
 Implemented: [model gateway, provider adapters, connection verification and shared review budgets](foundation/model-gateway.md). The call limit counts generations and the token limit binds at realistic prompt sizes; retries release a definitive rejection's (4xx other than 408) reservation and keep it for a timeout, 408 or 5xx; a failed logical request can be retried with the same id; a key without access to the catalogue model is `model_not_available`; when a usage sink is supplied, the gateway writes one `model_usage` row per dispatched provider call with the tokens it charged, the reported usage and, when the catalogue carries prices, its cost. Nothing supplies a sink in the running application yet, so no rows are written today; wiring it into reviews is pending. Real-provider tests are kept in `backend/tests/test_model_gateway_live.py` and skip without a key. Live key verification: reported done by the team on 2 Dec 2026, according to the project owner, with no evidence kept in the repository. D4 adds the outage behaviour at the model layer: one logical request dispatches at most three generation attempts inside its deadline, only retryable errors are retried, an outage is answered with a marked static fallback (reason, safe message, degraded flag, model calls and charged tokens) instead of an empty result, a failure that is the caller's or ours to fix (a rejected key, a bad request, a missing model, an exhausted budget, a local fault) never falls back, except a budget this request drained itself with the reservations it kept for its own outage, which ends as that outage, while a provider outage (unavailable, timeout, rate limit after retries, an expired deadline) does, 429 and 5xx included, and a cancel abandons the request, returns during a backoff and never retries in the background. Nothing in the running application consumes the fallback yet. Pending: AWS Secrets Manager verification, a live run of the real-provider tests with a supplied key, and wiring the gateway and its fallback into reviews. R1.3 is not Done.
 
-### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - Not started
+### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - In progress
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
 Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Also done, offline: reading a granted repository at a pinned commit into a project artifact, normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test. Not done: any run against the real GitHub API, and the fetch still runs inside the request transaction. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
+Done (this PR): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Not done: owner approval of the thresholds, a second label reader, any hybrid run.
 
 ### R1.5 Controlled specialists and activity (P5) - In progress
 
