@@ -36,7 +36,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 - Retention values may change when ADR-019 (privacy) is decided.
 - Changing any value needs this ADR updated and the file version bumped.
 
-## Enforced or only declared (1 Dec 2026)
+## Enforced or only declared (4 Dec 2026)
 
 | Limit | State |
 | --- | --- |
@@ -45,19 +45,20 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_records | **Declared, not enforced.** Nothing reads it yet. |
-| analyzer_tasks_per_review | **Declared, not enforced.** Nothing reads it yet. |
+| analyzer_tasks_per_review | **Held by construction, not read.** The pipeline runs one analyzer task at a time, so no review exceeds two. The value is not read in code, so the bounded parallel execution R1.7 plans has to read it before it runs two at once. |
 | model_calls_per_review | Enforced by the model gateway's shared review budget, as dispatched generations (retries included; counting input tokens spends no slot and no tokens). Worker integration is pending. |
 | total_tokens_per_review | The gateway reserves tokens before each generation and reconciles provider-reported usage; a definitive rejection releases its reservation and an unknown outcome keeps it. The pre-call token count is charged neither tokens nor a call slot, because it produces no output. It is bounded only in the weak sense that the gateway refuses with `budget_exceeded` before counting when the request's smallest possible reservation (its output cap plus thinking allowance) no longer fits the remaining headroom; a count that goes out and comes back too large still fails at reservation. Nothing bounds how many times a caller repeats a refused request, so the review loop has to stop on `budget_exceeded`. Worker integration is pending. |
-| review_wall_seconds | **Declared, not enforced.** Nothing reads it yet. |
+| review_wall_seconds | Enforced by the pipeline: the deadline is the run's `started_at` plus this value, checked before the source is read, before the analyzers and before the model stages. A review past it ends `failed` with reason code `review_wall_seconds_exceeded`, and a resumed attempt inherits the time already spent rather than getting a fresh window. The worker passes its own clock; a caller that passes none has no elapsed time to measure. Tested in `backend/tests/test_enforced_limits.py`. |
 | raw_diagnostic_ttl_seconds | **Declared, not enforced.** Nothing reads it yet. |
 | audit_retention_days | **Declared, not enforced.** Nothing reads it yet. |
 | backup_retention_days | **Declared, not enforced.** Nothing reads it yet. |
-| heartbeat_stale_seconds | **Declared, not enforced.** Nothing reads it yet. |
-| queue_age_alert_seconds | **Declared, not enforced.** Nothing reads it yet. |
+| heartbeat_stale_seconds | Enforced by the worker: it renews its claim at a third of the shorter of this and `lease_seconds` (`leases.renewal_interval`), so a live worker's heartbeat never reaches this age and a stale one is reclaimed by the lease that expires with it. |
+| queue_age_alert_seconds | Enforced as an alert: the worker logs a warning carrying the job and its wait when a claimed job has been queued longer than this. The job still runs; the line is what makes a backlog visible, since nothing else reports queue depth. |
 
-Enforcing the declared ones needs work that does not exist yet: a retention job for temporary uploads and audit rows (the project
-purge job in ADR-027 is built), the R2 intake for the OpenAPI and observation sizes, and monitoring for
-the alert thresholds. See [model gateway](../foundation/model-gateway.md) for budget behavior and worker integration status.
+Enforcing the ones still declared needs work that does not exist yet: a retention job for raw diagnostics, audit rows and
+backups, which needs a decision about what may be deleted rather than another sweep, and the R2 intake for the OpenAPI
+and observation sizes. The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
+See [model gateway](../foundation/model-gateway.md) for budget behavior and worker integration status.
 
 ## Rate limiter (2026-12-02)
 
