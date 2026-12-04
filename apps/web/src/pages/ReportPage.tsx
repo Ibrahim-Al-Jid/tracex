@@ -18,7 +18,7 @@ const severityTone: Record<string, BadgeTone> = {
 const priorityTone: Record<string, BadgeTone> = { P0: "danger", P1: "danger", P2: "warn", P3: "neutral", excluded: "neutral" };
 
 const coverageTone: Record<string, BadgeTone> = {
-  executed: "ok", skipped: "warn", not_applicable: "neutral", unsupported: "warn",
+  executed: "ok", skipped: "warn", not_applicable: "neutral", unsupported: "warn", failed: "danger", budget_limited: "warn",
 };
 
 function locatorLabel(f: ReportFinding): string {
@@ -207,6 +207,40 @@ export function ReportPage() {
           </tbody>
         </table>
       </div>
+
+      {r.not_applicable.length > 0 && (
+        <>
+          <h2 id="not-applicable-h" className="mt-8 text-sm font-semibold">Not applicable</h2>
+          <p className="mt-1 text-xs text-fg-subtle">Checks that had nothing to look at in this snapshot. They are not failures.</p>
+          <ul aria-labelledby="not-applicable-h" className="mt-2 space-y-1 text-xs text-fg-muted">
+            {r.not_applicable.map((n) => (
+              <li key={n.check_id}><span className="font-mono text-fg">{n.check_id}</span>: {n.reason ?? "no reason recorded"}</li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {r.exclusions.length > 0 && (
+        <>
+          <h2 id="exclusions-h" className="mt-8 text-sm font-semibold">Exclusions</h2>
+          <p className="mt-1 text-xs text-fg-subtle">Paths the review did not read.</p>
+          <ul aria-labelledby="exclusions-h" className="mt-2 space-y-1 text-xs text-fg-muted">
+            {r.exclusions.map((e) => (
+              <li key={`${e.path}:${e.reason}`}><span className="font-mono break-all text-fg">{e.path}</span>: <span className="font-mono">{e.reason}</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {r.model && (
+        <>
+          <h2 id="model-h" className="mt-8 text-sm font-semibold">Model use</h2>
+          <p className="mt-2 text-xs text-fg-muted">
+            {r.model.provider} ({r.model.models.join(", ") || "no model named"}): {r.model.calls} call{r.model.calls === 1 ? "" : "s"},{" "}
+            {r.model.charged_tokens.toLocaleString()} tokens{r.model.stopped ? ", stopped at the budget" : ""}.
+          </p>
+        </>
+      )}
 
       {r.limitations.length > 0 && (
         <>
