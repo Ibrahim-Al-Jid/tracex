@@ -1,0 +1,301 @@
+"""The per-project cache of static-analysis tool results (R1.7, F3, ADR-037)."""
+from __future__ import annotations
+
+import copy
+import shutil
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine, text
+from tests.helpers import make_world
+from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+from tests.test_static_parallel_parity import _shape
+
+from tracex.core.limits import load_limits, repo_root
+from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.observability import stats
+from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.intelligence.tools.dispatcher import ToolResult
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.projects.purge import purge_project
+from tracex.modules.reviews import pipeline, tool_cache
+from tracex.modules.reviews.pipeline import process_job
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+PROJECT = uuid.UUID("11111111-1111-1111-1111-111111111111")
+DIGEST = "a" * 64
+
+
+@pytest.fixture
+def fake_repo(tmp_path: Path) -> Path:
+    """A repository stand-in holding only what the key reads, so a test can change one input at a time."""
+    real = repo_root()
+    root = tmp_path / "repo"
+    (root / "knowledge" / "advisories" / "osv-snapshot").mkdir(parents=True)
+    (root / "knowledge" / "advisories" / "osv-snapshot" / "SNAPSHOT.json").write_text('{"records":["GHSA-1"]}')
+    (root / "knowledge" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
+    (root / "analyzer-runtime" / "runner").mkdir(parents=True)
+    (root / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v1\n")
+    shutil.copytree(real / "backend" / "src" / "tracex" / "intelligence" / "tools",
+                    root / "backend" / "src" / "tracex" / "intelligence" / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    return root
+
+
+def _key(reg, repo, tool="osv-scanner", **over):
+    args = {"project_id": PROJECT, "artifact_digest": DIGEST, "limits": load_limits(), "targets": None, "repo": repo}
+    args.update(over)
+    doc = tool_cache.inputs(reg, tool, **args)
+    assert doc is not None
+    return tool_cache.key_digest(doc)
+
+
+def test_the_key_is_stable_and_ignores_limits_that_do_not_touch_a_tool(fake_repo):
+    reg = load_registry()
+    base = _key(reg, fake_repo)
+    assert _key(reg, fake_repo) == base
+    assert _key(reg, fake_repo, limits=load_limits().model_copy(update={"page_size_max": 7})) == base
+
+
+def test_a_changed_rule_digest_misses(fake_repo):
+    reg = load_registry()
+    base = _key(reg, fake_repo, tool="semgrep")
+    changed = copy.deepcopy(reg)
+    pack = changed.tools["semgrep"].get("rule_pack", "configuration")
+    first = sorted(changed.packs[pack]["files"])[0] if isinstance(changed.packs[pack].get("files"), dict) else None
+    if first is not None:
+        changed.packs[pack]["files"][first] = "f" * 64
+    else:
+        changed.packs[pack]["_changed"] = "x"
+    assert _key(changed, fake_repo, tool="semgrep") != base
+
+
+def test_a_changed_advisory_snapshot_misses(fake_repo):
+    reg = load_registry()
+    base = _key(reg, fake_repo)
+    snap = fake_repo / "knowledge" / "advisories" / "osv-snapshot"
+    (snap / "SNAPSHOT.json").write_text('{"records":["GHSA-1","GHSA-2"]}')
+    after_manifest = _key(reg, fake_repo)
+    assert after_manifest != base
+    (snap / "all.zip").write_bytes(b"advisories-v2")  # the data itself changed, the manifest did not
+    assert _key(reg, fake_repo) not in {base, after_manifest}
+
+
+@pytest.mark.parametrize("what", ["artifact", "project", "limits", "targets", "tool_version", "argv", "runner", "dispatcher"])
+def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
+    reg = load_registry()
+    base = _key(reg, fake_repo, tool="semgrep")
+    over: dict = {}
+    r = reg
+    if what == "artifact":
+        over["artifact_digest"] = "b" * 64
+    elif what == "project":
+        over["project_id"] = uuid.uuid4()
+    elif what == "limits":
+        over["limits"] = load_limits().model_copy(update={"analyzer_timeout_seconds": load_limits().analyzer_timeout_seconds + 1})
+    elif what == "targets":
+        over["targets"] = ["a.js"]
+    elif what == "tool_version":
+        r = copy.deepcopy(reg)
+        r.tools["semgrep"]["version"] = "0.0.0"
+    elif what == "argv":
+        r = copy.deepcopy(reg)
+        r.tools["semgrep"]["argv"] = [*r.tools["semgrep"]["argv"], "--extra"]
+    elif what == "runner":
+        (fake_repo / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v2\n")
+    elif what == "dispatcher":
+        (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "dispatcher.py").write_text("# changed\n")
+    assert _key(r, fake_repo, tool="semgrep", **over) != base
+
+
+def test_target_order_does_not_matter_but_the_set_does(fake_repo):
+    reg = load_registry()
+    assert _key(reg, fake_repo, tool="semgrep", targets=["b.js", "a.js"]) == _key(reg, fake_repo, tool="semgrep", targets=["a.js", "b.js"])
+    assert _key(reg, fake_repo, tool="semgrep", targets=["a.js"]) != _key(reg, fake_repo, tool="semgrep", targets=["a.js", "b.js"])
+
+
+def test_a_key_that_cannot_be_established_means_no_caching(fake_repo):
+    reg = load_registry()
+    shutil.rmtree(fake_repo / "knowledge")
+    assert tool_cache.inputs(reg, "osv-scanner", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
+                             targets=None, repo=fake_repo) is None
+    assert tool_cache.inputs(reg, "no-such-tool", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
+                             targets=None, repo=fake_repo) is None
+
+
+def _result(status="ok"):
+    return ToolResult("semgrep", "1.2.3", status, 120, 90, 456,
+                      [{"rule_id": "r", "locator": {"path": "a.js", "start_line": 1}, "payload": {"k": "v"}}], ["a.js"])
+
+
+@pytest.fixture
+def world(fresh_db_url, tmp_path):
+    from alembic import command
+    from tests.conftest import alembic_config
+    command.upgrade(alembic_config(fresh_db_url), "head")
+    eng = create_engine(fresh_db_url)
+    w = make_world(eng)
+    yield eng, w, LocalObjectStore(tmp_path / "obj"), tool_cache.inputs(
+        load_registry(), "semgrep", project_id=w["project_id"], artifact_digest=DIGEST, limits=load_limits(), targets=["a.js"])
+    eng.dispose()
+
+
+def test_a_stored_result_comes_back_equal_and_only_for_the_same_inputs(world):
+    eng, w, store, doc = world
+    assert tool_cache.lookup(eng, store, w["project_id"], doc, NOW) is None
+    assert tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    assert tool_cache.lookup(eng, store, w["project_id"], doc, NOW) == _result()
+    assert tool_cache.lookup(eng, store, w["project_id"], {**doc, "artifact_digest": "c" * 64}, NOW) is None
+    with eng.connect() as c:
+        row = c.execute(text("SELECT output_ref, versions FROM cache_entries")).one()
+    assert row.output_ref.startswith(f"projects/{w['project_id']}/") and row.versions["tool_id"] == "semgrep"
+    assert "source" not in str(row.versions)  # inputs and digests only
+
+
+def test_only_an_ok_result_is_stored(world):
+    eng, w, store, doc = world
+    assert not tool_cache.store_result(eng, store, w["project_id"], doc, _result("no_targets"), NOW)
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
+
+
+def test_an_expired_entry_is_a_miss_and_is_replaced_and_then_swept(world):
+    eng, w, store, doc = world
+    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    late = NOW + timedelta(seconds=tool_cache.TTL_SECONDS + 1)
+    assert tool_cache.lookup(eng, store, w["project_id"], doc, late) is None
+    assert tool_cache.sweep_expired(eng, store, late) == 1
+    assert store.list_keys(f"projects/{w['project_id']}") == []
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
+
+
+def test_the_maintenance_pass_sweeps_expired_entries(world):
+    from tracex.modules.maintenance.service import run_pass
+
+    eng, w, store, doc = world
+    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    assert run_pass(eng, store, load_limits(), NOW).cache_entries == 0
+    late = NOW + timedelta(seconds=tool_cache.TTL_SECONDS + 1)
+    assert run_pass(eng, store, load_limits(), late).cache_entries == 1
+    assert run_pass(eng, store, load_limits(), late).cache_entries == 0
+
+
+def test_a_stored_object_that_was_altered_is_a_miss(world):
+    eng, w, store, doc = world
+    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    with eng.connect() as c:
+        ref = c.execute(text("SELECT output_ref FROM cache_entries")).scalar_one()
+    store.put(ref, b'{"tool_id":"semgrep"}')  # a new version under the same key, not the one the entry names
+    with eng.begin() as c:
+        c.execute(text("UPDATE cache_entries SET versions = jsonb_set(versions, '{object_sha256}', '\"00\"')"))
+    assert tool_cache.lookup(eng, store, w["project_id"], doc, NOW) is None
+
+
+def test_the_entry_and_its_bytes_go_with_the_project(world):
+    eng, w, store, doc = world
+    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    with eng.begin() as c:
+        c.execute(text("UPDATE projects SET state='deleting', updated_at=:t WHERE id=:p"), {"t": NOW, "p": w["project_id"]})
+    assert purge_project(eng, store, w["project_id"], NOW + timedelta(hours=49), grace_seconds=48 * 3600) is not None
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
+    assert store.list_keys(f"projects/{w['project_id']}") == []
+
+
+def test_an_entry_cannot_be_written_for_a_project_that_no_longer_exists(world):
+    eng, w, store, doc = world
+    gone = uuid.uuid4()
+    assert not tool_cache.store_result(eng, store, gone, {**doc, "project_id": str(gone)}, _result(), NOW)
+    assert store.list_keys(f"projects/{gone}") == []
+
+
+skip_real = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
+                               reason="needs semgrep at /tmp/sg and bubblewrap")
+
+
+def _second_run(eng, w, store):
+    """The same bytes uploaded again, as a new artifact version, then a second review of the project."""
+    with eng.begin() as c:
+        old = c.execute(text("SELECT artifact_id, object_key, object_version, digest FROM artifact_versions")).one()
+        key = f"projects/{w['project_id']}/artifacts/b.zip"
+        stored = store.put(key, store.get(old.object_key, old.object_version))
+        assert stored.digest == old.digest
+        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                       "VALUES (:p,:a,:k,:v,:d,:s)"),
+                  {"p": w["project_id"], "a": old.artifact_id, "k": key, "v": stored.version, "d": stored.digest,
+                   "s": stored.size})
+        review = c.execute(text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) "
+                                "VALUES (:p,'d','idem-key-0002',:a) RETURNING id"),
+                              {"p": w["project_id"], "a": w["account_id"]}).scalar_one()
+        run = c.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
+                        {"p": w["project_id"], "r": review}).scalar_one()
+        c.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
+                  {"p": w["project_id"], "r": run, "a": w["asset_id"]})
+        c.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,'job-key-2')"),
+                  {"p": w["project_id"], "r": run})
+        return leases.claim_next(c, "w2", NOW + timedelta(minutes=5), 60)
+
+
+def _report(eng, run_id):
+    import json
+    with eng.connect() as c:
+        raw = c.execute(text("SELECT payload_ref FROM reports WHERE run_id=:r"), {"r": run_id}).scalar_one()
+    return json.loads(raw[len("inline:"):])
+
+
+@skip_real
+def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_same(fresh_db_url, tmp_path, monkeypatch):
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    reg, limits = load_registry(), load_limits()
+    assert process_job(eng, job, store, reg, limits, TOOL_ROOT, NOW, tool_cache=True) == "completed"
+    cold = _report(eng, job.run_id)
+
+    def refuse(*a, **k):
+        raise AssertionError("the tool ran although every input was the same")
+
+    monkeypatch.setattr(pipeline, "run_registered_tool", refuse)
+    job2 = _second_run(eng, w, store)
+    assert process_job(eng, job2, store, reg, limits, TOOL_ROOT, NOW + timedelta(minutes=5), tool_cache=True) == "completed"
+    warm = _report(eng, job2.run_id)
+    assert cold["findings"]
+    # What a second run legitimately changes: its ids and time, its scopes, its comparison with the first run, and each
+    # finding's lifecycle (new, then persisting). Everything else, findings and coverage included, must be equal.
+    drop = {"generated_at", "run_id", "scan_id", "scopes", "comparison"}
+
+    def comparable(rep):
+        kept = {k: v for k, v in rep.items() if k not in drop}
+        kept["findings"] = [{k: v for k, v in f.items() if k != "lifecycle"} for f in rep["findings"]]
+        return _shape(kept, {})
+
+    assert comparable(warm) == comparable(cold)
+    with eng.connect() as c:
+        rows = c.execute(text("SELECT task_id, run_id FROM resource_usage")).all()
+        usage = sorted((r.task_id, r.run_id == job.run_id) for r in rows)
+    assert usage == [("cache_hit:semgrep", False), ("cache_miss:semgrep", True), ("semgrep", True)]
+    with create_engine(fresh_db_url).connect() as c:
+        report = stats.collect(c, NOW + timedelta(minutes=6), timedelta(days=1))
+    assert report["cache"] == [{"tool": "semgrep", "hits": 1, "misses": 1, "hit_rate": 0.5}]
+
+
+@skip_real
+def test_another_project_with_the_same_archive_does_not_reuse_it(fresh_db_url, tmp_path):
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    reg, limits = load_registry(), load_limits()
+    assert process_job(eng, job, store, reg, limits, TOOL_ROOT, NOW, tool_cache=True) == "completed"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM cache_entries WHERE project_id=:p"), {"p": w["project_id"]}).scalar_one() == 1
+        other = c.execute(text("SELECT count(*) FROM cache_entries WHERE project_id<>:p"), {"p": w["project_id"]}).scalar_one()
+    assert other == 0
+    other_doc = tool_cache.inputs(reg, "semgrep", project_id=uuid.uuid4(), artifact_digest=DIGEST, limits=limits, targets=None)
+    assert other_doc is not None and tool_cache.lookup(eng, store, uuid.uuid4(), other_doc, NOW) is None
+
+
+@skip_real
+def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
+        assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["semgrep"]

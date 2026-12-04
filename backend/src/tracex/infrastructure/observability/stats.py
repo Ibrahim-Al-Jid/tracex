@@ -7,9 +7,11 @@ are three. These queries read what the worker persisted, so one command answers 
 * analyzer time: p50 and p95 ``resource_usage.elapsed_ms`` per task;
 * provider wait, tokens and cost: p50 and p95 ``model_usage.duration_ms`` per provider and model, with the tokens
   charged and the cost recorded (cost is null until the model catalogue carries prices, and is reported as null);
-* queue: the age of the oldest queued job and the number of queued and leased jobs now.
+* queue: the age of the oldest queued job and the number of queued and leased jobs now;
+* tool cache: hits, misses and hit rate per tool, from the ``cache_hit:`` and ``cache_miss:`` rows a review writes when the
+  cache is on (all zero rows, so an empty list, while it is off).
 
-Not here, because nothing records it yet: cache hits (there is no cache until R1.7) and time to first usable result.
+Not here, because nothing records it yet: time to first usable result.
 Only counts, durations, tokens, cost and the ids already in the tables' own vocabulary are returned: no project,
 account or run identifier, no file name, no prompt.
 """
@@ -32,7 +34,13 @@ _ANALYZERS = """
 SELECT task_id, count(*) AS n, sum(tool_calls) AS tool_calls,
        percentile_cont(0.5) WITHIN GROUP (ORDER BY elapsed_ms) AS p50_ms,
        percentile_cont(0.95) WITHIN GROUP (ORDER BY elapsed_ms) AS p95_ms
-FROM resource_usage WHERE created_at >= :since GROUP BY task_id ORDER BY task_id
+FROM resource_usage WHERE created_at >= :since AND task_id NOT LIKE 'cache\\_%' GROUP BY task_id ORDER BY task_id
+"""
+_CACHE = """
+SELECT split_part(task_id, chr(58), 2) AS tool,
+       count(*) FILTER (WHERE task_id LIKE 'cache\\_hit:%') AS hits,
+       count(*) FILTER (WHERE task_id LIKE 'cache\\_miss:%') AS misses
+FROM resource_usage WHERE created_at >= :since AND task_id LIKE 'cache\\_%' GROUP BY 1 ORDER BY 1
 """
 _MODELS = """
 SELECT provider, COALESCE(model, '') AS model, status, count(*) AS n,
@@ -71,11 +79,16 @@ def collect(conn: Connection, now: datetime, window: timedelta = timedelta(hours
              "p50_ms": _num(r.p50_ms), "p95_ms": _num(r.p95_ms)}
             for r in conn.execute(text(_ANALYZERS), {"since": since})
         ],
+        "cache": [
+            {"tool": r.tool, "hits": int(r.hits), "misses": int(r.misses),
+             "hit_rate": round(int(r.hits) / (int(r.hits) + int(r.misses)), 3)}
+            for r in conn.execute(text(_CACHE), {"since": since})
+        ],
         "models": [
             {"provider": r.provider, "model": r.model, "status": r.status, "count": int(r.n),
              "tokens_in": int(r.tokens_in), "tokens_out": int(r.tokens_out), "charged_tokens": int(r.charged_tokens),
              "cost": _num(r.cost), "p50_provider_wait_ms": _num(r.p50_ms), "p95_provider_wait_ms": _num(r.p95_ms)}
             for r in conn.execute(text(_MODELS), {"since": since})
         ],
-        "not_measured": ["cache_hits", "time_to_first_usable_result"],
+        "not_measured": ["time_to_first_usable_result"],
     }

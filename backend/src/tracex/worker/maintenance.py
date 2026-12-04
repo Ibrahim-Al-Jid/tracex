@@ -62,13 +62,14 @@ def main() -> None:
     )
     logging.getLogger("tracex.maintenance").info(
         "maintenance pass: %d projects, %d rows, %d object versions, %d intents, %d intent object versions, "
-        "%d idempotency records",
+        "%d idempotency records, %d expired cache entries",
         report.projects,
         report.rows,
         report.objects,
         report.intents_expired,
         report.intent_objects,
         report.idempotency_records,
+        report.cache_entries,
     )
 
 
