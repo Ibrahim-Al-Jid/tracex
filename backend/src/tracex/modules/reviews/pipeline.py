@@ -164,7 +164,7 @@ def process_job(
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
     static-analysis tools may run at once; 1 is the serial baseline (``static_run``). ``tool_cache`` turns on the
-    per-project cache of tool results (``tool_cache``, ADR-037); it is off unless the caller asks.
+    per-project cache of tool results (``tool_cache``, ADR-038); it is off unless the caller asks.
     """
     clock = clock or (lambda: now)
     stage = "ingest"
