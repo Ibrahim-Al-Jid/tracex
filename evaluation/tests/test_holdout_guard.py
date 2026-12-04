@@ -34,3 +34,9 @@ def test_a_changed_label_blocks_the_holdout_until_the_split_is_refrozen(monkeypa
     monkeypatch.setattr(split, "cases_digest", lambda: "0" * 64)
     with pytest.raises(hg.HoldoutRefused, match="labels changed"):
         hg.check("cfg-1", tmp_path / "log.jsonl")
+
+
+def test_a_gate_on_a_spent_weakness_is_refused_on_the_holdout(tmp_path):
+    with pytest.raises(hg.HoldoutRefused, match="spent"):
+        hg.check("cfg-1", tmp_path / "log.jsonl", {"WK-001", "WK-015"})
+    hg.check("cfg-1", tmp_path / "log.jsonl", {"WK-001"})

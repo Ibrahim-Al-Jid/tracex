@@ -48,3 +48,18 @@ def test_mismatched_label_sets_are_refused():
     hyb = {"WK-001": c(2, 0, 0), "WK-014": c(0, 0, 0), "WK-015": c(5, 0, 0), "WK-016": c(3, 0, 1)}
     with pytest.raises(ValueError):
         gates.evaluate(BASE, hyb, G)
+
+
+def test_spent_weaknesses_are_reported_not_gated_on_the_holdout():
+    hyb = {"WK-001": c(2, 0, 0), "WK-014": c(0, 0, 0), "WK-015": c(5, 3, 0), "WK-016": c(2, 2, 1)}
+    r = gates.evaluate(BASE, hyb, G, spent={"WK-015", "WK-016"})
+    assert r["gated_weaknesses"] == ["WK-001"] and r["spent"] == ["WK-015", "WK-016"]
+    assert r["checks"]["false_positives"]["passed"]
+
+
+def test_committed_spent_file_names_the_two_rules_and_the_reserve_gates_everything():
+    assert gates.spent_weaknesses() == {"WK-015", "WK-016"}
+    hyb = {"WK-001": c(2, 0, 0), "WK-014": c(0, 0, 0), "WK-015": c(5, 0, 0), "WK-016": c(3, 1, 0)}
+    assert not gates.evaluate_half("reserve", BASE, hyb, G)["passed"]
+    with pytest.raises(ValueError):
+        gates.evaluate_half("development", BASE, hyb, G)

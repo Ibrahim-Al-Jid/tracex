@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "applies_to_split_version": 1,
+ "half": "holdout",
+ "spent_weaknesses": ["WK-015", "WK-016"],
+ "reason": "The rule fixes for WK-015 and WK-016 were chosen after reading nine misses, three of them holdout cases (see the section 'After the R1.2 rule fixes' in PROVENANCE.md). By rule 3 of docs/foundation/holdout-discipline.md the holdout no longer measures these rules blind.",
+ "recorded_on": "2026-12-04",
+ "source": "evaluation/datasets/express-config-corpus/PROVENANCE.md",
+ "consequence": "A gate on WK-015 or WK-016 needs the untouched reserve (reserve-manifest.json). The holdout may still be reported for these rules, labelled as not blind."
+}
