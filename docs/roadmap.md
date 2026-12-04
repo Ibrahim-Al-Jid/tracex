@@ -358,3 +358,18 @@ Done: nothing. Not done: everything.
 - When the Blueprint changes, update this file in the same reviewed change.
 - Record gate results and release manifests where the Blueprint says, not here. This file points to them.
 
+---
+
+## Last step: work that depends on the hosting decision (ADR-018)
+
+Decided by Ibrahim Hamdy, relayed 4 Dec 2026: everything that needs a real host is the last step of the roadmap, after every stage above. Hosting and cost (ADR-018) is still open, and nothing built or planned before this step waits on it. Until the decision is made, each item below stays unverified and no document may say otherwise:
+
+- Staging and production deployment steps, a registry, image tags and image digests for a released build (release manifest sections 3 and 8 keep them as placeholders).
+- Verification of rootless Podman, and of any other isolation backend, on a host other than the GitHub-hosted CI runner (ADR-040).
+- The dedicated analyzer host and the verification of isolation on it. gVisor and Firecracker are not built and stay unbuilt until this step.
+- The pilot against a hosted analyser and Docker-host verification.
+- A backup and restore drill on a hosted database with measured RPO and RTO (the smoke script `scripts/backup_restore_smoke.sh` is not that drill).
+- Region and the open privacy items that depend on where data lives (ADR-019).
+
+This section records the order. It does not decide hosting, and no hosting cost or provider is chosen here.
+
