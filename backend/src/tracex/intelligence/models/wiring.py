@@ -20,7 +20,7 @@ from tracex.core.settings import Settings
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
 from tracex.intelligence.models.gateway import ModelGateway, create_gateway
-from tracex.intelligence.models.selector import ModelSelector
+from tracex.intelligence.models.selector import ModelSelector, ProviderProfile
 from tracex.modules.model_connections.verification import is_current_ready
 
 
@@ -39,9 +39,32 @@ def build_gateway(engine: Engine, settings: Settings, limits: Limits, *,
     scan was created is refused by whichever process is running the scan, not only by the one that created it.
     """
     store = secrets if secrets is not None else secret_store(settings)
+    e2e_no_zdr = settings.e2e_allow_no_zdr and settings.environment == "development"
     return create_gateway(
-        ModelSelector.load(settings.model_profiles_path), store, limits,
+        _selector(settings, e2e_no_zdr), store, limits,
         development=settings.environment == "development",
+        # The requirement is off only on the development test path, and settings refuse the flag anywhere else, so
+        # this cannot relax the shipped policy in a real deployment even if the flag were set there by hand.
+        openrouter_requires_zdr=not e2e_no_zdr,
         verification_timeout=settings.model_verification_timeout_seconds,
         is_current_ready=partial(is_current_ready, engine),
     )
+
+
+def _selector(settings: Settings, e2e_no_zdr: bool) -> ModelSelector:
+    """The committed catalogue, or the free model the test flag names in place of the OpenRouter entry."""
+    selector = ModelSelector.load(settings.model_profiles_path)
+    if not e2e_no_zdr:
+        return selector
+    if "openrouter" not in selector.profiles:
+        raise ValueError("TRACEX_E2E_ALLOW_NO_ZDR needs an OpenRouter entry in the catalogue to replace")
+    base = next(iter(selector.profiles["openrouter"].models.values()))
+    profiles = dict(selector.profiles)
+    profiles["openrouter"] = ProviderProfile(models={settings.e2e_openrouter_model: base.model_copy(update={
+        "openrouter_upstream": settings.e2e_openrouter_upstream,
+        # The free endpoint costs nothing, so it is left unpriced rather than inheriting the paid entry's prices:
+        # no cost is recorded for a run that was not charged, and the usage record says so instead of guessing.
+        "input_cost_per_million_tokens": None,
+        "output_cost_per_million_tokens": None,
+    })})
+    return ModelSelector(profiles)
