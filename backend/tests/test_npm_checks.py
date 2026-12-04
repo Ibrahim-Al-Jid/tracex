@@ -63,6 +63,9 @@ def test_insecure_lockfile_source_pattern(line, hit):
     ("strict-ssl=false", True), ("strict-ssl = false", True), ("registry=http://registry.example.com/", True),
     ("@scope:registry=http://r.example.com/", True), ("registry=https://registry.npmjs.org/", False),
     ("strict-ssl=true", False), ("; strict-ssl=false", False), ("# registry=http://old", False),
+    # A quoted value is read by npm the same way; two real files wrote it (see NPMRC-REAL-FILES.md).
+    ('registry = "http://registry.example.com"', True), ("registry='http://registry.example.com'", True),
+    ('@scope:registry = "http://r.example.com"', True), ('registry = "https://registry.example.com"', False),
 ])
 def test_insecure_npmrc_pattern(line, hit):
     assert bool(ic.INSECURE_NPMRC.search(line)) is hit
