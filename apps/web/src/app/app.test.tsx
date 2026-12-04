@@ -45,7 +45,12 @@ describe("routing and session guard", () => {
   });
 
   it("reloads a private deep link and renders it when signed in", async () => {
-    setup("/projects/p1/overview", { "GET /v1/projects/p1": json(200, project) });
+    setup("/projects/p1/overview", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+      "GET /v1/model-connections": json(200, { items: [] }),
+    });
     expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
   });
 
@@ -74,6 +79,7 @@ describe("projects", () => {
       "GET /v1/projects/p2": json(200, { ...project, id: "p2", name: "Beta" }),
       "GET /v1/projects/p2/artifacts": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p2/scans": json(200, { items: [], next_cursor: null }),
+      "GET /v1/model-connections": json(200, { items: [] }),
     });
     expect(await (await inMain()).findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
     await userEvent.type(screen.getByLabelText("Project name"), "Beta");

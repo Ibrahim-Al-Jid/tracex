@@ -56,6 +56,7 @@ describe("accessibility (B5)", () => {
       "GET /v1/projects/p1": json(200, project),
       "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p1/scans": json(200, { items: [{ scan_id: "s1", state: "completed", message: "done", ended_at: null }], next_cursor: null }),
+      "GET /v1/model-connections": json(200, { items: [{ id: "c1", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" }] }),
     });
     await screen.findByRole("heading", { name: "Alpha" });
     expect(await violations()).toEqual([]);
