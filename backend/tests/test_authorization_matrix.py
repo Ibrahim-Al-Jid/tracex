@@ -31,6 +31,7 @@ from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.modules.github_intake.client import Repository, StubGitHubClient
 from tracex.modules.identity import sessions
 from tracex.security.authz_matrix import (
     ACCOUNT,
@@ -157,6 +158,9 @@ def _seed(engine: Engine) -> tuple[dict[str, str], dict[str, str]]:
                  "VALUES (:a,'fake','secret://authz','ready') RETURNING id"),
             {"a": a}).scalar_one()
         ids["connection"] = str(connection)
+        ids["github_connection"] = str(c.execute(
+            text("INSERT INTO github_connections(account_id,install_id,permissions,state) "
+                 "VALUES (:a,'188919860','{}'::jsonb,'active') RETURNING id"), {"a": a}).scalar_one())
         revoked_token = sessions.create_session(c, a, NOW, 3600)
         sessions.revoke(c, hash_token(revoked_token), NOW)
         tokens = {
@@ -193,7 +197,8 @@ def world(matrix_db_url: str, tmp_path: Path) -> Iterator[World]:
     settings = Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
                         secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj")
     app = create_app(engine, settings, load_limits(), clock=lambda: NOW, limiter=limiter,
-                     store=LocalObjectStore(tmp_path / "obj"))
+                     store=LocalObjectStore(tmp_path / "obj"),
+                     github=StubGitHubClient({"188919860": [Repository(1, "owner/repo", True, "main")]}))
     ids, tokens = _seed(engine)
     try:
         yield World(engine=engine, app=app, ids=ids, tokens=tokens)
@@ -213,6 +218,7 @@ def _path_values(world: World) -> dict[str, str]:
         "finding_id": i["finding"],
         "intent_id": i["intent"],
         "connection_id": i["connection"],
+        "github_connection_id": i["github_connection"],
     }
 
 
@@ -230,6 +236,7 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override"): {"priority": "P3", "reason": "matrix override"},
+        ("POST", "/v1/github/installations"): {"installation_id": "188919860"},
         ("POST", "/v1/model-connections"): {"provider": "fake", "api_key": "matrix-key-0001"},
         ("POST", "/v1/model-connections/{connection_id}/rotate"): {"api_key": "matrix-key-rotated-0001"},
     }

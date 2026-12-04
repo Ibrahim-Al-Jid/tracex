@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
-from tracex.api import routes_auth, routes_extra, routes_projects, routes_scans, routes_uploads
+from tracex.api import routes_auth, routes_extra, routes_github, routes_projects, routes_scans, routes_uploads
 from tracex.api.deps import Deps
 from tracex.api.errors import status_for
 from tracex.core.errors import (
@@ -37,6 +37,7 @@ from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
 from tracex.intelligence.models.gateway import ModelGateway, create_gateway
 from tracex.intelligence.models.selector import ModelSelector
+from tracex.modules.github_intake.client import DisabledGitHubClient, GitHubClient, LazyKeyGitHubClient
 from tracex.modules.identity import sessions
 from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
 from tracex.modules.model_connections.verification import is_current_ready
@@ -60,7 +61,7 @@ def _err(status: int, code: str, message: str, retryable: bool = False) -> JSONR
 def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callable[[], datetime] | None = None,
                limiter: Limiter | None = None, store: ObjectStore | None = None,
                secrets: SecretStore | None = None, reset_delivery: ResetDelivery | None = None,
-               model_gateway: ModelGateway | None = None) -> FastAPI:
+               model_gateway: ModelGateway | None = None, github: GitHubClient | None = None) -> FastAPI:
     now = clock or (lambda: datetime.now(UTC))
     limiter = limiter or PostgresRateLimiter(engine, DEFAULT_RULES)
     secret = settings.require_session_secret()
@@ -175,6 +176,13 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     routes_projects.register(app, d)
     routes_uploads.register(app, d)
     routes_scans.register(app, d)
+    if github is None:
+        if settings.github_enabled:
+            key_ref = settings.require_github_key_ref()
+            github = LazyKeyGitHubClient(settings.github_app_id, lambda: secrets.get(key_ref), settings.github_timeout_seconds)
+        else:
+            github = DisabledGitHubClient()
+    routes_github.register(app, d, github, verify_principal_dep)
     routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
                           scan_view=find_scan, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret,
                           audit_denied=audit_denied, gateway=model_gateway, engine=engine, verify_principal_dep=verify_principal_dep,
