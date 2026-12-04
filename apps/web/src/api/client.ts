@@ -237,11 +237,14 @@ export interface TracexReport {
   findings: ReportFinding[];
   coverage: { counts: Record<string, number>; records: CoverageRecord[] };
   not_applicable: { check_id: string; reason: string | null }[];
-  exclusions: string[];
+  /** A path the snapshot left out, with the stable reason code (e.g. `nested_archive_not_opened`). */
+  exclusions: { path: string; reason: string }[];
   comparison: Record<string, unknown>;
   limitations: string[];
   partial: boolean;
   code_index: Record<string, unknown>;
+  /** Present when a model connection was pinned to the scan. */
+  model?: { provider: string; models: string[]; calls: number; charged_tokens: number; stopped: boolean };
 }
 export const getReport = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<TracexReport>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/report`);
