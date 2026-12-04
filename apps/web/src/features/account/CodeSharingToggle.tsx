@@ -1,0 +1,53 @@
+// Owner 2, B7 (TRX-06): the account setting that decides whether source code may reach a model (ADR-037).
+import { Code2 } from "lucide-react";
+import { useId } from "react";
+import { Badge } from "../../components/ui/badge";
+import { Label } from "../../components/ui/label";
+import { describeError } from "../../lib/errors";
+import { useCodeSharing, useCodeSharingMutation } from "./hooks";
+
+/**
+ * Off by default, and the worker reads it on every run rather than remembering it on the run: turning it off takes
+ * effect on the next call, and a run already started keeps what it started with.
+ */
+export function CodeSharingToggle() {
+  const setting = useCodeSharing();
+  const update = useCodeSharingMutation();
+  const inputId = useId();
+  const hintId = `${inputId}-hint`;
+  const on = setting.data?.share_code_with_models ?? false;
+
+  return (
+    <section aria-labelledby="code-sharing-h" className="mt-4 rounded-lg border border-border bg-surface p-4">
+      <h2 id="code-sharing-h" className="flex items-center gap-2 text-sm font-semibold">
+        <Code2 size={15} aria-hidden="true" className="text-accent" /> Code sharing
+        {setting.isSuccess && <Badge tone={on ? "warn" : "neutral"} className="ml-auto">{on ? "on" : "off"}</Badge>}
+      </h2>
+      <p className="mt-1 text-xs text-fg-muted">A scan that uses a model can send it the source it reads. This is your choice for the whole account.</p>
+
+      <div className="mt-3 flex items-start gap-3">
+        <input
+          id={inputId}
+          type="checkbox"
+          checked={on}
+          disabled={setting.isPending || update.isPending}
+          aria-describedby={hintId}
+          onChange={(event) => update.mutate(event.target.checked)}
+          className="mt-0.5 size-4 shrink-0 accent-accent-strong"
+        />
+        <div className="min-w-0">
+          <Label htmlFor={inputId} className="mb-0 text-fg">Send source code to the model</Label>
+          <p id={hintId} className="mt-1 text-xs text-fg-subtle">
+            Off by default. While it is off, a scan that uses a model sends no source: the specialists answer from the checks that need none.
+            The worker reads this on each run, so the next scan follows it.
+          </p>
+        </div>
+      </div>
+
+      {setting.isPending && <p role="status" className="mt-2 text-xs text-fg-muted">Loading the current value…</p>}
+      {update.isPending && <p role="status" className="mt-2 text-xs text-fg-muted">Saving…</p>}
+      {setting.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(setting.error)}</p>}
+      {update.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(update.error)}</p>}
+    </section>
+  );
+}
