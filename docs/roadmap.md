@@ -234,7 +234,7 @@ Done: the installations contract (CTR-006), the read-only client seam with an of
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
-Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. Depends on R1.5, R1.6 and R1.4.
+Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. The last step, after all of the above, is hosting and cost (ADR-018) and everything that needs a real host: the staging deploy and smoke run, the backup restore drill on a host, isolation verification on the dedicated analyzer host (rootless OCI, gVisor or Firecracker), and the pilot against a hosted analyser. Sign-off items that need host evidence stay open until that step. Depends on R1.5, R1.6 and R1.4.
 Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder; last measured at `96c71e1`, CI run `47394023921`): `docs/releases/r1-release-manifest.md`.
 
 ---
