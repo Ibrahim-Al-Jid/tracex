@@ -164,6 +164,10 @@ export function GitHubIntakePage() {
         </h2>
         <p className="mt-1 text-xs text-fg-muted">Pick a repository the installation can read, and the commit to import. The default branch is used when you name none.</p>
 
+        {active.length === 0 && (
+          <p className="mt-2 text-xs text-fg-subtle">Register an active installation above to choose a repository.</p>
+        )}
+
         <form className="mt-3 space-y-3" noValidate onSubmit={(e) => void submitImport(e)}>
           {active.length > 1 && (
             <div className="max-w-md">
