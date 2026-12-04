@@ -1,0 +1,216 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+/**
+ * R1.7 frontend regression journeys, answered by route interception like journeys.spec.ts. They cover what the unit
+ * suite cannot see in a browser: polling, downloads, focus, reflow at a phone width and reload parity on every
+ * deep link. The real-backend twins are in e2e/real.
+ */
+const json = (status: number, body: unknown) => ({
+  status,
+  contentType: "application/json",
+  body: status === 204 ? "" : JSON.stringify(body),
+});
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
+const stage = (id: string, label: string, state: string, reason: string | null = null) => ({
+  stage: id, label, state, message: null, reason_code: reason, started_at: null, ended_at: null,
+});
+const status = (over: Record<string, unknown> = {}) => ({
+  scan_id: "s1", state: "completed", message: "The review finished.", partial: false, started_at: "2026-12-03T10:00:00Z",
+  ended_at: "2026-12-03T10:05:00Z", failure: null, report_available: true, agents: [],
+  stages: [stage("ingest", "Prepare source", "completed"), stage("static_analysis", "Static analysis", "completed"), stage("report", "Publish report", "completed")],
+  ...over,
+});
+const report = {
+  schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "partial", generated_at: "2026-12-03T10:20:00Z",
+  snapshot_digest: "a".repeat(64), scopes: [], partial: true, comparison: {}, code_index: {},
+  findings: [{
+    finding_id: "f1", fingerprint: "fp1", weakness_id: "WK-001", validation_state: "needs_review",
+    locator: { path: "src/a/very/long/path/that/keeps/going/and/going/to/test/reflow/session-handler.js", start_line: 42, end_line: 44 },
+    evidence_digest: "b".repeat(64), merged_observations: 2, severity: "high", confidence: "medium", priority: "P1",
+    occurrence_id: "o1", needs_review: true, lifecycle: "new", suggested_resolution: "Set secure: true on the session cookie.",
+    evidence: [{ id: "e1", locator: { path: "src/session.js", start_line: 42 }, content_digest: "c".repeat(64), source_kind: "tool_observation" }],
+  }],
+  coverage: {
+    counts: { executed: 1, failed: 1, not_applicable: 1 },
+    records: [
+      { check_id: "CAP-WK-001-express-session", state: "executed", reason: null, eligible_count: 3, reviewed_count: 3 },
+      { check_id: "agent:AGT-001", state: "failed", reason: "invalid_model_output", eligible_count: 3, reviewed_count: 0 },
+      { check_id: "CAP-WK-019-npm-insecure-npmrc", state: "not_applicable", reason: "no .npmrc in the snapshot", eligible_count: 0, reviewed_count: 0 },
+    ],
+  },
+  not_applicable: [{ check_id: "CAP-WK-019-npm-insecure-npmrc", reason: "no .npmrc in the snapshot" }],
+  exclusions: [{ path: "vendor/bundle.zip", reason: "nested_archive_not_opened" }],
+  model: { provider: "fake", models: ["fake-small"], calls: 8, charged_tokens: 20846, stopped: false },
+  limitations: ["agent:AGT-001 did not finish (invalid_model_output); deterministic findings are unchanged"],
+};
+const connection = (id: string, provider: string, state: string) => ({ id, provider, status: state, created_at: "2026-12-01T09:00:00Z" });
+
+async function signedIn(page: Page) {
+  await page.route("**/v1/session", (r) => r.fulfill(json(200, { account_id: "acc-1", csrf_token: "csrf" })));
+  await page.route("**/v1/projects", (r) => r.fulfill(json(200, { items: [project], next_cursor: null })));
+  await page.route("**/v1/projects/p1", (r) => r.fulfill(json(200, project)));
+}
+
+test("follows a running scan until it finishes, then opens the report and exports it", async ({ page }) => {
+  await signedIn(page);
+  let polls = 0;
+  await page.route("**/v1/projects/p1/scans/s1/status", (r) => {
+    polls += 1;
+    return r.fulfill(json(200, polls < 2
+      ? status({ state: "running", message: "Static analysis is running.", report_available: false, ended_at: null, stages: [stage("ingest", "Prepare source", "completed"), stage("static_analysis", "Static analysis", "running"), stage("report", "Publish report", "queued")] })
+      : status()));
+  });
+  await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
+  await page.route("**/v1/projects/p1/scans/s1/export", (r) => r.fulfill(json(200, { format: "tracex-export-2", report })));
+
+  await page.goto("/projects/p1/scans/s1");
+  await expect(page.getByRole("button", { name: "Cancel scan" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open report/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: /Open report/ }).click();
+  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await expect(page.getByText(/This run is partial/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Not applicable" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Exclusions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Model use" })).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export JSON/ }).click();
+  const file = await (await download).path();
+  expect(JSON.parse(readFileSync(file, "utf8")).format).toBe("tracex-export-2");
+});
+
+test("shows a failed scan with its reason and no report link", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/v1/projects/p1/scans/s1/status", (r) =>
+    r.fulfill(json(200, status({
+      state: "failed", message: "The review stopped at static analysis.", report_available: false, partial: true,
+      failure: { reason_code: "tool_timeout", message: "The analysis tool ran out of time." },
+      stages: [stage("ingest", "Prepare source", "completed"), stage("static_analysis", "Static analysis", "failed", "tool_timeout"), stage("report", "Publish report", "skipped", "upstream_failed")],
+    }))));
+  await page.goto("/projects/p1/scans/s1");
+  await expect(page.getByText("reason: tool_timeout").first()).toBeVisible();
+  await expect(page.getByText(/Failed at a stage with reason/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open report/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
+});
+
+test("reloads every deep link to the same screen", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/v1/projects/p1/scans/s1/status", (r) => r.fulfill(json(200, status())));
+  await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
+  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
+  await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: false })));
+  await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+
+  const screens: [string, string][] = [
+    ["/projects", "Projects"],
+    ["/projects/p1/overview", "Alpha"],
+    ["/projects/p1/intake", "Import from GitHub"],
+    ["/projects/p1/scans/s1", "Scan"],
+    ["/projects/p1/scans/s1/report", "Report"],
+    ["/settings", "Settings"],
+  ];
+  for (const [path, heading] of screens) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path.replace(/\//g, "\\/")}$`));
+  }
+});
+
+test("keeps the code-sharing choice the server answered and explains a refused change", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
+  let stored = false;
+  let refuse = false;
+  const bodies: unknown[] = [];
+  await page.route("**/v1/account/code-sharing", (r) => {
+    if (r.request().method() === "PUT") {
+      if (refuse) return r.fulfill(json(500, { code: "internal", message: "Something failed.", request_id: "req-9" }));
+      bodies.push(r.request().postDataJSON());
+      stored = (r.request().postDataJSON() as { share_code_with_models: boolean }).share_code_with_models;
+    }
+    return r.fulfill(json(200, { share_code_with_models: stored }));
+  });
+
+  await page.goto("/settings");
+  const toggle = page.getByLabel("Send source code to the model");
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByRole("heading", { name: /Code sharing/ })).toContainText("on");
+  expect(bodies).toEqual([{ share_code_with_models: true }]);
+
+  refuse = true;
+  await toggle.click();
+  await expect(page.getByRole("alert")).toContainText("Something failed.");
+  await expect(toggle).toBeChecked();
+});
+
+test("shows a revoked installation after GitHub withdraws access", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  let revoked = false;
+  await page.route("**/v1/github/installations", (r) =>
+    r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: revoked ? "revoked" : "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
+  await page.route("**/v1/github/installations/g1/repositories", (r) => {
+    revoked = true;
+    return r.fulfill(json(409, { code: "github_access_revoked", message: "GitHub no longer gives TraceX access to this installation.", request_id: "req-5" }));
+  });
+
+  await page.goto("/projects/p1/intake");
+  await expect(page.getByText("revoked", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("no longer gives TraceX access");
+  await expect(page.getByRole("button", { name: "Import repository" })).toBeDisabled();
+});
+
+test.describe("at a phone width", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("opens the navigation drawer, traps focus, and gives it back on Escape", async ({ page }) => {
+    await signedIn(page);
+    await page.goto("/projects");
+    const opener = page.getByRole("button", { name: "Open navigation" });
+    await opener.click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer).toBeVisible();
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press("Tab");
+      // A native modal lets Tab leave through the browser's own UI, which shows as the body; it never reaches the page behind.
+      expect(await drawer.evaluate((d) => d.contains(document.activeElement) || document.activeElement === document.body)).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("does not scroll sideways on any screen", async ({ page }) => {
+    await signedIn(page);
+    await page.route("**/v1/projects/p1/scans/s1/status", (r) => r.fulfill(json(200, status({
+      agents: [{ agent_id: "AGT-001", name: "Source and configuration specialist", state: "completed", reason_code: null, message: null, started_at: null, ended_at: null, model_calls: 2, tokens: 1200 }],
+    }))));
+    await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
+    await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [{ artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source", digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
+    await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [{ scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null }], next_cursor: null })));
+    await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [connection("c-ready-0001", "openrouter", "ready"), connection("c-bad-00002", "openai", "invalid")] })));
+    await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: true })));
+    await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
+    await page.route("**/v1/github/installations/g1/repositories", (r) => r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/a-repository-with-a-rather-long-name", private: true, default_branch: "main" }] })));
+
+    for (const path of ["/projects", "/projects/p1/overview", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
+      await page.goto(path);
+      await expect(page.getByRole("main")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
+    }
+  });
+});
