@@ -3,7 +3,7 @@
 ## Unreleased: B7 scoped to Chromium and the axe accessibility checks removed, by decision (owner 1)
 - Docs and tests only. Ibrahim Hamdy decided on 4 Dec 2026 that B7 covers Chromium (Chrome and Edge) only, that WebKit, Firefox and screen reader checks are out of scope, and that no automatic axe accessibility check runs. This is a scope decision, not a pass.
 - Removed: `apps/web/src/app/a11y.test.tsx`, `a11y-states.test.tsx` (both only ran axe), `e2e/a11y-new-screens.spec.ts`, the `axe-core` dev dependency (and its entry in `version-manifest.json`), `web-accessibility-audit-b7.md` and `web-webkit-user-space.md`. The docs that said axe runs (known gaps, roadmap B5 line, release manifest, R1 boundary, contributing notes, the B5 audit) now say it was removed. Older changelog entries are history and are not edited.
-- Kept: the Rotate key name fix, the coverage table scroll region, and `e2e/a11y-tree.spec.ts`, a structure check on Chromium that is not axe and not a screen reader.
+- Also removed `e2e/a11y-tree.spec.ts`, the stand-in for a screen reader check. Kept: the Rotate key name fix and the coverage table scroll region. Edge is covered by the Chromium engine as a scope decision, not a separate run; a physical phone is not run and is out of scope.
 - B7 is still not complete: the real-model journey has not run.
 
 ## Unreleased: three delegated decisions recorded (owner 1)
