@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 import resource
@@ -31,6 +32,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+log = logging.getLogger("tracex.analyzer.runner")
 
 HERE = Path(__file__).resolve().parent
 RUNTIME_ROOT = HERE.parent
@@ -267,11 +270,24 @@ def _runner_env(backend: str) -> dict[str, str]:
 
 
 def _remove_container(name: str) -> None:
+    """Remove the container this run started, and say so when it could not.
+
+    The run's answer does not depend on this: the result was decided and timed before the teardown. A container that
+    survives, though, holds its name, and the next run with the same name collides, so it is a warning rather than a
+    silent pass.
+    """
     try:
-        subprocess.run(["podman", "rm", "--force", "--ignore", name], stdin=subprocess.DEVNULL, capture_output=True,
-                       timeout=30, env=_runner_env("podman"), check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+        done = subprocess.run(["podman", "rm", "--force", "--ignore", name], stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=30, env=_runner_env("podman"), check=False)
+    except subprocess.TimeoutExpired:
+        log.warning("podman rm did not answer within 30s for container %s; it may still be running", name)
+        return
+    except OSError as exc:
+        log.warning("podman rm could not run for container %s: %s", name, type(exc).__name__)
+        return
+    if done.returncode != 0:
+        detail = done.stderr.decode("utf-8", "replace").strip()[:300]
+        log.warning("podman rm exited %s for container %s: %s", done.returncode, name, detail)
 
 
 def dir_size(path: Path) -> int:
