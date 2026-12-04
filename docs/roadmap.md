@@ -1,4 +1,4 @@
-# TraceX roadmap and stage status  
+# TraceX roadmap and stage status   
 
 This file (`docs/roadmap.md`) is the single reference for stage status. The Blueprint is the fixed spec. This file is the living execution tracker and changes as work lands.
 
