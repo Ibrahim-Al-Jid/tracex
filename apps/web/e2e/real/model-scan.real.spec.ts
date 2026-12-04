@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+
+/**
+ * A scan that names a model connection, run by the real worker (B7). The connection uses the `fake` provider, which
+ * verifies offline, so the journey proves the pinned id travels from the picker through the API to a finished run
+ * and a stored report, with code sharing left off. It does not prove a real provider call.
+ */
+let email = "";
+test.beforeAll(async ({ request }) => {
+  email = await registerAccount(request, "model-scan");
+});
+
+test("runs a scan pinned to a ready connection and opens its report", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signInAs(page, email);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("API key", { exact: true }).fill("sk-e2e-0123456789");
+  await page.getByRole("button", { name: "Add connection" }).click();
+  await page.getByRole("button", { name: "Verify fake connection" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "ready" })).toBeVisible();
+  await expect(page.getByLabel("Send source code to the model")).not.toBeChecked();
+
+  await page.getByRole("link", { name: "Projects" }).first().click();
+  await createProject(page, "e2e-model-scan");
+  await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
+  await page.getByRole("button", { name: "Upload archive" }).click();
+  await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
+
+  const scanRequest = page.waitForRequest((r) => r.method() === "POST" && /\/v1\/projects\/[^/]+\/scans$/.test(r.url()));
+  await page.getByLabel("Model connection").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Start scan" }).click();
+  const body = (await scanRequest).postDataJSON() as { model_connection_id: string | null };
+  expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);
+
+  await expect(page.getByRole("heading", { name: "Scan", exact: true })).toBeVisible();
+  const openReport = page.getByRole("link", { name: /Open report/ });
+  await expect(openReport).toBeVisible({ timeout: 180_000 });
+  await openReport.click();
+  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coverage" })).toBeVisible();
+});
