@@ -112,6 +112,8 @@ export type RegisterBody = components["schemas"]["RegisterIn"];
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
 export type ConnectionVerification = components["schemas"]["ConnectionVerification"];
 export type RotateConnectionBody = components["schemas"]["RotateIn"];
+/** A scan names the connection it may use, or none for the deterministic-only scan (ADR-037). */
+export type ScanBody = components["schemas"]["ScanIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
 export interface Asset { id: string; identifier: string; kind: string }
@@ -192,8 +194,8 @@ export const finalizeUpload = (c: ApiClient, projectId: string, intentId: string
   c.request<FinalizedArtifact>("POST", `/v1/projects/${encodeURIComponent(projectId)}/artifacts/finalize`, { intent_id: intentId });
 export const listScans = (c: ApiClient, projectId: string) =>
   c.request<ScanList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans`);
-export const createScan = (c: ApiClient, projectId: string, assetId: string) =>
-  c.request<{ scan_id: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans`, { asset_id: assetId });
+export const createScan = (c: ApiClient, projectId: string, body: ScanBody) =>
+  c.request<{ scan_id: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans`, body);
 export const getScanStatus = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<ScanStatus>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/status`);
 export interface EvidenceEntry { id: string; locator: Record<string, unknown>; content_digest: string; source_kind: string }

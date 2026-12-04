@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { cancelScan, createScan, getScanStatus, listScans } from "../../api/client";
+import { cancelScan, createScan, getScanStatus, listScans, type ScanBody } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
 
@@ -32,7 +32,7 @@ export function useCreateScan(projectId: string) {
   const { account_id } = useSession();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (assetId: string) => createScan(client, projectId, assetId),
+    mutationFn: (body: ScanBody) => createScan(client, projectId, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: scanKeys.list(account_id, projectId) }),
   });
 }
