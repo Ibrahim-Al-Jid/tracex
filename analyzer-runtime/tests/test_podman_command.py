@@ -59,6 +59,7 @@ def test_unresolved_placeholder_is_refused() -> None:
 
 @pytest.mark.parametrize("returncode,expected", [
     (0, None), (3, "failed"), (-9, "killed"), (124, "timeout"), (125, "sandbox_failed"),
+    (126, "sandbox_failed"), (127, "sandbox_failed"),
 ])
 def test_a_podman_exit_code_becomes_the_status_it_means(returncode, expected) -> None:
     """Podman's own timeout (124) is a timeout and its own failure (125) is the sandbox, not the tool."""
