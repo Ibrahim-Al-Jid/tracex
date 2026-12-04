@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import threading
 import uuid
 import zipfile
 from datetime import timedelta
@@ -207,6 +208,38 @@ def test_purge_cancels_a_running_run_before_removing_it(env) -> None:
     assert row.state == "cancelled" and row.ended_at is not None
     report = purge_project(eng, store, uuid.UUID(pid), NOW + timedelta(seconds=GRACE + 1), grace_seconds=GRACE)
     assert report is not None and count_rows(eng, "review_runs", pid) == 0
+
+
+def test_two_purge_workers_racing_one_project_purge_it_once(env) -> None:
+    """Two passes may name the same due project. One purges it, the other finds nothing to do, and neither errors."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, _ = project_with_upload(client, headers, "raced")
+    assert client.delete(f"/v1/projects/{pid}", headers=headers).status_code == 202
+    later = NOW + timedelta(seconds=GRACE + 1)
+    barrier = threading.Barrier(2)
+    results: list[object] = []
+
+    def worker() -> None:
+        barrier.wait()
+        results.append(purge_project(eng, store, uuid.UUID(pid), later, grace_seconds=GRACE))
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    # Both threads finished, and exactly one of them did the purge: the row lock serialises them and the loser
+    # finds the project gone in its second phase.
+    assert len(results) == 2
+    assert len([result for result in results if result is not None]) == 1
+    for table in ("artifact_versions", "upload_intents", "reports", "stage_runs", "jobs"):
+        assert count_rows(eng, table, pid) == 0, table
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM projects WHERE id=:p"), {"p": pid}).scalar_one() == 0
+        assert c.execute(text("SELECT count(*) FROM audit_events WHERE event_type='project.purge'")).scalar_one() == 1
+    assert store.list_keys(f"projects/{pid}") == []
 
 
 def test_immutable_rows_can_only_be_deleted_by_the_purge(env) -> None:
