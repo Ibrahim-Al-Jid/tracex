@@ -155,7 +155,11 @@ def _index_foreign_keys() -> None:
 accounts = table(
     "accounts", c("email", sa.Text), c("password_hash", sa.Text, nullable=True), c("display_name", sa.Text, nullable=True),
     c("status", sa.Text, default="'active'"), c("failed_login_count", sa.Integer, default="0"),
-    c("locked_until", TS, nullable=True), scoped=False, mutable=True,
+    c("locked_until", TS, nullable=True),
+    # D7's code-sharing choice. False is the safe default and the only value a scan created before this column
+    # existed can mean: no source text leaves for a model provider unless the account turned this on.
+    c("share_code_with_models", sa.Boolean, default="false"),
+    scoped=False, mutable=True,
 )
 accounts.append_constraint(sa.UniqueConstraint("email"))
 check(accounts, "status", _in("status", ACCOUNT_STATES))
@@ -313,6 +317,12 @@ sa.Index("ix_reviews_project_id_created_at", reviews.c.project_id, reviews.c.cre
 review_runs = table(
     "review_runs", c("review_id", UUID), c("state", sa.Text, default="'queued'"), c("manifest_id", UUID, nullable=True),
     c("attempt", sa.Integer, default="1"), c("started_at", TS, nullable=True), c("ended_at", TS, nullable=True),
+    # The account-scoped model connection this scan was created with (D5's "the planner picks the connection
+    # when the scan is created"). Null means the scan runs the deterministic checks only, which is what every
+    # scan did before this column existed. It is the connection the worker resolves credentials through; the
+    # key itself never leaves the secret store.
+    sa.Column("model_connection_id", UUID, sa.ForeignKey("model_connections.id", ondelete="RESTRICT"),
+              nullable=True),
     mutable=True,
 )
 project_fk(review_runs, "review_id", "reviews")

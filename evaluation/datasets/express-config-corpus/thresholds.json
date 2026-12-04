@@ -1,19 +1,22 @@
 {
  "version": 1,
- "status": "proposed",
- "approved_by": null,
- "approved_on": null,
+ "status": "approved",
+ "approved_by": "Ibrahim Hamdy",
+ "approved_on": "2026-12-04",
  "applies_to": "holdout half of split.json, read once per frozen hybrid configuration",
  "baseline": "reports/express-config-baseline-by-split.json (rules only, semgrep 1.187.0)",
  "gates": {
   "max_false_positives_per_weakness": 0,
   "min_pooled_recall_gain_over_baseline": 0.1,
   "min_precision_wilson95_lower_bound": 0.7,
-  "weaknesses_without_holdout_labels": ["WK-014"]
+  "weaknesses_without_holdout_labels": [
+   "WK-014"
+  ]
  },
  "notes": [
-  "These numbers are a proposal. Nothing here is approved until approved_by and approved_on are filled by the project owner.",
   "The gates are written before any hybrid result exists and must not be changed after one is read.",
-  "WK-014 has no labelled case in the holdout (2 labels, both in development), so it cannot be gated on holdout and is reported only."
- ]
+  "WK-014 has no labelled case in the holdout (2 labels, both in development), so it cannot be gated on holdout and is reported only.",
+  "Approved as proposed on 2026-12-04; the gates are unchanged from the proposal and were fixed before any hybrid result existed. They must not be changed after one is read."
+ ],
+ "approval_note": "Delegated decision: the owner delegated the evaluation gates to the tech lead (source: his voice note of 2026-12-04), who approved them as proposed, unchanged."
 }

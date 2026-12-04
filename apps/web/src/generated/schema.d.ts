@@ -1105,6 +1105,8 @@ export interface components {
         ScanIn: {
             /** Asset Id */
             asset_id: string;
+            /** Model Connection Id */
+            model_connection_id?: string | null;
         };
         /** ScanListOut */
         ScanListOut: {

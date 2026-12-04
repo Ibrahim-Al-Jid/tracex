@@ -39,7 +39,7 @@ starts, so no unit shows as running forever.
 carries a key, a profile version and an execute callable; the pipeline dispatches the units it is
 given through `run_model_unit`. Which specialists exist and how they are chosen is D5's decision and
 is not invented here. Nothing in the running app gives the worker a model connection (scan creation
-has no model selection), so in the app a scan dispatches no model units; units run only where the
+has no model selection), so in the app a scan dispatches no model units *(amended by ADR-037: scan creation pins the account's ready connection, so a scan with one dispatches units)*; units run only where the
 seam is injected, today the tests. Each dispatched unit records its `agent_runs` attempts, restores
 the shared review budget from the run's durable `model_usage` rows (one row per dispatched call, so
 a resumed attempt cannot spend again what a crashed attempt already charged), and writes its own

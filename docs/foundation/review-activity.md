@@ -33,9 +33,9 @@ from the gateway's fixed table, never from provider text (TRX-04).
 carries a stable key, a profile version label, the plan's required/optional flag and an `execute`
 callable that runs one logical request through the model gateway with the shared review budget and
 the attempt's usage sink. Which specialists exist and how the planner chooses them is D5's decision
-and is not invented here; nothing in the running app gives the worker a model connection (scan
-creation has no model selection), so in the app a scan dispatches no model units and the seam is
-exercised by tests.
+and is not invented here. The running app does supply the seam now (ADR-037): scan creation pins the
+account's ready connection and the worker builds one per run, so a scan with a usable connection
+dispatches model units through the path above.
 
 **The budget survives a crash.** Before the first dispatch of an attempt, the shared review budget
 is restored from the run's durable `model_usage` rows (one row per dispatched call, written by the

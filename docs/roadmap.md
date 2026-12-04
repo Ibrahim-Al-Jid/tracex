@@ -218,7 +218,7 @@ Implemented: [model gateway, provider adapters, connection verification and shar
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
 Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Also done, offline: reading a granted repository at a pinned commit into a project artifact, normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test. Not done: any run against the real GitHub API, and the fetch still runs inside the request transaction. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
-Done (this PR): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Not done: owner approval of the thresholds, a second label reader, any hybrid run.
+Done (this PR): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Thresholds approved 2026-12-04 under the owner's delegation. Not done: a second label reader, any hybrid run.
 
 ### R1.5 Controlled specialists and activity (P5) - In progress
 

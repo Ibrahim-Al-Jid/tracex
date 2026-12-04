@@ -19,6 +19,9 @@ from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
+from tracex.intelligence.models import wiring
+from tracex.intelligence.models.gateway import ModelGateway
+from tracex.intelligence.orchestration import seam
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 from tracex.modules.reviews.analysis import SpecialistSeam
@@ -26,13 +29,31 @@ from tracex.modules.reviews.analysis import SpecialistSeam
 log = logging.getLogger("tracex.worker")
 
 
+class SeamFactory:
+    """The per-run seam the pipeline dispatches model work with (D3/D4/D5).
+
+    One factory per worker process, one seam per claimed job: the connection is the run's own, pinned when the scan
+    was created, so it can only be resolved once the job exists. A run that pinned none gets ``None`` and the pipeline
+    keeps its deterministic-only behaviour with ``model_not_configured``.
+    """
+
+    def __init__(self, engine: Engine, gateway: ModelGateway) -> None:
+        self.engine = engine
+        self.gateway = gateway
+
+    def __call__(self, job: leases.ClaimedJob) -> SpecialistSeam | None:
+        return seam.seam_for_run(self.engine, self.gateway, job.project_id, job.run_id)
+
+
 def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
              now: Callable[[], datetime] = lambda: datetime.now(UTC),
-             specialists: SpecialistSeam | None = None) -> str | None:
+             specialists: SpecialistSeam | None = None,
+             seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None) -> str | None:
     """Process at most one job. Returns the final run state, or None when the queue is empty.
 
     A job that has used every attempt it is allowed is closed here, in the claim's transaction, and answers None too:
-    it produced no run state because nothing ran it.
+    it produced no run state because nothing ran it. ``seam_for`` is the production seam (``SeamFactory``): the
+    pipeline calls it once per job with the job it claimed, because the connection belongs to the run.
     """
     if settings.analyzer_tool_root is None:
         raise RuntimeError("TRACEX_ANALYZER_TOOL_ROOT is required to run the worker")
@@ -69,7 +90,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     beat_thread.start()
     try:
         return pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now(),
-                                    specialists=specialists, clock=now)
+                                    specialists=specialists, clock=now, seam_for=seam_for)
     finally:
         stop.set()
         beat_thread.join(timeout=5.0)
@@ -86,9 +107,11 @@ def main() -> None:
     )
     store = LocalObjectStore(settings.object_store_dir)
     limits, worker_id = load_limits(), f"{socket.gethostname()}"
+    # The model layer is wired here, once: every scan this worker runs dispatches through its own pinned connection.
+    seam_for = SeamFactory(engine, wiring.build_gateway(engine, settings, limits))
     while True:
         try:
-            if run_once(engine, settings, limits, store, worker_id) is None:
+            if run_once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:
                 time.sleep(2.0)
         except Exception:  # noqa: BLE001
             log.error("worker iteration failed", exc_info=True)
