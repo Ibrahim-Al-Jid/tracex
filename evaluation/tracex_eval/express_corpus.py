@@ -102,6 +102,17 @@ def score_case(case: dict[str, Any], findings: list[dict[str, Any]]) -> dict[str
     return out
 
 
+def failed_case_score(case: dict[str, Any]) -> dict[str, Any]:
+    """A case that could not be scanned scores every labelled instance as a miss (Blueprint 07: failure-inclusive)."""
+    out: dict[str, Any] = {w: {"tp": 0, "fp": 0, "fn": 0} for w in WEAKNESSES}
+    out["ambiguous_findings"] = 0
+    out["missed"] = [{"weakness_id": x["weakness_id"], "file": x["file"], "line": x["line"]} for x in case.get("labels", [])]
+    out["false_positives"] = []
+    for x in case.get("labels", []):
+        out[x["weakness_id"]]["fn"] += 1
+    return out
+
+
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
     if n == 0:
         return None
