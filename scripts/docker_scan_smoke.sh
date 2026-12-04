@@ -34,7 +34,7 @@ csrf=""
 api POST /auth/register -H 'Content-Type: application/json' -d "{\"email\":\"$email\",\"password\":\"$password\"}" >/dev/null
 api POST /auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$email\",\"password\":\"$password\"}" >/dev/null
 csrf="$(api GET /v1/session | jq -r .csrf_token)"
-[ -n "$csrf" ] && [ "$csrf" != null ] || { echo "FAIL: no csrf token" >&2; exit 1; }
+if [ -z "$csrf" ] || [ "$csrf" = null ]; then echo "FAIL: no csrf token" >&2; exit 1; fi
 key() { printf 'smoke-%s-%s' "$1" "$$$(date +%s)"; }
 
 pid="$(api POST /v1/projects -H 'Content-Type: application/json' -H "Idempotency-Key: $(key proj)" -d '{"name":"scan smoke"}' | jq -r .id)"
