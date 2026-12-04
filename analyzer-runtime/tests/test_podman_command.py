@@ -41,7 +41,7 @@ def test_limits_become_flags() -> None:
     cmd = build()
     for flag in ("--memory=8589934592", "--memory-swap=8589934592", "--pids-limit=256", "--ulimit=nproc=256:256",
                  "--ulimit=cpu=120:125", "--ulimit=nofile=512:512", "--ulimit=fsize=67108864:67108864",
-                 "--ulimit=core=0:0", "--timeout=120"):
+                 "--ulimit=core=0:0", "--timeout=125"):
         assert flag in cmd
 
 
@@ -115,3 +115,16 @@ def test_the_request_cannot_choose_the_backend(monkeypatch, tmp_path) -> None:
     with pytest.raises(runner.RunnerError, match="podman"):
         runner.run(req)
     assert json.dumps(req)  # the key is ignored, not an error
+
+
+def test_podman_own_timer_sits_past_the_client_deadline() -> None:
+    """The client's clock decides when a run timed out, so Podman's own timer cannot end the run first.
+
+    With the two equal, Podman's timer starts before the container does and can fire a little early, ending the run
+    with Podman's exit code instead of the client's timeout: the flaky case this pins.
+    """
+    for wall in (1, 2, 120, 900):
+        cmd = build(limits={**LIMITS, "wall_seconds": wall})
+        timers = [arg for arg in cmd if arg.startswith("--timeout=")]
+        assert len(timers) == 1, cmd
+        assert int(timers[0].split("=", 1)[1]) > wall, cmd

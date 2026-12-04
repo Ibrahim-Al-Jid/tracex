@@ -152,7 +152,8 @@ def test_host_listener_is_unreachable(dirs, listener) -> None:
 
 def test_wall_clock_timeout_kills_process_tree(dirs, tmp_path) -> None:
     res = run_runner(base(dirs, env={"PROBE_MODE": "sleep"}, limits={"wall_seconds": 2}))
-    # Podman's own --timeout can end the container before the client-side deadline; both are the same timeout.
+    # The client's deadline decides the answer: Podman's own --timeout sits seconds past it, so a run that ends
+    # at the limit reads as a timeout whichever way the container was stopped.
     assert res["status"] == "timeout", res
     # The clock covers the backend's start-up as well as the limit, and a container start is seconds, not
     # milliseconds, on a loaded host. What this checks is that a 2-second limit does not wait out the probe's
