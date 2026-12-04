@@ -19,14 +19,19 @@ from __future__ import annotations
 import os
 import secrets
 
+import boto3
 import pytest
 
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 
 PREFIX = os.environ.get("TRACEX_TEST_AWS_SECRET_PREFIX")
-REGION = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+REGION = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or boto3.session.Session().region_name
 
-pytestmark = pytest.mark.skipif(not PREFIX, reason="TRACEX_TEST_AWS_SECRET_PREFIX is not set")
+pytestmark = [
+    pytest.mark.skipif(not PREFIX, reason="TRACEX_TEST_AWS_SECRET_PREFIX is not set"),
+    # Without a region the store would answer every call as an outage, which reads as a failing store, not a setup gap.
+    pytest.mark.skipif(not REGION, reason="no AWS region: set AWS_REGION"),
+]
 
 
 def test_the_store_round_trips_and_maps_a_scheduled_deletion_to_a_permanent_miss() -> None:
