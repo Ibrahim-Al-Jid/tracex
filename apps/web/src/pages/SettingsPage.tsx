@@ -79,7 +79,7 @@ export function SettingsPage() {
                           <RefreshCw size={12} aria-hidden="true" /> Verify
                         </Button>
                       )}
-                      <Button variant="outline" size="sm" aria-label={`Rotate ${c.provider} key`} disabled={rotate.isPending}
+                      <Button variant="outline" size="sm" aria-label={`Rotate key for ${c.provider}`} disabled={rotate.isPending}
                         onClick={() => { setRotationError(null); setRotatingId(c.id); }}>
                         Rotate key
                       </Button>

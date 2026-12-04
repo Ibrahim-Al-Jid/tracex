@@ -190,7 +190,7 @@ describe("accessibility of the remaining screens and states (B7)", () => {
       "GET /v1/model-connections": json(200, { items: connections }),
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: true }),
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Rotate openai key" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Rotate key for openai" }));
     await screen.findByLabelText("New API key");
     await waitFor(() => expect(screen.getByLabelText("Send source code to the model")).toBeChecked());
     await expectNoViolations();

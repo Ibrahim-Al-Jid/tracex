@@ -148,7 +148,7 @@ describe("settings and model connections", () => {
         return json(200, { ...connection, status, capability: {} });
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Rotate openrouter key" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Rotate key for openrouter" }));
     await userEvent.type(screen.getByLabelText("New API key"), "synthetic-d2-replacement");
     await userEvent.click(screen.getByRole("button", { name: "Save and verify" }));
     expect(await screen.findByText("ready")).toBeInTheDocument();
