@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: a failed tool run logs the runner's numbers (owner 1)
+- A run that failed on its tool logged only the exception type and status, so a `ToolFailure status=failed` could not be told apart (a crash, a bad exit code, memory). The log line now also carries the runner's exit code, signal, elapsed milliseconds, peak memory and memory limit. They are whole numbers only: `ToolFailure.facts` drops anything that is not an integer, `failure_facts()` keeps four named keys and the limit, and the tool's stderr and error text are still never logged (Blueprint 06, TEST-012). A test puts a canary in stderr, the error string and a string under an allowed key and checks none reaches the log.
+- Why: the WK-016 positive fixture failed twice in CI with that status, and the log could not say why. This changes no behaviour of a run and fixes nothing by itself.
+
 ## Unreleased: B7 scoped to Chromium and the axe accessibility checks removed, by decision (owner 1)
 - Docs and tests only. Ibrahim Hamdy decided on 4 Dec 2026 that B7 covers Chromium (Chrome and Edge) only, that WebKit, Firefox and screen reader checks are out of scope, and that no automatic axe accessibility check runs. This is a scope decision, not a pass.
 - Removed: `apps/web/src/app/a11y.test.tsx`, `a11y-states.test.tsx` (both only ran axe), `e2e/a11y-new-screens.spec.ts`, the `axe-core` dev dependency (and its entry in `version-manifest.json`), `web-accessibility-audit-b7.md` and `web-webkit-user-space.md`. The docs that said axe runs (known gaps, roadmap B5 line, release manifest, R1 boundary, contributing notes, the B5 audit) now say it was removed. Older changelog entries are history and are not edited.

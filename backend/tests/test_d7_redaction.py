@@ -34,7 +34,7 @@ from tracex.intelligence.models.contracts import GenerationRequest, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord
 from tracex.intelligence.models.providers import ProviderOutput
 from tracex.intelligence.models.selector import ModelSelector
-from tracex.intelligence.tools.dispatcher import ToolFailure
+from tracex.intelligence.tools.dispatcher import ToolFailure, failure_facts
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 
@@ -281,6 +281,31 @@ def test_a_failed_run_logs_the_tool_status_and_never_the_tool_output(env, caplog
         stored += c.execute(text("SELECT row_to_json(r)::text FROM review_runs r WHERE id=:r"), {"r": job.run_id}).scalar_one()
     assert "failed" in stored, "the rows that were read are the run's own"
     assert "TXCANARY" not in stored
+
+
+def test_a_failed_run_logs_the_runner_numbers_and_still_no_text(env, caplog) -> None:  # type: ignore[no-untyped-def]  # noqa: F811
+    """The exit code, signal, time, peak memory and limit are logged so a flaky tool failure can be diagnosed. The
+    runner's report also carries stderr, an error string and whatever else a tool printed: none of it may reach the log,
+    even under a key that is allowed, and a non-number under an allowed key is dropped."""
+    eng, job = _queued(env)
+    outcome = {"status": "failed", "exit_code": 2, "signal": None, "elapsed_ms": 1234, "peak_rss_kb": 56789,
+               "limits": {"memory_bytes": 8589934592}, "stderr_tail": f"syntax error near {SOURCE}", "error": SOURCE,
+               "cpu_ms": SOURCE, "stdout_tail": SOURCE}
+    facts = failure_facts(outcome)
+    assert facts == {"exit_code": 2, "elapsed_ms": 1234, "peak_rss_kb": 56789, "memory_limit": 8589934592}
+    assert failure_facts({"exit_code": SOURCE, "elapsed_ms": True, "limits": {"memory_bytes": SOURCE}}) == {}
+    assert ToolFailure("failed", SOURCE, {"exit_code": 2, "note": SOURCE}).facts == {"exit_code": 2}  # type: ignore[dict-item]
+
+    class FailingStore:
+        def get(self, *_a, **_k):  # type: ignore[no-untyped-def]
+            raise ToolFailure("failed", f"semgrep: {SOURCE}", facts)
+
+    with caplog.at_level(logging.DEBUG):
+        pipeline.process_job(eng, job, FailingStore(), load_registry(), load_limits(), Path("/tmp"), T0)
+    failure = [r for r in caplog.records if r.getMessage().startswith("run failed")]
+    assert failure and "exit_code" in failure[0].getMessage() and "1234" in failure[0].getMessage()
+    for record in caplog.records:
+        assert "TXCANARY" not in record.getMessage() and "TXCANARY" not in JsonFormatter().format(record)
 
 
 # ---- metrics ------------------------------------------------------------------------------------------------
