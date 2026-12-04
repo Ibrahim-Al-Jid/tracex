@@ -239,6 +239,8 @@ jobs:
           done
           docker compose down --volumes --remove-orphans
       - run: docker compose up --detach --wait
+      - name: "Full HTTP smoke (scripts/smoke.sh: liveness, readiness, headers, request id, 401, foreign origin)"
+        run: scripts/smoke.sh http://localhost:8080
       - name: Smoke test through the web proxy (health, register, sign in, session)
         run: |
           set -e
