@@ -90,7 +90,7 @@ services:
     security_opt: ["seccomp=unconfined", "apparmor=unconfined", "systempaths=unconfined"]
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "bwrap", "--unshare-all", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--proc", "/proc", "--dev", "/dev", "true"]
+      test: ["CMD", "bwrap", "--unshare-all", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev", "/usr/bin/true"]
       interval: 30s
       timeout: 10s
       retries: 3
