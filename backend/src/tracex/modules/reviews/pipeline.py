@@ -138,13 +138,15 @@ def process_job(
     orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
     earlier attempts.
     """
-    if specialists is None and seam_for is not None:
-        specialists = seam_for(job)
     stage = "ingest"
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
         # the run as failed. Raised from outside, it escaped the worker's loop and the job came back for ever.
+        # Building the seam is inside for the same reason: reading the run's connection is a database read, and a
+        # read that fails has to end this attempt with a reason instead of escaping into the worker's loop.
         require_valid(reg)
+        if specialists is None and seam_for is not None:
+            specialists = seam_for(job)
         if specialists is not None:
             specialists.totals(limits)  # a seam asking for more than the review's limits is refused before any work
         with engine.begin() as c:

@@ -55,7 +55,7 @@ def _job(engine: Engine) -> leases.ClaimedJob:
 def test_the_worker_builds_a_seam_for_the_connection_the_run_pinned(engine: Engine) -> None:
     world = make_world(engine, with_job=True)
     _pin(engine, world["run_id"], _connection(engine, world["account_id"], "anthropic"))
-    factory = worker_main.SeamFactory(engine, _Gateway(), Settings(session_secret="s" * 40))  # type: ignore[arg-type]
+    factory = worker_main.SeamFactory(engine, _Gateway())  # type: ignore[arg-type]
     seam = factory(_job(engine))
     assert seam is not None
     assert seam.model.provider == "anthropic"
@@ -69,14 +69,14 @@ def test_the_seam_reads_the_code_sharing_setting_at_dispatch_time(engine: Engine
     _pin(engine, world["run_id"], _connection(engine, world["account_id"]))
     with engine.begin() as c:
         c.execute(text("UPDATE accounts SET share_code_with_models=true WHERE id=:a"), {"a": world["account_id"]})
-    seam = worker_main.SeamFactory(engine, _Gateway(), Settings(session_secret="s" * 40))(_job(engine))  # type: ignore[arg-type]
+    seam = worker_main.SeamFactory(engine, _Gateway())(_job(engine))  # type: ignore[arg-type]
     assert seam is not None and seam.share_code is True
 
 
 def test_a_run_that_pinned_no_connection_gets_no_seam(engine: Engine) -> None:
     """The deterministic-only scan, which is what every scan was before this wire existed, stays one."""
     make_world(engine, with_job=True)
-    factory = worker_main.SeamFactory(engine, _Gateway(), Settings(session_secret="s" * 40))  # type: ignore[arg-type]
+    factory = worker_main.SeamFactory(engine, _Gateway())  # type: ignore[arg-type]
     assert factory(_job(engine)) is None
 
 

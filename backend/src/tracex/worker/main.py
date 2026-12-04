@@ -9,7 +9,6 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
-from functools import partial
 from pathlib import Path
 
 from sqlalchemy import Engine
@@ -19,14 +18,11 @@ from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
-from tracex.infrastructure.secrets.aws import AwsSecretStore
-from tracex.infrastructure.secrets.store import LocalSecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
-from tracex.intelligence.models.gateway import ModelGateway, create_gateway
-from tracex.intelligence.models.selector import ModelSelector
+from tracex.intelligence.models import wiring
+from tracex.intelligence.models.gateway import ModelGateway
 from tracex.intelligence.orchestration import seam
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.model_connections.verification import is_current_ready
 from tracex.modules.reviews import pipeline
 from tracex.modules.reviews.analysis import SpecialistSeam
 
@@ -41,28 +37,12 @@ class SeamFactory:
     keeps its deterministic-only behaviour with ``model_not_configured``.
     """
 
-    def __init__(self, engine: Engine, gateway: ModelGateway, settings: Settings) -> None:
+    def __init__(self, engine: Engine, gateway: ModelGateway) -> None:
         self.engine = engine
         self.gateway = gateway
-        self.settings = settings
 
     def __call__(self, job: leases.ClaimedJob) -> SpecialistSeam | None:
         return seam.seam_for_run(self.engine, self.gateway, job.project_id, job.run_id)
-
-
-def build_gateway(engine: Engine, settings: Settings, limits: Limits) -> ModelGateway:
-    """The gateway the worker dispatches through, built like the API's: same catalogue, same store, same policy.
-
-    The readiness policy is the API's own (``is_current_ready``), so a connection revoked while a scan is running is
-    refused by the worker too instead of being remembered as ready from the moment the scan was created.
-    """
-    secret = settings.require_session_secret()
-    development = settings.environment == "development"
-    secrets = (LocalSecretStore(settings.secret_store_dir, secret) if development else
-               AwsSecretStore(settings.secret_store_aws_region, settings.secret_store_aws_prefix))
-    return create_gateway(ModelSelector.load(settings.model_profiles_path), secrets, limits, development=development,
-                          verification_timeout=settings.model_verification_timeout_seconds,
-                          is_current_ready=partial(is_current_ready, engine))
 
 
 def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
@@ -72,7 +52,8 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     """Process at most one job. Returns the final run state, or None when the queue is empty.
 
     A job that has used every attempt it is allowed is closed here, in the claim's transaction, and answers None too:
-    it produced no run state because nothing ran it.
+    it produced no run state because nothing ran it. ``seam_for`` is the production seam (``SeamFactory``): the
+    pipeline calls it once per job with the job it claimed, because the connection belongs to the run.
     """
     if settings.analyzer_tool_root is None:
         raise RuntimeError("TRACEX_ANALYZER_TOOL_ROOT is required to run the worker")
@@ -115,7 +96,7 @@ def main() -> None:
     store = LocalObjectStore(settings.object_store_dir)
     limits, worker_id = load_limits(), f"{socket.gethostname()}"
     # The model layer is wired here, once: every scan this worker runs dispatches through its own pinned connection.
-    seam_for = SeamFactory(engine, build_gateway(engine, settings, limits), settings)
+    seam_for = SeamFactory(engine, wiring.build_gateway(engine, settings, limits))
     while True:
         try:
             if run_once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:

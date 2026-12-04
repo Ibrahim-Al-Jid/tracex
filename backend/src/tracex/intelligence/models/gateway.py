@@ -218,7 +218,7 @@ class ModelGateway:
         charged, the durable accounting is short by one row, and the review must not dispatch again on numbers it
         cannot trust. The agent run's own usage (written with its outcome) still carries the call across a restart.
         """
-        sink = usage_sink or self.usage_sink
+        sink = usage_sink if usage_sink is not None else self.usage_sink
         if sink is None or not records:
             return
 
@@ -229,13 +229,13 @@ class ModelGateway:
 
         await asyncio.shield(asyncio.ensure_future(run()))
 
-    async def _write(self, record: ModelUsageRecord, sink: Callable[[ModelUsageRecord], None] | None = None) -> bool:
-        target = sink or self.usage_sink
-        if target is None:
+    async def _write(self, record: ModelUsageRecord, sink: Callable[[ModelUsageRecord], None] | None) -> bool:
+        """Write one record, retrying a transient fault. ``_write_all`` resolves the sink, once."""
+        if sink is None:
             return True
         for attempt in range(USAGE_WRITE_ATTEMPTS):
             try:
-                await asyncio.to_thread(target, record)
+                await asyncio.to_thread(sink, record)
                 return True
             except Exception as exc:
                 # The exception type is enough to tell a schema or permission fault from a transient one,
