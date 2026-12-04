@@ -75,5 +75,11 @@ class Unavailable(DomainError):
     retryable = True
 
 
+class SecretStoreRefused(DomainError):
+    """The deployment's secret store refused access: a permission to fix, not a retry and not the caller's fault."""
+
+    code = "secret_store_denied"
+
+
 class NotImplementedYet(DomainError):
     code = "not_implemented"

@@ -521,6 +521,7 @@
                   "malformed_response",
                   "verification_failed",
                   "credential_unavailable",
+                  "secret_store_denied",
                   "unsupported_provider",
                   "model_not_available"
                 ],

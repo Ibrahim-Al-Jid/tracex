@@ -877,7 +877,7 @@ export interface components {
             /** Duration Ms */
             duration_ms: number;
             /** Error Code */
-            error_code: ("authentication_failed" | "credential_expired" | "credential_revoked" | "rate_limited" | "provider_unavailable" | "verification_timeout" | "malformed_response" | "verification_failed" | "credential_unavailable" | "unsupported_provider" | "model_not_available") | null;
+            error_code: ("authentication_failed" | "credential_expired" | "credential_revoked" | "rate_limited" | "provider_unavailable" | "verification_timeout" | "malformed_response" | "verification_failed" | "credential_unavailable" | "secret_store_denied" | "unsupported_provider" | "model_not_available") | null;
             /**
              * Id
              * Format: uuid

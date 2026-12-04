@@ -11,7 +11,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from tracex.infrastructure.secrets.store import SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
 
 for sdk_logger in ("boto3", "botocore", "urllib3"):
     logging.getLogger(sdk_logger).setLevel(logging.CRITICAL + 1)
@@ -26,6 +26,10 @@ GONE = frozenset({"ResourceNotFoundException", "InvalidRequestException"})
 # uuid name, so it means the create landed and only its answer was lost: the SDK's own retry asks again with the same
 # name, which is the shape a lost response takes here.
 EXISTS = "ResourceExistsException"
+
+# What the service answers when the deployment's IAM policy does not allow the call. Retrying cannot grant a
+# permission and nothing about the key is wrong, so it is a fault to fix rather than an outage to wait out.
+DENIED = frozenset({"AccessDeniedException"})
 
 
 class AwsSecretStore:
@@ -57,7 +61,7 @@ class AwsSecretStore:
             result = self.client.create_secret(Name=name, SecretString=value)
         except ClientError as exc:
             if self._refused(exc):
-                raise SecretStoreUnavailable from None
+                raise self._fault(exc) from None
             return self._reconcile(name)
         except Exception:
             return self._reconcile(name)
@@ -76,6 +80,13 @@ class AwsSecretStore:
         status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
         return type(status) is int and 400 <= status < 500
 
+    @staticmethod
+    def _fault(exc: ClientError) -> Exception:
+        """What a ClientError means for this store: a permission the deployment must fix, or an outage."""
+        if exc.response.get("Error", {}).get("Code") in DENIED:
+            return SecretStoreDenied()
+        return SecretStoreUnavailable()
+
     def _reconcile(self, name: str) -> str:
         """The ARN of the secret this call created, or a store outage after removing what it cannot use."""
         try:
@@ -84,7 +95,7 @@ class AwsSecretStore:
             if exc.response.get("Error", {}).get("Code") in GONE:
                 raise SecretStoreUnavailable from None  # the create did not land: nothing was made to clean up
             self._discard(name)
-            raise SecretStoreUnavailable from None
+            raise self._fault(exc) from None
         except Exception:
             self._discard(name)
             raise SecretStoreUnavailable from None
@@ -117,7 +128,7 @@ class AwsSecretStore:
                 # answers for a secret scheduled for deletion (and for a malformed reference): neither is
                 # fixed by trying again, so both take the permanent path instead of reading as an outage.
                 raise KeyError("secret not available") from None
-            raise SecretStoreUnavailable from None
+            raise self._fault(exc) from None
         except Exception:
             raise SecretStoreUnavailable from None
         return value
@@ -131,6 +142,6 @@ class AwsSecretStore:
             # Gone, or already scheduled for deletion (AWS answers InvalidRequestException for that): the secret is
             # as deleted as it will get, so a retried or repeated delete is done, not an outage.
             if exc.response["Error"]["Code"] not in GONE:
-                raise SecretStoreUnavailable from None
+                raise self._fault(exc) from None
         except Exception:
             raise SecretStoreUnavailable from None

@@ -451,6 +451,26 @@ def test_a_missing_secret_and_a_silent_store_are_stored_and_served_differently(e
     monkeypatch.setattr(LocalSecretStore, "get", real_get)
 
 
+def test_a_store_that_refuses_the_deployment_is_not_offered_as_a_retry(env, monkeypatch):  # noqa: F811
+    """A refused permission is a deployment fault: its own code and 500, never the retry-later answer."""
+    from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStoreDenied
+
+    eng, _, login = env
+    cl, h = login("a")
+
+    def refused(self, value):
+        raise SecretStoreDenied
+
+    monkeypatch.setattr(LocalSecretStore, "put", refused)
+    created = cl.post("/v1/model-connections", json={"provider": "openrouter", "api_key": CANARY}, headers=h)
+    assert created.status_code == 500
+    assert created.json()["code"] == "secret_store_denied"
+    assert created.json()["retryable"] is False
+    assert "permission" in created.json()["message"] and "later" not in created.json()["message"]
+    assert CANARY not in created.text
+    assert cl.get("/v1/model-connections", headers=h).json()["items"] == []
+
+
 def test_new_credentials_start_pending(env):  # noqa: F811
     """A newly created connection has status pending_verification."""
     eng, _, login = env

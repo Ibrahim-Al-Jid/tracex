@@ -16,8 +16,8 @@ VerificationStatus = Literal[
 ]
 VerificationErrorCode = Literal[
     "authentication_failed", "credential_expired", "credential_revoked", "rate_limited", "provider_unavailable", "verification_timeout",
-    "malformed_response", "verification_failed", "credential_unavailable", "unsupported_provider",
-    "model_not_available",
+    "malformed_response", "verification_failed", "credential_unavailable", "secret_store_denied",
+    "unsupported_provider", "model_not_available",
 ]
 
 #: The codes that mean the model layer could not answer this request, so the static path has to stand:
@@ -29,7 +29,7 @@ OUTAGE_CODES: frozenset[OutageCode] = frozenset({"unavailable", "timeout", "rate
 ErrorCode = Literal[
     "invalid", "credential_expired", "revoked", "rate_limited", "unavailable", "timeout", "malformed_response", "provider_error",
     "invalid_request", "budget_exceeded", "cancelled", "duplicate_request", "connection_not_ready", "model_not_available",
-    "credential_unavailable", "secret_store_unavailable", "deadline_exceeded",
+    "credential_unavailable", "secret_store_unavailable", "secret_store_denied", "deadline_exceeded",
 ]
 
 VERIFICATION_MESSAGES: dict[VerificationStatus, str] = {
@@ -51,6 +51,8 @@ def verification_message(status: VerificationStatus, code: VerificationErrorCode
         return "The provider credential has expired. Replace it before verifying again."
     if code == "credential_unavailable":
         return "The stored credential could not be read. Replace the key before verifying again."
+    if code == "secret_store_denied":
+        return "The credential store refused the deployment's access. Fix the store permission before verifying again."
     return VERIFICATION_MESSAGES[status]
 
 
@@ -76,6 +78,8 @@ GATEWAY_ERROR_MESSAGES: Mapping[ErrorCode, tuple[str, bool]] = MappingProxyType(
     # Deliberately not an outage code: a store outage is retryable, and it must never be answered with the
     # degraded fallback, which would blame the model provider for our own store.
     "secret_store_unavailable": ("The credential store did not answer. Try again later.", True),
+    # A refused permission is permanent: nothing about the key is wrong, and no retry can grant access.
+    "secret_store_denied": ("The credential store refused the deployment's access. Fix the store permission.", False),
     "deadline_exceeded": ("The request ran out of its own time limit.", False),
 })
 

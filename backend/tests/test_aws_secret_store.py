@@ -13,7 +13,7 @@ from botocore.exceptions import ClientError, ReadTimeoutError
 from botocore.stub import ANY, Stubber
 
 from tracex.infrastructure.secrets.aws import AwsSecretStore
-from tracex.infrastructure.secrets.store import SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
 
 ARN = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:tracex/test/abc-AbCdEf"
 CANARY = "sk-canary-0123456789"
@@ -34,10 +34,10 @@ def test_put_creates_a_secret_under_the_prefix_and_returns_its_arn():
     stub.assert_no_pending_responses()
 
 
-def test_put_that_the_service_refuses_is_a_store_outage_and_never_echoes_the_value():
+def test_put_that_the_service_refuses_is_a_refused_permission_and_never_echoes_the_value():
     store, stub = _store()
     stub.add_client_error("create_secret", "AccessDeniedException", "not allowed", 400)
-    with stub, pytest.raises(SecretStoreUnavailable) as raised:
+    with stub, pytest.raises(SecretStoreDenied) as raised:
         store.put(CANARY)
     assert CANARY not in repr(raised.value) and raised.value.__cause__ is None
 
@@ -57,12 +57,19 @@ def test_get_of_a_gone_or_scheduled_for_deletion_secret_is_permanent(code):
         store.get(ARN)
 
 
-@pytest.mark.parametrize("code,status", [("AccessDeniedException", 400), ("ThrottlingException", 400),
-                                         ("InternalServiceError", 500), ("DecryptionFailure", 400)])
+@pytest.mark.parametrize("code,status", [("ThrottlingException", 400), ("InternalServiceError", 500),
+                                         ("DecryptionFailure", 400)])
 def test_get_that_fails_for_any_other_reason_is_a_store_outage_not_a_missing_key(code, status):
     store, stub = _store()
     stub.add_client_error("get_secret_value", code, "x", status)
     with stub, pytest.raises(SecretStoreUnavailable):
+        store.get(ARN)
+
+
+def test_get_that_the_service_refuses_is_a_refused_permission_not_an_outage():
+    store, stub = _store()
+    stub.add_client_error("get_secret_value", "AccessDeniedException", "not allowed", 400)
+    with stub, pytest.raises(SecretStoreDenied):
         store.get(ARN)
 
 
@@ -90,7 +97,7 @@ def test_delete_schedules_a_recovery_window_and_a_secret_already_gone_is_not_an_
         store.delete(ARN)
         store.delete(ARN)
         store.delete(ARN)
-        with pytest.raises(SecretStoreUnavailable):
+        with pytest.raises(SecretStoreDenied):
             store.delete(ARN)
     store.delete("secret://local-ref")  # not an ARN: nothing to delete, no call made
 
@@ -162,7 +169,7 @@ def test_a_secret_that_cannot_be_adopted_is_removed_rather_than_left_holding_the
 def test_a_create_the_service_refused_creates_nothing_and_asks_for_no_cleanup():
     client = ScriptedClient(create=_client_error("AccessDeniedException", 400))
     store = AwsSecretStore("eu-west-1", "tracex/test", client=client)
-    with pytest.raises(SecretStoreUnavailable):
+    with pytest.raises(SecretStoreDenied):
         store.put(CANARY)
     assert [name for name, _ in client.calls] == ["create_secret"]
 

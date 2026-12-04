@@ -17,11 +17,11 @@ from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import Connection, Engine, text
 
 from tracex.api import idempotency
-from tracex.core.errors import NotFound, Unavailable, Unprocessable
+from tracex.core.errors import NotFound, SecretStoreRefused, Unavailable, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 from tracex.intelligence.models.contracts import VerificationResult, verification_message
 from tracex.intelligence.models.gateway import ModelGateway
 from tracex.modules.findings import service as findings
@@ -48,6 +48,12 @@ def finish_secret_changes(conn: Connection, secrets: SecretStore, *, committed: 
 def save_key(secrets: SecretStore, key: str) -> str:
     try:
         return secrets.put(key)
+    except SecretStoreDenied:
+        # The store refused the deployment's own access: retrying cannot fix a permission, and the key is not the
+        # problem, so this is not the retry-later answer a store that did not answer gets.
+        raise SecretStoreRefused(
+            "The credential store refused the deployment's access. Fix the store permission before saving a key."
+        ) from None
     except (OSError, SecretStoreUnavailable):
         raise Unavailable("The model key could not be stored.") from None
 

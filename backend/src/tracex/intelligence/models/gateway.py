@@ -16,7 +16,7 @@ from uuid import UUID
 
 from tracex.core.limits import Limits
 from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 from tracex.intelligence.models.budget import Reservation, ReviewBudget
 from tracex.intelligence.models.contracts import (
     ErrorCode,
@@ -155,6 +155,10 @@ class ModelGateway:
             # The secret is gone or cannot be read: permanent, the key has to be replaced (the same answer the
             # generation path gives), so the code says so and the message does not promise a retry will help.
             return result("unavailable", "credential_unavailable")
+        except SecretStoreDenied:
+            # The store refused the deployment's own permission: permanent, nothing wrong with the key, and no retry
+            # can grant access, so it is not the store-outage answer and never carries the key's fault.
+            return result("error", "secret_store_denied")
         except (OSError, SecretStoreUnavailable):
             # The store did not answer: transient, and nothing is wrong with the key, so it carries no key fault.
             return result("unavailable")
@@ -361,6 +365,9 @@ class ModelGateway:
                 # The store did not answer in time. That is our own deadline if it has passed, and otherwise a
                 # store outage, which is transient and so retryable, but still never a provider outage.
                 return failure("deadline_exceeded" if monotonic() >= deadline else "secret_store_unavailable")
+            except SecretStoreDenied:
+                # A refused permission is permanent: no retry can grant it, and it is not an outage of the store.
+                return failure("secret_store_denied")
             except Exception as exc:
                 # A store outage is transient, so the request can be retried; it is not an outage code, so the
                 # retries end as an error and never as the degraded static fallback. Nothing from the secret or
