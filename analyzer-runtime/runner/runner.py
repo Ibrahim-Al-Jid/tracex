@@ -224,7 +224,9 @@ def exit_status(backend: str, returncode: int, *, nonzero_exit_ok: bool, ok_exit
 
     Podman's own ``--timeout`` ends the container and answers 124, which is the same wall-clock timeout the client
     side reaches: reading it as a failed tool made the timeout check depend on which of the two got there first.
-    125 is Podman itself failing (no image, no user namespace, a bad option), never the tool.
+    125 is Podman itself failing (no image, no user namespace, a bad option), never the tool. 126 and 127 are the
+    same kind of failure further along: the image's entry point is not executable, or a command the tool needs is not
+    in the image at all. None of them is the tool answering, so none of them is a failed tool result.
     """
     if returncode < 0:
         return "killed"
@@ -232,7 +234,7 @@ def exit_status(backend: str, returncode: int, *, nonzero_exit_ok: bool, ok_exit
         return None
     if backend == "podman" and returncode == 124:
         return "timeout"
-    if backend == "podman" and returncode == 125:
+    if backend == "podman" and returncode in (125, 126, 127):
         return "sandbox_failed"
     return "failed"
 
