@@ -52,6 +52,14 @@ Wilson lower bound of at least 0.7. They were written before any hybrid result e
 `approved_by` Ibrahim Hamdy and the delegation. `tracex_eval.thresholds.require_approved()` refuses a file that is not
 approved and signed. WK-014 has no holdout label, so it is reported but not gated.
 
+Reading of the precision gate (decided by Ibrahim Hamdy on 2026-12-04, delegated; the tech lead decided as an expert): the Wilson
+lower bound of 0.7 is applied to the POOLED precision (all true positives over all findings on the holdout), as
+`evaluation/tracex_eval/gates.py` computes it. Per-weakness bounds are reported (`precision_per_weakness_reported_not_gated`) and not
+gated. The reason is arithmetic: the holdout has at most 5 findings per weakness, so no per-weakness bound can reach 0.7 (best case
+about 0.57), and a per-weakness gate would fail any hybrid however good. The threshold number is not lowered: pooled, it still needs
+9 correct findings with no false positive (14 with one, 19 with two). The 0-false-positives-per-weakness gate stays per weakness.
+`evaluation/tests/test_gates.py` pins the reading.
+
 ## Holdout state after the 4 Dec 2026 rule fixes
 The holdout is spent for WK-015 and WK-016 (three misses read there led to rule changes; `datasets/express-config-corpus/PROVENANCE.md`).
 A gated hybrid run needs first: a new untouched reserve (new repositories, labels made blind by a second reader, a new split
