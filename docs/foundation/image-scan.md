@@ -28,12 +28,13 @@ that day. These are the base images only: the images CI builds also hold our cod
 | `python:3.12-slim` | API, migrate, maintenance, alerts, worker | 7 | 0 |
 | `postgres:16` | database | 34 | 1 |
 | `node:22-slim` | web build stage only (not in the final image) | 37 | 1 |
-| `nginx:1.27-alpine` | web | 80 | 3 |
+| `nginx:1.30-alpine` | web | 13 | 0 |
 
 - The python findings are `openssl`, `libssl3t64`, `libzstd1` and `openssl-provider-legacy`, fixed in Debian packages that the
   image has not picked up yet. A rebuild picks them up when the upstream image does.
-- The nginx image is the outlier. `1.27-alpine` is an older line with many fixed Alpine packages behind it. Moving the web image
-  to a current nginx line would clear most of them. That is a change to `apps/web/Dockerfile` and it has not been made or tested here.
+- The nginx image was the outlier: `1.27-alpine` had 80 fixable findings (3 critical). The web image now uses `1.30-alpine`
+  (nginx.org's stable line on 4 Dec 2026), which scans at 13 and 0 critical (mostly `libxml2`, fixed in a newer Alpine package).
+  The web image build was not run here (no Docker), so the CI `docker` job is the first real check of it.
 - The postgres and node numbers are mostly OS libraries and the Go standard library of tools bundled in the image.
 
 ## What was and was not run
