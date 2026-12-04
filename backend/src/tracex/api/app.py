@@ -30,6 +30,7 @@ from tracex.core.errors import (
 )
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
+from tracex.infrastructure.database.session import is_statement_timeout
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
@@ -89,9 +90,14 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             log.error("database pool exhausted", exc_info=True)
             response = _err(status_for(Unavailable()), Unavailable.code, "The service is busy; retry shortly.",
                             retryable=True)
-        except Exception:  # noqa: BLE001
-            log.error("unhandled error", exc_info=True)
-            response = _err(500, "internal_error", "Something went wrong.")
+        except Exception as exc:  # noqa: BLE001
+            if is_statement_timeout(exc):  # a query hit its bound: the same service condition, told the same way
+                log.error("statement timeout", exc_info=True)
+                response = _err(status_for(Unavailable()), Unavailable.code, "The service is busy; retry shortly.",
+                                retryable=True)
+            else:
+                log.error("unhandled error", exc_info=True)
+                response = _err(500, "internal_error", "Something went wrong.")
         response.headers["X-Request-Id"] = rid
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"

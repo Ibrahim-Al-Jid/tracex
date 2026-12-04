@@ -36,3 +36,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 032 Persisted review activity, checkpoints and partial recovery
 - 033 Redaction and model request scope
 - 034 A scheduled maintenance pass, and the retention it enforces
+- 035 A statement bound on every connection, and what a cancelled statement answers

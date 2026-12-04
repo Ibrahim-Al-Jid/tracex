@@ -71,7 +71,11 @@ def main() -> None:
     install_safe_excepthooks()  # a crash before logging is configured must not print an unscrubbed traceback
     settings = get_settings()
     configure_logging(settings.log_level)
-    engine = make_engine(settings.database_url)
+    engine = make_engine(
+        settings.database_url,
+        statement_timeout_ms=settings.statement_timeout_ms,
+        idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms,
+    )
     store = LocalObjectStore(settings.object_store_dir)
     limits, worker_id = load_limits(), f"{socket.gethostname()}"
     while True:
