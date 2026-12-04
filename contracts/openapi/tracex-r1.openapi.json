@@ -1346,6 +1346,17 @@
           "asset_id": {
             "title": "Asset Id",
             "type": "string"
+          },
+          "model_connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Connection Id"
           }
         },
         "required": [

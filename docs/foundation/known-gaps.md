@@ -84,3 +84,5 @@ Stated plainly so nothing is assumed to work.
 - The gateway-to-`generate_for` helper with per-agent usage rows is not written (D6 persisted activity).
 - Cancellation is observed between specialist tasks and between reviewer candidates, not mid-call.
 - `_known_observations` in `reviews/pipeline.py` is retained but not called: tool observations are committed once by the static unit (D6) and `analyse()` reads the committed rows. It is dead code kept for D5 test parity, not a live path.
+
+- Model wiring (scan names a connection, worker builds the seam) was run only with the fake provider. No real provider call was made here. The scan cannot choose a model (the provider's first configured one is used), code sharing is always off, and a connection that stops being ready between scan creation and the run leaves a rules-only report whose limitation says no model analysis ran, without saying why.

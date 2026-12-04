@@ -24,6 +24,7 @@ from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.modules.model_connections.verification import owned_connection
 from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import ReportIntegrity, load_report
@@ -112,7 +113,7 @@ def page(conn: Connection, *, project_id: Any, size: int, cursor: str | None, se
 
 
 def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any, limits: Limits, limiter: Any,
-           digest: str, key: str) -> Any:
+           digest: str, key: str, model_connection_id: str | None = None) -> Any:
     """Start a scan of one asset and return the review id. The caller has already locked the account and checked the key.
 
     ``digest`` is the idempotency digest of the request, recorded on the review so a retry with the same key and a
@@ -130,10 +131,18 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
              "WHERE a.asset_id=:a AND a.project_id=:p LIMIT 1"), {"a": asset_id, "p": project_id}).first()
     if has_artifact is None:
         raise Unprocessable("The asset has no uploaded artifact.")
+    connection_id = None
+    if model_connection_id is not None:
+        # Another account's connection, a revoked one and an unknown id all answer not found. A connection that is
+        # not ready (never verified, failed verification) is the caller's to fix, so it is told so.
+        row = owned_connection(conn, account_id, model_connection_id)
+        if row.status != "ready":
+            raise Unprocessable("The model connection is not ready. Verify it first.")
+        connection_id = row.id
     rid = conn.execute(
-        text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) VALUES (:p,:d,:k,:a) "
-             "ON CONFLICT (project_id,requested_by,idempotency_key) DO NOTHING RETURNING id"),
-        {"p": project_id, "d": digest, "k": key, "a": account_id}).scalar()
+        text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by,model_connection_id) "
+             "VALUES (:p,:d,:k,:a,:m) ON CONFLICT (project_id,requested_by,idempotency_key) DO NOTHING RETURNING id"),
+        {"p": project_id, "d": digest, "k": key, "a": account_id, "m": connection_id}).scalar()
     if rid is None:  # defensive: the account lock above already serialises this key
         raise Conflict("A request with this Idempotency-Key is in progress.")
     run = conn.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),

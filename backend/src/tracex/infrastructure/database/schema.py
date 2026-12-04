@@ -300,7 +300,10 @@ source_snapshots.append_constraint(sa.UniqueConstraint("project_id", "artifact_v
 check(source_snapshots, "digest_sha256", "normalized_digest ~ '^[0-9a-f]{64}$'")
 
 # --- reviews, runs, jobs --------------------------------------------------------------------------
-reviews = table("reviews", c("request_digest", sa.Text), c("idempotency_key", sa.Text), account_fk("requested_by"))
+reviews = table(
+    "reviews", c("request_digest", sa.Text), c("idempotency_key", sa.Text), account_fk("requested_by"),
+    sa.Column("model_connection_id", UUID, sa.ForeignKey("model_connections.id", ondelete="RESTRICT"), nullable=True),
+)
 reviews.append_constraint(sa.UniqueConstraint("project_id", "requested_by", "idempotency_key"))
 check(reviews, "idempotency_key_len", "length(idempotency_key) BETWEEN 8 AND 128")
 sa.Index("ix_reviews_project_id_created_at", reviews.c.project_id, reviews.c.created_at)

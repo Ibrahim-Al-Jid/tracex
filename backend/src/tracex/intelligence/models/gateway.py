@@ -119,6 +119,15 @@ class ModelGateway:
         self.usage_sink = usage_sink
         self.providers = {provider.id: provider for provider in providers}
 
+    def with_usage_sink(self, usage_sink: Callable[[ModelUsageRecord], None]) -> ModelGateway:
+        """A gateway over the same providers, selector, secrets and limits that writes usage to ``usage_sink``.
+
+        A usage sink is scoped to one agent run, so each run gets its own view; nothing else is copied or shared.
+        """
+        return ModelGateway(self.selector, self.secrets, self.limits, self.providers.values(),
+                            verification_timeout=self.verification_timeout, is_current_ready=self.is_current_ready,
+                            usage_sink=usage_sink)
+
     def profile(self, provider: str) -> ProviderProfile | None:
         return self.selector.profiles.get(provider) if provider in self.providers else None
 

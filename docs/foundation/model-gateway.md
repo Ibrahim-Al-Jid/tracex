@@ -160,3 +160,11 @@ The review worker does not call the gateway yet: specialist dispatch, consuming 
 ## Redaction and request scope (D7, ADR-033)
 
 While `generate` or `verify` runs, the provider key and the request's messages are protected in the log scrubber (`protect` in `infrastructure/observability/logging.py`), so a provider SDK that logs its own request cannot write them, whatever the key looks like. The gateway itself logs the exception type only. A request is built from allowed files only through `intelligence/models/scope.py`: JavaScript or TypeScript source the task asked for, with code sharing on, at most `model_eligible_file_bytes` (2 MiB) by the bytes read, with known secret shapes replaced. Nothing calls that module in the running application yet; see `known-gaps.md`.
+
+## How a review reaches the gateway
+
+A scan names the connection it uses: `model_connection_id` in the scan request, which must be the caller's own, not revoked and `ready` (another account's or a revoked id answers 404, a connection that is not ready answers 422, and nothing is stored). It is part of the idempotency payload, so a retry with the same key and another connection is a conflict, not a replay. `reviews.model_connection_id` records it (migration 0018, null for rules-only reviews, `ON DELETE RESTRICT`).
+
+The worker reads it for each claimed job (`modules/reviews/model_wiring.seam_for_run`) and builds a `SpecialistSeam` for the provider's default model. Each agent run gets its own view of the gateway (`ModelGateway.with_usage_sink`) whose sink writes `model_usage` under that agent run; the budget is the review's shared one. If the connection was revoked, rotated or failed verification between scan creation and the run, the job gets no seam: static results stand, the report says no model analysis ran, and nothing falls back to another connection. The gateway checks readiness again on every call.
+
+What is not covered: the model is always the provider's default (the scan cannot pick one), code sharing stays off (`share_code=False`, no account setting yet), and only a fake provider was run in tests.

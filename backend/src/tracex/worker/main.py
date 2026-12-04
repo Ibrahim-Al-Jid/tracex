@@ -9,6 +9,7 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from sqlalchemy import Engine
@@ -18,17 +19,23 @@ from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
+from tracex.infrastructure.secrets.aws import AwsSecretStore
+from tracex.infrastructure.secrets.store import LocalSecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
+from tracex.intelligence.models.gateway import ModelGateway, create_gateway
+from tracex.intelligence.models.selector import ModelSelector
 from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.model_connections.verification import is_current_ready
 from tracex.modules.reviews import pipeline
 from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.modules.reviews.model_wiring import seam_for_run
 
 log = logging.getLogger("tracex.worker")
 
 
 def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
              now: Callable[[], datetime] = lambda: datetime.now(UTC),
-             specialists: SpecialistSeam | None = None) -> str | None:
+             specialists: SpecialistSeam | None = None, gateway: ModelGateway | None = None) -> str | None:
     """Process at most one job. Returns the final run state, or None when the queue is empty.
 
     A job that has used every attempt it is allowed is closed here, in the claim's transaction, and answers None too:
@@ -68,6 +75,8 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
     try:
+        if specialists is None and gateway is not None:
+            specialists = seam_for_run(engine, gateway, job.project_id, job.run_id)
         return pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root), now(),
                                     specialists=specialists, clock=now)
     finally:
@@ -86,9 +95,14 @@ def main() -> None:
     )
     store = LocalObjectStore(settings.object_store_dir)
     limits, worker_id = load_limits(), f"{socket.gethostname()}"
+    development = settings.environment == "development"
+    secrets = (LocalSecretStore(settings.secret_store_dir, settings.require_session_secret()) if development else
+               AwsSecretStore(settings.secret_store_aws_region, settings.secret_store_aws_prefix))
+    gateway = create_gateway(ModelSelector.load(settings.model_profiles_path), secrets, limits, development=development,
+                             is_current_ready=partial(is_current_ready, engine))
     while True:
         try:
-            if run_once(engine, settings, limits, store, worker_id) is None:
+            if run_once(engine, settings, limits, store, worker_id, gateway=gateway) is None:
                 time.sleep(2.0)
         except Exception:  # noqa: BLE001
             log.error("worker iteration failed", exc_info=True)
