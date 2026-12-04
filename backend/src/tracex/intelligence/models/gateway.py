@@ -183,18 +183,24 @@ class ModelGateway:
         return policy is None or await _run(lambda: asyncio.to_thread(policy, connection), deadline, cancelled)
 
     async def generate(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
-                       request_id: UUID, cancelled: asyncio.Event | None = None) -> GenerationResponse:
+                       request_id: UUID, cancelled: asyncio.Event | None = None,
+                       usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> GenerationResponse:
         """Run one logical generation request and record its usage.
 
         The same ``request_id`` may be retried after a failed attempt; a duplicate of an in-flight or
         completed request is refused without touching the request's recorded state.
+
+        ``usage_sink`` names the row the calls of this request belong to, for a caller that runs several agents in
+        one process (the review worker): each agent's dispatch is recorded under its own ``agent_runs`` row, which
+        is what a resumed attempt restores the budget from. It defaults to the sink the gateway was built with, so a
+        caller that runs one request at a time keeps the old behaviour.
         """
         # The prompt, and below it the key, are protected in the log scrubber while the request is in flight.
         with ExitStack() as guard:
             guard.enter_context(protect(*(message.content for message in request.messages)))
-            dispatched = await self._dispatch(connection, request, budget, request_id, cancelled, guard)
+            dispatched = await self._dispatch(connection, request, budget, request_id, cancelled, guard, usage_sink)
         try:
-            await self._write_all(dispatched.attempts, budget)
+            await self._write_all(dispatched.attempts, budget, usage_sink)
         except asyncio.CancelledError:
             # The caller stopped waiting while the rows were being written. The writes still finish (they run
             # shielded), so the accounting is whole, but the caller will never see this answer. The call was
@@ -204,29 +210,32 @@ class ModelGateway:
             raise
         return dispatched.response
 
-    async def _write_all(self, records: list[ModelUsageRecord], budget: ReviewBudget) -> None:
+    async def _write_all(self, records: list[ModelUsageRecord], budget: ReviewBudget,
+                         usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> None:
         """Write every record in one task that a cancellation of the caller cannot interrupt.
 
         A record that still cannot be written after its retries stops the review's budget: the call was made and
         charged, the durable accounting is short by one row, and the review must not dispatch again on numbers it
         cannot trust. The agent run's own usage (written with its outcome) still carries the call across a restart.
         """
-        if self.usage_sink is None or not records:
+        sink = usage_sink or self.usage_sink
+        if sink is None or not records:
             return
 
         async def run() -> None:
             for record in records:
-                if not await self._write(record):
+                if not await self._write(record, sink):
                     budget.stop()
 
         await asyncio.shield(asyncio.ensure_future(run()))
 
-    async def _write(self, record: ModelUsageRecord) -> bool:
-        if self.usage_sink is None:
+    async def _write(self, record: ModelUsageRecord, sink: Callable[[ModelUsageRecord], None] | None = None) -> bool:
+        target = sink or self.usage_sink
+        if target is None:
             return True
         for attempt in range(USAGE_WRITE_ATTEMPTS):
             try:
-                await asyncio.to_thread(self.usage_sink, record)
+                await asyncio.to_thread(target, record)
                 return True
             except Exception as exc:
                 # The exception type is enough to tell a schema or permission fault from a transient one,
@@ -236,7 +245,8 @@ class ModelGateway:
         return False
 
     async def _dispatch(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
-                        request_id: UUID, cancelled: asyncio.Event | None, guard: ExitStack) -> _Dispatch:
+                        request_id: UUID, cancelled: asyncio.Event | None, guard: ExitStack,
+                        usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> _Dispatch:
         started = monotonic()
         model = request.model
         # What this logical request has cost the review, across every attempt it made.
@@ -500,7 +510,7 @@ class ModelGateway:
                     # reached the provider: the slot and the tokens go back and no row is written.
                     budget.abandon(pending)
             budget.fail(request_id)
-            await self._write_all(attempts, budget)
+            await self._write_all(attempts, budget, usage_sink)
             raise
 
 
