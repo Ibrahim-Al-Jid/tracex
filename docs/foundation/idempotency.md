@@ -45,6 +45,12 @@ carried a secret.
 5. **Same key in a different project** → a separate record: the Blueprint scopes the record to actor, action and
    project. Reusing one key across two projects is two independent requests, not a conflict.
 
+Two deletes of one project carrying **different** keys are not a replay, so the key's advisory lock does not order
+them. The state change does: `UPDATE projects SET state='deleting' ... WHERE id=:i AND state='active'` takes the row
+lock, so the second caller waits, re-reads the row after the first commits, finds nothing left to change and answers
+the `404` every project-scoped route gives once access is revoked. One delete, one `project.delete` audit entry, one
+record; a retry with the same key is still the `202` replay in point 1.
+
 A replayed request is still authorised and still checked for CSRF and Origin: the replay is a response, not a
 bypass.
 
