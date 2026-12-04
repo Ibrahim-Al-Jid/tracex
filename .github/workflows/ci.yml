@@ -135,6 +135,27 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pip install pytest
       - run: python -m pytest analyzer-runtime/tests -q
+      # The same isolation tests against the rootless Podman backend (ADR-038), as the runner user without root.
+      - name: Podman backend, probe image
+        run: |
+          set -e
+          podman --version
+          podman build -t tracex-probe -f analyzer-runtime/tests/Containerfile.probe analyzer-runtime/tests
+      - name: Podman backend, isolation tests
+        env:
+          TRACEX_TEST_BACKEND: podman
+          TRACEX_ANALYZER_IMAGE: localhost/tracex-probe
+        run: python -m pytest analyzer-runtime/tests -q
+      # A real Semgrep scan through Podman, with the worker image (built by Docker, loaded into Podman) as the tool image.
+      - name: Podman backend, real scan with the worker image
+        env:
+          TRACEX_TEST_BACKEND: podman
+          TRACEX_ANALYZER_IMAGE: localhost/tracex-worker-tools
+        run: |
+          set -e
+          docker build -f backend/Dockerfile.worker -t tracex-worker-tools .
+          docker save tracex-worker-tools | podman load
+          python -m pytest analyzer-runtime/tests/test_podman_real_tool.py -q
   docker:
     runs-on: ubuntu-24.04
     steps:

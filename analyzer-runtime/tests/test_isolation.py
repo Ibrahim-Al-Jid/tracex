@@ -4,6 +4,9 @@ assuming containers alone are sufficient'; TEST-005/012 runner enforcement).
 Every forbidden action is attempted from inside the sandbox by ``probe.py``; the assertions are on what
 happened, not on how the sandbox was configured. Hosts without bubblewrap/user namespaces skip loudly:
 the ``isolation`` marker is required to pass in CI.
+
+The same tests run against the rootless Podman backend when ``TRACEX_TEST_BACKEND=podman`` and
+``TRACEX_ANALYZER_IMAGE`` names an image with ``/usr/bin/python3`` (analyzer-runtime/tests/Containerfile.probe).
 """
 from __future__ import annotations
 
@@ -24,9 +27,22 @@ RUNNER = REPO / "analyzer-runtime" / "runner" / "runner.py"
 TEST_TOOLS = REPO / "analyzer-runtime" / "tests" / "tool-definitions"
 
 pytestmark = pytest.mark.isolation
+BACKEND = os.environ.get("TRACEX_TEST_BACKEND", "bwrap")
+PODMAN = BACKEND == "podman"
+
+
+def podman_usable() -> bool:
+    image = os.environ.get("TRACEX_ANALYZER_IMAGE", "")
+    if shutil.which("podman") is None or not image:
+        return False
+    r = subprocess.run(["podman", "run", "--rm", "--pull=never", "--network=none", "--userns=keep-id", image, "/usr/bin/true"],
+                       capture_output=True)
+    return r.returncode == 0
 
 
 def bwrap_usable() -> bool:
+    if PODMAN:
+        return podman_usable()
     if shutil.which("bwrap") is None:
         return False
     r = subprocess.run(["bwrap", "--unshare-all", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
@@ -36,15 +52,17 @@ def bwrap_usable() -> bool:
 
 if not bwrap_usable():
     if os.environ.get("TRACEX_REQUIRE_ISOLATION") == "1":
-        raise RuntimeError("TRACEX_REQUIRE_ISOLATION=1 but bubblewrap/user namespaces are unusable on this host")
-    pytest.skip("bubblewrap unusable on this host", allow_module_level=True)
+        raise RuntimeError(f"TRACEX_REQUIRE_ISOLATION=1 but the {BACKEND} backend is unusable on this host")
+    pytest.skip(f"{BACKEND} backend unusable on this host", allow_module_level=True)
 
 
 def run_runner(request: dict) -> dict:
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
         json.dump(request, fh)
     try:
-        proc = subprocess.run([sys.executable, str(RUNNER), "--request", fh.name], capture_output=True, text=True, timeout=300)
+        env = {**os.environ, "TRACEX_ANALYZER_BACKEND": BACKEND}
+        proc = subprocess.run([sys.executable, str(RUNNER), "--request", fh.name], capture_output=True, text=True, timeout=300,
+                              env=env)
     finally:
         os.unlink(fh.name)
     return json.loads(proc.stdout.strip().splitlines()[-1])
@@ -106,7 +124,10 @@ def test_full_probe_every_forbidden_action_fails(dirs, tmp_path, monkeypatch) ->
     assert len(probe["visible_pids"]) < 15
     assert probe["nproc_limit"][0] == 256
     assert probe["cpu_limit"][0] == 120
-    assert probe["as_limit"][0] == 8589934592
+    if PODMAN:  # Podman has no RLIMIT_AS flag; the memory bound is the cgroup limit (ADR-038)
+        assert res["backend"] == "podman"
+    else:
+        assert probe["as_limit"][0] == 8589934592
     assert not (dirs[0] / "injected.txt").exists() and not (dirs[1] / "injected.txt").exists()
 
 
@@ -145,6 +166,9 @@ def test_cpu_limit_stops_spinning_process(dirs) -> None:
 
 def test_memory_limit_is_enforced(dirs) -> None:
     res = run_runner(base(dirs, env={"PROBE_MODE": "memory"}, limits={"memory_bytes": 512 * 1024 * 1024}))
+    if PODMAN:  # the cgroup kills the allocation instead of failing it, so the run ends killed or failed
+        assert res["status"] in {"killed", "failed"}, res
+        return
     assert res["status"] == "ok"
     probe = json.loads((dirs[2] / "probe.json").read_text())
     assert probe["memory"]["succeeded"] is False
