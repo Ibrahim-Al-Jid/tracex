@@ -45,11 +45,11 @@ echo "restore into $scratch"
 psql "$(dburl postgres)" -qAt -c "CREATE DATABASE \"$scratch\""
 pg_restore --no-owner --exit-on-error --dbname "$(dburl "$scratch")" "$work/db.dump"
 
-counts() {  # prints "table count" for every public table, sorted
+counts() {  # prints "table count" for every public table, sorted; names go through psql's identifier quoting
   local u="$1" t
-  for t in $(psql "$u" -qAt -c "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1"); do
-    printf '%s %s\n' "$t" "$(psql "$u" -qAt -c "SELECT count(*) FROM \"$t\"")"
-  done
+  while IFS= read -r t; do
+    printf '%s %s\n' "$t" "$(psql "$u" -qAt -v "t=$t" <<<'SELECT count(*) FROM :"t"')"
+  done < <(psql "$u" -qAt -c "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1")
 }
 counts "$url" > "$work/before.txt"
 counts "$(dburl "$scratch")" > "$work/after.txt"
