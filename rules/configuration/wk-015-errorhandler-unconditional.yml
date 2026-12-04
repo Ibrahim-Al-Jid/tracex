@@ -17,6 +17,9 @@ rules:
           - pattern-inside: |
               import $ERR from "errorhandler";
               ...
+          - pattern-inside: |
+              import * as $ERR from "errorhandler";
+              ...
       - pattern: $APP.use($ERR(...))
       - pattern-not-inside: |
           if (...) { ... }
