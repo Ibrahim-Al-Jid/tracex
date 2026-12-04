@@ -135,7 +135,7 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pip install pytest
       - run: python -m pytest analyzer-runtime/tests -q
-      # The same isolation tests against the rootless Podman backend (ADR-038), as the runner user without root.
+      # The same isolation tests against the rootless Podman backend (ADR-040), as the runner user without root.
       - name: Podman backend, probe image
         run: |
           set -e

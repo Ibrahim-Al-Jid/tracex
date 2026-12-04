@@ -6,7 +6,7 @@ Boundary: the worker never executes a tool itself. It sends this runner a reques
 builds the sandbox and enforces limits; it uses Python's standard library only.
 
 Backends: bubblewrap (rootless Linux namespaces, the default) and rootless Podman (an OCI container run
-without root, ADR-038). The operator picks one with TRACEX_ANALYZER_BACKEND ("bwrap" or "podman"); a request
+without root, ADR-040). The operator picks one with TRACEX_ANALYZER_BACKEND ("bwrap" or "podman"); a request
 cannot choose. Both take the same registered tool, profile and limits and return the same result.
 
 Isolation applied (each is verified by analyzer-runtime/tests/test_isolation.py):
@@ -175,7 +175,7 @@ def podman_command(profile: dict, tool: dict, src: Path, rules: Path | None, out
                    image_tool_root: str | None, targets: list[str] | None = None) -> list[str]:
     """The rootless Podman equivalent of bwrap_command: the same read-only inputs, one writable scratch dir, no
     network, no capabilities, a read-only root and private tmpfs mounts, with the limits the container runtime can
-    express. RLIMIT_AS has no Podman flag, so the memory bound there is the cgroup limit (see ADR-038)."""
+    express. RLIMIT_AS has no Podman flag, so the memory bound there is the cgroup limit (see ADR-040)."""
     cmd = ["podman", "run", "--rm", "--name", name, "--pull=never", "--network=none", "--read-only",
            "--cap-drop=all", "--security-opt=no-new-privileges", "--security-opt=label=disable",
            "--userns=keep-id", "--no-hosts", "--workdir=/work", "--log-driver=none",

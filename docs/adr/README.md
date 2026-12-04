@@ -39,3 +39,4 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 035 A statement bound on every connection, and what a cancelled statement answers
 - 036 Exposure escalation from a declaration the asset owner makes
 - 037 Which model connection a scan runs with (named per scan), and the review seam
+- 040 A rootless Podman backend for the analyzer runner

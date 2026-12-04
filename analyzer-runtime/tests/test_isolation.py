@@ -124,7 +124,7 @@ def test_full_probe_every_forbidden_action_fails(dirs, tmp_path, monkeypatch) ->
     assert len(probe["visible_pids"]) < 15
     assert probe["nproc_limit"][0] == 256
     assert probe["cpu_limit"][0] == 120
-    if PODMAN:  # Podman has no RLIMIT_AS flag; the memory bound is the cgroup limit (ADR-038)
+    if PODMAN:  # Podman has no RLIMIT_AS flag; the memory bound is the cgroup limit (ADR-040)
         assert res["backend"] == "podman"
     else:
         assert probe["as_limit"][0] == 8589934592
