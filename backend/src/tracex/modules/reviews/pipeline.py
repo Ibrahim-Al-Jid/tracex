@@ -50,6 +50,7 @@ from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.reviews.recovery import Checkpoint, RunCancelled
+from tracex.modules.reviews.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
 from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK
@@ -217,10 +218,12 @@ def process_job(
             if checkpoint is None:
                 _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
                 try:
-                    results = [run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
-                                                   targets=plan.targets if tool_id == "semgrep" else None,
-                                                   should_stop=cancelled)
-                               for tool_id in _tools_to_run(reg, snap.files)]
+                    results = run_tools(
+                        _tools_to_run(reg, snap.files),
+                        lambda tool_id, stop: run_registered_tool(
+                            reg, tool_id, snap.root, "configuration", tool_root, limits,
+                            targets=plan.targets if tool_id == "semgrep" else None, should_stop=stop),
+                        cancelled)
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}
