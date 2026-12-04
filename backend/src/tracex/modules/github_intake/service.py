@@ -8,21 +8,29 @@ next list does not ask GitHub again.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from tracex.core.errors import CommitOnError, Conflict, NotFound, Unavailable, Unprocessable
-from tracex.core.ids import parse_id
+from tracex.core.errors import CommitOnError, Conflict, NotFound, PayloadTooLarge, Unavailable, Unprocessable
+from tracex.core.ids import new_id, parse_id
+from tracex.core.limits import Limits
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
+from tracex.modules.github_intake.archive import unwrap_and_normalise
 from tracex.modules.github_intake.client import (
     AccessRevoked,
+    ArchiveTooLarge,
     GitHubClient,
     GitHubUnavailable,
     Installation,
+    RefNotFound,
     Repository,
+    RepositoryNotGranted,
 )
+from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
 from tracex.security import audit
 
 REVOKED_CODE = "github_access_revoked"
@@ -87,3 +95,61 @@ def repositories(conn: Connection, client: GitHubClient, account_id: UUID, conne
         raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.") from None
     except GitHubUnavailable:
         raise Unavailable("GitHub could not be reached.") from None
+
+
+def import_repository(conn: Connection, client: GitHubClient, store: ObjectStore, limits: Limits, *, account_id: UUID,
+                      project_id: UUID, asset_id: UUID, github_connection_id: str, full_name: str, ref: str | None
+                      ) -> dict[str, Any]:
+    """Read one repository at one commit and keep it as an artifact, exactly as an uploaded archive is kept.
+
+    Nothing is cloned and no URL is accepted: the repository has to be one this installation was granted, the ref is
+    resolved to a commit id by GitHub, and that id is what is stored. The same commit is stored once per project
+    (the archive is normalised, so its digest depends only on the files), and a second import of it reuses the bytes.
+    """
+    row = owned_installation(conn, account_id, github_connection_id)
+    if row.state == "revoked":
+        raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.")
+    wanted = ref or "HEAD"
+    try:
+        pinned = client.fetch_snapshot(row.install_id, full_name, wanted, limits.zip_max_compressed_bytes)
+    except AccessRevoked:
+        conn.execute(text("UPDATE github_connections SET state='revoked', updated_at=now() WHERE id=:i"), {"i": row.id})
+        audit.record(conn, event_type="github_connection.revoked", outcome="allowed", actor_id=account_id, target_id=str(row.id))
+        raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.") from None
+    except RepositoryNotGranted:
+        raise Unprocessable("This installation was not granted that repository.", code="github_repository_not_granted") from None
+    except RefNotFound:
+        raise Unprocessable("That branch, tag or commit does not exist in the repository.", code="github_ref_not_found") from None
+    except ArchiveTooLarge:
+        raise PayloadTooLarge("The repository archive exceeds the upload size limit.") from None
+    except GitHubUnavailable:
+        raise Unavailable("GitHub could not be reached.") from None
+    try:
+        data = unwrap_and_normalise(pinned.data, limits)
+        validate_zip(data, limits)
+    except ArchiveRejected as exc:
+        raise Unprocessable(f"Repository archive rejected: {exc.code}", code="archive_rejected") from None
+    digest = hashlib.sha256(data).hexdigest()
+    existing = conn.execute(
+        text("SELECT object_key, object_version FROM artifact_versions WHERE project_id=:p AND digest=:d "
+             "ORDER BY created_at, id LIMIT 1"), {"p": project_id, "d": digest}).first()
+    if existing is not None:
+        key, version, reused = existing.object_key, existing.object_version, True
+    else:
+        try:
+            stored = store.put(f"projects/{project_id}/artifacts/github-{new_id()}.zip", data)
+        except ObjectStoreError:
+            raise Unprocessable("Object could not be stored.") from None
+        key, version, reused = stored.key, stored.version, False
+    art = conn.execute(
+        text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip',:l) RETURNING id"),
+        {"p": project_id, "a": asset_id, "l": "github"}).scalar_one()
+    version_id = conn.execute(
+        text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes,provenance) "
+             "VALUES (:p,:a,:k,:v,:d,:s,CAST(:prov AS jsonb)) RETURNING id"),
+        {"p": project_id, "a": art, "k": key, "v": version, "d": digest, "s": len(data),
+         "prov": json.dumps({"github": {"repository": full_name, "commit": pinned.commit, "ref": wanted,
+                                        "installation_id": row.install_id}, "reused": reused})}).scalar_one()
+    audit.record(conn, event_type="github_intake.import", outcome="allowed", actor_id=account_id, target_id=str(version_id))
+    return {"artifact_id": str(art), "artifact_version_id": str(version_id), "reused": reused,
+            "repository": full_name, "commit": pinned.commit, "ref": wanted}

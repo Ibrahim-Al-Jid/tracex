@@ -1,0 +1,244 @@
+"""GitHub intake at a pinned commit: the archive is read as an upload is, and gives the same snapshot (G1 parity)."""
+from __future__ import annotations
+
+import hashlib
+import io
+import zipfile
+from pathlib import Path
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import text
+from tests.helpers import KeyedClient
+from tests.test_api_flow import ORIGIN, SECRET, env, fixture_zip, needs_semgrep, zip_bytes  # noqa: F401
+from tests.test_foundation_units import NOW
+
+from tracex.api.app import create_app
+from tracex.core.limits import load_limits
+from tracex.core.settings import Settings
+from tracex.infrastructure.jobs import leases
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.github_intake.archive import unwrap_and_normalise
+from tracex.modules.github_intake.client import (
+    ArchiveTooLarge,
+    HttpGitHubClient,
+    RefNotFound,
+    Repository,
+    RepositoryNotGranted,
+    StubGitHubClient,
+)
+from tracex.modules.identity import sessions
+from tracex.modules.ingestion.snapshot import extract_zip
+from tracex.modules.reviews.pipeline import process_job
+from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
+
+SHA = "a" * 40
+FILES = {"src/app.js": b"const a = 1;\n", "package.json": b'{"name": "x"}\n', "README.md": b"hello\n"}
+
+
+def wrapped(files: dict[str, bytes], prefix: str = f"acme-web-{SHA[:7]}") -> bytes:
+    return zip_bytes({f"{prefix}/{k}": v for k, v in files.items()})
+
+
+@pytest.fixture
+def world(env, tmp_path):  # noqa: F811
+    eng, store, login = env
+    stub = StubGitHubClient({"111": [Repository(1, "acme/web", True, "main")]},
+                            commits={("acme/web", "main"): SHA, ("acme/web", "HEAD"): SHA, ("acme/web", SHA): SHA},
+                            archives={("acme/web", SHA): wrapped(FILES)})
+    app = create_app(eng, Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
+                                   secret_store_dir=tmp_path / "sec3"), load_limits(), clock=lambda: NOW, store=store, github=stub)
+
+    def as_account(subject):
+        with eng.begin() as c:
+            acc = c.execute(text("INSERT INTO accounts(email) VALUES (:s || '@i.test') RETURNING id"), {"s": subject}).scalar_one()
+            tok = sessions.create_session(c, acc, NOW, 3600)
+        cl = KeyedClient(app, base_url=ORIGIN)
+        cl.cookies.set(COOKIE_NAME, tok)
+        return cl, {"Origin": ORIGIN, "X-CSRF-Token": csrf_for(SECRET.encode(), hash_token(tok))}
+
+    def ready(subject="a"):
+        cl, h = as_account(subject)
+        cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
+        pid = cl.post("/v1/projects", json={"name": "p"}, headers=h).json()["id"]
+        aid = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
+        return cl, h, cid, pid, aid
+
+    return eng, store, stub, ready
+
+
+def intake(cl, h, pid, aid, cid, key="intake-key-1", **over):
+    body = {"asset_id": aid, "github_connection_id": cid, "repository": "acme/web", **over}
+    return cl.post(f"/v1/projects/{pid}/github-intakes", json=body, headers={**h, "Idempotency-Key": key})
+
+
+def test_the_wrapper_is_removed_and_the_bytes_depend_only_on_the_files():
+    limits = load_limits()
+    a = unwrap_and_normalise(wrapped(FILES), limits)
+    b = unwrap_and_normalise(wrapped(dict(reversed(list(FILES.items()))), prefix="other-name-123"), limits)
+    assert a == b
+    assert sorted(zipfile.ZipFile(io.BytesIO(a)).namelist()) == sorted(FILES)
+    plain = unwrap_and_normalise(zip_bytes(FILES), limits)
+    assert plain == a  # an upload of the same files normalises to the same bytes as the GitHub archive
+
+
+def test_a_github_archive_and_an_upload_of_the_same_files_give_one_snapshot(tmp_path):
+    limits = load_limits()
+    from_github = extract_zip(unwrap_and_normalise(wrapped(FILES), limits), tmp_path / "g", limits)
+    from_upload = extract_zip(zip_bytes(FILES), tmp_path / "u", limits)
+    assert from_github.normalized_digest == from_upload.normalized_digest
+    assert sorted((f.path, f.digest) for f in from_github.files) == sorted((f.path, f.digest) for f in from_upload.files)
+
+
+def test_an_unsafe_github_archive_is_refused_like_an_upload():
+    from tracex.modules.ingestion.validators.archive import ArchiveRejected
+    with pytest.raises(ArchiveRejected):
+        unwrap_and_normalise(zip_bytes({"x-y-1/../escape.js": b"1"}), load_limits())
+    with pytest.raises(ArchiveRejected):
+        unwrap_and_normalise(zip_bytes({}), load_limits())
+
+
+def test_import_stores_the_pinned_commit_and_reuses_the_bytes(world):
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    r = intake(cl, h, pid, aid, cid)
+    assert r.status_code == 201, r.text
+    assert r.json()["commit"] == SHA and r.json()["ref"] == "HEAD" and r.json()["reused"] is False
+    again = intake(cl, h, pid, aid, cid, key="intake-key-2", ref="main")
+    assert again.json()["reused"] is True and again.json()["commit"] == SHA
+    with eng.connect() as c:
+        rows = c.execute(text("SELECT digest, object_key, provenance FROM artifact_versions ORDER BY created_at")).all()
+    assert len(rows) == 2 and rows[0].digest == rows[1].digest and rows[0].object_key == rows[1].object_key
+    assert rows[0].provenance["github"]["commit"] == SHA and rows[0].provenance["github"]["repository"] == "acme/web"
+
+
+def test_import_refuses_what_it_should(world):
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    assert intake(cl, h, pid, aid, cid, repository="acme/other").json()["code"] == "github_repository_not_granted"
+    assert intake(cl, h, pid, aid, cid, ref="nope").json()["code"] == "github_ref_not_found"
+    for bad in ("https://github.com/acme/web", "acme", "a/b/c", "../x"):
+        assert intake(cl, h, pid, aid, cid, repository=bad).status_code == 422
+    assert intake(cl, h, pid, aid, cid, ref="a b").status_code == 422
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM artifact_versions")).scalar_one() == 0
+
+
+def test_import_is_scoped_to_the_callers_project_asset_and_installation(world):
+    eng, store, stub, ready = world
+    a, ha, cid, pid, aid = ready("a")
+    b, hb, _, _, _ = ready("b")
+    assert intake(b, hb, pid, aid, cid).status_code == 404  # another account's project
+    bcid = b.get("/v1/github/installations").json()["items"][0]["id"]
+    bpid = b.get("/v1/projects").json()["items"][0]["id"]
+    assert intake(b, hb, bpid, aid, bcid).status_code == 404  # another project's asset
+    baid = b.get(f"/v1/projects/{bpid}/assets").json()["items"][0]["id"]
+    assert intake(b, hb, bpid, baid, cid).status_code == 404  # another account's installation
+
+
+def test_revoked_access_during_import_is_recorded_and_stops_further_calls(world):
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    stub.revoked.add("111")
+    r = intake(cl, h, pid, aid, cid)
+    assert r.status_code == 409 and r.json()["code"] == "github_access_revoked"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT state FROM github_connections")).scalar_one() == "revoked"
+        assert c.execute(text("SELECT count(*) FROM artifact_versions")).scalar_one() == 0
+    n = len(stub.calls)
+    assert intake(cl, h, pid, aid, cid, key="intake-key-9").status_code == 409
+    assert len(stub.calls) == n
+
+
+def test_the_stub_enforces_the_size_cap_it_is_given(world):
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    stub.archives[("acme/web", SHA)] = wrapped({"big.js": b"x" * 200})
+    with pytest.raises(ArchiveTooLarge):
+        stub.fetch_snapshot("111", "acme/web", "main", 10)
+
+
+def test_idempotency_replays_and_a_new_payload_conflicts(world):
+    eng, store, stub, ready = world
+    cl, h, cid, pid, aid = ready()
+    first = intake(cl, h, pid, aid, cid, key="same-intake-1")
+    n = len(stub.calls)
+    second = intake(cl, h, pid, aid, cid, key="same-intake-1")
+    assert second.json() == first.json() and second.headers["Idempotency-Replayed"] == "true" and len(stub.calls) == n
+    assert intake(cl, h, pid, aid, cid, key="same-intake-1", ref="main").status_code == 409
+
+
+@needs_semgrep
+def test_a_scan_of_a_github_import_matches_a_scan_of_the_same_upload(world):
+    eng, store, stub, ready = world
+    source = zipfile.ZipFile(io.BytesIO(fixture_zip("positive")))
+    files = {n: source.read(n) for n in source.namelist() if not n.endswith("/")}
+    stub.archives[("acme/web", SHA)] = wrapped(files)
+    cl, h, cid, pid, aid = ready()
+    assert intake(cl, h, pid, aid, cid).status_code == 201
+    up_pid = cl.post("/v1/projects", json={"name": "u"}, headers=h).json()["id"]
+    up_aid = cl.post(f"/v1/projects/{up_pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
+    data = zip_bytes(files)
+    iid = cl.post(f"/v1/projects/{up_pid}/upload-intents", headers=h, json={
+        "asset_id": up_aid, "expected_size": len(data), "expected_digest": hashlib.sha256(data).hexdigest()}).json()
+    assert cl.put(iid["upload_url"], headers=h, content=data).status_code == 204
+    assert cl.post(f"/v1/projects/{up_pid}/artifacts/finalize", headers=h, json={"intent_id": iid["id"]}).status_code == 201
+
+    def reviewed(project, asset, key):
+        sid = cl.post(f"/v1/projects/{project}/scans", json={"asset_id": asset}, headers={**h, "Idempotency-Key": key}).json()["scan_id"]
+        with eng.begin() as c:
+            job = leases.claim_next(c, "w1", NOW, 60)
+        assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
+        rep = cl.get(f"/v1/projects/{project}/scans/{sid}/report").json()
+        return sorted((f["weakness_id"], f["priority"]) for f in rep["findings"])
+
+    assert reviewed(pid, aid, "scan-gh-0001") == reviewed(up_pid, up_aid, "scan-up-0001") != []
+
+
+# --- the real client against a fake transport ---------------------------------------------------
+
+@pytest.fixture(scope="module")
+def pem():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return key, key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                  serialization.NoEncryption()).decode()
+
+
+def _client(pem, handler):
+    return HttpGitHubClient("6054458", pem[1], transport=httpx.MockTransport(handler))
+
+
+def _routes(token_status=201, commit_status=200, zip_status=200, body=b"PK-bytes"):
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/access_tokens"):
+            import json
+            sent = json.loads(request.content)
+            assert sent["repositories"] == ["web"] and sent["permissions"] == {"contents": "read", "metadata": "read"}
+            return httpx.Response(token_status, json={"token": "ghs_x"})
+        assert request.headers["authorization"] == "Bearer ghs_x"
+        if "/commits/" in path:
+            return httpx.Response(commit_status, json={"sha": SHA})
+        assert path == f"/repos/acme/web/zipball/{SHA}"
+        return httpx.Response(zip_status, content=body)
+    return handler
+
+
+def test_http_client_pins_the_commit_before_downloading(pem):
+    got = _client(pem, _routes()).fetch_snapshot("111", "acme/web", "main", 1024)
+    assert got.commit == SHA and got.data == b"PK-bytes"
+
+
+@pytest.mark.parametrize("kw,exc", [({"token_status": 422}, RepositoryNotGranted), ({"commit_status": 404}, RefNotFound),
+                                    ({"zip_status": 404}, RefNotFound)])
+def test_http_client_maps_failures(pem, kw, exc):
+    with pytest.raises(exc):
+        _client(pem, _routes(**kw)).fetch_snapshot("111", "acme/web", "main", 1024)
+
+
+def test_http_client_stops_a_download_over_the_cap(pem):
+    with pytest.raises(ArchiveTooLarge):
+        _client(pem, _routes(body=b"x" * 5000)).fetch_snapshot("111", "acme/web", "main", 1000)

@@ -12,6 +12,7 @@ from sqlalchemy import Connection, text
 from tracex.api import idempotency
 from tracex.api.deps import Deps
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
+from tracex.modules.assets import service as assets
 from tracex.modules.github_intake import service
 from tracex.modules.github_intake.client import GitHubClient
 from tracex.security.authorization import Principal
@@ -43,6 +44,22 @@ class RepositoryOut(BaseModel):
 
 class RepositoryListOut(BaseModel):
     items: list[RepositoryOut]
+
+
+class IntakeIn(BaseModel):
+    asset_id: str
+    github_connection_id: str
+    repository: str = Field(min_length=3, max_length=140, pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    ref: str | None = Field(default=None, min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._/-]+$")
+
+
+class IntakeOut(BaseModel):
+    artifact_id: str
+    artifact_version_id: str
+    reused: bool
+    repository: str
+    commit: str
+    ref: str
 
 
 def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: Callable[..., Principal]) -> None:
@@ -81,3 +98,22 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         repos = service.repositories(conn, client, p.account_id, github_connection_id)
         return {"items": [{"repository_id": r.repository_id, "full_name": r.full_name, "private": r.private,
                            "default_branch": r.default_branch} for r in repos]}
+
+    @app.post("/v1/projects/{project_id}/github-intakes", status_code=201, response_model=IntakeOut)
+    def import_repository(project_id: str, body: IntakeIn, idempotency_key: idempotency.IdempotencyKey,
+                          p: Principal = Depends(principal_dep),
+                          conn: Connection = Depends(conn_dep)) -> Any:
+        """Read one granted repository at one commit into the project, as an artifact a scan can run against."""
+        proj = d.project_for(conn, p, project_id)
+        asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
+        done = idempotency.begin(conn, secret=d.secret, account_id=p.account_id, action="github_intake.import",
+                                 key=idempotency_key, project_id=proj.id,
+                                 payload={"asset_id": str(asset.asset_id), "connection": body.github_connection_id,
+                                          "repository": body.repository, "ref": body.ref})
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
+        out = service.import_repository(conn, client, d.store, d.limits, account_id=p.account_id, project_id=proj.id,
+                                        asset_id=asset.asset_id, github_connection_id=body.github_connection_id,
+                                        full_name=body.repository, ref=body.ref)
+        done.record(status_code=201, body=out)
+        return out

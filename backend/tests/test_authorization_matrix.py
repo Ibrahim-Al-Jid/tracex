@@ -25,6 +25,7 @@ from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from tests.conftest import alembic_config
 from tests.helpers import seed_report
+from tests.test_api_flow import zip_bytes
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -198,7 +199,9 @@ def world(matrix_db_url: str, tmp_path: Path) -> Iterator[World]:
                         secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj")
     app = create_app(engine, settings, load_limits(), clock=lambda: NOW, limiter=limiter,
                      store=LocalObjectStore(tmp_path / "obj"),
-                     github=StubGitHubClient({"188919860": [Repository(1, "owner/repo", True, "main")]}))
+                     github=StubGitHubClient({"188919860": [Repository(1, "owner/repo", True, "main")]},
+                                             commits={("owner/repo", "HEAD"): "b" * 40},
+                                             archives={("owner/repo", "b" * 40): zip_bytes({"owner-repo-bbbbbbb/a.js": b"x = 1;\n"})}))
     ids, tokens = _seed(engine)
     try:
         yield World(engine=engine, app=app, ids=ids, tokens=tokens)
@@ -236,6 +239,8 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override"): {"priority": "P3", "reason": "matrix override"},
+        ("POST", "/v1/projects/{project_id}/github-intakes"): {
+            "asset_id": i["asset"], "github_connection_id": i["github_connection"], "repository": "owner/repo"},
         ("POST", "/v1/github/installations"): {"installation_id": "188919860"},
         ("POST", "/v1/model-connections"): {"provider": "fake", "api_key": "matrix-key-0001"},
         ("POST", "/v1/model-connections/{connection_id}/rotate"): {"api_key": "matrix-key-rotated-0001"},
