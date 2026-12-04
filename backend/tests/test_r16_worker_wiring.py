@@ -21,6 +21,7 @@ from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.intelligence.orchestration import seam as seam_module
 from tracex.modules.reviews import pipeline
 from tracex.worker import main as worker_main
 
@@ -116,3 +117,24 @@ def test_run_once_hands_the_factory_to_the_pipeline(engine: Engine, tmp_path: Pa
     assert state == "completed"
     assert seen["seam_for"] is factory
     assert seen["specialists"] is None  # the factory is the only way model work reaches the pipeline
+
+
+def test_a_settings_read_that_fails_starts_the_run_with_sharing_off(engine: Engine, monkeypatch) -> None:
+    """A run does not fail over a setting that can be read again in a moment, and source goes nowhere meanwhile.
+
+    The account has sharing on, so a read that worked would start the seam with it on: what this pins is that the
+    failure is absorbed into the safe answer rather than into an exception out of run creation.
+    """
+    world = make_world(engine, with_job=True)
+    _pin(engine, world["run_id"], _connection(engine, world["account_id"]))
+    with engine.begin() as c:
+        c.execute(text("UPDATE accounts SET share_code_with_models=true WHERE id=:a"), {"a": world["account_id"]})
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("the account row could not be read")
+
+    monkeypatch.setattr(seam_module, "share_code_for_run", broken)
+    seam = worker_main.SeamFactory(engine, _Gateway())(_job(engine))
+    assert seam is not None
+    assert seam.share_code is False
+    assert seam.sharing_now() is False
