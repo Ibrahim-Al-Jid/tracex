@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1 to R1.6 are In progress. R1.7 and R2 to R6 are Not started.**
+- **Stage 0 (foundation) is Done. R1.1 to R1.6 are In progress. R1.7 and R2 to R6 are Not started, except that the B7 frontend regression pass may start now (decided 4 Dec 2026).**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -46,7 +46,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | In progress |
 | R1.5 | Controlled specialists and activity | P5 | In progress |
-| R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; nothing run against real GitHub; no web screen) |
+| R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; web screens for the intake, the scan's model choice and the code-sharing setting built (#129, #131, #133) and tested against a mocked and a local real API, not against real GitHub) |
 | R1.7 | Hardening, pilot and release gate | Q1, B3 | Not started |
 | R2.1 | OpenAPI and supplied evidence intake | E1 | Not started |
 | R2.2 | Contract checks, provenance and gate | E1 | Not started |
@@ -159,7 +159,7 @@ Every stage in R1 starts clean: nothing built during stage zero is counted here,
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
 
-Status: **In progress.** A1 to A6 (owner 1) and B1 to B6 (owner 2) are merged. A7 (review governance) runs until R1 closes, A8 is a draft skeleton, and B7 (the frontend regression pass) cannot start until R1.7 opens.
+Status: **In progress.** A1 to A6 (owner 1) and B1 to B6 (owner 2) are merged. A7 (review governance) runs until R1 closes, A8 is a draft skeleton, and B7 (the frontend regression pass) was held until R1.7 opened; it was allowed to start on 4 Dec 2026 (decided by Ibrahim Hamdy and main), and some regression journeys are already on main.
 
 Done (merged, tested locally):
 - A1, cursor pagination (ADR-022), merged in pull request #8: every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. Keyset paging on `(created_at, id)`, and on `(weakness_id, finding_id, occurrence_id)` for findings, so a walk has no gaps or repeats while rows arrive or share a timestamp. The cursor is opaque, HMAC-signed and bound to its list and owner; a tampered, foreign or cross-list cursor is `400 invalid_cursor`. `limit` below 1 is 422, above 200 is clamped. New `GET /v1/projects/{project_id}/scans/{scan_id}/evidence` list. The OpenAPI contract and the generated TypeScript types are regenerated, and the web client type follows. Tested by `backend/tests/test_pagination.py`.
@@ -187,7 +187,7 @@ Decisions and follow-ups recorded on 2 Dec 2026 (merged in pull request #19):
   - B6, Playwright (#100): five journeys in `apps/web/e2e/journeys.spec.ts`, run in their own `web-e2e` CI job.
   - B6, the same five journeys against a real backend (#113): `apps/web/e2e/real/journeys.real.spec.ts`, run by `npm run test:e2e:real` in its own `web-e2e-real` CI job, which starts PostgreSQL, runs the migrations, starts the API and one worker with the pinned Semgrep and OSV-Scanner, then drives the browser. Covered: sign-in to the projects screen, creating a project and reaching its workspace, an archive uploaded through intent, content and finalize and then scanned by the worker until the report it produced opens, the coverage records and the stored `tracex-export-2` export of that report matching the screen, a reload returning the same stored report, an expired session returning to sign-in, and a non-ZIP archive rejected before upload. Verified in CI on commit `967da4d`: 5 passed.
   Verified on the merged tree: 34 vitest tests (counted on `4748ac3`: 30 ran in one environment and the 4 axe tests need `axe-core`, which CI installs), 5 Playwright journeys, `tsc` and `eslint` clean, the production build passing, and every CI job green including `web-e2e`.
-Not done: B7, the R1.7 frontend regression pass, which cannot start until R1.7 opens because it depends on R1.5 and R1.6.
+Not done: B7, the R1.7 frontend regression pass. It depended on R1.5 and R1.6; on 4 Dec 2026 it was allowed to start, and it is not complete.
 
 ### R1.2 Deterministic source pipeline (P3) - In progress
 
@@ -230,7 +230,7 @@ Done: D5, D6 and D7, and wiring a model connection into scan creation (#125, ADR
 ### R1.6 GitHub read-only intake (G1) - In progress
 
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
-Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories. Done: reading a granted repository at a pinned commit into a project artifact (#119), normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test; and the fetch now runs with no database transaction open (#126), so a slow GitHub no longer holds one. The same change added `GET` and `PUT /v1/account/code-sharing`. Tested offline only, against a stub and a fake HTTP transport. Not done: any run against the real GitHub API, and a web screen for connecting an installation or importing a repository. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
+Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories. Done: reading a granted repository at a pinned commit into a project artifact (#119), normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test; and the fetch now runs with no database transaction open (#126), so a slow GitHub no longer holds one. The same change added `GET` and `PUT /v1/account/code-sharing`. Tested offline only, against a stub and a fake HTTP transport. The web side landed: a GitHub intake screen (#133), the scan's model connection choice (#129) and the code-sharing switch in Settings (#131), covered by unit, axe and browser journeys. Not done: any run against the real GitHub API (an opt-in live check exists and has not been run). The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
