@@ -27,13 +27,20 @@ Result: passed on 1 Dec 2026 (CI run 17, job `docker`, 1m 16s): build 22s, `up -
 The defect it caught: the API Dockerfile copied a `policies/` directory that existed only as empty folders on the authoring host and was never committed, so the image build failed with `"/policies": not found`. Nothing reads that directory; the copy was removed and the build passed.
 
 ## NOT verified
+- The worker image and service: the Dockerfile and the compose service have not been built or run on a Docker host by their author (none was available). The scan script was run against a local API and a worker started directly, with and without the worker; the `docker` CI job is the first run of the image itself.
 - `start.ps1` and `stop.ps1` on Windows: never executed. PowerShell is not available on the authoring host or on the CI runner, so the Windows behaviour of those two scripts is unverified.
 - `start.sh` and `stop.sh` themselves: the CI job runs the same `docker compose` commands, not the scripts.
 - The `api` and `maintenance` services share the `data` volume. On a first create, the image's pre-made `/data/objects` and `/data/secrets` were copied into the volume by both containers at once and one failed with "mkdir ... secrets: file exists" (CI run 47296657909 on `f73789f`). The image now ships an empty `/data` owned by the service user, the stores create `objects` and `secrets` themselves, and `maintenance` waits for a healthy `api`. The `docker` CI job now cold-starts the stack three times on a fresh volume before the smoke test. Not run on a Docker host from here: the fix is checked only by `docker compose config` in CI and by that job.
 - Volume ownership when the named volume already exists with different ownership (first create is covered by the CI run).
 
-## Not in the stack
-The worker. The sandbox needs bubblewrap with unprivileged user namespaces on the host, or a rootless OCI runner that is not built. Without it no review runs through Docker.
+## The worker
+`worker` is in the stack (`backend/Dockerfile.worker`): the API's Python install plus bubblewrap, Semgrep 1.187.0 in `/opt/sg`, OSV-Scanner v2.7.1 (sha256 checked at build) and the pinned advisory snapshot. It claims scan jobs and runs the analysers in bubblewrap, so a scan started in the web app now finishes through Docker. Before this the stack had no worker and every scan stayed queued.
+
+What it costs in isolation. bubblewrap has to create user, mount and PID namespaces and mount `/proc`. Docker's default seccomp profile, AppArmor profile and masked `/proc` paths forbid that, so the `worker` service (only it) sets `seccomp=unconfined`, `apparmor=unconfined` and `systempaths=unconfined`. It is not privileged and has no added capabilities. The analysers still run inside bubblewrap's own namespaces with no network, but the container around the worker is weaker than Docker's default. A custom seccomp profile that allows only the namespace calls would narrow this; it is not written. Run this stack on a development machine, not on a shared host, until it is.
+
+The worker's healthcheck starts the same bubblewrap sandbox. A host that cannot (user namespaces disabled, or Ubuntu 24.04's `kernel.apparmor_restrict_unprivileged_userns=1`, which the CI job turns off) shows the worker as unhealthy and `up --wait` fails, instead of scans that never finish.
+
+`scripts/docker_scan_smoke.sh http://localhost:8080` registers an account, uploads the positive fixture, starts a scan, waits for it and checks the report holds WK-001. It fails when no worker runs. The `docker` CI job runs it.
 
 The `maintenance` service is in the stack and needs nothing from the host: one `python -m tracex.worker.maintenance`
 pass every `TRACEX_MAINTENANCE_INTERVAL_SECONDS` (900 by default), which purges projects whose restore window has
