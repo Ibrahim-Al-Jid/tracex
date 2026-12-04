@@ -3,6 +3,10 @@
 Rejects: absolute or escaping paths, NUL/backslash tricks, symlinks and special entries, encrypted
 entries, duplicate (case-folded) paths, too many entries, oversized compressed or expanded content,
 excessive compression ratio. Declared sizes are not trusted: content is streamed with a hard cap.
+
+Every entry is read one ``STREAM_CHUNK`` at a time and never more than the room left under the expanded cap, so the
+memory one validation costs is one chunk whatever an entry declares or actually expands to. An entry that grows past
+the cap is refused while it is being read, not after it has been held.
 """
 
 from __future__ import annotations
@@ -14,6 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
 from tracex.core.limits import Limits
+
+# The chunk every entry is read in. One megabyte keeps the decompressor's work and the cap arithmetic cheap while
+# staying far below any entry the limits allow, so a large entry costs one chunk of memory rather than its size.
+STREAM_CHUNK = 1 << 20
 
 ARCHIVE_SUFFIXES = (".zip", ".tar", ".gz", ".tgz", ".7z", ".rar", ".jar", ".war")
 
@@ -87,19 +95,27 @@ def validate_zip(data: bytes, limits: Limits) -> ValidatedArchive:
         if path.lower().endswith(ARCHIVE_SUFFIXES):
             result.nested_archives.append(path)
         result.entries.append(ArchiveEntry(path=path, size=info.file_size, raw_name=info.filename))
-    # Verify the declared sizes by really reading, with a hard cap (headers can lie).
+    # Verify the declared sizes by really reading, a chunk at a time, with a hard cap (headers can lie). Each read
+    # asks for one byte more than the room left under the cap, so it stops at the boundary: an entry that ends
+    # exactly at the cap reads one byte, gets nothing, and passes; one that would grow past it is refused on that
+    # byte. The comparison is against the cap and not against the room, because the room shrinks with every chunk.
     actual_total = 0
     for info in infos:
         if info.is_dir():
             continue
         with zf.open(info) as fh:
-            remaining = min(limits.zip_max_expanded_bytes - actual_total, info.file_size + 1)
-            chunk = fh.read(remaining + 1)
-            if len(chunk) != info.file_size:
+            entry_total = 0
+            while True:
+                room = limits.zip_max_expanded_bytes - actual_total - entry_total
+                chunk = fh.read(min(STREAM_CHUNK, room + 1))
+                if not chunk:
+                    break
+                entry_total += len(chunk)
+                if actual_total + entry_total > limits.zip_max_expanded_bytes:
+                    raise ArchiveRejected("expanded_too_large")
+            if entry_total != info.file_size:
                 raise ArchiveRejected("size_mismatch")
-            actual_total += len(chunk)
-            if actual_total > limits.zip_max_expanded_bytes:
-                raise ArchiveRejected("expanded_too_large")
+            actual_total += entry_total
     if len(data) and actual_total / max(len(data), 1) > limits.zip_max_compression_ratio:
         raise ArchiveRejected("compression_ratio")
     result.expanded_bytes = actual_total
