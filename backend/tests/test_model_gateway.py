@@ -18,7 +18,7 @@ from google.genai import types as google_types
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.secrets.aws import AwsSecretStore
-from tracex.infrastructure.secrets.store import SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
@@ -541,6 +541,20 @@ def test_verification_tells_a_missing_secret_from_a_store_that_did_not_answer():
         assert "Try again later" in outage.message and "down" not in outage.model_dump_json()
     adapter.verify.assert_not_awaited()
     assert CANARY not in missing.model_dump_json()
+
+
+def test_a_store_that_refuses_the_deployment_is_not_answered_as_a_retry():
+    """A refused permission is permanent: no retry grants it, nothing is wrong with the key, and it is no outage."""
+    model_gateway, adapter = gateway()
+    model_gateway.secrets.get.side_effect = SecretStoreDenied()
+    refused = asyncio.run(model_gateway.verify(CONNECTION))
+    assert (refused.status, refused.error_code) == ("error", "secret_store_denied")
+    assert "permission" in refused.message and "later" not in refused.message
+    adapter.verify.assert_not_awaited()
+    generated = asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
+    assert (generated.status, generated.error.code, generated.error.retryable) == (
+        "error", "secret_store_denied", False)
+    assert generated.fallback is None
 
 
 def test_verification_does_not_treat_model_permission_as_an_invalid_key():

@@ -20,6 +20,10 @@ class SecretStoreUnavailable(Exception):
     """Secret operation failed. The original SDK error may contain credentials."""
 
 
+class SecretStoreDenied(Exception):
+    """The store refused the deployment's access: a permission to fix, not an outage to wait out."""
+
+
 class SecretStore(Protocol):
     def put(self, value: str) -> str: ...
     def get(self, ref: str) -> str: ...
