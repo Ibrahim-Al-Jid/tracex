@@ -23,6 +23,10 @@ jobs:
       - run: python scripts/version_manifest.py
       - run: python scripts/advisory_snapshot.py
       - run: TRACEX_SESSION_SECRET=0123456789012345678901234567890123456789 docker compose config -q
+      # The workflow file and the compose file must parse and every `run:` block must be valid shell (an unquoted ": " in a
+      # step name once made the whole workflow invalid, so no job ran), and the shell scripts must be shellcheck-clean.
+      - run: python scripts/lint_ci_files.py
+      - run: shellcheck scripts/*.sh start.sh stop.sh
   backend-tests:
     runs-on: ubuntu-24.04
     strategy:
@@ -347,3 +351,11 @@ jobs:
           check_state 0013 1
 
           alembic upgrade head
+
+      # Proves a dump of the migrated database restores into a scratch database with identical row counts
+      # (scripts/backup_restore_smoke.sh). The URL is the plain libpq form the script needs. The runner's pg_dump must be
+      # the server's major version (16), so the step prints it first.
+      - name: Backup and restore smoke
+        run: |
+          pg_dump --version
+          scripts/backup_restore_smoke.sh 'postgresql://tracex:tracex@localhost:5432/tracex_rollback_test'
