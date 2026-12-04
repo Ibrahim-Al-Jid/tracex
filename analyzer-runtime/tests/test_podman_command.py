@@ -1,0 +1,99 @@
+"""The Podman backend's command line and its refusals, checked without Podman (it is not needed to read the
+argument list). That the command actually isolates is shown by test_isolation.py on a host with Podman."""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("runner", REPO / "analyzer-runtime" / "runner" / "runner.py")
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+
+PROFILE = {"id": "static-offline", "env": {"HOME": "/tmp", "PATH": "/usr/bin:/bin"}}
+TOOL = {"id": "semgrep", "argv": ["{tool_root}/bin/semgrep", "scan", "--config", "/work/rules", "{targets}"]}
+LIMITS = {"wall_seconds": 120, "cpu_seconds": 120, "memory_bytes": 8589934592, "max_processes": 256,
+          "max_open_files": 512, "max_file_bytes": 67108864}
+
+
+def build(**kw):
+    args = dict(profile=PROFILE, tool=TOOL, src=Path("/s"), rules=Path("/r"), out=Path("/o"), image="img:1",
+                name="tracex-x", extra_ro=[], extra_args={}, limits=LIMITS, image_tool_root="/opt/sg", targets=["a.js"])
+    args.update(kw)
+    return runner.podman_command(**args)
+
+
+def test_command_isolates_and_binds_only_the_named_directories() -> None:
+    cmd = build()
+    for flag in ("--network=none", "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
+                 "--pull=never", "--userns=keep-id"):
+        assert flag in cmd
+    assert "--privileged" not in cmd and not any(c.startswith(("--network=host", "--volume=/var/run")) for c in cmd)
+    mounts = [cmd[i + 1] for i, c in enumerate(cmd) if c == "-v"]
+    assert mounts == ["/s:/work/src:ro", "/o:/work/out:rw", "/r:/work/rules:ro"]
+    assert cmd[cmd.index("img:1") + 1:] == ["/opt/sg/bin/semgrep", "scan", "--config", "/work/rules", "/work/src/a.js"]
+
+
+def test_limits_become_flags() -> None:
+    cmd = build()
+    for flag in ("--memory=8589934592", "--memory-swap=8589934592", "--pids-limit=256", "--ulimit=nproc=256:256",
+                 "--ulimit=cpu=120:125", "--ulimit=nofile=512:512", "--ulimit=fsize=67108864:67108864",
+                 "--ulimit=core=0:0", "--timeout=120"):
+        assert flag in cmd
+
+
+def test_environment_comes_only_from_the_profile() -> None:
+    cmd = build()
+    envs = [cmd[i + 1] for i, c in enumerate(cmd) if c == "--env"]
+    assert sorted(envs) == ["HOME=/tmp", "PATH=/usr/bin:/bin"]
+    assert "--env-host" not in cmd
+
+
+def test_unresolved_placeholder_is_refused() -> None:
+    with pytest.raises(runner.RunnerError):
+        build(tool={"id": "t", "argv": ["{nope}"]})
+
+
+def run_with(monkeypatch, tmp_path, backend, image=None):
+    monkeypatch.setenv("TRACEX_ANALYZER_BACKEND", backend)
+    if image is None:
+        monkeypatch.delenv("TRACEX_ANALYZER_IMAGE", raising=False)
+    else:
+        monkeypatch.setenv("TRACEX_ANALYZER_IMAGE", image)
+    (tmp_path / "src").mkdir(exist_ok=True)
+    (tmp_path / "out").mkdir(exist_ok=True)
+    return runner.run({"profile": "static-offline", "tool_id": "isolation-probe",
+                       "tool_dir": str(REPO / "analyzer-runtime/tests/tool-definitions"),
+                       "source_dir": str(tmp_path / "src"), "output_dir": str(tmp_path / "out")})
+
+
+def test_unknown_backend_is_refused(monkeypatch, tmp_path) -> None:
+    with pytest.raises(runner.RunnerError, match="TRACEX_ANALYZER_BACKEND"):
+        run_with(monkeypatch, tmp_path, "docker")
+
+
+def test_podman_needs_a_named_image(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(runner.shutil, "which", lambda name: "/usr/bin/" + name)
+    for bad in (None, "", "--privileged", "img with space", "x;id"):
+        with pytest.raises(runner.RunnerError, match="TRACEX_ANALYZER_IMAGE"):
+            run_with(monkeypatch, tmp_path, "podman", bad)
+
+
+def test_missing_podman_is_a_rejection_not_a_fallback(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    with pytest.raises(runner.RunnerError, match="podman is not installed"):
+        run_with(monkeypatch, tmp_path, "podman", "img:1")
+
+
+def test_the_request_cannot_choose_the_backend(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("TRACEX_ANALYZER_BACKEND", "podman")
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    req = {"backend": "bwrap", "profile": "static-offline", "tool_id": "isolation-probe",
+           "tool_dir": str(REPO / "analyzer-runtime/tests/tool-definitions"),
+           "source_dir": str(tmp_path), "output_dir": str(tmp_path)}
+    with pytest.raises(runner.RunnerError, match="podman"):
+        runner.run(req)
+    assert json.dumps(req)  # the key is ignored, not an error
