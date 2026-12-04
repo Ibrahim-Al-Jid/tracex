@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1, R1.2, R1.3, R1.4 and R1.5 are In progress. R1.6, R1.7 and R2 to R6 are Not started.**
+- **Stage 0 (foundation) is Done. R1.1 to R1.6 are In progress. R1.7 and R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -46,7 +46,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | In progress |
 | R1.5 | Controlled specialists and activity | P5 | In progress |
-| R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; nothing run against real GitHub) |
+| R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; nothing run against real GitHub; no web screen) |
 | R1.7 | Hardening, pilot and release gate | Q1, B3 | Not started |
 | R2.1 | OpenAPI and supplied evidence intake | E1 | Not started |
 | R2.2 | Contract checks, provenance and gate | E1 | Not started |
@@ -67,11 +67,12 @@ Stage counts are chosen per release from its size and content. They are not fixe
 
 ## Evidence basis for the current status
 
-- Source: draft pull request #1, branch `foundation/engineering-foundation` (unmerged, `main` untouched).
-- Local runs observed on 1 Dec 2026 at the branch head: backend 93 tests passing (including concurrency tests on real PostgreSQL), isolation 13, evaluation 11, analyzer-runtime 13, web 20, ruff clean, mypy strict clean on 62 source files, web lint, typecheck, build and generated-types drift check clean, OpenAPI export check clean, version and licence manifest check clean.
-- CI (GitHub Actions) on the branch: run #14 was green on all four jobs (backend, web, evaluation, isolation). A Docker job was added afterwards; its result is recorded in the Stage 0 section and in `docs/foundation/docker.md`.
+- Source: `main` at `4748ac3`, 4 Dec 2026. The foundation work (pull requests #1 to #5) and every R1 pull request listed below are merged; none is open.
+- CI (GitHub Actions) on `4748ac3`, run 47343729314: all eight jobs green (`backend`, `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback`).
+- Checks re-run for this refresh on `4748ac3` on a fresh checkout of `main`: ruff, the OpenAPI export check, the authorization matrix check, `scripts/version_manifest.py`, `scripts/rules_manifest.py --check` and `scripts/advisory_snapshot.py` (all clean); the web vitest suite ran 30 of its 34 tests, because the four axe accessibility tests could not load `axe-core` in that environment (CI runs them). Backend and browser suites are counted from CI, not from that environment.
+- Earlier runs on the foundation branch (1 Dec 2026: backend 93 tests, web 20, mypy on 62 source files) are history and are no longer the basis of any figure below.
 - Earlier failures are recorded honestly rather than dropped: a CI setup issue, since fixed, and one unexplained Semgrep end-to-end flake (see Stage 0, accepted gaps).
-- Everything below that says "tested" refers to the above. Anything not in that list is "written" or "not done".
+- Everything below that says "tested" refers to the CI runs and checks above or to the test named beside it. Anything not in that list is "written" or "not done".
 - R1.1 A3 and A4 (ADR-027, ADR-028) merged in pull request #12 on `r1-1/a3-a4-purge-and-upload-hardening`, with the migration
   renumbered to 0005 because A2's idempotency migration landed as 0004 first: verified by running the full backend suite on real
   PostgreSQL (pgserver) with the pinned Semgrep installed, ruff, mypy strict, the OpenAPI export check and the version manifest
@@ -86,7 +87,7 @@ Purpose: prove the design can run before building releases on it. Per Blueprint,
 
 Gate (from Blueprint): spikes, exact versions, contracts, schema, licence and isolation decisions; positive and clean fixtures, host isolation, generated frontend types, approved numeric limits, dataset feasibility.
 
-Status: Done. The gate items are built and verified where verification is possible on this host, and everything still missing is written down below as an accepted gap or an open decision. The branch is still an open pull request; merging is a separate decision.
+Status: Done. The gate items are built and verified where verification is possible on this host, and everything still missing is written down below as an accepted gap or an open decision. The foundation branch is merged (pull requests #1 to #5).
 
 Stage zero is our own addition: it covers and extends the Blueprint's P1 foundation package, and everything built in this repository so far is stage zero scope. That includes the reference spike described next, which is deliberately minimal and is **not** finished release work.
 
@@ -100,9 +101,9 @@ The foundation needed a thin working slice through every layer to prove its acce
 - Four web screens: home with sign-in, project list and create, project overview, model-connection settings.
 - Evaluation harness with a benchmark wired in, a committed 14-case subset that runs in about 90 seconds without the 2.9 GB download, and 40 of 223 cases scanned.
 
-Done (tested on the branch):
+Done (tested at the foundation, the counts below are the foundation's; the schema is larger now):
 
-- Physical database schema (the R1 shape), 42 tables, frozen migrations 0001 to 0003, immutability triggers, migration tests.
+- Physical database schema (the R1 shape), 42 tables at the foundation, frozen migrations 0001 to 0003, immutability triggers, migration tests. The schema on `main` is 49 tables and migrations 0001 to 0020.
 - Authentication and sessions: email and password with argon2id, lockout after repeated failures, generic failure responses, session rotation, CSRF and Origin checks, cross-account access returns 404, audit of denials (ADR-015). This deliberately replaces the Blueprint's OIDC; the deviation and its cost are recorded in ADR-015.
 - Password reset tokens: SHA-256 hashed at rest, 30 minutes, single use, delivered over SMTP (ADR-021) or, in development only, the server log; the app refuses to start outside development without a relay.
 - Bubblewrap analysis sandbox with negative tests. The runner never reports success when the sandbox or the declared output is missing.
@@ -128,18 +129,17 @@ Written but not verified on this host:
 
 Accepted gaps and open decisions (each is a recorded decision, not an oversight):
 
-- Offline OSV-Scanner mode. Semgrep is the only registered tool. Deferred to R1.2.
+- Offline OSV-Scanner mode. Semgrep was the only registered tool at the foundation. Built in R1.2 (C3, C4).
 - Licence decisions: psycopg (LGPL-3.0) accepted on 2026-12-02 (ADR-012), re-review before any distribution; pgserver declares no licence (test-only). Open.
 - Numeric limits are decided but unmeasured (ADR-016). They get revised by ADR before the pilot.
 - Framework scope (ADR-017) decided 2026-12-02: Express only. Deletion in the privacy requirements (ADR-019) decided 2026-12-02: 48-hour restore window, then permanent deletion; the rest of ADR-019 is open. Hosting and cost (ADR-018) is the last step of the work, after everything else; the pilot against a hosted analyser, Docker-host verification and isolation verification on the dedicated host are sequenced after it and remain unverified.
 - Dataset feasibility is measured but not yet favourable: the rules cover none of the scanned cases' weakness classes. Recorded, not hidden.
-- The review worker runs static analysis. Model connections and adapters are tracked under R1.3.
-- Blueprint contract gaps: the upload content PUT step is an addition the Blueprint does not list. Idempotency-Key is enforced on every side-effect mutation (ADR-026), with no expiry on the records yet.
-- Concurrency tests do not cover upload content PUT, project delete or model-connection races. The rate limiter now keeps its counters in PostgreSQL (ADR-016).
+- At the foundation the review worker ran static analysis only. A scan can now opt in to a model connection (ADR-037, R1.3 and R1.6).
+- Blueprint contract gaps: the upload content PUT step is an addition the Blueprint does not list. Idempotency-Key is enforced on every side-effect mutation (ADR-026); its records expire after seven days (ADR-034).
+- Concurrency tests now cover the upload content PUT, project delete and model-connection delete races (`docs/foundation/known-gaps.md`). The rate limiter keeps its counters in PostgreSQL (ADR-016).
 - One unexplained CI flake remains on record: the two real-Semgrep end-to-end tests failed once with an unexpected tool exit code, then passed on re-run with identical code. Stderr is logged now, so a repeat would be diagnosable; the cause is still unknown.
-- Merge of the foundation pull request. `main` is untouched; this is a separate decision.
 
-Exit condition for this stage: every gap above is either completed or recorded as an explicit accepted decision, and the branch is reviewed and merged. All but the merge are recorded here.
+Exit condition for this stage: every gap above is either completed or recorded as an explicit accepted decision, and the branch is reviewed and merged. Both are done.
 
 ---
 
@@ -149,7 +149,7 @@ Scope (Blueprint): private React UI, ZIP and GitHub read-only intake, JS/TS Expr
 Release gate: end-to-end source pilot, seven arms, isolation and parity.
 Out of scope for R1: URL and OpenAPI assets, policies, history, PDF, patch preview and PRs, live target requests.
 
-**Review governance (A7).** Standing arrangement from 3 Dec 2026: every pull request on this repository is reviewed before merge by the dedicated review agent, which merges only when all seven CI jobs are green (`backend`, `web`, `web-e2e`, `evaluation`, `isolation`, `docker`, `migration-rollback`) and keeps the author of the commit. The tech lead does not review or merge other owners' pull requests; the review agent does. Dependency and licence decisions are logged as they happen in [licence-decisions.md](foundation/licence-decisions.md), with the date, the reasoning and what would reopen each one; `python scripts/version_manifest.py` fails the build when a licence is neither allowed nor recorded.
+**Review governance (A7).** Standing arrangement from 3 Dec 2026: every pull request on this repository is reviewed before merge by the dedicated review agent, which merges only when all eight CI jobs are green (`backend`, `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback`) and keeps the author of the commit. The tech lead does not review or merge other owners' pull requests; the review agent does. Dependency and licence decisions are logged as they happen in [licence-decisions.md](foundation/licence-decisions.md), with the date, the reasoning and what would reopen each one; `python scripts/version_manifest.py` fails the build when a licence is neither allowed nor recorded.
 
 Recorded honestly: pull requests merged before 3 Dec 2026 were merged by their own authors with no review. None of them carries an approving review, a review comment or an inline comment; four comments exist in total (#6, #7, #15, #12). Reviews begin with #31 and #32 on 3 Dec 2026. This note changes nothing about what those pull requests landed, which is recorded under each stage below.
 
@@ -159,7 +159,7 @@ Every stage in R1 starts clean: nothing built during stage zero is counted here,
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
 
-Status: **In progress.** Five tasks are merged; the rest of the scope is not built.
+Status: **In progress.** A1 to A6 (owner 1) and B1 to B6 (owner 2) are merged. A7 (review governance) runs until R1 closes, A8 is a draft skeleton, and B7 (the frontend regression pass) cannot start until R1.7 opens.
 
 Done (merged, tested locally):
 - A1, cursor pagination (ADR-022), merged in pull request #8: every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. Keyset paging on `(created_at, id)`, and on `(weakness_id, finding_id, occurrence_id)` for findings, so a walk has no gaps or repeats while rows arrive or share a timestamp. The cursor is opaque, HMAC-signed and bound to its list and owner; a tampered, foreign or cross-list cursor is `400 invalid_cursor`. `limit` below 1 is 422, above 200 is clamped. New `GET /v1/projects/{project_id}/scans/{scan_id}/evidence` list. The OpenAPI contract and the generated TypeScript types are regenerated, and the web client type follows. Tested by `backend/tests/test_pagination.py`.
@@ -186,7 +186,7 @@ Decisions and follow-ups recorded on 2 Dec 2026 (merged in pull request #19):
   - B5, accessibility to WCAG 2.2 AA (#98, #111): axe over the four signed-in screens in the unit suite, plus the manual audit recorded in `docs/foundation/web-accessibility-audit.md` covering all six screens in both colour schemes. Measured from the rendered page: dark foreground 14.47:1 at worst and subtle text 4.63:1; light foreground 16.44:1 and subtle text 5.05:1; control borders 3.12:1 dark and 3.42:1 light; focus visible on every control and not obscured by the header; drawer focus in and out; reflow with no horizontal scroll at 640px and 320px; 24px hit areas; error identification and the switcher's combobox contract. The audit found and fixed five defects: two light-mode colours under 4.5:1, control borders at 1.3:1, the report screen scrolling sideways at 320px, and a 16px hit area on breadcrumbs and the sign-in switches.
   - B6, Playwright (#100): five journeys in `apps/web/e2e/journeys.spec.ts`, run in their own `web-e2e` CI job.
   - B6, the same five journeys against a real backend (#113): `apps/web/e2e/real/journeys.real.spec.ts`, run by `npm run test:e2e:real` in its own `web-e2e-real` CI job, which starts PostgreSQL, runs the migrations, starts the API and one worker with the pinned Semgrep and OSV-Scanner, then drives the browser. Covered: sign-in to the projects screen, creating a project and reaching its workspace, an archive uploaded through intent, content and finalize and then scanned by the worker until the report it produced opens, the coverage records and the stored `tracex-export-2` export of that report matching the screen, a reload returning the same stored report, an expired session returning to sign-in, and a non-ZIP archive rejected before upload. Verified in CI on commit `967da4d`: 5 passed.
-  Verified on the merged tree: 32 vitest tests, 5 Playwright journeys, `tsc` and `eslint` clean, the production build passing, and every CI job green including `web-e2e`.
+  Verified on the merged tree: 34 vitest tests (counted on `4748ac3`: 30 ran in one environment and the 4 axe tests need `axe-core`, which CI installs), 5 Playwright journeys, `tsc` and `eslint` clean, the production build passing, and every CI job green including `web-e2e`.
 Not done: B7, the R1.7 frontend regression pass, which cannot start until R1.7 opens because it depends on R1.5 and R1.6.
 
 ### R1.2 Deterministic source pipeline (P3) - In progress
@@ -212,32 +212,30 @@ Not done: redacted secret findings (deferred, ADR-025); precision of the depende
 ### R1.3 Model gateway and bring-your-own-key (P4) - In progress
 
 Scope: model gateway, real provider adapters, key verification against a real provider, model selector and profiles, budget enforcement, bring-your-own-key storage rules, invalid and revoked key tests, malformed response and rate limit tests against real behaviour.
-Implemented: [model gateway, provider adapters, connection verification and shared review budgets](foundation/model-gateway.md). The call limit counts generations and the token limit binds at realistic prompt sizes; retries release a definitive rejection's (4xx other than 408) reservation and keep it for a timeout, 408 or 5xx; a failed logical request can be retried with the same id; a key without access to the catalogue model is `model_not_available`; when a usage sink is supplied, the gateway writes one `model_usage` row per dispatched provider call with the tokens it charged, the reported usage and, when the catalogue carries prices, its cost. Nothing supplies a sink in the running application yet, so no rows are written today; wiring it into reviews is pending. Real-provider tests are kept in `backend/tests/test_model_gateway_live.py` and skip without a key. Live key verification: reported done by the team on 2 Dec 2026, according to the project owner, with no evidence kept in the repository. D4 adds the outage behaviour at the model layer: one logical request dispatches at most three generation attempts inside its deadline, only retryable errors are retried, an outage is answered with a marked static fallback (reason, safe message, degraded flag, model calls and charged tokens) instead of an empty result, a failure that is the caller's or ours to fix (a rejected key, a bad request, a missing model, an exhausted budget, a local fault) never falls back, except a budget this request drained itself with the reservations it kept for its own outage, which ends as that outage, while a provider outage (unavailable, timeout, rate limit after retries, an expired deadline) does, 429 and 5xx included, and a cancel abandons the request, returns during a backoff and never retries in the background. Nothing in the running application consumes the fallback yet. Pending: AWS Secrets Manager verification, a live run of the real-provider tests with a supplied key, and wiring the gateway and its fallback into reviews. R1.3 is not Done.
+Implemented: [model gateway, provider adapters, connection verification and shared review budgets](foundation/model-gateway.md). The call limit counts generations and the token limit binds at realistic prompt sizes; retries release a definitive rejection's (4xx other than 408) reservation and keep it for a timeout, 408 or 5xx; a failed logical request can be retried with the same id; a key without access to the catalogue model is `model_not_available`; when a usage sink is supplied, the gateway writes one `model_usage` row per dispatched provider call with the tokens it charged, the reported usage and, when the catalogue carries prices, its cost. A scan that opts in to a model connection supplies the sink (ADR-037), so `model_usage` rows are written for the calls such a scan makes. Real-provider tests are kept in `backend/tests/test_model_gateway_live.py` and skip without a key. Live key verification: reported done by the team on 2 Dec 2026, according to the project owner, and again on 4 Dec 2026 with the details under B4 above; the repository keeps no evidence of either beyond the reports. D4 adds the outage behaviour at the model layer: one logical request dispatches at most three generation attempts inside its deadline, only retryable errors are retried, an outage is answered with a marked static fallback (reason, safe message, degraded flag, model calls and charged tokens) instead of an empty result, a failure that is the caller's or ours to fix (a rejected key, a bad request, a missing model, an exhausted budget, a local fault) never falls back, except a budget this request drained itself with the reservations it kept for its own outage, which ends as that outage, while a provider outage (unavailable, timeout, rate limit after retries, an expired deadline) does, 429 and 5xx included, and a cancel abandons the request, returns during a backoff and never retries in the background. The review pipeline records a unit's fallback in its report and status. Pending: AWS Secrets Manager verification, and a scan run end to end with a real model. The real-provider tests ran once with a key on 4 Dec 2026 (3 passed, 9 skipped, as reported by the team). R1.3 is not Done.
 
 ### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - In progress
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
-Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Also done, offline: reading a granted repository at a pinned commit into a project artifact, normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test. Not done: any run against the real GitHub API, and the fetch still runs inside the request transaction. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
-Done (this PR): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Thresholds approved 2026-12-04 under the owner's delegation. Not done: a second label reader, any hybrid run.
+Done (#122): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Thresholds approved 2026-12-04 under the owner's delegation. Not done: a second label reader and any hybrid run; both wait for a provider key and the owner.
 
 ### R1.5 Controlled specialists and activity (P5) - In progress
 
 Scope: specialist profiles, conditional reviewer, validation, persisted activity and checkpoints, static fallback, bounded model calls (12 calls and 24,000 tokens as provisional limits), partial recovery. Depends on R1.2, R1.3 and R1.4.
-D5 (specialist profiles, conditional reviewer, validation stage; TRX-05, TRX-18): implemented and merged on the combined R1.5 tree with D6 and D7; see ADR-031. Reachable only through an injected seam. Depends on R1.2 and R1.4: the evidence model is used as it exists; no R1.4 corpus or thresholds exist and none were invented.
-D7 (redaction and scope tests): built and tested, ADR-033. The redacting log handler is now installed in the API, the worker and the purge command, the gateway scrubs the key and the in-flight prompt from logs, metric labels cannot carry content, and `intelligence/models/scope.py` limits a model request to allowed files under the 2 MiB cap. Nothing builds a model request yet, so the scope module has no caller; there is no code-sharing setting; file redaction covers known secret shapes only. See `docs/foundation/known-gaps.md`.
+D5 (specialist profiles, conditional reviewer, validation stage; TRX-05, TRX-18): implemented and merged on the combined R1.5 tree with D6 and D7; see ADR-031. Reachable only through an injected seam. Depends on R1.2 and R1.4: the evidence model is used as it exists. The R1.4 corpus, frozen split and thresholds exist now (#122), but no specialist has been measured against them.
+D7 (redaction and scope tests): built and tested, ADR-033. The redacting log handler is now installed in the API, the worker and the purge command, the gateway scrubs the key and the in-flight prompt from logs, metric labels cannot carry content, and `intelligence/models/scope.py` limits a model request to allowed files under the 2 MiB cap. A scan that names a ready model connection now builds model requests through it (ADR-037), and the scope module is called there. The account's code-sharing setting (`accounts.share_code_with_models`, off by default) decides whether source is sent, and `GET` and `PUT /v1/account/code-sharing` change it. File redaction covers known secret shapes only. See `docs/foundation/known-gaps.md`.
 Done (D6): persisted activity and partial recovery: committed checkpoints with digest-verified resume, per-attempt persisted activity projected into the status route, static fallback on provider outage, partial reports whose coverage says exactly what ran, and the shared review budget restored across attempts (ADR-032, `docs/foundation/review-activity.md`).
-Done: D5, D6 and D7. Not done: the R1.4 corpus and thresholds the specialists draw on, and wiring a model connection into scan creation so the running app can dispatch the units the seams accept.
+Done: D5, D6 and D7, and wiring a model connection into scan creation (#125, ADR-037, opt-in per scan). Not done: any scan run with a real model, specialist quality measured against the R1.4 corpus, and the hybrid run.
 
 ### R1.6 GitHub read-only intake (G1) - In progress
 
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
-Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Not done: reading files at a pinned commit, ZIP parity, any run against the real GitHub API. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
+Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories. Done: reading a granted repository at a pinned commit into a project artifact (#119), normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test; and the fetch now runs with no database transaction open (#126), so a slow GitHub no longer holds one. The same change added `GET` and `PUT /v1/account/code-sharing`. Tested offline only, against a stub and a fake HTTP transport. Not done: any run against the real GitHub API, and a web screen for connecting an installation or importing a repository. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
 ### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
 
 Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. Depends on R1.5, R1.6 and R1.4.
 Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder): `docs/releases/r1-release-manifest.md`.
-Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories, all tested offline. Not done: reading files at a pinned commit, ZIP parity, any run against the real GitHub API. The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
 ---
 

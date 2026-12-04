@@ -2,7 +2,7 @@
 
 Every side-effect mutation in the API requires an `Idempotency-Key` header. This file says exactly what the
 server does with it, so a client (or a reviewer) does not have to read the route code. The decision and its
-reasoning are in `docs/adr/022-idempotency-keys.md`; the shared implementation is
+reasoning are in `docs/adr/026-idempotency-keys.md`; the shared implementation is
 `backend/src/tracex/api/idempotency.py`.
 
 ## The header

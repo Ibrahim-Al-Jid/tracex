@@ -60,7 +60,6 @@ of about 300,000 scores reduced to the CVEs in the snapshot. `SIGNALS.json` reco
 score date and the EPSS model version, so a stale score set is visible rather than assumed current. KEV is CC0. The
 EPSS terms are not stated as a licence, so the report limitations carry the attribution FIRST asks for, the decision is
 recorded in `configs/licence-policy.json` and `licence-decisions.md`, and the gap is listed in `known-gaps.md`.
->>>>>>> 7f83cf93
 
 ## Found while doing this
 

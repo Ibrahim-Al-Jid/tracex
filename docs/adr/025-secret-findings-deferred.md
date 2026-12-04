@@ -1,6 +1,6 @@
 # ADR-025: Experimental redacted secret findings are deferred (R1.2, C8, TRX-20)
 
-Status: **proposed** (needs the product owner's agreement; it changes no code).
+Status: **accepted as a recorded deferral** (4 Dec 2026). It changes no code, and C8 is merged as deferred. The product owner's agreement to the deferral is not recorded in this repository; it stays open until the owner confirms it.
 
 ## Context
 The plan and Blueprint 08 allow redacted secret findings in R1 only if three gates pass: licence, redaction and quality. Otherwise the capability is recorded as deferred (to X1). The candidate tool is Gitleaks (TOOL-004).

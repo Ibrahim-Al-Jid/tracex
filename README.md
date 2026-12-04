@@ -5,10 +5,12 @@ TraceX is an evidence-first security review tool for source code. You upload a p
 **Who it is for:** developers and small teams who want a reviewable security report on a JavaScript or TypeScript codebase and need to know what the tool did not look at.
 
 ## Current stage (honest)
-Foundation is built and release R1 is in progress. Reviews run the static pipeline. The [model gateway](docs/foundation/model-gateway.md) supports model connections for OpenAI, Anthropic, Gemini and OpenRouter. Live provider validation and worker integration are pending. Ten analyser checks exist, all `experimental`: four Express rules (Semgrep), five internal package and lockfile checks, and one offline dependency-scanning capability (OSV-Scanner). GitHub intake has no route yet, so it answers 404. There is no upload or report screen in the web app, no real email delivery (password reset tokens are not logged unless `TRACEX_DEV_LOG_RESET_TOKEN` is set in development) and the worker has not been run in Docker. See `docs/foundation/known-gaps.md` for the full list and `docs/roadmap.md` (PR branch `docs/staged-roadmap`) for the stages.
+Foundation is built and release R1 is in progress (R1.1 to R1.6 In progress, R1.7 not started; the table is in `docs/roadmap.md`). Reviews run the static pipeline: ten analyser checks, all `experimental` (four Express rules run by Semgrep, five internal package and lockfile checks, and one offline dependency-scanning capability run by OSV-Scanner). A scan can also use a model, but only when the caller names a ready model connection for that scan, and source code is sent only if the account turned code sharing on (off by default; `GET` and `PUT /v1/account/code-sharing`). The [model gateway](docs/foundation/model-gateway.md) supports connections for OpenAI, Anthropic, Gemini and OpenRouter. The team reported one live key verification and one live test run on 4 Dec 2026; no scan has been run end to end with a real model, and no hybrid result exists.
+
+GitHub intake has routes: register an installation, list its repositories, and read one granted repository at a pinned commit into a project (`docs/foundation/github-intake.md`). It is tested offline against a stub and a fake transport only; nothing here has talked to api.github.com, and the web app has no screen for it. The web app has sign-in, projects, a project workspace with upload, the scan screen, the report screen and settings for model connections. It can request a password reset but has no screen to finish one, and no code-sharing switch. Password reset mail goes over SMTP when a relay is configured (ADR-021); with none, the token is not logged unless `TRACEX_DEV_LOG_RESET_TOKEN` is set in development. The Docker stack has no worker, so no review runs through Docker. See `docs/foundation/known-gaps.md` for the full list and `docs/roadmap.md` for the stages.
 
 ## Reference spike: read this before starting R1
-Much of what is in this repository (projects, uploads, scans, findings, evidence, report, model connections, the four web screens, the single Semgrep rule) is a **reference spike** that proves the foundation end to end. It is deliberately minimal and **is not finished R1 work**; R1 replaces or extends it. Spike files carry a `REFERENCE SPIKE` comment. Everything built so far, spike included, is stage zero scope: stage zero is our own addition that covers and extends the Blueprint's P1 foundation package, and R1 starts clean. The exact inventory of what is spike, what is foundation and what does not exist is in `docs/foundation/r1-boundary.md`.
+Much of what the foundation put in this repository (projects, uploads, scans, findings, evidence, report, model connections, four web screens, a single Semgrep rule) is a **reference spike** that proves the foundation end to end. It is deliberately minimal and **is not finished R1 work**; R1 replaces or extends it, and much of it has been (the roadmap says what). Spike files carry a `REFERENCE SPIKE` comment. Everything built so far, spike included, is stage zero scope: stage zero is our own addition that covers and extends the Blueprint's P1 foundation package, and R1 starts clean. The exact inventory of what is spike, what is foundation and what does not exist is in `docs/foundation/r1-boundary.md`.
 
 ## What it does not do
 It does not run your code dynamically, does not claim to find every weakness, does not send code to a model provider unless the account has a verified connection and has turned code sharing on (a scan with a ready connection sends only the JavaScript or TypeScript files its specialists asked for, with known secret shapes redacted; a connection can also be verified with a no-content request), and does not replace a human review.
@@ -33,7 +35,7 @@ python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0   # exactly 
 Run the API by hand: set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32+ characters) and `TRACEX_COOKIE_SECURE=false` for plain http, run `alembic upgrade head` in `backend/`, then `uvicorn --factory tracex.api.main:create`. `npm run dev` in `apps/web` proxies `/v1` and `/auth` to port 8000.
 
 ## Configuration
-Copy `.env.example` to `.env` and fill what you need. Password reset sends mail over SMTP (ADR-021): set `TRACEX_SMTP_HOST`
+Copy `.env.example` to `.env` and fill what you need; it lists every setting the code reads. Password reset sends mail over SMTP (ADR-021): set `TRACEX_SMTP_HOST`
 outside development, where the app refuses to start without it. In development without a relay the token is not logged. Set `TRACEX_DEV_LOG_RESET_TOKEN=true` (off by default) to write it to the
 server log so a reset can be finished locally.
 
@@ -44,10 +46,10 @@ Prerequisite: Docker Desktop running.
 .\stop.ps1                 # keeps your data
 .\stop.ps1 -DeleteData     # deletes the database and uploads after you type DELETE
 ```
-These scripts are written but **not yet run**; see `docs/foundation/docker.md` for what is verified and the steps to verify. `start.sh` and `stop.sh` are the shell equivalents.
+CI builds and runs this compose stack on every pull request; the scripts themselves have not been run on Windows. See `docs/foundation/docker.md` for exactly what is verified. The stack has no worker (it needs bubblewrap on the host), so no scan runs through it. `start.sh` and `stop.sh` are the shell equivalents.
 
 ## Where things are
-- `docs/adr/`: decisions (ADR-017 accepted, ADR-019 partly decided and ADR-018 deferred on 2 Dec 2026; the rest are accepted)
+- `docs/adr/`: decisions (ADR-018 deferred and ADR-019 partly decided; ADR-025 is accepted as a recorded deferral whose owner agreement is not recorded; the rest are accepted)
 - `docs/foundation/`: known gaps, the dead and unnecessary file report, version and licence manifest, Docker status
 - `docs/security/`: the authorization matrix, one row per route, generated from the policy table
 - `docs/releases/`: release manifests and sign-off packs (R1 is a draft skeleton, not a release)
