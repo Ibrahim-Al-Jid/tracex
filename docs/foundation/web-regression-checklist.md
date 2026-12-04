@@ -6,6 +6,9 @@ Prepared by Malak Saber on 4 December 2026 on a branch that starts from `main` a
 
 Sign-off: the author signs off the ticked items below as run. Open items are not signed off. Reviewer sign-off is not recorded here and is the reviewer's to add.
 
+## Scope (decided 4 Dec 2026)
+Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. WebKit, Firefox and screen reader checks are out of scope by that decision. This is a scope decision, not a pass: where this page lists a WebKit or Firefox run, it is what was run on the author's machine before the decision, and nothing here claims those engines or a screen reader were checked to a standard. No new WebKit, Firefox or screen reader run is planned. Chromium items below stay open until each has run.
+
 ## Unit and component
 
 - [x] Typecheck, lint, production build: clean. `npm run typecheck`, `npm run lint`, `npm run build` in `apps/web`.

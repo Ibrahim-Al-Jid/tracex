@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: B7 scoped to Chromium by decision (owner 1)
+- Docs only. The B7 checklist and the roadmap record Ibrahim Hamdy's decision of 4 Dec 2026 that only Chromium (Chrome and Edge) is in scope; WebKit, Firefox and screen reader checks are out of scope. It is a scope decision, not a pass, and B7 is still not complete: the real-model journey and the other open items on the checklist have not run.
+
 ## Unreleased: three delegated decisions recorded (owner 1)
 - Ibrahim Hamdy delegated three decisions to the tech lead, recorded as "Ibrahim Hamdy, delegated" like ADR-025. ADR-039 is accepted (the Express configuration corpus is the R1 cohort; its accepted gaps stay open). The pooled reading of the precision gate is the reading: the 0.7 Wilson bound applies to pooled precision, no threshold is lowered, and a new test pins it. ADR-036 keeps `risk-policy-3` for the evidence amendment, with the reason (no release, no tag, no hosted data) and a firm rule for bumping once a release exists.
 - Correction: the evaluation-protocol paragraph on the pooled reading, which an earlier changelog entry said was added, never landed (its text match failed and went unnoticed). It is added now.
