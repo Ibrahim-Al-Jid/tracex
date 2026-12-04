@@ -356,6 +356,13 @@ class OpenRouterProvider:
     id = "openrouter"
     remote_token_count = False
 
+    def __init__(self, *, require_zero_data_retention: bool = True) -> None:
+        # Zero Data Retention is the deployment's policy, and every wired gateway gets it. A live check against a
+        # free OpenRouter endpoint is the one case that needs it off: free endpoints are not zero-data-retention and
+        # answer 404 "No endpoints found matching your data policy" to a request that requires it. Nothing in the
+        # application wiring passes False, so this cannot be turned off by a request, a catalogue entry or a setting.
+        self.require_zero_data_retention = require_zero_data_retention
+
     @staticmethod
     def client(key: str, timeout: float) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url="https://openrouter.ai/api/v1/", timeout=timeout,
@@ -390,15 +397,16 @@ class OpenRouterProvider:
         upstream = payload.profile.openrouter_upstream
         if upstream is None:
             raise ValueError("OpenRouter models require a configured upstream.")
+        policy: dict[str, object] = {"only": [upstream], "allow_fallbacks": False, "require_parameters": True}
+        if self.require_zero_data_retention:
+            policy["data_collection"] = "deny"
+            policy["zdr"] = True
         body: dict[str, object] = {
             "model": payload.model,
             "messages": [message.model_dump() for message in payload.messages],
             "max_completion_tokens": payload.max_output_tokens,
             "stream": False,
-            "provider": {
-                "only": [upstream], "allow_fallbacks": False, "require_parameters": True,
-                "data_collection": "deny", "zdr": True,
-            },
+            "provider": policy,
         }
         if payload.temperature is not None:
             body["temperature"] = payload.temperature
