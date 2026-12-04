@@ -38,3 +38,13 @@ They are set through `PATCH /v1/projects/{project_id}/assets/{asset_id}` with an
 - A person can escalate a finding that is `needs_review` only by validating it, which is what the Blueprint's "validated findings" gate means. The owner override remains the way to move a priority by judgement, with a reason, and it still wins over the computed priority.
 - Nothing in code derives exposure. If R5 (authorized dynamic testing) later observes a target directly, observed exposure can become a second input, and that will need its own decision and its own policy version.
 - The `medium` default that the core schema gave `criticality` was never read by anything; moving it to `unknown` removes an unearned claim rather than changing behaviour.
+
+## Amendment 2026-12-04: escalation needs stored evidence
+
+Decided by Ibrahim Hamdy on 2026-12-04, delegated.
+
+The decision above gates escalation on the validation state alone. The exposure rule check (`docs/foundation/exposure-rule-check.md`) found a case that gate lets through: a finding that is `validated` with no stored evidence was moved up a band while its confidence stayed `low`. The policy already says that validated without stored evidence "is not a claim this policy will make", so raising the priority on that same claim contradicted it.
+
+The rule is now: only a `validated` finding with at least one stored evidence item, on an asset declared `internet` and `critical`, moves, and it moves one band. A validated finding with no stored evidence keeps its base priority and the rationale says why. Everything else in the decision is unchanged, including the one-band limit, that `P0` stays `P0` and that nothing is downgraded.
+
+This changes the output of `risk-policy-3` for that one case, so a finding in this state that was assessed under the earlier rule keeps its stored assessment until it is assessed again. The policy version string was not bumped, because a new version would touch every stored assessment and the report projection for a change in one branch, and the repository has no release tag. If a release has carried the earlier behaviour, bumping to `risk-policy-4` is the cleaner record and is the maintainers' call.
