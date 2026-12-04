@@ -1,0 +1,50 @@
+# The untouched reserve (R1.4, split version 2)
+
+## Why
+The holdout of split version 1 (24 cases) is spent for WK-015 and WK-016: the rule fixes of 4 Dec 2026 were chosen after reading
+nine misses, three of them holdout cases (`evaluation/datasets/express-config-corpus/PROVENANCE.md`, `holdout-spent.json`).
+Rule 3 of `holdout-discipline.md` says the next decision then needs an untouched reserve. The thresholds do not change
+(`thresholds.json`, approved 2026-12-04). Not changed either: `cases.json`, `split.json`, the frozen baseline.
+
+## What exists now
+- `reserve-candidates.json`: 600 MIT-licensed JavaScript and TypeScript repositories from GitHub repository search on 4 Dec 2026
+  (express, not a fork, not archived, under 30 MB, pushed after 2025-01-01). The Apache-2.0, ISC and BSD passes were stopped by the
+  unauthenticated search limit, so the reserve is MIT only. Say so in any report.
+- `reserve-manifest.json`: 100 repositories, each pinned to a full commit, with a tree digest. They are the first 100 in a salted
+  hash order (`reserve.py`) of the candidates not already in `cases.json` whose tree has an `express` dependency and at least one
+  line a text search for the four weaknesses lists (767 lines in all). 250 were considered. It holds no label and no Semgrep
+  result; nothing was run on these sources.
+- `blind_sheet.py reserve`: the 767 candidate lines for a reader.
+- `reserve_labels.py`: two blind readers, adjudication of every disagreement, freeze against the manifest digest.
+  `arm_results.py`: one scorer for the rules-only arm and any model arm. `gates.evaluate_half("reserve", ...)`: every weakness gated.
+- Baseline for the old halves: `reports/express-config-baseline-by-split-after-r1-2-fixes.json`. The baseline for the reserve is
+  made by the same rules after the labels are frozen, not before: a reader who has seen rule output is no longer blind to it.
+
+## How many positives the reserve needs
+The gates are: no false positive per weakness; pooled recall at least 0.1 above the rules-only baseline; Wilson 95 percent lower
+bound of pooled precision at least 0.7. With no false positive the bound reaches 0.7 at 9 correct findings. With one false
+positive it needs 14 correct of 15 findings. A reserve with fewer than about 18 positive labels cannot show a gain of 0.1 and clear
+the bound with any margin. The reserve is built to find them but cannot promise it: the text search gives 767 lines, and how many
+are weaknesses is known only after labelling. If the count is below 18, the next step is more repositories (`discover` with the
+other licences when the search limit allows, or a token-based code search run by Ibrahim's side), not a lower gate.
+
+## Steps
+1. Two readers who are not the people who tune rules or prompts each get the sheet (`python -m tracex_eval.blind_sheet reserve`)
+   and return a reader file (format in `reserve_labels.py`). Each states that they saw no label, no Semgrep output and no other
+   judgement. A person who read a rule or a finding for these repositories does not qualify.
+2. `python -m tracex_eval.reserve_labels compare a.json b.json` shows agreement and the lines to adjudicate. A third person
+   decides each of them; a line either reader judged and the other did not is also decided.
+3. `python -m tracex_eval.reserve_labels write a.json b.json adjudication.json` writes `reserve-labels.json`. Commit it with a
+   changelog entry. A later change to the manifest invalidates it.
+4. Freeze the configuration (holdout-discipline rule 2). Run the rules-only arm (`arm_results rules`), then each model arm. A model
+   arm runs on Zeinab's or Ibrahim's side with their free models; only its findings file comes back, and the file is checked for
+   labels. No provider key is written into the repository or sent anywhere.
+5. `arm_results score` for each, then `gates.evaluate_half("reserve", baseline, hybrid)`. `reserve_labels.record_run` appends the
+   run to `reports/reserve-access-log.jsonl` and refuses a second run of the same configuration.
+
+## Limits to state in every report
+- The reserve is MIT only and chosen by a text search, so it over-represents projects that write these settings. Recall is against
+  what a text search can list, as for the first corpus.
+- Labels come from two readers and an adjudicator. Until reader files are committed there is no reserve result.
+- The rule fixes were tested on development cases, the old holdout and fixtures. The reserve is the first test of them on code
+  nobody read against the rules.

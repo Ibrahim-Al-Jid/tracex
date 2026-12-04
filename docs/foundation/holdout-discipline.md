@@ -16,7 +16,7 @@
 - A holdout access log: one row per holdout run (who, when, configuration digest, split version, result archive digest). Append-only file `evaluation/reports/holdout-access-log.jsonl` (absent until the first holdout run); changes reviewed by a second owner.
 - Pre-run check: `tracex_eval/holdout_guard.py` refuses a holdout run unless (a) thresholds are approved, (b) a configuration digest is given (the manifest itself is committed by the harness), (c) no previous holdout run exists for that digest, (d) `cases_sha256` still matches the split. `record` appends the run to `evaluation/reports/holdout-access-log.jsonl`.
 - CI job proposal: fail if `split.json`, `cases.json` labels or `thresholds.json` change in a PR without a version bump and a recorded approval.
-- Reserve: keep a documented untouched reserve (new repositories, labelled blind) for the case rule 3 is triggered.
+- Reserve: keep a documented untouched reserve (new repositories, labelled blind) for the case rule 3 is triggered. Rule 3 was triggered for WK-015 and WK-016 on 4 Dec 2026 (`holdout-spent.json`); the reserve and its steps are in `evaluation-reserve.md`.
 
 ## Who does what
 Owner 5 runs the holdout and the log. Owner 1 reviews changes to split, labels, thresholds. Owner 3 and 4 do not see holdout results until the configuration they own is frozen.
