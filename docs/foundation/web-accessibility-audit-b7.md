@@ -30,8 +30,8 @@ A one-off script, not kept in the repository, also measured on the same four scr
 
 ## What this does not cover
 
-- No screen reader was used, as in the first audit. Names and roles are judged from axe and the accessibility tree.
+- No screen reader was used, as in the first audit. Names and roles are judged from axe and the accessibility tree; no speech output was heard.
 - The data is the fixed data of the mocked API. Empty, loading and error states are covered by the jsdom axe suite in `apps/web/src/app/a11y-states.test.tsx`, not by the browser run.
-- Chrome only. axe crashed headless Firefox on most screens in this environment, and WebKit would not start, so no other engine was audited.
+- axe ran on Chrome and on Playwright's WebKit (18 passed on each). It crashed headless Firefox on roughly half of the runs on a one-CPU, 2 GB machine, so Firefox is not audited with axe and is not claimed. The accessibility tree check (`e2e/a11y-tree.spec.ts`) ran on Chromium, Firefox and WebKit.
 - Contrast is whatever axe computes in the page. The token-level numbers in the first audit were not re-measured.
 - No test on a physical phone, no browser zoom pass, no third-party audit.
