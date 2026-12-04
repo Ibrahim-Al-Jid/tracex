@@ -153,4 +153,36 @@ describe("github intake (B7)", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("not set up on this server");
   });
+
+  it("shows an installation as revoked after the repository list reports it", async () => {
+    let revoked = false;
+    setup(handlers({
+      "GET /v1/github/installations": () => json(200, { items: [{ ...installation, state: revoked ? "revoked" : "active" }], next_cursor: null }),
+      "GET /v1/github/installations/g1/repositories": () => {
+        revoked = true;
+        return json(409, { code: "github_access_revoked", message: "GitHub no longer gives TraceX access to this installation.", request_id: "req-5" });
+      },
+    }));
+    expect(await screen.findByText("revoked")).toBeInTheDocument();
+    expect((await screen.findByRole("alert")).textContent).toContain("no longer gives TraceX access");
+    expect(screen.getByRole("button", { name: "Import repository" })).toBeDisabled();
+  });
+
+  it("shows an installation as revoked after an import reports it", async () => {
+    let revoked = false;
+    setup(handlers({
+      "GET /v1/github/installations": () => json(200, { items: [{ ...installation, state: revoked ? "revoked" : "active" }], next_cursor: null }),
+      "POST /v1/projects/p1/github-intakes": () => {
+        revoked = true;
+        return json(409, { code: "github_access_revoked", message: "GitHub no longer gives TraceX access to this installation.", request_id: "req-6" });
+      },
+    }));
+    const picker = await screen.findByLabelText("Repository");
+    await waitFor(() => expect(picker).toBeEnabled());
+    await userEvent.selectOptions(picker, "acme/api");
+    await userEvent.click(screen.getByRole("button", { name: "Import repository" }));
+    expect(await screen.findByText("revoked")).toBeInTheDocument();
+    expect((await screen.findByRole("alert")).textContent).toContain("no longer gives TraceX access");
+    expect(screen.getByRole("button", { name: "Import repository" })).toBeDisabled();
+  });
 });
