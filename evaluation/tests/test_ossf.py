@@ -1,8 +1,11 @@
 """OpenSSF CVE Benchmark harness: metadata integrity and the scoring logic (the Semgrep call is replaced by a fake)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
+import tarfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -188,3 +191,52 @@ def test_subset_naming_an_unknown_case_fails_loudly(tmp_path, monkeypatch):
     monkeypatch.setattr(ossf, "SUBSET", bad)
     with pytest.raises(ValueError, match="does not have"):
         ossf.load_cases(subset=True)
+
+
+class _Response:
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+
+    def read(self, n: int = -1) -> bytes:
+        return self.data[:n] if n >= 0 else self.data
+
+
+def _tar_gz(files: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name, body in files.items():
+            info = tarfile.TarInfo(f"acme-web-{'a' * 7}/{name}")
+            info.size = len(body)
+            tf.addfile(info, io.BytesIO(body))
+    return buf.getvalue()
+
+
+def _serving(data: bytes):
+    return lambda url, timeout: contextlib.nullcontext(_Response(data))
+
+
+def test_a_small_archive_is_extracted_and_renamed_into_place(tmp_path, monkeypatch):
+    monkeypatch.setattr(ossf.urllib.request, "urlopen", _serving(_tar_gz({"src/a.js": b"a", "README.md": b"r"})))
+    ossf._download("acme/web", "a" * 40, tmp_path / "src")
+    assert (tmp_path / "src" / "src" / "a.js").read_bytes() == b"a"
+    assert (tmp_path / "src" / "README.md").read_bytes() == b"r"
+    assert not (tmp_path / "src.part").exists()
+
+
+def test_an_archive_that_expands_past_the_total_cap_keeps_nothing(tmp_path, monkeypatch):
+    """The compressed cap bounded the download, and every member was then read whole with no bound on what the
+    archive expands to: a few megabytes of compressible bytes could fill the disk. This is what a refusal costs."""
+    data = _tar_gz({"a.js": b"x" * 4000, "b.js": b"y" * 4000})
+    monkeypatch.setattr(ossf.urllib.request, "urlopen", _serving(data))
+    monkeypatch.setattr(ossf, "MAX_EXTRACTED_BYTES", 5000)
+    with pytest.raises(ValueError, match="expands past"):
+        ossf._download("acme/web", "a" * 40, tmp_path / "src")
+    assert not (tmp_path / "src").exists() and not (tmp_path / "src.part").exists()
+
+
+def test_one_member_over_the_member_cap_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(ossf.urllib.request, "urlopen", _serving(_tar_gz({"big.js": b"x" * 4000})))
+    monkeypatch.setattr(ossf, "MAX_MEMBER_BYTES", 1000)
+    with pytest.raises(ValueError, match="larger than"):
+        ossf._download("acme/web", "a" * 40, tmp_path / "src")
+    assert not (tmp_path / "src").exists() and not (tmp_path / "src.part").exists()
