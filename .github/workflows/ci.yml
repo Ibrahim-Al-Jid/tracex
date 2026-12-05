@@ -23,8 +23,8 @@ jobs:
       # host refuses startup. This job checks the schema, not a production configuration.
       TRACEX_ENVIRONMENT: development
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
       - run: pip install -c backend/requirements.lock -e "backend[dev]"
       - run: ruff check backend evaluation loadtest
@@ -56,8 +56,8 @@ jobs:
       TRACEX_TEST_SHARD: ${{ matrix.shard }}/4
       TRACEX_TEST_SHARD_IDS: /tmp/shard-ids.txt
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
       - run: pip install -c backend/requirements.lock -e "backend[dev]"
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap
@@ -90,7 +90,7 @@ jobs:
           grep '^SKIPPED' /tmp/pytest-out.txt > /tmp/skipped.txt || true
           python scripts/check_skips.py /tmp/skipped.txt
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: "shard-ids-${{ matrix.shard }}"
           path: |
@@ -110,7 +110,7 @@ jobs:
           echo "static: ${{ needs.backend-static.result }}  shards: ${{ needs.backend-tests.result }}"
           test "${{ needs.backend-static.result }}" = success
           test "${{ needs.backend-tests.result }}" = success
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: {path: /tmp/ids}
       - name: The shards ran exactly the tests a full collection finds, each once
         run: |
@@ -122,7 +122,7 @@ jobs:
           sort /tmp/ids/shard-ids-1/collected-ids.txt > /tmp/collected.txt
           echo "collected: $(wc -l < /tmp/collected.txt)  ran across shards: $(wc -l < /tmp/ran.txt)"
           cmp /tmp/collected.txt /tmp/ran.txt
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: No test was skipped for a missing tool, in any shard
         run: |
           set -e
@@ -135,8 +135,8 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package-lock.json}
       - run: npm ci
       - run: npm run lint
@@ -151,8 +151,8 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package-lock.json}
       - run: npm ci
       - run: npx playwright install --with-deps chromium
@@ -194,8 +194,8 @@ jobs:
       TRACEX_ALLOWED_ORIGINS: '["http://127.0.0.1:4173"]'
       TRACEX_ANALYZER_TOOL_ROOT: /tmp/sg
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: pip install -c backend/requirements.lock -e "backend[dev]"
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap
@@ -215,7 +215,7 @@ jobs:
           echo "the API did not become healthy"
           tail -50 /tmp/api.log
           exit 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package-lock.json}
       - run: cd apps/web && npm ci
       - run: cd apps/web && npx playwright install --with-deps chromium
@@ -242,8 +242,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: pip install pytest
       - run: cd evaluation && PYTHONPATH=. python -m pytest tests -q
@@ -253,8 +253,8 @@ jobs:
     env:
       TRACEX_REQUIRE_ISOLATION: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -294,7 +294,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
       - run: docker compose build
       # The worker's sandbox (bubblewrap) needs unprivileged user namespaces on the runner, as the isolation job does.
@@ -339,7 +339,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
       - run: docker compose build
       - name: Scan the built images
@@ -354,7 +354,7 @@ jobs:
       GITLEAKS_VERSION: "8.30.1"
       GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {fetch-depth: 0}
       - name: Install gitleaks (version and checksum pinned)
         run: |
@@ -397,9 +397,9 @@ jobs:
       TRACEX_DATABASE_URL: postgresql+psycopg://tracex:tracex@localhost:5432/tracex_rollback_test
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
