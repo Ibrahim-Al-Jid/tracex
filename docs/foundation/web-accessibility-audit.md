@@ -2,7 +2,9 @@
 
 This audit was written when an automated axe check ran over the four signed-in screens in the unit suite (`a11y.test.tsx`). That check was removed on 4 Dec 2026 by Ibrahim Hamdy's decision, so no automatic accessibility check runs now and this manual pass is the only accessibility evidence. It could not judge colour, target size, focus order or keyboard behaviour even when it ran.
 
-Audited on 4 December 2026 against `main` at 7c67cd8 plus the fixes merged in the same pull request as this document. Chrome 141 (headless), Linux, against the app served by `vite` with the demo API. Six screens: sign in, projects, project workspace, scan, report, settings. Viewports: 1440x900 and 1280x900, then 640px and 320px for reflow, in both colour schemes.
+Audited on 4 December 2026 against `main` at 7c67cd8 plus the fixes merged in the same pull request as this document. A headless Chrome build on Linux, at whatever version that machine reported at the time (it was not recorded, and this page does not name one; the `web-e2e` job now prints its browser version into its log and step summary), against the app served by `vite` with the demo API. Six screens: sign in, projects, project workspace, scan, report, settings. Viewports: 1440x900 and 1280x900, then 640px and 320px for reflow, in both colour schemes.
+
+This was a manual pass with no recorded artifact: no screenshots, no trace, no automated report and no script output are committed with it, so the measurements below cannot be re-derived from a file. What is recorded here is the pass's own account.
 
 ## How it was measured
 
