@@ -14,11 +14,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from typing import Any
 
 from sqlalchemy import Connection, text
 
 from tracex.core.pagination import decode_cursor, paginate
+from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.ingestion.snapshot import SnapshotFile
+from tracex.modules.reviews.coverage import eligible_files
 
 
 @dataclass(frozen=True)
@@ -26,6 +30,9 @@ class Snapshot:
     id: Any
     normalized_digest: str
     created_at: datetime
+    #: What the scan left out, with the reason: the plan's exclusions and the snapshot's own (a nested archive it did
+    #: not open). Stored on the snapshot row, so this is what the run decided, not a second computation.
+    exclusions: list[dict[str, str]]
 
 
 @dataclass(frozen=True)
@@ -43,13 +50,14 @@ def latest_snapshot(conn: Connection, *, project_id: Any, artifact_version_id: A
     inventory of what the last run saw. Old snapshots stay for the reports that point at them.
     """
     row = conn.execute(
-        text("SELECT id, normalized_digest, created_at FROM source_snapshots "
+        text("SELECT id, normalized_digest, created_at, exclusions FROM source_snapshots "
              "WHERE project_id=:p AND artifact_version_id=:a ORDER BY created_at DESC, id DESC LIMIT 1"),
         {"p": project_id, "a": artifact_version_id},
     ).first()
     if row is None:
         return None
-    return Snapshot(id=row.id, normalized_digest=row.normalized_digest, created_at=row.created_at)
+    return Snapshot(id=row.id, normalized_digest=row.normalized_digest, created_at=row.created_at,
+                    exclusions=list(row.exclusions or []))
 
 
 def page(conn: Connection, *, project_id: Any, snapshot_id: Any, size: int, cursor: str | None, secret: bytes,
@@ -65,3 +73,21 @@ def page(conn: Connection, *, project_id: Any, snapshot_id: Any, size: int, curs
     found = paginate(rows, size, secret, scope, lambda r: [r.path])
     return [InventoryFile(path=r.path, digest=r.digest, language=r.language, parse_state=r.parse_state)
             for r in found.rows], found.next_cursor
+
+
+@lru_cache(maxsize=1)
+def _capabilities() -> dict[str, dict[str, Any]]:
+    """The registered capabilities, read once per process: they are files on disk, not per-request state."""
+    return load_registry().capabilities
+
+
+def eligible_capabilities(path: str, language: str | None) -> list[str]:
+    """The registered capabilities that apply to one file, in registry order.
+
+    The rule is the coverage rule itself (``modules.reviews.coverage.eligible_files``), called with the one file, so the
+    inventory cannot disagree with the coverage the report shows: a capability that names lockfiles applies by file
+    name, every other one applies by language.
+    """
+    one = SnapshotFile(path=path, digest="", size=0, language=language)
+    return [check_id for check_id, cap in sorted(_capabilities().items())
+            if cap.get("languages") and eligible_files(cap, [one])]
