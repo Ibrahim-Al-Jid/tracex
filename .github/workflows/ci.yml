@@ -123,6 +123,20 @@ jobs:
         with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package-lock.json}
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Record the browser version
+        run: |
+          {
+            echo "### Browser versions"
+            echo ""
+            node -e '
+              const {chromium} = require("@playwright/test");
+              const {execFileSync} = require("child_process");
+              const exe = chromium.executablePath();
+              console.log("- Playwright Chromium: " + execFileSync(exe, ["--version"]).toString().trim() + " (" + exe + ")");
+            '
+            echo "- Installed Chrome channel: $(google-chrome --version 2>/dev/null || echo 'not installed in this job')"
+            echo "- Playwright: $(npx playwright --version)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run test:e2e
   # The journeys against a real API, database and worker: PostgreSQL, migrations, uvicorn, one worker, then the
   # Playwright suite in apps/web/e2e/real. The mock suite above stays for fast feedback; this one proves the screens
@@ -172,6 +186,21 @@ jobs:
         with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package-lock.json}
       - run: cd apps/web && npm ci
       - run: cd apps/web && npx playwright install --with-deps chromium
+      - name: Record the browser version
+        working-directory: apps/web
+        run: |
+          {
+            echo "### Browser versions"
+            echo ""
+            node -e '
+              const {chromium} = require("@playwright/test");
+              const {execFileSync} = require("child_process");
+              const exe = chromium.executablePath();
+              console.log("- Playwright Chromium: " + execFileSync(exe, ["--version"]).toString().trim() + " (" + exe + ")");
+            '
+            echo "- Installed Chrome channel: $(google-chrome --version 2>/dev/null || echo 'not installed in this job')"
+            echo "- Playwright: $(npx playwright --version)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - run: cd apps/web && npm run test:e2e:real
       - if: failure()
         run: tail -100 /tmp/api.log /tmp/worker.log
