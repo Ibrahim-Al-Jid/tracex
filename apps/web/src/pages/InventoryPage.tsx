@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useProject } from "../features/projects/hooks";
 import { useArtifacts, useInventory } from "../features/uploads/hooks";
+import { readCapabilities, readExclusions } from "../features/uploads/inventory-extras";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 
@@ -22,6 +23,10 @@ export function InventoryPage() {
   const inventory = useInventory(projectId, versionId);
 
   const files = inventory.data?.pages.flatMap((p) => p.items) ?? [];
+  // Both lists ride on the inventory answer and are absent until the contract carries them, so an absent list is nothing
+  // to say rather than an error.
+  const exclusions = readExclusions(inventory.data?.pages[0]);
+  const capabilities = readCapabilities(inventory.data?.pages[0]);
   const snapshot = inventory.data?.pages[0]?.snapshot ?? null;
   const choose = (id: string) => {
     const next = new URLSearchParams(params);
@@ -123,6 +128,35 @@ export function InventoryPage() {
             <Button variant="outline" size="sm" className="mt-4" disabled={inventory.isFetchingNextPage} onClick={() => void inventory.fetchNextPage()}>
               {inventory.isFetchingNextPage ? "Loading…" : "Load more files"}
             </Button>
+          )}
+
+          {exclusions.length > 0 && (
+            <section aria-labelledby="exclusions-h" className="mt-4 rounded-lg border border-border bg-surface">
+              <h2 id="exclusions-h" className="border-b border-border px-4 py-3 text-sm font-semibold">What this review left out</h2>
+              <ul className="divide-y divide-border">
+                {exclusions.map((e) => (
+                  <li key={e.path} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{e.path}</span>
+                    <span className="font-mono text-[0.6875rem] text-fg-subtle">{e.reason === "" ? "no reason recorded" : e.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {capabilities.length > 0 && (
+            <section aria-labelledby="capabilities-h" className="mt-4 rounded-lg border border-border bg-surface">
+              <h2 id="capabilities-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Checks this snapshot was measured against</h2>
+              <ul className="divide-y divide-border">
+                {capabilities.map((c) => (
+                  <li key={c.capabilityId} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{c.capabilityId}</span>
+                    {c.reason !== null && <span className="text-xs text-fg-subtle">{c.reason}</span>}
+                    <Badge tone={c.state === "applicable" ? "ok" : c.state === "skipped" ? "warn" : "neutral"}>{c.state}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </>
       )}

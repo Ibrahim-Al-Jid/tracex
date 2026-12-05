@@ -78,6 +78,42 @@ describe("inventory view", () => {
     expect(await screen.findByText(/· 2 files indexed$/)).toBeInTheDocument();
   });
 
+  it("shows what the review left out and the checks it measured, when the answer carries them", async () => {
+    setup({
+      ...shell,
+      "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, {
+        artifact_version_id: "ver2", snapshot, next_cursor: null,
+        items: [file("server/app.js")],
+        // The two lists the contract does not carry yet: the review's own exclusions and its capability records.
+        exclusions: [{ path: "node_modules/left-pad/index.js", reason: "dependency_directory" }],
+        capabilities: [
+          { capability_id: "CAP-SQLI", state: "applicable", reason: null, eligible: ["server/app.js"] },
+          { capability_id: "CAP-LOCKFILE", state: "skipped", reason: "no supported lockfile found", eligible: [] },
+        ],
+      }),
+    });
+
+    expect(await screen.findByRole("heading", { name: "What this review left out" })).toBeInTheDocument();
+    expect(screen.getByText("node_modules/left-pad/index.js")).toBeInTheDocument();
+    expect(screen.getByText("dependency_directory")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Checks this snapshot was measured against" })).toBeInTheDocument();
+    expect(screen.getByText("CAP-SQLI")).toBeInTheDocument();
+    expect(screen.getByText("applicable")).toBeInTheDocument();
+    expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
+  });
+
+  it("says nothing about exclusions or checks when the answer does not carry them", async () => {
+    setup({
+      ...shell,
+      "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, { artifact_version_id: "ver2", snapshot, next_cursor: null, items: [file("server/app.js")] }),
+    });
+
+    // The screen behaves exactly as it did before the lists existed: no heading, no empty section, no invented value.
+    expect(await screen.findByText("server/app.js")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "What this review left out" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Checks this snapshot was measured against" })).not.toBeInTheDocument();
+  });
+
   it("reads another snapshot when the reader picks one", async () => {
     const { calls } = setup({
       ...shell,
