@@ -16,6 +16,10 @@ from sqlalchemy.engine import make_url
 
 BACKEND = Path(__file__).resolve().parents[1]
 
+# The application defaults to production. The suite builds its settings in development (the dev-only reset delivery,
+# no SMTP relay needed) unless a test says otherwise; test_settings_environment.py checks the real default.
+os.environ.setdefault("TRACEX_ENVIRONMENT", "development")
+
 
 def alembic_config(url: str) -> Config:
     cfg = Config(str(BACKEND / "alembic.ini"))
