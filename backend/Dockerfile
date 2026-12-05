@@ -9,7 +9,11 @@ COPY configs /app/configs
 COPY rules /app/rules
 COPY capabilities /app/capabilities
 COPY tool-definitions /app/tool-definitions
-RUN pip install --no-cache-dir -c backend/requirements.lock -e ./backend
+# The lock is the full closure and every pin carries the sha256 of every file PyPI publishes, so it is installed
+# as requirements with hash checking on; the project itself then goes in without dependencies, because they are
+# already there and pip cannot hash-check an editable local path. The `docker` CI job builds this image.
+RUN pip install --no-cache-dir --require-hashes -r backend/requirements.lock
+RUN pip install --no-cache-dir --no-deps -e ./backend
 RUN useradd --system --uid 10001 --create-home tracex && mkdir -p /data && chown tracex /data
 USER tracex
 WORKDIR /app/backend
