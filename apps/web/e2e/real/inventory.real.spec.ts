@@ -26,7 +26,9 @@ test("lists what a real review indexed out of the uploaded archive", async ({ pa
 
   // The picker comes from the snapshot list, which is a separate request from the file list, so it says nothing about
   // whether the rows have arrived. The fixture archive holds exactly three files; the review read all three.
-  const row = (path: string) => page.getByRole("listitem").filter({ hasText: path });
+  // A file row is the list item that carries the file's parse state. The "Checks and the files they cover" section also
+  // lists file paths in its own items, so matching on the path alone counts those too.
+  const row = (path: string) => page.getByRole("listitem").filter({ hasText: path }).filter({ hasText: /\b(parsed|failed|unsupported)\b/ });
   await expect(row("app.js")).toHaveCount(1, { timeout: 60_000 });
   await expect(row("server.js")).toHaveCount(1);
   await expect(row("package.json")).toHaveCount(1);
