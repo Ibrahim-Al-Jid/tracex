@@ -704,6 +704,25 @@
         "title": "EvidenceOut",
         "type": "object"
       },
+      "ExclusionOut": {
+        "description": "One path the scan left out, and why. ``reason`` is the code the scan wrote, not prose.",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "ExclusionOut",
+        "type": "object"
+      },
       "FailureOut": {
         "properties": {
           "code": {
@@ -1073,6 +1092,13 @@
             "title": "Digest",
             "type": "string"
           },
+          "eligible_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligible Capabilities",
+            "type": "array"
+          },
           "language": {
             "anyOf": [
               {
@@ -1097,7 +1123,8 @@
           "path",
           "digest",
           "language",
-          "parse_state"
+          "parse_state",
+          "eligible_capabilities"
         ],
         "title": "InventoryFileOut",
         "type": "object"
@@ -1108,6 +1135,13 @@
           "artifact_version_id": {
             "title": "Artifact Version Id",
             "type": "string"
+          },
+          "exclusions": {
+            "items": {
+              "$ref": "#/components/schemas/ExclusionOut"
+            },
+            "title": "Exclusions",
+            "type": "array"
           },
           "items": {
             "items": {
@@ -1142,7 +1176,8 @@
           "artifact_version_id",
           "snapshot",
           "items",
-          "next_cursor"
+          "next_cursor",
+          "exclusions"
         ],
         "title": "InventoryOut",
         "type": "object"

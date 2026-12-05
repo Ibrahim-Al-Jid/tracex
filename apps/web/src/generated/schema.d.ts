@@ -957,6 +957,16 @@ export interface components {
             /** Source Kind */
             source_kind: string;
         };
+        /**
+         * ExclusionOut
+         * @description One path the scan left out, and why. ``reason`` is the code the scan wrote, not prose.
+         */
+        ExclusionOut: {
+            /** Path */
+            path: string;
+            /** Reason */
+            reason: string;
+        };
         /** FailureOut */
         FailureOut: {
             /** Code */
@@ -1083,6 +1093,8 @@ export interface components {
         InventoryFileOut: {
             /** Digest */
             digest: string;
+            /** Eligible Capabilities */
+            eligible_capabilities: string[];
             /** Language */
             language: string | null;
             /** Parse State */
@@ -1100,6 +1112,8 @@ export interface components {
         InventoryOut: {
             /** Artifact Version Id */
             artifact_version_id: string;
+            /** Exclusions */
+            exclusions: components["schemas"]["ExclusionOut"][];
             /** Items */
             items: components["schemas"]["InventoryFileOut"][];
             /** Next Cursor */
