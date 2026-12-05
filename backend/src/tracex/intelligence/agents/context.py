@@ -21,6 +21,7 @@ Lines are counted by ``\\n`` only, the way the tools and the evidence gate count
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -103,6 +104,12 @@ def shown_path(path: str) -> str:
     return path.encode("unicode_escape").decode("ascii")
 
 
+def quoted(value: object) -> str:
+    """A repo-controlled value as one JSON string: quotes, backslashes, line breaks and every non-ASCII or control
+    character are escaped, so nothing in it can end its field, start a new field or start a new line (SEC-004)."""
+    return json.dumps(str(value), ensure_ascii=True)
+
+
 def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     out: list[tuple[int, int]] = []
     for a, b in sorted(spans):
@@ -115,7 +122,7 @@ def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 def _fact(item: EvidenceItem) -> str:
     loc = item.locator
-    where = f"file={shown_path(str(loc['path']))}"
+    where = f"file={quoted(loc['path'])}"
     if "start_line" in loc:
         where += f" lines={loc['start_line']}-{loc['end_line']}"
     return f"- ref={item.ref} weakness={item.weakness_id} rule={item.rule_id} {where}"
@@ -123,14 +130,15 @@ def _fact(item: EvidenceItem) -> str:
 
 def _package_fact(item: EvidenceItem, index: CodeIndex | None) -> str:
     loc = item.locator
-    aliases = ", ".join(str(a) for a in item.payload.get("aliases", [])) or "none"
-    line = (f"- ref={item.ref} lockfile={shown_path(str(loc['path']))} package={loc.get('package')} version={loc.get('version')} "
-            f"ecosystem={loc.get('ecosystem')} advisory={loc.get('advisory_id')} aliases={aliases} "
-            f"max_severity={item.payload.get('max_severity') or 'unknown'}")
+    aliases = "[" + ", ".join(quoted(a) for a in item.payload.get("aliases", [])) + "]"
+    line = (f"- ref={item.ref} lockfile={quoted(loc['path'])} package={quoted(loc.get('package'))} "
+            f"version={quoted(loc.get('version'))} ecosystem={quoted(loc.get('ecosystem'))} "
+            f"advisory={quoted(loc.get('advisory_id'))} aliases={aliases} "
+            f"max_severity={quoted(item.payload.get('max_severity') or 'unknown')}")
     if index is None:
         return line + " imported_by=unknown"
     name = str(loc.get("package"))
-    importers = sorted({shown_path(str(m["path"])) for m in index.external_modules
+    importers = sorted({quoted(m["path"]) for m in index.external_modules
                         if str(m["specifier"]) == name or str(m["specifier"]).startswith(name + "/")})
     shown = ", ".join(importers[:10]) + (f" and {len(importers) - 10} more" if len(importers) > 10 else "")
     return line + (f" imported_by={len(importers)} file(s): {shown}" if importers else " imported_by=no file in the snapshot")
