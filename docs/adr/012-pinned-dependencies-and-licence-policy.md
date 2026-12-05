@@ -6,7 +6,10 @@ Status: accepted (foundation)
 The Blueprint requires exact versions, lockfiles and a licence review before any dependency is relied on.
 
 ## Decision
-- Python: backend/requirements.lock pins the full resolved closure of backend/pyproject.toml; CI installs with it as a constraint file.
+- Python: backend/requirements.lock pins the full resolved closure of backend/pyproject.toml, extras included, and every
+  pin carries the sha256 of every file PyPI publishes for that release. Installs use it as a requirements file with
+  hash checking on (`pip install --require-hashes -r backend/requirements.lock`), and the project itself goes in
+  without dependencies (`pip install --no-deps -e ./backend`), because pip cannot hash-check an editable path.
 - Web: apps/web/package-lock.json with exact versions in package.json; CI uses `npm ci`.
 - Tools: the Semgrep version is pinned in the CI workflow.
 - docs/foundation/version-manifest.json lists every version and licence. `python scripts/version_manifest.py` fails on drift between manifest, lock files and CI pins, and on any licence outside configs/licence-policy.json that has no recorded review.
