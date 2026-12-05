@@ -54,8 +54,8 @@ Commits are on `r1.6/model-layer-to-scan`. The work before the passes is `de1dbb
 | 30 | all | The whole diff once more, with every earlier finding in hand | Nothing new. The three code findings of passes 6–8 and the documentation finding of pass 13 are the whole list. |
 
 ## What the passes did not close
-- **D2 stays blocked.** Storing and verifying a provider key needs the key, which lives with the provider's owner. Not
-  touched, as instructed.
+- **D2's live path was not run.** Storing and verifying a provider key needs a key the owner holds (a free-tier key is
+  enough). Not touched, as instructed at the time.
 - **The end-to-end path is unproven on this host.** A scan that actually dispatches a specialist through the worker
   needs Semgrep and bubblewrap; the seam is covered against the real gateway, the real budget and the real usage
   table, and the worker's wire is pinned, but the two together have not run here.

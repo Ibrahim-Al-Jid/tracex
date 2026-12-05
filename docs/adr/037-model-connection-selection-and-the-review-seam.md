@@ -56,8 +56,8 @@ the service itself assigns so ordinary prose cannot match.
   task is the caller's to decide; nothing here chooses.
 - The worker's readiness policy is the API's (`is_current_ready`), which reads the connection row. A provider that
   starts rejecting a key mid-scan is answered by the provider itself, not by this policy.
-- D2 stays blocked: the live verification test needs a provider key that lives with the provider's owner, so the
-  adapter for AWS Secrets Manager and the live path are unexercised here.
+- D2's live path is unexercised here: its live verification test needs a provider key the owner holds (a free-tier key is
+  enough), so the adapter for AWS Secrets Manager and the live path have not been run. Nothing paid is required.
 - The end-to-end suite that proves a specialist dispatch through the worker (`test_d5_specialists`,
   `test_api_flow`'s e2e) needs Semgrep and bubblewrap on the host and is skipped where they are absent. The seam is
   covered by tests that run against the real gateway, the real shared budget and the real `model_usage` table.

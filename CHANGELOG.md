@@ -6,6 +6,12 @@ Before, any entry in a static tool's `errors` list failed the whole scan with no
 - `ToolFailure("tool_reported_errors")` now carries `tool=tool_id`, so the log line names the tool.
 - Not covered, on purpose: the OSV "no offline database for the GIT ecosystem" entry. Its type and level were not captured, so it stays fatal until they are read from a real run.
 - Ran: `backend/tests/test_tool_error_policy.py` (both directions, including a crash with a clean-looking errors list), `test_tool_cache.py`, `test_status_contract.py`, `test_tool_cancel.py`, ruff and mypy on the changed source. Not run: the full backend suite (the run exceeded this box's time limit; CI runs it). Semgrep did not reproduce the original warnings on the two affected repositories on this box (exit 0, no errors), so the entry shape in the tests follows the shape recorded earlier, not a fresh capture.
+## Unreleased: a paid model is no longer a prerequisite anywhere in the plan (owner 1)
+Ibrahim Hamdy decided on 5 Dec 2026 that building and the pilot run on free models and free plans, and that nothing may read as "we cannot proceed without paying". Docs only, no code and no threshold changed.
+- Reworded: `docs/roadmap.md` R2 item 6, `docs/foundation/pilot-design.md` sections 11 and 14, ADR-037 and `r16-review-passes.md` (D2's live path was not run; a free-tier key is enough), and the release manifest's not-run list.
+- Kept on purpose: the ZDR fact. A production ZDR claim depends on the provider chosen at deployment; that is a deployment decision, not a prerequisite. Free endpoints still carry no ZDR guarantee, and the existing statements that ZDR is not proven are unchanged.
+- Not changed: the 5 Dec live-run records (they record what happened), and `known-gaps.md` and `live-checks.md`, which say a provider key is needed, which stays true for a free key. `TraceX_Blueprint/*` was searched and has no paid-model prerequisite.
+- Checked by reading and grep over `docs`, `TraceX_Blueprint` and `README.md`. No test ran; none applies to docs.
 
 ## Unreleased: R1 closed as a stage with its gaps recorded, and the code-edge defect the trial found (owner 1)
 R1 is closed as a stage and was not released. There is no version string, no tag and no release commit, and no threshold, gate or holdout rule was changed to make the closure look better. The record is `docs/releases/r1-release-manifest.md` section 0: what ran for real, what ran partially or is unmeasured, what never ran, and where the remainder lives.

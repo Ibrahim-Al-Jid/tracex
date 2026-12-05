@@ -252,7 +252,7 @@ R1 closed without passing its gate, so R2 starts from R1's remainder and carries
 3. **The all-or-nothing scan outcome.** One failed tool discards the whole scan; the report could carry a partial result with its limitations instead.
 4. **The pilot numbers.** The seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring has not run, and the holdout was not run for R1. It is not fully available either: `docs/foundation/pilot-design.md` section 14 records that the split v1 holdout is already spent for WK-015 and WK-016, so those two weaknesses cannot be scored on it and a cohort or a split has to be decided first.
 5. **The four R1 sign-offs.** None was given.
-6. **Zero-data-retention and a paid model.** The only model runs so far went to a free endpoint that does not guarantee ZDR, on public development cases.
+6. **Zero-data-retention.** A paid model is not a prerequisite for anything in this roadmap: building and the pilot run on free models. The only model runs so far went to a free endpoint that does not guarantee ZDR, on public development cases. A production ZDR claim depends on the provider chosen at deployment; that is a deployment decision, not a prerequisite for building or for a pilot.
 
 
 ### R2.1 OpenAPI and supplied evidence intake (E1, part 1) - Not started

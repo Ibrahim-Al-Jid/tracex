@@ -32,7 +32,7 @@ R1 was closed as a stage, not released. The Blueprint's exit gate for R1 (`Trace
 
 ### What was never run
 
-The holdout gate; the seven-arm pilot with ablations, repeated runs and failure-inclusive scoring; the shipped zero-data-retention policy; any paid model; a private repository; a revoked installation; provider rate limits; a backup and restore drill on a host; isolation verification on a dedicated analyzer host.
+The holdout gate; the seven-arm pilot with ablations, repeated runs and failure-inclusive scoring; the shipped zero-data-retention policy (a deployment decision, see `docs/roadmap.md` R2 item 6); a private repository; a revoked installation; provider rate limits; a backup and restore drill on a host; isolation verification on a dedicated analyzer host.
 
 ### Where the remainder lives
 
