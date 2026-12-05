@@ -6,17 +6,19 @@ import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
+import { ResetConfirmPage } from "../pages/ResetConfirmPage";
 import { ReportPage } from "../pages/ReportPage";
 import { ScanDetailPage } from "../pages/ScanDetailPage";
 import { SettingsPage } from "../pages/SettingsPage";
 
 /**
- * The single route registry. Public: "/". Private: "/projects", "/projects/:projectId/overview",
+ * The single route registry. Public: "/" and "/reset/confirm" (the reset link carries its own token). Private: "/projects", "/projects/:projectId/overview",
  * "/projects/:projectId/intake", "/projects/:projectId/scans/:scanId", "/settings".
  * "/auth/*" and "/v1/*" are served by the API, never by this router. Later development phases add routes here as their features are implemented.
  */
 export const routes: RouteObject[] = [
   { path: "/", element: <HomePage /> },
+  { path: "/reset/confirm", element: <ResetConfirmPage /> },
   {
     element: <RequireSession />,
     children: [
