@@ -1,0 +1,948 @@
+{
+ "candidate_files": 513,
+ "candidate_repositories": 435,
+ "files_checked": 142,
+ "files_kept_after_filters": 142,
+ "files_with_findings": 81,
+ "findings": 92,
+ "findings_detail": [
+  {
+   "commit": "8eb77d256bb119db8a42428972f1bbb9fc035bb3",
+   "commit_date": "2024-09-02T07:11:14Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "461069127/uniapp_cli_vue3_js",
+   "sha256": "84761af8e8e5626015109eccf7dba3307d6fc5eab8784e0541e5ba378abefbd5"
+  },
+  {
+   "commit": "f32722fc94a4ccf88fd181faef01ed636b301f5e",
+   "commit_date": "2026-02-12T15:35:33Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "CDTester/mocha-api-tests",
+   "sha256": "8a50ddbca55e6f46efa6b69c98125c40533559964783a185f31c038009874251"
+  },
+  {
+   "commit": "2ab10fed20125ebcf7c257306fa135ed8a55caa4",
+   "commit_date": "2026-07-01T12:14:54Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "CDTester/mocha-summary-report",
+   "sha256": "ed41fb247778a5092c8ebc12b2ad8a3d95b85de1375056df016db8b45878a9e0"
+  },
+  {
+   "commit": "cc5dc11ffb7a7c5afcc54d26b53002d21216a487",
+   "commit_date": "2025-07-21T19:19:51Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "CDTester/mocha-zephyr-automation",
+   "sha256": "a425fe40a083174cda2c7cd9989b3b9c7421b63a5c1e15ae7d4ea56411aff0c8"
+  },
+  {
+   "commit": "fa29419b4a8512110f1bd2e985033a9c14462d8e",
+   "commit_date": "2026-09-09T09:15:52Z",
+   "kind": "strict-ssl=false",
+   "licence": "ISC",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "MattRoss34/spring-cloud-config",
+   "sha256": "020a4abe10658bf2079bee5d6dbd4b812e553edddaef453bce97d0b6b13baf4e"
+  },
+  {
+   "commit": "33d52830981370671e152fea2ee63e4df7eba2ae",
+   "commit_date": "2026-09-29T03:39:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "agent-flow/.npmrc",
+   "repo": "ModelEngine-Group/app-platform",
+   "sha256": "ccf0383cde06cb54905a8ef9311ac5aef22dccb111024fc42dc4aa536d343923"
+  },
+  {
+   "commit": "33d52830981370671e152fea2ee63e4df7eba2ae",
+   "commit_date": "2026-09-29T03:39:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "app-builder/builtin/form/model-config-form/.npmrc",
+   "repo": "ModelEngine-Group/app-platform",
+   "sha256": "f20ac35329edeeb3cacaa1b9b8b5598c68d3fa6dcc23d0dfa0fd34cbfeb8709a"
+  },
+  {
+   "commit": "33d52830981370671e152fea2ee63e4df7eba2ae",
+   "commit_date": "2026-09-29T03:39:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "examples/template/react\u6a21\u677f/.npmrc",
+   "repo": "ModelEngine-Group/app-platform",
+   "sha256": "f20ac35329edeeb3cacaa1b9b8b5598c68d3fa6dcc23d0dfa0fd34cbfeb8709a"
+  },
+  {
+   "commit": "33d52830981370671e152fea2ee63e4df7eba2ae",
+   "commit_date": "2026-09-29T03:39:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "examples/template/vue\u6a21\u677f/.npmrc",
+   "repo": "ModelEngine-Group/app-platform",
+   "sha256": "f20ac35329edeeb3cacaa1b9b8b5598c68d3fa6dcc23d0dfa0fd34cbfeb8709a"
+  },
+  {
+   "commit": "33d52830981370671e152fea2ee63e4df7eba2ae",
+   "commit_date": "2026-09-29T03:39:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": "frontend/.npmrc",
+   "repo": "ModelEngine-Group/app-platform",
+   "sha256": "27cee671ebc5839cb2970b195a747fb41bed5c34a3d9e17a135bdcafe7515f04"
+  },
+  {
+   "commit": "33d52830981370671e152fea2ee63e4df7eba2ae",
+   "commit_date": "2026-09-29T03:39:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "frontend/src/pages/intelligent-form/components/form-demos/interview/.npmrc",
+   "repo": "ModelEngine-Group/app-platform",
+   "sha256": "f20ac35329edeeb3cacaa1b9b8b5598c68d3fa6dcc23d0dfa0fd34cbfeb8709a"
+  },
+  {
+   "commit": "33d52830981370671e152fea2ee63e4df7eba2ae",
+   "commit_date": "2026-09-29T03:39:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "frontend/src/pages/intelligent-form/components/form-demos/smart-form/.npmrc",
+   "repo": "ModelEngine-Group/app-platform",
+   "sha256": "7221339d42e62372ebfd2b5c784fc1128b693423f7205a6ece56fceb457dfd5d"
+  },
+  {
+   "commit": "0a1126c60e69cfe930503dcb6f3b2271fec55544",
+   "commit_date": "2026-01-06T03:26:46Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "elsa/.npmrc",
+   "repo": "ModelEngine-Group/elsa",
+   "sha256": "ccf0383cde06cb54905a8ef9311ac5aef22dccb111024fc42dc4aa536d343923"
+  },
+  {
+   "commit": "c4397a14f4c1c6fba1b7f33cf13424ed811dd163",
+   "commit_date": "2026-09-06T15:48:06Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "Mr-Lucasz/e2e-workshop",
+   "sha256": "7b005d05293f5b69296bbb5ffdff51cdd1bde90af14aa9a2d914251313f899a3"
+  },
+  {
+   "commit": "559cab3e1efefd13d3e2b2018a90a1aa108f5155",
+   "commit_date": "2025-05-12T09:13:36Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "NeverBounce/NeverBounceApi-NodeJS",
+   "sha256": "09533fe72684450235d521476f5c83d1dc3f04d4edd67b25ce89eb62cdd486be"
+  },
+  {
+   "commit": "53bd4d523dccad8ca33e68172d593ebf32183298",
+   "commit_date": "2026-12-04T14:56:09Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "RVNUG/project-oolong",
+   "sha256": "7151d7bd50236ffe1435ac3adc56af095e22677a8310d671bed012584314de80"
+  },
+  {
+   "commit": "e03f7ae0563ae9c7e06d4c57dd860a23f2c0fc41",
+   "commit_date": "2026-09-17T10:38:52Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": "apps/compreview-cicd/words/.npmrc",
+   "repo": "RedHatTraining/DO288-apps",
+   "sha256": "eeb6226e03b2caa009e6bdfd01e8bad44d96b860060cd0b2945e2706d7df5787"
+  },
+  {
+   "commit": "e03f7ae0563ae9c7e06d4c57dd860a23f2c0fc41",
+   "commit_date": "2026-09-17T10:38:52Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": "labs/compreview-todo/todo-frontend/.npmrc",
+   "repo": "RedHatTraining/DO288-apps",
+   "sha256": "e3047d81d89dba638692287ac9409f8f1781a27b0f53afc86ecd3e06afa7f7ce"
+  },
+  {
+   "commit": "631b346ce0632af825a9090617c93c5acc6626ec",
+   "commit_date": "2026-12-04T10:19:34Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": "plugins/frontend/backstage-plugin-travis-ci/.npmrc",
+   "repo": "RoadieHQ/roadie-backstage-plugins",
+   "sha256": "58196ffabe93c9d4582de77c1628ec56cdd609d4908760106bd2d8d3d070d3af"
+  },
+  {
+   "commit": "55a365ee57c9a1d7a93779e4dfb0cb260bb48dc2",
+   "commit_date": "2025-01-08T23:26:20Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 18,
+   "path": ".npmrc",
+   "repo": "ScarletFlash/consy",
+   "sha256": "633ebfc30676000b51dc918eca2f0609e8db7c71057d0aa266f9967802cf2f22"
+  },
+  {
+   "commit": "705c6aa26250423be692153c2b46a81796adcca0",
+   "commit_date": "2025-09-21T16:06:05Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 16,
+   "path": ".npmrc",
+   "repo": "ScarletFlash/dashtree",
+   "sha256": "fdaa0d2bd666148b474489bc6694c05e3544cacacbdc45cbc085b32a1a9dd410"
+  },
+  {
+   "commit": "3cb0388873e630ba3b85206ed36a084de238fb91",
+   "commit_date": "2026-10-08T12:45:07Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": "npm/test/workspace/.npmrc",
+   "repo": "SeismicSystems/seismic-foundry",
+   "sha256": "ee65759cf89c2010ba95ab2d5b447c2f447f048f5b88524bcfdf3d81de62c293"
+  },
+  {
+   "commit": "aef9e4bf6c35961724c3b67585e06ac9648f77fa",
+   "commit_date": "2024-09-15T00:25:58Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 4,
+   "path": ".npmrc",
+   "repo": "Shawn72/mamlaka.ui",
+   "sha256": "035e9aa886ab1edc7ad58b8ee565079b36786386ce404fa8dcecbc3a6e1653f5"
+  },
+  {
+   "commit": "a6890216ea16cbc03dd8b186d8654903ff119dc2",
+   "commit_date": "2026-12-04T05:41:49Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "Side-Projects-4-Fun/software-metrics-machine",
+   "sha256": "bc62c662d14b158aba856e759e99af8a22098409beddc6248f1054e0765601f6"
+  },
+  {
+   "commit": "cb1d2651d07a32a583240c077a430c827fe14884",
+   "commit_date": "2026-09-18T08:14:15Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 5,
+   "path": ".npmrc",
+   "repo": "Stono/helm-test",
+   "sha256": "5cd29b876fa8fc47afb1ab9e33f62731e5d1df53a8b50328c48d2dd3c4020f38"
+  },
+  {
+   "commit": "e42d608a02ddd9603bb597a568019972f684d68a",
+   "commit_date": "2026-06-04T07:14:16Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "Synthetixio/synthetix-assets",
+   "sha256": "8be346f5fe892c9c5dec3f1fe8c274cc2a8e63d745eb92a8338fa4a5d46f66bb"
+  },
+  {
+   "commit": "db12c4a6797c1b057d15c5beb2c6df983d27641d",
+   "commit_date": "2026-11-16T05:53:43Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": "npm_and_yarn/spec/fixtures/projects/npm/simple_with_no_access_registry/.npmrc",
+   "repo": "TM-ACode/Dependabot-Core",
+   "sha256": "0ccc9734e38396bf21224d604b14958039602ba3069fcc6c252f9d51ef22fbc4"
+  },
+  {
+   "commit": "5a34d54ad4072d29a1065f6b2ac3204678f5a395",
+   "commit_date": "2024-08-23T06:21:28Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "Thysrael/Ficus",
+   "sha256": "b89eae994b12dc29926e85c4d359cca6c63d51aa47ea5cf8a759f3c20eba104f"
+  },
+  {
+   "commit": "8d4115c179e647cfc967ac38668575a74ecf1a0d",
+   "commit_date": "2026-10-15T20:15:24Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 4,
+   "path": ".npmrc",
+   "repo": "akamai/cli-appsec",
+   "sha256": "370e183ecc5a1f36f3b49ee8768a2af99a78f67ade36e3c2757c65149da29390"
+  },
+  {
+   "commit": "0b3d07cc23865c9f0c854d3138b907bed8396130",
+   "commit_date": "2025-06-03T19:30:02Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 5,
+   "path": ".npmrc",
+   "repo": "alertbox/try-docsify",
+   "sha256": "ae671e2150c8eb73385cb7c0d5b93031f87637a8de4054b8f42201cdeb591afd"
+  },
+  {
+   "commit": "c286c534e1c8349d21167fd1b8ec0780bcbfd696",
+   "commit_date": "2026-07-08T19:31:52Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "aws-samples/agents4energy",
+   "sha256": "33ad0b339e17783949096d7d05f8f745fc3fe3112aeb0e8bad8fbb1775bf28d1"
+  },
+  {
+   "commit": "bb5e8466ce395eb2409b9ce2e9838d864faa5967",
+   "commit_date": "2026-05-19T10:32:45Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": "example/todos-multiple-store/.npmrc",
+   "repo": "baidu/san-store",
+   "sha256": "99fd8aaefbb3361e3e2a55a14a5a832d89d1008b401afe5c37d59988581726c7"
+  },
+  {
+   "commit": "9f8a77ccf52d0d85fe7cc48f521747872323b1b1",
+   "commit_date": "2025-12-26T10:48:51Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 19,
+   "path": ".npmrc",
+   "repo": "bimeister/utilities",
+   "sha256": "aae3e644da30cf032400747258483c899bc8e3689c2b1e772fb9d1ba5b8ee815"
+  },
+  {
+   "commit": "964eef042bf38a84f2ea2cf9c931cd1b335e3be6",
+   "commit_date": "2025-09-22T00:34:20Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "bobvinch/easyai-uniapp-aigc",
+   "sha256": "a6b73217010ffc3d2a715feaa9c2d35f66ce39af1f9bc2b7dc8ac34b5d324198"
+  },
+  {
+   "commit": "09976aa2688bc9f95829b254fde411cca9b52dde",
+   "commit_date": "2026-08-10T08:41:48Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": "frontend/.npmrc",
+   "repo": "ccmjga/zhilu-admin",
+   "sha256": "3d8c49380383caa92cea1e2f68d7a26a801548ec7409e4588dfefd4ca5d5398e"
+  },
+  {
+   "commit": "5338f18e5a4ebe527951f44f7242397c7d74a169",
+   "commit_date": "2025-02-14T02:32:09Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 7,
+   "path": ".npmrc",
+   "repo": "chaitin/xtools",
+   "sha256": "82891e26c41455257a22450d77f9021cd4dcf27c88b465bf7cbcd40b7f317ae8"
+  },
+  {
+   "commit": "4b22d7123c24dfc742dc596be124cef3811ce73d",
+   "commit_date": "2026-12-04T07:42:48Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": "frontend/.npmrc",
+   "repo": "chattermate/chattermate.chat",
+   "sha256": "0c363951a66dc5ef7d45c1645942e93d8c2f0180b8ba5157b052cbff15d5be5c"
+  },
+  {
+   "commit": "3b1dcd0282a2bccffa57924b28666226c23ad56f",
+   "commit_date": "2026-12-04T04:11:46Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "cocos/cocos-cli",
+   "sha256": "8300eb16729c0fd65073a173262aa5fd5a902d7e2b3ea81b2bbb5ea8ef4c675a"
+  },
+  {
+   "commit": "49b0290dae995baf64a9c150e04236bf0bf12be0",
+   "commit_date": "2025-02-24T12:53:44Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "cortexapps/backstage-plugin",
+   "sha256": "697c83cf4bd7063f99f5586e16b22c6ea8c45c0db2eacd717bcc633846da2752"
+  },
+  {
+   "commit": "f2e4dcc23631ef31f612abd89ae800f628ee59ef",
+   "commit_date": "2026-12-04T22:29:25Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": "npm_and_yarn/spec/fixtures/projects/npm/simple_with_no_access_registry/.npmrc",
+   "repo": "dependabot/dependabot-core",
+   "sha256": "0ccc9734e38396bf21224d604b14958039602ba3069fcc6c252f9d51ef22fbc4"
+  },
+  {
+   "commit": "0e45cff7ec8ae469394db785bad2aee03cac3606",
+   "commit_date": "2025-12-23T16:17:00Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "devdojo-it/wcag-ui",
+   "sha256": "0f4df3be539e58170e6f783b1cd588f05c72113edcfb81dab5399a5fa30247ef"
+  },
+  {
+   "commit": "5de50de47c752734b8eadbf38d0fdfeaa60a91d9",
+   "commit_date": "2026-08-25T13:29:34Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "dista/pi-explorer",
+   "sha256": "b121a55b94af9eeb727f13f0baa1583ad438c2d5666aaaa8293b973a19b206bd"
+  },
+  {
+   "commit": "aa562ef60a00ade6897fa72389a1c101aed50be0",
+   "commit_date": "2025-03-31T05:35:01Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 4,
+   "path": ".npmrc",
+   "repo": "fddi/electron-react-quick-start",
+   "sha256": "84c4de562adba63306dd382d0d538a0789f742724d068fcd6d73764f87f641c1"
+  },
+  {
+   "commit": "7ff67ad11bc7bdc3bee7ddc0606cdfc65d4322b4",
+   "commit_date": "2026-12-03T14:54:27Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "finos/fluxnova-control-center",
+   "sha256": "31320055ec54db08a0a803b1d8dc0345d430cf52da2bf258e2ad05077d7edffa"
+  },
+  {
+   "commit": "6638802222506c45d1d07f41cb6174e368544e96",
+   "commit_date": "2025-06-16T18:51:16Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "fundsaccess/angular-iban",
+   "sha256": "f56246d16080c85c85782883decbe1388c9b951dd5d5231198fd0eab1c1cd0a6"
+  },
+  {
+   "commit": "77f630682656a4b33db8dbe4667a45ce1205b252",
+   "commit_date": "2026-12-04T13:06:00Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "gofiber/docs",
+   "sha256": "6da3388ecdc4b5e7a07858d073e60ec9817370120f55000f102b4b4be36d6998"
+  },
+  {
+   "commit": "eacc09ea88e544f6f389bd14e87c3da369e59429",
+   "commit_date": "2026-12-04T14:53:03Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 5,
+   "path": "app/ovp/.npmrc",
+   "repo": "gregorwolf/sap-support-message-reporting",
+   "sha256": "1451f36d6f5412b5200661a7c1cc142c9db5719e1b6cdfadfca8358b6fb07111"
+  },
+  {
+   "commit": "107654016e8473e408d678d10c6f4027162dd2ff",
+   "commit_date": "2025-06-23T09:00:54Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 4,
+   "path": "front/.npmrc",
+   "repo": "humpback/humpback",
+   "sha256": "308ad36574dc82e2af13530ffffb19a4d516befebf25e4ef42a6cc79eacb1dea"
+  },
+  {
+   "commit": "4b95bec13ba9c47810b7e58881f527b4611750c0",
+   "commit_date": "2023-09-05T02:23:18Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": "jenkins/jnlp-slave/.npmrc",
+   "repo": "inspireso/docker",
+   "sha256": "d5381332af7e392b71366a083e87529f198db91c6bcfbf97d8ae41931b09240d"
+  },
+  {
+   "commit": "5e060a33bda226f823a1c058720b0cb71664d936",
+   "commit_date": "2026-04-18T17:25:01Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "joaobispo2077/joaobispo2077.com",
+   "sha256": "922abd17d1ff7f8b0e32b21aeb42685723be260dbc4c3b2a9a1079a3536dce31"
+  },
+  {
+   "commit": "cd2eba9b40f362dda6c48bea14f919046f4aca64",
+   "commit_date": "2024-04-12T05:50:42Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "kubeagi/ops-console",
+   "sha256": "f017ee437437a48bf085ddb222fdff3a3a8bbb1a84cb7f4b1dad32af31fc8ad6"
+  },
+  {
+   "commit": "cd2eba9b40f362dda6c48bea14f919046f4aca64",
+   "commit_date": "2024-04-12T05:50:42Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "kubeagi/ops-console",
+   "sha256": "f017ee437437a48bf085ddb222fdff3a3a8bbb1a84cb7f4b1dad32af31fc8ad6"
+  },
+  {
+   "commit": "4a2dca6cf545e48c235004c960ad44b5a46f3c19",
+   "commit_date": "2026-09-17T02:43:33Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 15,
+   "path": ".npmrc",
+   "repo": "lucianoedipo/react-lgpd-consent",
+   "sha256": "0b35b78ad2380ed97bdc71998b6823a4b3ffc26513bd456777695f6187ba84ad"
+  },
+  {
+   "commit": "4364ac36d470247076bebad72a046885d0ce6592",
+   "commit_date": "2026-09-04T12:59:50Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "mapp-digital/Ampel-UI",
+   "sha256": "310798eea9c08d5be611c6d980c1993630c437ec3444f7e58063ad91fa73fb1f"
+  },
+  {
+   "commit": "3048f84a18e730ece2f16a1223c82c863edabf38",
+   "commit_date": "2021-03-11T15:06:03Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "mbuyakov/SUI.CORE",
+   "sha256": "052c84b320e26c08dc8029cd4399b194e3b328451e889dcda818bbb447ad3f7f"
+  },
+  {
+   "commit": "3048f84a18e730ece2f16a1223c82c863edabf38",
+   "commit_date": "2021-03-11T15:06:03Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 10,
+   "path": ".npmrc",
+   "repo": "mbuyakov/SUI.CORE",
+   "sha256": "052c84b320e26c08dc8029cd4399b194e3b328451e889dcda818bbb447ad3f7f"
+  },
+  {
+   "commit": "8be411b0ee7eef505f71f4d527edde84cc1eeee3",
+   "commit_date": "2019-03-20T21:30:08Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "natterstefan/react-component-library-lerna",
+   "sha256": "6ffe52a7bfe7c529c4e1fe200f835ea6ef47ba368c217921fe7b18f5dfeb4914"
+  },
+  {
+   "commit": "8043a5839ed19d4773fbd87453b8c6f4cf437388",
+   "commit_date": "2026-03-10T04:12:35Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": "test/integration/sniff-bytes/.npmrc",
+   "repo": "neon-bindings/neon-rs",
+   "sha256": "07201939f9a8761847a418b7658f07557edc02f228650311e6f6b3d5797edd74"
+  },
+  {
+   "commit": "8043a5839ed19d4773fbd87453b8c6f4cf437388",
+   "commit_date": "2026-03-10T04:12:35Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": "test/integration/sniff-bytes/.npmrc",
+   "repo": "neon-bindings/neon-rs",
+   "sha256": "07201939f9a8761847a418b7658f07557edc02f228650311e6f6b3d5797edd74"
+  },
+  {
+   "commit": "8043a5839ed19d4773fbd87453b8c6f4cf437388",
+   "commit_date": "2026-03-10T04:12:35Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 3,
+   "path": "test/integration/sniff-bytes/.npmrc",
+   "repo": "neon-bindings/neon-rs",
+   "sha256": "07201939f9a8761847a418b7658f07557edc02f228650311e6f6b3d5797edd74"
+  },
+  {
+   "commit": "8043a5839ed19d4773fbd87453b8c6f4cf437388",
+   "commit_date": "2026-03-10T04:12:35Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": "test/integration/test-sniff-bytes/.npmrc",
+   "repo": "neon-bindings/neon-rs",
+   "sha256": "07201939f9a8761847a418b7658f07557edc02f228650311e6f6b3d5797edd74"
+  },
+  {
+   "commit": "8043a5839ed19d4773fbd87453b8c6f4cf437388",
+   "commit_date": "2026-03-10T04:12:35Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": "test/integration/test-sniff-bytes/.npmrc",
+   "repo": "neon-bindings/neon-rs",
+   "sha256": "07201939f9a8761847a418b7658f07557edc02f228650311e6f6b3d5797edd74"
+  },
+  {
+   "commit": "8043a5839ed19d4773fbd87453b8c6f4cf437388",
+   "commit_date": "2026-03-10T04:12:35Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 3,
+   "path": "test/integration/test-sniff-bytes/.npmrc",
+   "repo": "neon-bindings/neon-rs",
+   "sha256": "07201939f9a8761847a418b7658f07557edc02f228650311e6f6b3d5797edd74"
+  },
+  {
+   "commit": "a3390c03e211ab50cfca715548e10ec8e1039e83",
+   "commit_date": "2026-12-05T00:51:24Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "nramc/thirukkural-api",
+   "sha256": "e53867b08345d574f6d7de0ccd2fbec3ef3088c0b6a55fd027f437f61e2b9369"
+  },
+  {
+   "commit": "a83111838ff2f531f2b12fef29fedee972ff1f0c",
+   "commit_date": "2026-12-04T07:08:59Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 3,
+   "path": "frontend/.npmrc",
+   "repo": "openJiuwen-ai/agent-studio",
+   "sha256": "1c01a556a99ce9fb32b2531df472eb53dcb7b98b8a3a3c53ede75fcac0681b57"
+  },
+  {
+   "commit": "2a082a2b42f78e236d2c8d7cda4128fbe2738d73",
+   "commit_date": "2026-12-04T17:00:32Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "ourfuturehealth/design-system-toolkit",
+   "sha256": "d5a69ce20dada53d13b773183ed35eb64203f4b463fff2ecf5f0726dfe790361"
+  },
+  {
+   "commit": "f7d976b9c2c5cfdf7a6c8cf4a572f0ac4d74c162",
+   "commit_date": "2025-01-25T20:41:57Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "rochejul/npmversion",
+   "sha256": "9edc506ce858e10507c39cb505b7ba21f7a7aec71797e2139bb1d83ab5b2a2d6"
+  },
+  {
+   "commit": "86a6847fbe68b8bd1377b87260a0f49956d578b2",
+   "commit_date": "2023-02-25T12:50:52Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "schmetzyannick/EisenhowerMatrix",
+   "sha256": "a6398fb7fc8354e652e1453e8d0cf91ba461802df44eebf0ada0be1a04c867ad"
+  },
+  {
+   "commit": "86a6847fbe68b8bd1377b87260a0f49956d578b2",
+   "commit_date": "2023-02-25T12:50:52Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "schmetzyannick/EisenhowerMatrix",
+   "sha256": "a6398fb7fc8354e652e1453e8d0cf91ba461802df44eebf0ada0be1a04c867ad"
+  },
+  {
+   "commit": "86a6847fbe68b8bd1377b87260a0f49956d578b2",
+   "commit_date": "2023-02-25T12:50:52Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": "frontend/.npmrc",
+   "repo": "schmetzyannick/EisenhowerMatrix",
+   "sha256": "8518a7055fcb99704e15eae2f9793db59c3dfafd770c12b61152da7f7b7d1b3c"
+  },
+  {
+   "commit": "86a6847fbe68b8bd1377b87260a0f49956d578b2",
+   "commit_date": "2023-02-25T12:50:52Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": "frontend/.npmrc",
+   "repo": "schmetzyannick/EisenhowerMatrix",
+   "sha256": "8518a7055fcb99704e15eae2f9793db59c3dfafd770c12b61152da7f7b7d1b3c"
+  },
+  {
+   "commit": "d6f21b3d3389381173f0f38fbbe986f7696f8a7c",
+   "commit_date": "2023-08-29T02:37:57Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "sheriffMoose/storybook-extras",
+   "sha256": "49f7448af3d163a09bf7a2600ffee065142b44e5da9a77d0de397a58e40dacad"
+  },
+  {
+   "commit": "759733316fedcde8aa8d0718c7d47ae0658003fd",
+   "commit_date": "2025-12-05T09:46:59Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "shudingbo/node-cppMsg",
+   "sha256": "21f4deb326c36f2d8004ba8be266bb773c7c1f8f5b0a6118e44a0fdacc7550bc"
+  },
+  {
+   "commit": "759733316fedcde8aa8d0718c7d47ae0658003fd",
+   "commit_date": "2025-12-05T09:46:59Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "shudingbo/node-cppMsg",
+   "sha256": "21f4deb326c36f2d8004ba8be266bb773c7c1f8f5b0a6118e44a0fdacc7550bc"
+  },
+  {
+   "commit": "9cf0cd104ab2711d2a3e77da1531ca84796732c1",
+   "commit_date": "2026-07-25T12:09:47Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "sindresorhus/package-json",
+   "sha256": "88343d1d4f233de8621f021ce9d59cc82f7bdec0c7393aaa1f3fbd94b982a13e"
+  },
+  {
+   "commit": "9cf0cd104ab2711d2a3e77da1531ca84796732c1",
+   "commit_date": "2026-07-25T12:09:47Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 6,
+   "path": ".npmrc",
+   "repo": "sindresorhus/package-json",
+   "sha256": "88343d1d4f233de8621f021ce9d59cc82f7bdec0c7393aaa1f3fbd94b982a13e"
+  },
+  {
+   "commit": "9cf0cd104ab2711d2a3e77da1531ca84796732c1",
+   "commit_date": "2026-07-25T12:09:47Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 10,
+   "path": ".npmrc",
+   "repo": "sindresorhus/package-json",
+   "sha256": "88343d1d4f233de8621f021ce9d59cc82f7bdec0c7393aaa1f3fbd94b982a13e"
+  },
+  {
+   "commit": "4e7b1926fb3a1de3eafce8075d6c8f4a63885071",
+   "commit_date": "2023-10-23T11:09:24Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "storm-software/stormstack",
+   "sha256": "2f4aa8846cda8465e461ea022bbf6f2ba2d57051dd8bc59013cd73db2fbbb884"
+  },
+  {
+   "commit": "387fc58f943a15109d2526c8d5a4fcf56d2adef8",
+   "commit_date": "2023-11-03T10:54:38Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "sullivanpj/open-system",
+   "sha256": "47d6294de0b07b5b6838f988cff51d97f27c47f61f272a235f997ac1823a5e53"
+  },
+  {
+   "commit": "53a1f6ad6e0eb85fbafe1a6d6c7dfacbf02bc55e",
+   "commit_date": "2026-10-30T10:00:20Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "taiga-family/ng-draw-flow",
+   "sha256": "54c3b56c8b2b2cbe09e91e9e7eac8ab405e803f5a2471f3c37ecb59651e59ede"
+  },
+  {
+   "commit": "f79ae5215a0a8d2cb9731d505f00bb65e73e8a4e",
+   "commit_date": "2025-04-16T03:46:40Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": ".npmrc",
+   "repo": "tianmiantech/WeFe",
+   "sha256": "99595ea861c829516b31862a8c0be0b1ad8c574d1fd732702619de869b4f3f8e"
+  },
+  {
+   "commit": "f79ae5215a0a8d2cb9731d505f00bb65e73e8a4e",
+   "commit_date": "2025-04-16T03:46:40Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": "board/board-website/.npmrc",
+   "repo": "tianmiantech/WeFe",
+   "sha256": "014841a441beaf7c6e2885091eebaf2252eb998a1da4d1b9450b7c83d0ba6864"
+  },
+  {
+   "commit": "f79ae5215a0a8d2cb9731d505f00bb65e73e8a4e",
+   "commit_date": "2025-04-16T03:46:40Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": "serving/serving-website/.npmrc",
+   "repo": "tianmiantech/WeFe",
+   "sha256": "601825bb48b61d80a531466af73298317303e88915af63107226bd0e645187eb"
+  },
+  {
+   "commit": "f87b1cafc80bcb0613b5c2049ad05082ddd964b1",
+   "commit_date": "2026-09-03T08:24:09Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": "packages/cli/src/api/build/__integration__/__fixtures__/package/.npmrc",
+   "repo": "tramvaijs/tramvai",
+   "sha256": "26bad04918456951da5526a6879f47b27a9a9b22a02861306ebd03d678b38478"
+  },
+  {
+   "commit": "f87b1cafc80bcb0613b5c2049ad05082ddd964b1",
+   "commit_date": "2026-09-03T08:24:09Z",
+   "kind": "strict-ssl=false",
+   "licence": "Apache-2.0",
+   "line": 2,
+   "path": "tools/docSite/.npmrc",
+   "repo": "tramvaijs/tramvai",
+   "sha256": "9c8270c7983ce010d918a94ffc9574394901b8b2c7bbb86a22755a4183ba7534"
+  },
+  {
+   "commit": "581cd24c36c5cb8f0c71fd33dab5b98bb69dd3bd",
+   "commit_date": "2026-11-17T17:09:36Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 1,
+   "path": "robot-agent/.npmrc",
+   "repo": "transitiverobotics/transitive",
+   "sha256": "8f2768d5201051fcb1e680dacfd45f398501992c0afc571903c48b52a001cc01"
+  },
+  {
+   "commit": "26d186e05d40d61713fe31a69091f87cbb331412",
+   "commit_date": "2025-06-27T07:16:32Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 2,
+   "path": "npm_and_yarn/spec/fixtures/projects/npm/simple_with_no_access_registry/.npmrc",
+   "repo": "whartondylan/Dependabot",
+   "sha256": "0ccc9734e38396bf21224d604b14958039602ba3069fcc6c252f9d51ef22fbc4"
+  },
+  {
+   "commit": "efaac6f549b2676c0c560317570507d1c4b14ccf",
+   "commit_date": "2026-06-26T07:38:20Z",
+   "kind": "http registry",
+   "licence": "Apache-2.0",
+   "line": 3,
+   "path": ".npmrc",
+   "repo": "xsbcme/vue-tab-router",
+   "sha256": "c9ced370cb8331382aa19be56cedc170c5adeb109d144cdb7ead9aa774c023b6"
+  },
+  {
+   "commit": "4dbe3cfefcae9e769f40a29af17f1d9ac37d75c8",
+   "commit_date": "2026-11-30T06:28:58Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": "backend-node/.npmrc",
+   "repo": "xuanyustudio/LocalMiniDrama",
+   "sha256": "f2d7cae5246b6c594c5defeefb612812542e805a009114d9a025032697d1a114"
+  },
+  {
+   "commit": "4dbe3cfefcae9e769f40a29af17f1d9ac37d75c8",
+   "commit_date": "2026-11-30T06:28:58Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 2,
+   "path": "desktop/.npmrc",
+   "repo": "xuanyustudio/LocalMiniDrama",
+   "sha256": "f2d7cae5246b6c594c5defeefb612812542e805a009114d9a025032697d1a114"
+  },
+  {
+   "commit": "aa62bd9ecf5f2aeccf3d4bc98d93ec77e7ae40b5",
+   "commit_date": "2025-10-04T13:16:01Z",
+   "kind": "strict-ssl=false",
+   "licence": "MIT",
+   "line": 3,
+   "path": "frontend/.npmrc",
+   "repo": "yomnahisham/ts-verilog-simulator",
+   "sha256": "29004fb16092546ab95782ed17a431da5e99537ad354a8d2695bc405cba73b21"
+  },
+  {
+   "commit": "70acebaa67aa95c64e1570a451a54a9314fb6f1a",
+   "commit_date": "2020-04-10T17:45:59Z",
+   "kind": "http registry",
+   "licence": "MIT",
+   "line": 1,
+   "path": ".npmrc",
+   "repo": "zillow/redux-inputs",
+   "sha256": "8340e7ef8fba6ad1d54a0b14db0f6aa0b8846fc11061bcfa4d93288556ed0491"
+  }
+ ],
+ "http_registry_findings": 40,
+ "loose_lines_not_reported": 276,
+ "measured_on": "2026-12-05",
+ "queries": {
+  "\"cafile\" filename:.npmrc": 153,
+  "\"registry = \\\"http://\" filename:.npmrc": 64,
+  "\"registry=http://\" filename:.npmrc": 2800,
+  "\"strict-ssl = false\" filename:.npmrc": 131,
+  "\"strict-ssl\" filename:.npmrc": 2078,
+  "\"strict-ssl=false\" filename:.npmrc": 1064
+ },
+ "repositories_kept": 128,
+ "repositories_measured": 435,
+ "skipped_reasons": {
+  "filtered": 316,
+  "not named .npmrc": 55
+ },
+ "strict_ssl_findings": 52
+}
