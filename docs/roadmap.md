@@ -15,7 +15,7 @@ The [Blueprint](../TraceX_Blueprint/README.md) owns product scope. This tracker 
 | Task | phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
 | P1 | Foundation 0 | none | Architecture/Platform | spikes, exact versions, contracts, schema, license and isolation decisions |
-| P2 | Phase 1 | P1 | Web/Backend | React shell, OIDC, private projects, uploads; TEST-001/002/015 |
+| P2 | Phase 1 | P1 | Web/Backend | React shell, email and password sign-in, private projects, uploads; TEST-001/002/015 |
 | P3 | Phase 1 | P2 | AppSec/Backend | ZIP-to-report deterministic pipeline, catalog, tools, code index, risk; TEST-005/006 |
 | P4 | Phase 1 | P1 | AI/Backend | model gateway, BYOK, profiles, budget; TEST-003 |
 | P5 | Phase 1 | P3/P4 | AI/Backend | controlled specialists, validation, activity and partial recovery; TEST-004/006 |
