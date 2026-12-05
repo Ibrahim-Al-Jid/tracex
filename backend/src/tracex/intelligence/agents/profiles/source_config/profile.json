@@ -1,5 +1,5 @@
 {
-  "release": "R1",
+  "phase": "Phase 1",
   "owner": "AI and specialists",
   "input_schema": "agent-input-1",
   "scope": "source_snapshot",
@@ -46,6 +46,5 @@
     "budget_exhausted"
   ],
   "fallback": "abstain and keep the deterministic observations unchanged",
-  "evaluation_cohort": "R1.4 development split, source and configuration cases (split not frozen yet)",
   "prompt_sha256": "b64ac37b51ee1a312f871c167d04b47b1052838d2ee7c678a505b6a85a814f71"
 }

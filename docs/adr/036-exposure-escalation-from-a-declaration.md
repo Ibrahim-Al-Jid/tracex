@@ -1,12 +1,12 @@
 # ADR-036: Exposure escalation from a declaration the asset owner makes
 
-Status: **accepted** (2026-12-04), R1.2 C5, the item ADR-030 left open. The implementation is this change: `assets.exposure`, `assets.criticality`, `risk-policy-3`, migration 0018 and `PATCH /v1/projects/{project_id}/assets/{asset_id}`.
+Status: **accepted** (2026-12-04), Phase 1.2 C5, the item ADR-030 left open. The implementation is this change: `assets.exposure`, `assets.criticality`, `risk-policy-3`, migration 0018 and `PATCH /v1/projects/{project_id}/assets/{asset_id}`.
 
 ## Context
 
 Blueprint 05 asks the priority policy to "escalate one band for validated findings with confirmed exposed critical asset or matching KEV, preserve explanation and original severity; never downgrade on unknown reachability". ADR-030 built the KEV half and recorded the rest as not built: "no source says what is internet-facing".
 
-That is still true, and it is the whole problem. A repository contains code, a lockfile and configuration. None of them says whether the service is reachable from the internet, and TraceX does not run the service (that is R5, under separate authorization). A rule that guessed exposure from, say, a Dockerfile exposing a port, or from the presence of `helmet`, would be a guess dressed as a finding, and a wrong escalation is worse than none: it moves a real issue into a queue that gets attention, or a low one into a queue that does not.
+That is still true, and it is the whole problem. A repository contains code, a lockfile and configuration. None of them says whether the service is reachable from the internet, and TraceX does not run the service (that is Phase 5, under separate authorization). A rule that guessed exposure from, say, a Dockerfile exposing a port, or from the presence of `helmet`, would be a guess dressed as a finding, and a wrong escalation is worse than none: it moves a real issue into a queue that gets attention, or a low one into a queue that does not.
 
 The one party that does know is the person who owns the asset. The Blueprint already gives them the vocabulary: "Business asset importance defaults unknown; owner can set low/medium/high/critical."
 
@@ -36,7 +36,7 @@ They are set through `PATCH /v1/projects/{project_id}/assets/{asset_id}` with an
 - Escalation is only as good as the declaration. An asset nobody declared behaves exactly as it did under policy 2, which is the safe direction: silence, not a guess.
 - The declaration is per asset, so a project with several sources declares each one. A run assesses every finding against the asset it scanned.
 - A person can escalate a finding that is `needs_review` only by validating it, which is what the Blueprint's "validated findings" gate means. The owner override remains the way to move a priority by judgement, with a reason, and it still wins over the computed priority.
-- Nothing in code derives exposure. If R5 (authorized dynamic testing) later observes a target directly, observed exposure can become a second input, and that will need its own decision and its own policy version.
+- Nothing in code derives exposure. If Phase 5 (authorized dynamic testing) later observes a target directly, observed exposure can become a second input, and that will need its own decision and its own policy version.
 - The `medium` default that the core schema gave `criticality` was never read by anything; moving it to `unknown` removes an unearned claim rather than changing behaviour.
 
 ## Amendment 2026-12-04: escalation needs stored evidence

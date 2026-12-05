@@ -29,4 +29,4 @@ Malformed-response rate on this run: 1 of 2 calls (50%), and 1 of 2 in run A. Tw
 
 It shows a real model call carrying real source through the whole pipeline, and a model note attached to a finding. It
 does not show model quality, any detection the static rules lack, a result under the shipped ZDR policy, a paid model,
-or behaviour on more than one 7-line file. The pilot arms are not started.
+or behaviour on more than one 7-line file.

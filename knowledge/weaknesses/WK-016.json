@@ -22,6 +22,5 @@
     "Origin functions, regular expressions and headers set by hand are not analysed.",
     "Whether the API relies on cookies or other ambient credentials is not established."
   ],
-  "source_version": "r1.2-1",
-  "status": "experimental"
+  "source_version": "r1.2-1"
 }

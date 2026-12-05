@@ -11,8 +11,7 @@ the ADRs and [structure.md](structure.md).
   any new capability.
 - Evidence stores locators and digests, never source snippets. Never log secrets.
 - Limits come from `configs/limits.json` only.
-- Evaluation code in `evaluation/` must not import product code.
-- The generated contract files (`contracts/openapi/tracex-r1.openapi.json` and `apps/web/src/generated/schema.d.ts`)
+- The generated contract files (`contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts`)
   are committed and checked by CI. Regenerate them in the same commit as the change that moves them; never resolve a
   conflict in them by hand.
 - Web: `cd apps/web && npm ci`, then `npm test` (vitest), `npm run lint`, `npm run typecheck` and `npm run build`.

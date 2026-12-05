@@ -1,4 +1,4 @@
-# R1 never-run checks, run on 5 December 2026
+# Phase 1 never-run checks, run on 5 December 2026
 
 Run by the agent on Ibrahim Hamdy's instruction, on his own GitHub account and his own free OpenRouter keys. No money was spent. Not run in CI. Code under test: `main` at `ea787b2` for the GitHub steps; the drill and the security pass ran on the branch of PR #189 (`d88e857`), which differs from `main` by the tool-errors policy only, and the migration head on it is `0021`.
 

@@ -7,7 +7,7 @@ reasoning are in `docs/adr/026-idempotency-keys.md`; the shared implementation i
 
 ## The header
 - Name: `Idempotency-Key`. Length: 8 to 128 characters. Required: yes, on every mutation below.
-- Declared in the OpenAPI contract (`contracts/openapi/tracex-r1.openapi.json`) with `required: true` and both
+- Declared in the OpenAPI contract (`contracts/openapi/tracex.openapi.json`) with `required: true` and both
   bounds, so a client generated from the contract cannot omit it.
 - Missing, empty or out of range: `422` with `{"code": "unprocessable", ...}` and nothing read or written.
 - The key belongs to the account that sent it. Another account using the same string is a separate request.

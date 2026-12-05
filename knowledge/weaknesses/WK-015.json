@@ -22,6 +22,5 @@
     "Any enclosing if statement suppresses the finding, even a condition that is always true.",
     "Only a direct import or require in the same file is followed."
   ],
-  "source_version": "r1.2-1",
-  "status": "experimental"
+  "source_version": "r1.2-1"
 }

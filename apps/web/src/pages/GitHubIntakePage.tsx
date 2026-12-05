@@ -1,4 +1,4 @@
-// Owner 2, B7 (R1.6): read one granted repository at one commit into the project (docs/foundation/github-intake.md).
+// Owner 2, G1 (Phase 1): read one granted repository at one commit into the project (docs/foundation/github-intake.md).
 import { ChevronRight, FolderGit2, GitBranch, Lock, PlayCircle, ShieldCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type FormEvent } from "react";

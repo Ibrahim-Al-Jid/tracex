@@ -13,7 +13,7 @@ move so a move can be argued with before it is made.
 | Stage vocabulary and transitions into `modules/reviews/stages.py`, next to `STAGES` — **done**: the module owns the vocabulary and every stage-row write (`queue`, `ensure`, `move`, `cancel_open`, `fail_open`, `fail_and_skip`, `rows`), the API reaches it through `modules/reviews/service.py` and the worker through the pipeline, and the lease path that used to write the rows itself now reports an exhausted job and lets the pipeline close it; `tests/test_stage_writers.py` fails if any other file names a write against `stage_runs` | Stage state is written in three places today (section 2a). | Small; do it first, because the two moves above both touch stage rows. |
 | HTTP status out of `core/errors.py` — **done** | Blueprint 02: "Domain logic MUST NOT import HTTP". `ApiError` and its subclasses carried `status_code`, and four module files imported them, so module code already depended on a transport detail. Now `DomainError` in `core/errors.py` carries only the code and `retryable`, and `api/errors.py` maps each code to a status. | Landed in the errors-levels change; raise sites kept their names, so the diff was the base class, the handler and the imports. |
 | Pydantic response models for the routes that return a plain dict — **every route that answers with a body has one now**: scans, projects, uploads, findings, evidence, the override and the model connections; the routes that answer 204 or a file (logout, upload content, connection revoke, the report and the export) declare none, because their body is not a JSON object | Those endpoints have an untyped OpenAPI schema, so the generated TypeScript types say nothing about them and the web client is typed by hand there. This is the root of the contract weakness, not a cosmetic issue. | One route group per PR. `contracts/` is the planned home, so this is also what makes that package exist for a reason. |
-| Delete the empty packages (`api/routes/`, `contracts/`, `modules/evidence/`, `modules/reporting/`, `intelligence/orchestration/`) — **four of five done**: `api/routes/`, `contracts/`, `modules/evidence/` and `modules/reporting/` are gone, and `intelligence/orchestration/` stays until the R1.5 branch (#77) that fills it lands | The dead-file report (#46) recommends it: blueprint 02 lists them and then says "This is a planned layout, not scaffolding. Create modules when first needed." | Decided by the user on 3 Dec 2026; the four that nothing imported went in one commit. |
+| Delete the empty packages (`api/routes/`, `contracts/`, `modules/evidence/`, `modules/reporting/`, `intelligence/orchestration/`) — **four of five done**: `api/routes/`, `contracts/`, `modules/evidence/` and `modules/reporting/` are gone, and `intelligence/orchestration/` stays until the Phase 1.4 branch (#77) that fills it lands | The dead-file report (#46) recommends it: blueprint 02 lists them and then says "This is a planned layout, not scaffolding. Create modules when first needed." | Decided by the user on 3 Dec 2026; the four that nothing imported went in one commit. |
 
 Kept as they are, with the reason written down so a later pass does not reopen them:
 
@@ -42,7 +42,7 @@ knows the shape of those writes. It also means the report reads the same tables 
 findings (what counts as one instance, when a finding is reopened) can be implemented in one place and missed in the
 other. Extraction is the single biggest structural improvement available.
 
-**c. The generated contract files are committed, and CI checks them.** `contracts/openapi/tracex-r1.openapi.json` is
+**c. The generated contract files are committed, and CI checks them.** `contracts/openapi/tracex.openapi.json` is
 checked in CI by `backend/scripts/export_openapi.py --check`, and `apps/web/src/generated/schema.d.ts` by
 `npm run check:types`. Both stay committed (decided 3 Dec 2026): a checkout typechecks and a reviewer sees the contract
 change in the diff without running the generator first, and CI fails when a committed file no longer matches the app.
@@ -130,4 +130,4 @@ The four moves this list used to carry are done, and section 1 records each of t
 1. Run the load test against whatever the budget settles at. The harness is in [`loadtest/`](../../loadtest/README.md)
    and the status poll's own cost is measured ([status-poll-cost.md](status-poll-cost.md)); the run is what
    turns it into a latency number.
-2. Delete `intelligence/orchestration/` once the R1.5 branch that fills it lands.
+2. Delete `intelligence/orchestration/` once the Phase 1.4 branch that fills it lands.

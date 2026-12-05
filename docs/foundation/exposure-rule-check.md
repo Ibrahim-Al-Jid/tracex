@@ -1,4 +1,4 @@
-# Exposure escalation: what is checked and what cannot be (R1.2, ADR-036)
+# Exposure escalation: what is checked and what cannot be (Phase 1.2, ADR-036)
 
 Exposure escalation is not a detection. The asset owner declares `exposure` and `criticality`, and `risk-policy-3` reads the
 declaration. So there is no precision or recall to measure, and none is claimed: a wrong declaration produces a wrong priority and

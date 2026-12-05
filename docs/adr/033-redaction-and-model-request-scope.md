@@ -1,6 +1,6 @@
 # ADR-033: Redaction and model request scope
 
-Status: **accepted** (2026-12-03), R1.5 D7 (NFR-007, TEST-003, TEST-012, TRX-04). Numbered 033: 031 and 032 belong to D5 and D6, which were built in parallel. No migration.
+Status: **accepted** (2026-12-03), Phase 1.4 D7 (NFR-007, TEST-003, TEST-012, TRX-04). Numbered 033: 031 and 032 belong to D5 and D6, which were built in parallel. No migration.
 
 ## Context
 Blueprint 06 and 08 say that no key, raw prompt or source text may reach a log or a metric, and that a model request holds only what the review is allowed to send. Before this change:
@@ -9,7 +9,7 @@ Blueprint 06 and 08 say that no key, raw prompt or source text may reach a log o
 - Redaction knew a few secret shapes and field names. A provider key of any other shape, or a prompt, was not caught if a provider SDK logged it.
 - The run-failure log line carried the first 200 characters of a tool's stderr, which can quote the source the tool was reading.
 - Metric labels were checked for a few IDs only.
-- `model_eligible_file_bytes` (2 MiB) was declared and read by nothing, and no code decided which files a model request may hold. (Since the R1.5 review fixes it is read and enforced; see the correction at the end.)
+- `model_eligible_file_bytes` (2 MiB) was declared and read by nothing, and no code decided which files a model request may hold. (Since the Phase 1.4 review fixes it is read and enforced; see the correction at the end.)
 
 ## Decision
 **Logs.** `configure_logging` is called by `tracex.api.main:create`, the worker and the purge command, before anything logs. It also removes uvicorn's own handlers so server records reach the one redacting handler. Redaction has three layers: sensitive field names, known secret shapes (now also Google API keys and GitHub tokens), and exact values. `protect(*values)` declares values that must not appear in any line while a block runs; the line is scrubbed again after serialisation, so an object stringified at the last step is covered, and the JSON-escaped form of a value is covered too. The model gateway protects the key from the moment it reads it and the request's messages while the request is in flight, for `generate` and `verify`, so a provider SDK that logs its own request at debug level cannot write either. Protection is counted, so two requests holding the same value do not release it for each other, and it ends when the block ends, including on an exception. A value shorter than 8 characters is not protected, because scrubbing it would damage unrelated lines. The failure log of a run now carries the exception type and the tool status, not the tool's detail.
@@ -25,9 +25,8 @@ Blueprint 06 and 08 say that no key, raw prompt or source text may reach a log o
 - The exact-value layer protects values while a block runs in one process. It does not reach a log line written by another process, and it cannot remove text that is only part of a protected value.
 - The `ModelFile` repr hides its text, and `Message.content` already hid itself, so an accidental `repr` in a log is safe. An f-string of the text is not, and the scrubber is the net for that.
 - Every table (evidence included), the stored report (which status and export read) and the logs were checked with a planted value on a run that has no finding (the tool path needs Semgrep, which the sandbox for this change did not have). The finding-bearing path stores locators and digests only (ADR-025, `test_pipeline_e2e`), and a planted value through a finding is not tested here.
-- ADR-025's redaction gate is now met for logs, metrics and model requests; its quality gate (R1.4) is not.
 
-## Correction after the R1.5 review (2026-12-03)
+## Correction after the Phase 1.4 review (2026-12-03)
 - **The scope module now has a caller.** The D5 context builder (`intelligence/agents/context.py`) plans and reads every file through `plan_files` and `read_model_file`, so code sharing, language, generated or vendored exclusion, the 2 MiB cap, symlink and FIFO refusal and the digest check all apply to the specialist and reviewer requests. `model_eligible_file_bytes` is therefore enforced (it is not in `_unenforced`) and read by the pipeline. *(Amended by ADR-037: scan creation pins the account's ready connection and the worker builds the seam per run, so a scan with a ready connection does send requests, with code sharing off unless the account turned it on.)*
 - `read_model_file` opens the file one path component at a time with `O_NOFOLLOW` relative to a directory descriptor, and reads at most cap + 1 bytes, so a huge file is never read whole before the cap check. A link in a directory component is `path_outside_snapshot`; a link as the file itself is `file_unreadable`.
 - **One redactor.** `infrastructure/observability/redaction.py` holds the sensitive keys, the secret shapes and the multi-line PEM block pattern. Logging, scope and the context builder all use it. A private key block is replaced as a block (line count kept); an unterminated one stops at a quote or the end of the text. The key `code` is no longer sensitive (it hid `reason_code` and `error_code`).

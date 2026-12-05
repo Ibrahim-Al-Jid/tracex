@@ -44,7 +44,7 @@ export function SidebarContent({
       <div className="flex items-center gap-2 px-2 py-1.5">
         <BrandMark />
         <span className="text-sm font-semibold tracking-tight">TraceX</span>
-        <Badge tone="neutral" className="ml-auto">R1</Badge>
+        <Badge tone="neutral" className="ml-auto">Phase 1</Badge>
       </div>
 
       <button

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 /**
- * R1.7 frontend regression journeys, answered by route interception like journeys.spec.ts. They cover what the unit
+ * Phase 1 frontend regression journeys, answered by route interception like journeys.spec.ts. They cover what the unit
  * suite cannot see in a browser: polling, downloads, focus, reflow at a phone width and reload parity on every
  * deep link. The real-backend twins are in e2e/real.
  */

@@ -22,5 +22,4 @@ paths = [
   '''^apps/web/src/app/app\.test\.tsx$''',
   # SHA-256 digests, not credentials.
   '''^rules/configuration/manifest\.json$''',
-  '''^evaluation/datasets/express-config-corpus/sources\.digests\.json$''',
 ]

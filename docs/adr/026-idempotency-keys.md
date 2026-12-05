@@ -34,7 +34,7 @@ different payload; the same paragraph says the idempotency record is scoped to a
    scan route returned when it lost a race.
 8. **`POST /v1/model-connections/{id}/rotate` is added.** A2 names model connection rotation, and no rotate route
    existed. It replaces the stored key, returns the connection to `pending_verification` (Blueprint 04: a
-   connection is only usable after verification) and never returns key material. R1.3 builds the real provider
+   connection is only usable after verification) and never returns key material. Phase 1.3 builds the real provider
    check behind the same route.
 
 Scan creation keeps `reviews.request_digest` and `reviews.idempotency_key` (the schema requires them) but the

@@ -18,7 +18,7 @@ def test_the_registered_capability_claims_express_and_nothing_else() -> None:
 def test_the_reason_names_only_express_with_every_registered_capability() -> None:
     caps = {c["id"]: c for c in (json.loads(f.read_text()) for f in sorted((Path(__file__).parents[2] / "capabilities").glob("*.json")))}
     rec = {r.check_id: r for r in compute_coverage(caps, FILES, {"app.js"}, modules={"koa"})}["framework:koa"]
-    assert rec.reason == "Koa is not supported; only Express is analysed in this release"
+    assert rec.reason == "Koa is not supported; only Express is analysed in the current supported scope"
 
 
 def test_express_alone_adds_no_unsupported_record() -> None:

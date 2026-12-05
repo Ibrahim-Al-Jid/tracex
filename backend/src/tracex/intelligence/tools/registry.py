@@ -109,7 +109,7 @@ def require_valid(reg: Registry) -> Registry:
 
 # --- R1.2: manifests, catalogue consistency and digests -------------------------------------------------------
 
-SUPPORT_STATES = ("planned", "experimental", "implemented", "tested", "benchmarked", "supported", "unsupported")
+SUPPORT_STATES = ("planned", "implemented", "integrated", "functionally_verified", "supported", "unsupported")
 CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "tool_version", "rule_pack", "rule_id",
                      "applicability", "support_state", "evidence_requirements", "fixtures")
 

@@ -271,7 +271,7 @@ def test_a_scratch_cap_actually_stops_a_tool_that_fills_it(dirs) -> None:
 
 
 def test_advisory_snapshot_is_read_only_and_network_stays_closed(dirs) -> None:
-    """R1.2 negative test: the OSV snapshot bind is the only new capability and it can be read, not changed,
+    """Phase 1 negative test: the OSV snapshot bind is the only new capability and it can be read, not changed,
     and the scanner's usual route to api.osv.dev stays closed."""
     res = run_runner(base(dirs, tool_id="isolation-probe-db"))
     assert res["status"] == "ok", res

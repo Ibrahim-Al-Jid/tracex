@@ -1,6 +1,6 @@
 # ADR-022: Cursor pagination on every list endpoint
 
-Status: accepted (R1.1, task A1). Closes the "pagination is limit/offset" gap recorded in known-gaps.md. Follows Blueprint 03, REST interface baseline: "cursor pagination with bounded page sizes".
+Status: accepted (Phase 1.1, task A1). Closes the "pagination is limit/offset" gap recorded in known-gaps.md. Follows Blueprint 03, REST interface baseline: "cursor pagination with bounded page sizes".
 
 ## Decision
 - Every list endpoint takes `limit` and `cursor` and returns `{items, next_cursor}`. `next_cursor` is null on the last page. Lists: projects, assets, artifacts, scans, findings, evidence, model connections.

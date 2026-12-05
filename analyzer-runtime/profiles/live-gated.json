@@ -1,7 +1,7 @@
 {
   "id": "live-gated",
   "version": 1,
-  "description": "Separate trust zone for R5 authorized dynamic testing (task D1). Declared so the static profile can never be widened into it; refused until D1 delivers the target grant and lab runner.",
+  "description": "Separate trust zone for Phase 5 authorized dynamic testing (task D1). Declared so the static profile can never be widened into it; refused until D1 delivers the target grant and lab runner.",
   "enabled": false,
   "network": "deny-by-default",
   "limits": {}

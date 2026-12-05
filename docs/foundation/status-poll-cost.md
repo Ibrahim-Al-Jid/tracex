@@ -34,7 +34,7 @@ be told apart. Times are from one development machine and are indicative; the by
 | 400 | 346 KB | 6 | 346 KB | 3.9 ms | 1.02 ms |
 | 1,600 | 1.38 MB | 6 | 1.38 MB | 9.3 ms | 4.08 ms |
 
-**Update after the agent and activity reads (R1.5).** The status route now also reads the run's specialist and reviewer
+**Update after the agent and activity reads (Phase 1.4).** The status route now also reads the run's specialist and reviewer
 rows (`agents`) and its persisted model-unit activity (`activity`), two more statements, so a poll is 8 statements
 where it was 6, and still the same at every report size. The 8 is the count reported when the same test was run on that
 change, not a new measurement made for this note; what CI pins is that the count is equal at 25 and 1,600 findings and

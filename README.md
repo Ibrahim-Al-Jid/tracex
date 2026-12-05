@@ -4,13 +4,26 @@ TraceX is an evidence-first security review tool for source code. You upload a p
 
 **Who it is for:** developers and small teams who want a reviewable security report on a JavaScript or TypeScript codebase and need to know what the tool did not look at.
 
-## Current stage (honest)
-Foundation is built and release R1 is in progress (R1.1 to R1.6 In progress, R1.7 not started; the table is in `docs/roadmap.md`). Reviews run the static pipeline: ten analyser checks, all `experimental` (four Express rules run by Semgrep, five internal package and lockfile checks, and one offline dependency-scanning capability run by OSV-Scanner). A scan can also use a model, but only when the caller names a ready model connection for that scan, and source code is sent only if the account turned code sharing on (off by default; `GET` and `PUT /v1/account/code-sharing`). The [model gateway](docs/foundation/model-gateway.md) supports connections for OpenAI, Anthropic, Gemini and OpenRouter. The team reported one live key verification and one live test run on 4 Dec 2026, and a real-model journey ran a scan end to end with real provider calls (5 calls, 8,780 tokens, run state partial). Code sharing was off on that run, so no source reached the model, and no hybrid evaluation result exists.
+## Current development status
+Foundation 0 is recorded as complete within its original engineering scope. Phase 1 (Hybrid Source Security) is substantially implemented; outstanding functional integration and hardening work remains. Phases 2–6 are planned. See [project status](docs/project-status.md), [roadmap](docs/roadmap.md) and [known gaps](docs/foundation/known-gaps.md).
 
-GitHub intake has routes: register an installation, list its repositories, and read one granted repository at a pinned commit into a project (`docs/foundation/github-intake.md`). It is tested offline against a stub and a fake transport; the App JWT, the installation token and the intake route itself have never run against GitHub, while an unauthenticated fetch of a real archive and the normaliser have (`docs/foundation/github-live-check.md`). The web app has sign-in, projects, a project workspace with upload, a GitHub intake screen, the scan screen (with a choice of model connection), the report screen, and settings for model connections and the code-sharing switch. It can request a password reset but has no screen to finish one. Password reset mail goes over SMTP when a relay is configured (ADR-021); with none, the token is not logged unless `TRACEX_DEV_LOG_RESET_TOKEN` is set in development. The Docker stack includes the worker, and its CI job runs a real scan through it. See `docs/foundation/known-gaps.md` for the full list and `docs/roadmap.md` for the stages.
+The current source pipeline has ten implemented capabilities: four Express rules using Semgrep, five internal package/configuration checks, and one offline npm advisory capability using OSV-Scanner. Implemented does not imply full functional verification or exhaustive security coverage. A review may optionally use a ready model connection for OpenAI, Anthropic, Gemini or OpenRouter; source sharing is off by default and requires explicit account opt-in. See [model gateway](docs/foundation/model-gateway.md) and [hybrid integration](docs/security-analysis/hybrid-integration.md). Recorded real model execution includes a partial source-sharing run; complete specialist collaboration is not yet established.
 
-## Reference spike: read this before starting R1
-Much of what the foundation put in this repository (projects, uploads, scans, findings, evidence, report, model connections, four web screens, a single Semgrep rule) is a **reference spike** that proves the foundation end to end. It is deliberately minimal and **is not finished R1 work**; R1 replaces or extends it, and much of it has been (the roadmap says what). Spike files carry a `REFERENCE SPIKE` comment. Everything built so far, spike included, is stage zero scope: stage zero is our own addition that covers and extends the Blueprint's P1 foundation package, and R1 starts clean. The exact inventory of what is spike, what is foundation and what does not exist is in `docs/foundation/r1-boundary.md`.
+GitHub intake supports read-only installations, repository listing and pinned-commit snapshots. See [GitHub intake](docs/foundation/github-intake.md) and its [live-check record](docs/foundation/github-live-check.md). The web app provides sign-in, projects, ZIP and GitHub intake, scan activity, model selection, reports and model settings. Password reset requests are implemented; the completion screen remains outstanding. Docker includes the review worker.
+
+## Development phases
+
+| Phase | Scope |
+|---|---|
+| Foundation 0 | System foundation |
+| Phase 1 | Hybrid source security |
+| Phase 2 | API security |
+| Phase 3 | Contextual intelligence |
+| Phase 4 | Vulnerability lifecycle |
+| Phase 5 | Authorized dynamic security |
+| Phase 6 | Integrated security platform |
+
+Development consists of implementation, integration, functional and security testing, and documentation. The [Blueprint](TraceX_Blueprint/README.md) defines the target architecture; the roadmap and status document describe engineering work. Foundation reference-spike files are historical starting points, not proof of completed features; see [phase boundary](docs/foundation/phase-boundary.md).
 
 ## What it does not do
 It does not run your code dynamically, does not claim to find every weakness, does not send code to a model provider unless the account has a verified connection and has turned code sharing on (a scan with a ready connection sends only the JavaScript or TypeScript files its specialists asked for, with known secret shapes redacted; a connection can also be verified with a no-content request), and does not replace a human review.
@@ -56,12 +69,14 @@ The AGPL's network clause applies to this project: if you run a modified version
 its users the corresponding source.
 
 ## Where things are
-- `docs/adr/`: decisions (ADR-018 deferred and ADR-019 partly decided; ADR-025 is accepted as a recorded deferral, and its 4 Dec 2026 amendment, which takes secret findings out of R1 scope and moves them to X1, is accepted by Ibrahim Hamdy (delegated); the rest are accepted, except ADR-038, which is proposed for R1.7)
-- `docs/foundation/`: known gaps, the dead and unnecessary file report, version and licence manifest, Docker status
-- `docs/security/`: the authorization matrix, one row per route, generated from the policy table
-- `docs/releases/`: release manifests and sign-off packs (R1 is a draft skeleton, not a release)
-- `docs/roadmap.md`: the staged roadmap, R1 to R6
-- `evaluation/`: benchmark harness (OpenSSF CVE Benchmark, see ADR-020). A committed 14-case subset runs in about 90 seconds
-  without the 2.9 GB download: `cd evaluation && PYTHONPATH=. python -m tracex_eval.ossf fetch subset` once, then
-  `PYTHONPATH=. python -m tracex_eval.ossf run <semgrep> ../rules subset reports/subset.json`.
-- `CHANGELOG.md`
+- `TraceX_Blueprint/`: product and engineering design.
+- `docs/`: [documentation index](docs/README.md), [roadmap](docs/roadmap.md), [status](docs/project-status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
+- `backend/`, `apps/web/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
+- `capabilities/`, `tool-definitions/`, `rules/`, `knowledge/`: capability registry, tools, detection rules and security knowledge.
+- `contracts/`, `configs/`: API contracts and configuration.
+- `scripts/`, `loadtest/`, `.github/`: engineering checks, operational utilities, load testing and CI.
+- `CHANGELOG.md`: engineering change history.
+- `SECURITY.md`: responsible disclosure policy.
+
+## Functional verification
+Run `make no-key-checks` after installing backend and web dependencies. See [testing strategy](docs/testing/testing-strategy.md) and [live checks](docs/foundation/live-checks.md) for environment-specific checks. A skipped sandbox or provider test does not establish that the corresponding functionality works. The previous recorded checks predate the current repository cleanup; rerun the checks on the assembled tree.

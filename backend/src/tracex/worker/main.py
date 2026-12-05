@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Worker entrypoint: claim one job at a time, run the pipeline, repeat. ``python -m tracex.worker.main``."""
 
 from __future__ import annotations

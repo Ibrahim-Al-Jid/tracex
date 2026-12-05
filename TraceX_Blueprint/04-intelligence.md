@@ -1,44 +1,44 @@
-# TraceX v3.1 — Hybrid intelligence
+# TraceX — Hybrid intelligence
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** Hybrid intelligence. [Index](README.md).
+**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Hybrid intelligence. [Index](README.md).
 
 ## Responsibility and workflow
 TraceX uses a controlled hybrid, not an unrestricted agent swarm. Deterministic code owns authorization, planning, resource accounting, tool invocation, evidence resolution, publication and risk calculation. AI supplies bounded contextual hypotheses, candidate analysis and explanations. The five workflow roles are Orchestrator (application code), Planning (deterministic), Analysis Lead (routing + specialists), Validation (rules with conditional reviewer), and Reporting (application code). They are not five autonomous agents. Contracts are defined in [data](03-data-and-contracts.md); publication predicates in [analysis](05-security-analysis.md).
 
 ## Planning and capability registry
-The planner receives authorized scopes, inventory, selected release and pinned registry. It selects applicable checks using input type, language/framework/version, prerequisites, evidence availability and budget. It emits a DAG with stable task IDs and required/optional flags; missing prerequisite becomes explicit coverage, not a clean result. Tool tasks may run concurrently; specialist tasks consuming their observations depend on completion. Failed required work yields partial/failed outcome per architecture. Registry records `capability_id`, weakness IDs, input types, language/framework ranges, check IDs, tool/agent IDs, evidence predicates, version, release, support state, tests and known limits. Generate coverage views from registry; do not maintain another hand-edited support matrix. Validate references and licenses at build time.
+The planner receives authorized scopes, inventory, current phase and pinned registry. It selects applicable checks using input type, language/framework/version, prerequisites, evidence availability and budget. It emits a DAG with stable task IDs and required/optional flags; missing prerequisite becomes explicit coverage, not a clean result. Tool tasks may run concurrently; specialist tasks consuming their observations depend on completion. Failed required work yields partial/failed outcome per architecture. Registry records `capability_id`, weakness IDs, input types, language/framework ranges, check IDs, tool/agent IDs, evidence predicates, version, phase, support state, tests and known limits. Generate coverage views from registry; do not maintain another hand-edited support matrix. Validate references and licenses at build time.
 
 ## Agents
-| ID | Specialist | Activation and output | Release |
+| ID | Specialist | Activation and output | phase |
 |---|---|---|---|
-| AGT-001 | Source & configuration | supported source scope; bounded contextual candidates and evidence IDs | R1 |
-| AGT-002 | Dependency | only when advisory/context interpretation adds value; no invented reachability | R1 |
-| AGT-003 | Validation reviewer | unresolved candidate with sufficient permitted context; predicate rationale or abstention | R1 |
-| AGT-004 | API contract/evidence | evaluate declaration and imported behavior separately; optional after measured gain | R2 |
-| AGT-005 | Authorization/context | verified links and policy context; conditional business-logic/correlation review | R3 |
-| AGT-006 | Ask TraceX | selected report read-only; cite permitted records or abstain | R3 |
-| AGT-007 | Remediation | allowlisted supported findings; proposal only, no direct write | R4 |
-Each profile under `intelligence/agents/<profile>/` defines objective, versioned prompt, input/output schemas, allowed retrieval capabilities, scope, context/token limits, activation, stopping, fallback and evaluation cohort. Do not create one agent per CWE. Source and dependency specialists can run independently; reviewer sees only candidate and relevant evidence, not unbounded conversations. Handoffs use CTR-022 via orchestrator, never direct unvalidated peer instructions. A failed or malformed output receives at most bounded retry; otherwise abstain and preserve deterministic observations. Agent counts and specialist activation are experimental design choices; remove redundant specialists if matched comparisons show no value.
+| AGT-001 | Source & configuration | supported source scope; bounded contextual candidates and evidence IDs | Phase 1 |
+| AGT-002 | Dependency | only when advisory/context interpretation adds value; no invented reachability | Phase 1 |
+| AGT-003 | Validation reviewer | unresolved candidate with sufficient permitted context; predicate rationale or abstention | Phase 1 |
+| AGT-004 | API contract/evidence | analyze declaration and imported behavior separately; when applicable and implemented | Phase 2 |
+| AGT-005 | Authorization/context | verified links and policy context; conditional business-logic/correlation review | Phase 3 |
+| AGT-006 | Ask TraceX | selected report read-only; cite permitted records or abstain | Phase 3 |
+| AGT-007 | Remediation | allowlisted supported findings; proposal only, no direct write | Phase 4 |
+Each profile under `intelligence/agents/<profile>/` defines objective, versioned prompt, input/output schemas, allowed retrieval capabilities, scope, context/token limits, activation, stopping, fallback and functional test cases. Do not create one agent per CWE. Source and dependency specialists can run independently; reviewer sees only candidate and relevant evidence, not unbounded conversations. Handoffs use CTR-022 via orchestrator, never direct unvalidated peer instructions. A failed or malformed output receives at most bounded retry; otherwise abstain and preserve deterministic observations. Agent responsibilities must be distinct; consolidate overlapping responsibilities and verify handoffs with integration tests.
 
 ## Tool registry and execution
-| ID | Candidate tool | Purpose / release |
+| ID | Candidate tool | Purpose / phase |
 |---|---|---|
-| TOOL-001 | Semgrep CE | R1 static rules; do not assume whole-program analysis |
-| TOOL-002 | OSV-Scanner | R1 resolved dependency/advisory matching |
-| TOOL-003 | Internal reviewed checks | R1 configuration |
-| TOOL-004 | Gitleaks | R1 candidate secret detection, gated by redaction/license tests |
-| TOOL-005 | OpenAPI parser / Spectral candidate | R2 local contract parsing and rules |
-| TOOL-006 | Tree-sitter / TypeScript compiler API candidate | R1 bounded code index |
-| TOOL-007 | OWASP ZAP candidate | R5 authorized dynamic runner only |
-| TOOL-008 | CodeQL / Opengrep candidates | optional evaluated static alternatives; license review |
-| TOOL-009 | Trivy / Checkov candidates | optional evaluated supply-chain/config expansion |
+| TOOL-001 | Semgrep CE | Phase 1 static rules; do not assume whole-program analysis |
+| TOOL-002 | OSV-Scanner | Phase 1 resolved dependency/advisory matching |
+| TOOL-003 | Internal reviewed checks | Phase 1 configuration |
+| TOOL-004 | Gitleaks | Phase 1 candidate secret detection, subject to redaction/license tests |
+| TOOL-005 | OpenAPI parser / Spectral candidate | Phase 2 local contract parsing and rules |
+| TOOL-006 | Tree-sitter / TypeScript compiler API candidate | Phase 1 bounded code index |
+| TOOL-007 | OWASP ZAP candidate | Phase 5 authorized dynamic runner only |
+| TOOL-008 | CodeQL / Opengrep candidates | optional compatible static alternatives; license review |
+| TOOL-009 | Trivy / Checkov candidates | optional compatible supply-chain/config expansion |
 Tool definition files in `tool-definitions/` own ID, version/digest, license, capabilities, accepted inputs, approved configurations, output schema, resource limits, network profile and status. Adapter code in `intelligence/tools/` has adapter/parser/normalizer modules and fixtures. Runtime images in `analyzer-runtime/images/` are pinned. A tool request is validated against the registry, current authorization and budget; execution uses an allowlisted adapter, not arbitrary shell or uploaded scanner config. Store restricted raw result and normalized observations separately. Tool error, timeout and parse error are explicit. OSV data is refreshed by a controlled fetch process and pinned for offline analysis; verify the chosen scanner version supports that mode or block the integration. Tools are proposed, not installed. Official references: https://semgrep.dev/ ; https://osv.dev/ ; https://github.com/gitleaks/gitleaks ; https://www.zaproxy.org/ ; https://docs.github.com/en/code-security/codeql-cli . Verify commercial and redistribution terms in foundation.
 
 ## Code intelligence
-`modules/code_intelligence/` contains parsers, indexing, symbols, graphs, frameworks and retrieval. Build inventory from immutable snapshot: normalized path, digest, language, size, parse state, generated/excluded reason; parse JS/TS without executing project code or build scripts. Index symbol spans and import edges; extract supported Express route and middleware relationships using reviewed patterns. Unresolved dynamic imports, computed routes, alias or parser failures remain unknown. Never equate syntactic edges with proven runtime reachability. Index stores snapshot-scoped files/symbols/typed edges and source locators. Retrieval starts with check/evidence IDs, expands bounded related symbols/imports/routes within same snapshot and scope, ranks deterministically, applies size and redaction limits, and returns cited excerpts plus omissions. No vector database required; semantic retrieval may be evaluated later. Test parser errors, cross-file references, duplicate symbols, unresolved routes and scope denial. R3 adds verified cross-artifact links, not arbitrary cross-project search.
+`modules/code_intelligence/` contains parsers, indexing, symbols, graphs, frameworks and retrieval. Build inventory from immutable snapshot: normalized path, digest, language, size, parse state, generated/excluded reason; parse JS/TS without executing project code or build scripts. Index symbol spans and import edges; extract supported Express route and middleware relationships using reviewed patterns. Unresolved dynamic imports, computed routes, alias or parser failures remain unknown. Never equate syntactic edges with proven runtime reachability. Index stores snapshot-scoped files/symbols/typed edges and source locators. Retrieval starts with check/evidence IDs, expands bounded related symbols/imports/routes within same snapshot and scope, ranks deterministically, applies size and redaction limits, and returns cited excerpts plus omissions. No vector database required; semantic retrieval may be added when required. Test parser errors, cross-file references, duplicate symbols, unresolved routes and scope denial. Phase 3 adds verified cross-artifact links, not arbitrary cross-project search.
 
 ## Model gateway and memory
-`intelligence/models/` owns provider adapter, capability registry, redaction, usage, retry and budget enforcement. Start with one direct OpenAI-compatible integration selected after structured-output tests; provider expansion is gated. Account BYOK stores secret reference only, validates connection and supported model, pins provider/model per run and records usage/cost when available. User selects model on New Review; connection management in Settings. No silent fallback to another provider or unexpected billing. Reject forbidden outbound context; minimize/redact before provider call. Static-only results remain available when AI fails, with partial coverage.
+`intelligence/models/` owns provider adapter, capability registry, redaction, usage, retry and budget enforcement. Start with one direct OpenAI-compatible integration selected after structured-output tests; provider expansion requires compatible adapters and security tests. Account BYOK stores secret reference only, validates connection and supported model, pins provider/model per run and records usage/cost when available. User selects model on New Review; connection management in Settings. No silent fallback to another provider or unexpected billing. Reject forbidden outbound context; minimize/redact before provider call. Static-only results remain available when AI fails, with partial coverage.
 
 Working context is ephemeral per task; run checkpoints support fenced recovery; project memory contains verified references and owner-approved facts only; history is the findings store; cache is deterministic and versioned; knowledge is a separate trusted catalog. Each persistent memory record carries project scope, provenance, trust state, artifact version, timestamps, expiry and access policy. Never persist uploaded instructions as system policy or replay stale grants. Retrieval rechecks current permission and evidence version. No cross-project semantic reuse. Prompt/profile versions and effective configuration are recorded in the manifest. Model output is schema-validated untrusted data. See [platform security](06-platform-security.md) for enforcement and [delivery](08-delivery.md) for numeric budgets.
 
@@ -52,7 +52,7 @@ The orchestrator freezes a manifest before analysis; plans are validated for acy
 | running to validating | required tasks disposed | retain valid observations; classify failures |
 | validating to publishing | decisions and risk prepared | verify scope, lease and report consistency |
 | publishing to completed/partial | atomic report commit | derive terminal state from applicable coverage |
-| any nonterminal to failed/cancelled | unrecoverable failure or stop | stop dispatch, record reason and release lease |
+| any nonterminal to failed/cancelled | unrecoverable failure or stop | stop dispatch, record reason and relinquish lease |
 
 ## Specialist profile specifications
 All profiles consume CTR-022 and emit typed candidates or abstention. Common hard constraints: scoped read tools only, no write authority, no raw secrets, no cross-project access, no unlimited context expansion, no tool or model self-selection. The planner assigns a per-task share of the run budget; unused budget can be reassigned only by deterministic accounting. Stop on completion, insufficient evidence, deadline, cancellation or exhaustion. One schema-repair attempt is permitted within budget; otherwise return explicit failure. Provider retry policy is separate and bounded by the same deadline.
@@ -61,13 +61,13 @@ All profiles consume CTR-022 and emit typed candidates or abstention. Common har
 |---|---|---|---|
 | AGT-001 | assigned source/config observations; bounded source span, symbol and rule lookup | contextual candidate with claim, locator, evidence roles, limitations | eligible source task; preserve static observations if unavailable |
 | AGT-002 | resolved inventory and matching advisory records; package and advisory lookup | interpretation of affected version and available context, no invented reachability | only when additional context question exists; deterministic advisory match remains |
-| AGT-003 | candidate, family predicates and original evidence; scoped lookup | reasoned predicate assessment or abstention; cannot promote failed deterministic gate | selected unresolved/contradictory candidates; needs_review on uncertainty |
-| AGT-004 | local contract pointers and separately attributed imported observations | declaration or observed condition with source-specific evidence | R2 measured gain; deterministic parser/check output remains |
-| AGT-005 | verified policy/resource/role links and source or observation context | scoped contradiction or invariant hypothesis with limitations | R3 verified links only; independent analysis if linkage unresolved |
-| AGT-006 | selected saved report, evidence and coverage; report-scoped search | answer with existing evidence IDs or explicit insufficient evidence | R3 user question; separate budget; no autonomous follow-up |
-| AGT-007 | supported finding, reviewed guidance and exact base reference | proposed scoped diff for human review; never applies it | R4 eligible proposal; guidance-only if unsupported |
+| AGT-003 | candidate, family predicates and original evidence; scoped lookup | reasoned predicate assessment or abstention; cannot promote failed deterministic validation | selected unresolved/contradictory candidates; needs_review on uncertainty |
+| AGT-004 | local contract pointers and separately attributed imported observations | declaration or observed condition with source-specific evidence | applicable Phase 2 contract context; deterministic parser/check output remains |
+| AGT-005 | verified policy/resource/role links and source or observation context | scoped contradiction or invariant hypothesis with limitations | Phase 3 verified links only; independent analysis if linkage unresolved |
+| AGT-006 | selected saved report, evidence and coverage; report-scoped search | answer with existing evidence IDs or explicit insufficient evidence | Phase 3 user question; separate budget; no autonomous follow-up |
+| AGT-007 | supported finding, reviewed guidance and exact base reference | proposed scoped diff for human review; never applies it | Phase 4 eligible proposal; guidance-only if unsupported |
 
-Each profile version includes prompt hash, model capability requirements, output schema version, allowed read functions, evaluation cohort and owner. Review prompt changes as code changes. System instruction, tool output and uploaded text remain distinguishable. No persistent prompt changes from model output. The conditional reviewer is not an independent security authority; its verdict is input to deterministic validation.
+Each profile version includes prompt hash, model capability requirements, output schema version, allowed read functions, functional test cases and owner. Review prompt changes as code changes. System instruction, tool output and uploaded text remain distinguishable. No persistent prompt changes from model output. The conditional reviewer is not an independent security authority; its verdict is input to deterministic validation.
 
 ## Tool adapter and capability onboarding
 | Step | Deliverable | Acceptance |
@@ -76,8 +76,8 @@ Each profile version includes prompt hash, model capability requirements, output
 | Integrate | adapter, parser, normalizer, typed error mapping | valid/empty/malformed output and timeout fixtures |
 | Isolate | approved image and bounded resource profile | host isolation test and no secret exposure |
 | Map | capability, weakness, check and evidence predicate references | no unsupported language or family advertised |
-| Evaluate | positive/clean fixtures and matched comparison | incremental coverage, validity, cost and latency measured |
-| Promote | pinned version and release approval | registry status changed only after gates |
+| Verify | positive, clean, missing-context and failure fixtures | expected output, evidence validity and bounded execution |
+| Enable | pinned version and integrated capability | explicit scope, functional tests and security controls |
 
 A registry entry for each actual engine must use a distinct stable ID; grouped candidates in the baseline table are candidate families, not interchangeable runtime identities. Application analyzers run from the worker. Model-facing read functions are limited to exact evidence lookup, bounded source span, rule/weakness lookup and permitted symbol/context lookup. GitHub write integrations are neither analyzer tools nor model-facing tools. Normalizers preserve source provenance and reject malformed locator references. A tool returning zero observations is not evidence that all checks ran; coverage records remain mandatory.
 
@@ -91,10 +91,10 @@ check_ids: [CHECK-COOKIE-SECURE]
 tool_ids: [TOOL-003]
 optional_agent_ids: [AGT-001]
 validation_policy: VAL-COOKIE-SECURE
-release: R1
+phase: Phase 1
 support_state: planned
 ```
-Exact framework/version ranges, rule identifiers and fixtures must be pinned before promotion. Coverage is generated from capabilities plus run outcomes, not inferred from the number of catalog entries.
+Exact framework/version ranges, rule identifiers and fixtures must be pinned before enabling. Coverage is generated from capabilities plus run outcomes, not inferred from the number of catalog entries.
 
 ## Code indexing and retrieval lifecycle
 1. Enumerate normalized paths and classify language/framework; retain excluded and unsupported records.
@@ -107,4 +107,4 @@ Exact framework/version ranges, rule identifiers and fixtures must be pinned bef
 ## Model connection and memory lifecycle
 Connection states: pending_verification, ready, unavailable, revoked. Verification tests structured responses without sending customer code. A review pins connection reference, effective model identifier, profile and budget. On rate limit use bounded backoff; invalid credentials disable subsequent use and report safe error; provider outage preserves deterministic results. Record actual usage or unknown, never invent cost. Secret rotation must not silently move a running review to a different model or provider.
 
-Memory reads resolve scope and version at use time. Working context is discarded on task termination; checkpoints are immutable attempt records; project context is owner-approved factual metadata, not executable instructions. History is retrieved from the canonical finding/report store. Cache entries include dependency versions and expiry; invalidation follows artifact deletion, policy changes or version changes. Revocation prevents further retrieval immediately. Retention and audit are governed by platform security. Evaluate cold and warm runs separately; no semantic cache reuse across accounts.
+Memory reads resolve scope and version at use time. Working context is discarded on task termination; checkpoints are immutable attempt records; project context is owner-approved factual metadata, not executable instructions. History is retrieved from the canonical finding/report store. Cache entries include dependency versions and expiry; invalidation follows artifact deletion, policy changes or version changes. Revocation prevents further retrieval immediately. Retention and audit are governed by platform security. no semantic cache reuse across accounts.

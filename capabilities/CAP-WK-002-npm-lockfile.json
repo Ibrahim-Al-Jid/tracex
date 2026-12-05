@@ -22,7 +22,7 @@
       "reason": "no supported lockfile found, so the dependency task was skipped"
     }
   },
-  "support_state": "experimental",
+  "support_state": "implemented",
   "evidence_requirements": [
     "lockfile_path_package_version_advisory_id"
   ],

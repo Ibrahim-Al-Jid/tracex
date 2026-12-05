@@ -1,6 +1,6 @@
 {
   "_comment": "Starting values, decided in ADR-016 with reasoning. They are not measured on production workloads. Change a value only with an ADR update.",
-  "_unenforced": "Declared but NOT enforced yet, so do not assume any of it happens: openapi_or_policy_bytes, observations_max_bytes, observations_max_records, raw_diagnostic_ttl_seconds, audit_retention_days, backup_retention_days. They are loaded and validated and nothing reads them: the retention values need a decision about what may be deleted, and the intake sizes belong to R2.",
+  "_unenforced": "Declared but NOT enforced yet, so do not assume any of it happens: openapi_or_policy_bytes, observations_max_bytes, observations_max_records, raw_diagnostic_ttl_seconds, audit_retention_days, backup_retention_days. They are loaded and validated and nothing reads them: the retention values need a decision about what may be deleted, and the intake sizes belong to Phase 2.",
   "version": "2026-12-04.starting-5",
   "zip_max_compressed_bytes": 52428800,
   "zip_max_expanded_bytes": 262144000,

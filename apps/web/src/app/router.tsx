@@ -13,7 +13,7 @@ import { SettingsPage } from "../pages/SettingsPage";
 /**
  * The single route registry. Public: "/". Private: "/projects", "/projects/:projectId/overview",
  * "/projects/:projectId/intake", "/projects/:projectId/scans/:scanId", "/settings".
- * "/auth/*" and "/v1/*" are served by the API, never by this router. Later releases add their routes here, behind their feature gate.
+ * "/auth/*" and "/v1/*" are served by the API, never by this router. Later development phases add routes here as their features are implemented.
  */
 export const routes: RouteObject[] = [
   { path: "/", element: <HomePage /> },

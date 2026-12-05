@@ -10,12 +10,12 @@ Evidence levels (a TraceX convention, Blueprint 05, not an external standard):
 * E1 resolvable and attributable: every locator resolves to a file and span in the snapshot.
 * E2 relevant to the claim: E1, and a deterministic tool or reviewed check produced an observation for it.
 * E3 every family predicate holds, the capability behind it is ``supported`` and no contradiction stands.
-* E4 independent verification in an authorised environment. Nothing in R1 produces it.
+* E4 independent verification in an authorised environment. Nothing in Phase 1 produces it.
 
 State: E0 is ``rejected``; E3 is ``validated``; everything between is ``needs_review``. A weakness with no predicates
 defined here cannot reach E3, because the Blueprint says other families stay disabled until their predicates and tests
-exist. The one deterministic gate all current checks fail is ``capability_supported``: every registered check is still
-``experimental``, so every rule-backed candidate is ``needs_review`` today, as it was before this policy existed.
+exist. The deterministic predicate all current checks fail is ``capability_supported``: every registered check is still
+``implemented``, so every rule-backed candidate is ``needs_review`` today, as it was before this policy existed.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Scan routes: create with an Idempotency-Key, list, status, cancel, findings, evidence, report."""
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ class StatusOut(BaseModel):
     failure: FailureOut | None
     stages: list[StageOut]
     agents: list[AgentOut]  # specialist and reviewer runs, empty when no model analysis ran
-    activity: list[ActivityOut]  # persisted model-unit activity of the run (D6, TRX-05); empty before R1.5 units exist
+    activity: list[ActivityOut]  # persisted model-unit activity of the run (D6, TRX-05); empty before specialist units exist
     coverage: CoverageOut | None  # null until a report is published
     report_available: bool
 

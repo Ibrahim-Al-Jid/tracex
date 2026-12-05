@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Upload routes: intents, content upload, artifact finalize with size, digest and archive checks.
 
 The domain is in ``modules/ingestion/service.py`` (the upload) and ``modules/assets/service.py`` (what an upload is

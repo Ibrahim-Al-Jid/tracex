@@ -1,16 +1,16 @@
 # ADR-023: Code index built on a small lexer, not a full parser
 
-Status: **accepted** (4 Dec 2026). Recorded as accepted by the tech lead because the code index it describes (R1.2 C1) is merged and in use. Its text was not re-reviewed line by line in this change. It changes no dependency.
+Status: **accepted** (4 Dec 2026). Recorded as accepted by the tech lead because the code index it describes (Phase 1.2 C1) is merged and in use. Its text was not re-reviewed line by line in this change. It changes no dependency.
 
 ## Context
-Blueprint 04 asks for a bounded code index in R1 (TOOL-006 lists Tree-sitter or the TypeScript compiler API as candidates): symbol spans, import edges, supported Express routes and middleware, unresolved edges kept separate, parser errors visible, and no execution of customer code.
+Blueprint 04 asks for a bounded code index in Phase 1 (TOOL-006 lists Tree-sitter or the TypeScript compiler API as candidates): symbol spans, import edges, supported Express routes and middleware, unresolved edges kept separate, parser errors visible, and no execution of customer code.
 
 ## Decision
 `backend/src/tracex/modules/code_intelligence/` uses a tokenizer written with the standard library (`lexer.py`) and reviewed extraction patterns (`indexer.py`). It understands comments, strings, template literals, regex literals and bracket matching, and finds declarations, imports, exports, router bindings and `router.get/post/use/...` calls.
 
 Why not Tree-sitter or the TypeScript compiler now:
 - Either one adds a dependency, so a new lock entry, a licence record (ADR-012) and a version manifest change, and the compiler API needs Node in the worker image.
-- R1 needs routes, imports and spans, not types or whole-program flow.
+- Phase 1 needs routes, imports and spans, not types or whole-program flow.
 
 ## Consequences
 - Edges are syntactic. They are not evidence of runtime reachability (Blueprint 04).

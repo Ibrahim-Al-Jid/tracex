@@ -1,7 +1,7 @@
 """Specialist profiles (Blueprint 04, "Agents" and "Specialist profile specifications").
 
 A profile is data reviewed like code: objective, versioned prompt, schemas, the read functions it may use, scope, limits,
-activation, stopping, fallback and evaluation cohort. Profiles live in ``profiles/<key>/profile.json`` next to their
+activation, stopping and fallback. Profiles live in ``profiles/<key>/profile.json`` next to their
 ``prompt.md``. There is one profile per role, never one per weakness.
 
 Two things are checked when profiles load, so a change cannot slip in unreviewed:
@@ -58,7 +58,7 @@ class AgentProfile(Contract):
     key: str = Field(pattern=r"^[a-z][a-z_]*$")
     display_name: str = Field(min_length=3, max_length=60)
     version: str = Field(min_length=1, max_length=20)
-    release: str
+    phase: str
     owner: str
     role: Literal["specialist", "reviewer"]
     objective: str = Field(min_length=10)
@@ -72,7 +72,6 @@ class AgentProfile(Contract):
     limits: ProfileLimits
     stopping: tuple[str, ...] = Field(min_length=1)
     fallback: str = Field(min_length=5)
-    evaluation_cohort: str = Field(min_length=5)
     prompt_file: str
     prompt_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     prompt: str = Field(default="", repr=False)

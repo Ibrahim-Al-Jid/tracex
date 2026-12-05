@@ -30,7 +30,7 @@
       "express-session"
     ]
   },
-  "support_state": "experimental",
+  "support_state": "implemented",
   "evidence_requirements": [
     "file_and_line_locator"
   ],

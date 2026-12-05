@@ -17,12 +17,7 @@ Python dependency beyond the standard library for seeding.
 
 ## Running it
 
-1. A stack to point at. `docker compose up -d postgres api` gives Postgres and the API on `127.0.0.1:8000`. The worker
-   is not in `compose.yaml` (it needs bubblewrap), so the second half of the comparison is a worker you start yourself:
-
-   ```
-   cd backend && TRACEX_DATABASE_URL=... python -m tracex.worker.main
-   ```
+1. Use a disposable local test stack, not production. `docker compose up -d postgres api` starts Postgres and the API on `127.0.0.1:8000`. For the idle-worker scenario, stop any running worker with `docker compose stop worker`. For the active-worker scenario, start it with `docker compose up -d worker` and check its health with `docker compose ps worker`. The worker requires a host that supports the configured bubblewrap isolation.
 
 2. Seed once per stack:
 
@@ -69,8 +64,7 @@ second is above the scan bucket's sustained rate in the same way, which is why a
 
 - Every request carries a `name` tag, so the per-endpoint numbers are `http_req_duration{name:status}`,
   `{name:report}`, `{name:upload_finalize}` and so on, next to the whole-run `http_req_duration`.
-- A threshold failing makes k6 exit non-zero, so a run is a pass or a fail against the section 3 targets, not a
-  judgement call.
+- A threshold failing makes k6 exit non-zero. These are operational performance checks against the section 3 targets, not development-phase prerequisites.
 - `scan_create_refused` counts creations that were not accepted. One account may hold one active review
   (ADR-016, `active_reviews_per_account`), so the mixed scenario creates and cancels immediately; a refusal means a
   previous scan had not closed yet, not that the write path failed.

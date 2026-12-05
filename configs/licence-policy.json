@@ -39,13 +39,6 @@
       "source": "this repository"
     }
   },
-  "datasets": {
-    "ossf-cve-benchmark": {
-      "licence": "MIT",
-      "use": "metadata copied unchanged into evaluation/datasets/ossf-cve-benchmark; analysed source code is downloaded from the upstream projects (each under its own licence) and is not committed",
-      "source": "https://github.com/ossf-cve-benchmark/ossf-cve-benchmark"
-    }
-  },
   "advisory_snapshots": {
     "osv-npm": {
       "licence": "CC-BY-4.0 for GitHub Advisory Database records (each record keeps its own id and origin)",

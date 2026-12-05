@@ -19,7 +19,7 @@
     ],
     "not_applicable_reason": "no lockfile in the snapshot"
   },
-  "support_state": "experimental",
+  "support_state": "implemented",
   "evidence_requirements": [
     "file_and_line_locator"
   ],

@@ -13,7 +13,7 @@ from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
 from tracex.core.settings import Settings
 
-TARGET = repo_root() / "contracts" / "openapi" / "tracex-r1.openapi.json"
+TARGET = repo_root() / "contracts" / "openapi" / "tracex.openapi.json"
 
 
 def render() -> str:

@@ -1,4 +1,4 @@
-# R1.6 review passes
+# Phase 1.5 review passes
 
 The instruction was to review the seven stages (D1–D7) thirty times. This is the record: what each pass looked at,
 what it found, and where the finding was fixed. A pass that found nothing says so, because a log that only lists

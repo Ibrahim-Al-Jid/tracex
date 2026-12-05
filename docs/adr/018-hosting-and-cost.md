@@ -32,7 +32,6 @@ No prices are given here because none were quoted. Needed from the decision make
 ## Sequence
 Hosting comes last. Nothing that is being built or reviewed now waits on it. Three pieces of work need a hosted environment and are
 therefore sequenced after it, not blocked by an open question today:
-- the pilot against a hosted analyser;
 - verification of the Docker host (the rootless OCI backend and the compose stack on a real host);
 - verification of isolation on the dedicated analyzer host.
 Until hosting happens these three are **not verified**. Sequencing them later does not count as verifying them.

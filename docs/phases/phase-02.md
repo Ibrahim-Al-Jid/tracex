@@ -1,0 +1,9 @@
+# Phase 2
+
+Status: Planned; implementation not established by this snapshot.
+
+| Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
+|---|---|---|---|---|
+| E1 | Phase 2 | P5/G1/Q1 | API/AppSec | OpenAPI and imported evidence; TEST-007 |
+
+Use the [Blueprint](../../TraceX_Blueprint/08-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](../roadmap.md).

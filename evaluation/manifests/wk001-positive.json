@@ -1,2 +1,0 @@
-{"case_id": "wk001-positive", "source": "rules/configuration/fixtures/positive", "license": "TraceX-authored synthetic", "synthetic": true,
- "expected": [{"weakness_id": "WK-001", "path": "app.js"}]}

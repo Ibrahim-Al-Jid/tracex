@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Purge entrypoint: one pass over deleted projects, then exit. ``python -m tracex.worker.purge``.
 
 Run it from a scheduler (cron, a systemd timer, a compose ``run`` command). It is not a daemon: one pass

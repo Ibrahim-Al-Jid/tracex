@@ -1,4 +1,4 @@
-# Bounded parallel static analysis (R1.7, F3)
+# Bounded parallel static analysis (Phase 1.6, F3)
 
 A review runs its static-analysis tools (Semgrep, and OSV-Scanner when there is a lockfile) through
 `modules/reviews/static_run.py`. Two forms exist and they must give the same result.
@@ -29,5 +29,5 @@ cancel; and one full review of the `positive` fixture gives the same report seri
 
 Not measured: a speed-up. The fixtures trigger one tool, so the end-to-end test proves the wiring and the parity, not
 the gain. A speed figure needs a repository with a lockfile and both tools on the target analyzer host (F4), and
-belongs in the R1.7 evidence. The specialist (model) stage is not parallel: it shares one review budget and is a
+belongs in the Phase 1.6 evidence. The specialist (model) stage is not parallel: it shares one review budget and is a
 separate decision.

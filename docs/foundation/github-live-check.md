@@ -1,4 +1,4 @@
-# GitHub intake: live check (R1.6 Stage B)
+# GitHub intake: live check (Phase 1.5 Stage B)
 
 The intake code is tested offline against a stub and a mock transport. This page describes the one check that talks to
 the real GitHub API, and what has and has not been run.

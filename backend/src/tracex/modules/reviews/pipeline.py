@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Thin vertical spike: queued job -> isolated static analysis -> evidence -> findings -> published report.
 
 Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls unless
@@ -8,7 +8,7 @@ locators and digests, never source snippets.
 
 D6 added persisted activity and partial recovery on top of the spike flow: the static-analysis unit
 commits its tool runs and observations with an immutable checkpoint, a reclaimed job resumes from
-committed checkpoints instead of re-running the tools, model units (R1.5, handed in by the caller) run
+committed checkpoints instead of re-running the tools, model units (Phase 1, handed in by the caller) run
 through ``intelligence/orchestration/units.py`` with persisted activity and a static fallback, and the
 published report's coverage says exactly what ran, including the units that did not.
 """
@@ -494,7 +494,7 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
             pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
             # The config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2). It is
             # written for provenance and no endpoint reads it back yet; the run manifest read that will (blueprint 03,
-            # "immutable; R1") belongs to a later stage, so the column is recorded here rather than dropped.
+            # "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
             tool_run_id = c.execute(
                 text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
                      "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
@@ -687,7 +687,7 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
                 ev_ids.append(ev_row)
                 ev_entries.append({"id": str(ev_row), "locator": loc, "content_digest": files[loc["path"]].digest,
                                    "source_kind": "agent_observation" if agent_obs else "tool_observation"})
-            status = decision.state  # the validation policy decides (ADR-031); experimental capability stays needs_review
+            status = decision.state  # the validation policy decides (ADR-031); non-supported capability stays needs_review
             service.record_candidate(
                 c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk, evidence_ids=ev_ids, status=status,
                 candidate_rationale=(
