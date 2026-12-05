@@ -8,6 +8,7 @@ stops it.
 
 from __future__ import annotations
 
+import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -80,3 +81,46 @@ def test_a_cancel_while_the_tool_runs_ends_the_run_as_cancelled(env, monkeypatch
     # Ingest had already finished; the tool that was running is cancelled and so is everything after it, with nothing
     # left queued or running.
     assert (states["ingest"], states["static_analysis"], states["report"]) == ("completed", "cancelled", "cancelled")
+
+
+class _FakeProc:
+    """A process whose first wait times out and whose next one answers, so the poll loop can be driven without a sandbox."""
+
+    pid = 0
+    args = ["runner"]
+
+    def __init__(self, first: BaseException) -> None:
+        self.first = first
+
+    def communicate(self, timeout=None):  # noqa: ANN001, ANN201
+        if self.first is not None:
+            exc, self.first = self.first, None
+            raise exc
+        return "", ""
+
+    def wait(self, timeout=None):  # noqa: ANN001, ANN201
+        return 0
+
+
+def test_a_stop_check_that_fails_is_not_a_stop_and_the_tool_is_still_stopped(monkeypatch) -> None:
+    """Fails if should_stop() is called without a try: the pipeline's check is a database read, so a transient error
+    used to leave this loop as an exception with the sandbox still running to its own wall limit."""
+    stops: list[object] = []
+    monkeypatch.setattr(dispatcher, "_stop", lambda proc: stops.append(proc))
+
+    def should_stop():
+        raise RuntimeError("the database answered badly")
+
+    proc = _FakeProc(subprocess.TimeoutExpired("runner", 1))
+    with pytest.raises(subprocess.TimeoutExpired):  # the deadline decides, not the failed check
+        dispatcher._poll_process(proc, should_stop, "semgrep", time.monotonic() - 1, 150)
+    assert proc in stops, "the sandbox was left running"
+
+
+def test_a_wait_that_fails_stops_the_sandbox_before_the_exception_goes_on(monkeypatch) -> None:
+    stops: list[object] = []
+    monkeypatch.setattr(dispatcher, "_stop", lambda proc: stops.append(proc))
+    proc = _FakeProc(OSError("the pipe broke"))
+    with pytest.raises(OSError, match="the pipe broke"):
+        dispatcher._poll_process(proc, lambda: False, "semgrep", time.monotonic() + 60, 150)
+    assert proc in stops, "an exception left the sandbox running"
