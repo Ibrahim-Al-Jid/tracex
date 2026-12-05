@@ -80,7 +80,9 @@ export function InventoryPage() {
             </label>
             {snapshot !== null && (
               <p className="text-xs text-fg-subtle">
+                {/* One page of files at a time and no total from the API, so this counts the files loaded. */}
                 Read {formatDate(snapshot.created_at)} · {files.length} {files.length === 1 ? "file" : "files"} indexed
+                {inventory.hasNextPage ? " so far" : ""}
               </p>
             )}
           </div>

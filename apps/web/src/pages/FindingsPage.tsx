@@ -91,7 +91,10 @@ export function FindingsPage() {
         <div>
           <h1 id="findings-h" className="text-2xl font-semibold tracking-tight">Findings</h1>
           <p className="mt-1 text-xs text-fg-subtle">
-            {scanId === "" ? "No review to read yet." : `Review ${scanId} · ${rows.length} ${rows.length === 1 ? "finding" : "findings"}`}
+            {scanId === ""
+              ? "No review to read yet."
+              // The list is read one page at a time and the API sends no total, so this counts what is loaded.
+              : `Review ${scanId} · ${rows.length} ${rows.length === 1 ? "finding" : "findings"}${findings.hasNextPage ? " so far" : ""}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
