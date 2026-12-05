@@ -99,8 +99,10 @@ def memory():
 
 def symlink_escape():
     # In scratch, not in the output directory: a link under out is a link the caller would follow, and the runner
-    # refuses one, so a probe link there would fail every other isolation test.
-    os.symlink("/etc/passwd", "/tmp/link")
+    # refuses one, so a probe link there would fail every other isolation test. The target is the host file the test
+    # created, not /etc/passwd: the probe image has its own /etc/passwd, so a link to it resolves to the container's
+    # own file and proves nothing about reaching the host.
+    os.symlink(os.environ.get("PROBE_HOST_SECRET", "/etc/passwd"), "/tmp/link")
     return open("/tmp/link").read()[:20]
 
 
