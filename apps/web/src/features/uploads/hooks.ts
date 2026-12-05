@@ -1,11 +1,29 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createAsset, createUploadIntent, declareAsset, finalizeUpload, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../api/client";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createAsset, createUploadIntent, declareAsset, finalizeUpload, getInventory, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
 import { sha256Hex } from "../../lib/digest";
 
 export function artifactKeys(account: string, projectId: string) {
   return ["account", account, "projects", projectId, "artifacts"] as const;
+}
+
+export function inventoryKeys(account: string, projectId: string, artifactVersionId: string) {
+  return ["account", account, "projects", projectId, "inventory", artifactVersionId] as const;
+}
+
+/** One artifact version's file inventory, one page at a time, on the cursor the API answers with. */
+export function useInventory(projectId: string, artifactVersionId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useInfiniteQuery({
+    queryKey: inventoryKeys(account_id, projectId, artifactVersionId),
+    queryFn: ({ pageParam }) => getInventory(client, projectId, artifactVersionId, { cursor: pageParam }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    enabled: projectId !== "" && artifactVersionId !== "",
+    retry: false,
+  });
 }
 
 export function assetKeys(account: string, projectId: string) {

@@ -220,6 +220,10 @@ export const declareAsset = (c: ApiClient, projectId: string, assetId: string, b
     `/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`, body);
 export const listArtifacts = (c: ApiClient, projectId: string) =>
   c.request<ArtifactList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/artifacts`);
+/** The files one artifact version was found to hold. `snapshot` null means no review has read the version yet. */
+export const getInventory = (c: ApiClient, projectId: string, artifactVersionId: string, page: PageQuery = {}) =>
+  c.request<components["schemas"]["InventoryOut"]>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/artifacts/${encodeURIComponent(artifactVersionId)}/inventory${pageQuery(page)}`);
 export const createUploadIntent = (c: ApiClient, projectId: string, body: { asset_id: string; expected_size: number; expected_digest: string }) =>
   c.request<UploadIntent>("POST", `/v1/projects/${encodeURIComponent(projectId)}/upload-intents`, body);
 export const finalizeUpload = (c: ApiClient, projectId: string, intentId: string) =>

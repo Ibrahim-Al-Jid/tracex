@@ -1,0 +1,129 @@
+// Owner 2, M6: what a review actually read out of one artifact version, file by file, with the two states that look
+// alike and are not: a version no review has read yet, and a review that read it and could index nothing.
+import { ChevronRight, FileSearch } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { ProjectTabs } from "../features/projects/ProjectTabs";
+import { useProject } from "../features/projects/hooks";
+import { useArtifacts, useInventory } from "../features/uploads/hooks";
+import { formatDate } from "../lib/date";
+import { describeError } from "../lib/errors";
+
+export function InventoryPage() {
+  const { projectId = "" } = useParams();
+  const project = useProject(projectId);
+  const artifacts = useArtifacts(projectId);
+  const [params, setParams] = useSearchParams();
+  const chosen = params.get("artifact") ?? "";
+  const versions = artifacts.data?.items ?? [];
+  // Without a choice the newest version is read, which is the one a reader almost always means.
+  const versionId = chosen !== "" ? chosen : (versions[0]?.artifact_version_id ?? "");
+  const inventory = useInventory(projectId, versionId);
+
+  const files = inventory.data?.pages.flatMap((p) => p.items) ?? [];
+  const snapshot = inventory.data?.pages[0]?.snapshot ?? null;
+  const choose = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.set("artifact", id);
+    setParams(next, { replace: true });
+  };
+
+  return (
+    <section aria-labelledby="inventory-h">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
+        <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
+        <ChevronRight size={12} aria-hidden="true" />
+        <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
+        <ChevronRight size={12} aria-hidden="true" />
+        <span aria-current="page" className="text-fg-muted">Inventory</span>
+      </nav>
+
+      <div className="mt-2">
+        <h1 id="inventory-h" className="text-2xl font-semibold tracking-tight">Inventory</h1>
+        <p className="mt-1 text-xs text-fg-subtle">What a review read out of one uploaded snapshot.</p>
+      </div>
+
+      <ProjectTabs projectId={projectId} />
+
+      {artifacts.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading snapshots…</p>}
+      {artifacts.isError && <p role="alert" className="mt-4 text-sm text-danger">{describeError(artifacts.error)}</p>}
+
+      {artifacts.isSuccess && versions.length === 0 && (
+        <div className="mt-4 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
+          <FileSearch size={22} aria-hidden="true" className="mx-auto text-fg-subtle" />
+          <p className="mt-3 text-sm font-medium">No snapshots yet</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">Upload an archive on the project overview; its inventory appears here once a review reads it.</p>
+          <Button variant="outline" size="sm" className="mt-3" asChild>
+            <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
+          </Button>
+        </div>
+      )}
+
+      {versions.length > 0 && (
+        <>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <label htmlFor="inventory-version" className="text-xs text-fg-subtle">
+              <span className="mb-1 block">Snapshot</span>
+              <select
+                id="inventory-version"
+                className="min-h-6 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+                value={versionId}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {versions.map((v) => (
+                  <option key={v.artifact_version_id} value={v.artifact_version_id}>
+                    {v.kind} · {formatDate(v.created_at)} · {v.digest.slice(0, 12)}…
+                  </option>
+                ))}
+              </select>
+            </label>
+            {snapshot !== null && (
+              <p className="text-xs text-fg-subtle">
+                Read {formatDate(snapshot.created_at)} · {files.length} {files.length === 1 ? "file" : "files"} indexed
+              </p>
+            )}
+          </div>
+
+          {inventory.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading inventory…</p>}
+          {inventory.isError && (
+            <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
+              <p>{describeError(inventory.error)}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => void inventory.refetch()}>Try again</Button>
+            </div>
+          )}
+
+          {inventory.isSuccess && snapshot === null && (
+            <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+              No review has read this snapshot yet, so there is nothing indexed to show.
+            </p>
+          )}
+
+          {inventory.isSuccess && snapshot !== null && files.length === 0 && (
+            <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+              A review read this snapshot and found no file it could index.
+            </p>
+          )}
+
+          {files.length > 0 && (
+            <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
+              {files.map((f) => (
+                <li key={`${f.path}-${f.digest}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                  <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{f.path}</span>
+                  {f.language !== null && <Badge tone="neutral">{f.language}</Badge>}
+                  <Badge tone={f.parse_state === "parsed" ? "ok" : "warn"}>{f.parse_state}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {inventory.hasNextPage && (
+            <Button variant="outline" size="sm" className="mt-4" disabled={inventory.isFetchingNextPage} onClick={() => void inventory.fetchNextPage()}>
+              {inventory.isFetchingNextPage ? "Loading…" : "Load more files"}
+            </Button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
