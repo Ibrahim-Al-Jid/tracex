@@ -18,9 +18,9 @@ outside a partition. The maintenance pass keeps that window open (``modules.main
 from alembic import op
 
 revision = "0023"
-#: 0022 (snapshot exclusions, PR #218) also revises 0021. Whichever lands second rebases onto the other; this one
-#: does not depend on that column, so its down_revision is 0021 until then.
-down_revision = "0021"
+#: 0022 (snapshot exclusions) landed first, so this revises 0022 and the chain has one head. It does not depend on
+#: that migration's column; the order is only what keeps alembic at a single head.
+down_revision = "0022"
 branch_labels = None
 depends_on = None
 
