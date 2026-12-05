@@ -17,8 +17,9 @@ bytes it wrote if the process dies in between.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Engine, text
@@ -29,6 +30,18 @@ from tracex.modules.projects.purge import purge_due_projects
 from tracex.modules.reviews.tool_cache import sweep_expired
 
 log = logging.getLogger("tracex.maintenance")
+
+#: The partitioned tables and the column each is partitioned on.
+PARTITIONED: dict[str, str] = {"audit_events": "occurred_at", "security_events": "created_at"}
+
+#: Months kept open ahead of now, so an insert never lands outside a partition.
+PARTITION_MONTHS_AHEAD = 2
+
+#: The smallest audit window the pass will honour. A value below this drops no partition: the number comes from
+#: configuration, and a typo or a bad override must not be able to delete the trail it exists to keep.
+AUDIT_RETENTION_FLOOR_DAYS = 30
+
+_PARTITION_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 @dataclass(frozen=True)
@@ -42,6 +55,8 @@ class MaintenanceReport:
     intent_objects: int = 0
     idempotency_records: int = 0
     cache_entries: int = 0
+    audit_partitions: int = 0
+    partitions_created: int = 0
 
 
 def _referenced(conn: Any, project_id: Any, key: str) -> bool:
@@ -114,6 +129,73 @@ def expire_idempotency_records(engine: Engine, limits: Limits, now: datetime, *,
     return int(removed or 0)
 
 
+def _month_start(moment: datetime, offset: int = 0) -> datetime:
+    """The first instant of the month ``offset`` months from ``moment``, in UTC."""
+    total = moment.year * 12 + (moment.month - 1) + offset
+    return moment.replace(year=total // 12, month=total % 12 + 1, day=1, hour=0, minute=0, second=0,
+                          microsecond=0, tzinfo=moment.tzinfo or UTC)
+
+
+def ensure_partitions(engine: Engine, now: datetime, *, months_ahead: int = PARTITION_MONTHS_AHEAD) -> int:
+    """Create the month partitions from this month to ``months_ahead`` that do not exist yet. Returns how many.
+
+    Audit and security events are partitioned by month (migration 0023), so an insert for a month with no partition
+    fails. This is the step that keeps that from happening: every pass makes sure the current month and the two after
+    it exist, and a pass runs every 15 minutes (ADR-034), so a deployment is never a month late.
+    """
+    created = 0
+    with engine.begin() as conn:
+        for table, _key in PARTITIONED.items():
+            for offset in range(months_ahead + 1):
+                start, end = _month_start(now, offset), _month_start(now, offset + 1)
+                name = f"{table}_{start:%Y_%m}"
+                if conn.execute(text("SELECT to_regclass(:n)"), {"n": name}).scalar() is not None:
+                    continue
+                # DDL takes no bound parameters in the partition bound, and both values are ours: a generated name
+                # and two ISO timestamps from _month_start.
+                conn.execute(text(f"CREATE TABLE {name} PARTITION OF {table} "
+                                  f"FOR VALUES FROM ('{start.isoformat()}') TO ('{end.isoformat()}')"))
+                created += 1
+    return created
+
+
+def drop_expired_partitions(engine: Engine, limits: Limits, now: datetime, *, table: str) -> int:
+    """Drop the partitions of one table whose whole range ends before the retention window. Returns how many.
+
+    A partition is dropped whole, which is a schema operation: no row is ever deleted, so the immutability trigger
+    (ADR-027) is untouched and an in-window row still cannot be deleted by anything. A window below
+    ``AUDIT_RETENTION_FLOOR_DAYS`` drops nothing and logs why.
+    """
+    if limits.audit_retention_days < AUDIT_RETENTION_FLOOR_DAYS:
+        log.error("audit retention %s days is below the %s day floor; dropping no partition",
+                  limits.audit_retention_days, AUDIT_RETENTION_FLOOR_DAYS)
+        return 0
+    cutoff = now - timedelta(days=limits.audit_retention_days)
+    dropped = 0
+    with engine.begin() as conn:
+        bounds = conn.execute(
+            text("SELECT c.relname AS name, pg_get_expr(c.relpartbound, c.oid) AS bound "
+                 "FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid "
+                 "JOIN pg_class p ON p.oid = i.inhparent WHERE p.relname = :t"),
+            {"t": table}).all()
+        for name, bound in bounds:
+            found = re.search(r"TO \('([^']+)'\)", bound or "")
+            if found is None or not _PARTITION_NAME.fullmatch(name):
+                continue  # a DEFAULT partition has no upper bound, and is never dropped
+            upper = datetime.fromisoformat(found.group(1))
+            if upper.tzinfo is None:
+                upper = upper.replace(tzinfo=UTC)
+            if upper <= cutoff:
+                conn.execute(text(f"DROP TABLE {name}"))
+                dropped += 1
+    return dropped
+
+
+def expire_audit_events(engine: Engine, limits: Limits, now: datetime) -> int:
+    """Retention for audit and security events: drop the month partitions wholly outside the window."""
+    return sum(drop_expired_partitions(engine, limits, now, table=table) for table in PARTITIONED)
+
+
 def run_pass(
     engine: Engine,
     store: ObjectStore,
@@ -124,11 +206,13 @@ def run_pass(
     intent_limit: int = 200,
     key_limit: int = 1000,
 ) -> MaintenanceReport:
-    """One maintenance pass: purge, then the two sweeps. Safe to run again immediately."""
+    """One maintenance pass: purge, the sweeps, then the partition window. Safe to run again immediately."""
     purged = purge_due_projects(engine, store, limits, now, limit=project_limit)
     expired, intent_objects = expire_upload_intents(engine, store, now, limit=intent_limit)
     keys = expire_idempotency_records(engine, limits, now, limit=key_limit)
     cached = sweep_expired(engine, store, now)
+    created = ensure_partitions(engine, now)
+    audit = expire_audit_events(engine, limits, now)
     report = MaintenanceReport(
         projects=len(purged),
         rows=sum(item.rows_removed for item in purged),
@@ -137,6 +221,8 @@ def run_pass(
         intent_objects=intent_objects,
         idempotency_records=keys,
         cache_entries=cached,
+        audit_partitions=audit,
+        partitions_created=created,
     )
     log.info(
         "maintenance pass finished: %d projects (%d rows, %d object versions), %d intents expired (%d object versions), "
