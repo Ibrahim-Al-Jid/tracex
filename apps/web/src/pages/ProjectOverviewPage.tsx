@@ -1,6 +1,6 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
-import { ArrowRight, ChevronRight, FolderGit2, PlayCircle, ScrollText } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, ChevronRight, FolderGit2, Pencil, PlayCircle, ScrollText } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -14,6 +14,7 @@ import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 import { formatBytes } from "../lib/upload-validation";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
+import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
 
 const runTone: Record<string, BadgeTone> = {
   completed: "ok",
@@ -33,6 +34,9 @@ export function ProjectOverviewPage() {
   const startScan = useCreateScan(projectId);
   // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
   const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  // A rename closes the dialog, so focus lands on the heading that now carries the new name.
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   if (project.isPending) return <p role="status">Loading…</p>;
   if (project.error instanceof ApiError && project.error.status === 404) {
@@ -53,7 +57,7 @@ export function ProjectOverviewPage() {
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 id="overview-h" className="text-2xl font-semibold tracking-tight">{p.name}</h1>
+          <h1 id="overview-h" ref={headingRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">{p.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
             <Badge tone={p.state === "active" ? "ok" : "warn"}>{p.state}</Badge>
             <span>Created {formatDate(p.created_at)}</span>
@@ -62,6 +66,9 @@ export function ProjectOverviewPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setRenaming(true)}>
+            <Pencil size={13} aria-hidden="true" /> Rename
+          </Button>
           <Button variant="outline" size="sm" asChild>
             <Link to={`/projects/${projectId}/intake`}>
               <FolderGit2 size={13} aria-hidden="true" /> Import from GitHub
@@ -145,6 +152,14 @@ export function ProjectOverviewPage() {
           )}
         </section>
       </div>
+
+      <RenameProjectDialog
+        projectId={projectId}
+        currentName={p.name}
+        open={renaming}
+        onOpenChange={setRenaming}
+        onRenamed={() => headingRef.current?.focus()}
+      />
     </section>
   );
 }
