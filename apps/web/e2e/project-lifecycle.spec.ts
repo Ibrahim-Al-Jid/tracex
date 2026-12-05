@@ -21,13 +21,16 @@ async function store(page: Page) {
       projects.push(created);
       return r.fulfill(json(201, created));
     }
-    return r.fulfill(json(200, { items: projects, next_cursor: null }));
+    return r.fulfill(json(200, { items: projects.filter((p) => p.state !== "deleting"), next_cursor: null }));
   });
   await page.route(/\/v1\/projects\/p\d+(\/.*)?$/, async (r) => {
     const url = new URL(r.request().url());
     const id = url.pathname.split("/")[3] ?? "";
     const found = projects.find((p) => p.id === id);
-    if (found === undefined) return r.fulfill(json(404, { code: "not_found", message: "No such project." }));
+    const restoring = r.request().method() === "POST" && url.pathname.endsWith("/restore");
+    if (found === undefined || (found.state === "deleting" && !restoring)) {
+      return r.fulfill(json(404, { code: "not_found", message: "No such project." }));
+    }
     const method = r.request().method();
     if (method === "PATCH") {
       found.name = (r.request().postDataJSON() as { name: string }).name;
@@ -35,7 +38,8 @@ async function store(page: Page) {
     }
     if (method === "DELETE") {
       found.state = "deleting";
-      return r.fulfill(json(202, { id: found.id, state: found.state, purge_after: "2026-12-09T10:00:00Z" }));
+      // The API answers the delete with the state alone, and a deleted project is no longer readable.
+      return r.fulfill(json(202, { state: "deleting" }));
     }
     if (method === "POST" && url.pathname.endsWith("/restore")) {
       found.state = "active";

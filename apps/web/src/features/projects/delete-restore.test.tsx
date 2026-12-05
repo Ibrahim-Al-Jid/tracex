@@ -15,18 +15,22 @@ const project = (state: string) => ({ id: "p1", name: "Alpha", state, created_at
 function setup(overrides: Record<string, Handler | Response> = {}) {
   const calls: string[] = [];
   let stored = project("active");
+  // A deleted project is not readable any more: the API answers 404 for it and drops it from the list, so the mocks do
+  // the same. Anything the screen still shows after a delete has to come from the delete it made, not from a re-read.
+  let deleted = false;
   const handlers: Record<string, Handler | Response> = {
-    "GET /v1/projects": () => json(200, { items: [stored], next_cursor: null }),
-    "GET /v1/projects/p1": () => json(200, stored),
+    "GET /v1/projects": () => json(200, { items: deleted ? [] : [stored], next_cursor: null }),
+    "GET /v1/projects/p1": () => (deleted ? json(404, { code: "not_found", message: "No such project." }) : json(200, stored)),
     "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
   "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, { items: [] }),
     "DELETE /v1/projects/p1": () => {
-      stored = project("deleting");
-      return json(202, { id: "p1", state: "deleting", purge_after: "2026-12-09T10:00:00Z" });
+      deleted = true;
+      return json(202, { state: "deleting" });
     },
     "POST /v1/projects/p1/restore": () => {
+      deleted = false;
       stored = project("active");
       return json(200, stored);
     },
@@ -51,6 +55,9 @@ function setup(overrides: Record<string, Handler | Response> = {}) {
 }
 
 describe("deleting and restoring a project", () => {
+  // The restore window a delete opens is kept for the tab, so each test starts without one.
+  beforeEach(() => sessionStorage.clear());
+
   it("asks before deleting, then offers the restore the window allows", async () => {
     const { calls } = setup();
 
@@ -60,8 +67,8 @@ describe("deleting and restoring a project", () => {
 
     expect(await screen.findByText("This project is being deleted")).toBeInTheDocument();
     expect(calls).toContain("DELETE /v1/projects/p1");
-    // The delete is announced, not only drawn.
-    await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
+    // The screen changed shape, so focus went to the heading that says what happened.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "This project is being deleted" })).toHaveFocus());
   });
 
   it("restores the project and puts the workspace back as it was", async () => {

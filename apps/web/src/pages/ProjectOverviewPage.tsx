@@ -16,6 +16,7 @@ import { describeError } from "../lib/errors";
 import { formatBytes } from "../lib/upload-validation";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
+import { restoreWindowFor } from "../features/projects/restore-window";
 import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
 
 const runTone: Record<string, BadgeTone> = {
@@ -37,10 +38,26 @@ export function ProjectOverviewPage() {
   // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
   const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
+  // A deleted project stops being readable, so the restore window is what the delete noted, not something this page can
+  // read back: the 404 below is what says the project is in its window.
+  const deletion = restoreWindowFor(projectId);
   // A rename closes the dialog, so focus lands on the heading that now carries the new name.
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   if (project.isPending) return <p role="status">Loading…</p>;
+  // Only a delete made in this tab opens this screen: a project that was never readable is not one being deleted.
+  if (project.error instanceof ApiError && project.error.status === 404 && deletion !== null) {
+    const name = deletion.name === "" ? "This project" : deletion.name;
+    return (
+      <section aria-labelledby="overview-h">
+        <h1 id="overview-h" className="text-2xl font-semibold tracking-tight">{name}</h1>
+        <p className="mt-1 text-xs text-fg-subtle">Its reviews and findings stay readable until the restore window closes.</p>
+        <div className="mt-6">
+          <ProjectLifecycle projectId={projectId} state="deleting" name={name} />
+        </div>
+      </section>
+    );
+  }
   if (project.error instanceof ApiError && project.error.status === 404) {
     return <p role="alert">This project does not exist or you do not have access.</p>;
   }

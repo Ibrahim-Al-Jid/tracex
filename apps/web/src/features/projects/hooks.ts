@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
+import { forgetDelete, rememberDelete } from "./restore-window";
 
 /** Query keys carry the account so a switched identity can never read another account's cache. */
 export const projectKeys = {
@@ -48,14 +49,20 @@ export function useRenameProject(id: string) {
   });
 }
 
-/** Deleting starts the restore window, so the list has to be re-read: the project stays, its state changes. */
+/**
+ * Deleting starts the restore window. The window is noted before the list is re-read, because the re-read is what makes
+ * the project unreadable: the workspace gets a 404 from then on, and the note is all it has left to offer a restore.
+ */
 export function useDeleteProject(id: string) {
   const client = useApiClient();
   const { account_id } = useSession();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => deleteProject(client, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: projectKeys.all(account_id) }),
+    onSuccess: () => {
+      rememberDelete(id, qc.getQueryData<{ name: string }>(projectKeys.one(account_id, id))?.name ?? "");
+      return qc.invalidateQueries({ queryKey: projectKeys.all(account_id) });
+    },
   });
 }
 
@@ -66,6 +73,7 @@ export function useRestoreProject(id: string) {
   return useMutation({
     mutationFn: () => restoreProject(client, id),
     onSuccess: (project) => {
+      forgetDelete(id);
       qc.setQueryData(projectKeys.one(account_id, id), project);
       return qc.invalidateQueries({ queryKey: projectKeys.all(account_id) });
     },
