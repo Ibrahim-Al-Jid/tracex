@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: the R1 exit gate is two arms on the existing holdout (owner 1)
+Ibrahim Hamdy decided on 5 Dec 2026 that R1's pilot is HM and R on the existing 24-case holdout, 1 repeat, point estimate only. `TraceX_Blueprint/08-delivery.md` carries the new gate, the reason (five of seven arms have no harness, 10 holdout positives against about 18 needed, a new reserve is months on free quota), the cost (120 requests, about 1.2 days typical, about 2.9 days at the 12-call ceiling) and the signed decision line. The seven-arm design moves to a later stage with its own gate.
+- Not changed here: `docs/releases/r1-release-manifest.md` and `docs/roadmap.md` still name the seven-arm pilot and need the same edit. No test ran; docs only.
+
 ## Unreleased: the static tool-`errors` policy, narrowed to named non-fatal entries (owner 1)
 Before, any entry in a static tool's `errors` list failed the whole scan with no report, even when the tool exited normally and returned valid findings. Now exactly two entry kinds are a coverage limitation: Semgrep `PartialParsing` and Semgrep `Timeout`, both at level `warn` (`NON_FATAL_TOOL_ERRORS` in `intelligence/tools/dispatcher.py`). Each becomes one sentence in the report's limitations naming the file, the run is marked partial, and the note is kept in the static-analysis checkpoint so a resumed run reports it too.
 - Still fatal: any other entry type, level `error` or no level, an entry with no type or that is not an object, an `errors` value that is not a list, the same types from another tool, and any tool that does not exit ok (the crash is classified before `errors` is read).
