@@ -5,6 +5,11 @@ on:
     branches: [main]
 permissions:
   contents: read
+# A newer push to a pull request stops the older run of the same pull request. Pushes to main are grouped by commit, so
+# no main run is ever cancelled and each keeps its record.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # The backend suite is split over four machines (a matrix of shards) and the required check keeps its name:
   # `backend` below is an aggregate that fails unless the static checks and every shard passed and the shards
@@ -12,6 +17,7 @@ jobs:
   # `backend-static` and `backend-tests (n)` are new check names behind it.
   backend-static:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,6 +35,7 @@ jobs:
       - run: shellcheck scripts/*.sh start.sh stop.sh
   backend-tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +86,7 @@ jobs:
     needs: [backend-static, backend-tests]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Static checks and every shard must have passed
         run: |
@@ -99,6 +107,7 @@ jobs:
           cmp /tmp/collected.txt /tmp/ran.txt
   web:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: apps/web
@@ -114,6 +123,7 @@ jobs:
       - run: npm run build
   web-e2e:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/web
@@ -207,6 +217,7 @@ jobs:
 
   evaluation:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -215,6 +226,7 @@ jobs:
       - run: cd evaluation && PYTHONPATH=. python -m pytest tests -q
   isolation:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     env:
       TRACEX_REQUIRE_ISOLATION: "1"
     steps:
@@ -257,6 +269,7 @@ jobs:
           fi
   docker:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
@@ -301,6 +314,7 @@ jobs:
   # the pipeline red; the numbers are on the job's summary page.
   image-scan:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
