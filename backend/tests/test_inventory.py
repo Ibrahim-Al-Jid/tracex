@@ -7,19 +7,21 @@ no snapshot (nothing has read the version) and a snapshot with no indexed file (
 
 from __future__ import annotations
 
+import json
+
 from sqlalchemy import text
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401
 
 DIGEST = "c" * 64
 
 
-def seed(engine, project_id, artifact_version_id, files, digest=DIGEST):
+def seed(engine, project_id, artifact_version_id, files, digest=DIGEST, exclusions=None):
     """One snapshot of a version plus its indexed files, the way a publishing scan leaves them."""
     with engine.begin() as c:
         snapshot_id = c.execute(
-            text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) "
-                 "VALUES (:p,:a,:d) RETURNING id"),
-            {"p": project_id, "a": artifact_version_id, "d": digest},
+            text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest,exclusions) "
+                 "VALUES (:p,:a,:d,CAST(:x AS jsonb)) RETURNING id"),
+            {"p": project_id, "a": artifact_version_id, "d": digest, "x": json.dumps(exclusions or [])},
         ).scalar_one()
         for path, file_digest, language, state in files:
             c.execute(
@@ -55,11 +57,12 @@ def test_the_endpoint_returns_what_the_scan_stored(env):  # noqa: F811
     assert body["snapshot"]["normalized_digest"] == DIGEST
     assert body["next_cursor"] is None
     # ordered by path, which is the order a keyset cursor walks
-    assert body["items"] == [
-        {"path": "package.json", "digest": "b" * 64, "language": "json", "parse_state": "parsed"},
-        {"path": "src/broken.ts", "digest": "d" * 64, "language": "typescript", "parse_state": "failed"},
-        {"path": "src/server.js", "digest": "a" * 64, "language": "javascript", "parse_state": "parsed"},
+    assert [(i["path"], i["digest"], i["language"], i["parse_state"]) for i in body["items"]] == [
+        ("package.json", "b" * 64, "json", "parsed"),
+        ("src/broken.ts", "d" * 64, "typescript", "failed"),
+        ("src/server.js", "a" * 64, "javascript", "parsed"),
     ]
+    assert body["exclusions"] == []
 
 
 def test_another_account_gets_the_same_404_as_a_missing_project(env):  # noqa: F811
@@ -129,7 +132,8 @@ def test_no_snapshot_yet_is_an_empty_inventory_not_an_error(env):  # noqa: F811
     pid, version = project_with_artifact(cl, h)
     r = inventory(cl, pid, version)
     assert r.status_code == 200, r.text
-    assert r.json() == {"artifact_version_id": version, "snapshot": None, "items": [], "next_cursor": None}
+    assert r.json() == {"artifact_version_id": version, "snapshot": None, "items": [], "next_cursor": None,
+                        "exclusions": []}
 
 
 def test_a_snapshot_that_indexed_nothing_is_a_snapshot_with_no_items(env):  # noqa: F811
@@ -140,3 +144,40 @@ def test_a_snapshot_that_indexed_nothing_is_a_snapshot_with_no_items(env):  # no
     body = inventory(cl, pid, version).json()
     assert body["snapshot"]["id"] == str(snapshot_id)
     assert body["items"] == [] and body["next_cursor"] is None
+
+
+def test_the_inventory_says_what_the_scan_excluded_and_why(env):  # noqa: F811
+    """The card asks for the exclusions with their reasons: what the view must show next to what it looked at."""
+    engine, _, login = env
+    cl, h = login("a")
+    pid, version = project_with_artifact(cl, h)
+    seed(engine, pid, version, [("app.js", "a" * 64, "javascript", "parsed")], exclusions=[
+        {"path": "vendor/bundle.zip", "reason": "nested_archive_not_opened"},
+        {"path": "node_modules/x.js", "reason": "excluded_by_path_rule"},
+    ])
+    body = inventory(cl, pid, version).json()
+    assert body["exclusions"] == [
+        {"path": "vendor/bundle.zip", "reason": "nested_archive_not_opened"},
+        {"path": "node_modules/x.js", "reason": "excluded_by_path_rule"},
+    ]
+
+
+def test_each_file_carries_the_capabilities_that_apply_to_it(env):  # noqa: F811
+    """Eligibility is the coverage rule itself, so the view and the report cannot disagree about a file."""
+    engine, _, login = env
+    cl, h = login("a")
+    pid, version = project_with_artifact(cl, h)
+    seed(engine, pid, version, [
+        ("src/server.js", "a" * 64, "javascript", "parsed"),
+        ("package-lock.json", "b" * 64, "json", "parsed"),
+        ("README.md", "c" * 64, None, "parsed"),
+    ])
+    items = {i["path"]: i for i in inventory(cl, pid, version).json()["items"]}
+    js = items["src/server.js"]["eligible_capabilities"]
+    lock = items["package-lock.json"]["eligible_capabilities"]
+    # A javascript file is eligible for the javascript capabilities and not for the lockfile ones.
+    assert js and "CAP-WK-002-npm-lockfile" not in js
+    # A lockfile is eligible for the lockfile capability by name.
+    assert "CAP-WK-002-npm-lockfile" in lock and "CAP-WK-001-express-session" not in lock
+    # A file no capability applies to is in the inventory and eligible for nothing, which is the honest answer.
+    assert items["README.md"]["eligible_capabilities"] == []
