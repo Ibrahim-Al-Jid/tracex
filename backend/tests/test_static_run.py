@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from tracex.intelligence.tools.dispatcher import ToolCancelled
 from tracex.modules.reviews.static_run import run_tools
 
 
@@ -32,3 +33,24 @@ def test_the_cancel_check_reaches_every_tool():
     seen: list[bool] = []
     run_tools(["a", "b"], lambda tool_id, stop: seen.append(stop()), lambda: True)
     assert seen == [True, True]
+
+
+def test_a_cancel_does_not_hide_a_real_failure_in_the_parallel_form():
+    """Fails if the first failure in tool order is raised whatever it is. One tool failing makes the others report a
+    cancel, so with the cancel first in tool order a genuine failure was reported as a cancelled run."""
+    def run_one(tool_id, stop):
+        if tool_id == "a":
+            raise ToolCancelled()  # what the failing sibling causes, and first in tool order
+        raise RuntimeError("b failed")
+
+    with pytest.raises(RuntimeError, match="b failed"):
+        run_tools(["a", "b"], run_one, lambda: False, parallelism=2)
+
+
+def test_a_cancel_is_raised_when_every_failure_is_one():
+    """The other half: when nothing else failed, a cancel is the answer, which is what a stop asked for looks like."""
+    def run_one(tool_id, stop):
+        raise ToolCancelled()
+
+    with pytest.raises(ToolCancelled):
+        run_tools(["a", "b"], run_one, lambda: False, parallelism=2)

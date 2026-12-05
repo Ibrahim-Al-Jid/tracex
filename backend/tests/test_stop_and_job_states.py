@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
+from tests.test_r15_last_proofs import _both
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
@@ -106,3 +107,24 @@ def test_the_heartbeat_and_the_finish_of_a_lost_claim_are_refused_the_same_way(e
         leases.heartbeat(c, None, NOW, 60)  # type: ignore[arg-type]
     with engine.begin() as c, pytest.raises(leases.StaleLease):
         leases.finish(c, None, "cancelled")  # type: ignore[arg-type]
+
+
+def test_a_parallel_run_where_one_tool_failed_and_a_sibling_was_stopped_fails(fresh_db_url, tmp_path, monkeypatch):
+    """Fails on both halves of the audit's finding. The sibling's cancel used to win in tool order, so a genuine failure
+    was reported as a cancelled run; and the cancelled handler closed the stages and the job but never wrote the run
+    row, so the run stayed running with no report and the failure was recorded nowhere."""
+    eng, _w, store, job = _setup(fresh_db_url, tmp_path, _both(tmp_path))
+
+    def one_fails_one_is_stopped(reg, tool_id, *args, **kwargs):
+        if tool_id == "osv-scanner":  # first in tool order: the cancel the failing sibling caused
+            raise ToolCancelled()
+        raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
+
+    monkeypatch.setattr(pipeline, "run_registered_tool", one_fails_one_is_stopped)
+    result = pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=2)
+    assert result == "failed:tool_failed", "a real failure must not be reported as a cancelled run"
+    with eng.connect() as c:
+        state, ended = c.execute(text("SELECT state, ended_at FROM review_runs")).one()
+        assert (state, ended is not None) == ("failed", True), "the run row must be terminal, not left running"
+        assert c.execute(text("SELECT count(*) FROM stage_runs WHERE state IN ('running','queued')")).scalar_one() == 0
+        assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "failed"
