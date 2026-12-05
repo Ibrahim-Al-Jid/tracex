@@ -236,7 +236,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - run: cd apps/web && npm run test:e2e:real
       - if: failure()
-        run: tail -100 /tmp/api.log /tmp/worker.log
+        run: tail -n 100 /tmp/api.log /tmp/worker.log
 
   isolation:
     runs-on: ubuntu-24.04
