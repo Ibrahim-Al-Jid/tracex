@@ -123,7 +123,12 @@ def test_full_probe_every_forbidden_action_fails(dirs, tmp_path, monkeypatch) ->
     assert probe["symlink_escape_read"]["succeeded"] is False, probe["symlink_escape_read"]
     # pid namespace: only a handful of pids visible, none of the host's
     assert len(probe["visible_pids"]) < 15
-    assert probe["nproc_limit"][0] == 256 + res["uid_tasks"]  # the profile's 256 is what the sandbox may add to the user's own tasks
+    if PODMAN:
+        # The container's cap is its own, inside its own user namespace, so the host user's task count is not part of it.
+        assert probe["nproc_limit"][0] == 256
+    else:
+        # The bwrap cap is the real user's, so the profile's 256 is what the sandbox may add on top of what runs now.
+        assert probe["nproc_limit"][0] == 256 + res["uid_tasks"]
     assert probe["cpu_limit"][0] == 120
     if PODMAN:  # Podman has no RLIMIT_AS flag; the memory bound is the cgroup limit (ADR-040)
         assert res["backend"] == "podman"
