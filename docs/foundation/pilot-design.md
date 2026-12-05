@@ -71,8 +71,8 @@ validity >= 95%, zero scope violations, no unsupported validated claims on known
 inconclusive or prefer the simpler configuration by ADR. No superiority claim the numbers do not carry.
 
 ## 11. Prerequisites (from the repo and PDF)
-R1.5 specialists exist but are reachable only via an injected seam and have never run against the corpus; no scan with a real model yet. Needs: provider key (owner),
-hosting and cost approval, R1.5/R1.6 done, staging, owner 4's per-arm budgets, owner 3's frozen snapshot format and rules-only output, second-reader labels, thresholds ratified.
+R1.5 specialists exist but are reachable only via an injected seam and have never run against the corpus; no scan with a real model yet. Needs: a model key the owner holds (a free-tier key is enough; no paid model is a prerequisite),
+R1.5/R1.6 done, staging, owner 4's per-arm budgets, owner 3's frozen snapshot format and rules-only output, second-reader labels, thresholds ratified.
 
 ## 12. Order of work
 1 ratify gates and cohort size. 2 harness skeleton + parity check on R and HM static. 3 dry run on 3 development cases with a fake provider (budget, logging, failure paths).
@@ -92,7 +92,7 @@ None of this is a pilot number. "A real model scan ran" and "the model adds dete
 Prices are in `configs/model-profiles.json` and equal OpenRouter's public list that day: `openai/gpt-5.4-mini` $0.75 input and $4.50 output
 per million tokens; `anthropic/claude-haiku-5.5` $0.10 and $0.50, cheaper but not checked for ZDR, and the shipped catalogue entry that
 keeps ZDR through OpenRouter is gpt-5.4-mini. Whether OpenRouter has a ZDR-eligible endpoint for it was not verified (its endpoint list
-shows no retention field), so confirm before spending.
+shows no retention field). These figures are a comparison only. The pilot does not need them: it runs on free models, sized to their daily quota. A production ZDR claim depends on the provider chosen at deployment; that is a deployment decision, not a prerequisite for building or for a pilot.
 Assumptions: the provisional cap of 24,000 tokens per review (every review hits the cap, which today's 2.5k tokens per call suggests is
 pessimistic), 80% input and 20% output (blended $1.50 per million), three repeats, no retries.
 
