@@ -72,7 +72,19 @@ jobs:
           env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q | grep '::' | sort > /tmp/collected-ids.txt
           test -s /tmp/collected-ids.txt
           wc -l /tmp/collected-ids.txt
-      - run: cd backend && python -m pytest tests -q
+      # -rs lists every skip with its reason. A skip because Semgrep, OSV-Scanner or bubblewrap is missing fails the shard
+      # (scripts/check_skips.py): a broken tool install must not turn into tests that quietly did not run. Skips for a
+      # missing credential (live provider, GitHub App and AWS tests) are expected and only counted.
+      - name: Run this shard
+        run: |
+          set -o pipefail
+          cd backend
+          python -m pytest tests -q -rs | tee /tmp/pytest-out.txt
+      - if: always()
+        name: Check the skips
+        run: |
+          grep '^SKIPPED' /tmp/pytest-out.txt > /tmp/skipped.txt || true
+          python scripts/check_skips.py /tmp/skipped.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -80,6 +92,7 @@ jobs:
           path: |
             /tmp/shard-ids.txt
             /tmp/collected-ids.txt
+            /tmp/skipped.txt
           retention-days: 3
           if-no-files-found: error
   backend:
@@ -105,6 +118,12 @@ jobs:
           sort /tmp/ids/shard-ids-1/collected-ids.txt > /tmp/collected.txt
           echo "collected: $(wc -l < /tmp/collected.txt)  ran across shards: $(wc -l < /tmp/ran.txt)"
           cmp /tmp/collected.txt /tmp/ran.txt
+      - uses: actions/checkout@v4
+      - name: No test was skipped for a missing tool, in any shard
+        run: |
+          set -e
+          ls /tmp/ids/shard-ids-*/skipped.txt
+          python scripts/check_skips.py /tmp/ids/shard-ids-*/skipped.txt
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
