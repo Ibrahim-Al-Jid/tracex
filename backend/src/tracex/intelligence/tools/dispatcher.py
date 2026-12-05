@@ -6,6 +6,7 @@ No arbitrary commands, no uploaded configs: rules come from the repository ``rul
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import signal
@@ -24,6 +25,8 @@ from tracex.intelligence.tools.registry import Registry
 # How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is
 # one cheap read, so it is a second rather than a fraction of one.
 POLL_SECONDS = 1.0
+
+log = logging.getLogger(__name__)
 
 
 #: The numbers of a failed tool run that are safe to log: they are counts and codes the runner measured, never text from
@@ -136,6 +139,47 @@ def _stop(proc: subprocess.Popen[str]) -> None:
             proc.kill()
 
 
+def _stop_asked(should_stop: Callable[[], bool] | None, tool_id: str) -> bool:
+    """Whether a stop was asked for. A check that fails is not a stop.
+
+    The pipeline's check is a database read, so a transient error there used to leave this loop as an exception with the
+    sandbox still running. A check that cannot answer keeps the tool running to its own limits and says so in the log;
+    it never decides the run's state.
+    """
+    if should_stop is None:
+        return False
+    try:
+        return should_stop()
+    except Exception:  # noqa: BLE001 - a check that cannot answer is not a stop
+        log.warning("the stop check failed for tool %s; treating it as not stopped", tool_id, exc_info=True)
+        return False
+
+
+def _poll_process(proc: subprocess.Popen[str], should_stop: Callable[[], bool] | None, tool_id: str,
+                  deadline: float, timeout_seconds: float) -> tuple[str, str]:
+    """Wait for the runner, stopping it when a stop is asked for, and never leave it running when this raises.
+
+    The runner is a sandboxed process group of its own. An exception on the way out of the wait would leave it running
+    to its own wall limit with nobody reading its output, so anything raised here stops it first.
+    """
+    try:
+        while True:
+            try:
+                return proc.communicate(timeout=POLL_SECONDS)
+            except subprocess.TimeoutExpired:
+                if _stop_asked(should_stop, tool_id):
+                    _stop(proc)
+                    proc.communicate()
+                    raise ToolCancelled() from None
+                if time.monotonic() >= deadline:
+                    _stop(proc)
+                    proc.communicate()
+                    raise subprocess.TimeoutExpired(proc.args, timeout_seconds) from None
+    except BaseException:
+        _stop(proc)
+        raise
+
+
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, rule_pack: str, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
@@ -169,19 +213,7 @@ def run_registered_tool(
             text=True, start_new_session=True,
         )
         deadline = time.monotonic() + limits.analyzer_timeout_seconds + 30
-        while True:
-            try:
-                stdout, _stderr = proc.communicate(timeout=POLL_SECONDS)
-                break
-            except subprocess.TimeoutExpired:
-                if should_stop is not None and should_stop():
-                    _stop(proc)
-                    proc.communicate()
-                    raise ToolCancelled() from None
-                if time.monotonic() >= deadline:
-                    _stop(proc)
-                    proc.communicate()
-                    raise subprocess.TimeoutExpired(proc.args, limits.analyzer_timeout_seconds + 30) from None
+        stdout, _stderr = _poll_process(proc, should_stop, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
         try:
             outcome = json.loads(stdout.strip().splitlines()[-1])
         except (IndexError, json.JSONDecodeError) as exc:
