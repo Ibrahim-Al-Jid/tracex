@@ -1,5 +1,6 @@
 // Owner 2, M5: deleting a project and bringing it back while its restore window is open (ADR-019). The screen says
-// what the window means before anything is deleted, and the project stays readable while the deletion is pending.
+// what the window means before anything is deleted. Once the deletion is accepted the project is out of reach: every
+// screen for it answers 404, and only this project's own screen can bring it back, while the window is open.
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/ui/button";
