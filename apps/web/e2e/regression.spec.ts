@@ -205,8 +205,18 @@ test.describe("at a phone width", () => {
     await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/github/installations/g1/repositories", (r) => r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/a-repository-with-a-rather-long-name", private: true, default_branch: "main" }] })));
     await page.route("**/v1/projects/p1/scans/s1/findings**", (r) => r.fulfill(json(200, { items: [], next_cursor: null, scan_state: "completed" })));
+    await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [{ id: "a1", identifier: "acme-api-with-a-rather-long-archive-name.zip", kind: "archive", exposure: "unknown", criticality: "unknown" }], next_cursor: null })));
+    const row = { id: "e1", source_kind: "repository_file", locator: { path: "src/a/very/long/path/that/keeps/going/and/going/to/test/reflow/session-handler.js", start_line: 42, end_line: 44 }, content_digest: "c".repeat(64) };
+    await page.route("**/v1/projects/p1/scans/s1/evidence**", (r) => {
+      const one = new URL(r.request().url()).pathname.match(/\/evidence\/([^/]+)$/);
+      return r.fulfill(json(200, one ? row : { items: [row], next_cursor: null }));
+    });
+    await page.route("**/v1/projects/p1/scans/s1/findings/f1", (r) => r.fulfill(json(200, {
+      finding_id: "f1", occurrence_id: "o1", weakness_id: "WK-014", validation_state: "needs_review", observation_state: "observed",
+      severity: "high", priority: "P1", confidence: "medium", score: 62.5, evidence: [row],
+    })));
 
-    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/intake", "/projects/p1/findings", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
+    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/reviews", "/projects/p1/findings", "/projects/p1/findings/f1?review=s1", "/projects/p1/evidence", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
       await page.goto(path);
       await expect(page.getByRole("main")).toBeVisible();
       await page.waitForLoadState("networkidle");
