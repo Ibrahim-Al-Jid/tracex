@@ -61,6 +61,10 @@ describe("deleting and restoring a project", () => {
   it("asks before deleting, then offers the restore the window allows", async () => {
     const { calls } = setup();
 
+    // Restore is only reachable from the tab that deleted the project, so the panel does not promise it from anywhere.
+    expect(await screen.findByText(/can be restored from the screen that deleted it/)).toBeInTheDocument();
+    expect(screen.queryByText(/A deleted project can be restored while/)).not.toBeInTheDocument();
+
     fireEvent.click(await screen.findByText("Delete project"));
     expect(await screen.findByText("Delete Alpha?")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Yes, delete"));
