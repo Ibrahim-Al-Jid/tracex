@@ -1,6 +1,6 @@
 # R1 release manifest and sign-off pack (task A8, skeleton)
 
-**Status: R1 is closed as a stage and was not released.** It was closed on 5 Dec 2026 with its gaps written down in section 0. No gate passed, no release version string exists and no tag was created. This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves. Each value names the file or command it came from. The sections after 0 are kept as the record of what a release would still require, and every remaining item is carried by R2 (`docs/roadmap.md`). Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
+**Status: R1 is closed as a stage and was not released. The model test of the pilot was deferred by Ibrahim Hamdy on 5 Dec 2026.** It was closed on 5 Dec 2026 with its gaps written down in section 0. No gate passed, no release version string exists and no tag was created. This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves. Each value names the file or command it came from. The sections after 0 are kept as the record of what a release would still require, and every remaining item is carried by R2 (`docs/roadmap.md`). Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
 
 Re-measured against `main` at `637b6d761d80406121815116c6f8f25cc7343931` on 5 Dec 2026 (fourth refresh; the earlier ones were measured at `4748ac3`, `96c71e1` and `9d32d5e`). Owner: owner 1 (A8). Not a release claim. This refresh was prepared on its own branch, and no other pull request was open. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
 
@@ -23,6 +23,26 @@ R1 was closed as a stage, not released. The Blueprint's exit gate for R1 (`Trace
 - A rules-only baseline over the 64 development cases: 50 measured and 14 unmeasured, because the sandbox could not start on a box whose user already carried 244 unreaped zombie tasks, which is environmental and not a rule defect. Failure-inclusive recall on the measured cases, with the denominator shown: WK-001 8/9, WK-014 2/2, WK-015 9/13, WK-016 9/10; precision 1.0 on all four, so 0 false positives. These are development cases with visible labels: a trial baseline, not a gate, and the holdout was not run for this closure, and per `docs/foundation/pilot-design.md` section 14 the split v1 holdout is already spent for WK-015 and WK-016, so those two cannot be scored on it (`evaluation/reports/pilot-trial-rules-development-2026-12-05.json`).
 - A defect the trial found, fixed before closure: a route with two or more unresolved handlers on one line produced two identical `handled_by` edges, the insert hit `pk_code_edges` and the whole scan failed with no report. It blocked 10 of 64 development cases when counted on current `main`; on the older base those cases failed earlier, at sandbox start, which is why it only became visible once the process-cap fix landed. Identical edges are now stored once and every edge id is unchanged (`backend/tests/test_code_index_duplicate_edges.py`).
 
+### The R1 pilot at close (5 December 2026)
+
+Recorded exactly as it happened, with no benchmark number, no accuracy figure and no inference from any case.
+
+- Frozen configuration `bafb76c0adb0a1da29d689941e233b35ff4a35007ebf40065106500ef9cfb76e` (`evaluation/reports/holdout-config-r1-pilot.json`, merged in `15d96d0`), experiment `r1-pilot-hm10-vs-r24-v1`. The HM subset was fixed and committed before any holdout case ran (`evaluation/reports/hm-subset-v1.json`).
+- **R (rules only), all 24 holdout cases: ran.** All 24 ended `status ok`, state `completed`, with zero model requests. No score was computed from them and none is reported. Rows: `evaluation/reports/r1-holdout-r-rows.jsonl`.
+- **HM (hybrid), 10 declared cases: three attempted, none measured.** Rows: `evaluation/reports/r1-holdout-hm-partial-rows.jsonl`.
+  - `Lulu54368__WebIT`: unmeasured, 9 model calls, 23,798 tokens; AGT-003 reviewed none of its 150 candidates (`invalid_model_output`, `budget_exhausted`).
+  - `ging__fiware-pep-proxy`: unmeasured, 4 model calls, 21,321 tokens; AGT-001 did not finish (`model_unavailable`), AGT-002 did not finish (`invalid_model_output`), AGT-003 reviewed 1 of its 118 candidates (`budget_exhausted`).
+  - `giscafer__Vue-order`: unmeasured, 0 model calls, 0 tokens. Nothing else is stated about it.
+  - The other 7 HM cases were not run.
+- One-line model finding: three HM cases were attempted and none was measured; the first returned invalid model output across 9 calls and then hit the daily cap, the second returned model unavailable and invalid output across 4 calls and hit the cap, and the third never ran a model call.
+- Invalid model output as its own line: it appears in 2 of the 3 attempted cases (the first and the second). That is a count from three cases, not a rate, and no rate is drawn from it.
+- Model requests: 13 recorded calls in the three rows (9, 4 and 0), measured. Two earlier attempts were stopped by pytest's 120 s timeout and wrote no rows (one by a `timeout 100` run of one case, one a background run); their requests are **an estimate, not a measurement**, and are not in the 13. Earlier live checks on the same free keys (the first scan with source shown, 2 calls; a SEC-004 check, 2 calls) are recorded in their own live-run notes.
+- **Development-only no-ZDR endpoint.** Every HM run used the free Nemotron model on OpenRouter through the development-only path that does not guarantee zero data retention (`TRACEX_E2E_ALLOW_NO_ZDR=1`). That deployment decision (`docs/roadmap.md` R2 item 6) does **not** cover these runs. The HM arm sent public holdout source code to that endpoint; no private code was sent.
+- The holdout access was recorded in `evaluation/reports/holdout-access-log.jsonl` (configuration digest above, result digest of the two row files `64f5e6e8a5e12559cb9a2a1ee0b5d5f8f22e99c1688580296ab9983d19cb084e`). The run did not complete, so the holdout counts as accessed for this configuration. WK-015 and WK-016 were already spent on split v1.
+- **Why the pilot stopped.** Ibrahim Hamdy deferred the model test and the pilot on 5 Dec 2026. It may be tried later, not now. No benchmark was run and no gate was evaluated.
+
+القرار: معتمد — إبراهيم حمدي، 5 ديسمبر 2026
+
 ### What ran partially or is unmeasured
 
 - AGT-002 and AGT-003 behaviour: in the one real scan AGT-002 had no lockfile and AGT-003's model answer was invalid, so both were partial by design, and neither specialist's quality has been measured.
@@ -32,7 +52,7 @@ R1 was closed as a stage, not released. The Blueprint's exit gate for R1 (`Trace
 
 ### What was never run
 
-The holdout gate; the seven-arm pilot with ablations, repeated runs and failure-inclusive scoring; the shipped zero-data-retention policy (a deployment decision, see `docs/roadmap.md` R2 item 6); a backup and restore drill on a host; (a private repository, a suspended installation and the provider rate limit path were run on 5 Dec 2026, see the live-run note, and are no longer on this list); isolation verification on a dedicated analyzer host.
+The R1 pilot gate (R was run on the 24 holdout cases without scoring, HM was attempted on 3 of 10 and measured none, see the pilot record above, and no threshold was evaluated); the seven-arm pilot with ablations, repeated runs and failure-inclusive scoring; the shipped zero-data-retention policy (a deployment decision, see `docs/roadmap.md` R2 item 6); a backup and restore drill on a host; (a private repository, a suspended installation and the provider rate limit path were run on 5 Dec 2026, see the live-run note, and are no longer on this list); isolation verification on a dedicated analyzer host.
 
 ### Where the remainder lives
 
@@ -45,9 +65,9 @@ Every open item moved to R2 as an explicit item with its blocker. `docs/roadmap.
 | Field | Value | Source |
 |---|---|---|
 | Release label | R1 / v0.1 "Hybrid Security MVP" (planned label, not yet released) | `docs/roadmap.md` (R1 heading), `TraceX_Blueprint/08-delivery.md` (release table) |
-| Release version string | **PLACEHOLDER (R1.7)**. No git tag exists. `backend/pyproject.toml` says `0.0.0`, `backend/src/tracex/__init__.py` says `0.0.0`, the API title in `backend/src/tracex/api/app.py` says `0.1.0`. These three disagree; R1.7 decides the one string and aligns them. | files named |
+| Release version string | `0.1.0`, aligned in the three places on 5 Dec 2026 (`backend/pyproject.toml`, `backend/src/tracex/__init__.py`, the API title). No git tag exists. Before that, `pyproject.toml` and `__init__` said `0.0.0` and the API title said `0.1.0`. | files named |
 | Commit measured for this draft | `637b6d761d80406121815116c6f8f25cc7343931` (`Bump the github-actions group across 1 directory with 5 updates`) | `git log` on `main` |
-| Release commit | **PLACEHOLDER (R1.7)**. The commit the pilot and gate actually ran on. Every other section must be re-checked against it. | none yet |
+| Release commit | The commit that carries this record. A commit cannot name its own SHA, so read it from `git log` (the commit that adds this text). It changes only documents and evidence files compared with `15d96d0fa33a9e206bdd6647880133e346098020`, the commit the pilot ran on and the Platform row is signed against. No gate passed. | `git log` |
 | Stage status at this commit | Stage 0 Done. R1.1 to R1.6 In progress. R1.7 In progress: the bounded parallel static analysis merged and B7, its frontend regression pass, is complete for the Chromium scope, while its seven-arm pilot, security regression pass, release gate and every hosting-dependent item have not started. | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
 
 ## 2. Capability digest
@@ -106,17 +126,17 @@ Model (a scan calls a model only when the caller names a ready connection for it
 
 - Providers: `openai`, `anthropic`, `gemini` and `openrouter`, plus the development-only `fake` provider. Real provider adapters exist for all four (`backend/src/tracex/intelligence/models/providers.py`) and every connection is verified against the provider before use. A scan that names a ready `model_connection_id` pins it and the worker builds the model layer for that run; a scan that names none stays deterministic and says `model_not_configured`. Source code goes to a model only when the account has turned on `share_code_with_models` (`GET` and `PUT /v1/account/code-sharing`, off by default). Source: `docs/foundation/model-gateway.md`, `known-gaps.md`, ADR-037.
 - Models: the server catalogue `configs/model-profiles.json` (with a price per million input and output tokens for each, and where each was read) currently names `gpt-5.4-mini` (OpenAI), `claude-haiku-5-5` (Anthropic), `gemini-3.5-flash-lite` (Gemini) and `openai/gpt-5.4-mini` through OpenRouter, with a 2,048-token output cap and a 30-second timeout each. They are configuration, not measured choices.
-- **PLACEHOLDER (R1.3)**: the provider, model identifiers and model versions the pilot actually used.
+- Provider and model the pilot actually used: OpenRouter, `nvidia/nemotron-3-ultra-550b-a55b:free`, upstream Nvidia, development-only no-ZDR path, two separate free keys at 50 requests a day each (`evaluation/reports/holdout-config-r1-pilot.json`). No other model was used and nothing was paid.
 - Prompt and profile versions (R1.5, `backend/src/tracex/intelligence/agents/profiles/`): `AGT-001` source configuration and `AGT-002` dependency, both specialists, version 1, release R1, prompt hashes `b64ac37b` and `cb6b529e`; `AGT-003` validation reviewer, version 1, prompt hash `a47b40ce`. A run records `id@version+prompt_sha256[:8]` in `agent_runs.profile_version`. These are the profiles as committed, not a measured choice. Source: each `profile.json` and its `prompt.md`; the loader refuses a prompt whose hash does not match.
-- **PLACEHOLDER (R1.7)**: the effective configuration digest of the pilot runs.
-- Container images: `compose.yaml` uses `postgres:16` by tag, and the API and web images are built locally from the Dockerfiles. No image digest is pinned and no registry or image tag exists. **PLACEHOLDER (R1.7)**: image digests for the released build.
+- Effective configuration digest of the pilot runs: `bafb76c0adb0a1da29d689941e233b35ff4a35007ebf40065106500ef9cfb76e`.
+- Container images: `compose.yaml` uses `postgres:16` by tag, and the API and web images are built locally from the Dockerfiles. No image digest is pinned and no registry or image tag exists. Image digests: **not produced**. No image was built for a release and none was pushed.
 
 ## 4. Migration head
 
 - Alembic head: **`0021`** (`job_origin_request_id`, which adds the nullable `jobs.request_id`; `0020` `account_code_sharing` was merged in #125 at `a874b3e`). Chain from the files in `backend/migrations/versions/`: `0001` r1_core, `0002` immutability_triggers, `0003` password_auth, `0004` idempotency_records, `0005` project_purge_and_byte_reuse, `0006` rate_limit_buckets, `0007` finding_overrides, `0008` model_connection_verification, `0009` verification_history, `0010` model_not_available_status, `0011` model_usage_charged_tokens, `0012` model_usage_call_fields, `0013` verification_history_immutable, `0014` agent_runs_and_validation_evidence, `0015` review_activity_and_checkpoints, `0016` agent_rows_carry_a_unit, `0017` review_budget_in_shared_storage, `0018` asset_exposure_and_declared_criticality, `0019` review_runs_pin_a_model_connection, `0020` account_code_sharing. Each `down_revision` points to the one before; `0001` has none. `0014` to `0017` landed with R1.5 and the shared review budget after the previous draft.
 - Applied by: the `migrate` service in `compose.yaml` (`alembic upgrade head`).
 - Tested: `backend/tests/test_migrations.py` has an upgrade from the previous revision with data, a schema/migration drift check, `test_downgrade_to_base_and_back` (empty database only), and the immutability, constraint, foreign-key and cascade tests, including `test_verification_history_is_append_only`. CI runs the backend job (`ci.yml`).
-- **PLACEHOLDER (R1.7)**: head at the release commit. If R1.3 to R1.7 add a migration, this number, section 8 and the CI row must change together.
+- Head at `15d96d0` and at the release commit: `0021`. No migration was added after the one named above (the latest file in `backend/migrations/versions/` is `0021_job_origin_request_id.py`).
 - **PLACEHOLDER (R1.7)**: result of the Blueprint's "migration test on clean and previous schema" and rollback check run on the release build against a database holding real rows. Not run by this draft.
 
 ## 5. CI run
@@ -145,16 +165,16 @@ The CI flake is still on record and it recurred on 5 Dec 2026: run `47492026273`
 
 ## 6. Benchmark report
 
-**PENDING the R1.7 pilot. No R1 benchmark result exists and none may be stated here until the pilot produces one.**
+**NOT RUN. No R1 benchmark result exists and none is stated here.** The pilot was deferred by Ibrahim Hamdy on 5 Dec 2026 (see section 0, "The R1 pilot at close"). The runs that did happen are recorded there without a score.
 
 | Field | Value |
 |---|---|
 | Pilot design (R1 gate, changed 5 Dec 2026) | two arms: HM on 10 declared holdout cases and R on all 24, 1 repeat, failure-inclusive scoring, point estimate only with no spread and no superiority claim. HM runs on 10 declared cases and R on all 24; the 10 are fixed by `evaluation/tools/hm_subset.py` (rule v1, hash order inside each label group, quotas WK-001 2, WK-015 2, WK-016 1, no label 5), written and committed before any holdout case ran and listed in `evaluation/reports/hm-subset-v1.json`: 5 positive and 5 negative. Only 2 positives are on weaknesses still blind (WK-001); 3 are WK-015 or WK-016, spent. Five positive cases say very little about recall: any recall figure is weak, and the report must say "10 cases, not 24". The seven-arm pilot with ablations at matched budgets and repeats (`TraceX_Blueprint/07-evaluation.md`, TEST-013) is a later stage with its own gate. Holdout caveat to state with any result: WK-015 and WK-016 are spent on holdout split v1 (`evaluation/datasets/express-config-corpus/holdout-spent.json`), so their rows are reported as not blind; rules were also read against the whole corpus before the split (`docs/foundation/holdout-discipline.md` rule 7) |
-| Report file | **PLACEHOLDER (R1.7)** |
-| Experiment id, arms, cohort size, frozen holdout | **PLACEHOLDER (R1.7 / Evaluation)** |
-| Product commit, tool, rule, advisory, prompt and model versions used | **PLACEHOLDER (R1.7)** |
-| Detection, false positive and cost figures, with uncertainty | **PLACEHOLDER (R1.7)** |
-| Release threshold and whether it was met | **PLACEHOLDER (Evaluation)**. Thresholds are set by evaluation (`08-delivery.md`, P1 paragraph). |
+| Report file | none. Raw rows only: `evaluation/reports/r1-holdout-r-rows.jsonl` and `evaluation/reports/r1-holdout-hm-partial-rows.jsonl` |
+| Experiment id, arms, cohort size, frozen holdout | `r1-pilot-hm10-vs-r24-v1`; R on 24 ran (no score), HM on 10 declared, 3 attempted and none measured; split v1; configuration digest `bafb76c0adb0a1da29d689941e233b35ff4a35007ebf40065106500ef9cfb76e` |
+| Product commit, tool, rule, advisory, prompt and model versions used | `15d96d0fa33a9e206bdd6647880133e346098020`; versions in sections 2 and 3 |
+| Detection, false positive and cost figures, with uncertainty | none. Not computed and not reported |
+| Release threshold and whether it was met | **Not run.** The thresholds are approved and unchanged; nothing was evaluated against them |
 
 What exists on `main` is foundation feasibility data. It is not a quality score and must not be presented as the R1 benchmark:
 
@@ -227,14 +247,14 @@ Roll forward is `alembic upgrade head` from the image built from the commit that
 
 ## 9. Sign-off
 
-Required by `TraceX_Blueprint/08-delivery.md`: Product, Platform, AppSec and Evaluation approve. A release is blocked by an unresolved critical security issue, failed scope isolation, an unapproved licence, a broken migration or missing mandatory evidence. No approval has been given.
+Required by `TraceX_Blueprint/08-delivery.md`: Product, Platform, AppSec and Evaluation approve. A release is blocked by an unresolved critical security issue, failed scope isolation, an unapproved licence, a broken migration or missing mandatory evidence. Three approvals were given on 5 Dec 2026 (Product, Platform, AppSec) and each is a closure sign-off, not a release approval. Evaluation was **not signed: not run**. No release exists.
 
-| Role | Reviewer | Date | Decision |
-|---|---|---|---|
-| Product | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
-| Platform | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
-| AppSec | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
-| Evaluation | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
+| Role | Reviewer | Date | Decision | Scope, gaps and residual risk written into this row |
+|---|---|---|---|---|
+| Product | إبراهيم حمدي | 5 ديسمبر 2026 | القرار: معتمد — إبراهيم حمدي، 5 ديسمبر 2026 | Signed for the scope as it is: R1 as closed on 5 Dec 2026, a source-scan product with rules, tools and specialists that ran, with the limits in section 7 and section 0. Limits: the benchmark was **not run** and no quality figure exists; the pilot was deferred by the reviewer; the model path has only the 5 Dec 2026 live checks (the first source-shown scan and the SEC-004 check) and the three attempted HM cases, none measured; hosting-dependent items (staging, backup and restore drill, isolation on a dedicated host) are a later stage; the seven-arm pilot is a later stage. Not a release approval. |
+| Platform | إبراهيم حمدي | 5 ديسمبر 2026 | القرار: معتمد — إبراهيم حمدي، 5 ديسمبر 2026 | Signed against commit `15d96d0fa33a9e206bdd6647880133e346098020`, the commit the runs used. The release commit adds only this record and evidence files, not code; the frozen configuration digest `bafb76c0adb0a1da29d689941e233b35ff4a35007ebf40065106500ef9cfb76e` covers `backend/src`, `rules`, `tool-definitions`, `configs` and the runner, and it matches the release commit's code. The release commit itself is not what was signed, and it cannot name its own SHA. Migration head `0021`. Not done: image digests, a rollback check on a release build, a backup and restore drill, any hosted deployment. |
+| AppSec | إبراهيم حمدي | 5 ديسمبر 2026 | القرار: معتمد — إبراهيم حمدي، 5 ديسمبر 2026 | Three invariants are partly covered, and the residual risk in each was accepted by the reviewer on 5 Dec 2026. (1) SEC-002: no forged-tool-request test exists, and R1's model has no tool path. (2) SEC-010: fail-closed and cancel are tested, no authorization-layer outage test exists. (3) SEC-004: one live run, one model, not a rate; stronger injections are untested; the unescaped-locator injection found on 5 Dec 2026 is fixed and has tests. Evidence: `docs/security/sec-invariant-test-map.md`. This row claims only what that map shows was run; the Podman isolation tests and any manual test were not run. |
+| Evaluation | PLACEHOLDER (owner) | none | **Not signed. Not run.** | The pilot was deferred by Ibrahim Hamdy on 5 Dec 2026 and no benchmark exists. This row does not say the evaluation gate was met. |
 
 ## 10. Placeholders waiting on others
 

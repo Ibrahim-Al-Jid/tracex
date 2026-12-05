@@ -97,6 +97,8 @@ Until then the local Compose stack and CI are the reference, the smoke test and 
 ### Gate change: the R1 pilot
 Decided 5 Dec 2026 by the project owner. The R1 exit gate no longer asks for the seven-arm pilot. It asks for two arms, HM (hybrid) and R (rules only), reported as a point estimate with no spread and no superiority claim. HM runs on 10 of the 24 holdout cases, not all 24; R (rules only, no model request) runs on all 24; 1 repeat; point estimate only. The 10 are fixed by `evaluation/tools/hm_subset.py` (rule v1, hash order inside each label group, quotas WK-001 2, WK-015 2, WK-016 1, no label 5), written and committed before any holdout case ran, and listed in `evaluation/reports/hm-subset-v1.json`: 5 positive and 5 negative cases. Only 2 positives are on weaknesses still blind (WK-001); 3 are WK-015 or WK-016, spent. Five positive cases say very little about recall: any recall figure from this run is weak, a case count is not a rate, and the report must say "10 cases, not 24". (Cut from 24 to 10 HM cases by the project owner on 5 Dec 2026 to stay inside the free quota.) The seven-arm design, its harness and the ablations move to a later stage that has its own gate. Nothing in the design or the approved thresholds is lowered; the scope of what R1 must show is smaller.
 
+Status at R1 close, 5 Dec 2026: the pilot was deferred by the project owner. R ran on the 24 holdout cases without a score; HM was attempted on 3 of its 10 cases and none was measured. No benchmark exists and the gate was not evaluated. It may be tried later (`docs/releases/r1-release-manifest.md` section 0).
+
 Why:
 - Five of the seven arms have no harness.
 - The holdout has 10 positives against about 18 needed for the seven-arm comparison.
