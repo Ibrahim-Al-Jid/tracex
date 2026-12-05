@@ -98,8 +98,10 @@ def memory():
 
 
 def symlink_escape():
-    os.symlink("/etc/passwd", "/work/out/link")
-    return open("/work/out/link").read()[:20]
+    # In scratch, not in the output directory: a link under out is a link the caller would follow, and the runner
+    # refuses one, so a probe link there would fail every other isolation test.
+    os.symlink("/etc/passwd", "/tmp/link")
+    return open("/tmp/link").read()[:20]
 
 
 def chown_root():
@@ -129,6 +131,10 @@ if mode == "sleep":
 if mode == "bigfile":
     attempt("oversize_file", big_file)
     json.dump(res, open("/work/out/probe.json", "w"))
+    sys.exit(0)
+if mode == "link":
+    # The declared output as a link to a host file: the worker follows it, the sandbox cannot.
+    os.symlink("/etc/passwd", "/work/out/probe.json")
     sys.exit(0)
 if mode == "memory":
     attempt("memory", memory)

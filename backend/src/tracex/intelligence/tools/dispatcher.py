@@ -139,6 +139,14 @@ def _stop(proc: subprocess.Popen[str]) -> None:
             proc.kill()
 
 
+def _inside(root: str | Path, path: Path) -> bool:
+    """Whether ``path`` resolves to something inside ``root``. A link out of the output directory is not."""
+    try:
+        return Path(path).resolve().is_relative_to(Path(root).resolve())
+    except OSError:  # a link that cannot be resolved is not one to read through
+        return False
+
+
 def _stop_asked(should_stop: Callable[[], bool] | None, tool_id: str) -> bool:
     """Whether a stop was asked for. A check that fails is not a stop.
 
@@ -223,6 +231,11 @@ def run_registered_tool(
         if failed is not None:
             raise failed
         output = Path(out_dir) / tool["output_file"]
+        # The tool fills out_dir and this process reads what it wrote, so a link there is the tool choosing a file for
+        # the worker to read. The sandbox cannot read a host file it points at, but the worker can, and it would hand
+        # the contents on as the tool's output; a fresh output directory has no legitimate link in it.
+        if output.is_symlink() or not _inside(out_dir, output):
+            raise ToolFailure("unsafe_output", tool=tool_id)
         if not output.is_file():
             raise ToolFailure("missing_output")
         data = json.loads(output.read_text(encoding="utf-8"))

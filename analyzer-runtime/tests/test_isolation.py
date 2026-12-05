@@ -237,6 +237,13 @@ def test_sandbox_failure_never_reports_ok(dirs):
     assert run_runner(req)["status"] == "missing_output"
 
 
+def test_a_link_in_place_of_the_output_is_a_sandbox_failure(dirs):
+    """A tool that leaves its declared output as a link is not handing back a result: the caller would follow the
+    link and read a host file the sandbox itself cannot reach."""
+    res = run_runner(base(dirs, env={"PROBE_MODE": "link"}))
+    assert res["status"] == "sandbox_failed", res
+
+
 def test_advisory_snapshot_is_read_only_and_network_stays_closed(dirs) -> None:
     """R1.2 negative test: the OSV snapshot bind is the only new capability and it can be read, not changed,
     and the scanner's usual route to api.osv.dev stays closed."""
