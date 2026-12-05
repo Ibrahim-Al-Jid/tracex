@@ -9,10 +9,15 @@ Tonight one contributor's branch carried a stray 37,539-file commit (a leftover 
 - New `change-size` job and `scripts/check_change_size.py`: a pull request that adds more than 500 files or 5 MiB fails; deletions never count; the `large-change` label allows an intended one. On the real stray commit it reports 37,537 files; on the open Malak pull request, 19; on main's last merge, 8. Tests in `backend/tests/test_check_change_size.py`.
 - `make no-key-checks` now also runs the version manifest, the authorization matrix check and the CI-file lint (the three that went stale in #204), and `contributing-notes.md` says to stage by path.
 Not changed: branch protection (required checks) and the Semgrep exit-2 policy; both are Ibrahim's decisions.
+## 5 December 2026 — Lockfile closure and hashes (Z5)
+- `backend/requirements.lock` is the full closure: the generator resolves extras and platform markers, so `httptools`, `uvloop`,
+  `watchfiles` and `psycopg-binary` are pinned instead of dropped, and every pin carries the sha256 of every published file.
+- Both Dockerfiles install with `--require-hashes -r` and then `--no-deps -e ./backend`; the CI install lines need the same two
+  steps and are delivered as a patch, because a hashed lock cannot be used as a constraints file.
+- `psycopg-binary` (LGPL-3.0-only) is covered by the `python:psycopg` exception, widened on 2026-12-05 to the same library's
+  prebuilt wheel on the same terms, and narrow to that one distribution name.
 
 ## Final development cleanup
-- Replace OIDC wording in the Blueprint, roadmap and phase 1 plan with email and password sign-in as built (ADR-015, ADR-021). Wording change only; no code, no test run.
-- Docs contradictions sweep: `project-status.md` now matches the tool-error policy and failure logging already in the code; `licence-decisions.md` no longer cites the removed release manifest as a live link. Whole docs tree checked for broken links and ADR index mismatches: no others found. Docs only; no code, no test run.
 - Align registry states and functional fixtures; retain the requirement for supported evidence before validation.
 - Synchronize the OpenAPI filename and its generation references.
 - Refresh phase documentation and remove obsolete research and administrative entries from this active record.
