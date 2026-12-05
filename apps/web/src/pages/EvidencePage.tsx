@@ -135,7 +135,8 @@ export function EvidencePage() {
             <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Badge tone="neutral">{e.source_kind}</Badge>
               <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{locatorText(e.locator)}</span>
-              <span className="font-mono text-[0.6875rem] text-fg-subtle">{e.content_digest.slice(0, 12)}…</span>
+              {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
+              <span className="font-mono text-[0.6875rem] text-fg-subtle" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
               {selected === e.id && <Badge tone="info">Selected</Badge>}
               <Button
                 ref={(el) => {

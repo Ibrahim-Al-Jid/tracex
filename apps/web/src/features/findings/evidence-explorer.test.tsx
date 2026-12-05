@@ -60,8 +60,11 @@ describe("evidence explorer", () => {
     expect(screen.getByText("package_manifest")).toBeInTheDocument();
     expect(screen.getByText(/path: package\.json, package: lodash/)).toBeInTheDocument();
     // The list shows a fingerprint, not the whole digest: the full one is read when a row is opened. The contract does
-    // not name the digest algorithm, so the screen does not claim one.
-    expect(screen.getAllByText(`${DIGEST.slice(0, 12)}…`)).toHaveLength(2);
+    // not name the digest algorithm, so the screen does not claim one. Hovering a fingerprint gives the whole value, the
+    // way the report card does, without opening the row.
+    const fingerprints = screen.getAllByText(`${DIGEST.slice(0, 12)}…`);
+    expect(fingerprints).toHaveLength(2);
+    for (const fingerprint of fingerprints) expect(fingerprint).toHaveAttribute("title", DIGEST);
   });
 
   it("opens a row from its own route and shows the stored digest in full", async () => {
