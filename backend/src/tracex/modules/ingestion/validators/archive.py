@@ -95,6 +95,15 @@ def validate_zip(data: bytes, limits: Limits) -> ValidatedArchive:
         if path.lower().endswith(ARCHIVE_SUFFIXES):
             result.nested_archives.append(path)
         result.entries.append(ArchiveEntry(path=path, size=info.file_size, raw_name=info.filename))
+    # A path that is also a parent of another entry cannot be extracted: "a" and "a/b.js" in one archive is one name
+    # that has to be both a file and a directory, and the extractor answered FileExistsError or IsADirectoryError in
+    # the worker instead of a clean refusal here. Case-folded, like the duplicate check, because the extraction
+    # happens on a case-insensitive filesystem for some deployments.
+    ancestors: set[str] = set()
+    for path in seen:
+        ancestors.update(str(parent) for parent in PurePosixPath(path).parents)
+    if seen & ancestors:
+        raise ArchiveRejected("conflicting_path", "a path is also a parent of another entry")
     # Verify the declared sizes by really reading, a chunk at a time, with a hard cap (headers can lie). Each read
     # asks for one byte more than the room left under the cap, so it stops at the boundary: an entry that ends
     # exactly at the cap reads one byte, gets nothing, and passes; one that would grow past it is refused on that
