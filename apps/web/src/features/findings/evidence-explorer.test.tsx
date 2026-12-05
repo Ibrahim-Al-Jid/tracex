@@ -59,8 +59,9 @@ describe("evidence explorer", () => {
     expect(screen.getByText("repository_file")).toBeInTheDocument();
     expect(screen.getByText("package_manifest")).toBeInTheDocument();
     expect(screen.getByText(/path: package\.json, package: lodash/)).toBeInTheDocument();
-    // The list shows a fingerprint, not the whole digest: the full one is read when a row is opened.
-    expect(screen.getAllByText(`sha256:${DIGEST.slice(0, 12)}…`)).toHaveLength(2);
+    // The list shows a fingerprint, not the whole digest: the full one is read when a row is opened. The contract does
+    // not name the digest algorithm, so the screen does not claim one.
+    expect(screen.getAllByText(`${DIGEST.slice(0, 12)}…`)).toHaveLength(2);
   });
 
   it("opens a row from its own route and shows the stored digest in full", async () => {
@@ -130,5 +131,17 @@ describe("evidence explorer", () => {
 
     expect(await screen.findByText("This project has no reviews yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to the project overview" })).toHaveAttribute("href", "/projects/p1/overview");
+  });
+
+  it("prints a locator as the review wrote it, keys this screen does not know included", async () => {
+    setup("/projects/p1/evidence", {
+      ...shell(),
+      "GET /v1/projects/p1/scans/s1/evidence": json(200, {
+        items: [evidence("e1", { locator: { path: "a.js", custom_key: "x", start_line: 2 } })],
+        next_cursor: null,
+      }),
+    });
+
+    expect(await screen.findByText("path: a.js, custom_key: x, start_line: 2")).toBeInTheDocument();
   });
 });

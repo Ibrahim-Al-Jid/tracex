@@ -98,7 +98,7 @@ export function FindingDetailPage() {
                 <li key={e.id} className="rounded-lg border border-border bg-surface p-3">
                   <p className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
                     <span className="font-mono">{e.source_kind}</span>
-                    <span className="font-mono">sha256:{e.content_digest.slice(0, 16)}…</span>
+                    <span className="font-mono">{e.content_digest.slice(0, 16)}…</span>
                   </p>
                   <p className="mt-1 font-mono text-xs break-all text-fg-muted">{JSON.stringify(e.locator)}</p>
                   <p className="mt-1 font-mono text-[0.6875rem] break-all text-fg-subtle" title={e.content_digest}>{e.content_digest}</p>

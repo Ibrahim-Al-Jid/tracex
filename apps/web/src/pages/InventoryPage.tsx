@@ -111,7 +111,7 @@ export function InventoryPage() {
                 <li key={`${f.path}-${f.digest}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                   <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{f.path}</span>
                   {f.language !== null && <Badge tone="neutral">{f.language}</Badge>}
-                  <Badge tone={f.parse_state === "parsed" ? "ok" : "warn"}>{f.parse_state}</Badge>
+                  <Badge tone={f.parse_state === "parsed" ? "ok" : "neutral"}>{f.parse_state}</Badge>
                 </li>
               ))}
             </ul>

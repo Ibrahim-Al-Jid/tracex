@@ -12,13 +12,12 @@ import { useProject } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 
-/** The coordinates a locator carries, in the order a reader wants them; anything else is printed after them. */
-const LOCATOR_KEYS = ["path", "start_line", "end_line", "package", "version", "ecosystem", "advisory_id"];
-
+/**
+ * A locator is a free-form object in the contract, so it is printed in the order the review wrote it rather than in an
+ * order this screen invents.
+ */
 function locatorText(locator: Record<string, unknown>): string {
-  const head = LOCATOR_KEYS.filter((k) => locator[k] !== undefined).map((k) => `${k}: ${String(locator[k])}`);
-  const rest = Object.keys(locator).filter((k) => !LOCATOR_KEYS.includes(k)).map((k) => `${k}: ${String(locator[k])}`);
-  return [...head, ...rest].join(", ");
+  return Object.entries(locator).map(([key, value]) => `${key}: ${String(value)}`).join(", ");
 }
 
 export function EvidencePage() {
@@ -136,7 +135,7 @@ export function EvidencePage() {
             <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Badge tone="neutral">{e.source_kind}</Badge>
               <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{locatorText(e.locator)}</span>
-              <span className="font-mono text-[0.6875rem] text-fg-subtle">sha256:{e.content_digest.slice(0, 12)}…</span>
+              <span className="font-mono text-[0.6875rem] text-fg-subtle">{e.content_digest.slice(0, 12)}…</span>
               {selected === e.id && <Badge tone="info">Selected</Badge>}
               <Button
                 ref={(el) => {
