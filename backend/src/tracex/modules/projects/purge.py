@@ -38,7 +38,7 @@ PURGE_SETTING = "tracex.purge_project"
 
 # Children before parents, derived from the foreign keys in infrastructure/database/schema.py.
 # ``tests/test_project_purge.py`` fails if a project-scoped table is missing from this tuple.
-# review_runs -> run_manifests is DEFERRABLE, which is why run_manifests can go first.
+# review_runs.manifest_id is cleared first in purge_project, so run_manifests can go before review_runs.
 PROJECT_TABLES_IN_PURGE_ORDER: tuple[str, ...] = (
     # Idempotency-Key records name the project with ON DELETE RESTRICT, so they go before the project row;
     # a purged project takes its keyed replays with it.
@@ -157,6 +157,9 @@ def purge_project(
         if row is None or row.state != "deleting":
             return None  # another worker finished first
         conn.execute(text("SELECT set_config(:name, :value, true)"), {"name": PURGE_SETTING, "value": str(project_id)})
+        # review_runs.manifest_id names run_manifests with ON DELETE RESTRICT, which Postgres checks at once even
+        # though the constraint is deferrable, so the pointer is cleared before run_manifests goes.
+        conn.execute(text("UPDATE review_runs SET manifest_id = NULL WHERE project_id = :p"), {"p": project_id})
         rows_removed = 0
         for table in PROJECT_TABLES_IN_PURGE_ORDER:  # a fixed tuple of schema table names, never input
             statement = text(f"DELETE FROM {table} WHERE project_id = :p")  # noqa: S608

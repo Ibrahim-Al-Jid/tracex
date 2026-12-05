@@ -78,9 +78,11 @@ Stated plainly so nothing is assumed to work.
 - Row order in `model_usage` is not attempt order: rows carry no attempt number, so the order of a request's attempts is not stored, and ordering by `created_at` is only a proxy for it.
 - `ModelUsageWriter` runs on a thread, so a sink write that hangs holds its request's `generate()` call open; the writes are shielded from cancellation on purpose, and have no timeout yet.
 
-### Recorded, not fixed: the run manifest is written and never read
+### Fixed: the report carries the run manifest (F0-8)
 
 - `run_manifests` and `tool_runs.config_digest` are part of the data contract in blueprint 03 and are written on every scan, but no endpoint or report reads either one back. The manifest read, and with it the run's real rule-pack and tool-version provenance, belongs to the stage that exposes the manifest. The two digests cover different configurations: `run_manifests.config_digest` is the limits configuration the request applied at scan creation, and each `tool_runs.config_digest` is that tool's rule pack digest (rule files, rule ids and the pinned tool version). `backend/tests/test_api_flow.py::test_a_scan_records_the_config_it_ran_with` pins both meanings so a later change cannot quietly repoint them.
+
+Fixed 2026-12-05: the report now carries the run's manifest (`manifest`: its id, schema and classifier versions, the pinned versions and budgets, and the limits digest), read from the row the run wrote, so a finding can be checked against the configuration that produced it without a second query. `backend/tests/test_api_flow.py::test_the_report_carries_the_manifest_the_run_was_configured_with` pins the field to that row and to `review_runs.manifest_id`, and reads the counters the metrics module recorded for the same run next to it. `tool_runs.config_digest` is still not read back; it is the per-tool rule-pack digest and belongs with the per-tool provenance, which is not part of this card.
 
 ### Phase 1.4 D7: redaction and model request scope (ADR-033)
 
