@@ -18,6 +18,8 @@
     "--disable-nosem",
     "--timeout",
     "20",
+    "--jobs",
+    "1",
     "{targets}"
   ],
   "ok_exit_codes": [
