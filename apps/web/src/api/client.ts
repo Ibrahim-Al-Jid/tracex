@@ -234,6 +234,12 @@ export interface ReportFinding {
   evidence: EvidenceEntry[];
   suggested_resolution: string | null;
 }
+/** The findings and evidence routes' bodies are declared in the OpenAPI, so these come from the generated types. */
+export type FindingList = components["schemas"]["FindingListOut"];
+export type Finding = components["schemas"]["FindingOut"];
+export type EvidenceList = components["schemas"]["EvidenceListOut"];
+export type Evidence = components["schemas"]["EvidenceOut"];
+
 export interface CoverageRecord { check_id: string; state: string; reason: string | null; eligible_count: number; reviewed_count: number }
 export interface TracexReport {
   schema_version: string;
@@ -257,6 +263,35 @@ export interface TracexReport {
 }
 export const getReport = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<TracexReport>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/report`);
+/** Cursor pagination, as the API declares it (ADR-022): an absent limit takes the server's page size. */
+export interface PageQuery { limit?: number; cursor?: string | null }
+
+function pageQuery(page: PageQuery): string {
+  const p = new URLSearchParams();
+  if (page.limit !== undefined) p.set("limit", String(page.limit));
+  if (typeof page.cursor === "string" && page.cursor !== "") p.set("cursor", page.cursor);
+  const s = p.toString();
+  return s === "" ? "" : `?${s}`;
+}
+
+/** One review's findings, cursor-paginated; `scan_state` says whether that review has finished. */
+export const listFindings = (c: ApiClient, projectId: string, scanId: string, page: PageQuery = {}) =>
+  c.request<FindingList>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/findings${pageQuery(page)}`);
+
+export const getFinding = (c: ApiClient, projectId: string, scanId: string, findingId: string) =>
+  c.request<Finding>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(findingId)}`);
+
+/** Every evidence row the review stored: locators and digests only, never a source snippet. */
+export const listEvidence = (c: ApiClient, projectId: string, scanId: string, page: PageQuery = {}) =>
+  c.request<EvidenceList>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/evidence${pageQuery(page)}`);
+
+export const getEvidence = (c: ApiClient, projectId: string, scanId: string, evidenceId: string) =>
+  c.request<Evidence>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/evidence/${encodeURIComponent(evidenceId)}`);
+
 export const cancelScan = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<{ state: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/cancel`);
 export const revokeConnection = (c: ApiClient, id: string) => c.request<void>("DELETE", `/v1/model-connections/${encodeURIComponent(id)}`);

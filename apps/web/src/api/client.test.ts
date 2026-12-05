@@ -1,4 +1,4 @@
-import { ApiClient, ApiError } from "./client";
+import { ApiClient, ApiError, getEvidence, getFinding, listEvidence, listFindings } from "./client";
 
 function res(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
@@ -59,5 +59,24 @@ describe("ApiClient", () => {
     await c.request("GET", "/b").catch(() => undefined);
     await c.request("POST", "/c", {});
     expect(f.mock.calls[3]![0]).toBe("/v1/session");
+  });
+
+  it("asks the findings and evidence routes for one review, with the cursor the caller holds", async () => {
+    const f = vi.fn().mockResolvedValue(res(200, { items: [], next_cursor: null, scan_state: "completed" }));
+    const c = new ApiClient(f);
+    await listFindings(c, "p 1", "s1");
+    await listFindings(c, "p1", "s1", { limit: 50, cursor: "cur-2" });
+    await listFindings(c, "p1", "s1", { cursor: null });
+    await listEvidence(c, "p1", "s1", { limit: 10 });
+    await getFinding(c, "p1", "s1", "f1");
+    await getEvidence(c, "p1", "s1", "e1");
+    expect(f.mock.calls.map((call) => call[0])).toEqual([
+      "/v1/projects/p%201/scans/s1/findings",
+      "/v1/projects/p1/scans/s1/findings?limit=50&cursor=cur-2",
+      "/v1/projects/p1/scans/s1/findings",
+      "/v1/projects/p1/scans/s1/evidence?limit=10",
+      "/v1/projects/p1/scans/s1/findings/f1",
+      "/v1/projects/p1/scans/s1/evidence/e1",
+    ]);
   });
 });
