@@ -103,7 +103,7 @@ The foundation needed a thin working slice through every layer to prove its acce
 
 Done (tested at the foundation, the counts below are the foundation's; the schema is larger now):
 
-- Physical database schema (the R1 shape), 42 tables at the foundation, frozen migrations 0001 to 0003, immutability triggers, migration tests. The schema on `main` is 49 tables and migrations 0001 to 0020.
+- Physical database schema (the R1 shape), 42 tables at the foundation, frozen migrations 0001 to 0003, immutability triggers, migration tests. The schema on `main` is 47 tables and migrations 0001 to 0021.
 - Authentication and sessions: email and password with argon2id, lockout after repeated failures, generic failure responses, session rotation, CSRF and Origin checks, cross-account access returns 404, audit of denials (ADR-015). This deliberately replaces the Blueprint's OIDC; the deviation and its cost are recorded in ADR-015.
 - Password reset tokens: SHA-256 hashed at rest, 30 minutes, single use, delivered over SMTP (ADR-021) or, in development only, the server log; the app refuses to start outside development without a relay.
 - Bubblewrap analysis sandbox with negative tests. The runner never reports success when the sandbox or the declared output is missing.
