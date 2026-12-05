@@ -93,7 +93,14 @@ export function FindingsPage() {
             {scanId === "" ? "No review to read yet." : `Review ${scanId} · ${rows.length} ${rows.length === 1 ? "finding" : "findings"}`}
           </p>
         </div>
-        {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
+        <div className="flex flex-wrap items-center gap-3">
+          {scanId !== "" && (
+            <Link to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}`} className="inline-flex min-h-6 items-center text-xs text-fg-muted underline hover:text-fg">
+              Open the evidence explorer
+            </Link>
+          )}
+          {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
+        </div>
       </div>
 
       {scans.isError && <p role="alert" className="mt-4 text-sm text-danger">{describeError(scans.error)}</p>}
