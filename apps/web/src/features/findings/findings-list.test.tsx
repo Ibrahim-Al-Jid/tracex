@@ -96,9 +96,12 @@ describe("findings list", () => {
 
     const main = within(await screen.findByRole("main"));
     expect(await main.findByText("WK-014")).toBeInTheDocument();
+    // One page is in and the API sends no total, so the count says what it is: what is loaded so far.
+    expect(main.getByText("Review s1 · 1 finding so far")).toBeInTheDocument();
     await userEvent.click(main.getByRole("button", { name: "Load more findings" }));
 
     expect(await main.findByText("WK-016")).toBeInTheDocument();
+    expect(await main.findByText("Review s1 · 2 findings")).toBeInTheDocument();
     expect(calls.filter((c) => c.includes("/findings?cursor=cur-2"))).toHaveLength(1);
     await waitFor(() => expect(main.queryByRole("button", { name: "Load more findings" })).not.toBeInTheDocument());
   });

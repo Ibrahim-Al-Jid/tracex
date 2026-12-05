@@ -59,6 +59,25 @@ describe("inventory view", () => {
     expect(calls).toContain("GET /v1/projects/p1/artifacts/ver2/inventory");
   });
 
+  it("counts the files it has loaded while another page is still coming", async () => {
+    let page = 0;
+    setup({
+      ...shell,
+      "GET /v1/projects/p1/artifacts/ver2/inventory": () => {
+        page += 1;
+        return page === 1
+          ? json(200, { artifact_version_id: "ver2", snapshot, next_cursor: "cur-2", items: [file("server/app.js")] })
+          : json(200, { artifact_version_id: "ver2", snapshot, next_cursor: null, items: [file("package.json")] });
+      },
+    });
+
+    // The API sends no total, so a count with a page still to come says how much of it the reader is looking at.
+    expect(await screen.findByText(/· 1 file indexed so far$/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Load more files" }));
+
+    expect(await screen.findByText(/· 2 files indexed$/)).toBeInTheDocument();
+  });
+
   it("reads another snapshot when the reader picks one", async () => {
     const { calls } = setup({
       ...shell,
