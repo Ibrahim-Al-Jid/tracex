@@ -3,13 +3,14 @@ The [Blueprint](../TraceX_Blueprint/README.md) owns product scope. This tracker 
 
 | Phase | Status | Scope |
 |---|---|---|
-| Foundation 0 | Recorded done; residual infrastructure gaps | Architecture, contracts, schema, runtime |
-| Phase 1 | In progress — substantial implementation | Hybrid source security |
+| Foundation 0 | Complete | Architecture, contracts, schema, runtime |
+| Phase 1 | Complete apart from two outstanding proofs (live multi-specialist run, GitHub App against real GitHub) | Hybrid source security |
 | Phase 2 | Planned | API evidence and contract security |
 | Phase 3 | Planned | Context, policies and Ask TraceX |
 | Phase 4 | Planned | Finding lifecycle and remediation |
 | Phase 5 | Planned | Authorized dynamic analysis |
 | Phase 6 | Planned | Integrated platform and expansion |
+| R6 | Planned, after Phase 6 | Hosted deployment: dedicated analyzer host and its isolation verification, a recovery drill against a real deployment, and production storage wiring |
 
 ## Work packages
 | Task | phase | Depends | Owner role | Deliverable / acceptance evidence |
@@ -33,15 +34,18 @@ The [Blueprint](../TraceX_Blueprint/README.md) owns product scope. This tracker 
 | TM1 | Phase 6 | C1/D2 | Backend/Security | team roles, invitations, revocation; TEST-011/012 |
 | X1 | Phase 6 | P3/E1 | AppSec/AI | integrated language/provider packs; document unsupported candidates |
 | O1 | Phase 6 | M1/TM1/X1 | Platform/QA | operational readiness and recovery; TEST-014 |
+| R6 | after Phase 6 | O1 | Platform/QA | dedicated analyzer host with rootless OCI isolation verified on it, a backup and restore drill against a real deployment, and the production object-store wiring |
 Every task has planned/in_progress/blocked/reviewed/done state. Done records implemented behavior, integration tests and updated documentation. Parallel work follows technical dependencies.
 
 
 ## Current work
-- P2: project lifecycle, upload, account and UI paths implemented; password-reset completion UI remains open.
-- P3: deterministic pipeline and inventory implemented; fix tool-error classification and partial report preservation.
-- P4: four provider adapters and shared budgets implemented; verify privacy configuration and failure handling.
-- P5: specialists and activity integrated; complete valid reviewer output, multi-specialist functional journey and recovery tests.
-- G1: read-only intake and ZIP parity implemented; real GitHub checks recorded in [GitHub live check](foundation/github-live-check.md).
-- Q1: bounded parallel execution and Chromium checks recorded; remaining security regression, process isolation and recovery work stays visible.
+- P2: project lifecycle, upload, account and UI paths implemented, including the password-reset completion screen (#207).
+- P3: deterministic pipeline and inventory implemented; tool errors are classified and partial reports are preserved. The Semgrep exit-2 flake on loaded CI runners is open (known gaps).
+- P4: four provider adapters and shared budgets implemented; provider failure paths are covered by the outage tests. The privacy decisions are recorded in ADR-019; region and hosting wait for R6.
+- P5: specialists, reviewer, validation and activity integrated and covered offline; the live multi-specialist run that produces a validated finding is outstanding (validation-ceiling.md).
+- G1: read-only intake and ZIP parity implemented and covered offline; the App-authenticated path has not run against real GitHub (outstanding, see [GitHub live check](foundation/github-live-check.md)).
+- Q1: bounded parallel execution, concurrency and Chromium checks recorded; the SEC-002, SEC-004 and SEC-010 gaps are closed by the tests added on 5 December. Accessibility is a manual audit with no automated check (known gaps).
+
+Server-dependent work is R6, not part of Foundation 0 or Phase 1: the dedicated analyzer host, a recovery drill against a real deployment and the production object-store wiring.
 
 See [project status](project-status.md) for evidence and [known gaps](foundation/known-gaps.md) for detailed engineering defects. Phase completion means implemented behavior, integration, relevant functional tests and updated documentation. No dates or owners are assumed.
