@@ -12,6 +12,10 @@ Ibrahim Hamdy decided on 5 Dec 2026 that building and the pilot run on free mode
 - Kept on purpose: the ZDR fact. A production ZDR claim depends on the provider chosen at deployment; that is a deployment decision, not a prerequisite. Free endpoints still carry no ZDR guarantee, and the existing statements that ZDR is not proven are unchanged.
 - Not changed: the 5 Dec live-run records (they record what happened), and `known-gaps.md` and `live-checks.md`, which say a provider key is needed, which stays true for a free key. `TraceX_Blueprint/*` was searched and has no paid-model prerequisite.
 - Checked by reading and grep over `docs`, `TraceX_Blueprint` and `README.md`. No test ran; none applies to docs.
+## Unreleased: the R1 never-run checks that can run now, recorded (owner 1)
+Docs only. Records a private-repository intake, a suspend and unsuspend of the App installation, a real provider 429 on one key and a 200 on the second, a local backup and restore drill and rollback round trip with real rows, and a partial security regression pass. Details, scope and what each did not prove: `docs/foundation/live-runs/2026-12-05-r1-never-run-checks.md`.
+- `docs/releases/r1-release-manifest.md`: the rollback check, drill and security lines now say what ran and what is still a placeholder. Hosting-dependent checks are outside the R1 release scope. No sign-off row was filled.
+- Ran: the checks above, by hand and with the repository's own tests. Not run: the full backend suite on this box, Podman isolation, any host drill.
 
 ## Unreleased: R1 closed as a stage with its gaps recorded, and the code-edge defect the trial found (owner 1)
 R1 is closed as a stage and was not released. There is no version string, no tag and no release commit, and no threshold, gate or holdout rule was changed to make the closure look better. The record is `docs/releases/r1-release-manifest.md` section 0: what ran for real, what ran partially or is unmeasured, what never ran, and where the remainder lives.

@@ -32,7 +32,7 @@ R1 was closed as a stage, not released. The Blueprint's exit gate for R1 (`Trace
 
 ### What was never run
 
-The holdout gate; the seven-arm pilot with ablations, repeated runs and failure-inclusive scoring; the shipped zero-data-retention policy (a deployment decision, see `docs/roadmap.md` R2 item 6); a private repository; a revoked installation; provider rate limits; a backup and restore drill on a host; isolation verification on a dedicated analyzer host.
+The holdout gate; the seven-arm pilot with ablations, repeated runs and failure-inclusive scoring; the shipped zero-data-retention policy (a deployment decision, see `docs/roadmap.md` R2 item 6); a backup and restore drill on a host; (a private repository, a suspended installation and the provider rate limit path were run on 5 Dec 2026, see the live-run note, and are no longer on this list); isolation verification on a dedicated analyzer host.
 
 ### Where the remainder lives
 
@@ -177,7 +177,7 @@ Copied from the repository, not re-assessed. Full lists: `docs/foundation/known-
 - Sandbox: bubblewrap is tested on CI and the authoring host; the rootless Podman backend is verified on the CI runner only (ADR-040) and a dedicated analyzer host is not verified (both are sequenced after hosting, ADR-018, and stay unverified until then). `known-gaps.md`.
 - Licence items: psycopg LGPL-3.0 accepted with a re-review trigger before any distribution (ADR-012); `pgserver` (test only) declares no licence and is still open. `known-gaps.md`.
 - A backup and restore smoke script exists (`scripts/backup_restore_smoke.sh`, `docs/foundation/ops-runbook.md`): it dumps the database, restores into a scratch database and compares table row counts. CI runs it in `migration-rollback` against the CI database. It is not a drill: no hosted database, no measured RPO or RTO. This refresh did not run it; it read the CI result. The R6.4 backup procedure is not built (`docs/roadmap.md`).
-- Security checklist, unresolved critical security issues, and approved deviations: **PLACEHOLDER (AppSec)**. This draft does not assert that none exist.
+- Security regression pass run on 5 Dec 2026 by the agent, partial: 492 backend security-relevant tests and the bubblewrap isolation suite passed; the Podman isolation tests, an invariant-by-invariant SEC mapping and any manual test were not run (`docs/foundation/live-runs/2026-12-05-r1-never-run-checks.md`). Security checklist, unresolved critical security issues, and approved deviations: **PLACEHOLDER (AppSec)**. This draft does not assert that none exist.
 
 ## 8. Rollback plan
 
@@ -222,8 +222,8 @@ State outside the database that a downgrade does not touch: the object store in 
 
 Roll forward is `alembic upgrade head` from the image built from the commit that owns the head revision.
 
-- **PLACEHOLDER (R1.7)**: record that a rollback check was run on the release build (revert, downgrade one step, upgrade again, smoke test) with the date, who ran it, and the output of `alembic current` at each step.
-- **PLACEHOLDER (R1.7 / Platform)**: backup and restore drill result and measured RPO and RTO (the Blueprint's pilot targets of 24 h and 4 h are targets to validate, not results).
+- Rollback check run on 5 Dec 2026 by the agent, locally, on a database with a real completed scan (56 rows): `alembic downgrade -1` gave `0020`, `alembic upgrade head` gave `0021`, row total 56 before and after. One step only and not on a release build (no release commit exists yet): `docs/foundation/live-runs/2026-12-05-r1-never-run-checks.md`. **PLACEHOLDER (R1.7)**: the same check on the release commit.
+- Backup and restore drill run on 5 Dec 2026 by the agent, locally, with real rows: 50 tables restored with identical row counts, 195,313 byte dump, 0.55 s. This machine and this size only: no RTO for any host, and no RPO was measured because no backup is scheduled. The Blueprint's 24 h and 4 h remain targets. A drill on a host belongs to the hosting stage, which is outside the R1 release scope (ADR-018).
 
 ## 9. Sign-off
 

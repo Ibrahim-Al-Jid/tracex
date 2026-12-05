@@ -67,5 +67,5 @@ committed). Not run in CI.
   `github_ref_not_found`.
 
 So the App JWT, the installation token exchange, the real zipball fetch and the two refusals are now verified. Not
-verified: a private repository (the only granted repository is public), a revoked or suspended installation, and the
-rate-limit paths.
+verified at that time: a private repository, a revoked or suspended installation, and the
+rate-limit paths. All three were run later on 5 Dec 2026: see `docs/foundation/live-runs/2026-12-05-r1-never-run-checks.md`.
