@@ -61,3 +61,53 @@ a live model or a live host. It is not written yet because it would pin a behavi
 3. The test that pins whichever behaviour he chooses.
 
 Until all three exist this stays open, and the CI job is treated as flaky rather than green.
+
+## Measured rate and what it correlates with (added 5 December 2026, 23:50 Cairo)
+
+Counted from the GitHub Actions job logs of every `ci` workflow run created in the 26 hours before this was written
+(264 workflow runs, 804 `backend-tests` shard jobs, 4 December 19:58 UTC to 5 December 21:46 UTC, every attempt
+counted, reruns included). A job counts as a hit when its log has
+`tool failed: tool=semgrep status=failed facts={'exit_code': 2`. Method: a script over the Actions API, run once; it is
+not committed, so this table is a record of one count, not a tool anyone can rerun from the repository.
+
+**The count is only valid from the moment the failure facts were logged.** The exit code became a logged number in
+`c1468481` (5 December, 10:49 UTC). Before that a failed job carries no `exit_code` line, so the pattern finds none
+there, and zero before 11:00 UTC means "not measurable", not "did not happen". The three 4 December failures above are
+proof that it happened earlier. Everything below uses the 368 shard jobs from 11:00 UTC onward.
+
+| Measure | Result |
+| --- | --- |
+| Shard jobs since 11:00 UTC | 368 |
+| Exit-2 hits | 20 (5.4% of shard jobs) |
+| Hits on a first attempt | 20 of 20 (none was on a rerun; whether each rerun then passed was not counted) |
+| Other failed shard jobs, any cause, since 11:00 UTC | not separated here; the count of non-exit-2 failures in the whole window is 62 and was not classified |
+| Duration of the 20 hits | 228 to 317 s for the whole shard job; the tool itself failed at 17 to 25 s |
+| Peak RSS of the tool in the hits I read | about 20 MB (12 MB on 4 December) |
+
+By how many `backend-tests` jobs were running at the same moment (overlap with other jobs in the 804, a stand-in for
+runner and registry load, not a measurement of the runner's own load):
+
+| Overlapping shard jobs | Shard jobs | Hits | Rate |
+| --- | --- | --- | --- |
+| 0 to 9 | 92 | 3 | 3.3% |
+| 10 to 19 | 219 | 12 | 5.5% |
+| 20 or more | 57 | 5 | 8.8% |
+
+By shard, over the whole window (only the since-11:00 UTC part is measurable, so read the ratio, not the totals):
+shard 4 had 8 hits, shard 1 had 6, shard 2 had 5, shard 3 had 1.
+
+What this supports, and what it does not:
+
+- The rate rises with overlap: 3.3%, 5.5% and 8.8% across the three buckets, in the same direction as a loaded-runner
+  or shared-resource cause. That is a correlation in a sample of 20 hits. The buckets are also confounded with time of
+  day and with which branches were busy, so it is evidence for a hypothesis, not a cause.
+- It does not point at a memory ceiling (about 20 MB peak against an 8 GiB limit) or at the 120 s tool timeout (hits
+  end at 17 to 25 s). Those two stay ruled out as before.
+- Shard 3 had 1 hit against 5 to 8 on the others. Shard assignment is by test file, so this may be which tests run
+  Semgrep first and how long they sit on it, or chance. Twenty hits do not separate them.
+- At 5.4% per shard job and four shards per run, about one run in five has at least one hit (1 - 0.946^4 = 20%), which
+  matches how often a rerun has been needed tonight. This is arithmetic on the rate, not a separate observation.
+
+Not changed: no timeout, limit or retry. Policy stays one rerun of the failed jobs, with the timestamp reported. What
+would test the overlap hypothesis directly: run the same shard with and without other jobs competing, and log the
+runner's load average at the moment a tool run fails. Neither is done.

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: the Semgrep exit-2 flake has a measured rate (owner 1)
+The ci-failures record now has the count of exit-2 hits across the last 26 hours of CI: 20 of 368 shard jobs (5.4%) since the failure facts were logged, rising from 3.3% to 8.8% with the number of shard jobs running at once. It also says plainly that the zero before 11:00 UTC is a logging gap, not an onset. Docs only. The count came from a one-off script over the Actions API that is not committed; nothing in the product or CI changed, no timeout, limit or retry.
+
 ## Unreleased: Dependabot no longer opens Python image minor bumps (owner 1)
 The Python 3.12 to 3.15 image bump (Dependabot, closed) breaks the build and waits for the test-database swap (see the deferral entry). `.github/dependabot.yml` already ignored Python majors for the `/backend` image; it now ignores minors too, so it does not reopen. Config only; CI is the check.
 
