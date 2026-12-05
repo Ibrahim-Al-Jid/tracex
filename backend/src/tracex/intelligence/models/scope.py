@@ -224,7 +224,9 @@ def render_files(files: Sequence[ModelFile]) -> str:
         marker = "-----END-OF-FILE"
         while marker in f.text:
             marker += "-"
-        parts.append(f"-----FILE {f.path} sha256:{f.digest}\n{f.text}\n{marker}")
+        shown = f.path if f.path.isprintable() and "\u2028" not in f.path and "\u2029" not in f.path \
+            else f.path.encode("unicode_escape").decode("ascii")
+        parts.append(f"-----FILE {shown} sha256:{f.digest}\n{f.text}\n{marker}")
     return "\n".join(parts)
 
 
