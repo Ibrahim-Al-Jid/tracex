@@ -205,6 +205,13 @@ test.describe("at a phone width", () => {
     await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/github/installations/g1/repositories", (r) => r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/a-repository-with-a-rather-long-name", private: true, default_branch: "main" }] })));
     await page.route("**/v1/projects/p1/scans/s1/findings**", (r) => r.fulfill(json(200, { items: [], next_cursor: null, scan_state: "completed" })));
+    // The inventory carries the longest paths in the app, so the sideways-scroll walk visits it too.
+    await page.route("**/v1/projects/p1/artifacts/ver1/inventory**", (r) => r.fulfill(json(200, {
+      artifact_version_id: "ver1",
+      snapshot: { id: "snap-1", normalized_digest: "f".repeat(64), created_at: "2026-12-02T10:00:00Z" },
+      next_cursor: null,
+      items: [{ path: "src/a/very/long/path/that/keeps/going/and/going/to/test/reflow/session-handler.js", digest: "d".repeat(64), language: "javascript", parse_state: "parsed" }],
+    })));
     await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [{ id: "a1", identifier: "acme-api-with-a-rather-long-archive-name.zip", kind: "archive", exposure: "unknown", criticality: "unknown" }], next_cursor: null })));
     const row = { id: "e1", source_kind: "repository_file", locator: { path: "src/a/very/long/path/that/keeps/going/and/going/to/test/reflow/session-handler.js", start_line: 42, end_line: 44 }, content_digest: "c".repeat(64) };
     await page.route("**/v1/projects/p1/scans/s1/evidence**", (r) => {
@@ -216,7 +223,7 @@ test.describe("at a phone width", () => {
       severity: "high", priority: "P1", confidence: "medium", score: 62.5, evidence: [row],
     })));
 
-    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/reviews", "/projects/p1/findings", "/projects/p1/findings/f1?review=s1", "/projects/p1/evidence", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
+    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/reviews", "/projects/p1/inventory", "/projects/p1/findings", "/projects/p1/findings/f1?review=s1", "/projects/p1/evidence", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
       await page.goto(path);
       await expect(page.getByRole("main")).toBeVisible();
       await page.waitForLoadState("networkidle");
