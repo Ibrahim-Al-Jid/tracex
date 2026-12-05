@@ -70,3 +70,24 @@ committed). Not run in CI.
 So the App JWT, the installation token exchange, the real zipball fetch and the two refusals are now verified. Not
 verified at that time: a private repository, a revoked or suspended installation, and the
 rate-limit paths. All three were run later on 5 Dec 2026: see `docs/foundation/live-runs/2026-12-05-r1-never-run-checks.md`.
+
+## What was checked with the key (2026-12-06)
+
+The key was taken from the vault into a private file and never printed. The App is id `6054458`, slug
+`tracex-repository-review-official`, owner `Ibrahim-Al-Jid`.
+
+- `GET /app` answered 200, so the key signs a JWT GitHub accepts. The entry that authenticates is the one stored as
+  "GitHub App private key (TraceX) NEW"; the older vault entry no longer matches the App's key and answers 401
+  "A JSON web token could not be decoded", so it is stale and should be removed.
+- `GET /app/installations` answered 200: one installation, `188919860`, on `Ibrahim-Al-Jid`, not suspended,
+  `repository_selection: selected`, permissions exactly `contents: read` and `metadata: read`.
+- `GET /repos/Ibrahim-Al-Jid/tracex/installation` answered 200, so the App is installed on that repository, and an
+  installation token was minted (201).
+- `pytest tests/test_github_live.py -v` with `TRACEX_LIVE_GITHUB_APP_ID=6054458`,
+  `TRACEX_LIVE_GITHUB_INSTALLATION_ID=188919860`, `TRACEX_LIVE_GITHUB_KEY_FILE=<the vault copy>` and
+  `TRACEX_LIVE_GITHUB_REPO=Ibrahim-Al-Jid/tracex`: **3 passed in 4 s**. That is the installation read-only and active,
+  a pinned snapshot of the default branch resolving to a 40-character commit and normalising to identical bytes twice,
+  and an unknown ref reported as `RefNotFound`.
+
+Still not run: the API intake route built on this client (repository import through `POST` on a running app), which
+needs the app up against a database. The client path it calls is the one proven above.
