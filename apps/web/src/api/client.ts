@@ -108,6 +108,8 @@ export class ApiClient {
 // document (docs/foundation/known-gaps.md), so their shapes are written here until they are.
 export type ProjectBody = components["schemas"]["ProjectIn"];
 export type LoginBody = components["schemas"]["LoginIn"];
+export type ResetRequestBody = components["schemas"]["ResetRequestIn"];
+export type ResetConfirmBody = components["schemas"]["ResetConfirmIn"];
 export type RegisterBody = components["schemas"]["RegisterIn"];
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
 export type ConnectionVerification = components["schemas"]["ConnectionVerification"];
@@ -180,7 +182,14 @@ export const signIn = (c: ApiClient, body: LoginBody) => {
 };
 export const register = (c: ApiClient, body: RegisterBody) => c.request<{ account_id: string }>("POST", "/auth/register", body, {}, true);
 export const requestPasswordReset = (c: ApiClient, email: string) =>
-  c.request<{ status: string }>("POST", "/auth/password-reset/request", { email }, {}, true);
+  c.request<{ status: string }>("POST", "/auth/password-reset/request", { email } satisfies ResetRequestBody, {}, true);
+/**
+ * Sets the password the token names and signs out every session of that account (ADR-021). An unknown, used or expired
+ * token answers 400 `invalid_reset_token`; a password the policy refuses answers 422 `weak_password` and spends nothing.
+ */
+export const confirmPasswordReset = (c: ApiClient, token: string, newPassword: string) =>
+  c.request<void>("POST", "/auth/password-reset/confirm",
+    { token, new_password: newPassword } satisfies ResetConfirmBody, {}, true);
 export const logout = (c: ApiClient) => c.request<void>("POST", "/v1/logout");
 export const listProjects = (c: ApiClient) => c.request<ProjectList>("GET", "/v1/projects");
 export const getProject = (c: ApiClient, id: string) => c.request<Project>("GET", `/v1/projects/${encodeURIComponent(id)}`);
