@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
@@ -112,6 +112,27 @@ describe("evidence explorer", () => {
     await user.click(await screen.findByRole("button", { name: "Open evidence e1" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This evidence row does not belong to this review.");
+  });
+
+  it("says the evidence could not be read and asks again", async () => {
+    let attempt = 0;
+    const { calls } = setup("/projects/p1/evidence", {
+      ...shell(),
+      "GET /v1/projects/p1/scans/s1/evidence": () => {
+        attempt += 1;
+        return attempt === 1
+          ? json(500, { detail: "internal_error" })
+          : json(200, { items: [evidence("e1")], next_cursor: null });
+      },
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByRole("alert")).toHaveTextContent(/Something went wrong|ref/);
+    expect(main.queryByText(/stored no evidence/)).not.toBeInTheDocument();
+
+    fireEvent.click(await main.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(main.queryByRole("alert")).not.toBeInTheDocument());
+    expect(calls.filter((c) => c.startsWith("GET /v1/projects/p1/scans/s1/evidence"))).toHaveLength(2);
   });
 
   it("says a review stored no evidence", async () => {

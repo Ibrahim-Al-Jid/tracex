@@ -45,6 +45,15 @@ describe("project navigation", () => {
     expect(sections.getByRole("link", { name: "Findings" })).not.toHaveAttribute("aria-current");
   });
 
+  it("says the project could not be read", async () => {
+    setup("/projects/p1/overview", { ...shell, "GET /v1/projects/p1": json(500, { detail: "internal_error" }) });
+
+    // A failed read of the project says so, and is not dressed up as a project that does not exist.
+    // The client retries a server error twice, so this waits out the retries before the screen gives up.
+    expect(await screen.findByRole("alert", {}, { timeout: 6000 })).toHaveTextContent(/Something went wrong|ref/);
+    expect(screen.queryByText(/does not exist or you do not have access/)).not.toBeInTheDocument();
+  });
+
   it("keeps the same sections on the findings screen and moves the marker with the address", async () => {
     setup("/projects/p1/findings", {
       ...shell,
