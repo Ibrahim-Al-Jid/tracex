@@ -26,15 +26,25 @@ export function RenameProjectDialog({
   const [touched, setTouched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Opening starts from the current name, so a small correction does not mean retyping it.
+  // Opening starts from the current name, so a small correction does not mean retyping it. Only opening resets the
+  // form: a rename that lands changes the name it would reset to, and resetting then would undo the success itself.
+  const currentNameRef = useRef(currentName);
+  currentNameRef.current = currentName;
   useEffect(() => {
     if (!open) return;
-    setName(currentName);
+    setName(currentNameRef.current);
     setTouched(false);
     rename.reset();
     const id = window.setTimeout(() => inputRef.current?.select(), 0);
     return () => window.clearTimeout(id);
-  }, [open, currentName]);
+  }, [open]);
+
+  // Closing follows the mutation's own state, so the dialog cannot stay open over a rename that already happened.
+  useEffect(() => {
+    if (!rename.isSuccess) return;
+    onOpenChange(false);
+    onRenamed?.();
+  }, [rename.isSuccess]);
 
   const trimmed = name.trim();
   const tooLong = trimmed.length > 120;
@@ -49,7 +59,7 @@ export function RenameProjectDialog({
           e.preventDefault();
           setTouched(true);
           if (invalid) return;
-          rename.mutate(trimmed, { onSuccess: () => { onOpenChange(false); onRenamed?.(); } });
+          rename.mutate(trimmed);
         }}
       >
         <h2 id="rename-h" className="text-sm font-semibold">Rename project</h2>
