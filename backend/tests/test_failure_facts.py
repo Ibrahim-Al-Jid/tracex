@@ -58,3 +58,17 @@ def test_the_facts_carry_the_numbers_and_nothing_else() -> None:
 def test_a_run_whose_stderr_names_no_code_carries_no_core_exit() -> None:
     facts = failure_facts({"exit_code": 2, "elapsed_ms": 1, "stderr_tail": "something we cannot classify"})
     assert "core_exit" not in facts and facts["stderr_class"] == 0
+
+
+def test_the_word_after_core_exited_with_is_kept_short_and_nothing_else_is() -> None:
+    from tracex.intelligence.tools.dispatcher import ToolFailure, core_exit_word, failure_words
+
+    assert core_exit_word("rpc subprocess failed: semgrep-core exited with signal 9 while reading /work/secret.js") == ("signal", 9)
+    assert core_exit_word("semgrep-core exited with SIGKILL") == ("sigkill", None)
+    assert core_exit_word("semgrep-core exited with 137") is None  # a number is core_exit's job
+    assert core_exit_word("nothing here") is None and core_exit_word(None) is None
+    # a long run of letters is cut off by the bound, not carried through
+    assert core_exit_word("semgrep-core exited with " + "a" * 40) is None
+    assert failure_words({"stderr_tail": "semgrep-core exited with signal 9"}) == {"core_exit_word": "signal"}
+    assert failure_facts({"stderr_tail": "semgrep-core exited with signal 9"})["core_exit_arg"] == 9
+    assert ToolFailure("failed", words={"core_exit_word": "bad word/../x", "other": 5}).words == {}  # type: ignore[dict-item]
