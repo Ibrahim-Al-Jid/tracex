@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: Dependabot no longer opens Python image minor bumps (owner 1)
+The Python 3.12 to 3.15 image bump (Dependabot, closed) breaks the build and waits for the test-database swap (see the deferral entry). `.github/dependabot.yml` already ignored Python majors for the `/backend` image; it now ignores minors too, so it does not reopen. Config only; CI is the check.
+
 ## Final development cleanup
 - Align registry states and functional fixtures; retain the requirement for supported evidence before validation.
 - Synchronize the OpenAPI filename and its generation references.
