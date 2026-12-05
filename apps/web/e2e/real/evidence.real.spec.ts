@@ -24,12 +24,9 @@ test("reads the evidence a real review stored, and opens one row", async ({ page
   await expect(page.getByText(/^Review /)).toBeVisible();
 
   const openRow = page.getByRole("button", { name: /^Open evidence / });
-  const rowCount = await openRow.count();
-  if (rowCount === 0) {
-    // A review may legitimately store no evidence rows; the screen has to say so rather than look broken.
-    await expect(page.getByText("This review stored no evidence rows.")).toBeVisible();
-    return;
-  }
+  // This archive is the one the suite uses because it produces findings, so a finished review that stored no evidence
+  // row is a fault in the pipeline, not a case to pass over: the empty screen has its own journey below.
+  await expect(openRow.first()).toBeVisible({ timeout: 30_000 });
 
   await openRow.first().click();
   const panel = page.getByRole("region", { name: "Selected evidence" });
