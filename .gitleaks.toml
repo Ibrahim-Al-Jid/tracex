@@ -1,0 +1,26 @@
+# Secret scanning config (CI job `secret-scan`, gitleaks v8.30.1). The default ruleset stays on; the allowlist below
+# names only files that hold synthetic values on purpose, so a real secret anywhere else still fails the job.
+title = "TraceX gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures and content digests (checked by hand: none is a live credential)"
+paths = [
+  # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.
+  '''^backend/tests/test_d5_units\.py$''',
+  '''^backend/tests/test_d7_model_scope\.py$''',
+  '''^backend/tests/test_d7_redaction\.py$''',
+  '''^backend/tests/test_r15_fixes\.py$''',
+  '''^backend/tests/test_r15_secret_pins\.py$''',
+  '''^backend/tests/test_r16_redaction_shapes\.py$''',
+  # Canary keys and Idempotency-Key header values in API tests.
+  '''^backend/tests/test_api_extra\.py$''',
+  '''^backend/tests/test_idempotency\.py$''',
+  '''^backend/tests/test_risk_exposure\.py$''',
+  '''^apps/web/src/app/app\.test\.tsx$''',
+  # SHA-256 digests, not credentials.
+  '''^rules/configuration/manifest\.json$''',
+  '''^evaluation/datasets/express-config-corpus/sources\.digests\.json$''',
+]
