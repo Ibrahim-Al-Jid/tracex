@@ -125,7 +125,9 @@ def _fact(item: EvidenceItem) -> str:
     where = f"file={quoted(loc['path'])}"
     if "start_line" in loc:
         where += f" lines={loc['start_line']}-{loc['end_line']}"
-    return f"- ref={item.ref} weakness={item.weakness_id} rule={item.rule_id} {where}"
+    # rule_id and weakness_id come from the scanner's output, so they are escaped like every other repo value: a rule
+    # id with a line break in it must not be able to start a second observation line (SEC-004).
+    return f"- ref={item.ref} weakness={quoted(item.weakness_id)} rule={quoted(item.rule_id)} {where}"
 
 
 def _package_fact(item: EvidenceItem, index: CodeIndex | None) -> str:
@@ -160,9 +162,11 @@ def build_context(
         head.append("WEAKNESS RECORDS")
         for wid in sorted(task.weaknesses):
             wk = weaknesses.get(wid, {})
-            head.append(f"- {wid}: {wk.get('name', 'unknown')}; evidence predicates: "
-                        f"{'; '.join(wk.get('evidence_predicates', [])) or 'none recorded'}; "
-                        f"limitations: {'; '.join(wk.get('limitations', [])) or 'none recorded'}")
+            # The weakness id and its record come from the rule pack, not from us: every value is escaped so a line
+            # break inside one cannot start a new line of the context (SEC-004).
+            head.append(f"- {quoted(wid)}: {quoted(wk.get('name', 'unknown'))}; evidence predicates: "
+                        f"{quoted('; '.join(wk.get('evidence_predicates', [])) or 'none recorded')}; "
+                        f"limitations: {quoted('; '.join(wk.get('limitations', [])) or 'none recorded')}")
     omissions: list[Omission] = []
     spans: list[Span] = []
     blocks: list[str] = []
