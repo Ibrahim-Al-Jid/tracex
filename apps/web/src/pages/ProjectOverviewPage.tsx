@@ -51,7 +51,7 @@ export function ProjectOverviewPage() {
     return (
       <section aria-labelledby="overview-h">
         <h1 id="overview-h" className="text-2xl font-semibold tracking-tight">{name}</h1>
-        <p className="mt-1 text-xs text-fg-subtle">Its reviews and findings stay readable until the restore window closes.</p>
+        <p className="mt-1 text-xs text-fg-subtle">Nothing under it is readable while it is deleted. Restoring it, while the window is open, brings it all back.</p>
         <div className="mt-6">
           <ProjectLifecycle projectId={projectId} state="deleting" name={name} />
         </div>

@@ -66,6 +66,9 @@ describe("deleting and restoring a project", () => {
     fireEvent.click(screen.getByText("Yes, delete"));
 
     expect(await screen.findByText("This project is being deleted")).toBeInTheDocument();
+    // Nothing under a deleted project is readable, so the screen says that instead of promising it still is.
+    expect(screen.getByText(/are out of reach while it is deleted/)).toBeInTheDocument();
+    expect(screen.queryByText(/stay readable/)).not.toBeInTheDocument();
     expect(calls).toContain("DELETE /v1/projects/p1");
     // The screen changed shape, so focus went to the heading that says what happened.
     await waitFor(() => expect(screen.getByRole("heading", { name: "This project is being deleted" })).toHaveFocus());
