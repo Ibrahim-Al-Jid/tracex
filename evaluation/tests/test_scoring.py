@@ -19,6 +19,13 @@ def test_one_to_one_duplicates_do_not_double_count():
     assert s.true_positives == 1 and s.false_positives == 1
 
 
+def test_zero_precision_and_zero_recall_score_zero():
+    """Both are defined and both are zero (the run reported only misses), so f1 is 0.0 and not undefined. The same
+    numbers used to be computed and then overwritten by a second branch; this pins the result of the one branch."""
+    s = score_case(E, [{"weakness_id": "WK-009", "path": "z.js"}])
+    assert (s.precision, s.recall, s.f1) == (0.0, 0.0, 0.0)
+
+
 def test_undefined_is_na_not_zero():
     s = score_case([], [])
     assert s.precision is None and s.recall is None and s.f1 is None
