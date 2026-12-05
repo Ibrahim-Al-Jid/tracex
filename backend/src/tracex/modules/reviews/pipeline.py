@@ -322,8 +322,8 @@ def process_job(
         # a slice of the tool's stderr, which can quote the source it was reading (Blueprint 06, TEST-012). What is
         # logged beside the status is the runner's own numbers (exit code, signal, elapsed time, peak memory, memory
         # limit), which ToolFailure keeps as whole numbers only, so a failed run can be diagnosed without any text.
-        log.error("run failed: %s status=%s tool=%s facts=%s", type(exc).__name__, getattr(exc, "status", ""),
-                  getattr(exc, "tool", ""), getattr(exc, "facts", {}), exc_info=True)
+        log.error("run failed: %s status=%s tool=%s facts=%s words=%s", type(exc).__name__, getattr(exc, "status", ""),
+                  getattr(exc, "tool", ""), getattr(exc, "facts", {}), getattr(exc, "words", {}), exc_info=True)
         if _is_a_cancel(exc) and _stop_asked_for(engine, job):
             # A stop that landed while this attempt was working ends the run cancelled when what was raised is the stop
             # itself: a tool cut off mid-run or a call cut short raises ``ToolCancelled`` or ``RunCancelled``, and that
