@@ -45,7 +45,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_records | **Declared, not enforced.** Nothing reads it yet. |
-| analyzer_tasks_per_review | **Held by construction, not read.** The pipeline runs one analyzer task at a time, so no review exceeds two. The value is not read in code, so the bounded parallel execution Phase 1.6 plans has to read it before it runs two at once. |
+| analyzer_tasks_per_review | Enforced by the pipeline since 5 Dec 2026: `process_job` clamps the parallelism it is given to this value (`pipeline.tool_parallelism`), so a caller may ask for fewer tools at once and never more. Tested in `backend/tests/test_enforced_limits.py` (a run asking for the limit plus seven runs at the limit). The value is still 2 and no run has been measured against the memory ceiling at two at once. |
 | model_calls_per_review | Enforced by the model gateway's shared review budget, as dispatched generations (retries included; counting input tokens spends no slot and no tokens). Worker integration is pending. |
 | total_tokens_per_review | The gateway reserves tokens before each generation and reconciles provider-reported usage; a definitive rejection releases its reservation and an unknown outcome keeps it. The pre-call token count is charged neither tokens nor a call slot, because it produces no output. It is bounded only in the weak sense that the gateway refuses with `budget_exceeded` before counting when the request's smallest possible reservation (its output cap plus thinking allowance) no longer fits the remaining headroom; a count that goes out and comes back too large still fails at reservation. Nothing bounds how many times a caller repeats a refused request, so the review loop has to stop on `budget_exceeded`. Worker integration is pending. |
 | review_wall_seconds | Enforced by the pipeline: the deadline is the run's `started_at` plus this value, checked before the source is read, before the analyzers and before the model stages. A review past it ends `failed` with reason code `review_wall_seconds_exceeded`, and a resumed attempt inherits the time already spent rather than getting a fresh window. The worker passes its own clock; a caller that passes none has no elapsed time to measure. Tested in `backend/tests/test_enforced_limits.py`. |
@@ -54,6 +54,27 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | backup_retention_days | **Declared, not enforced.** Nothing reads it yet. |
 | heartbeat_stale_seconds | Enforced by the worker: it renews its claim at a third of the shorter of this and `lease_seconds` (`leases.renewal_interval`), so a live worker's heartbeat never reaches this age and a stale one is reclaimed by the lease that expires with it. |
 | queue_age_alert_seconds | Enforced as an alert: the worker logs a warning carrying the job and its wait when a claimed job has been queued longer than this. The job still runs; the line is what makes a backlog visible, since nothing else reports queue depth. |
+
+## Deferred on 5 December 2026
+
+Every value below is loaded and validated and nothing reads it, or it is read and cannot be enforced yet. Each line says
+why, what would enforce it, and which phase owns it. Nothing here is closed, and no value was changed: the numbers stay
+as they are until the work named in the last column exists.
+
+| Limit | Value | Why it is not enforced yet (5 Dec 2026) | What would enforce it | Phase |
+| --- | --- | --- | --- | --- |
+| openapi_or_policy_bytes | 5 MiB | Nothing reads it. There is no intake that accepts an OpenAPI or policy file; the only upload is the source ZIP. | The file intake, which is where a size check belongs. | Phase 2 |
+| observations_max_bytes | 10 MiB | Nothing reads it. Observations are written by the analyzers as they are produced, so there is no point where a caller's size could be refused. | The observation intake, and a bound on the assembled result set handed to review. | Phase 2 |
+| observations_max_records | 10,000 | Same as above: nothing reads it. | The same intake, counting records rather than bytes. | Phase 2 |
+| raw_diagnostic_ttl_seconds | 7 days | Nothing reads it. No job deletes raw diagnostics, so nothing can honour a TTL. | A retention job. It needs a decision about what may be deleted, not another sweep. | Phase 6, after that decision |
+| audit_retention_days | 90 days | Nothing reads it, and the number depends on the privacy decision in ADR-019 that is still open. | The same retention job, once ADR-019 sets what may be deleted. The value is Ibrahim's to set. | Phase 6 |
+| backup_retention_days | 30 days | Nothing reads it, and it depends on the same decision. Backups are a deployment concern today: no code takes or expires one. | The deployment's backup policy, with the retention job's decision behind it. The value is Ibrahim's to set. | Phase 6 |
+| model_calls_per_review | 12 | The gateway enforces it against a shared review budget, but no worker builds model requests yet, so no running review spends from it. | Wiring the model layer to real scans (the D3/D4/D5/D6 seam). | Phase 1, needs a live run |
+| total_tokens_per_review | 24,000 | Same: the gateway reserves and reconciles tokens, and nothing outside tests calls it. | The same wiring. | Phase 1, needs a live run |
+| model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`intelligence/models/scope.py`) and by the D5 context builder, but no running code builds a request. | The same wiring. | Phase 1, needs a live run |
+
+The three retention values are the ones that need Ibrahim: the numbers are his to set, and until he sets them the rows
+above record that nothing expires anything. They were not changed here and are not called decided.
 
 Enforcing the ones still declared needs work that does not exist yet: a retention job for raw diagnostics, audit rows and
 backups, which needs a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI

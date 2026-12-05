@@ -127,3 +127,34 @@ def test_the_bound_is_read_from_the_run_start_and_a_missing_one_is_no_bound() ->
     pipeline._require_within_wall_clock(NOW + timedelta(seconds=1), clock)  # still inside
     with pytest.raises(pipeline.WallClockExceeded):
         pipeline._require_within_wall_clock(NOW - timedelta(seconds=1), clock)
+
+
+# ---------- analyzer_tasks_per_review ----------
+
+
+def test_the_tool_parallelism_is_capped_by_the_review_limit() -> None:
+    """A caller may ask for fewer tools at once, never more than ADR-016 allows."""
+    limits = load_limits()
+    assert pipeline.tool_parallelism(1, limits) == 1
+    assert pipeline.tool_parallelism(limits.analyzer_tasks_per_review, limits) == limits.analyzer_tasks_per_review
+    assert pipeline.tool_parallelism(limits.analyzer_tasks_per_review + 7, limits) == limits.analyzer_tasks_per_review
+    assert pipeline.tool_parallelism(10_000, limits) == limits.analyzer_tasks_per_review
+    assert pipeline.tool_parallelism(0, limits) == 1  # never zero workers: one tool still has to run
+
+
+def test_a_run_asking_for_more_parallelism_runs_at_the_limit(env, monkeypatch) -> None:  # noqa: F811
+    limits = load_limits()
+    eng, store, login = env
+    _queued_scan(eng, login, started_seconds_ago=None, key="limits-par")
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    seen: list[int] = []
+
+    def spy(tool_ids: Any, run_one: Any, should_stop: Any, parallelism: int = 1) -> Any:
+        seen.append(parallelism)
+        raise pipeline.RunCancelled()  # the cap is what is under test; the tools themselves are not run here
+
+    monkeypatch.setattr(pipeline, "run_tools", spy)
+    pipeline.process_job(eng, job, store, load_registry(), limits, Path("/tmp/sg"), NOW,
+                         parallelism=limits.analyzer_tasks_per_review + 7)
+    assert seen == [limits.analyzer_tasks_per_review]

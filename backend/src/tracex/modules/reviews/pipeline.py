@@ -159,6 +159,16 @@ def failure_reason(exc: BaseException) -> str:
     return pub.reason_code(getattr(exc, "status", None) or getattr(exc, "code", None))
 
 
+def tool_parallelism(requested: int, limits: Limits) -> int:
+    """How many static-analysis tools one review may run at once.
+
+    ``analyzer_tasks_per_review`` (ADR-016) is the most tools a review may run concurrently, and until now the value was
+    held only by construction: the pipeline ran one tool at a time and nothing read it, so a caller passing a larger
+    ``parallelism`` would have exceeded it. A caller may ask for less than the limit; it cannot ask for more.
+    """
+    return max(1, min(requested, limits.analyzer_tasks_per_review))
+
+
 def process_job(
     engine: Engine, job: leases.ClaimedJob, store: ObjectStore, reg: Registry, limits: Limits, tool_root: Path,
     now: datetime, model_units: Sequence[ModelUnit] = (), specialists: SpecialistSeam | None = None,
@@ -188,6 +198,7 @@ def process_job(
         # was holding instead of reading an AttributeError from inside a transaction with nothing to close.
         raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
     clock = clock or (lambda: now)
+    parallelism = tool_parallelism(parallelism, limits)
     stage = "ingest"
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
