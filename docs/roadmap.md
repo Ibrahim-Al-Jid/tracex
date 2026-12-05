@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1 to R1.6 are In progress. R1.7 and R2 to R6 are Not started, except that the B7 frontend regression pass started on 4 Dec 2026 and is complete for the Chromium scope.**
+- **Stage 0 (foundation) is Done. R1.1 to R1.6 are In progress. R1.7 is In progress: the bounded parallel static analysis merged, and the B7 frontend regression pass that started on 4 Dec 2026 is complete for the Chromium scope, while its seven-arm pilot, security regression pass, release gate and hosting-dependent items have not started. R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -47,7 +47,7 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | In progress |
 | R1.5 | Controlled specialists and activity | P5 | In progress |
 | R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; web screens for the intake, the scan's model choice and the code-sharing setting built (#129, #131, #133) and tested against a mocked and a local real API, not against real GitHub) |
-| R1.7 | Hardening, pilot and release gate | Q1, B3 | Not started |
+| R1.7 | Hardening, pilot and release gate | Q1, B3 | In progress (bounded parallel static analysis merged; B7 frontend regression complete for the Chromium scope; the seven-arm pilot, the release gate and every hosting-dependent item not started) |
 | R2.1 | OpenAPI and supplied evidence intake | E1 | Not started |
 | R2.2 | Contract checks, provenance and gate | E1 | Not started |
 | R3.1 | Policy input and verified links | P6 | Not started |
@@ -233,10 +233,12 @@ Done: D5, D6 and D7, and wiring a model connection into scan creation (#125, ADR
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
 Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories. Done: reading a granted repository at a pinned commit into a project artifact (#119), normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test; and the fetch now runs with no database transaction open (#126), so a slow GitHub no longer holds one. The same change added `GET` and `PUT /v1/account/code-sharing`. Tested offline only, against a stub and a fake HTTP transport. The web side landed: a GitHub intake screen (#133), the scan's model connection choice (#129) and the code-sharing switch in Settings (#131), covered by unit tests and browser journeys (axe checks were removed on 4 Dec 2026 by Ibrahim Hamdy's decision). Not done: the App JWT and installation-token exchange, a private repository fetch and the intake route against GitHub (the opt-in live check has not been run; an unauthenticated fetch and the normaliser have, `github-live-check.md`). The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
-### R1.7 Hardening and pilot, release gate (Q1, B3) - Not started
+### R1.7 Hardening and pilot, release gate (Q1, B3) - In progress
+
+Status: **In progress.** Merged: the bounded parallel static analysis with the failure-versus-cancel handling it needed (`docs/foundation/parallel-analysis.md`, the parallel-run entries in `CHANGELOG.md`), and B7, the frontend regression pass, complete for the Chromium scope only (recorded under R1.1). Not started: the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring; the security regression pass; the R1 release gate; and everything that needs a real host. No R1 benchmark result exists and no gate has passed, so R1 is not released.
 
 Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. The last step, after all of the above, is hosting and cost (ADR-018) and everything that needs a real host: the staging deploy and smoke run, the backup restore drill on a host, isolation verification on the dedicated analyzer host (rootless OCI, gVisor or Firecracker), and the pilot against a hosted analyser. Sign-off items that need host evidence stay open until that step. Depends on R1.5, R1.6 and R1.4.
-Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder; last measured at `9d32d5e`, CI run `47417179997`): `docs/releases/r1-release-manifest.md`.
+Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder; last measured at `637b6d7`, CI run `47493670583`): `docs/releases/r1-release-manifest.md`.
 
 ---
 
