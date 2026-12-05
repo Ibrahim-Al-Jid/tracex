@@ -96,3 +96,36 @@ def test_an_entry_past_the_expanded_cap_is_refused() -> None:
     with pytest.raises(ArchiveRejected) as exc:
         validate_zip(data, _limits(zip_max_expanded_bytes=1 << 20))
     assert exc.value.code == "expanded_too_large"
+
+
+def _zip_with(names: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, body in names.items():
+            zf.writestr(name, body)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("names", [
+    {"app.js": b"x", "app.js/nested.js": b"y"},
+    {"App.js": b"x", "app.js/nested.js": b"y"},  # case-folded, like the duplicate check
+    {"a/b": b"x", "a/b/c": b"y"},
+])
+def test_a_path_that_is_also_a_parent_of_another_entry_is_refused(names):
+    """One name cannot be both a file and a directory. The archive reached the extractor and failed there with
+    FileExistsError or IsADirectoryError in the worker, instead of a refusal the API can answer with 422."""
+    with pytest.raises(ArchiveRejected) as exc:
+        validate_zip(_zip_with(names), _limits())
+    assert exc.value.code == "conflicting_path"
+
+
+def test_a_directory_and_its_children_are_not_a_conflict():
+    """The ordinary archive: ``src/`` followed by ``src/app.js``. A directory entry is not a file, so it never
+    conflicts with the entries under it."""
+    got = validate_zip(_zip_with({"src/": b"", "src/app.js": b"x", "src/lib/b.js": b"y"}), _limits())
+    assert sorted(e.path for e in got.entries) == ["src/app.js", "src/lib/b.js"]
+
+
+def test_sibling_names_sharing_a_prefix_are_not_a_conflict():
+    got = validate_zip(_zip_with({"src/app.js": b"x", "src/app.js.map": b"y"}), _limits())
+    assert len(got.entries) == 2
