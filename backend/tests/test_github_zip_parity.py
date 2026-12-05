@@ -17,7 +17,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import text
 from tests.helpers import KeyedClient
-from tests.test_api_flow import ORIGIN, SECRET, env, needs_semgrep, setup_project, zip_bytes  # noqa: F401
+from tests.test_api_flow import ORIGIN, SECRET, TOOL_ROOT, env, needs_semgrep, setup_project, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
 
 from tracex.api.app import create_app
@@ -43,8 +43,21 @@ def _wrapped(files: dict[str, bytes]) -> bytes:
     return zip_bytes({f"acme-web-{SHA[:7]}/{path}": body for path, body in files.items()})
 
 
+# Row ids are minted per run, so two honest runs of the same bytes never share them. Everything that derives from the
+# content (fingerprint, evidence digest, locator) stays compared.
+PER_RUN_IDS = ("id", "finding_id", "occurrence_id")
+
+
+def _without_run_ids(value):
+    if isinstance(value, dict):
+        return {k: _without_run_ids(v) for k, v in value.items() if k not in PER_RUN_IDS}
+    if isinstance(value, list):
+        return [_without_run_ids(v) for v in value]
+    return value
+
+
 def _comparable(body: dict) -> dict:
-    out = {k: body[k] for k in COMPARED if k in body}
+    out = {k: _without_run_ids(body[k]) for k in COMPARED if k in body}
     if "coverage" in body:  # the counts are derived from the artifact; the records carry per-check detail
         out["coverage_counts"] = body["coverage"].get("counts")
     return out
@@ -75,7 +88,7 @@ def _scan_and_run(eng, store, client, headers, pid, aid) -> str:
                       headers={**headers, "Idempotency-Key": f"parity-{pid}"}).json()["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, load_registry(), load_limits(), repo_root() / "analyzer-runtime", NOW) == "completed"
+    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
     body = client.get(f"/v1/projects/{pid}/scans/{sid}/report")
     assert body.status_code == 200, body.text
     return body.text
