@@ -10,6 +10,7 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { ResetConfirmPage } from "../pages/ResetConfirmPage";
+import { ReviewsPage } from "../pages/ReviewsPage";
 import { ReportPage } from "../pages/ReportPage";
 import { ScanDetailPage } from "../pages/ScanDetailPage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
           { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
           { path: "/projects/:projectId/intake", element: <GitHubIntakePage /> },
+          { path: "/projects/:projectId/reviews", element: <ReviewsPage /> },
           { path: "/projects/:projectId/findings", element: <FindingsPage /> },
           { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
           { path: "/projects/:projectId/evidence", element: <EvidencePage /> },

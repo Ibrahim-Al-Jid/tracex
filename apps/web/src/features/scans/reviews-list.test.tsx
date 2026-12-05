@@ -1,0 +1,81 @@
+import { QueryClient } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders, createQueryClient } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+
+type Handler = (init: RequestInit) => Response;
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
+const review = (scanId: string, state: string, over: Record<string, unknown> = {}) => ({
+  scan_id: scanId,
+  state,
+  message: "The review finished.",
+  ended_at: "2026-12-02T10:00:00Z",
+  ...over,
+});
+
+function setup(path: string, handlers: Record<string, Handler | Response>) {
+  const calls: string[] = [];
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    calls.push(key);
+    const bare = key.split("?")[0] ?? key;
+    const h = key === "GET /v1/session" && handlers[key] === undefined ? SESSION.clone() : (handlers[key] ?? handlers[bare]);
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h(init) : h.clone();
+  });
+  const client = new ApiClient(f as unknown as typeof fetch);
+  const queryClient: QueryClient = createQueryClient();
+  const router = createTestRouter(path);
+  render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={router} /></AppProviders>);
+  return { calls };
+}
+
+const shell: Record<string, Handler | Response> = {
+  "GET /v1/projects/p1": json(200, project),
+};
+
+describe("reviews list", () => {
+  it("lists the project's reviews and sends each one to its own screens", async () => {
+    setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": json(200, {
+        items: [review("s2", "completed"), review("s1", "failed", { message: "The review stopped early.", ended_at: null })],
+        next_cursor: null,
+      }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByText("2 reviews of this project")).toBeInTheDocument();
+    expect(main.getByText("completed")).toBeInTheDocument();
+    expect(main.getByText("failed")).toBeInTheDocument();
+    expect(main.getByText("The review stopped early.")).toBeInTheDocument();
+
+    // A completed review offers its report; a failed one has none to open.
+    expect(main.getByRole("link", { name: "Report of review s2" })).toHaveAttribute("href", "/projects/p1/scans/s2/report");
+    expect(main.queryByRole("link", { name: "Report of review s1" })).not.toBeInTheDocument();
+
+    expect(main.getByRole("link", { name: "Open review s1" })).toHaveAttribute("href", "/projects/p1/scans/s1");
+    // The findings link carries the review, so the list opens on the review the reader picked here.
+    expect(main.getByRole("link", { name: "Findings of review s1" })).toHaveAttribute("href", "/projects/p1/findings?review=s1");
+  });
+
+  it("marks Reviews as the current section", async () => {
+    setup("/projects/p1/reviews", { ...shell, "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }) });
+
+    const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
+    expect(sections.getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("says there are no reviews yet and offers the overview", async () => {
+    setup("/projects/p1/reviews", { ...shell, "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }) });
+
+    expect(await screen.findByText("No reviews yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the project overview" })).toHaveAttribute("href", "/projects/p1/overview");
+  });
+
+});
