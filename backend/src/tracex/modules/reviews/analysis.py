@@ -30,6 +30,7 @@ pinned no connection is skipped with the public reason ``model_not_configured``,
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -348,6 +349,38 @@ def _clamped_share(budget: ReviewBudget, share_calls: int, share_tokens: int) ->
     return min(share_calls, calls_left), min(share_tokens, tokens_left)
 
 
+#: How often the watcher asks the run whether it was stopped while a model call is in flight. Small enough that a
+#: cancel lands in about a second, large enough that the poll is nothing beside a model call.
+STOP_POLL_SECONDS = 0.25
+
+
+async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, model: Any, generate: Any,
+                       should_stop: Callable[[], bool]) -> TaskOutcome:
+    """Run one task with an event that is set when the run is stopped.
+
+    ``run_task`` takes an ``asyncio.Event`` and hands it to the gateway, which checks it before every dispatch and
+    races the call against it. Each call site used to pass a fresh ``Event()`` that nobody ever set, so a cancel during
+    a model call was not seen until the provider answered or the deadline passed, the run stayed running and the tokens
+    kept being charged. The watcher polls the run's own stop flag while the task runs and is cancelled with it.
+    """
+    cancelled = asyncio.Event()
+
+    async def watch() -> None:
+        while not cancelled.is_set():
+            if should_stop():
+                cancelled.set()
+                return
+            await asyncio.sleep(STOP_POLL_SECONDS)
+
+    watcher = asyncio.create_task(watch())
+    try:
+        return await run_task(profile, task, ctx, user_suffix, model, generate, cancelled)
+    finally:
+        watcher.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await watcher
+
+
 def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
                     limits: Limits, *, reg: Registry, plan: ScanPlan, snap_root: Path, files: Mapping[str, SnapshotFile],
                     index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime,
@@ -392,7 +425,8 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
             if calls <= 0 or toks <= 0:  # the one budget has nothing left for this task: no call is made
                 outcome = TaskOutcome("failed", R_BUDGET, "budget_limited", eligible=len(task.items), shown=len(ctx.included_refs))
             else:
-                outcome = asyncio.run(run_task(prof, task, ctx, "", seam.model, seam.generate_for(rid, budget), asyncio.Event()))
+                outcome = asyncio.run(_watched_run(prof, task, ctx, "", seam.model, seam.generate_for(rid, budget),
+                                                   should_stop))
             if outcome.state == "cancelled":
                 _record_run(engine, job, "", "", "", "", {}, "cancelled", now, rid, None, _usage(outcome, budget), ended=True)
                 cancelled = True
@@ -527,7 +561,8 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
                                 max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
             summary = "POLICY RESULT (computed by the application): " + "; ".join(
                 f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)
-            outcome = asyncio.run(run_task(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget), asyncio.Event()))
+            outcome = asyncio.run(_watched_run(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget),
+                                               should_stop))
             if outcome.state == "cancelled":
                 cancelled = True
                 reasons.append(R_CANCELLED)
