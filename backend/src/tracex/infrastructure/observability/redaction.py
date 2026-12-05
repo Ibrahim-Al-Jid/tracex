@@ -47,13 +47,27 @@ SENSITIVE_VALUES: list[re.Pattern[str]] = [
     re.compile(r"(?i)[?&]sig=[A-Za-z0-9%_-]{20,}"),  # Azure SAS signature
     re.compile(r"\bTXCANARY[-_][A-Za-z0-9_-]{6,}\b"),  # synthetic canary used by redaction tests
 ]
-#: ``name = "value"`` where the name says it is a secret. Only the value is replaced.
+#: ``name = "value"`` where the name says it is a secret. Only the value is replaced. The quotes are optional: a
+#: shell export (``AWS_SECRET_ACCESS_KEY=...``), a YAML line (``api_key: ...``) and a log field (``password=...``) are
+#: all unquoted, and requiring quotes left every one of them in the clear.
 ASSIGNMENT = re.compile(
-    r"(?i)((?:api[_-]?key|secret|token|passw(?:or)?d|credential|private[_-]?key)[\w-]*['\"]?\s*[:=]\s*)(['\"])[^'\"\n]{6,}\2")
+    r"(?i)((?:api[_-]?key|secret|token|passw(?:or)?d|credential|private[_-]?key|authorization|auth)[\w-]*['\"]?\s*[:=]\s*)"
+    r"(?:(['\"])([^'\"\n]{6,})\2|([^\s'\",;]{6,}))")
+#: Credentials inside a URL: ``https://user:password@host/path``. The user is often the account name, the password is
+#: the secret, and neither survives: the scheme is kept so the line still says what it was.
+URL_CREDENTIALS = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s:@]{1,}:[^/\s@]{1,}@")
+#: An authorization scheme and its credentials: ``Authorization: Basic dXNlcjpwYXNz``. The scheme stays, the value goes.
+AUTH_SCHEME = re.compile(r"(?i)\b(basic|digest)\s+[A-Za-z0-9+/=]{8,}")
 
 
 def _blank(match: re.Match[str]) -> str:
     return REDACTED + "\n" * match.group(0).count("\n")
+
+
+def _assigned(m: re.Match[str]) -> str:
+    """The name and the separator stay; the value goes, quoted the way it was so the line still reads as a field."""
+    quote = m.group(2) or ""
+    return f"{m.group(1)}{quote}{REDACTED}{quote}"
 
 
 def redact_shapes(text: str) -> tuple[str, int]:
@@ -62,5 +76,9 @@ def redact_shapes(text: str) -> tuple[str, int]:
     for pattern in SENSITIVE_VALUES:
         text, n = pattern.subn(_blank, text)
         total += n
-    text, n = ASSIGNMENT.subn(lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}{m.group(2)}", text)
+    text, n = URL_CREDENTIALS.subn(lambda m: f"{m.group(1)}{REDACTED}@", text)
+    total += n
+    text, n = AUTH_SCHEME.subn(lambda m: f"{m.group(1)} {REDACTED}", text)
+    total += n
+    text, n = ASSIGNMENT.subn(_assigned, text)
     return text, total + n

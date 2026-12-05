@@ -135,6 +135,21 @@ def test_every_provider_key_shape_is_scrubbed_without_being_protected(secret: st
     assert secret not in line(f"value {secret}") and secret not in json.dumps(redact_value({"a": [secret]}))
 
 
+@pytest.mark.parametrize("line_text,secret", [
+    ("clone https://deploy:s3cretpass@github.com/acme/web.git", "s3cretpass"),
+    ("password=hunter2hunter2", "hunter2hunter2"),
+    ("api_key: abcdef123456", "abcdef123456"),
+    ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"),
+    ("secret_key: 1234567890abcdef", "1234567890abcdef"),
+    ("Authorization: Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA=="),
+])
+def test_unquoted_assignments_url_credentials_and_auth_schemes_are_scrubbed(line_text: str, secret: str) -> None:
+    """The assignment pattern required quotes, so a shell export, a YAML line or a log field kept its value in the
+    clear, and there was no shape at all for credentials inside a URL or for an Authorization scheme's value."""
+    assert secret not in line(line_text)
+    assert secret not in json.dumps(redact_value({"note": line_text}))
+
+
 @pytest.mark.parametrize("name", ["api_key", "Authorization", "prompt", "raw_prompt", "source", "snippet", "password", "cookie"])
 def test_sensitive_field_names_are_redacted_whatever_the_value(name: str) -> None:
     assert json.loads(line("event", **{name: "ordinary words"}))[name] == "[REDACTED]"
