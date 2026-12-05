@@ -22,7 +22,7 @@ The `docker` job in `.github/workflows/ci.yml` exercises the stack end to end on
 4. `docker compose down --remove-orphans`, then `up --detach --wait` again and log in again: the account survived, so stopping does not lose the database volume.
 5. `docker compose down --volumes --remove-orphans` at the end, and on failure the job prints `docker compose ps -a` and the last 200 log lines.
 
-Result: passed on 1 Dec 2026 (CI run 17, job `docker`, 1m 16s): build 22s, `up --wait` 24s, smoke test, stop and start again with the data check 18s, teardown 1s. The first attempt (run 16) failed on a real defect, described below.
+Status: the job runs on every pull request and every push to main, so its current result is the `docker` check in the Actions tab, not a figure written here. It first passed on 1 Dec 2026 after one real failure (described below).
 
 The defect it caught: the API Dockerfile copied a `policies/` directory that existed only as empty folders on the authoring host and was never committed, so the image build failed with `"/policies": not found`. Nothing reads that directory; the copy was removed and the build passed.
 
@@ -45,4 +45,4 @@ The worker's healthcheck starts the same bubblewrap sandbox. A host that cannot 
 The `maintenance` service is in the stack and needs nothing from the host: one `python -m tracex.worker.maintenance`
 pass every `TRACEX_MAINTENANCE_INTERVAL_SECONDS` (900 by default), which purges projects whose restore window has
 closed, expires abandoned upload intents and deletes Idempotency-Key records past their retention (ADR-034). The
-service itself has not been run on a Docker host; the `docker` CI job only checks that the compose file is valid.
+service is built and started with the rest of the stack by the `docker` CI job on every pull request (`docker compose build`, then `up --detach --wait`). That job does not check what a maintenance pass deletes.
