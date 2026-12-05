@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -349,9 +350,26 @@ def _clamped_share(budget: ReviewBudget, share_calls: int, share_tokens: int) ->
     return min(share_calls, calls_left), min(share_tokens, tokens_left)
 
 
-#: How often the watcher asks the run whether it was stopped while a model call is in flight. Small enough that a
-#: cancel lands in about a second, large enough that the poll is nothing beside a model call.
-STOP_POLL_SECONDS = 0.25
+log = logging.getLogger(__name__)
+
+#: How often the watcher asks the run whether it was stopped while a model call is in flight. A human cancel does not
+#: need better than this, and one read a second is nothing beside a model call that runs for tens of seconds.
+STOP_POLL_SECONDS = 1.0
+
+
+async def _stop_asked(should_stop: Callable[[], bool]) -> bool:
+    """Whether a stop was asked for. A check that fails is not a stop.
+
+    The pipeline's check is a database read on a pooled connection, so a transient error there used to kill the watcher
+    task, and the ``finally`` that awaits it then re-raised into a model answer that had already come back. A check that
+    cannot answer keeps the call running and says so in the log, the same way the tool path treats it
+    (``dispatcher._stop_asked``). The read runs on a thread so a slow one cannot hold the event loop a model call needs.
+    """
+    try:
+        return await asyncio.to_thread(should_stop)
+    except Exception:  # noqa: BLE001 - a check that cannot answer is not a stop
+        log.warning("the stop check failed during a model call; treating it as not stopped", exc_info=True)
+        return False
 
 
 async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, model: Any, generate: Any,
@@ -367,10 +385,10 @@ async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, mode
 
     async def watch() -> None:
         while not cancelled.is_set():
-            if should_stop():
+            if await _stop_asked(should_stop):
                 cancelled.set()
                 return
-            await asyncio.sleep(STOP_POLL_SECONDS)
+            await asyncio.sleep(STOP_POLL_SECONDS)  # awaited, so a slow check never stacks up behind itself
 
     watcher = asyncio.create_task(watch())
     try:

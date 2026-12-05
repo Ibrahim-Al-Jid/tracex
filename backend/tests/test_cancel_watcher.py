@@ -55,3 +55,18 @@ def test_the_watcher_is_cancelled_with_the_task(monkeypatch) -> None:
         return len([t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
 
     assert asyncio.run(run()) == 0
+
+
+def test_a_stop_check_that_raises_is_not_a_stop(monkeypatch) -> None:
+    """The check is a database read: one transient error must not kill the watcher and take a model answer that already
+    came back with it, which is what an unguarded `should_stop()` in the watcher task did."""
+    fake = _BlockingTask()
+    monkeypatch.setattr(analysis, "run_task", fake)
+
+    def broken() -> bool:
+        raise RuntimeError("the database went away")
+
+    started = time.monotonic()
+    outcome = asyncio.run(analysis._watched_run(None, None, None, "", None, None, broken))
+    assert outcome.state == "completed"
+    assert time.monotonic() - started < 6
