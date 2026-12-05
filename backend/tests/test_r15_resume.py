@@ -7,18 +7,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
 from tests.test_d5_specialists import _interp, _proposing
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_foundation_units import NOW
-from pathlib import Path
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
-
-#: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
-#: reviewer has two units to resume through, which is what this file is about.
-HTTPONLY = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 from tracex.core.limits import load_limits
 from tracex.intelligence.agents.runtime import RunModel
@@ -26,6 +22,10 @@ from tracex.intelligence.models.contracts import GenerationResponse
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import process_job
+
+#: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
+#: reviewer has two units to resume through, which is what this file is about.
+HTTPONLY = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 
 def _seam(script, calls: Counter, crash_on=None):
