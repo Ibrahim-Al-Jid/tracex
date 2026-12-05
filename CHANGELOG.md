@@ -2,6 +2,8 @@
 
 ## Unreleased: manifest and roadmap follow the changed R1 gate (owner 1)
 The release manifest (section 0 and the pilot design row) and `docs/roadmap.md` (release gate line, open item 4) now name the R1 pilot as HM vs R on the existing 24-case holdout, 1 repeat, point estimate only, and carry the caveat that WK-015 and WK-016 are spent on holdout split v1 and are reported as not blind. The seven-arm design is recorded as a later stage. Left unchanged on purpose: `docs/foundation/pilot-design.md` (the seven-arm design itself) and the history in the roadmap. Docs only; no test ran.
+## Unreleased: one version string, 0.1.0 (owner 1)
+The backend said 0.0.0 in `pyproject.toml` and `tracex.__version__` and 0.1.0 in the API title. All three now read 0.1.0, the Blueprint's R1 version (`TraceX_Blueprint/08-delivery.md`), and the API takes its version from `tracex.__version__`, so there is one place to change. `apps/web/package.json` already said 0.1.0. `backend/tests/test_version_alignment.py` fails if pyproject, the package and the OpenAPI document disagree. This is an alignment, not a release: no tag, no release commit, no sign-off. Ran that test and ruff; the full suite runs in CI.
 
 ## Unreleased: the R1 exit gate is two arms on the existing holdout (owner 1)
 Ibrahim Hamdy decided on 5 Dec 2026 that R1's pilot is HM and R on the existing 24-case holdout, 1 repeat, point estimate only. `TraceX_Blueprint/08-delivery.md` carries the new gate, the reason (five of seven arms have no harness, 10 holdout positives against about 18 needed, a new reserve is months on free quota), the cost (120 requests, about 1.2 days typical, about 2.9 days at the 12-call ceiling) and the signed decision line. The seven-arm design moves to a later stage with its own gate.

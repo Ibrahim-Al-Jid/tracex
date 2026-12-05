@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
+from tracex import __version__
 from tracex.api import routes_auth, routes_extra, routes_github, routes_projects, routes_scans, routes_uploads
 from tracex.api.deps import Deps
 from tracex.api.errors import status_for
@@ -71,7 +72,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     if secrets is None:
         secrets = wiring.secret_store(settings)
     model_gateway = model_gateway or wiring.build_gateway(engine, settings, limits, secrets=secrets)
-    app = FastAPI(title="TraceX API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url="/v1/openapi.json")
+    app = FastAPI(title="TraceX API", version=__version__, docs_url=None, redoc_url=None, openapi_url="/v1/openapi.json")
 
     @app.middleware("http")
     async def envelope(request: Request, call_next):  # type: ignore[no-untyped-def]

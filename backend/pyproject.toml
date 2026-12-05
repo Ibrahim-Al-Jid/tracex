@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tracex"
-version = "0.0.0"
+version = "0.1.0"
 description = "TraceX backend (foundation, pre-R1)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
