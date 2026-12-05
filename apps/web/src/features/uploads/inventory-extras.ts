@@ -1,20 +1,15 @@
-// Two lists the inventory screen wants and the contract does not carry yet (known gap P1-003, Zeinab's API change): the
-// paths a snapshot holds but the review left out, and the checks the snapshot was measured against. Until the generated
-// schema has them, the response is read here rather than in `src/generated/schema.d.ts`, which is not edited by hand.
+// What a snapshot held and the review left out, and the checks each file was eligible for. Both ride on the inventory
+// answer, and neither is in the generated schema yet (known gap P1-003), so they are read here rather than in
+// `src/generated/schema.d.ts`, which is not edited by hand.
 //
-// What this reads, exactly, so the shape can be agreed rather than guessed at:
-//   - `exclusions`, an array at the top level of the inventory answer, each item `{path: string, reason: string}`;
-//   - `capabilities`, an array at the top level, each item `{capability_id: string, state: string, reason: string|null}`.
-// It does not read `eligible`, which is the file list the ask names, and it does not look inside `snapshot`: if the
-// fields arrive under another name or another object, both lists read as empty and the screen shows nothing. A test pins
-// that, so a moved field shows up as a failing test rather than as a silently empty section.
-//
-// The names follow the backend's own structures: `Snapshot.exclusions` in `modules/ingestion/snapshot.py`, and the
-// `CapabilityPlan` records in `intelligence/tools/applicability.py`. Nothing here invents a value: a list that is absent
-// reads as empty and the screen shows nothing extra, which is what it does today. When the contract carries the fields,
-// this file goes away and the page reads them from the response type.
+// The shape is Zeinab's, as published for this API:
+//   - `exclusions`, top level, an array of `{path: string, reason: string}`, where reason is one of the three machine
+//     codes below; the array is always present and sorted by path, with a snapshot's nested-archive entries after it;
+//   - `items[].eligible_capabilities`, a flat array of check ids such as `CAP-WK-002-npm-lockfile`.
+// There is no per-capability state or reason on the inventory: those live in the review report's coverage records. An
+// answer that does not carry either field reads as empty and the screen shows nothing extra, which is what it did
+// before the fields existed. When the contract carries them, this file goes away and the page reads the answer type.
 export type InventoryExclusion = { path: string; reason: string };
-export type InventoryCapability = { capabilityId: string; state: string; reason: string | null };
 
 const asRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -34,16 +29,45 @@ export function readExclusions(payload: unknown): InventoryExclusion[] {
   return found;
 }
 
-/** The checks the snapshot was measured against, each with the state the review recorded and its reason, if any. */
-export function readCapabilities(payload: unknown): InventoryCapability[] {
-  if (!asRecord(payload) || !Array.isArray(payload.capabilities)) return [];
-  const found: InventoryCapability[] = [];
-  for (const item of payload.capabilities) {
-    if (!asRecord(item)) continue;
-    const capabilityId = asText(item.capability_id);
-    if (capabilityId === "") continue;
-    const reason = asText(item.reason);
-    found.push({ capabilityId, state: asText(item.state), reason: reason === "" ? null : reason });
+/**
+ * The reason codes the API defines, in words. A code this build does not know is shown as the code itself rather than
+ * guessed at, so a new reason appears on the screen as something to look up instead of as a wrong sentence.
+ */
+const REASON_TEXT: Record<string, string> = {
+  dependency_directory: "in a dependency directory",
+  minified_bundle: "a minified bundle",
+  nested_archive_not_opened: "a nested archive, not opened",
+};
+
+export function exclusionReasonText(code: string): string {
+  if (code === "") return "no reason recorded";
+  return REASON_TEXT[code] ?? code;
+}
+
+/** The check ids one file was eligible for. Always an array on a current answer; absent on an older one. */
+export function readEligibleCapabilities(item: unknown): string[] {
+  if (!asRecord(item) || !Array.isArray(item.eligible_capabilities)) return [];
+  return item.eligible_capabilities.filter((id): id is string => typeof id === "string" && id !== "");
+}
+
+export type CheckCoverage = { checkId: string; paths: string[] };
+
+/**
+ * The same answer the other way round: for each check id, the files eligible for it. The inventory carries the list per
+ * file, so this is derived here rather than asked for; a check no file is eligible for does not appear, because the
+ * inventory does not name it. Ordering follows the file list, so a reader meets the files in the order the API sent them.
+ */
+export function deriveCheckCoverage(items: readonly unknown[]): CheckCoverage[] {
+  const byCheck = new Map<string, string[]>();
+  for (const item of items) {
+    const path = asRecord(item) ? asText(item.path) : "";
+    for (const checkId of readEligibleCapabilities(item)) {
+      const paths = byCheck.get(checkId);
+      if (paths === undefined) byCheck.set(checkId, path === "" ? [] : [path]);
+      else if (path !== "" && !paths.includes(path)) paths.push(path);
+    }
   }
-  return found;
+  return [...byCheck.entries()]
+    .map(([checkId, paths]) => ({ checkId, paths }))
+    .sort((a, b) => a.checkId.localeCompare(b.checkId));
 }
