@@ -2,6 +2,12 @@
 
 ## Unreleased: Dependabot no longer opens Python image minor bumps (owner 1)
 The Python 3.12 to 3.15 image bump (Dependabot, closed) breaks the build and waits for the test-database swap (see the deferral entry). `.github/dependabot.yml` already ignored Python majors for the `/backend` image; it now ignores minors too, so it does not reopen. Config only; CI is the check.
+## Unreleased: the secret scan reads one history, and a change that stages too much fails early (owner 1)
+Tonight one contributor's branch carried a stray 37,539-file commit (a leftover untracked `evaluation/` directory staged by `git add -A`). `gitleaks git` reads every ref by default and the CI checkout fetches every branch, so that commit turned `secret-scan` red on main, on three other pull requests and on a merged one. Two root fixes, no symptom patch:
+- `secret-scan` now passes `--log-opts=HEAD`: it scans the history of the commit under test (main plus the pull request). Checked here with the pinned gitleaks 8.30.1: main 0 findings; the stray commit as HEAD still 349, so the scan is not blinded.
+- New `change-size` job and `scripts/check_change_size.py`: a pull request that adds more than 500 files or 5 MiB fails; deletions never count; the `large-change` label allows an intended one. On the real stray commit it reports 37,537 files; on the open Malak pull request, 19; on main's last merge, 8. Tests in `backend/tests/test_check_change_size.py`.
+- `make no-key-checks` now also runs the version manifest, the authorization matrix check and the CI-file lint (the three that went stale in #204), and `contributing-notes.md` says to stage by path.
+Not changed: branch protection (required checks) and the Semgrep exit-2 policy; both are Ibrahim's decisions.
 
 ## Final development cleanup
 - Replace OIDC wording in the Blueprint, roadmap and phase 1 plan with email and password sign-in as built (ADR-015, ADR-021). Wording change only; no code, no test run.
