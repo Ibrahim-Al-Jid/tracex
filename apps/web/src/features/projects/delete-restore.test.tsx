@@ -12,7 +12,7 @@ const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 const project = (state: string) => ({ id: "p1", name: "Alpha", state, created_at: "2026-12-01T09:14:00Z" });
 
 /** The server keeps whatever the last lifecycle call did, so a re-read after it agrees with the answer it gave. */
-function setup() {
+function setup(overrides: Record<string, Handler | Response> = {}) {
   const calls: string[] = [];
   let stored = project("active");
   const handlers: Record<string, Handler | Response> = {
@@ -31,6 +31,7 @@ function setup() {
       return json(200, stored);
     },
   };
+  Object.assign(handlers, overrides);
   const f = vi.fn(async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
     calls.push(key);
@@ -84,5 +85,33 @@ describe("deleting and restoring a project", () => {
 
     expect(screen.queryByText("Delete Alpha?")).not.toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+  });
+
+  it("keeps the project and says so when the delete is refused", async () => {
+    const { calls } = setup({
+      "DELETE /v1/projects/p1": json(409, { code: "scan_running", message: "A review is still running." }),
+    });
+
+    fireEvent.click(await screen.findByText("Delete project"));
+    fireEvent.click(screen.getByText("Yes, delete"));
+
+    expect(await screen.findByText(/A review is still running\./)).toBeInTheDocument();
+    // The confirmation stays open on the refusal, and nothing pretends the deletion started.
+    expect(screen.getByText("Delete Alpha?")).toBeInTheDocument();
+    expect(screen.queryByText("This project is being deleted")).not.toBeInTheDocument();
+    expect(calls).toContain("DELETE /v1/projects/p1");
+  });
+
+  it("says the restore window has closed and leaves the project as it was", async () => {
+    setup({
+      "POST /v1/projects/p1/restore": json(410, { code: "restore_window_closed", message: "The restore window has closed." }),
+    });
+
+    fireEvent.click(await screen.findByText("Delete project"));
+    fireEvent.click(await screen.findByText("Yes, delete"));
+    fireEvent.click(await screen.findByText("Restore project"));
+
+    expect(await screen.findByText(/The restore window has closed\./)).toBeInTheDocument();
+    expect(screen.getByText("This project is being deleted")).toBeInTheDocument();
   });
 });
