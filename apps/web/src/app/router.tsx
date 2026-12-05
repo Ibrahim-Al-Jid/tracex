@@ -6,6 +6,7 @@ import { EvidencePage } from "../pages/EvidencePage";
 import { FindingsPage } from "../pages/FindingsPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
+import { InventoryPage } from "../pages/InventoryPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId/findings", element: <FindingsPage /> },
           { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
           { path: "/projects/:projectId/evidence", element: <EvidencePage /> },
+          { path: "/projects/:projectId/inventory", element: <InventoryPage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
           { path: "/settings", element: <SettingsPage /> },
