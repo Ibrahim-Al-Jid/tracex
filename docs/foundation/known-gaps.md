@@ -44,7 +44,9 @@ Stated plainly so nothing is assumed to work.
   are defined now (a stop interrupted tool is cancelled, a claim of `None` is a `StaleLease`, and the failure log
   names the tool), which changes what a recurrence looks like and not whether it happens. The next occurrence's log
   line carries the tool id and `stderr_class`; a reproduction of exit 2 at about 24 s with a small peak is the fact
-  still missing. `backend/tests/test_stop_and_job_states.py` pins the two states.
+  still missing. `backend/tests/test_stop_and_job_states.py` pins the two states. The classification of the shape, the
+  candidates it does and does not fit, and the decision it needs are in
+  [ci-failures/2026-12-05-semgrep-exit-2.md](ci-failures/2026-12-05-semgrep-exit-2.md).
   weakness class the registered rules cover (CWE-614), so both scopes currently report 0 in-scope cases and 0 findings.
 - Status, report and export (ADR-029): states, stages, reason codes and messages are tested end to end; the export is the stored report and is checked against its digest. Status takes its coverage from that same digest-checked body, so a report stored out of line or failing its digest shows no coverage there and `report_available` is false, while the run's state and stages still answer. Not covered: the web status, report and export screens landed after this contract (#94, #95) and are not re-checked here; stage rows are not cancelled by a project purge; reports published before A6 are `report-0` and lack coverage and evidence entries; only three coarse stages exist, with no per-file progress.
 
