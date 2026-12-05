@@ -609,6 +609,20 @@ def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, mode
     return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now) for unit in model_units]
 
 
+def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[str]) -> list[str]:
+    """Lines for every coverage record this run wrote that is not `executed` and that no limitation names yet.
+
+    `not_applicable` is left out: it is its own list in the report, with its own reason, and repeating it in the
+    limitations would say the same thing twice. Everything else that did not execute is something the reader was not
+    told about, so it gets a line here even if a later state is added without one.
+    """
+    named = {rec["check_id"] for rec in coverage_records
+             if any(rec["check_id"] in line for line in limitations)}
+    return [f"check {rec['check_id']} was not reviewed: {rec['reason'] or rec['state']}"
+            for rec in sorted(coverage_records, key=lambda x: x["check_id"])
+            if rec["state"] not in ("executed", "not_applicable") and rec["check_id"] not in named]
+
+
 def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any]:
     """What the model layer did on this run, from the run's own rows: no prompt, no key, no provider text.
 
@@ -816,6 +830,11 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         if inventory_note:
             limitations.append(inventory_note)
         limitations += [f"check {rec.check_id} skipped: {rec.reason}" for rec in records if rec.declared]
+        # Z2, Ibrahim's decision of 5 December 2026: the report always states what was not reviewed and why. The lines
+        # above are derived one source at a time, so a state nobody wrote a line for would be invisible to a reader.
+        # This backstop is derived from the coverage records themselves and runs after them, so every record this run
+        # wrote that is not `executed` is named in the report, and adding a new state cannot silently drop one.
+        limitations += _unnamed_coverage(coverage_records, limitations)
         for f in index.files:
             if f.parse_state == "failed":
                 limitations.append(f"code index: {f.path} could not be parsed ({f.reason})")
