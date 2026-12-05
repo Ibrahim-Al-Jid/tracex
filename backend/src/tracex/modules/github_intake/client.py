@@ -5,9 +5,10 @@ granted. The seam has two implementations. ``StubGitHubClient`` is offline and d
 uses. ``HttpGitHubClient`` talks to the GitHub REST API with the App's private key; it has not been run against GitHub
 from this repository (see docs/foundation/github-intake.md for what was and was not verified).
 
-Access that GitHub has taken back (a 401 or 403, a 404 on the installation, or a suspended installation) is raised as
-``AccessRevoked`` so the caller can record the connection as revoked. Anything else that goes wrong is
-``GitHubUnavailable``. Neither carries a token, a key or a response body.
+Access that GitHub has taken back (a 401, a 404 on the installation, or a suspended installation) is raised as
+``AccessRevoked`` so the caller can record the connection as revoked. A 403 is read before it is believed: GitHub
+answers a rate limit with 403 too, and revoking an installation over an hour-long rate limit threw away access that
+comes back by itself. Anything else that goes wrong is ``GitHubUnavailable``. Neither carries a token, a key or a response body.
 """
 
 from __future__ import annotations
@@ -69,6 +70,28 @@ class PinnedArchive:
 
     commit: str
     data: bytes
+
+
+def _access_revoked(response: httpx.Response) -> bool:
+    """Whether GitHub's answer means the access is gone, rather than "you are going too fast".
+
+    GitHub answers a rate limit with 403, so reading every 403 as a revocation disconnected an installation for the hour
+    a rate limit lasts, and a 403 is also what the older abuse rules answer. The headers say which it is:
+    ``x-ratelimit-remaining: 0`` or a ``Retry-After`` is a rate limit, and when neither is there the body's own message
+    is read for the same thing. A 401 and a 404 stay revoked: neither is something waiting fixes.
+    """
+    if response.status_code in (401, 404):
+        return True
+    if response.status_code != 403:
+        return False
+    if response.headers.get("x-ratelimit-remaining") == "0" or response.headers.get("retry-after"):
+        return False
+    try:
+        body = response.json()
+    except (ValueError, httpx.HTTPError):
+        body = None
+    message = str(body.get("message", "")) if isinstance(body, dict) else ""
+    return "rate limit" not in message.lower()
 
 
 class GitHubClient(Protocol):
@@ -163,7 +186,7 @@ class HttpGitHubClient:
             response = self._http.request(method, path, headers={"Authorization": f"Bearer {token}"}, **kwargs)  # type: ignore[arg-type]
         except httpx.HTTPError:
             raise GitHubUnavailable() from None
-        if response.status_code in (401, 403, 404):
+        if _access_revoked(response):
             raise AccessRevoked()
         if response.status_code >= 400:
             raise GitHubUnavailable()
@@ -203,7 +226,7 @@ class HttpGitHubClient:
             raise GitHubUnavailable() from None
         if response.status_code == 422:
             raise RepositoryNotGranted()
-        if response.status_code in (401, 403, 404):
+        if _access_revoked(response):
             raise AccessRevoked()
         if response.status_code >= 400:
             raise GitHubUnavailable()
@@ -215,7 +238,7 @@ class HttpGitHubClient:
             raise GitHubUnavailable() from None
         if found.status_code in (404, 422):
             raise RefNotFound()
-        if found.status_code in (401, 403):
+        if _access_revoked(found):
             raise AccessRevoked()
         if found.status_code >= 400:
             raise GitHubUnavailable()
@@ -229,7 +252,7 @@ class HttpGitHubClient:
                                    follow_redirects=True) as download:
                 if download.status_code in (404, 422):
                     raise RefNotFound()
-                if download.status_code in (401, 403):
+                if _access_revoked(download):
                     raise AccessRevoked()
                 if download.status_code >= 400:
                     raise GitHubUnavailable()
