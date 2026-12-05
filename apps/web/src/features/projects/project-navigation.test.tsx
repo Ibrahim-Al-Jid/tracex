@@ -55,8 +55,10 @@ describe("project navigation", () => {
       }),
     });
 
-    const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
-    expect(await sections.findByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
+    // The findings screen itself is drawn, not only its place in the nav, so removing it would fail here.
+    expect(await screen.findByRole("heading", { level: 1, name: "Findings" })).toBeInTheDocument();
+    const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
+    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
     expect(sections.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 

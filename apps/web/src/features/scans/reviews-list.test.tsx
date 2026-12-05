@@ -65,10 +65,13 @@ describe("reviews list", () => {
     expect(main.getByRole("link", { name: "Findings of review s1" })).toHaveAttribute("href", "/projects/p1/findings?review=s1");
   });
 
-  it("marks Reviews as the current section", async () => {
+  it("is the section the address names, and the page it belongs to is the one drawn", async () => {
     setup("/projects/p1/reviews", { ...shell, "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }) });
 
-    const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
+    // The marker alone would pass without a reviews page behind it, so the page's own content is asserted too.
+    expect(await screen.findByRole("heading", { level: 1, name: "Reviews" })).toBeInTheDocument();
+    expect(await screen.findByText("No reviews yet")).toBeInTheDocument();
+    const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
     expect(sections.getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
   });
 
