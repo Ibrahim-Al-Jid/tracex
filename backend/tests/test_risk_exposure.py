@@ -16,7 +16,12 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
 from tests.test_api_flow import NOW, ORIGIN, SECRET
+from pathlib import Path
+
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+
+#: A WK-014 fixture: its capability is still `implemented`, so the finding stays `needs_review`.
+NEEDS_REVIEW_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
@@ -187,7 +192,7 @@ def test_another_account_cannot_declare_an_asset_it_does_not_own(api):  # type: 
 
 def test_a_run_records_the_declaration_it_read_and_does_not_escalate_needs_review(fresh_db_url, tmp_path):
     """The declaration reaches the assessment, and a needs_review finding is not escalated by it (Blueprint 05)."""
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, NEEDS_REVIEW_FIXTURE)
     with eng.begin() as c:
         c.execute(text("UPDATE assets SET exposure='internet', criticality='critical' WHERE id=:a"),
                   {"a": w["asset_id"]})
@@ -205,10 +210,25 @@ def test_a_run_records_the_declaration_it_read_and_does_not_escalate_needs_revie
 
 
 def test_an_undeclared_asset_records_unknown_and_claims_nothing(fresh_db_url, tmp_path):
-    eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, _w, store, job = _setup(fresh_db_url, tmp_path, NEEDS_REVIEW_FIXTURE)
     assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT exposure, asset_criticality, rationale FROM risk_assessments")).all()
     assert rows and all((r.exposure, r.asset_criticality) == ("unknown", "unknown") for r in rows)
     # a needs_review finding is not escalated whatever the asset says, so the rationale names that gate first
     assert all("needs a validated finding" in r.rationale for r in rows)
+
+
+def test_a_validated_finding_is_escalated_by_the_declared_exposure(fresh_db_url, tmp_path):
+    """The other side of the same gate: once the capability behind a finding is `supported` and the finding is
+    `validated`, the asset's declared exposure and criticality do escalate it, which is what the declaration is for."""
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    with eng.begin() as c:
+        c.execute(text("UPDATE assets SET exposure='internet', criticality='critical' WHERE id=:a"),
+                  {"a": w["asset_id"]})
+    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    with eng.connect() as c:
+        rows = c.execute(text("SELECT priority, rationale FROM risk_assessments")).all()
+    assert rows
+    assert all(r.priority != "triage" for r in rows), rows
+    assert any("declared" in r.rationale for r in rows)
