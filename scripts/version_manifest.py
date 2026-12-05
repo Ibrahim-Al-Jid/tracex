@@ -1,7 +1,8 @@
 """Version and licence manifest.
 
 generate  Resolve the dependency closure of backend/pyproject.toml in the CURRENT environment, write
-          backend/requirements.lock, read package-lock.json and the CI tool pins, and write
+          backend/requirements.lock with the sha256 of every published file of every pin (it asks PyPI's JSON API,
+          so it needs network), read package-lock.json and the CI tool pins, and write
           docs/foundation/version-manifest.json (needs an installed environment and `npm install` done).
 check     Needs only committed files. Fails when the manifest, lock files and CI pins disagree, or when a
           licence is not allowed by configs/licence-policy.json and has no recorded review.
@@ -107,14 +108,39 @@ def ci_tool_pins() -> dict[str, str]:
     return pins
 
 
-def write_lock(py: dict[str, str]) -> None:
-    LOCK.write_text("".join(f"{n}=={v}\n" for n, v in sorted(py.items())))
+def file_hashes(name: str, version: str) -> list[str]:
+    """The sha256 of every file PyPI publishes for this release, sorted.
+
+    Hash-pinned installs need the digest of the file pip will actually download, and a release publishes a wheel per
+    platform plus an sdist, so every published digest is listed and pip matches the one it picked. The JSON API is the
+    only place that carries them; installed metadata does not, which is why hashes added by hand used to be lost.
+    """
+    import urllib.request
+
+    url = f"https://pypi.org/pypi/{name}/{version}/json"
+    with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 - a fixed https URL
+        data = json.loads(response.read())
+    digests = {f["digests"]["sha256"] for f in data.get("urls", []) if f.get("digests", {}).get("sha256")}
+    if not digests:
+        raise SystemExit(f"no published file digest for {name}=={version}; refusing to write a lock that cannot be hash-checked")
+    return sorted(digests)
+
+
+def write_lock(py: dict[str, str], hashes: dict[str, list[str]] | None = None) -> None:
+    lines = []
+    for n, v in sorted(py.items()):
+        if hashes is None:
+            lines.append(f"{n}=={v}\n")
+            continue
+        # One requirement per package with every published digest, which is the form pip accepts for --require-hashes.
+        lines.append(f"{n}=={v} \\\n" + " \\\n".join(f"    --hash=sha256:{h}" for h in hashes[n]) + "\n")
+    LOCK.write_text("".join(lines))
 
 
 def generate() -> None:
     py = closure(direct_python())
     py.pop("tracex", None)
-    write_lock(py)
+    write_lock(py, {n: file_hashes(n, v) for n, v in sorted(py.items())})
     data = {
         "format": 1,
         "python": {n: {"version": v, "license": py_licence(n)} for n, v in sorted(py.items())},
@@ -131,13 +157,45 @@ def allowed(licence: str, policy: dict) -> bool:
     return bool(toks) and all(any(a.lower() in t.lower() for a in policy["allowed_markers"]) for t in toks)
 
 
+def read_lock() -> dict[str, str]:
+    """The pins in backend/requirements.lock, whether or not they carry hashes."""
+    pins: dict[str, str] = {}
+    for line in LOCK.read_text().splitlines():
+        head = line.split("--hash")[0].strip().rstrip("\\").strip()
+        if head and "==" in head:
+            name, version = head.split("==", 1)
+            pins[name.strip()] = version.strip()
+    return pins
+
+
+def lock_hash_errors() -> list[str]:
+    """Every pin in the lock carries at least one sha256, which is what --require-hashes installs need."""
+    problems: list[str] = []
+    current: str | None = None
+    hashes = 0
+    for line in LOCK.read_text().splitlines():
+        if "--hash=sha256:" in line:
+            if current is None:
+                problems.append("a hash line appears before any requirement")
+            hashes += 1
+        elif "==" in line:
+            if current is not None and hashes == 0:
+                problems.append(f"{current} has no hash")
+            current = line.split("==")[0].strip()
+            hashes = 0
+    if current is not None and hashes == 0:
+        problems.append(f"{current} has no hash")
+    return problems
+
+
 def check() -> list[str]:
     errors: list[str] = []
     data = json.loads(MANIFEST.read_text())
     policy = json.loads(POLICY.read_text())
-    lock = dict(line.strip().split("==") for line in LOCK.read_text().splitlines() if line.strip())
+    lock = read_lock()
     if {n: v["version"] for n, v in data["python"].items()} != lock:
         errors.append("manifest python versions differ from backend/requirements.lock")
+    errors += lock_hash_errors()
     npm = npm_packages()
     if {n: v["version"] for n, v in data["npm"].items()} != {n: v["version"] for n, v in npm.items()}:
         errors.append("manifest npm versions differ from apps/web/package-lock.json")
