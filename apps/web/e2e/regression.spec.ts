@@ -204,8 +204,9 @@ test.describe("at a phone width", () => {
     await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: true })));
     await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/github/installations/g1/repositories", (r) => r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/a-repository-with-a-rather-long-name", private: true, default_branch: "main" }] })));
+    await page.route("**/v1/projects/p1/scans/s1/findings**", (r) => r.fulfill(json(200, { items: [], next_cursor: null, scan_state: "completed" })));
 
-    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
+    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/intake", "/projects/p1/findings", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
       await page.goto(path);
       await expect(page.getByRole("main")).toBeVisible();
       await page.waitForLoadState("networkidle");
