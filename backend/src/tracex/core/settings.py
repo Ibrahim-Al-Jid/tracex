@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from ipaddress import ip_network
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -71,7 +72,10 @@ class Settings(BaseSettings):
     tool_cache_enabled: bool = False
 
     log_level: str = "INFO"
-    environment: str = "development"
+    # Production unless said otherwise: a deployment that forgets the variable gets the strict behaviour (no dev-only
+    # reset-token log, no test switches). Development has to be asked for, as compose.yaml and CI do. An unknown name
+    # is refused at startup instead of being treated as some other environment. An empty value counts as unset.
+    environment: Literal["development", "test", "staging", "production"] = "production"
 
     # The no-ZDR path the real-model journey needs (B7). A free OpenRouter endpoint cannot meet the shipped
     # zero-data-retention requirement, so the journey can only be exercised with the requirement off. E2E_* because
@@ -124,6 +128,11 @@ class Settings(BaseSettings):
         if v.get_secret_value() and len(v.get_secret_value()) < 32:
             raise ValueError("TRACEX_SESSION_SECRET must be at least 32 characters")
         return v
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def _empty_environment_is_unset(cls, v: object) -> object:
+        return "production" if isinstance(v, str) and not v.strip() else v
 
     @model_validator(mode="after")
     def _e2e_no_zdr_is_development_only(self) -> Settings:
