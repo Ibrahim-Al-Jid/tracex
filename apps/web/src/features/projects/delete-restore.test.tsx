@@ -18,7 +18,8 @@ function setup() {
   const handlers: Record<string, Handler | Response> = {
     "GET /v1/projects": () => json(200, { items: [stored], next_cursor: null }),
     "GET /v1/projects/p1": () => json(200, stored),
-    "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+    "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
+  "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, { items: [] }),
     "DELETE /v1/projects/p1": () => {

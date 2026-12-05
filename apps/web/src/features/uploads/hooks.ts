@@ -1,11 +1,36 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createAsset, createUploadIntent, finalizeUpload, listArtifacts, type FinalizedArtifact } from "../../api/client";
+import { createAsset, createUploadIntent, declareAsset, finalizeUpload, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
 import { sha256Hex } from "../../lib/digest";
 
 export function artifactKeys(account: string, projectId: string) {
   return ["account", account, "projects", projectId, "artifacts"] as const;
+}
+
+export function assetKeys(account: string, projectId: string) {
+  return ["account", account, "projects", projectId, "assets"] as const;
+}
+
+export function useAssets(projectId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({ queryKey: assetKeys(account_id, projectId), queryFn: () => listAssets(client, projectId) });
+}
+
+/**
+ * The declaration is the owner's, so it is written straight through and the list is re-read afterwards: a weight the
+ * server adjusts (or refuses) is what the next review uses, not what the screen hoped for.
+ */
+export function useDeclareAsset(projectId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ assetId, body }: { assetId: string; body: AssetDeclarationBody }): Promise<Asset> =>
+      declareAsset(client, projectId, assetId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: assetKeys(account_id, projectId) }),
+  });
 }
 
 export function useArtifacts(projectId: string) {
