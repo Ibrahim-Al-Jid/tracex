@@ -84,3 +84,15 @@ def test_the_enriched_manifest_shares_no_repository_with_the_corpus_or_the_first
     assert doc["status"] in ("unlabelled", "labelled")
     for c in doc["cases"]:
         assert "labels" not in c and ec._SHA.fullmatch(c["commit"]) and c["license"] in reserve.SPDX.values()
+
+
+def test_the_enriched_labels_are_frozen_against_the_enriched_manifest_and_every_label_is_a_listed_line():
+    import hashlib
+
+    manifest = ec.ROOT / "reserve-enriched-manifest.json"
+    labels = json.loads((ec.ROOT / "reserve-enriched-labels.json").read_text())
+    assert labels["manifest_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert len(set(labels["readers"])) == 2 and labels["adjudicator"]
+    ids = {c["id"] for c in json.loads(manifest.read_text())["cases"]}
+    assert {c["id"] for c in labels["cases"]} == ids
+    assert sum(len(c["labels"]) for c in labels["cases"]) == 83

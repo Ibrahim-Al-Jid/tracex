@@ -71,3 +71,8 @@ repositories with free models is not something this change did or claims. What i
   rules (`reserve-labels-ai.md`). Reader files are committed next to the labels.
 - The rule fixes were tested on development cases, the old holdout and fixtures. The reserve is the first test of them on code
   nobody read against the rules.
+
+## The enriched batch (5 Dec 2026)
+A second reserve, `enriched`, chosen by a code search for the weakness text, is documented in `reserve-enriched.md`: 78
+repositories, 982 candidate lines, 83 labelled lines in 40 instances, labelled by AI only. It is biased toward projects that
+write these settings and does not replace this reserve or change any gate, threshold or holdout.

@@ -1,0 +1,209 @@
+{
+ "adjudicator": "ai-adjudicator-particle-1",
+ "model": "particle-ai/particle-1:free",
+ "blind_to": [
+  "labels",
+  "semgrep",
+  "reader judgements"
+ ],
+ "date": "2026-12-05",
+ "lines_to_adjudicate": 28,
+ "decisions": [
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 60,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 62,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "MarcosFlores178__grupo_9_ProyectoWebDH",
+   "file": "app.js",
+   "line": 31,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 104,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 106,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "app.js",
+   "line": 58,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 24,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 27,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 28,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 50,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 52,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 53,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "src/server.ts",
+   "line": 2,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "src/server.ts",
+   "line": 1,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/middleware/sessionMiddleware.ts",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/middleware/sessionMiddleware.ts",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/app.ts",
+   "line": 96,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/shared/base-app.ts",
+   "line": 55,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "robert-j-webb__fe-max-server",
+   "file": "src/server.ts",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 38,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  }
+ ]
+}

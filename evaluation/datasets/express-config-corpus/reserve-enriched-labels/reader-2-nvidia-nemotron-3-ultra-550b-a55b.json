@@ -1,0 +1,6888 @@
+{
+ "reader": "ai-reader-2-nvidia-nemotron-3-ultra-550b-a55b",
+ "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+ "blind_to": [
+  "labels",
+  "semgrep",
+  "other reader",
+  "reserve-labels.json"
+ ],
+ "date": "2026-12-05",
+ "lines_in_sheet": 982,
+ "judgements": [
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 78,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 86,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 114,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 115,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 116,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 120,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 121,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-000-972",
+   "file": "index.js",
+   "line": 122,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 78,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 86,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 114,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 115,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 116,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 120,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 121,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1002",
+   "file": "index.js",
+   "line": 122,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 78,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 86,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 114,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 115,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 116,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 120,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 121,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1003",
+   "file": "index.js",
+   "line": 122,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 78,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 86,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 114,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 115,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 116,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 120,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 121,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1004",
+   "file": "index.js",
+   "line": 122,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 78,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 86,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 114,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 115,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 116,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 120,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 121,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "20essentials__project-1005",
+   "file": "index.js",
+   "line": 122,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/app.ts",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/app.ts",
+   "line": 14,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/app.ts",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/middlewares/error.middleware.ts",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/services/consulta-publica.service.ts",
+   "line": 87,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/services/email.service.ts",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/utils/cookies.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/utils/cookies.ts",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "file": "src/utils/cookies.ts",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "client/core/src/shared/fetch.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "package.json",
+   "line": 42,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "package.json",
+   "line": 71,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/app.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/app.ts",
+   "line": 51,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/app.ts",
+   "line": 52,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/app.ts",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/app.ts",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/app.ts",
+   "line": 76,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/app.ts",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/config/smtp-transporter.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/controllers/oauth2.ts",
+   "line": 124,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Colin-Moran__ts-mern-starter",
+   "file": "server/util/secrets.ts",
+   "line": 32,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/controllers/authControllers/signInController.js",
+   "line": 32,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/controllers/authControllers/signInController.js",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/controllers/authControllers/signInController.js",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/controllers/authControllers/signInController.js",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/controllers/authControllers/signInController.js",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/controllers/authControllers/signInController.js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/corsMiddleware.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/corsMiddleware.js",
+   "line": 6,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/corsMiddleware.js",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 25,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "backEnd/middlewares/timeoutMiddleware.js",
+   "line": 27,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/inventory/inventoryManagement.js",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/inventory/inventoryManagement.js",
+   "line": 123,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/inventory/inventoryManagement.js",
+   "line": 158,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonMaintenance.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonMaintenance.js",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonReceipt.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonReceipt.js",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonReceipt.js",
+   "line": 161,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonSend.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonSend.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DalColV__Oferte_e_Ganhe",
+   "file": "frontEnd/public/scripts/talon/talonSend.js",
+   "line": 50,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DaniellaNiceSnyk__goof-dnice",
+   "file": "app.js",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DaniellaNiceSnyk__goof-dnice",
+   "file": "app.js",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DaniellaNiceSnyk__goof-dnice",
+   "file": "package-lock.json",
+   "line": 1646,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DaniellaNiceSnyk__goof-dnice",
+   "file": "package-lock.json",
+   "line": 1648,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DaniellaNiceSnyk__goof-dnice",
+   "file": "package.json",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/app.ts",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/app.ts",
+   "line": 23,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/app.ts",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/config/aws.config.ts",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/index.ts",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/index.ts",
+   "line": 25,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/middlewares/error-handler.middleware.ts",
+   "line": 93,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 83,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 144,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 145,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 146,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 178,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 179,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 180,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 181,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 199,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 200,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/modules/auth/auth.controller.ts",
+   "line": 201,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/services/websocket-service.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/services/websocket-service.ts",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DbHridoy__golf-pro-backend",
+   "file": "src/socket.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 52,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 58,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "app.js",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "client/src/api/cartApi.tsx",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "client/src/api/loginApi.tsx",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "client/src/api/loginApi.tsx",
+   "line": 40,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "client/src/api/productsCategoriesApi.tsx",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "client/src/api/productsCategoriesApi.tsx",
+   "line": 73,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "DigoBaiocchi__ecommerceAPI",
+   "file": "client/src/api/productsCategoriesApi.tsx",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "EnchanteHQ__core-api",
+   "file": "src/app.ts",
+   "line": 25,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "EnchanteHQ__core-api",
+   "file": "src/controllers/user/transactions.ts",
+   "line": 67,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "EnchanteHQ__core-api",
+   "file": "src/controllers/user/transactions.ts",
+   "line": 92,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "EnchanteHQ__core-api",
+   "file": "src/controllers/user/transactions.ts",
+   "line": 273,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/app.ts",
+   "line": 20,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/routes/Auth/handlers.ts",
+   "line": 83,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/routes/Auth/handlers.ts",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/routes/Auth/handlers.ts",
+   "line": 87,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/routes/Auth/handlers.ts",
+   "line": 118,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/routes/Auth/handlers.ts",
+   "line": 119,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/routes/Auth/handlers.ts",
+   "line": 122,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "K0lxoznik__Backend",
+   "file": "src/tools/auth/sendCode.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Kumarisakshigupta__carby_app",
+   "file": "app.js",
+   "line": 12,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "MarcosFlores178__grupo_9_ProyectoWebDH",
+   "file": "app.js",
+   "line": 27,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "MarcosFlores178__grupo_9_ProyectoWebDH",
+   "file": "app.js",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NarekVeranyan05__calendar-api",
+   "file": "src/app.ts",
+   "line": 12,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "NoobyGains__cobridge",
+   "file": "src/server/index.ts",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoobyGains__cobridge",
+   "file": "src/server/index.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoobyGains__cobridge",
+   "file": "src/server/index.ts",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoobyGains__cobridge",
+   "file": "src/server/middleware.ts",
+   "line": 43,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoobyGains__cobridge",
+   "file": "src/server/middleware.ts",
+   "line": 181,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoobyGains__cobridge",
+   "file": "src/server/middleware.ts",
+   "line": 183,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "cypress/support/authentication/authenticate-and-visit-integration.js",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "realworld/backend/app.js",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "realworld/backend/app.js",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "realworld/backend/app.js",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "realworld/backend/app.js",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "realworld/backend/package-lock.json",
+   "line": 807,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "realworld/backend/package-lock.json",
+   "line": 809,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "NoriSte__educative-cypress-course",
+   "file": "realworld/backend/package.json",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/server.ts",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/server.ts",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/server.ts",
+   "line": 109,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/cookie.service.ts",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/cookie.service.ts",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/cookie.service.ts",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/cookie.service.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/email.service.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/email.service.ts",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/email.service.ts",
+   "line": 505,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/s3.service.ts",
+   "line": 39,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/socket.service.ts",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Phong95__express-typescript-2025",
+   "file": "src/services/socket.service.ts",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 88,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 89,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 90,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 95,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 104,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 105,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 106,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/api/server.js",
+   "line": 412,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/public/js/api.js",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SKM-redacted__CheapShot",
+   "file": "dashboard/public/js/landing.js",
+   "line": 328,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 65,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 66,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 67,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 72,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 76,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 77,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 78,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 87,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 92,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "app.js",
+   "line": 96,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 58,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 59,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 44,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/errorHandler.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/errorHandler.js",
+   "line": 40,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 49,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 99,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 119,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 129,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 137,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "frontend/src/request/request.js",
+   "line": 149,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "routes/erpRoutes/erpApi.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "SouravO__CRM-TEST",
+   "file": "routes/erpRoutes/erpAuth.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "app.js",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "app.js",
+   "line": 47,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "app.js",
+   "line": 58,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "app.js",
+   "line": 59,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "app.js",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "app.js",
+   "line": 87,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "middlewares/errorHandler.js",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "middlewares/errorHandler.js",
+   "line": 2,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "routes/auth.routes.js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "routes/auth.routes.js",
+   "line": 63,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "utils/jwtManager.js",
+   "line": 132,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "utils/jwtManager.js",
+   "line": 133,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "utils/jwtManager.js",
+   "line": 134,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "utils/jwtManager.js",
+   "line": 144,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "utils/jwtManager.js",
+   "line": 145,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "TheFakeCreator__Event-Management-Portal",
+   "file": "utils/jwtManager.js",
+   "line": 146,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 25,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 27,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 28,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 42,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "Walton-Viking-Scouts__OSM-API",
+   "file": "app.js",
+   "line": 362,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "aakarshidwivedi-svg__hush_application",
+   "file": "src/app.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "aakarshidwivedi-svg__hush_application",
+   "file": "src/app.ts",
+   "line": 74,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "aakarshidwivedi-svg__hush_application",
+   "file": "src/app.ts",
+   "line": 75,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "aakarshidwivedi-svg__hush_application",
+   "file": "src/app.ts",
+   "line": 109,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "aakarshidwivedi-svg__hush_application",
+   "file": "src/http/errors.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 41,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 42,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 45,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 50,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 51,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 52,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "basf__metis-bff",
+   "file": "index.js",
+   "line": 69,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "bulletin-board-app/package-lock.json",
+   "line": 32,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "bulletin-board-app/package-lock.json",
+   "line": 3496,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "bulletin-board-app/package-lock.json",
+   "line": 3498,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "bulletin-board-app/package.json",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "bulletin-board-app/server.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "bulletin-board-app/server.js",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "bulletin-board-app/server.js",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "package.json",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "server.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "server.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "byui-devops__roper-miller-personal",
+   "file": "server.js",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "cyber-eternal__node-express-typescript",
+   "file": "src/app.ts",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "cyber-eternal__node-express-typescript",
+   "file": "src/app.ts",
+   "line": 57,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "eileenzhangyf__cs5610-project2",
+   "file": "app.js",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "eileenzhangyf__cs5610-project2",
+   "file": "app.js",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "eileenzhangyf__cs5610-project2",
+   "file": "app.js",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "euler-xyz__euler-orderflow-router",
+   "file": "src/api/routes/swap/swapModel.ts",
+   "line": 227,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "euler-xyz__euler-orderflow-router",
+   "file": "src/server.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "euler-xyz__euler-orderflow-router",
+   "file": "src/server.ts",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "euler-xyz__euler-orderflow-router",
+   "file": "src/server.ts",
+   "line": 46,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "euler-xyz__euler-orderflow-router",
+   "file": "src/swapService/interface.ts",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "euler-xyz__euler-orderflow-router",
+   "file": "src/swapService/types.ts",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/cli/src/commands/check.ts",
+   "line": 92,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/cli/src/explain/ai-fallback.ts",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/cli/src/generators/fullstack.ts",
+   "line": 324,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/cli/src/generators/templates/project-docs.ts",
+   "line": 300,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/cli/templates/template-inertia/files/src/index.ts",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/cli/templates/template-rest/files/src/index.ts",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/db/src/migrate/introspect-sqlite.ts",
+   "line": 46,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/public/spa/assets/index.js",
+   "line": 2,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/public/spa/assets/index.js",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/public/spa/assets/index.js",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/lib/api-runner-core.ts",
+   "line": 195,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/lib/api-runner-core.ts",
+   "line": 279,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/lib/api-runner.tsx",
+   "line": 109,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/lib/api-runner.tsx",
+   "line": 374,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/lib/api-runner.tsx",
+   "line": 418,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/lib/rpc.ts",
+   "line": 237,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/lib/rpc.ts",
+   "line": 242,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/devtools/spa/src/tabs/CustomTab.tsx",
+   "line": 160,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/inertia/src/errors.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/inertia/src/errors.ts",
+   "line": 101,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/inertia/src/errors.ts",
+   "line": 106,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/inertia/src/errors.ts",
+   "line": 129,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/inertia/src/inertia.ts",
+   "line": 133,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/inertia/src/inertia.ts",
+   "line": 283,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/config/env.ts",
+   "line": 653,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/config/settings.ts",
+   "line": 207,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/config/settings.ts",
+   "line": 222,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/core/plugin.ts",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/application.ts",
+   "line": 65,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/application.ts",
+   "line": 321,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/application.ts",
+   "line": 1302,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/application.ts",
+   "line": 1852,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/application.ts",
+   "line": 1861,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/connect.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/context.ts",
+   "line": 485,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/context.ts",
+   "line": 494,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/form.ts",
+   "line": 25,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/index.ts",
+   "line": 99,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/loopback.ts",
+   "line": 82,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/loopback.ts",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/loopback.ts",
+   "line": 105,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 58,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 59,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 90,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 92,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 95,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/cors.ts",
+   "line": 102,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 202,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 206,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 208,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 209,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 210,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 326,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 327,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/csrf.ts",
+   "line": 328,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/error-handler.ts",
+   "line": 124,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/form-errors.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/form-errors.ts",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/form-errors.ts",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/form-errors.ts",
+   "line": 99,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/kv-stores.ts",
+   "line": 121,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/kv-stores.ts",
+   "line": 126,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 77,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 206,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 260,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 266,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 267,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 281,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 282,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 283,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 490,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 495,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 505,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 506,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/middleware/session.ts",
+   "line": 507,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/runtimes/fastify.ts",
+   "line": 654,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/runtimes/h3.ts",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/runtimes/h3.ts",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/web/handler.ts",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/http/web/handler.ts",
+   "line": 65,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/kickjs/src/index.ts",
+   "line": 218,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/mcp/src/mcp.adapter.ts",
+   "line": 450,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/mcp/src/mcp.adapter.ts",
+   "line": 798,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/mcp/src/mcp.adapter.ts",
+   "line": 1043,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/mcp/src/types.ts",
+   "line": 58,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/mcp/src/types.ts",
+   "line": 240,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/mcp/src/types.ts",
+   "line": 425,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/storage/src/tus.ts",
+   "line": 750,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/storage/src/tus.ts",
+   "line": 777,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/ws/src/interfaces.ts",
+   "line": 104,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/ws/src/socket-io.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "forinda__kick-js",
+   "file": "packages/ws/src/socket-io.ts",
+   "line": 176,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "client/core/src/shared/fetch.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "package.json",
+   "line": 42,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "package.json",
+   "line": 71,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/app.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/app.ts",
+   "line": 51,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/app.ts",
+   "line": 52,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/app.ts",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/app.ts",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/app.ts",
+   "line": 76,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/app.ts",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/config/smtp-transporter.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/controllers/oauth2.ts",
+   "line": 124,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "frozenflux3__TypeScript-MERN-Starter",
+   "file": "server/util/secrets.ts",
+   "line": 32,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "package-lock.json",
+   "line": 2627,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "package-lock.json",
+   "line": 2629,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "package-lock.json",
+   "line": 5654,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "package-lock.json",
+   "line": 5656,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "package.json",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "package.json",
+   "line": 67,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/app.ts",
+   "line": 27,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/app.ts",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/app.ts",
+   "line": 69,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/app.ts",
+   "line": 71,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/app.ts",
+   "line": 77,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/app.ts",
+   "line": 145,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/auth.ts",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "fusionfabric__ffdc-sample-retail-webapp",
+   "file": "server/src/server.ts",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package-lock.json",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package-lock.json",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package-lock.json",
+   "line": 649,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package-lock.json",
+   "line": 651,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package-lock.json",
+   "line": 2027,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package-lock.json",
+   "line": 2029,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package.json",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "package.json",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "src/server.ts",
+   "line": 2,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "github-trello-plugins__github-trello-card-events",
+   "file": "src/server.ts",
+   "line": 28,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "gustavodsf__orchardtek",
+   "file": "src/server.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "gustavodsf__orchardtek",
+   "file": "src/server.ts",
+   "line": 38,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "gustavodsf__orchardtek",
+   "file": "src/server.ts",
+   "line": 50,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 65,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 66,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 67,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 74,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 75,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 76,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 82,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 90,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "app.js",
+   "line": 94,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 146,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 147,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 148,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 44,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/errorHandler.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/errorHandler.js",
+   "line": 40,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 49,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 99,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 119,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 129,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 137,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 149,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "routes/erpRoutes/erpApi.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hcrypto7__react-erp-crm",
+   "file": "routes/erpRoutes/erpAuth.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/app.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/app.ts",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/app.ts",
+   "line": 30,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/app.ts",
+   "line": 31,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/app.ts",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/config/config.ts",
+   "line": 51,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/config/config.ts",
+   "line": 52,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/modules/employee_auth/auth.controller.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/modules/employee_auth/auth.controller.ts",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/modules/errors/error.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/modules/errors/index.ts",
+   "line": 2,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/modules/errors/index.ts",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/modules/logger/morgan.ts",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "hencydsouza__access-cards",
+   "file": "src/modules/logger/morgan.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/app.js",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/app.js",
+   "line": 21,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/app.js",
+   "line": 22,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/app.js",
+   "line": 23,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/app.js",
+   "line": 37,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/controllers/auth.controller.js",
+   "line": 42,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/controllers/auth.controller.js",
+   "line": 43,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/controllers/auth.controller.js",
+   "line": 44,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/controllers/auth.controller.js",
+   "line": 90,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/controllers/auth.controller.js",
+   "line": 91,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/controllers/auth.controller.js",
+   "line": 92,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/middlewares/errorHandler.middleware.js",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/middlewares/errorHandler.middleware.js",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/utils/sendEmail.util.js",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/utils/sendEmail.utils.js",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "iamcarlosdaniel__keep-server-api-three-tier",
+   "file": "src/utils/sendMail.js",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "krakend/generate-tmpl.js",
+   "line": 56,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/index.ts",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/index.ts",
+   "line": 49,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 28,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 30,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 44,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 45,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 46,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 59,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/cookie-options.ts",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/error-handler.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/auth-service/src/middleware/index.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/message-service/src/index.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/message-service/src/index.ts",
+   "line": 39,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/message-service/src/middleware/error-handler.ts",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/message-service/src/middleware/index.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/message-service/src/routes/message/message.service.ts",
+   "line": 180,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/notifications-service/src/index.ts",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/notifications-service/src/index.ts",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/notifications-service/src/middleware/error-handler.ts",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/notifications-service/src/middleware/index.ts",
+   "line": 2,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/notifications-service/src/routes/notifications/socket-hub.ts",
+   "line": 208,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/notifications-service/src/routes/notifications/socket-hub.ts",
+   "line": 209,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/post-service/src/index.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/post-service/src/index.ts",
+   "line": 38,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/post-service/src/middleware/error-handler.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/post-service/src/middleware/index.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/post-service/src/routes/post/post.service.ts",
+   "line": 164,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/user-service/src/index.ts",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/user-service/src/index.ts",
+   "line": 59,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/user-service/src/lib/mailer.ts",
+   "line": 65,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/user-service/src/middleware/error-handler.ts",
+   "line": 37,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/user-service/src/middleware/index.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/user-service/src/routes/photos/photos.service.ts",
+   "line": 90,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "invatemi__social-backend-service",
+   "file": "services/user-service/src/routes/profile/profile.service.ts",
+   "line": 369,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jeff-snyk-demo__goof",
+   "file": "app.js",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jeff-snyk-demo__goof",
+   "file": "app.js",
+   "line": 42,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jeff-snyk-demo__goof",
+   "file": "app.js",
+   "line": 45,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jeff-snyk-demo__goof",
+   "file": "app.js",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jeff-snyk-demo__goof",
+   "file": "package-lock.json",
+   "line": 1793,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jeff-snyk-demo__goof",
+   "file": "package-lock.json",
+   "line": 1795,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jeff-snyk-demo__goof",
+   "file": "package.json",
+   "line": 25,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "now.json",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "package-lock.json",
+   "line": 89,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "package-lock.json",
+   "line": 91,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "package-lock.json",
+   "line": 1183,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "package-lock.json",
+   "line": 1185,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "package.json",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "package.json",
+   "line": 49,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "src/app.ts",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "src/app.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "jhonnyrogerb__angular-podcast-server",
+   "file": "src/server.ts",
+   "line": 4,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "krateoplatformops__provider-service",
+   "file": "app.js",
+   "line": 2,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "krateoplatformops__secret-service",
+   "file": "app.js",
+   "line": 2,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 65,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 66,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 67,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 74,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 75,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 76,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 82,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 85,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 90,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "app.js",
+   "line": 94,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 146,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 147,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "controllers/erpControllers/authJwtController .js",
+   "line": 148,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 13,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/auth/auth.service.js",
+   "line": 44,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/errorHandler.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/errorHandler.js",
+   "line": 40,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 49,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 99,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 119,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 129,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 137,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "frontend/src/request/request.js",
+   "line": 149,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "routes/erpRoutes/erpApi.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "luiscode92__wp-crm",
+   "file": "routes/erpRoutes/erpAuth.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "Approval/middleware/error_handler.js",
+   "line": 3,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "Approval/middleware/error_handler.js",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "Event/middleware/error_handler.js",
+   "line": 3,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "Event/middleware/error_handler.js",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "Resource/middleware/error_handler.js",
+   "line": 3,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "Resource/middleware/error_handler.js",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "app.js",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "app.js",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "app.js",
+   "line": 69,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "app.js",
+   "line": 70,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "app.js",
+   "line": 73,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "app.js",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "maleeshag__maleeshaITP",
+   "file": "app.js",
+   "line": 105,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 378,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 388,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 392,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 409,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 426,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 443,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 1626,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 1630,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "auditoria/test-api.mjs",
+   "line": 1646,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "express-01/src/middlewares/auth.js",
+   "line": 90,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "express-01/src/middlewares/auth.js",
+   "line": 92,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "express-01/src/middlewares/cors.js",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "express-01/src/middlewares/cors.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "express-01/src/middlewares/cors.js",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "express-01/src/middlewares/cors.js",
+   "line": 30,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marciobueno1__aos-2026-2",
+   "file": "express-01/src/middlewares/cors.js",
+   "line": 47,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marinoaldi__issd-customizer",
+   "file": "src/app.ts",
+   "line": 41,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "marinoaldi__issd-customizer",
+   "file": "src/app.ts",
+   "line": 44,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "martinBogner-aparavi__playground-ts2024",
+   "file": "src/server.ts",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "martinBogner-aparavi__playground-ts2024",
+   "file": "src/server.ts",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "martinBogner-aparavi__playground-ts2024",
+   "file": "src/server.ts",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/app.ts",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/app.ts",
+   "line": 37,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/app.ts",
+   "line": 38,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/app.ts",
+   "line": 39,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/app.ts",
+   "line": 86,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/controllers/loginController.ts",
+   "line": 137,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/controllers/settingsController.ts",
+   "line": 340,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/middleware/sessionMiddleware.ts",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/middleware/sessionMiddleware.ts",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/middleware/sessionMiddleware.ts",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/middleware/sessionMiddleware.ts",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/middleware/sessionMiddleware.ts",
+   "line": 37,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/routes/sessionRouter.ts",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/types/config.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "api/src/utils/uploadFilter.ts",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "docs/scripts/screenshots.ts",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "fe/src/api/notifications.ts",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "notification-service/src/types/config.types.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "packages/backend-common/index.d.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mihovilrak__project-node",
+   "file": "packages/backend-common/index.js",
+   "line": 154,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "package-lock.json",
+   "line": 569,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "package-lock.json",
+   "line": 571,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "package-lock.json",
+   "line": 2488,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "package-lock.json",
+   "line": 2490,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "package.json",
+   "line": 37,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "package.json",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "src/app.ts",
+   "line": 47,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "src/app.ts",
+   "line": 57,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mikaelslabs__test-automation",
+   "file": "src/server.ts",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/app.ts",
+   "line": 6,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/app.ts",
+   "line": 44,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/middleware/setUpAuthentication.ts",
+   "line": 43,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-domain-explorer-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 51,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "oauth2-mock-server/src/lib/oauth2-service.ts",
+   "line": 143,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/app.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/app.ts",
+   "line": 56,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/middleware/setUpAuthentication.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 110,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-dpr-tools-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 159,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/app.ts",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/app.ts",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/middleware/setUpAuthentication.ts",
+   "line": 43,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 59,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/app.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/app.ts",
+   "line": 45,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/data/prisonerLocationApiClient.ts",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/middleware/setUpAuthentication.ts",
+   "line": 43,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 6,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-prisoner-location-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/app.ts",
+   "line": 6,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/app.ts",
+   "line": 55,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/data/restClient.ts",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/data/restClient.ts",
+   "line": 107,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/data/restClient.ts",
+   "line": 148,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/data/restClient.ts",
+   "line": 188,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/middleware/setUpAuthentication.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 46,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 60,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "app/controllers/baseCollectionController.ts",
+   "line": 279,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "app/controllers/baseCollectionController.ts",
+   "line": 306,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "app/controllers/saveAndContinueController.ts",
+   "line": 276,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "app/controllers/saveAndContinueController.ts",
+   "line": 296,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "app/index.ts",
+   "line": 20,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "cypress/e2e/v1.0/journeys/common.ts",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "cypress/support/commands/api.ts",
+   "line": 69,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/@types/hmpo-form-wizard/index.d.ts",
+   "line": 73,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/app.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/app.ts",
+   "line": 45,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/data/restClient.ts",
+   "line": 69,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/data/restClient.ts",
+   "line": 100,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/data/restClient.ts",
+   "line": 131,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/data/restClient.ts",
+   "line": 162,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/data/restClient.ts",
+   "line": 187,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/middleware/setUpAuthentication.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/routes/index.ts",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 58,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "cypress/e2e/didNotAttendAppointment.cy.ts",
+   "line": 3,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "cypress/e2e/popRoutes.cy.ts",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "cypress/e2e/sendNewMessageAndAddReply.cy.ts",
+   "line": 3,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/app.ts",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/app.ts",
+   "line": 50,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/middleware/setUpWebSession.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/routes/adminRoutes.ts",
+   "line": 25,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/routes/adminRoutes.ts",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/routes/adminRoutes.ts",
+   "line": 27,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 7,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "file": "server/routes/testutils/appSetup.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "mirajehossain__mess-management-system",
+   "file": "app.js",
+   "line": 30,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "mirajehossain__mess-management-system",
+   "file": "app.js",
+   "line": 32,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "mirajehossain__mess-management-system",
+   "file": "app.js",
+   "line": 36,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/app.ts",
+   "line": 96,
+   "judgement": "unsure",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/modules/settlement/collect.ts",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/modules/settlement/manifest.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/modules/settlement/manifest.ts",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/modules/settlement/manifest.ts",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/modules/settlement/manifest.ts",
+   "line": 173,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/simulation/mission-inventory.ts",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/simulation/mission-loot.ts",
+   "line": 75,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/simulation/mission-loot.ts",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/transport/access-policy.ts",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/transport/access-policy.ts",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/transport/http/cookies.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/src/transport/http/cors-policy.ts",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/test-db/party-helpers.ts",
+   "line": 63,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/test-db/party-helpers.ts",
+   "line": 79,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/test-db/party-helpers.ts",
+   "line": 105,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/server/test-db/party-helpers.ts",
+   "line": 111,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/web/src/network/account-client.ts",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "apps/web/src/ui/AccessScreen.tsx",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "packages/database/scripts/seed-dev.ts",
+   "line": 49,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "packages/database/src/expedition/settlement.ts",
+   "line": 25,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "packages/database/src/expedition/settlement.ts",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "packages/database/src/expedition/settlement.ts",
+   "line": 107,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "packages/database/src/inventory/inventory.ts",
+   "line": 160,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "packages/database/src/inventory/inventory.ts",
+   "line": 247,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "ninguemdev__Orbit",
+   "file": "packages/database/src/schema.ts",
+   "line": 160,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "nurislam03__MERN_A_to_Z",
+   "file": "app.js",
+   "line": 16,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/mcp-server-tools/code/src/http.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/mcp-server-tools/code/src/http.ts",
+   "line": 11,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/mcp-server-tools/expected.json",
+   "line": 27,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/code/src/routes/account.js",
+   "line": 24,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/code/src/server.js",
+   "line": 22,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/code/src/server.js",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/code/src/server.js",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/code/src/server.js",
+   "line": 30,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/expected.json",
+   "line": 197,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/expected.json",
+   "line": 270,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/expected.json",
+   "line": 360,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "benchmarks/node-express-shop/expected.json",
+   "line": 366,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/clean/javascript/web.js",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/clean/javascript/web.js",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/clean/javascript/web.js",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/clean/javascript/web.js",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/vulnerable/javascript/web.js",
+   "line": 15,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/vulnerable/javascript/web.js",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/vulnerable/javascript/web.js",
+   "line": 67,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/vulnerable/javascript/web.js",
+   "line": 68,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/vulnerable/javascript/web.js",
+   "line": 69,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "fixtures/vulnerable/javascript/web.js",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/coverage.ts",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/dependencies.ts",
+   "line": 119,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/dependencies.ts",
+   "line": 143,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/finding.ts",
+   "line": 67,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/licenses.ts",
+   "line": 437,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/scan.ts",
+   "line": 867,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/scan.ts",
+   "line": 874,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/scan.ts",
+   "line": 2551,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 120,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 150,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 175,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 183,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 481,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 684,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 948,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 995,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 998,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 1024,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 1122,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 1137,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/core/src/vex.ts",
+   "line": 1322,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/mcp/src/server.ts",
+   "line": 569,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "oliver-zhao__code-audit",
+   "file": "packages/mcp/src/server.ts",
+   "line": 1665,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "omearaj__goof-db",
+   "file": "app.js",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "omearaj__goof-db",
+   "file": "app.js",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "omearaj__goof-db",
+   "file": "package-lock.json",
+   "line": 1653,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "omearaj__goof-db",
+   "file": "package-lock.json",
+   "line": 1655,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "omearaj__goof-db",
+   "file": "package.json",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "package.json",
+   "line": 48,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/services/ua-server-auth.service.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/services/ua-server-auth.service.ts",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/services/ua-server-auth.service.ts",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/services/ua-server-auth.service.ts",
+   "line": 59,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/shared/base-app.ts",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/shared/base-app.ts",
+   "line": 55,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/shared/base-app.ts",
+   "line": 95,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/shared/middlewares/error-handler.middleware.ts",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/shared/middlewares/error-handler.middleware.ts",
+   "line": 6,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "orassayag__typescript-user-authentication-server",
+   "file": "src/shared/middlewares/response-headers.middleware.ts",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/package-lock.json",
+   "line": 74,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/package-lock.json",
+   "line": 76,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/package-lock.json",
+   "line": 1690,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/package-lock.json",
+   "line": 1692,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/package.json",
+   "line": 40,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/package.json",
+   "line": 68,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-account-history/src/server.ts",
+   "line": 11,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/package-lock.json",
+   "line": 68,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/package-lock.json",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/package-lock.json",
+   "line": 1504,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/package-lock.json",
+   "line": 1506,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/package.json",
+   "line": 54,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/package.json",
+   "line": 84,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-new-account/src/server.ts",
+   "line": 11,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/package-lock.json",
+   "line": 74,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/package-lock.json",
+   "line": 76,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/package-lock.json",
+   "line": 1690,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/package-lock.json",
+   "line": 1692,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/package.json",
+   "line": 40,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/package.json",
+   "line": 68,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "steemit-recovery-account/src/server.ts",
+   "line": 11,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/package-lock.json",
+   "line": 68,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/package-lock.json",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/package-lock.json",
+   "line": 1650,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/package-lock.json",
+   "line": 1652,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/package.json",
+   "line": 38,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/package.json",
+   "line": 64,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "r351574nc3__steem-bot-examples",
+   "file": "telegram-reply-steem-bot/src/server.ts",
+   "line": 11,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "rksharma-owg__postman-api-security-testing-templates",
+   "file": "collections/cors/cors-security.postman_collection.json",
+   "line": 69,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rksharma-owg__postman-api-security-testing-templates",
+   "file": "collections/cors/cors-security.postman_collection.json",
+   "line": 70,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rksharma-owg__postman-api-security-testing-templates",
+   "file": "vulnerable-api-lab/node-api/server.js",
+   "line": 8,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "robert-j-webb__fe-max-server",
+   "file": "src/server.ts",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "robert-j-webb__fe-max-server",
+   "file": "src/server.ts",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "robert-j-webb__fe-max-server",
+   "file": "src/server.ts",
+   "line": 50,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Account.js",
+   "line": 15,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Account.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Account.js",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Add.js",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Add.js",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/AuthContext.js",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/FoodItem.js",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/History.js",
+   "line": 32,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/History.js",
+   "line": 136,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Home.js",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Login.js",
+   "line": 68,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Navbar.js",
+   "line": 33,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Register.js",
+   "line": 57,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Search.js",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Today.js",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "client/src/components/Today.js",
+   "line": 116,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "server.js",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "server.js",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "server.js",
+   "line": 28,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "server.js",
+   "line": 29,
+   "judgement": "weakness",
+   "weakness_id": "WK-014"
+  },
+  {
+   "case": "rohatgiy__nutrient",
+   "file": "server.js",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sahshad__shoezie",
+   "file": "app.js",
+   "line": 23,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sahshad__shoezie",
+   "file": "app.js",
+   "line": 31,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "sahshad__shoezie",
+   "file": "app.js",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "client/src/main.tsx",
+   "line": 56,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "server/_core/cookies.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "server/_core/cookies.ts",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "server/_core/csrf.ts",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "server/_core/httpSecurity.ts",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "server/_core/map.ts",
+   "line": 391,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "server/_core/oauth.ts",
+   "line": 42,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "server/_core/oauth.ts",
+   "line": 43,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sam300705__neuroinsight-ai",
+   "file": "template.json",
+   "line": 19,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "package.json",
+   "line": 36,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "package.json",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "src/app.ts",
+   "line": 58,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "src/app.ts",
+   "line": 59,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "src/app.ts",
+   "line": 65,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "src/app.ts",
+   "line": 80,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "scrtlabs__EthereumBridgeBackend",
+   "file": "src/server.ts",
+   "line": 9,
+   "judgement": "weakness",
+   "weakness_id": "WK-015"
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package-lock.json",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package-lock.json",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package-lock.json",
+   "line": 1454,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package-lock.json",
+   "line": 1456,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package-lock.json",
+   "line": 3026,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package-lock.json",
+   "line": 3028,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package.json",
+   "line": 39,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "package.json",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "src/server.ts",
+   "line": 1,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sociuvn__order-management",
+   "file": "src/server.ts",
+   "line": 9,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 16,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 18,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 22,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 34,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 38,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 40,
+   "judgement": "weakness",
+   "weakness_id": "WK-001"
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 41,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "app.js",
+   "line": 53,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "config/oauth.js",
+   "line": 3,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "controllers/auth.js",
+   "line": 2,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "controllers/background.js",
+   "line": 5,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "controllers/widgets.js",
+   "line": 4,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "soham0w0sarkar__ZenFlow-backend",
+   "file": "middlewares/setOauthCredentials.js",
+   "line": 3,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sourcejs__Source",
+   "file": "app.js",
+   "line": 105,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sourcejs__Source",
+   "file": "app.js",
+   "line": 116,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sourcejs__Source",
+   "file": "assets/js/lib/jquery.couch.js",
+   "line": 164,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sourcejs__Source",
+   "file": "core/api/index.js",
+   "line": 223,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "sourcejs__Source",
+   "file": "core/api/index.js",
+   "line": 295,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "suren-atoyan__DevBattle",
+   "file": "app.mjs",
+   "line": 17,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "suren-atoyan__DevBattle",
+   "file": "app.mjs",
+   "line": 35,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "suren-atoyan__DevBattle",
+   "file": "app.mjs",
+   "line": 46,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "suren-atoyan__DevBattle",
+   "file": "public/dev-battle/public/monaco-editor/vs/base/worker/workerMain.js",
+   "line": 97,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "suren-atoyan__DevBattle",
+   "file": "public/dev-battle/public/monaco-editor/vs/base/worker/workerMain.js",
+   "line": 98,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "suren-atoyan__DevBattle",
+   "file": "public/dev-battle/src/utils/fetch.js",
+   "line": 12,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "client/core/src/shared/fetch.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "package.json",
+   "line": 42,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "package.json",
+   "line": 71,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/app.ts",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/app.ts",
+   "line": 51,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/app.ts",
+   "line": 52,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/app.ts",
+   "line": 62,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/app.ts",
+   "line": 66,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/app.ts",
+   "line": 76,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/app.ts",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/config/smtp-transporter.ts",
+   "line": 14,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/controllers/oauth2.ts",
+   "line": 124,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "urmybestfriend__MODERN-MERN-STARTER",
+   "file": "server/util/secrets.ts",
+   "line": 32,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/app.ts",
+   "line": 8,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/app.ts",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/config.ts",
+   "line": 108,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/middleware/auth.ts",
+   "line": 21,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/middleware/auth.ts",
+   "line": 26,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/middleware/auth.ts",
+   "line": 27,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/middleware/auth.ts",
+   "line": 28,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/middleware/auth.ts",
+   "line": 30,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/backend/src/middleware/errorHandler.ts",
+   "line": 31,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/frontend/src/api/client.ts",
+   "line": 29,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "valtterimelkko__voicenotebot",
+   "file": "streaming-dictation/frontend/src/api/client.ts",
+   "line": 61,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "app.js",
+   "line": 10,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "app.js",
+   "line": 77,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "app.js",
+   "line": 81,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "app.js",
+   "line": 88,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "app.js",
+   "line": 261,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "package-lock.json",
+   "line": 1558,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "package-lock.json",
+   "line": 1560,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vanthuyphan__chauchau-new",
+   "file": "package.json",
+   "line": 35,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vipinkavlar__node-express-typescript-mysql-swagger",
+   "file": "src/app.ts",
+   "line": 47,
+   "judgement": "not_weakness",
+   "weakness_id": ""
+  },
+  {
+   "case": "vipinkavlar__node-express-typescript-mysql-swagger",
+   "file": "src/app.ts",
+   "line": 50,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  },
+  {
+   "case": "vishnunandan555__SimplePharmaAPI",
+   "file": "src/app.ts",
+   "line": 18,
+   "judgement": "weakness",
+   "weakness_id": "WK-016"
+  }
+ ]
+}
