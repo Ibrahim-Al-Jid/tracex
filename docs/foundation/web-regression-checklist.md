@@ -4,7 +4,10 @@ B7 is the R1.7 frontend regression pass. This checklist says what was done on th
 
 Prepared by Malak Saber on 4 December 2026 on a branch that starts from `main` at 4a4e783, which includes pull request #155. The unit, lint, typecheck and build checks were run again on the rebased branch. The browser runs (Chrome) were made on the same web sources before that rebase, which changed none of them: the only web file the rebase brought in is the generated API types.
 
-Sign-off: the author signs off the ticked items below as run. Open items are not signed off. Reviewer sign-off is not recorded here and is the reviewer's to add.
+Sign-off: the author signs off the ticked items below as run. Open items are not signed off.
+
+Reviewer sign-off: ______________________________ (reviewer, date). Left blank on purpose. The reviewer fills it
+after the review, and the author does not sign for the reviewer.
 
 ## Scope (decided 4 Dec 2026)
 Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. WebKit, Firefox and screen reader checks are out of scope by that decision, and so are automatic axe accessibility checks, which were removed. This is a scope decision, not a pass: nothing here claims those engines or a screen reader were checked. Earlier drafts of this page listed WebKit and Firefox runs and axe runs made on the author's machine; those lines were removed with the decision and are not claimed. Chromium items below stay open until each has run.
@@ -37,7 +40,7 @@ Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. W
 
 ## Status: complete for the Chromium scope
 
-B7 is complete for the scope Ibrahim Hamdy decided on 4 Dec 2026: Chromium only. Edge is covered by the Chromium engine, not run separately. Out of scope by that decision, and not checked: a physical phone, WebKit, Firefox and a screen reader. Complete here means every item above is ticked or is an out-of-scope decision with its reason; it does not mean those engines work. The one unticked item (the rotate-key and GitHub installation forms were not extended) is an accepted note, since `app.test.tsx` and `intake.test.tsx` already cover them. Reviewer sign-off is not recorded on this page and is the reviewer's to add.
+B7 is complete for the scope Ibrahim Hamdy decided on 4 Dec 2026: Chromium only. Edge is covered by the Chromium engine, not run separately. Out of scope by that decision, and not checked: a physical phone, WebKit, Firefox and a screen reader. Complete here means every item above is ticked or is an out-of-scope decision with its reason; it does not mean those engines work. The one unticked item (the rotate-key and GitHub installation forms were not extended) is an accepted note, since `app.test.tsx` and `intake.test.tsx` already cover them. The reviewer sign-off line above is still blank: it is the reviewer's to fill after review.
 
 ## Not touched on purpose
 
