@@ -218,8 +218,8 @@ export const createAsset = (c: ApiClient, projectId: string, identifier: string)
 export const declareAsset = (c: ApiClient, projectId: string, assetId: string, body: AssetDeclarationBody) =>
   c.request<Asset>("PATCH",
     `/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`, body);
-export const listArtifacts = (c: ApiClient, projectId: string) =>
-  c.request<ArtifactList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/artifacts`);
+export const listArtifacts = (c: ApiClient, projectId: string, page: PageQuery = {}) =>
+  c.request<ArtifactList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/artifacts${pageQuery(page)}`);
 /** The files one artifact version was found to hold. `snapshot` null means no review has read the version yet. */
 export const getInventory = (c: ApiClient, projectId: string, artifactVersionId: string, page: PageQuery = {}) =>
   c.request<components["schemas"]["InventoryOut"]>("GET",
