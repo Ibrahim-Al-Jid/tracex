@@ -1,8 +1,8 @@
 # R1 release manifest and sign-off pack (task A8, skeleton)
 
-**Status: DRAFT SKELETON. R1 is not released and no gate has passed.** R1.7 (hardening, pilot and release gate) has not started (`docs/roadmap.md`). This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves today. Each value names the file or command it came from. Anything that only R1.7 or another owner can supply is a `PLACEHOLDER` marker. Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
+**Status: DRAFT SKELETON. R1 is not released and no gate has passed.** R1.7 (hardening, pilot and release gate) is in progress, and its pilot and gate have not run (`docs/roadmap.md`). This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves today. Each value names the file or command it came from. Anything that only R1.7 or another owner can supply is a `PLACEHOLDER` marker. Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
 
-Re-measured against `main` at `9d32d5ef950e2103164fc6d36818221adebf4110` on 4 Dec 2026 (third refresh; the earlier ones were measured at `4748ac3` and `96c71e1`). Owner: owner 1 (A8). Not a release claim. No pull request was open when this draft was prepared. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
+Re-measured against `main` at `637b6d761d80406121815116c6f8f25cc7343931` on 5 Dec 2026 (fourth refresh; the earlier ones were measured at `4748ac3`, `96c71e1` and `9d32d5e`). Owner: owner 1 (A8). Not a release claim. This refresh was prepared on its own branch, and no other pull request was open. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
 
 Commit SHAs cited below from before 4 Dec 2026 refer to the pre-rewrite history: `main` was rewritten on 4 Dec 2026, so the same content now carries different SHAs. Read a cited SHA as the tree it names; a CI run id resolves the run.
 
@@ -18,9 +18,9 @@ How to read the markers:
 |---|---|---|
 | Release label | R1 / v0.1 "Hybrid Security MVP" (planned label, not yet released) | `docs/roadmap.md` (R1 heading), `TraceX_Blueprint/08-delivery.md` (release table) |
 | Release version string | **PLACEHOLDER (R1.7)**. No git tag exists. `backend/pyproject.toml` says `0.0.0`, `backend/src/tracex/__init__.py` says `0.0.0`, the API title in `backend/src/tracex/api/app.py` says `0.1.0`. These three disagree; R1.7 decides the one string and aligns them. | files named |
-| Commit measured for this draft | `9d32d5ef950e2103164fc6d36818221adebf4110` (`Record the gemma run that met real 429s and the three nemotron runs that passed`) | `git log` on `main` |
+| Commit measured for this draft | `637b6d761d80406121815116c6f8f25cc7343931` (`Bump the github-actions group across 1 directory with 5 updates`) | `git log` on `main` |
 | Release commit | **PLACEHOLDER (R1.7)**. The commit the pilot and gate actually ran on. Every other section must be re-checked against it. | none yet |
-| Stage status at this commit | Stage 0 Done. R1.1 to R1.6 In progress. R1.7 Not started (observability, cache and parallel-tool work that the roadmap lists under R1.7 has merged, but its pilot and gate have not run). | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
+| Stage status at this commit | Stage 0 Done. R1.1 to R1.6 In progress. R1.7 In progress: the bounded parallel static analysis merged and B7, its frontend regression pass, is complete for the Chromium scope, while its seven-arm pilot, security regression pass, release gate and every hosting-dependent item have not started. | `docs/roadmap.md` ("Rules", "All stages at a glance"; the two agree again as of this draft) |
 
 ## 2. Capability digest
 
@@ -47,7 +47,7 @@ Digests are the SHA-256 values `capability_digest()` and `pack_digest()` return 
 
 - Supported capability set today: all ten capabilities are `experimental`. None is `supported`. Source: the `support_state` field in each `capabilities/*.json`; `docs/roadmap.md` (C2) says the same.
 - Scope limits that bound the claim: Express only for R1 (ADR-017, `docs/adr/017-framework-scope.md`); JavaScript and TypeScript only (`languages` in the capability files).
-- These digests are for `9d32d5e`, recomputed there from `load_registry()` + `require_valid()`; five values differ from the previous refresh's commit (`96c71e1`): `CAP-WK-001`, `CAP-WK-014`, `CAP-WK-015`, `CAP-WK-016` and the `configuration` pack digest, because the four Express configuration rules were widened (variable options, a namespace import) and their capability records and the pack manifest changed. The other nine digests are the same, because no capability, tool definition, rule or weakness file behind them changed. The capability versions are still 1, and the support states are still `experimental`. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
+- These digests are for `637b6d7`, recomputed there from `load_registry()` + `require_valid()` (which returns no errors), and all ten capability digests and all three pack digests are identical to the `9d32d5e` refresh: no capability, tool definition, rule or weakness file moved between the two commits. Five values differ from the refresh before that (`96c71e1`): `CAP-WK-001`, `CAP-WK-014`, `CAP-WK-015`, `CAP-WK-016` and the `configuration` pack digest, because the four Express configuration rules were widened (variable options, a namespace import) and their capability records and the pack manifest changed. The other nine digests are the same, because no capability, tool definition, rule or weakness file behind them changed. The capability versions are still 1, and the support states are still `experimental`. They change if R1.3 to R1.7 touch one of those files. **PLACEHOLDER (R1.7)**: recompute at the release commit, and list any capability promoted from `experimental` with the evidence that justified it.
 - To reproduce (needs the backend dependencies installed): from `backend/src`, load with `load_registry()`, check with `require_valid()`, and print `capability_digest(reg, id)` and `pack_digest(reg, pack)`.
 
 ## 3. Tool, model and rule versions
@@ -71,7 +71,7 @@ Rules and knowledge:
 | Starting limits | `2026-12-04.starting-5`, which added `idempotency_record_ttl_seconds` (7 days, ADR-034) | `configs/limits.json` |
 | Run manifest classifier version | `foundation-0` (hard-coded) | `backend/src/tracex/api/routes_scans.py` |
 | Report and export schemas | `report-1` (stored schema_version 1), `tracex-export-2` | ADR-029, `CHANGELOG.md` |
-| Runtimes | Python 3.12, Node 22 | `runtimes` in `docs/foundation/version-manifest.json` |
+| Runtimes | Python 3.12 and Node 22 in CI; the web image's build stage moved to `node:26-slim` in #177 on 5 Dec 2026, and its runtime stage is `nginx:1.31-alpine` | `runtimes` in `docs/foundation/version-manifest.json` (still declares Node 22), `apps/web/Dockerfile`, `.github/workflows/ci.yml` |
 | Dependency lock files | 74 Python packages and 278 npm packages. SHA-256: `version-manifest.json` `6e50c5d787fa3eb0b5ba1bd639181de533452e263034a5da9e94b06094e52f82`, `requirements.lock` `4d8b912340f34b181ce2b9ceb02eaf4817cf4afecb6d7bb7845d0f968b8a97b5`, `package-lock.json` `0911a43726d85dd29ef53741081dfe9d91655a45a7b744116da7950dd441e0e7` | files named |
 
 Model (a scan calls a model only when the caller names a ready connection for it, ADR-037):
@@ -95,9 +95,9 @@ Model (a scan calls a model only when the caller names a ready connection for it
 
 | Field | Value | Source |
 |---|---|---|
-| Last green run on `main` | Run id `47417179997`, event `push`, commit `9d32d5ef950e2103164fc6d36818221adebf4110` (the head measured above), conclusion `success`, read from the API on 4 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47417179997 |
-| Jobs in that run, all `success` (14 check runs) | `backend` (an aggregate that needs `backend-static` and `backend-tests (1)` to `backend-tests (4)`, all `success`), `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback`, and `image-scan` (report-only: it exits 0 on findings, so its `success` says the scan ran or could not run, not that the images are clean; `docs/foundation/image-scan.md`) | same run, jobs list |
-| Previous measured run | Run id `47394023921` on `96c71e1`, the head of the previous refresh, `success` (13 check runs, before `image-scan`) | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47394023921 |
+| Last green run on `main` | Run id `47493670583`, event `push`, commit `637b6d761d80406121815116c6f8f25cc7343931` (the head measured above), conclusion `success`, read from the API on 5 Dec 2026 after it finished | GitHub Actions API for `Ibrahim-Al-Jid/tracex`, https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47493670583 |
+| Jobs in that run, all `success` (15 check runs) | `backend` (an aggregate that needs `backend-static` and `backend-tests (1)` to `backend-tests (4)`, all `success`), `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback`, and `image-scan` (report-only: it exits 0 on findings, so its `success` says the scan ran or could not run, not that the images are clean; `docs/foundation/image-scan.md`) | same run, jobs list |
+| Previous measured run | Run id `47417179997` on `9d32d5e`, the head of the previous refresh, `success` (14 check runs) | https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47417179997 |
 | Release CI run | **PLACEHOLDER (R1.7)**: id, commit and conclusion of the last green run on the release commit | none yet |
 
 What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names match):
@@ -111,9 +111,9 @@ What the jobs cover (read from `.github/workflows/ci.yml`; the run's job names m
 - `isolation`: `analyzer-runtime` tests with `TRACEX_REQUIRE_ISOLATION=1` on bubblewrap, then again under rootless Podman, plus one real Semgrep scan through Podman (ADR-040). Podman is verified on that CI runner only.
 - `docker`: build both images, include the review worker, run a real scan through the stack, run the HTTP smoke test, bring the stack up, smoke test through the web proxy (health, register, sign in, session), stop, start, sign in again.
 
-Not covered by CI at `9d32d5e`: `rules_manifest.py --check` is not a CI step (it was run for this refresh); the rootless OCI backend on any host other than the CI runner, the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
+Not covered by CI at `637b6d7`: `rules_manifest.py --check` is not a CI step (it was run for this refresh); the rootless OCI backend on any host other than the CI runner, the PowerShell scripts, a dedicated analyzer host, a backup and restore drill, and the seven-arm pilot. Sources: `docs/foundation/known-gaps.md`, `docs/roadmap.md`.
 
-One CI flake is on record (two real-Semgrep end-to-end tests failed once and passed on re-run; cause unknown, stderr now logged). Source: `docs/foundation/known-gaps.md`.
+The CI flake is still on record and it recurred on 5 Dec 2026: run `47492026273` on `89fde9e` failed `backend-tests (4)` on `test_same_snapshot_gives_the_same_report[CAP-WK-015-errorhandler-unconditional:positive]`, and run `47492910596` on `836ba7e` failed `backend-tests (3)` on `test_capability_positive_fixture_fires_only_its_rule_and_clean_fixture_is_silent[CAP-WK-014-express-session-httponly]`. Both times a Semgrep run raised `ToolFailure` in the dispatcher (`status=failed`, exit code 2, peak RSS about 20 MB in the first), a different test each time, and the same tree passed every check on the pull-request runs of the same day. Run `47493670583` on `637b6d7` was green, so nothing is left broken on `main`, but a required check can still go red at random. Source: the two run pages, `docs/foundation/known-gaps.md`.
 
 ## 6. Benchmark report
 
