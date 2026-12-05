@@ -116,13 +116,14 @@ export type ConnectionVerification = components["schemas"]["ConnectionVerificati
 export type RotateConnectionBody = components["schemas"]["RotateIn"];
 /** A scan names the connection it may use, or none for the deterministic-only scan (ADR-037). */
 export type ScanBody = components["schemas"]["ScanIn"];
+export type AssetDeclarationBody = components["schemas"]["AssetDeclarationIn"];
 /** The account-wide answer a scan reads before it may send source to a model. */
 export type CodeSharingBody = components["schemas"]["CodeSharingIn"];
 /** One repository read into a project: the asset, the installation, `owner/name` and an optional ref. */
 export type GitHubIntakeBody = components["schemas"]["IntakeIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
-export interface Asset { id: string; identifier: string; kind: string }
+export interface Asset { id: string; identifier: string; kind: string; exposure: string; criticality: string }
 export interface Artifact { artifact_id: string; artifact_version_id: string; asset_id: string; kind: string; digest: string; size_bytes: number; created_at: string }
 export interface ArtifactList { items: Artifact[]; next_cursor: string | null }
 export interface UploadIntent { id: string; upload_url: string }
@@ -213,6 +214,10 @@ export const listAssets = (c: ApiClient, projectId: string) =>
   c.request<{ items: Asset[]; next_cursor: string | null }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/assets`);
 export const createAsset = (c: ApiClient, projectId: string, identifier: string) =>
   c.request<Asset>("POST", `/v1/projects/${encodeURIComponent(projectId)}/assets`, { identifier });
+/** The owner's own declaration of how an asset is reached and how important it is (ADR-036); omitted fields keep theirs. */
+export const declareAsset = (c: ApiClient, projectId: string, assetId: string, body: AssetDeclarationBody) =>
+  c.request<Asset>("PATCH",
+    `/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`, body);
 export const listArtifacts = (c: ApiClient, projectId: string) =>
   c.request<ArtifactList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/artifacts`);
 export const createUploadIntent = (c: ApiClient, projectId: string, body: { asset_id: string; expected_size: number; expected_digest: string }) =>

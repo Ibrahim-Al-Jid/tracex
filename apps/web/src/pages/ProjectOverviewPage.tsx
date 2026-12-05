@@ -9,6 +9,7 @@ import { useProject } from "../features/projects/hooks";
 import { ModelConnectionPicker } from "../features/scans/ModelConnectionPicker";
 import { useCreateScan, useScans } from "../features/scans/hooks";
 import { useArtifacts } from "../features/uploads/hooks";
+import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
 import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
@@ -89,6 +90,7 @@ export function ProjectOverviewPage() {
 
       <div className="mt-6 space-y-4">
         <UploadPanel projectId={projectId} />
+        <AssetDeclarations projectId={projectId} />
 
         <section aria-labelledby="artifacts-h" className="rounded-lg border border-border bg-surface">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-3">

@@ -31,6 +31,7 @@ function setup(handlers: Record<string, Handler | Response>) {
 const shell: Record<string, Handler | Response> = {
   "GET /v1/projects": json(200, { items: [project()], next_cursor: null }),
   "GET /v1/projects/p1": json(200, project()),
+  "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
   "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
   "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
   "GET /v1/model-connections": json(200, { items: [] }),
