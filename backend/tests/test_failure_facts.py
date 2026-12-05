@@ -58,3 +58,56 @@ def test_the_facts_carry_the_numbers_and_nothing_else() -> None:
 def test_a_run_whose_stderr_names_no_code_carries_no_core_exit() -> None:
     facts = failure_facts({"exit_code": 2, "elapsed_ms": 1, "stderr_tail": "something we cannot classify"})
     assert "core_exit" not in facts and facts["stderr_class"] == 0
+
+
+def test_the_word_after_core_exited_with_is_kept_short_and_nothing_else_is() -> None:
+    from tracex.intelligence.tools.dispatcher import ToolFailure, core_exit_word, failure_words
+
+    assert core_exit_word("rpc subprocess failed: semgrep-core exited with signal 9 while reading /work/secret.js") == ("signal", 9)
+    assert core_exit_word("semgrep-core exited with SIGKILL") == ("sigkill", None)
+    assert core_exit_word("semgrep-core exited with 137") is None  # a number is core_exit's job
+    assert core_exit_word("nothing here") is None and core_exit_word(None) is None
+    # a long run of letters is cut off by the bound, not carried through
+    assert core_exit_word("semgrep-core exited with " + "a" * 40) is None
+    assert failure_words({"stderr_tail": "semgrep-core exited with signal 9"}) == {"core_exit_word": "signal"}
+    assert failure_facts({"stderr_tail": "semgrep-core exited with signal 9"})["core_exit_arg"] == 9
+    assert ToolFailure("failed", words={"core_exit_word": "bad word/../x", "other": 5}).words == {}  # type: ignore[dict-item]
+
+
+def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import json
+    import subprocess
+
+    import pytest
+
+    from tracex.core.limits import load_limits, repo_root
+    from tracex.intelligence.tools import dispatcher
+    from tracex.intelligence.tools.dispatcher import ToolFailure
+    from tracex.intelligence.tools.registry import load_registry
+
+    class _Proc:
+        returncode = 0
+
+        def communicate(self, *a, **k):  # noqa: ANN002, ANN003
+            return json.dumps({"status": "failed", "exit_code": 2, "elapsed_ms": 5, "peak_rss_kb": 7, "uid_tasks": 3,
+                               "stderr_tail": "semgrep-core exited with signal 9 on /work/secret.js"}) + "\n", ""
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: _Proc())
+    monkeypatch.setattr(dispatcher, "_poll_process", lambda proc, *a, **k: proc.communicate())
+    reg = load_registry()
+    caplog.set_level("ERROR")
+    with pytest.raises(ToolFailure):
+        dispatcher.run_registered_tool(reg, "semgrep", repo_root() / "rules" / "configuration" / "fixtures" / "wk-014" / "positive",
+                                       "configuration", repo_root(), load_limits(), targets=["app.js"])
+    line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("tool failed:"))
+    assert "'exit_code': 2" in line and "'core_exit_arg': 9" in line and "core_exit_word': 'signal'" in line
+    assert "secret" not in line and "/work/" not in line
+
+
+def test_the_shape_after_core_exited_with_is_numbers_only() -> None:
+    from tracex.intelligence.tools.dispatcher import core_exit_shape
+
+    assert core_exit_shape("x semgrep-core exited with") == {"core_exit_after_len": 0, "core_exit_after_class": 0}
+    assert core_exit_shape("semgrep-core exited with: /work/secret.js")["core_exit_after_class"] == 3
+    assert core_exit_shape("semgrep-core exited with\nmore") == {"core_exit_after_len": 5, "core_exit_after_class": 2}
+    assert core_exit_shape("no phrase") == {} and core_exit_shape(None) == {}

@@ -85,6 +85,49 @@ def core_exit(stderr: object) -> int | None:
     return None
 
 
+#: The word Semgrep puts after "semgrep-core exited with" when it is not a number ("signal", "code", a signal name), and
+#: the number after that word if there is one. Letters and digits only, 16 characters at most, so a path or a rule id
+#: from the scanned source cannot be carried through: anything else is dropped.
+_CORE_WORD = re.compile(r"semgrep-core exited with ([A-Za-z][A-Za-z0-9]{0,15})(?![A-Za-z0-9])(?:\W{1,3}(\d{1,3})(?!\d))?")
+SAFE_WORD = re.compile(r"[A-Za-z0-9]{1,16}")
+
+
+def core_exit_word(stderr: object) -> tuple[str, int | None] | None:
+    """The bounded word after "semgrep-core exited with" and the small number after it, or None. Never other text."""
+    if not isinstance(stderr, str) or not stderr:
+        return None
+    match = _CORE_WORD.search(stderr)
+    if match is None:
+        return None
+    arg = int(match.group(2)) if match.group(2) is not None and int(match.group(2)) <= 255 else None
+    return match.group(1).lower(), arg
+
+
+_CORE_PHRASE = re.compile(r"semgrep-core exited with")
+
+
+def core_exit_shape(stderr: object) -> dict[str, int]:
+    """What follows "semgrep-core exited with" when it is neither a number nor a word: how much text follows it in the
+    kept tail (capped at 255) and the class of the first character after it (0 end of text, 1 space, 2 line break,
+    3 colon or other punctuation, 4 a digit, 5 a letter, 6 anything else). Numbers only; no text."""
+    if not isinstance(stderr, str):
+        return {}
+    match = _CORE_PHRASE.search(stderr)
+    if match is None:
+        return {}
+    rest = stderr[match.end():]
+    first = rest[:1]
+    kind = (0 if not first else 1 if first == " " else 2 if first in "\r\n" else 4 if first.isdigit() else 5 if first.isalpha()
+            else 3 if first in ":;,.-!?()[]'\"" else 6)
+    return {"core_exit_after_len": min(len(rest), 255), "core_exit_after_class": kind}
+
+
+def failure_words(outcome: dict[str, Any]) -> dict[str, str]:
+    """The one short word a failed run's stderr names for its child's end, under a fixed key, or nothing."""
+    found = core_exit_word(outcome.get("stderr_tail"))
+    return {"core_exit_word": found[0]} if found else {}
+
+
 def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
     """The loggable facts of a failed run: only the allowed keys, only whole numbers (a string value is dropped)."""
     facts = {k: outcome[k] for k in FAILURE_FACT_KEYS if type(outcome.get(k)) is int}
@@ -92,6 +135,11 @@ def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
     code = core_exit(outcome.get("stderr_tail"))
     if code is not None:
         facts["core_exit"] = code
+    found = core_exit_word(outcome.get("stderr_tail"))
+    if found is not None and found[1] is not None:
+        facts["core_exit_arg"] = found[1]
+    if code is None and found is None:
+        facts.update(core_exit_shape(outcome.get("stderr_tail")))  # neither a number nor a word followed the phrase
     limit = (outcome.get("limits") or {}).get("memory_bytes") if isinstance(outcome.get("limits"), dict) else None
     if type(limit) is int:
         facts["memory_limit"] = limit
@@ -100,7 +148,7 @@ def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
 
 class ToolFailure(Exception):
     def __init__(self, status: str, detail: str = "", facts: dict[str, int] | None = None,
-                 tool: str = "") -> None:
+                 tool: str = "", words: dict[str, str] | None = None) -> None:
         super().__init__(status)
         self.status = status
         self.detail = detail
@@ -108,6 +156,8 @@ class ToolFailure(Exception):
         #: The registered tool id, so a failed run's log line says which tool failed. A code from the registry, never
         #: text the tool or the scanned source produced.
         self.tool = tool
+        #: Short letters-and-digits words (see ``failure_words``); anything that does not fit ``SAFE_WORD`` is dropped.
+        self.words = {k: v for k, v in (words or {}).items() if isinstance(v, str) and SAFE_WORD.fullmatch(v)}
 
 
 def failure_detail(outcome: dict[str, Any]) -> str:
@@ -131,7 +181,8 @@ def classify_failure(outcome: dict[str, Any], tool_id: str,
         return None
     if should_stop is not None and should_stop():
         return ToolCancelled()
-    return ToolFailure(str(outcome.get("status")), failure_detail(outcome), failure_facts(outcome), tool_id)
+    return ToolFailure(str(outcome.get("status")), failure_detail(outcome), failure_facts(outcome), tool_id,
+                       failure_words(outcome))
 
 
 class ToolCancelled(Exception):
@@ -260,6 +311,10 @@ def run_registered_tool(
         # A run that a stop asked to end is cancelled, whatever the tool's exit code says: see classify_failure.
         failed = classify_failure(outcome, tool_id, should_stop)
         if failed is not None:
+            if isinstance(failed, ToolFailure):
+                # Logged here, at the one place every caller goes through, so a failure that no pipeline logs (a test, a
+                # later caller) still leaves its numbers and its one short word. Numbers and a bounded word only.
+                log.error("tool failed: tool=%s status=%s facts=%s words=%s", tool_id, failed.status, failed.facts, failed.words)
             raise failed
         output = Path(out_dir) / tool["output_file"]
         # The tool fills out_dir and this process reads what it wrote, so a link there is the tool choosing a file for
