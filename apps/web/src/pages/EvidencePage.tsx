@@ -1,6 +1,7 @@
 // Owner 2, B3: the evidence explorer of one review (REQ-010). Every row is a locator and a content digest the review
 // stored; opening one reads it back from its own route, so what is shown is what was stored, not a re-render of it.
 import { ChevronRight, Fingerprint } from "lucide-react";
+import { useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge } from "../components/ui/badge";
@@ -29,11 +30,18 @@ export function EvidencePage() {
   const detail = useEvidenceRow(projectId, scanId, selected);
 
   const loaded = rows.data?.pages.flatMap((p) => p.items) ?? [];
+  // Closing the panel returns focus to the row it was opened from, so a keyboard reader keeps their place.
+  const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const select = (id: string) => {
     const next = new URLSearchParams(params);
     if (id === "") next.delete("evidence");
     else next.set("evidence", id);
     setParams(next, { replace: true });
+  };
+  const closePanel = () => {
+    const opened = selected;
+    select("");
+    requestAnimationFrame(() => rowRefs.current[opened]?.focus());
   };
 
   return (
@@ -71,7 +79,7 @@ export function EvidencePage() {
         <section aria-labelledby="selected-evidence-h" className="mt-5 rounded-lg border border-border bg-surface p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h2 id="selected-evidence-h" className="text-sm font-semibold">Selected evidence</h2>
-            <Button variant="ghost" size="sm" onClick={() => select("")}>Close</Button>
+            <Button variant="ghost" size="sm" onClick={closePanel}>Close</Button>
           </div>
           {detail.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading evidence…</p>}
           {detail.error instanceof ApiError && detail.error.status === 404 && (
@@ -124,7 +132,15 @@ export function EvidencePage() {
               <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{locatorText(e.locator)}</span>
               <span className="font-mono text-[0.6875rem] text-fg-subtle">sha256:{e.content_digest.slice(0, 12)}…</span>
               {selected === e.id && <Badge tone="info">Selected</Badge>}
-              <Button variant="outline" size="sm" onClick={() => select(e.id)} aria-label={`Open evidence ${e.id}`}>
+              <Button
+                ref={(el) => {
+                  rowRefs.current[e.id] = el;
+                }}
+                variant="outline"
+                size="sm"
+                onClick={() => select(e.id)}
+                aria-label={`Open evidence ${e.id}`}
+              >
                 Open
               </Button>
             </li>
