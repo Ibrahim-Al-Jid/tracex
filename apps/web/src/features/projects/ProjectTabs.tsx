@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils";
 /** The sections a project has today. A section is added here once, and every project screen shows it. */
 const SECTIONS = [
   { key: "overview", label: "Overview" },
+  { key: "reviews", label: "Reviews" },
   { key: "findings", label: "Findings" },
   { key: "evidence", label: "Evidence" },
 ] as const;
