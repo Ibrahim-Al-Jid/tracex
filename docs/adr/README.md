@@ -2,6 +2,8 @@
 
 ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions made while building the foundation.
 
+**Vacant numbers: 006, 020 and 039.** Those three records were removed on 5 December 2026 by the phase restructure (`e32bdff2`), together with the evaluation work they governed: 006 (an independent evaluation repository), 020 (the benchmark dataset and its licences) and 039 (the R1.4 corpus feasibility decision). The numbers are left vacant rather than reused, so a reference to ADR-020 in an old commit still means what it meant. Nothing in the tree cites them now; the restructure is the record of why they are gone.
+
 - 001 Modular monolith with isolated workers
 - 002 React SPA + Vite, FastAPI same-origin API
 - 003 PostgreSQL durable jobs and scoped relational memory
