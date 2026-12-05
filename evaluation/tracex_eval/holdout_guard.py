@@ -7,8 +7,11 @@ one line per run to an append-only log, so the use of the holdout can be audited
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,22 @@ LOG = Path(__file__).resolve().parents[1] / "reports" / "holdout-access-log.json
 
 class HoldoutRefused(RuntimeError):
     pass
+
+
+@contextlib.contextmanager
+def _locked(path: Path) -> Iterator[None]:
+    """One holder of the log at a time, across threads and processes, for a check-then-append.
+
+    The check reads the log and the append writes it, and the two were not atomic: two runs starting together both read
+    a log without their own digest and both scored the holdout. The lock file sits beside the log and is never read.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_name(path.name + ".lock").open("w", encoding="utf-8") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def read_log(path: Path = LOG) -> list[dict[str, Any]]:
@@ -47,13 +66,19 @@ def check(config_digest: str, path: Path = LOG, gate_weaknesses: set[str] | None
         raise HoldoutRefused("this configuration was already scored on the holdout: freeze a new configuration")
 
 
-def record(config_digest: str, result_digest: str, who: str, path: Path = LOG) -> dict[str, Any]:
-    """Check, then append one log line. Returns the line."""
-    check(config_digest, path)
-    row = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "who": who, "config_digest": config_digest,
-           "result_digest": result_digest, "split_version": split.load()["version"],
-           "cases_sha256": split.load()["cases_sha256"]}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(row, sort_keys=True) + "\n")
+def record(config_digest: str, result_digest: str, who: str, path: Path = LOG,
+           gate_weaknesses: set[str] | None = None) -> dict[str, Any]:
+    """Check, then append one log line, both under one lock. Returns the line.
+
+    ``gate_weaknesses`` is handed to the check: calling this function instead of ``check`` first used to skip the
+    spent-weakness refusal, so a run gated on a spent weakness could be recorded as a holdout run.
+    """
+    with _locked(path):
+        check(config_digest, path, gate_weaknesses)
+        row = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "who": who, "config_digest": config_digest,
+               "result_digest": result_digest, "split_version": split.load()["version"],
+               "cases_sha256": split.load()["cases_sha256"]}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, sort_keys=True) + "\n")
     return row
