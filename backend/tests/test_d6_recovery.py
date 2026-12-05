@@ -54,7 +54,7 @@ def _reclaim(eng, worker="w2"):
     """Claim the job the crashed attempt left behind, and say what the rows say when there is none.
 
     A claim of ``None`` used to travel on into the pipeline and fail there on ``None.job_id``, which said nothing about
-    why nothing was queued. Shard 4 reported exactly that on 2026-12-05; this names the two states that explain it.
+    why nothing was queued. Shard 4 reported exactly that on 2026-12-04; this names the two states that explain it.
     """
     with eng.begin() as c:
         job = leases.claim_next(c, worker, LATER, 60)

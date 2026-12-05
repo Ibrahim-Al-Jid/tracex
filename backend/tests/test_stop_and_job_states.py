@@ -2,7 +2,7 @@
 
 The CI flake behind these tests had two faces. A run whose tool exited 2 was reported as ``failed:tool_failed`` even
 though a stop had been asked for. And shard 4 reported ``AttributeError: 'NoneType' object has no attribute 'job_id'``
-on 2026-12-05: an attempt had ended before the job was left for reclaim, the second claim answered ``None``, and the
+on 2026-12-04: an attempt had ended before the job was left for reclaim, the second claim answered ``None``, and the
 pipeline went on to write with it. Each test names the single change that makes it fail.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 
 # The shape of the runner's report that the flake produced: exit code 2, about 25 s, a small peak, the memory limit
-# it ran under, and no stderr text. The numbers are the CI run's own facts (2026-12-05, shard 4).
+# it ran under, and no stderr text. The numbers are the CI run's own facts (2026-12-04, backend-tests (1)).
 FAILED_OUTCOME = {"status": "failed", "exit_code": 2, "elapsed_ms": 24956, "peak_rss_kb": 12544,
                   "limits": {"memory_bytes": 8589934592}, "stderr_tail": ""}
 
