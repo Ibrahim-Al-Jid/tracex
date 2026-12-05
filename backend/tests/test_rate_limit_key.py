@@ -66,3 +66,22 @@ def test_a_trusted_proxy_list_is_validated_at_startup() -> None:
     assert Settings().trusted_proxies == []  # nothing is trusted unless the deployment says so
     with pytest.raises(ValidationError):
         Settings(trusted_proxies=["edge-proxy"])  # a name is not an address, and would never match a peer
+
+
+def test_one_ipv6_subscriber_is_one_bucket_whatever_address_it_uses() -> None:
+    """A /64 is handed to one customer and every address in it is theirs, so keying on the full address gave them a
+    fresh bucket per address and the limit counted nothing."""
+    first = client_key(_request({}, host="2001:db8:1234:5678::1"))
+    second = client_key(_request({}, host="2001:db8:1234:5678:aaaa:bbbb:cccc:dddd"))
+    assert first == second == "2001:db8:1234:5678::/64"
+    assert client_key(_request({}, host="2001:db8:1234:5679::1")) != first  # a different /64 is a different caller
+
+
+def test_a_forwarded_ipv6_caller_is_keyed_on_its_network_too() -> None:
+    got = client_key(_request({"x-forwarded-for": "2001:db8:9::5, 172.30.0.5"}), ["172.30.0.0/24"])
+    assert got == "2001:db8:9::/64"
+
+
+def test_an_ipv4_caller_and_its_mapped_form_are_the_same_bucket() -> None:
+    assert client_key(_request({}, host="198.51.100.7")) == "198.51.100.7"
+    assert client_key(_request({}, host="::ffff:198.51.100.7")) == "198.51.100.7"

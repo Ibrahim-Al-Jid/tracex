@@ -154,6 +154,21 @@ def _ip(value: str) -> IPv4Address | IPv6Address | None:
         return None
 
 
+def _bucket_key(address: IPv4Address | IPv6Address) -> str:
+    """The string a bucket is keyed on: an IPv4 address as itself, an IPv6 address as its /64 network.
+
+    One IPv6 subscriber is normally handed a /64 and may use any address in it, so keying on the full address gave one
+    caller 2^64 fresh buckets and the limit nothing to count. The /64 is the smallest block that is routinely one
+    customer, and an IPv4-mapped address is the IPv4 caller it maps.
+    """
+    mapped = address.ipv4_mapped if isinstance(address, IPv6Address) else None
+    if mapped is not None:
+        return str(mapped)
+    if isinstance(address, IPv6Address):
+        return str(ip_network(f"{address}/64", strict=False))
+    return str(address)
+
+
 def client_key(request: Any, trusted_proxies: Sequence[str] = ()) -> str:
     """Key pre-session buckets on the caller, never on something the caller can choose.
 
@@ -177,11 +192,12 @@ def client_key(request: Any, trusted_proxies: Sequence[str] = ()) -> str:
                 break  # a chain we cannot read is not a chain we believe
             if any(hop_ip in network for network in networks):
                 continue
-            return str(hop_ip)
+            return _bucket_key(hop_ip)
         else:
             if hops:  # every hop was one of our own proxies: the leftmost is the furthest back we can see
-                return hops[0]
-    return str(peer) if peer else "unknown"
+                leftmost = _ip(hops[0])
+                return _bucket_key(leftmost) if leftmost is not None else hops[0]
+    return _bucket_key(peer_ip) if peer_ip is not None else (str(peer) if peer else "unknown")
 
 
 DEFAULT_RULES: Rules = {
