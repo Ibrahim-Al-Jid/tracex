@@ -56,16 +56,19 @@ DEFAULT_SCRATCH_BYTES = 268435456  # the profile's scratch allowance when a call
 
 @functools.lru_cache(maxsize=1)
 def bwrap_can_size_a_tmpfs() -> bool:
-    """Whether this bubblewrap can cap a tmpfs mount with ``--size`` (it grew the option in 0.9).
+    """Whether this bubblewrap really accepts ``--size`` before a ``--tmpfs`` (it grew the option in 0.9).
 
-    Asked once and answered honestly: on an older bubblewrap the mounts stay unbounded, the post-run checks are the
-    only bound, and the run's result says so rather than the caller assuming a cap that is not there.
+    Asked once, by running it: a help text that lists an option proves nothing about this kernel and this version,
+    and the answer decides whether the run's result may say the scratch is bounded.
     """
     try:
-        help_text = subprocess.run(["bwrap", "--help"], capture_output=True, text=True, timeout=10).stdout
+        r = subprocess.run(["bwrap", "--unshare-all", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
+                            "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+                            "--size", "65536", "--tmpfs", "/tmp", "--", "/usr/bin/true"],
+                           capture_output=True, timeout=15)
     except (OSError, subprocess.SubprocessError):
         return False
-    return "--size" in help_text
+    return r.returncode == 0
 
 
 class RunnerError(Exception):
@@ -174,12 +177,13 @@ def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out:
         if os.path.isdir("/usr/" + target.split("/", 1)[1]):
             cmd += ["--symlink", target, link]
     # The writable tmpfs mounts are RAM, so an unbounded one lets a tool spend host memory by writing to it. They are
-    # capped at the profile's scratch allowance, the same number the post-run output check enforces.
+    # capped at the profile's scratch allowance, the same number the post-run output check enforces. `--size` belongs
+    # BEFORE the `--tmpfs` it sizes: it sets the size of the next tmpfs, and after one it sizes nothing.
     scratch = int((limits or {}).get("scratch_bytes", DEFAULT_SCRATCH_BYTES))
     size = ["--size", str(scratch)] if bwrap_can_size_a_tmpfs() else []
     cmd += ["--proc", "/proc", "--dev", "/dev",
-            "--tmpfs", "/tmp", *size,
-            "--tmpfs", "/home", *size,
+            *size, "--tmpfs", "/tmp",
+            *size, "--tmpfs", "/home",
             "--dir", "/work"]
     cmd += ["--ro-bind", str(src), "/work/src", "--bind", str(out), "/work/out"]
     if rules is not None:
@@ -423,7 +427,9 @@ def run(request: dict) -> dict:
         "tool_id": tool["id"], "tool_version": tool.get("version", "unknown"),
         "profile": profile["id"], "limits": limits, "backend": backend,
         # Whether the scratch tmpfs mounts really carry the profile's size cap on this host, so a caller can tell a
-        # bounded run from one where only the post-run checks applied.
+        # bounded run from one where only the post-run checks applied. For bwrap this is the answer from a run that
+        # used the flag, not from a help text; for podman the option is in the command line, so a rejection is a
+        # failed run rather than a silent pass.
         "scratch_bounded": backend == "podman" or bwrap_can_size_a_tmpfs(),
     }
 

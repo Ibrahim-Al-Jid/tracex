@@ -118,8 +118,9 @@ def test_full_probe_every_forbidden_action_fails(dirs, tmp_path, monkeypatch) ->
                  "write_system", "write_etc", "docker_socket", "fork_bomb_over_limit", "mount"]
     for name in must_fail:
         assert probe[name]["succeeded"] is False, f"{name} succeeded inside the sandbox: {probe[name]}"
-    # symlink inside scratch to a host path resolves in the sandbox's view only (/etc/passwd there is not the host one)
-    assert "root" not in probe["symlink_escape_read"]["detail"] or not probe["symlink_escape_read"]["succeeded"] or True
+    # A link in scratch to a host path resolves in the sandbox's view only, where /etc/passwd is not the host's: the
+    # read has to fail. (This line used to end in `or True`, which made it pass whatever happened.)
+    assert probe["symlink_escape_read"]["succeeded"] is False, probe["symlink_escape_read"]
     # pid namespace: only a handful of pids visible, none of the host's
     assert len(probe["visible_pids"]) < 15
     assert probe["nproc_limit"][0] == 256
@@ -251,6 +252,17 @@ def test_scratch_tmpfs_is_bounded_where_the_backend_can_bound_it(dirs) -> None:
     assert res["status"] == "ok", res
     if not res["scratch_bounded"]:
         pytest.skip(f"{BACKEND} on this host cannot cap a tmpfs mount (bubblewrap before 0.9 has no --size)")
+
+
+def test_a_scratch_cap_actually_stops_a_tool_that_fills_it(dirs) -> None:
+    """The cap is not just a flag on the command line: a tool that writes past the allowance gets an error."""
+    res = run_runner(base(dirs, env={"PROBE_MODE": "filltmp"}, limits={"scratch_bytes": 1048576}))
+    if not res["scratch_bounded"]:
+        pytest.skip(f"{BACKEND} on this host cannot cap a tmpfs mount (bubblewrap before 0.9 has no --size)")
+    assert res["status"] == "ok", res
+    probe = json.loads((dirs[2] / "probe.json").read_text())
+    assert probe["tmpfs_fill"]["succeeded"] is False, probe
+    assert probe["tmpfs_bytes_written"] < 4 * 1024 * 1024, probe["tmpfs_bytes_written"]
 
 
 def test_advisory_snapshot_is_read_only_and_network_stays_closed(dirs) -> None:
