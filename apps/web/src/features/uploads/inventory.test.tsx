@@ -114,6 +114,20 @@ describe("inventory view", () => {
     expect(screen.queryByRole("heading", { name: "Checks this snapshot was measured against" })).not.toBeInTheDocument();
   });
 
+  it("reads the two lists from the top level only, so a moved field cannot look empty without a test noticing", async () => {
+    setup({
+      ...shell,
+      "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, {
+        artifact_version_id: "ver2", next_cursor: null, items: [file("server/app.js")],
+        // The same lists one level down: nothing is shown, because the reader reads the top level and nothing else.
+        snapshot: { ...snapshot, exclusions: [{ path: "node_modules/left-pad/index.js", reason: "dependency_directory" }] },
+      }),
+    });
+
+    expect(await screen.findByText("server/app.js")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "What this review left out" })).not.toBeInTheDocument();
+  });
+
   it("reads another snapshot when the reader picks one", async () => {
     const { calls } = setup({
       ...shell,

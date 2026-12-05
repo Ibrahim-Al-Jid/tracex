@@ -2,6 +2,13 @@
 // paths a snapshot holds but the review left out, and the checks the snapshot was measured against. Until the generated
 // schema has them, the response is read here rather than in `src/generated/schema.d.ts`, which is not edited by hand.
 //
+// What this reads, exactly, so the shape can be agreed rather than guessed at:
+//   - `exclusions`, an array at the top level of the inventory answer, each item `{path: string, reason: string}`;
+//   - `capabilities`, an array at the top level, each item `{capability_id: string, state: string, reason: string|null}`.
+// It does not read `eligible`, which is the file list the ask names, and it does not look inside `snapshot`: if the
+// fields arrive under another name or another object, both lists read as empty and the screen shows nothing. A test pins
+// that, so a moved field shows up as a failing test rather than as a silently empty section.
+//
 // The names follow the backend's own structures: `Snapshot.exclusions` in `modules/ingestion/snapshot.py`, and the
 // `CapabilityPlan` records in `intelligence/tools/applicability.py`. Nothing here invents a value: a list that is absent
 // reads as empty and the screen shows nothing extra, which is what it does today. When the contract carries the fields,
