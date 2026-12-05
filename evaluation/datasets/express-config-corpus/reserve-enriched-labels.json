@@ -1,0 +1,1014 @@
+{
+ "version": 1,
+ "manifest_sha256": "98f938fad7efd5a4cc54cd642aa44d75caea1c02ca645a970ba7555086bf2520",
+ "readers": [
+  "ai-reader-1-baidu-ernie-5.5-flash-preview",
+  "ai-reader-2-nvidia-nemotron-3-ultra-550b-a55b"
+ ],
+ "adjudicator": "ai-adjudicator-particle-1",
+ "agreement": {
+  "lines_both": 982,
+  "agreed": 954,
+  "kappa_weakness_vs_not": 0.886
+ },
+ "cases": [
+  {
+   "id": "TheFakeCreator__Event-Management-Portal",
+   "repository": "https://github.com/TheFakeCreator/Event-Management-Portal.git",
+   "commit": "4404a4a8231993a3091780e2e18f1668ea5e79d0",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 58
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 59
+    }
+   ]
+  },
+  {
+   "id": "NoriSte__educative-cypress-course",
+   "repository": "https://github.com/NoriSte/educative-cypress-course.git",
+   "commit": "646af8d445c0067d2d1a67be13786e6482b1a252",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ministryofjustice__hmpps-domain-explorer-ui",
+   "repository": "https://github.com/ministryofjustice/hmpps-domain-explorer-ui.git",
+   "commit": "dfd86345f95ebd8ec758903c7136cd5d7667968f",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "cyber-eternal__node-express-typescript",
+   "repository": "https://github.com/cyber-eternal/node-express-typescript.git",
+   "commit": "d679ee6ba3cab4cfb8f130f41f862b2b742610f4",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 57
+    }
+   ]
+  },
+  {
+   "id": "sourcejs__Source",
+   "repository": "https://github.com/sourcejs/Source.git",
+   "commit": "6b3f8969b80051c4bc6fa1ecd255a4aeba0e05b5",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "vanthuyphan__chauchau-new",
+   "repository": "https://github.com/vanthuyphan/chauchau-new.git",
+   "commit": "ab67a4ee8c72aee2685318bc09760794a57b3dec",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "frozenflux3__TypeScript-MERN-Starter",
+   "repository": "https://github.com/frozenflux3/TypeScript-MERN-Starter.git",
+   "commit": "9839de184b7145675e221896df66c8d5b474b3d4",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "DalColV__Oferte_e_Ganhe",
+   "repository": "https://github.com/DalColV/Oferte_e_Ganhe.git",
+   "commit": "fc2a951cffd9449fc2cf71d0078145f0f53b8e10",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "hencydsouza__access-cards",
+   "repository": "https://github.com/hencydsouza/access-cards.git",
+   "commit": "211a8ae239df2bdfb79b7ffc1224752d10ee11d3",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 30
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 31
+    }
+   ]
+  },
+  {
+   "id": "jhonnyrogerb__angular-podcast-server",
+   "repository": "https://github.com/jhonnyrogerb/angular-podcast-server.git",
+   "commit": "92f7d7ef26b3ae84155a339def8ebc8b6b5c4a44",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-015",
+     "file": "src/server.ts",
+     "line": 1
+    },
+    {
+     "weakness_id": "WK-015",
+     "file": "src/server.ts",
+     "line": 4
+    }
+   ]
+  },
+  {
+   "id": "orassayag__typescript-user-authentication-server",
+   "repository": "https://github.com/orassayag/typescript-user-authentication-server.git",
+   "commit": "2ec75e4339a2af4abe15fc92e42f571aef63f714",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/shared/base-app.ts",
+     "line": 55
+    }
+   ]
+  },
+  {
+   "id": "euler-xyz__euler-orderflow-router",
+   "repository": "https://github.com/euler-xyz/euler-orderflow-router.git",
+   "commit": "5cab080a44d75a8668cb83b26470e9ded51754db",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "20essentials__project-1004",
+   "repository": "https://github.com/20essentials/project-1004.git",
+   "commit": "80184e01a6da02ad9f964f0455378bac5f7b34ff",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "aakarshidwivedi-svg__hush_application",
+   "repository": "https://github.com/aakarshidwivedi-svg/hush_application.git",
+   "commit": "3a82e02cda808f1e4aa5fdd17d86f7d9cc08c7f1",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "SKM-redacted__CheapShot",
+   "repository": "https://github.com/SKM-redacted/CheapShot.git",
+   "commit": "cd156ed48d4b6d563b13c6bdf88909a437a6bfbc",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "dashboard/api/server.js",
+     "line": 88
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "dashboard/api/server.js",
+     "line": 89
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "dashboard/api/server.js",
+     "line": 90
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "dashboard/api/server.js",
+     "line": 104
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "dashboard/api/server.js",
+     "line": 105
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "dashboard/api/server.js",
+     "line": 106
+    }
+   ]
+  },
+  {
+   "id": "sociuvn__order-management",
+   "repository": "https://github.com/sociuvn/order-management.git",
+   "commit": "341b228230ba5ce7ee31325200a7987206090017",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ministryofjustice__hmpps-prisoner-location-ui",
+   "repository": "https://github.com/ministryofjustice/hmpps-prisoner-location-ui.git",
+   "commit": "6e8dc5035b04163ebf9540efa3fa96568896990a",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "vipinkavlar__node-express-typescript-mysql-swagger",
+   "repository": "https://github.com/vipinkavlar/node-express-typescript-mysql-swagger.git",
+   "commit": "060756e4e75b073192843aa19d99eb6761f7a78a",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 50
+    }
+   ]
+  },
+  {
+   "id": "ministryofjustice__hmpps-managing-prisoner-apps-staff-ui",
+   "repository": "https://github.com/ministryofjustice/hmpps-managing-prisoner-apps-staff-ui.git",
+   "commit": "3d544328ec39a9f8e205c67baac113f3beaee4fc",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "eileenzhangyf__cs5610-project2",
+   "repository": "https://github.com/eileenzhangyf/cs5610-project2.git",
+   "commit": "13fc7ad9740103e961fa22446f6c0299887d8c33",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "20essentials__project-000-972",
+   "repository": "https://github.com/20essentials/project-000-972.git",
+   "commit": "ae416346d529d9cbb2f0703001e59dbc2400aa56",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "omearaj__goof-db",
+   "repository": "https://github.com/omearaj/goof-db.git",
+   "commit": "71233aa014e6d816c2652c28260495643b0c55ea",
+   "license": "Apache-2.0",
+   "labels": []
+  },
+  {
+   "id": "forinda__kick-js",
+   "repository": "https://github.com/forinda/kick-js.git",
+   "commit": "c9001e08e3ea17bdc1e741504abe7b5ac0882a0e",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "K0lxoznik__Backend",
+   "repository": "https://github.com/K0lxoznik/Backend.git",
+   "commit": "83850e16adf30d0dfd372471a8a175fa0c1eca82",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 20
+    }
+   ]
+  },
+  {
+   "id": "martinBogner-aparavi__playground-ts2024",
+   "repository": "https://github.com/martinBogner-aparavi/playground-ts2024.git",
+   "commit": "feb6b2dfb603e26d6bf0d0bd6824ebf79023dc6a",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "DbHridoy__golf-pro-backend",
+   "repository": "https://github.com/DbHridoy/golf-pro-backend.git",
+   "commit": "2f774fc8603b00ff17268906961e26d7165bb4aa",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 23
+    }
+   ]
+  },
+  {
+   "id": "DaniellaNiceSnyk__goof-dnice",
+   "repository": "https://github.com/DaniellaNiceSnyk/goof-dnice.git",
+   "commit": "ebb445f80ef88ad39ad505f6e12e5579968c821d",
+   "license": "Apache-2.0",
+   "labels": []
+  },
+  {
+   "id": "NoobyGains__cobridge",
+   "repository": "https://github.com/NoobyGains/cobridge.git",
+   "commit": "d0bf3f48d5c306e965e73e3e78895b635383eef4",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ministryofjustice__hmpps-dpr-tools-ui",
+   "repository": "https://github.com/ministryofjustice/hmpps-dpr-tools-ui.git",
+   "commit": "7642e35438c9bb17007be9848f78b44b6dbdbed4",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "20essentials__project-1003",
+   "repository": "https://github.com/20essentials/project-1003.git",
+   "commit": "65aabab28a9fd8bb505809c0f377d56680e4301f",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "gustavodsf__orchardtek",
+   "repository": "https://github.com/gustavodsf/orchardtek.git",
+   "commit": "f3b566bccfaa3289cd778ad143e038ab38ea9a0c",
+   "license": "Apache-2.0",
+   "labels": []
+  },
+  {
+   "id": "DigoBaiocchi__ecommerceAPI",
+   "repository": "https://github.com/DigoBaiocchi/ecommerceAPI.git",
+   "commit": "51c915aa733810cb877a586e8255b968c8b6faa8",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 58
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 60
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 62
+    }
+   ]
+  },
+  {
+   "id": "oliver-zhao__code-audit",
+   "repository": "https://github.com/oliver-zhao/code-audit.git",
+   "commit": "88c7f47fe137ca5d6c1525e7beb188073206e9ee",
+   "license": "Apache-2.0",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "benchmarks/node-express-shop/code/src/server.js",
+     "line": 22
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "fixtures/vulnerable/javascript/web.js",
+     "line": 15
+    }
+   ]
+  },
+  {
+   "id": "marinoaldi__issd-customizer",
+   "repository": "https://github.com/marinoaldi/issd-customizer.git",
+   "commit": "aaf37b6f16811c5391e71e6bd65a97238d786754",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 44
+    }
+   ]
+  },
+  {
+   "id": "MarcosFlores178__grupo_9_ProyectoWebDH",
+   "repository": "https://github.com/MarcosFlores178/grupo_9_ProyectoWebDH.git",
+   "commit": "d5b718f3c22a8b95aed1aeba4916d242d3476846",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 27
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 31
+    }
+   ]
+  },
+  {
+   "id": "ministryofjustice__hmpps-send-legal-mail-staff-ui",
+   "repository": "https://github.com/ministryofjustice/hmpps-send-legal-mail-staff-ui.git",
+   "commit": "8473bf3407c139f5ca3fe764a954ca0edcd88baa",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "urmybestfriend__MODERN-MERN-STARTER",
+   "repository": "https://github.com/urmybestfriend/MODERN-MERN-STARTER.git",
+   "commit": "2d074faf2d43680ef353bafc4331a4e714b82c50",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ministryofjustice__stg-tcom-manage-unpaid-work-webapp",
+   "repository": "https://github.com/ministryofjustice/stg-tcom-manage-unpaid-work-webapp.git",
+   "commit": "5658acc8900b520f3d137b03a15b83e0bb31cd3f",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "hcrypto7__react-erp-crm",
+   "repository": "https://github.com/hcrypto7/react-erp-crm.git",
+   "commit": "34a4dddc2110f19548d0ac03e80b4b6448d24232",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 65
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 66
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 67
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 74
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 75
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 76
+    }
+   ]
+  },
+  {
+   "id": "AntonioPauloFidel__sistema_rastreabilidade_dentario_back_end",
+   "repository": "https://github.com/AntonioPauloFidel/sistema_rastreabilidade_dentario_back_end.git",
+   "commit": "a46c73e733f6817752165c2d71f638257cc935aa",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 14
+    }
+   ]
+  },
+  {
+   "id": "sam300705__neuroinsight-ai",
+   "repository": "https://github.com/sam300705/neuroinsight-ai.git",
+   "commit": "4e2a6a3404a13748aad658a0efe26cdce32c68ed",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "robert-j-webb__fe-max-server",
+   "repository": "https://github.com/robert-j-webb/fe-max-server.git",
+   "commit": "86bd616550e1a69e8849c814d4c6833d4ea2d45d",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "jeff-snyk-demo__goof",
+   "repository": "https://github.com/jeff-snyk-demo/goof.git",
+   "commit": "eaa3e2984b57bb54256c58f1e131990ac448dbdf",
+   "license": "Apache-2.0",
+   "labels": []
+  },
+  {
+   "id": "nurislam03__MERN_A_to_Z",
+   "repository": "https://github.com/nurislam03/MERN_A_to_Z.git",
+   "commit": "f05454f82c30934354a714e54da68a5c323a82ab",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 16
+    }
+   ]
+  },
+  {
+   "id": "soham0w0sarkar__ZenFlow-backend",
+   "repository": "https://github.com/soham0w0sarkar/ZenFlow-backend.git",
+   "commit": "7514728e7b3a38174402b276fd77fd69681057c1",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 38
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 40
+    }
+   ]
+  },
+  {
+   "id": "maleeshag__maleeshaITP",
+   "repository": "https://github.com/maleeshag/maleeshaITP.git",
+   "commit": "0f28287b765e484215bce9e8c4481a8a04594732",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 69
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 70
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 73
+    }
+   ]
+  },
+  {
+   "id": "NarekVeranyan05__calendar-api",
+   "repository": "https://github.com/NarekVeranyan05/calendar-api.git",
+   "commit": "d4f262efb9e18c2b4ca39fde9c99ad96e968e9e3",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 12
+    }
+   ]
+  },
+  {
+   "id": "ministryofjustice__hmpps-strengths-based-needs-assessments-ui",
+   "repository": "https://github.com/ministryofjustice/hmpps-strengths-based-needs-assessments-ui.git",
+   "commit": "ee0cd5a2f4272f6599edcd4a227802f05ef09fb2",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "marciobueno1__aos-2026-2",
+   "repository": "https://github.com/marciobueno1/aos-2026-2.git",
+   "commit": "3e95f87687d228e18a30114f8984299264787245",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "invatemi__social-backend-service",
+   "repository": "https://github.com/invatemi/social-backend-service.git",
+   "commit": "44446dc4557b68894e2907e58ee7ec97c625ebfd",
+   "license": "Apache-2.0",
+   "labels": []
+  },
+  {
+   "id": "Kumarisakshigupta__carby_app",
+   "repository": "https://github.com/Kumarisakshigupta/carby_app.git",
+   "commit": "2c8016b0b692b03c6060cdac8b05d52b64a30c05",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 12
+    }
+   ]
+  },
+  {
+   "id": "mihovilrak__project-node",
+   "repository": "https://github.com/mihovilrak/project-node.git",
+   "commit": "7b93a59e799134066a53ff02860b9c4833ece5e5",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "Walton-Viking-Scouts__OSM-API",
+   "repository": "https://github.com/Walton-Viking-Scouts/OSM-API.git",
+   "commit": "e70cf8934b4bad820522bbac768ccb24babde55b",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 24
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 25
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 27
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 28
+    }
+   ]
+  },
+  {
+   "id": "Colin-Moran__ts-mern-starter",
+   "repository": "https://github.com/Colin-Moran/ts-mern-starter.git",
+   "commit": "16fd39a465128adab2797a9df64a64d3a18d25fa",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "krateoplatformops__secret-service",
+   "repository": "https://github.com/krateoplatformops/secret-service.git",
+   "commit": "f6e77a50f3da9a857a2234b8423ef8c3cbea56bd",
+   "license": "Apache-2.0",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 2
+    }
+   ]
+  },
+  {
+   "id": "basf__metis-bff",
+   "repository": "https://github.com/basf/metis-bff.git",
+   "commit": "646a291b68615b0eac767885e89932608884cd4a",
+   "license": "BSD-3-Clause",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "index.js",
+     "line": 41
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "index.js",
+     "line": 42
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "index.js",
+     "line": 50
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "index.js",
+     "line": 51
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "index.js",
+     "line": 52
+    },
+    {
+     "weakness_id": "WK-001",
+     "file": "index.js",
+     "line": 53
+    }
+   ]
+  },
+  {
+   "id": "krateoplatformops__provider-service",
+   "repository": "https://github.com/krateoplatformops/provider-service.git",
+   "commit": "151d1e223aa42dab1dbe9cdcbe5f489f08b6aee2",
+   "license": "Apache-2.0",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 2
+    }
+   ]
+  },
+  {
+   "id": "luiscode92__wp-crm",
+   "repository": "https://github.com/luiscode92/wp-crm.git",
+   "commit": "eb060bc4537bff35d1754ac7694d685392333787",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 65
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 66
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 67
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 74
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 75
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 76
+    }
+   ]
+  },
+  {
+   "id": "SouravO__CRM-TEST",
+   "repository": "https://github.com/SouravO/CRM-TEST.git",
+   "commit": "40bd31e4e4dc612f23c41e2589ca479f7918164d",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 65
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 66
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 67
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 76
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 77
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 78
+    }
+   ]
+  },
+  {
+   "id": "valtterimelkko__voicenotebot",
+   "repository": "https://github.com/valtterimelkko/voicenotebot.git",
+   "commit": "c49bd285cf84b2d473ced32f58266c9933a2d1a7",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "github-trello-plugins__github-trello-card-events",
+   "repository": "https://github.com/github-trello-plugins/github-trello-card-events.git",
+   "commit": "90f67824bf0c6f064678f288985bb85f03b6850e",
+   "license": "BSD-3-Clause",
+   "labels": [
+    {
+     "weakness_id": "WK-015",
+     "file": "src/server.ts",
+     "line": 28
+    }
+   ]
+  },
+  {
+   "id": "byui-devops__roper-miller-personal",
+   "repository": "https://github.com/byui-devops/roper-miller-personal.git",
+   "commit": "9ce468abebfbabfde6fcc6770ec813ccd6c59c25",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "iamcarlosdaniel__keep-server-api-three-tier",
+   "repository": "https://github.com/iamcarlosdaniel/keep-server-api-three-tier.git",
+   "commit": "5e2c4ea0e99dcf12fabfae4ada2a889357dd3dfa",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.js",
+     "line": 21
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.js",
+     "line": 22
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.js",
+     "line": 23
+    }
+   ]
+  },
+  {
+   "id": "r351574nc3__steem-bot-examples",
+   "repository": "https://github.com/r351574nc3/steem-bot-examples.git",
+   "commit": "388e31ec4f685896b966b5225d3b1267d265c338",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-015",
+     "file": "steemit-account-history/src/server.ts",
+     "line": 11
+    },
+    {
+     "weakness_id": "WK-015",
+     "file": "steemit-new-account/src/server.ts",
+     "line": 11
+    },
+    {
+     "weakness_id": "WK-015",
+     "file": "steemit-recovery-account/src/server.ts",
+     "line": 11
+    },
+    {
+     "weakness_id": "WK-015",
+     "file": "telegram-reply-steem-bot/src/server.ts",
+     "line": 11
+    }
+   ]
+  },
+  {
+   "id": "20essentials__project-1002",
+   "repository": "https://github.com/20essentials/project-1002.git",
+   "commit": "4c5481dc6bfb62b96942d933b1f433b5c7ad5412",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "ninguemdev__Orbit",
+   "repository": "https://github.com/ninguemdev/Orbit.git",
+   "commit": "c215220d48ffda5ce41695ad282f76f4a1afde55",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "mirajehossain__mess-management-system",
+   "repository": "https://github.com/mirajehossain/mess-management-system.git",
+   "commit": "6a52becaeb7d3a8ebbc40659acf556a3616e404d",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 30
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 32
+    },
+    {
+     "weakness_id": "WK-016",
+     "file": "app.js",
+     "line": 36
+    }
+   ]
+  },
+  {
+   "id": "rksharma-owg__postman-api-security-testing-templates",
+   "repository": "https://github.com/rksharma-owg/postman-api-security-testing-templates.git",
+   "commit": "f5b1d1b41f29028e50c05bdf673fc5fb6aa1255e",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "vulnerable-api-lab/node-api/server.js",
+     "line": 8
+    }
+   ]
+  },
+  {
+   "id": "vishnunandan555__SimplePharmaAPI",
+   "repository": "https://github.com/vishnunandan555/SimplePharmaAPI.git",
+   "commit": "ad25f8635a3d6a7330d55a45a58dbf5f0a5051ca",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 18
+    }
+   ]
+  },
+  {
+   "id": "rohatgiy__nutrient",
+   "repository": "https://github.com/rohatgiy/nutrient.git",
+   "commit": "f529fbc6730e6f4860f3357004375c874bbfbf12",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-001",
+     "file": "server.js",
+     "line": 28
+    },
+    {
+     "weakness_id": "WK-014",
+     "file": "server.js",
+     "line": 29
+    }
+   ]
+  },
+  {
+   "id": "mikaelslabs__test-automation",
+   "repository": "https://github.com/mikaelslabs/test-automation.git",
+   "commit": "c929cf5b6fc66709b36b1e80f6b29b1fcb421f66",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "suren-atoyan__DevBattle",
+   "repository": "https://github.com/suren-atoyan/DevBattle.git",
+   "commit": "89306c7f67be9bd2b3b33d61299d23bf28ac296b",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "app.mjs",
+     "line": 35
+    }
+   ]
+  },
+  {
+   "id": "fusionfabric__ffdc-sample-retail-webapp",
+   "repository": "https://github.com/fusionfabric/ffdc-sample-retail-webapp.git",
+   "commit": "939372d21c434de0897dea9ee18e2aa0c88a4c32",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "EnchanteHQ__core-api",
+   "repository": "https://github.com/EnchanteHQ/core-api.git",
+   "commit": "48ca48af67b8e8526c052f27ea153b3b0419888d",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-016",
+     "file": "src/app.ts",
+     "line": 25
+    }
+   ]
+  },
+  {
+   "id": "20essentials__project-1005",
+   "repository": "https://github.com/20essentials/project-1005.git",
+   "commit": "9256b2eca84f94ccdda40bc3bf529ea1ba1d4498",
+   "license": "MIT",
+   "labels": []
+  },
+  {
+   "id": "scrtlabs__EthereumBridgeBackend",
+   "repository": "https://github.com/scrtlabs/EthereumBridgeBackend.git",
+   "commit": "4f722413916a7cd6f5f7a03a49eb23ba1d61573d",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-015",
+     "file": "src/server.ts",
+     "line": 9
+    }
+   ]
+  },
+  {
+   "id": "sahshad__shoezie",
+   "repository": "https://github.com/sahshad/shoezie.git",
+   "commit": "3b903e099b74457c34342fb79484433b64d822f8",
+   "license": "MIT",
+   "labels": [
+    {
+     "weakness_id": "WK-001",
+     "file": "app.js",
+     "line": 31
+    }
+   ]
+  },
+  {
+   "id": "Phong95__express-typescript-2025",
+   "repository": "https://github.com/Phong95/express-typescript-2025.git",
+   "commit": "3e52a7486c2cf925e844d3eb3eb81b52cf904f5c",
+   "license": "MIT",
+   "labels": []
+  }
+ ]
+}

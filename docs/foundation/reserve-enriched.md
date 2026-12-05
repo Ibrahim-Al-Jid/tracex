@@ -4,7 +4,7 @@
 A second reserve, named **enriched**, to give the evaluation more positive instances than the first reserve (which has 2
 instances in 767 lines). It is a separate batch: its own manifest, candidate list, labels and access log, selected with
 `TRACEX_RESERVE_BATCH=enriched`. The first reserve's frozen files are untouched. No gate, threshold or holdout changed, and
-no rules-only or model arm has been run on it.
+no rules-only or model arm has been run on it. Its labels are AI-produced.
 
 ## Selection bias, stated plainly
 The first reserve was picked by a repository search that never looked at code. The enriched one was picked by a GitHub
@@ -24,13 +24,22 @@ model catches real instances, and not to estimate how common they are. It also d
    BSD-3-Clause 2), **982 candidate lines** in 372 files (cookie/session 339, errorhandler 335, cors 308).
 No Semgrep or other rule ran before the labels, and none has run since.
 
-## Labelling status: NOT labelled yet
-The manifest status is `unlabelled` and there is no `reserve-enriched-labels.json`. Labelling uses the method of
-`reserve-labels-ai.md` (two blind readers and an adjudicator from OpenRouter free models: baidu/ernie-5.5-flash-preview,
-nvidia/nemotron-3-ultra-550b-a55b, particle-ai/particle-1). On 5 Dec 2026 both free keys hit OpenRouter's free-model daily
-limit (50 requests a day without credit). Reader 1 finished 8 of 14 chunks and reader 2 3 of 14 before the limit; the replies
-are cached outside the repository and are not committed. No credit was bought. Labelling resumes after the daily reset and the
-labels are frozen with `reserve_labels write` in a later commit. Until then nothing here is a label.
+## Labels: frozen, AI-produced
+Labelled on 5 Dec 2026 with the method of `reserve-labels-ai.md`: two blind readers and an adjudicator, all OpenRouter free
+models from non-OpenAI, non-Anthropic, non-Google families (baidu/ernie-5.5-flash-preview, nvidia/nemotron-3-ultra-550b-a55b,
+particle-ai/particle-1). The sheet had 982 lines; the readers agreed on 954, kappa 0.886 (weakness against not), and the
+adjudicator decided the other 28. The labels are frozen in `reserve-enriched-labels.json` against the manifest digest and the
+three inputs are in `reserve-enriched-labels/`. **No person read these repositories against the rules.**
+
+**Result: 83 labelled lines in 40 instances** (an instance is a repository and a weakness; 44 if a file counts separately), in
+37 of the 78 repositories. By weakness: WK-016 52 lines (26 instances), WK-001 22 (9), WK-015 8 (4), WK-014 1 (1).
+That is far above the first reserve (4 lines, 2 instances) and above the target of about 18. It is a product of the selection
+bias above and says nothing about how common the weaknesses are.
+
+Other limits: the readers saw the source around each line and the four weakness records, never a rule or Semgrep result.
+Free endpoints carry no zero-data-retention guarantee (labelling script only, not the application). The free keys hit the
+daily free-model limit once; the run resumed after the reset with replies cached and no credit bought. Reader 1 repeated a
+chunk after a provider error ("Input required"); the final reader files hold all 982 lines each.
 
 ## Reproduce
 ```
@@ -39,7 +48,7 @@ python -m tracex_eval.reserve discover-enriched 2021-01-01          # resumable:
 python -m tracex_eval.reserve build 100 107
 python -m tracex_eval.blind_sheet reserve > /tmp/sheet.csv
 ```
-then the reader, compare, adjudicate and write commands of `reserve-labels-ai.md`.
+then the reader (with `--cache`), compare, adjudicate and write commands of `reserve-labels-ai.md`, all with the same env.
 
 ## Not run
-The labelling, any arm, any gate. Sources are fetched by `build` and are gitignored.
+Any rules-only or model arm on this reserve, any gate or threshold check, any hybrid run. Sources are fetched by `build` and are gitignored.

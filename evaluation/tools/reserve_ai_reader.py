@@ -213,9 +213,13 @@ def judge(model: str, blocks_: list[str], max_tokens: int, system: str, cache: P
     """One reply per group of cases. A truncated or unparsable reply is split and asked again, never guessed."""
     text = "\n\n".join(blocks_)
     want = expected_keys(text)
-    content = call(model, [{"role": "system", "content": system},
-                           {"role": "user", "content": "Judge every candidate line in the cases below.\n\n" + text}],
-                    max_tokens)
+    saved = cache / f"{tag}-{depth}-{len(blocks_)}.json" if cache is not None else None
+    if saved is not None and saved.exists() and json.loads(saved.read_text()).get("model") == model:
+        content = json.loads(saved.read_text())["content"]  # a reply already received for this exact group is reused, not paid for again
+    else:
+        content = call(model, [{"role": "system", "content": system},
+                               {"role": "user", "content": "Judge every candidate line in the cases below.\n\n" + text}],
+                       max_tokens)
     got = {k: v for k, v in parse(content).items() if k in set(want)}
     if cache is not None:
         (cache / f"{tag}-{depth}-{len(blocks_)}.json").write_text(json.dumps(
