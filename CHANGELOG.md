@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: a failed tool run logs its numbers where the tool is run, and no retry (owner 1)
+`run_registered_tool` now logs `tool failed: tool=... status=... facts=... words=...` at the point it classifies a failure, so a failure that no pipeline log line covers (the rule-pack end-to-end test, any later caller) still leaves the exit code, time, peak memory, process count, stderr class and the short word. A second red CI shard on 5 Dec 2026 (`test_rule_packs_e2e`, WK-014 positive fixture, `ToolFailure("failed")`) printed none of it.
+- Also logged when neither a number nor a word follows the phrase (the third red run, on #196's own CI, showed `stderr_class=12` with no `core_exit` and no word, at 24.6 s, 20 MB and 50 tasks, far under the 120 s wall limit): `core_exit_after_len` (text left in the kept tail, at most 255) and `core_exit_after_class` (a code for the first character after the phrase). Numbers only.
+- Retry: not added. The cause of the flake is not known, so a retry cannot be shown to hide only a transient start failure; it could also hide a tool that crashes on a hostile input, and it would double the tool's wall time on one. Revisit when the logged facts name a cause.
+- Ran `test_failure_facts.py` (new test: a failed run logs numbers and the bounded word, no path), `test_tool_error_policy.py`, `test_d7_redaction.py`; the rest runs in CI.
+
 ## Unreleased: manifest and roadmap follow the changed R1 gate (owner 1)
 The release manifest (section 0 and the pilot design row) and `docs/roadmap.md` (release gate line, open item 4) now name the R1 pilot as HM vs R on the existing 24-case holdout, 1 repeat, point estimate only, and carry the caveat that WK-015 and WK-016 are spent on holdout split v1 and are reported as not blind. The seven-arm design is recorded as a later stage. Left unchanged on purpose: `docs/foundation/pilot-design.md` (the seven-arm design itself) and the history in the roadmap. Docs only; no test ran.
 ## Unreleased: one version string, 0.1.0 (owner 1)
