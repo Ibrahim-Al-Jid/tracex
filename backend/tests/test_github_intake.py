@@ -21,7 +21,9 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.github_intake.archive import unwrap_and_normalise
 from tracex.modules.github_intake.client import (
+    AccessRevoked,
     ArchiveTooLarge,
+    GitHubUnavailable,
     HttpGitHubClient,
     RefNotFound,
     Repository,
@@ -242,6 +244,43 @@ def test_http_client_maps_failures(pem, kw, exc):
 def test_http_client_stops_a_download_over_the_cap(pem):
     with pytest.raises(ArchiveTooLarge):
         _client(pem, _routes(body=b"x" * 5000)).fetch_snapshot("111", "acme/web", "main", 1000)
+
+
+def _refusing(status: int, headers: dict[str, str] | None = None, message: str = ""):
+    """A transport whose token call succeeds and whose every later call gets ``status``."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(201, json={"token": "ghs_x"})
+        return httpx.Response(status, headers=headers or {}, json={"message": message})
+    return handler
+
+
+@pytest.mark.parametrize("headers,message", [
+    ({"x-ratelimit-remaining": "0"}, ""),
+    ({"retry-after": "60"}, ""),
+    ({}, "You have exceeded a secondary rate limit. Please wait a few minutes before you try again."),
+])
+def test_a_rate_limited_403_is_unavailable_not_a_revocation(pem, headers, message):
+    """GitHub answers a rate limit with 403. Reading that as a revocation marked the installation revoked for good
+    (service.py stores ``state='revoked'`` and stops asking), when the access comes back by itself in an hour."""
+    with pytest.raises(GitHubUnavailable):
+        _client(pem, _refusing(403, headers, message)).fetch_snapshot("111", "acme/web", "main", 1024)
+
+
+@pytest.mark.parametrize("status", [403, 401])
+def test_a_403_without_rate_limit_evidence_is_still_a_revocation(pem, status):
+    """The refusal the app gets when the installation was removed or its permissions narrowed, and the 401 that was
+    already read as revoked. Narrowing the 403 must not lose these."""
+    with pytest.raises(AccessRevoked):
+        _client(pem, _refusing(status, {}, "Resource not accessible by integration")).fetch_snapshot(
+            "111", "acme/web", "main", 1024)
+
+
+def test_a_404_on_the_installation_is_still_a_revocation(pem):
+    """A 404 on the installation itself is how GitHub says the installation is gone; it is read through the same
+    helper, and a 404 on the commits or the archive call stays a missing ref."""
+    with pytest.raises(AccessRevoked):
+        _client(pem, _refusing(404, {}, "Not Found")).get_installation("111")
 
 
 def test_no_database_connection_is_held_while_github_is_called(world):
