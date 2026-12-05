@@ -56,7 +56,7 @@ def test_a_job_at_its_attempt_cap_closes_its_stages_through_the_module(env) -> N
     eng, store, _login = env
     _, job = _queued(env)
     with eng.begin() as c:
-        c.execute(text("UPDATE jobs SET attempt=:a WHERE id=:id"), {"a": leases.MAX_ATTEMPTS - 1, "id": job.job_id})
+        c.execute(text("UPDATE jobs SET attempt=:a WHERE id=:id"), {"a": leases.MAX_ATTEMPTS, "id": job.job_id})
         c.execute(
             text("UPDATE stage_runs SET state='completed', started_at=:n, ended_at=:n "
                  "WHERE project_id=:p AND run_id=:r AND stage_id='ingest'"),

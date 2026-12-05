@@ -19,8 +19,9 @@ class StaleLease(Exception):
 
 
 # A job that kills its worker before finishing is reclaimed when the lease expires, and nothing else stops it
-# coming back for ever. The cap counts claims, so a job that reaches it is failed instead of being handed out
-# again. It is a worker invariant rather than a product limit, which is why it is not in configs/limits.json.
+# coming back for ever. ``jobs.attempt`` starts at 1 and counts the claims made, so the cap is the number of times a
+# job may be handed out: attempt 1, 2 and 3 run, and the claim that would be the fourth is refused and the job is
+# failed instead. It is a worker invariant rather than a product limit, which is why it is not in configs/limits.json.
 MAX_ATTEMPTS = 3
 
 
@@ -77,7 +78,7 @@ def claim_next(conn: Connection, worker_id: str, now: datetime, lease_seconds: i
     reclaim = row.state == "leased"
     gen = row.lease_generation + 1
     attempt = row.attempt + (1 if reclaim else 0)
-    if attempt >= max_attempts:
+    if attempt > max_attempts:
         # The job has used every attempt it is allowed. The caller closes it, in this same transaction, so the job
         # leaves the queue, the run stops looking queued and its stages stop looking unfinished all at once.
         return Exhausted(job_id=row.id, project_id=row.project_id, run_id=row.run_id)

@@ -37,7 +37,7 @@ def _queued(env) -> tuple[object, leases.ClaimedJob]:  # noqa: F811
 def test_a_job_that_used_its_attempts_is_failed_instead_of_reclaimed(env):  # noqa: F811
     eng, job = _queued(env)
     with eng.begin() as c:  # every earlier attempt was lost to a worker that never finished
-        c.execute(text("UPDATE jobs SET attempt=:a WHERE id=:id"), {"a": leases.MAX_ATTEMPTS - 1, "id": job.job_id})
+        c.execute(text("UPDATE jobs SET attempt=:a WHERE id=:id"), {"a": leases.MAX_ATTEMPTS, "id": job.job_id})
     later = T0 + timedelta(seconds=5)  # the lease has expired and the next claim would be one attempt too many
     with eng.begin() as c:
         exhausted = leases.claim_next(c, "w2", later, 1)
@@ -68,3 +68,18 @@ def test_a_registry_failure_fails_the_run_instead_of_escaping(env, monkeypatch, 
         job_state = c.execute(text("SELECT state FROM jobs WHERE id=:id"), {"id": job.job_id}).scalar_one()
         run_state = c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one()
     assert job_state == "failed" and run_state == "failed"
+
+
+def test_a_job_gets_the_three_attempts_the_cap_names(env):  # noqa: F811
+    """Fails against `attempt >= max_attempts`: with `attempt` counting claims from 1, that refused the third claim, so
+    a crashing job was executed twice while the cap and its comment said three times."""
+    eng, job = _queued(env)
+    with eng.begin() as c:  # two claims have been made, and the second worker died on it too
+        c.execute(text("UPDATE jobs SET attempt=:a WHERE id=:id"), {"a": leases.MAX_ATTEMPTS - 1, "id": job.job_id})
+    later = T0 + timedelta(seconds=5)
+    with eng.begin() as c:
+        third = leases.claim_next(c, "w2", later, 1)
+    assert isinstance(third, leases.ClaimedJob), "the third claim must be handed out"
+    assert third.attempt == leases.MAX_ATTEMPTS
+    with eng.begin() as c:  # and the one after it is the attempt too many
+        assert isinstance(leases.claim_next(c, "w3", later + timedelta(seconds=5), 1), leases.Exhausted)
