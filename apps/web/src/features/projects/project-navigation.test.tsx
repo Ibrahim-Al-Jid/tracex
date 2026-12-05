@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
@@ -87,5 +87,19 @@ describe("project navigation", () => {
     setup("/projects?new=1", shell);
 
     expect(await screen.findByLabelText("Project name")).toHaveFocus();
+  });
+
+  it("puts the cursor back in the name field when the rail is pressed again", async () => {
+    const user = userEvent.setup();
+    setup("/projects?new=1", shell);
+
+    const name = await screen.findByLabelText("Project name");
+    expect(name).toHaveFocus();
+    // The form is already open, so this is a second arrival: the reader still expects the field, not the page top.
+    name.blur();
+    expect(name).not.toHaveFocus();
+    await user.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name: "New Project" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Project name")).toHaveFocus());
   });
 });
