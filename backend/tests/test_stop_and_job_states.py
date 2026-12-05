@@ -86,6 +86,23 @@ def test_a_run_stopped_while_its_tool_was_cut_off_ends_cancelled(fresh_db_url, t
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
 
 
+def test_the_cancel_path_writes_the_run_row_itself(fresh_db_url, tmp_path):
+    """``_finish_cancelled`` writes the run row, and both cancel tests above start from a row a stop had already ended,
+    so deleting that UPDATE left them green. This one starts from a run row with no terminal state: ``queued`` with no
+    ``ended_at``. It fails if the helper closes the stages and the job but leaves the run row saying queued."""
+    eng, _w, _store, job = _setup(fresh_db_url, tmp_path, "positive")
+    with eng.connect() as c:
+        state, ended = c.execute(text("SELECT state, ended_at FROM review_runs WHERE id=:r"), {"r": job.run_id}).one()
+    assert (state, ended) == ("queued", None)  # claimed, nothing written to it yet
+    with eng.begin() as c:
+        pipeline._finish_cancelled(c, job, NOW)
+    with eng.connect() as c:
+        state, ended = c.execute(text("SELECT state, ended_at FROM review_runs WHERE id=:r"), {"r": job.run_id}).one()
+        assert (state, ended is not None) == ("cancelled", True)
+        assert c.execute(text("SELECT count(*) FROM stage_runs WHERE state IN ('running','queued')")).scalar_one() == 0
+        assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
+
+
 def test_a_run_whose_tool_failed_with_no_stop_still_fails(fresh_db_url, tmp_path, monkeypatch):
     """The other half: without a stop the same failure must still fail the run. Fails if the cancel check is written
     so broadly that every tool failure reads as cancelled."""
