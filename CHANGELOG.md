@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: AppSec sign-off recorded with its three gaps (owner 1)
+Ibrahim Hamdy approved the AppSec row on 5 Dec 2026. The manifest sign-off table has a new column that carries, in the row itself, the three partly covered invariants (SEC-002, SEC-010, SEC-004) and that he accepted the residual risk in them. The row claims only what `docs/security/sec-invariant-test-map.md` shows was run. Product, Platform and Evaluation are not signed. Docs only; no test ran.
+
 ## Unreleased: a failed tool run logs its numbers where the tool is run, and no retry (owner 1)
 `run_registered_tool` now logs `tool failed: tool=... status=... facts=... words=...` at the point it classifies a failure, so a failure that no pipeline log line covers (the rule-pack end-to-end test, any later caller) still leaves the exit code, time, peak memory, process count, stderr class and the short word. A second red CI shard on 5 Dec 2026 (`test_rule_packs_e2e`, WK-014 positive fixture, `ToolFailure("failed")`) printed none of it.
 - Also logged when neither a number nor a word follows the phrase (the third red run, on #196's own CI, showed `stderr_class=12` with no `core_exit` and no word, at 24.6 s, 20 MB and 50 tasks, far under the 120 s wall limit): `core_exit_after_len` (text left in the kept tail, at most 255) and `core_exit_after_class` (a code for the first character after the phrase). Numbers only.

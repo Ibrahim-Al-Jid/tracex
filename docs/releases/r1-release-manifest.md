@@ -227,14 +227,14 @@ Roll forward is `alembic upgrade head` from the image built from the commit that
 
 ## 9. Sign-off
 
-Required by `TraceX_Blueprint/08-delivery.md`: Product, Platform, AppSec and Evaluation approve. A release is blocked by an unresolved critical security issue, failed scope isolation, an unapproved licence, a broken migration or missing mandatory evidence. No approval has been given.
+Required by `TraceX_Blueprint/08-delivery.md`: Product, Platform, AppSec and Evaluation approve. A release is blocked by an unresolved critical security issue, failed scope isolation, an unapproved licence, a broken migration or missing mandatory evidence. One approval has been given: AppSec, on 5 Dec 2026, with the gaps written into its row. Product, Platform and Evaluation have not approved.
 
-| Role | Reviewer | Date | Decision |
-|---|---|---|---|
-| Product | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
-| Platform | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
-| AppSec | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
-| Evaluation | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER |
+| Role | Reviewer | Date | Decision | Gaps and residual risk written into this row |
+|---|---|---|---|---|
+| Product | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER | none recorded |
+| Platform | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER | none recorded |
+| AppSec | إبراهيم حمدي | 5 ديسمبر 2026 | القرار: معتمد — إبراهيم حمدي، 5 ديسمبر 2026 | Three invariants are partly covered, and the residual risk in each was accepted by the reviewer on 5 Dec 2026. (1) SEC-002: no forged-tool-request test exists, and R1's model has no tool path. (2) SEC-010: fail-closed and cancel are tested, no authorization-layer outage test exists. (3) SEC-004: one live run, one model, not a rate; stronger injections are untested; the unescaped-locator injection found on 5 Dec 2026 is fixed and has tests. Evidence: `docs/security/sec-invariant-test-map.md`. This row claims only what that map shows was run; the Podman isolation tests and any manual test were not run. |
+| Evaluation | PLACEHOLDER (owner) | PLACEHOLDER | PLACEHOLDER | none recorded |
 
 ## 10. Placeholders waiting on others
 
