@@ -51,8 +51,8 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
     <section aria-labelledby="lifecycle-h" className="rounded-lg border border-border bg-surface p-4">
       <h2 id="lifecycle-h" className="text-sm font-semibold">Delete this project</h2>
       <p className="mt-1 text-sm text-fg-muted">
-        A deleted project can be restored while its restore window is open. After that it is purged and cannot be
-        brought back.
+        A deleted project can be restored from the screen that deleted it, while its restore window is open. After that
+        it is purged and cannot be brought back.
       </p>
       {remove.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(remove.error)}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
