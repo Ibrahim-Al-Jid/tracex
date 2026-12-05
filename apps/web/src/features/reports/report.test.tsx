@@ -66,6 +66,14 @@ describe("report screen (B3)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("still running");
   });
 
+  it("says the report could not be read", async () => {
+    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(500, { detail: "internal_error" }) });
+
+    // A read that failed is not a report that is missing: the screen says the read failed, with the reference.
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Something went wrong|ref/);
+    expect(screen.queryByRole("button", { name: /Export JSON/ })).not.toBeInTheDocument();
+  });
+
   it("shows the not-applicable checks, the exclusions and the model use the stored report carries", async () => {
     setup("/projects/p1/scans/s1/report", {
       "GET /v1/projects/p1/scans/s1/report": json(200, {
