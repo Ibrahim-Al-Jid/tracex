@@ -185,7 +185,8 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     items = a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"]
     assert [i["weakness_id"] for i in items] == ["WK-001"]
     f = items[0]
-    assert f["severity"] == "medium" and f["priority"] == "triage" and f["evidence"]
+    # CAP-WK-001 is supported, so this finding is validated and its assessment is no longer held at triage
+    assert f["severity"] == "medium" and f["priority"] == "P2" and f["evidence"]
     ev = f["evidence"][0]
     assert set(ev) == {"id", "locator", "content_digest", "source_kind"} and len(ev["content_digest"]) == 64
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings/{f['finding_id']}").json() == f

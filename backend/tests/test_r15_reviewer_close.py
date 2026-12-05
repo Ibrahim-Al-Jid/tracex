@@ -26,13 +26,24 @@ from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import process_job
 
-POSITIVE = Path(__file__).resolve().parents[2] / "rules" / "configuration" / "fixtures" / "positive" / "app.js"
+#: A WK-014 fixture (httpOnly: false). Its capability is still `implemented`, so its finding stays
+#: `needs_review` and the reviewer has candidates; a WK-001 one would now be validated and skipped.
+POSITIVE = Path(__file__).resolve().parent / "fixtures" / "pipeline" / "httponly" / "app.js"
 UNCERTAIN = json.dumps({"verdict": "uncertain", "rationale": "cannot tell from the shown lines"})
 
 
 def _two_zip() -> bytes:
-    body = POSITIVE.read_bytes()
-    return zip_bytes({"app.js": body, "other.js": body})
+    """Two candidates: identity is weakness plus enclosing symbol, so the second file is wrapped in a named function
+    rather than copied byte for byte, which would be one candidate."""
+    other = ("const express = require('express');\n"
+             "const session = require('express-session');\n"
+             "function otherApp() {\n"
+             "  const app = express();\n"
+             "  app.use(session({ secret: 'k', cookie: { secure: true, httpOnly: false } }));\n"
+             "  return app;\n"
+             "}\n"
+             "module.exports = otherApp;\n")
+    return zip_bytes({"app.js": POSITIVE.read_bytes(), "other.js": other})
 
 
 def _reviewer_seam(calls: Counter, *, fail_second: str | None = None, crash_second: bool = False, cancel_first: bool = False,
