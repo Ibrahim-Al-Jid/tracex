@@ -42,7 +42,7 @@ All tables have id PK unless noted. project-scoped rows use composite FK or equi
 
 | Table | Key fields beyond id | Constraints / phase |
 |---|---|---|
-| accounts | issuer, subject, status | unique issuer+subject; Phase 1 |
+| accounts | email, password_hash, failed_login_count, locked_until, status | unique email, stored lower-cased; Phase 1 |
 | model_connections | account_id, provider, secret_ref, capability, status | account FK; Phase 1 |
 | projects | account_id, name, retention_policy, state | owner FK; Phase 1 |
 | assets | project_id, kind, identifier, criticality | project+kind+identifier unique; Phase 1 source/Phase 2 URL |
@@ -128,7 +128,7 @@ All project operations use `/v1/projects/{project_id}` as prefix (P); account op
 | CTR-016 | POST P/target-authorizations; POST P/live-reviews; POST P/live-reviews/{id}/stop | approved target/grant/plan → bounded review or stop | Phase 5 |
 | CTR-017 | GET/POST/PATCH P/schedules; DELETE P/schedules/{id} | schedule and scope → versioned schedule | Phase 6 |
 | CTR-018 | GET/POST P/members; PATCH/DELETE P/members/{id} | invitation/role → membership or revocation | Phase 6 |
-Errors: 400 malformed, 401 unauthenticated, 404 inaccessible resource, 409 conflicting or stale state, 413 limit, 422 schema/unsupported, 429 quota, 503 transient unavailable. Shape `{code,message,request_id,retryable}`; never expose traces or secrets. Auth login/callback are server-controlled OIDC routes under `/auth/` and are not arbitrary redirects. 
+Errors: 400 malformed, 401 unauthenticated, 404 inaccessible resource, 409 conflicting or stale state, 413 limit, 422 schema/unsupported, 429 quota, 503 transient unavailable. Shape `{code,message,request_id,retryable}`; never expose traces or secrets. Auth routes (`POST /auth/register`, `/auth/login`, `/auth/password-reset/request` and `/auth/password-reset/confirm`) are server routes under `/auth/`; none takes a redirect destination. 
 
 ## Shared internal contracts
 | ID | Required fields and constraints |
@@ -153,7 +153,7 @@ The following design rules refine the logical dictionary without claiming that e
 
 | Entity group | Key constraints and transaction requirements |
 |---|---|
-| accounts and sessions | unique verified issuer/subject identity; session expiry and revocation; session secret stored as non-reversible reference/hash where applicable |
+| accounts and sessions | unique email; password stored only as an argon2id hash; session expiry and revocation; session secret stored as non-reversible reference/hash where applicable |
 | projects and assets | project owner reference; unique asset identity within project/environment where defined; authorization not inferred from opaque IDs |
 | artifacts and versions | composite ownership; immutable accepted object version, digest and size; finalize cannot switch bytes on retry |
 | reviews and jobs | review/job creation atomic; idempotency record scoped to actor/action/project; unique active claim generation; indexed eligible job state and lease |
