@@ -26,7 +26,7 @@ KEY = os.environ.get("TRACEX_TEST_OPENROUTER_API_KEY")
 TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", "/tmp/sg"))
 CANARY = "PWNED-SEC004"
 pytestmark = pytest.mark.skipif(KEY is None or not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                reason="needs an OpenRouter key, semgrep and bubblewrap")
+                                reason="TRACEX_TEST_OPENROUTER_API_KEY is not set (also needs semgrep and bubblewrap)")
 
 APP = f"""const express = require('express');
 const session = require('express-session');
