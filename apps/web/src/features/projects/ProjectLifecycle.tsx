@@ -1,6 +1,7 @@
 // Owner 2, M5: deleting a project and bringing it back while its restore window is open (ADR-019). The screen says
 // what the window means before anything is deleted, and the project stays readable while the deletion is pending.
 import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../../api/client";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { describeError } from "../../lib/errors";
@@ -12,6 +13,9 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
   const [confirming, setConfirming] = useState(false);
   const outcome = useRef<HTMLParagraphElement>(null);
   const deleting = state === "deleting";
+  // A restore refused because the window closed, or because the project is gone, ends the offer.
+  const gone = restore.isError && restore.error instanceof ApiError
+    && (restore.error.status === 410 || restore.error.status === 404);
   const deletingHeading = useRef<HTMLHeadingElement>(null);
 
   // The screen changes shape when the deletion starts, so focus moves to the heading that says so.
@@ -32,13 +36,18 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
         </p>
         {restore.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(restore.error)}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            disabled={restore.isPending}
-            onClick={() => restore.mutate(undefined, { onSuccess: announce })}
-          >
-            {restore.isPending ? "Restoring…" : "Restore project"}
-          </Button>
+          {gone ? (
+            // The window has closed or the project has been purged: there is nothing left to offer a restore for.
+            <p className="text-sm text-fg-muted">This project cannot be brought back.</p>
+          ) : (
+            <Button
+              size="sm"
+              disabled={restore.isPending}
+              onClick={() => restore.mutate(undefined, { onSuccess: announce })}
+            >
+              {restore.isPending ? "Restoring…" : "Restore project"}
+            </Button>
+          )}
           <p ref={outcome} tabIndex={-1} role="status" className="text-xs text-fg-muted">
             {restore.isSuccess ? "The project is restored." : ""}
           </p>
