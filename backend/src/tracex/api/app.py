@@ -17,7 +17,15 @@ from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from tracex import __version__
-from tracex.api import routes_auth, routes_extra, routes_github, routes_projects, routes_scans, routes_uploads
+from tracex.api import (
+    routes_auth,
+    routes_extra,
+    routes_github,
+    routes_inventory,
+    routes_projects,
+    routes_scans,
+    routes_uploads,
+)
 from tracex.api.deps import Deps
 from tracex.api.errors import status_for
 from tracex.core.errors import (
@@ -190,6 +198,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     routes_projects.register(app, d)
     routes_uploads.register(app, d)
     routes_scans.register(app, d)
+    routes_inventory.register(app, d)
     if github is None:
         if settings.github_enabled:
             key_ref = settings.require_github_key_ref()

@@ -218,6 +218,7 @@ def _path_values(world: World) -> dict[str, str]:
         "project_id": i["project"],
         "scan_id": i["scan"],
         "asset_id": i["asset"],
+        "artifact_version_id": i["artifact_version"],
         "evidence_id": i["evidence"],
         "finding_id": i["finding"],
         "intent_id": i["intent"],
