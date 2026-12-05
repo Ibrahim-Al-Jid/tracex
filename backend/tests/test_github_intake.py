@@ -259,6 +259,7 @@ def _refusing(status: int, headers: dict[str, str] | None = None, message: str =
     ({"x-ratelimit-remaining": "0"}, ""),
     ({"retry-after": "60"}, ""),
     ({}, "You have exceeded a secondary rate limit. Please wait a few minutes before you try again."),
+    ({}, "You have triggered an abuse detection mechanism. Please wait a few minutes before you try again."),
 ])
 def test_a_rate_limited_403_is_unavailable_not_a_revocation(pem, headers, message):
     """GitHub answers a rate limit with 403. Reading that as a revocation marked the installation revoked for good
