@@ -52,6 +52,7 @@ PODMAN_TIMEOUT_BACKSTOP = 5
 DEFAULT_IMAGE_TOOL_ROOT = "/opt/sg"
 
 
+
 class RunnerError(Exception):
     pass
 
@@ -148,7 +149,8 @@ def tool_binds(tool_root: Path | None) -> list[tuple[str, str]]:
 
 
 def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out: Path, tool_root: Path | None,
-                  extra_ro: list[tuple[str, str]], extra_args: dict[str, str], targets: list[str] | None = None) -> list[str]:
+                  extra_ro: list[tuple[str, str]], extra_args: dict[str, str], targets: list[str] | None = None,
+                  limits: dict | None = None) -> list[str]:
     cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--cap-drop", "ALL"]
     for path in SYSTEM_BINDS:
         if os.path.exists(path):
@@ -339,7 +341,8 @@ def run(request: dict) -> dict:
         cmd = podman_command(profile, tool, src, rules, out, image, container, extra_ro, request.get("args", {}), limits,
                              image_tool_root if tool_root is not None else None, request.get("targets"))
     else:
-        cmd = bwrap_command(profile, tool, src, rules, out, tool_root, extra_ro, request.get("args", {}), request.get("targets"))
+        cmd = bwrap_command(profile, tool, src, rules, out, tool_root, extra_ro, request.get("args", {}),
+                            request.get("targets"), limits)
     started = time.monotonic()
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -369,6 +372,10 @@ def run(request: dict) -> dict:
     # A sandbox that never started must not look like a tool that ran: bwrap's own errors, or a tool that
     # declares an output file and produced none, are failures even when the exit code is in ok_exit_codes.
     if status == "ok" and stderr.lstrip().startswith(b"bwrap:"):
+        status = "sandbox_failed"
+    # A link under out is the tool choosing a file for the worker to read. The sandbox cannot read what it points at,
+    # but the caller can, so a link is a sandbox failure rather than a result. Checked before anything is read through.
+    if status == "ok" and any(p.is_symlink() for p in out.rglob("*")):
         status = "sandbox_failed"
     if status == "ok" and tool.get("output_file") and not (out / tool["output_file"]).is_file():
         status = "missing_output"

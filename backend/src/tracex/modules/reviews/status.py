@@ -75,6 +75,7 @@ _RAW_TO_REASON = {
     "sandbox_unavailable": "tool_unavailable",
     "runner_protocol_error": "tool_unavailable",
     "missing_output": "tool_failed",
+    "unsafe_output": "tool_failed",
     "tool_reported_errors": "tool_failed",
     "error": "tool_failed",
     "failed": "tool_failed",
