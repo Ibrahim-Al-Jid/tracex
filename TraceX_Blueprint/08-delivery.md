@@ -5,7 +5,7 @@
 ## Canonical release roadmap
 | Release | Version | Scope | Exit gate |
 |---|---|---|---|
-| R1 | v0.1 | Hybrid Security MVP: private React UI, ZIP/GitHub read-only, JS/TS Express/npm, code inventory, tools, specialists, evidence/risk, JSON, BYOK | end-to-end source pilot, seven arms, isolation and parity |
+| R1 | v0.1 | Hybrid Security MVP: private React UI, ZIP/GitHub read-only, JS/TS Express/npm, code inventory, tools, specialists, evidence/risk, JSON, BYOK | end-to-end source pilot of two arms (HM and R) on the existing 24-case holdout, 1 repeat, point estimate only; isolation and parity (changed 5 Dec 2026, see "Gate change: the R1 pilot") |
 | R2 | v0.2 | API Security: URL assets, OpenAPI, supplied observations | declaration/observation separation and provenance |
 | R3 | v0.3 | Contextual Intelligence: internal policies, linked evidence, Ask TraceX | link/citation/abstention and cross-artifact cohort |
 | R4 | v0.4 | Vulnerability Lifecycle: history, dispositions, PDF, notifications, patch preview, approved GitHub PR, recheck | exact-base/diff, retry, export and comparison regression |
@@ -28,7 +28,7 @@ P1 must verify runtime isolation on actual host, compatible Python/Node/package 
 | P5 | R1 | P3/P4/B2 | AI/Backend | controlled specialists, validation, activity and partial recovery; TEST-004/006 |
 | G1 | R1 | P3 | Integrations | GitHub read-only parity and revoked access tests |
 | Q1 | R1 | P5 | QA/Platform | concurrency, cache, security and frontend regression |
-| B3 | R1 | Q1/G1/B2 | Evaluation | seven-arm pilot and ablations; TEST-013 |
+| B3 | R1 | Q1/G1/B2 | Evaluation | HM vs R pilot on the existing holdout; TEST-013 (seven-arm pilot and ablations moved to a later stage) |
 | E1 | R2 | B3 | API/AppSec | OpenAPI and imported evidence; TEST-007 |
 | P6 | R3 | E1 | AppSec/AI | verified policies, cross-artifact links; TEST-008 |
 | T1 | R3 | P6 | AI/Web | read-only Ask TraceX and citations; TEST-008 |
@@ -93,6 +93,18 @@ Decided 4 Dec 2026 with the project owner. Everything that needs the real host (
 - the dedicated analyzer host and verifying runtime isolation on it (the isolation part of gate 3; gVisor or Firecracker if the rootless-OCI result is not enough);
 - the hosted-analyzer pilot, and the "verify on actual host" items in the P1 foundation paragraph above (runtime isolation, hosting cost and privacy).
 Until then the local Compose stack and CI are the reference, the smoke test and backup restore run against them, and anything that needs the host is stated as not verified. Nothing paid is started.
+
+### Gate change: the R1 pilot
+Decided 5 Dec 2026 by the project owner. The R1 exit gate no longer asks for the seven-arm pilot. It asks for two arms, HM (hybrid) and R (rules only), on the existing 24-case holdout, 1 repeat, reported as a point estimate with no spread and no superiority claim. The seven-arm design, its harness and the ablations move to a later stage that has its own gate. Nothing in the design or the approved thresholds is lowered; the scope of what R1 must show is smaller.
+
+Why:
+- Five of the seven arms have no harness.
+- The holdout has 10 positives against about 18 needed for the seven-arm comparison.
+- A new reserve would take about 900 repositories and about 6,900 lines read on free quota, which is months.
+
+Cost of what will run: 120 requests. At 100 requests a day across two separate 50-a-day free keys that is about 1.2 days typical, and about 2.9 days at the 12-call ceiling. No paid model and no credits.
+
+القرار: معتمد — إبراهيم حمدي، 5 ديسمبر 2026
 
 ## Observability and operations
 Correlation IDs across web/API/worker; trace stage timings and queue age, provider wait, analyzer time, tokens, actual cost where available, failure reason, cache hits, first usable result, p50/p95. Avoid high-cardinality IDs in metric labels, raw prompts/code/keys in logs. Health endpoints separate liveness/readiness; alert on queue backlog, stale leases, repeated provider failures, storage errors, budget spikes or scope denial anomalies. Proposed initial queue age alert 5 min and stale heartbeat 60s; verify during P1. No silent background retries after cancellation. User notices safe and actionable. 
@@ -171,7 +183,7 @@ This v3 consolidates v2 into eight specifications, removes conversation fragment
 | P5 | specialist profiles, conditional reviewer, checkpoints and activity | scoped evidence gates, static fallback, bounded calls and partial report |
 | G1 | authorized GitHub intake using snapshot interface | pinned commit, access revocation, equivalent ZIP deterministic parity |
 | Q1 | observability, cache and bounded parallel execution | serial uncached baseline first, parity, retry and UI activity regression |
-| B3 | seven-arm pilot and ablations | matched budgets, repeated runs and failure-inclusive scoring; no unsupported superiority claim |
+| B3 | HM vs R pilot on the existing 24-case holdout (seven-arm pilot and ablations moved to a later stage) | failure-inclusive scoring, point estimate only, no spread and no superiority claim |
 | E1 | API evidence intake and contract checks | URL-only no probing, local references, stale/malformed evidence handled |
 | P6 | policy input and verified linking | conflicting and unlinked deployment fixtures remain separately attributed |
 | T1 | report-scoped assistant | citations resolve, missing evidence abstains, scope and budget enforced |
