@@ -1,46 +1,52 @@
-# Why no run can produce a validated finding yet (5 December 2026)
+# The validation ceiling, and what lifted it (6 December 2026)
 
-Z3's closure evidence asks for a live multi-specialist run that produces a finding `validated`. That cannot happen with
-the repository as it stands, and the reason is not the model, the provider or the live run: it is the maturity state of
-the capabilities.
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. On
+6 December 2026 the product owner promoted one capability, so one family can now reach E3 and the rest still cannot.
+This page records which one moved, why that one, and what is still outstanding.
 
-## The chain
+## What moved
 
-1. `validated` is only reachable at evidence level E3 (`modules/validation/policy.py`, module docstring and
-   `decide`): "E3 every family predicate holds, the capability behind it is `supported` and no contradiction stands".
-2. The predicate that fails for every current candidate is `capability_supported` (`policy.py::_supported`): it passes
-   only when every capability behind the candidate has `support_state == "supported"`, and otherwise reports
-   "`<id>` is not supported yet".
-3. Every capability record in `capabilities/*.json` (10 files) carries `"support_state": "implemented"`. The ladder in
-   `intelligence/tools/registry.py` is `planned`, `implemented`, `integrated`, `functionally_verified`, `supported`,
-   `unsupported`, so `implemented` is two states below the one E3 needs.
+`CAP-WK-001-express-session` went from `implemented` to `supported` (`capabilities/CAP-WK-001-express-session.json`).
+A rule-backed WK-001 candidate with a resolvable, in-scope, deterministic observation now reaches E3 and is published
+`validated`. Every other capability record is still `implemented`, so its candidates stay at E2/`needs_review`.
 
-So the pipeline's validation stage is correctly built and correctly refuses: a rule-backed candidate ends `needs_review`
-with evidence level E2, and a model claim cannot promote it, because the policy lets a model only add a rationale, add a
-contradiction, or reject a claim that only a model made. The tests that pin the promotion path itself pass
-(`test_d5_specialists.py:88`, `test_r15_secret_pins.py:96-98` drive E3 and `validated` with a supported capability), but
-no capability in the tree is in that state, so the path is never taken outside those tests.
+## Why WK-001
 
-## What that means for Z3
+It has the strongest evidence in the tree, which is what `supported` claims:
 
-- The live half of Z3 cannot close as written: a live run today produces `needs_review` findings, exactly as the 5
-  December run recorded (`docs/foundation/live-runs/2026-12-05-first-scan-with-source-shown-nemotron.md`).
-- The blocker is a maturity claim, not a code gap: moving a capability from `implemented` to `functionally_verified` or
-  `supported` says its predicates and fixtures have been verified against real inputs. That is a product decision about
-  the check, and it belongs to Ibrahim, not to a task agent.
-- What is missing after that is only the live run: the reviewer path, the evidence gate, the validation policy and the
-  report all work and are tested offline (`test_d5_specialists.py` runs the whole pipeline through `process_job` with a
-  scripted model and asserts the stages, the agent records, the validation decisions and the report).
+- a real Semgrep rule (`tracex.wk-001.session-cookie-secure-false`) at the pinned tool version 1.187.0, run in the
+  worker image in CI, where the positive fixture yields WK-001;
+- a positive and a clean fixture, both referenced from the capability record and both exercised;
+- the full pipeline end to end (`test_pipeline_e2e.py`), the coverage record, and a live run against a real provider
+  (see [the 2026-12-06 live-run record](live-runs/2026-12-06-live-run-free-model.md));
+- more test references than any other capability (49 across the backend suite).
 
-## What would close it
+`supported` does not mean complete. The record keeps its limitation: only the literal `secure: false` setting is
+detected, inside a `session(...)` options object or an options object declared in the same file, and not when the
+options are built elsewhere or the middleware is imported under another name.
 
-1. Ibrahim decides whether any capability is ready to move to `functionally_verified`/`supported`, and its fixtures and
-   evidence requirements are recorded for that state.
-2. A live multi-specialist run with a real provider key produces a `validated` finding, recorded with its date, model,
-   calls, tokens and the run's state.
-3. The record goes in `known-gaps.md` as that card's closure evidence.
+## What it changes in a run
 
-Until then this stays open, and the ceiling is pinned by a test so it cannot move silently:
-`backend/tests/test_validation_ceiling.py` asserts that no capability is `supported` today and that the policy refuses
-E3 for an `implemented` capability. When a capability is promoted, that test fails on purpose and whoever promotes it
-has to update this record and the card.
+- The WK-001 rule finding is published `validated` and its risk assessment is no longer held at triage: on the positive
+  fixture it moves from `triage`/`low` confidence to `P2`/`high`.
+- The conditional reviewer is not called for it. `policy.needs_reviewer` is true only for `needs_review` candidates, so
+  a run whose only candidate validates records `AGT-003 skipped: no_unresolved_candidates`.
+- The reviewer paths still have coverage: the tests that exercise cancellation, budget exhaustion and an unavailable
+  model use a WK-014 fixture (`tests/fixtures/pipeline/httponly`), whose capability is still `implemented`, so its
+  finding stays `needs_review` and the reviewer has a candidate to work on.
+
+## What is still outstanding
+
+1. A live run in which a specialist completes and its claim is validated. The 2026-12-06 run validated the
+   deterministic rule finding; its specialist ended `model_unavailable`, so it proves the validation path with a real
+   provider call but not a completed specialist analysis.
+2. The rest of the family predicates. Only the WK-001, WK-003, WK-014, WK-015, WK-016, WK-017, WK-018 and WK-019 rule
+   families and WK-002's advisory family have predicates defined; a weakness with no predicates cannot reach E3 whatever
+   its capability state.
+
+## What stays pinned
+
+`backend/tests/test_validation_ceiling.py` pins the exact set of `supported` capabilities and asserts every other record
+is still `implemented`. A further promotion fails that test on purpose, so it cannot happen without this page and the
+live-run record being updated with it. The same file still proves both directions of the policy: an `implemented`
+capability cannot reach E3, and a `supported` one opens it.

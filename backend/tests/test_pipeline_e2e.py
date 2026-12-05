@@ -60,11 +60,12 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
         assert len(rep["findings"]) == 1 and rep["findings"][0]["weakness_id"] == "WK-001"
-        assert rep["findings"][0]["validation_state"] == "needs_review"
+        assert rep["findings"][0]["validation_state"] == "validated"  # CAP-WK-001 is supported, so E3 holds
         assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "completed"
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "succeeded"
         risk = c.execute(text("SELECT severity, priority, confidence, policy_version FROM risk_assessments")).one()
-        assert tuple(risk) == ("medium", "triage", "low", "risk-policy-3")  # implemented capability: a person confirms first
+        # the finding is validated (CAP-WK-001 is supported), so the assessment is no longer held at triage
+        assert tuple(risk) == ("medium", "P2", "high", "risk-policy-3")
         cov = {r.check_id: (r.state, r.reason) for r in c.execute(text("SELECT check_id, state, reason FROM coverage_records"))}
         # the fixture imports express-session and nothing else: both session-cookie checks ran, and the checks for the
         # other middleware are not applicable, each with the package it would need named in the reason (R1.2 C6)

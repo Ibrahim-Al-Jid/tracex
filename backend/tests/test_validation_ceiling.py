@@ -1,9 +1,10 @@
-"""The validation ceiling: nothing in the tree can reach `validated` today (docs/foundation/validation-ceiling.md).
+"""The validation ceiling: which capabilities can reach `validated` today (docs/foundation/validation-ceiling.md).
 
-`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Every
-capability record is `implemented`, so the ceiling is E2/`needs_review` for every run, live or not. This test pins that
-so the ceiling cannot move silently: promoting a capability has to fail here, and whoever promotes it updates the record
-and the card with it.
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. On
+6 December 2026 the product owner promoted CAP-WK-001-express-session to `supported`, so a rule-backed WK-001 candidate
+now reaches E3 and is published `validated`. Every other capability is still `implemented`, so their candidates stay at
+E2/`needs_review`. This test pins the exact promoted set so a further promotion cannot happen silently: it fails, and
+whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
 
@@ -23,13 +24,29 @@ def _states() -> dict[str, str]:
             for p in sorted(CAPABILITIES.glob("*.json"))}
 
 
-def test_no_capability_is_supported_today() -> None:
+PROMOTED = {"CAP-WK-001-express-session": "supported"}
+
+
+def test_the_promoted_set_is_exactly_this() -> None:
     states = _states()
     assert states, "no capability records found"
     promoted = {cid: state for cid, state in states.items() if state == "supported"}
-    assert promoted == {}, (
-        "a capability is now `supported`, so a validated finding is reachable and "
-        "docs/foundation/validation-ceiling.md plus the P1-008 card have to be updated: " + repr(promoted))
+    assert promoted == PROMOTED, (
+        "the set of `supported` capabilities changed, so docs/foundation/validation-ceiling.md has to record which one "
+        "moved and on what evidence, and the live-run record with it: " + repr(promoted))
+
+
+def test_every_other_capability_is_still_implemented() -> None:
+    others = {cid: state for cid, state in _states().items() if cid not in PROMOTED}
+    assert set(others.values()) == {"implemented"}, others
+
+
+def test_the_promoted_capability_has_the_evidence_its_state_claims() -> None:
+    record = json.loads((CAPABILITIES / "CAP-WK-001-express-session.json").read_text())
+    root = ROOT
+    assert (root / record["fixtures"]["positive"]).is_dir()
+    assert (root / record["fixtures"]["clean"]).is_dir()
+    assert record["limitations"], "a supported capability has to state what it does not detect"
 
 
 def test_every_capability_state_is_on_the_ladder() -> None:

@@ -94,13 +94,22 @@ from collections import Counter  # noqa: E402
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim  # noqa: E402
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
 
+#: A fixture whose only finding is WK-014 (httpOnly: false). That capability is still `implemented`, so
+#: the finding stays `needs_review` and the reviewer paths below keep a candidate to work on.
+HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
+
 from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
 from tracex.modules.reviews import pipeline  # noqa: E402
 
 
 def _two_files(tmp_path: Path) -> Path:
-    """Two copies of the positive fixture under different paths: two rule clusters, so the reviewer has two units."""
-    d = Path(__file__).resolve().parents[2] / "rules" / "configuration" / "fixtures" / "positive"
+    """Two copies of the WK-014 fixture under different paths: two rule clusters, so the reviewer has two units.
+
+    WK-014's capability is still `implemented`, so its findings stay `needs_review` and the reviewer loop has work. Two
+    copies of the WK-001 fixture used to do this, until CAP-WK-001 was promoted to `supported` and both of its findings
+    started validating before the reviewer ran.
+    """
+    d = Path(__file__).resolve().parent / "fixtures" / "pipeline" / "httponly"
     out = tmp_path / "two"
     out.mkdir()
     for name in ("app.js", "other.js"):
@@ -152,7 +161,7 @@ def _count(eng, table):
 def test_l4_the_reviewer_row_is_cancelled_not_completed_when_a_stop_breaks_before_any_call(fresh_db_url, tmp_path, monkeypatch):
     """Mutation: in analysis._review, ``state, reason = "cancelled", None`` -> ``"failed", "internal_error"``
     (or "completed"): the reviewer's row no longer says cancelled."""
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
     calls: Counter = Counter()
     _stop_after(monkeypatch, 1)  # the specialist task runs; the reviewer's first unit sees the stop
     assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
@@ -202,7 +211,7 @@ def test_m1_validation_is_running_while_the_reviewer_runs_and_a_resumed_attempt_
     """Mutation (first half): in pipeline.process_job drop ``_stage(c, job, "validation", "running", now)``: the
     stage is queued while the policy and reviewer run. Mutation (second half): drop the ``_close_open_stages`` call
     in the failure path / the terminal ``_stage(c, job, "validation", "completed", now)`` in _publish."""
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
     seen: list[dict] = []
     calls: Counter = Counter()
     crash = {"left": 1}
@@ -261,7 +270,7 @@ def test_l2_reviewer_not_available_is_emitted_when_every_specialist_ended_becaus
     reviewer then tries the unreachable model itself and its row is failed, not skipped with reviewer_not_available."""
     from tests.test_d6_recovery import _response
 
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
 
     def make(_rid, _budget):
         async def gen(request, _rid2, _cancel):
@@ -491,7 +500,7 @@ def test_l5_a_failed_specialist_alone_makes_the_run_partial_and_keeps_the_static
     had a failing reviewer and could not tell the two apart).
 
     Mutation: in analysis.run_specialists replace ``partial = True`` under ``if outcome.state == "failed":`` with ``pass``."""
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
 
     def script(agent, body):
         return "not json" if agent == "AGT-001" else json.dumps({"verdict": "uncertain", "rationale": "cannot tell"})
@@ -568,9 +577,9 @@ def test_an_agent_claim_the_policy_rejects_at_e0_is_stored_but_never_published(f
     reviewer's method: the E0 route (no reviewer call, method deterministic_policy) must hold the same line as the
     reviewer-contradiction route. Unmutated: candidate stored rejected, one occurrence, the report lists the rule finding only."""
     _force_e0(monkeypatch, "agent")
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
     calls: Counter = Counter()
-    assert _run(eng, job, store, _seam(_proposing("supports"), calls)) in ("completed", "partial")
+    assert _run(eng, job, store, _seam(_proposing("supports", weakness="WK-014"), calls)) in ("completed", "partial")
     with eng.connect() as c:
         cands = c.execute(text("SELECT origin, disposition FROM candidates ORDER BY origin")).all()
         methods = c.execute(text("SELECT d.method, d.status, d.evidence_level FROM validation_decisions d JOIN candidates k ON "

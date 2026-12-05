@@ -192,7 +192,7 @@ def _run(env, script, key, seam_kw=None):  # noqa: F811
 
 
 @SEMGREP
-def test_specialist_run_shows_agents_persists_them_and_never_validates_implemented_findings(env):  # noqa: F811
+def test_specialist_run_shows_agents_persists_them_and_validates_the_supported_finding(env):  # noqa: F811
     eng, a, pid, sid, state = _run(env, _interp, "key-d5-0001")
     assert state == "completed"
     st = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
@@ -202,15 +202,16 @@ def test_specialist_run_shows_agents_persists_them_and_never_validates_implement
     by = {x["agent_id"]: x for x in st["agents"]}
     assert by["AGT-001"]["state"] == "completed" and by["AGT-001"]["model_calls"] == 1 and by["AGT-001"]["tokens"] == 100
     assert by["AGT-002"]["state"] == "skipped" and by["AGT-002"]["reason_code"] == "no_supported_input"
-    assert by["AGT-003"]["state"] == "completed"
+    # the rule finding reaches E3 and is validated, so nothing is left unresolved and the reviewer is not called
+    assert "AGT-003" not in by
     assert st["agents"] == a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["agents"]  # reload shows the same
     rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     f = rep["findings"][0]
-    assert f["validation_state"] == "needs_review" and f["validation"]["evidence_level"] == "E2" and f["agent_notes"]
+    assert f["validation_state"] == "validated" and f["validation"]["evidence_level"] == "E3" and f["agent_notes"]
     assert any(r["check_id"] == "agent:AGT-001" and r["state"] == "executed" for r in rep["coverage"]["records"])
     with eng.begin() as c:
         rows = c.execute(text("SELECT method,status,evidence_level FROM validation_decisions ORDER BY created_at")).all()
-    assert [r.method for r in rows] == ["deterministic_rule", "conditional_reviewer"] and {r.status for r in rows} == {"needs_review"}
+    assert [r.method for r in rows] == ["deterministic_rule"] and {r.status for r in rows} == {"validated"}
 
 
 @SEMGREP
@@ -221,7 +222,7 @@ def test_failed_specialist_keeps_static_findings_and_makes_the_run_partial(env):
     ag = {x["agent_id"]: x for x in st["agents"]}
     assert ag["AGT-001"]["state"] == "failed" and ag["AGT-001"]["reason_code"] == "invalid_model_output"
     rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
-    assert rep["partial"] and rep["findings"] and rep["findings"][0]["validation_state"] == "needs_review"
+    assert rep["partial"] and rep["findings"] and rep["findings"][0]["validation_state"] == "validated"
     assert any("AGT-001 did not finish" in x for x in rep["limitations"])
     assert "no model analysis" not in " ".join(rep["limitations"])
 
@@ -254,7 +255,7 @@ def test_without_a_seam_the_specialist_stage_is_skipped_and_nothing_is_called(en
     assert uuid  # noqa: B018
 
 
-def _proposing(reviewer_verdict):
+def _proposing(reviewer_verdict, weakness="WK-001"):
     # The candidate's locator is line 4, the line the cited rule observation sits on (the session() call in app.js).
     # It used to be line 1, which passed only because the evidence gate never compared a claimed locator with the
     # cited evidence. That gate was too weak (review defect M2), so the old locator was a test that relied on the
@@ -265,7 +266,7 @@ def _proposing(reviewer_verdict):
         if agent == "AGT-003":
             return json.dumps({"verdict": reviewer_verdict, "rationale": "the line does not set cookie.secure"})
         return json.dumps({"disposition": "candidates", "candidates": [{
-            "weakness_id": "WK-001", "claim": "another session option", "evidence_refs": refs[:1],
+            "weakness_id": weakness, "claim": "another session option", "evidence_refs": refs[:1],
             "locator": {"path": "app.js", "start_line": 4, "end_line": 4}, "rationale": "similar setting nearby"}]})
     return script
 
@@ -287,12 +288,12 @@ def test_reviewer_contradiction_rejects_the_model_only_claim_and_does_not_publis
     by = {f["origin"]: f for f in rep["findings"]}
     # L1 (decided in R1.5): a model-only claim the reviewer contradicts is not published as a finding. The rule
     # finding stands, the report says one claim was rejected, and the candidate keeps its rejected record.
-    assert "agent" not in by and by["rule"]["validation_state"] == "needs_review"
+    assert "agent" not in by and by["rule"]["validation_state"] == "validated"
     assert any("model-only claim" in x and "not published" in x for x in rep["limitations"])
     with eng.begin() as c:
         n = c.execute(text("SELECT count(*) FROM validation_decisions WHERE method='conditional_reviewer'")).scalar_one()
         disp = c.execute(text("SELECT disposition FROM candidates WHERE origin='agent'")).scalar_one()
-    assert n == 2 and disp == "rejected"
+    assert n == 1 and disp == "rejected"  # the validated rule finding is never sent to the reviewer
 
 
 @SEMGREP
