@@ -13,7 +13,12 @@ from sqlalchemy import text
 from tests.test_d5_specialists import _interp, _proposing
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_foundation_units import NOW
+from pathlib import Path
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+
+#: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
+#: reviewer has two units to resume through, which is what this file is about.
+HTTPONLY = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 from tracex.core.limits import load_limits
 from tracex.intelligence.agents.runtime import RunModel
@@ -48,9 +53,9 @@ def _run(eng, job, store, seam):
 
 @NEEDS_TOOLS
 def test_h1_a_crash_after_the_specialist_stage_does_not_re_dispatch_a_specialist(fresh_db_url, tmp_path):
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY)
     calls: Counter = Counter()
-    seam = _seam(_proposing("uncertain"), calls, crash_on="AGT-003")
+    seam = _seam(_proposing("uncertain", weakness="WK-014"), calls, crash_on="AGT-003")
     with pytest.raises(Crash):
         _run(eng, job, store, seam)
     assert calls["AGT-001"] == 1 and calls["AGT-003"] == 0
@@ -64,9 +69,9 @@ def test_h1_a_crash_after_the_specialist_stage_does_not_re_dispatch_a_specialist
 
 @NEEDS_TOOLS
 def test_h2_a_crash_then_complete_leaves_no_running_row_and_one_closed_attempt_per_dead_unit(fresh_db_url, tmp_path):
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY)
     calls: Counter = Counter()
-    seam = _seam(_proposing("uncertain"), calls, crash_on="AGT-003")
+    seam = _seam(_proposing("uncertain", weakness="WK-014"), calls, crash_on="AGT-003")
     with pytest.raises(Crash):
         _run(eng, job, store, seam)
     assert _run(eng, _reclaim(eng), store, seam) == "completed"
@@ -79,7 +84,7 @@ def test_h2_a_crash_then_complete_leaves_no_running_row_and_one_closed_attempt_p
 
 @NEEDS_TOOLS
 def test_h1_the_resumed_run_spends_no_more_calls_than_the_limit_across_both_attempts(fresh_db_url, tmp_path):
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY)
     calls: Counter = Counter()
     seam = _seam(_interp, calls, crash_on="AGT-003")
     with pytest.raises(Crash):

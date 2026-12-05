@@ -112,8 +112,18 @@ def _two_files(tmp_path: Path) -> Path:
     d = Path(__file__).resolve().parent / "fixtures" / "pipeline" / "httponly"
     out = tmp_path / "two"
     out.mkdir()
-    for name in ("app.js", "other.js"):
-        (out / name).write_bytes((d / "app.js").read_bytes())
+    (out / "app.js").write_bytes((d / "app.js").read_bytes())
+    # The second copy is wrapped in a named function on purpose: identity is weakness plus enclosing symbol, so two
+    # byte-identical files at the top level are one candidate, not two.
+    (out / "other.js").write_text(
+        "const express = require('express');\n"
+        "const session = require('express-session');\n"
+        "function otherApp() {\n"
+        "  const app = express();\n"
+        "  app.use(session({ secret: 'k', cookie: { secure: true, httpOnly: false } }));\n"
+        "  return app;\n"
+        "}\n"
+        "module.exports = otherApp;\n")
     return out
 
 

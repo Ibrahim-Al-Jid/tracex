@@ -8,6 +8,7 @@ against PostgreSQL. Nothing here is mocked, and the policy tests assert the boun
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -16,12 +17,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
 from tests.test_api_flow import NOW, ORIGIN, SECRET
-from pathlib import Path
-
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
-
-#: A WK-014 fixture: its capability is still `implemented`, so the finding stays `needs_review`.
-NEEDS_REVIEW_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
@@ -35,6 +31,9 @@ from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 WK = {"default_severity": "medium"}  # a medium weakness: P2 when validated
 EXPOSED_CRITICAL = {"exposure": "internet", "criticality": "critical"}
+
+#: A WK-014 fixture: its capability is still `implemented`, so the finding stays `needs_review`.
+NEEDS_REVIEW_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 
 # ---- the policy rule --------------------------------------------------------------------------------------------
