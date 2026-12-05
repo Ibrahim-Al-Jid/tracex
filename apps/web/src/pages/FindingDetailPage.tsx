@@ -9,6 +9,7 @@ import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
+import { ProjectTabs } from "../features/projects/ProjectTabs";
 
 const severityTone: Record<string, BadgeTone> = {
   critical: "danger", high: "danger", medium: "warn", low: "info", informational: "neutral", unassessed: "neutral",
@@ -41,6 +42,8 @@ export function FindingDetailPage() {
           This project has no review to read a finding from.
         </p>
       )}
+
+      <ProjectTabs projectId={projectId} />
 
       {scanId !== "" && finding.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading finding…</p>}
 

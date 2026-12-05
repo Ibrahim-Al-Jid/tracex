@@ -13,7 +13,7 @@ import { useCreateProject } from "./hooks";
 const schema = z.object({ name: z.string().trim().min(1, "Enter a project name.").max(120, "Use at most 120 characters.") });
 type Values = z.infer<typeof schema>;
 
-export function ProjectForm() {
+export function ProjectForm({ autoFocus = false }: { autoFocus?: boolean } = {}) {
   const create = useCreateProject();
   const navigate = useNavigate();
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema) });
@@ -32,6 +32,7 @@ export function ProjectForm() {
       <Label htmlFor="project-name">Project name</Label>
       <Input
         id="project-name"
+        autoFocus={autoFocus}
         placeholder="acme-api"
         aria-invalid={errors.name ? true : undefined}
         aria-describedby={errors.name ? "project-name-error" : "project-name-hint"}

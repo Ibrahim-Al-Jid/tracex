@@ -10,6 +10,7 @@ import { ReviewSelector, useSelectedReview } from "../features/findings/ReviewSe
 import { useEvidenceRow, useEvidenceRows } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
+import { ProjectTabs } from "../features/projects/ProjectTabs";
 
 /** The coordinates a locator carries, in the order a reader wants them; anything else is printed after them. */
 const LOCATOR_KEYS = ["path", "start_line", "end_line", "package", "version", "ecosystem", "advisory_id"];
@@ -63,6 +64,8 @@ export function EvidencePage() {
         </div>
         {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
       </div>
+
+      <ProjectTabs projectId={projectId} />
 
       {items.length === 0 && (
         <div className="mt-6 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
