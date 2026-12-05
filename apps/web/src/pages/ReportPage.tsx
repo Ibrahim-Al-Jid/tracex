@@ -81,7 +81,8 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
             <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
               <span className="font-mono">{e.source_kind}</span>
               <span className="min-w-0 break-all font-mono">{JSON.stringify(e.locator)}</span>
-              <span className="font-mono">sha256:{e.content_digest.slice(0, 10)}…</span>
+              {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
+              <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
             </li>
           ))}
         </ul>
@@ -132,6 +133,11 @@ export function ReportPage() {
             <span className="font-mono">{r.schema_version}</span>
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        {/* The explorer is where a reader checks the rows behind a finding, so the report hands them straight to it. */}
+        <Button variant="outline" size="sm" asChild>
+          <Link to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}`}>Open the evidence explorer</Link>
+        </Button>
         <Button
           variant="outline"
           size="sm"
@@ -146,6 +152,7 @@ export function ReportPage() {
         >
           <Download size={13} aria-hidden="true" /> {exporting ? "Exporting..." : "Export JSON"}
         </Button>
+        </div>
       </div>
       {exportError && <p role="alert" className="mt-2 text-xs text-danger">{exportError}</p>}
 

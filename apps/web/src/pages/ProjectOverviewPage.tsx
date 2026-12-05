@@ -1,6 +1,6 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
-import { ArrowRight, ChevronRight, FolderGit2, PlayCircle, ScrollText } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, ChevronRight, FolderGit2, Pencil, PlayCircle, ScrollText } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -9,10 +9,15 @@ import { useProject } from "../features/projects/hooks";
 import { ModelConnectionPicker } from "../features/scans/ModelConnectionPicker";
 import { useCreateScan, useScans } from "../features/scans/hooks";
 import { useArtifacts } from "../features/uploads/hooks";
+import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
 import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 import { formatBytes } from "../lib/upload-validation";
+import { ProjectTabs } from "../features/projects/ProjectTabs";
+import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
+import { restoreWindowFor } from "../features/projects/restore-window";
+import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
 
 const runTone: Record<string, BadgeTone> = {
   completed: "ok",
@@ -32,8 +37,27 @@ export function ProjectOverviewPage() {
   const startScan = useCreateScan(projectId);
   // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
   const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  // A deleted project stops being readable, so the restore window is what the delete noted, not something this page can
+  // read back: the 404 below is what says the project is in its window.
+  const deletion = restoreWindowFor(projectId);
+  // A rename closes the dialog, so focus lands on the heading that now carries the new name.
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   if (project.isPending) return <p role="status">Loading…</p>;
+  // Only a delete made in this tab opens this screen: a project that was never readable is not one being deleted.
+  if (project.error instanceof ApiError && project.error.status === 404 && deletion !== null) {
+    const name = deletion.name === "" ? "This project" : deletion.name;
+    return (
+      <section aria-labelledby="overview-h">
+        <h1 id="overview-h" className="text-2xl font-semibold tracking-tight">{name}</h1>
+        <p className="mt-1 text-xs text-fg-subtle">Nothing under it is readable while it is deleted. Restoring it, while the window is open, brings it all back.</p>
+        <div className="mt-6">
+          <ProjectLifecycle projectId={projectId} state="deleting" name={name} />
+        </div>
+      </section>
+    );
+  }
   if (project.error instanceof ApiError && project.error.status === 404) {
     return <p role="alert">This project does not exist or you do not have access.</p>;
   }
@@ -52,7 +76,7 @@ export function ProjectOverviewPage() {
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 id="overview-h" className="text-2xl font-semibold tracking-tight">{p.name}</h1>
+          <h1 id="overview-h" ref={headingRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">{p.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
             <Badge tone={p.state === "active" ? "ok" : "warn"}>{p.state}</Badge>
             <span>Created {formatDate(p.created_at)}</span>
@@ -61,6 +85,9 @@ export function ProjectOverviewPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setRenaming(true)}>
+            <Pencil size={13} aria-hidden="true" /> Rename
+          </Button>
           <Button variant="outline" size="sm" asChild>
             <Link to={`/projects/${projectId}/intake`}>
               <FolderGit2 size={13} aria-hidden="true" /> Import from GitHub
@@ -76,8 +103,11 @@ export function ProjectOverviewPage() {
         </div>
       </div>
 
+      <ProjectTabs projectId={projectId} />
+
       <div className="mt-6 space-y-4">
         <UploadPanel projectId={projectId} />
+        <AssetDeclarations projectId={projectId} />
 
         <section aria-labelledby="artifacts-h" className="rounded-lg border border-border bg-surface">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-3">
@@ -142,6 +172,18 @@ export function ProjectOverviewPage() {
           )}
         </section>
       </div>
+
+      <div className="mt-6">
+        <ProjectLifecycle projectId={projectId} state={p.state} name={p.name} />
+      </div>
+
+      <RenameProjectDialog
+        projectId={projectId}
+        currentName={p.name}
+        open={renaming}
+        onOpenChange={setRenaming}
+        onRenamed={() => headingRef.current?.focus()}
+      />
     </section>
   );
 }

@@ -77,6 +77,15 @@ describe("scan detail (B2)", () => {
     expect(screen.getByText("reason: no_lockfile")).toBeInTheDocument();
   });
 
+  it("says the scan could not be read", async () => {
+    setup("/projects/p1/scans/s1", { "GET /v1/projects/p1/scans/s1/status": json(500, { detail: "internal_error" }) });
+
+    // A failed read is not a scan that does not exist, and it offers no cancel button for a run it cannot see.
+    // The client retries a server error twice, so this waits out the retries before the screen gives up.
+    expect(await screen.findByRole("alert", {}, { timeout: 6000 })).toHaveTextContent(/Something went wrong|ref/);
+    expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
+  });
+
   it("shows the safe reason code of a failed stage and no cancel button", async () => {
     setup("/projects/p1/scans/s2", {
       "GET /v1/projects/p1/scans/s2/status": json(200, {

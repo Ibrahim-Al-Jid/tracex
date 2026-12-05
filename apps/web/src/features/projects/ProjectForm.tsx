@@ -1,7 +1,8 @@
 // Owner 2, B1: create a project from the projects screen.
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -13,10 +14,17 @@ import { useCreateProject } from "./hooks";
 const schema = z.object({ name: z.string().trim().min(1, "Enter a project name.").max(120, "Use at most 120 characters.") });
 type Values = z.infer<typeof schema>;
 
-export function ProjectForm() {
+export function ProjectForm({ autoFocus = false }: { autoFocus?: boolean } = {}) {
   const create = useCreateProject();
   const navigate = useNavigate();
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema) });
+  const location = useLocation();
+  const { register, handleSubmit, reset, setFocus, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema) });
+
+  // The rail's "New Project" can be pressed again while this form is already open, and a mounted input ignores the
+  // browser's own autoFocus, which only fires once. Each arrival at the form moves the cursor back to the field.
+  useEffect(() => {
+    if (autoFocus) setFocus("name");
+  }, [autoFocus, location.key, setFocus]);
   return (
     <form
       className="mt-4"
@@ -32,6 +40,7 @@ export function ProjectForm() {
       <Label htmlFor="project-name">Project name</Label>
       <Input
         id="project-name"
+        autoFocus={autoFocus}
         placeholder="acme-api"
         aria-invalid={errors.name ? true : undefined}
         aria-describedby={errors.name ? "project-name-error" : "project-name-hint"}

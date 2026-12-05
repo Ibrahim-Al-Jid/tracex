@@ -1,5 +1,5 @@
-import { FolderKanban, Settings2 } from "lucide-react";
-import { NavLink, useMatch } from "react-router";
+import { FolderKanban, FolderPlus, Settings2 } from "lucide-react";
+import { Link, NavLink, useMatch } from "react-router";
 import { BrandMark } from "../components/BrandMark";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -58,6 +58,15 @@ export function SidebarContent({
 
       <nav aria-label="Primary" className="mt-4 space-y-0.5">
         <NavRow to="/projects" icon={FolderKanban} onNavigate={onNavigate}>Projects</NavRow>
+        {/* An action, not a place, so it is a link that never claims to be the current section. */}
+        <Link
+          to="/projects?new=1"
+          onClick={onNavigate}
+          className="flex h-8 items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-surface-hover hover:text-fg"
+        >
+          <FolderPlus size={15} aria-hidden="true" className="shrink-0" />
+          New Project
+        </Link>
         <NavRow to="/settings" icon={Settings2} onNavigate={onNavigate}>Settings</NavRow>
       </nav>
 

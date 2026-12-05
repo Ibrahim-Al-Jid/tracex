@@ -1,0 +1,105 @@
+import { QueryClient } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders, createQueryClient } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+
+type Handler = (init: RequestInit) => Response;
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
+
+function setup(path: string, handlers: Record<string, Handler | Response>) {
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    const bare = key.split("?")[0] ?? key;
+    const h = key === "GET /v1/session" && handlers[key] === undefined ? SESSION.clone() : (handlers[key] ?? handlers[bare]);
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h(init) : h.clone();
+  });
+  const client = new ApiClient(f as unknown as typeof fetch);
+  const queryClient: QueryClient = createQueryClient();
+  const router = createTestRouter(path);
+  render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={router} /></AppProviders>);
+  return { router };
+}
+
+const shell: Record<string, Handler | Response> = {
+  "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
+  "GET /v1/projects/p1": json(200, project),
+  "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+};
+
+describe("project navigation", () => {
+  it("offers the project's sections on every project screen and marks the current one", async () => {
+    setup("/projects/p1/overview", shell);
+
+    const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
+    expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/projects/p1/overview");
+    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("href", "/projects/p1/findings");
+    expect(sections.getByRole("link", { name: "Evidence" })).toHaveAttribute("href", "/projects/p1/evidence");
+    expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    expect(sections.getByRole("link", { name: "Findings" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("says the project could not be read", async () => {
+    setup("/projects/p1/overview", { ...shell, "GET /v1/projects/p1": json(500, { detail: "internal_error" }) });
+
+    // A failed read of the project says so, and is not dressed up as a project that does not exist.
+    // The client retries a server error twice, so this waits out the retries before the screen gives up.
+    expect(await screen.findByRole("alert", {}, { timeout: 6000 })).toHaveTextContent(/Something went wrong|ref/);
+    expect(screen.queryByText(/does not exist or you do not have access/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the same sections on the findings screen and moves the marker with the address", async () => {
+    setup("/projects/p1/findings", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings": json(200, { items: [], next_cursor: null, scan_state: "completed" }),
+      "GET /v1/projects/p1/scans": json(200, {
+        items: [{ scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null }],
+        next_cursor: null,
+      }),
+    });
+
+    // The findings screen itself is drawn, not only its place in the nav, so removing it would fail here.
+    expect(await screen.findByRole("heading", { level: 1, name: "Findings" })).toBeInTheDocument();
+    const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
+    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
+    expect(sections.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("starts a new project from the navigation rail", async () => {
+    const user = userEvent.setup();
+    const { router } = setup("/projects/p1/overview", shell);
+
+    const primary = within(await screen.findByRole("navigation", { name: "Primary" }));
+    expect(primary.getByRole("link", { name: "New Project" })).toHaveAttribute("href", "/projects?new=1");
+
+    await user.click(primary.getByRole("link", { name: "New Project" }));
+    expect(router.state.location.pathname).toBe("/projects");
+    expect(router.state.location.search).toBe("?new=1");
+  });
+
+  it("puts the cursor in the name field when the form is opened from the rail", async () => {
+    setup("/projects?new=1", shell);
+
+    expect(await screen.findByLabelText("Project name")).toHaveFocus();
+  });
+
+  it("puts the cursor back in the name field when the rail is pressed again", async () => {
+    const user = userEvent.setup();
+    setup("/projects?new=1", shell);
+
+    const name = await screen.findByLabelText("Project name");
+    expect(name).toHaveFocus();
+    // The form is already open, so this is a second arrival: the reader still expects the field, not the page top.
+    name.blur();
+    expect(name).not.toHaveFocus();
+    await user.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name: "New Project" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Project name")).toHaveFocus());
+  });
+});

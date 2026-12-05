@@ -14,7 +14,8 @@ The App id and installation id are not secrets. Values for the current App: id `
 ```sh
 cd backend
 python -m venv .venv && . .venv/bin/activate      # skip if you already have one
-pip install -c requirements.lock -e '.[dev]'      # the install CI uses for the backend job
+pip install --require-hashes -r requirements.lock   # then, separately:
+pip install --no-deps -e '.[dev]'
 export TRACEX_LIVE_GITHUB_APP_ID=6054458
 export TRACEX_LIVE_GITHUB_INSTALLATION_ID=188919860
 export TRACEX_LIVE_GITHUB_KEY_FILE=/path/to/app.pem

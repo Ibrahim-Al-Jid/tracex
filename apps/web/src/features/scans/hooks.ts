@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cancelScan, createScan, getScanStatus, listScans, type ScanBody } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
+import { readEveryPage } from "../../lib/pages";
 import { useSession } from "../auth/session";
 
 export const scanKeys = {
@@ -10,10 +11,21 @@ export const scanKeys = {
 
 const LIVE = new Set(["queued", "running"]);
 
+/**
+ * Every review of the project, newest first. The API pages them oldest first, so the pages are read to the end and put
+ * in the order the screens read: a default review, or the latest review on the overview, is the newest one, not the
+ * first one the API happens to answer with.
+ */
 export function useScans(projectId: string) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: scanKeys.list(account_id, projectId), queryFn: () => listScans(client, projectId) });
+  return useQuery({
+    queryKey: scanKeys.list(account_id, projectId),
+    queryFn: async () => {
+      const items = await readEveryPage((cursor) => listScans(client, projectId, { cursor }));
+      return { items: items.reverse(), next_cursor: null };
+    },
+  });
 }
 
 /** Polls only while the run can still change, so a finished scan stops costing requests (and reload parity is the same query). */

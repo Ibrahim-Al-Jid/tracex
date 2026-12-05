@@ -1,22 +1,29 @@
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
 import { RequireSession } from "../features/auth/session";
 import { AppLayout } from "../layouts/AppLayout";
+import { FindingDetailPage } from "../pages/FindingDetailPage";
+import { EvidencePage } from "../pages/EvidencePage";
+import { FindingsPage } from "../pages/FindingsPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
+import { InventoryPage } from "../pages/InventoryPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
+import { ResetConfirmPage } from "../pages/ResetConfirmPage";
+import { ReviewsPage } from "../pages/ReviewsPage";
 import { ReportPage } from "../pages/ReportPage";
 import { ScanDetailPage } from "../pages/ScanDetailPage";
 import { SettingsPage } from "../pages/SettingsPage";
 
 /**
- * The single route registry. Public: "/". Private: "/projects", "/projects/:projectId/overview",
- * "/projects/:projectId/intake", "/projects/:projectId/scans/:scanId", "/settings".
+ * The single route registry. Public: "/" and "/reset/confirm" (the reset link carries its own token). Private: "/projects", "/projects/:projectId/overview",
+ * "/projects/:projectId/intake", "/projects/:projectId/findings", "/projects/:projectId/scans/:scanId", "/settings".
  * "/auth/*" and "/v1/*" are served by the API, never by this router. Later development phases add routes here as their features are implemented.
  */
 export const routes: RouteObject[] = [
   { path: "/", element: <HomePage /> },
+  { path: "/reset/confirm", element: <ResetConfirmPage /> },
   {
     element: <RequireSession />,
     children: [
@@ -27,6 +34,11 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
           { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
           { path: "/projects/:projectId/intake", element: <GitHubIntakePage /> },
+          { path: "/projects/:projectId/reviews", element: <ReviewsPage /> },
+          { path: "/projects/:projectId/findings", element: <FindingsPage /> },
+          { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
+          { path: "/projects/:projectId/evidence", element: <EvidencePage /> },
+          { path: "/projects/:projectId/inventory", element: <InventoryPage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
           { path: "/settings", element: <SettingsPage /> },

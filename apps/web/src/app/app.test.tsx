@@ -283,11 +283,13 @@ describe("email and password sign-in", () => {
     expect(calls.slice(0, 2)).toEqual(["POST /auth/register", "POST /auth/login"]);
   });
 
-  it("requests a password reset and says delivery is not set up", async () => {
+  it("requests a password reset and says a link was sent", async () => {
     setup("/", { "POST /auth/password-reset/request": json(202, { status: "accepted" }) });
     await userEvent.click(await screen.findByRole("button", { name: "Forgot password" }));
     await userEvent.type(screen.getByLabelText("Email"), "ann@example.test");
     await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
-    expect((await screen.findByRole("status")).textContent).toContain("not set up");
+    const notice = (await screen.findByRole("status")).textContent ?? "";
+    expect(notice).toContain("a reset link has been sent");
+    expect(notice).not.toContain("not set up");
   });
 });
