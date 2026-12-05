@@ -17,6 +17,8 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
+from packaging.requirements import Requirement
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "docs/foundation/version-manifest.json"
 LOCK = ROOT / "backend/requirements.lock"
@@ -36,21 +38,40 @@ def direct_python() -> list[str]:
 
 
 def closure(roots: list[str]) -> dict[str, str]:
+    """Every distribution the project needs, extras and platform markers resolved rather than skipped.
+
+    ``uvicorn[standard]`` needs what its extra brings and a requirement that only applies on another platform is not
+    needed here, and the lock is what the image installs. Dropping every requirement whose marker mentions an extra is
+    why ``httptools``, ``uvloop`` and ``watchfiles`` were missing from a lock that installs uvicorn, and
+    ``psycopg-binary`` from one that installs ``psycopg[binary]``: uvicorn then ran without its uvloop and httptools
+    fast path. The marker is evaluated against the extras asked for on that distribution, so a package seen first
+    without an extra is expanded again when a later requirement asks for one.
+    """
     seen: dict[str, str] = {}
-    todo = [re.split(r"[\[<>=!~ ;]", r, maxsplit=1)[0] for r in roots]
+    expanded: dict[str, set[str]] = {}
+    todo: list[tuple[str, frozenset[str]]] = []
+    for root in roots:
+        req = Requirement(root)
+        todo.append((req.name, frozenset(req.extras)))
     while todo:
-        name = norm(todo.pop())
-        if name in seen:
+        name, extras = todo.pop()
+        key = norm(name)
+        asked = expanded.setdefault(key, set())
+        new = set(extras) - asked
+        if key in seen and not new:
             continue
-        try:
-            dist = metadata.distribution(name)
-        except metadata.PackageNotFoundError:
-            continue  # optional or platform-specific requirement that is not installed here
-        seen[name] = dist.version
-        for req in dist.requires or []:
-            if "extra ==" in req:
+        if key not in seen:
+            try:
+                dist = metadata.distribution(key)
+            except metadata.PackageNotFoundError:
+                continue  # optional or platform-specific requirement that is not installed here
+            seen[key] = dist.version
+        asked |= new
+        for raw in dist.requires or []:
+            req = Requirement(raw)
+            if req.marker is not None and not any(req.marker.evaluate({"extra": e}) for e in (new or {""})):
                 continue
-            todo.append(re.split(r"[\[<>=!~ ;(]", req, maxsplit=1)[0])
+            todo.append((req.name, frozenset(req.extras)))
     return seen
 
 
