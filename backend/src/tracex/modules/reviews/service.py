@@ -149,14 +149,16 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
         text("INSERT INTO review_runs(project_id,review_id,model_connection_id) VALUES (:p,:r,:m) RETURNING id"),
         {"p": project_id, "r": rid, "m": pinned.connection_id if pinned is not None else None}).scalar_one()
     # The manifest records the configuration this request applied: the limits digest here, and the rule-pack and
-    # tool-version digest of each tool run in tool_runs.config_digest (blueprint 03). No endpoint reads the manifest
-    # yet; the read arrives with the stage that exposes it.
-    conn.execute(
+    # tool-version digest of each tool run in tool_runs.config_digest (blueprint 03). The run points at its manifest
+    # (review_runs.manifest_id) and the report carries it.
+    manifest_id = conn.execute(
         text("INSERT INTO run_manifests(project_id,run_id,schema_version,classifier_version,versions,budgets,config_digest) "
-             "VALUES (:p,:r,1,'foundation-0',CAST(:v AS jsonb),CAST(:b AS jsonb),:d)"),
+             "VALUES (:p,:r,1,'foundation-0',CAST(:v AS jsonb),CAST(:b AS jsonb),:d) RETURNING id"),
         {"p": project_id, "r": run, "v": json.dumps({"limits": limits.version}),
          "b": json.dumps(limits.model_dump(by_alias=True)),
-         "d": hashlib.sha256(limits.model_dump_json().encode()).hexdigest()})
+         "d": hashlib.sha256(limits.model_dump_json().encode()).hexdigest()}).scalar_one()
+    conn.execute(text("UPDATE review_runs SET manifest_id=:m WHERE id=:r AND project_id=:p"),
+                 {"m": manifest_id, "r": run, "p": project_id})
     conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
                  {"p": project_id, "r": run, "a": asset_id})
     stages.queue(conn, project_id, run)  # every stage is visible as queued from the moment the scan exists
