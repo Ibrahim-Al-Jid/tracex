@@ -57,6 +57,9 @@ describe("report screen (B3)", () => {
     expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
     expect(screen.getByText(/This run is partial/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Export JSON/ })).toBeInTheDocument();
+    // The report is the summary; the rows behind it are in the explorer, and this is the way there.
+    expect(screen.getByRole("link", { name: "Open the evidence explorer" }))
+      .toHaveAttribute("href", "/projects/p1/evidence?review=s1");
   });
 
   it("says the report is not ready while the scan runs", async () => {

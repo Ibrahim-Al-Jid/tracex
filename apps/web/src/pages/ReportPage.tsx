@@ -132,6 +132,11 @@ export function ReportPage() {
             <span className="font-mono">{r.schema_version}</span>
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        {/* The explorer is where a reader checks the rows behind a finding, so the report hands them straight to it. */}
+        <Button variant="outline" size="sm" asChild>
+          <Link to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}`}>Open the evidence explorer</Link>
+        </Button>
         <Button
           variant="outline"
           size="sm"
@@ -146,6 +151,7 @@ export function ReportPage() {
         >
           <Download size={13} aria-hidden="true" /> {exporting ? "Exporting..." : "Export JSON"}
         </Button>
+        </div>
       </div>
       {exportError && <p role="alert" className="mt-2 text-xs text-danger">{exportError}</p>}
 
