@@ -81,7 +81,8 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
             <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
               <span className="font-mono">{e.source_kind}</span>
               <span className="min-w-0 break-all font-mono">{JSON.stringify(e.locator)}</span>
-              <span className="font-mono">sha256:{e.content_digest.slice(0, 10)}…</span>
+              {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
+              <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
             </li>
           ))}
         </ul>
