@@ -16,8 +16,12 @@ Not changed: branch protection (required checks) and the Semgrep exit-2 policy; 
   steps and are delivered as a patch, because a hashed lock cannot be used as a constraints file.
 - `psycopg-binary` (LGPL-3.0-only) is covered by the `python:psycopg` exception, widened on 2026-12-05 to the same library's
   prebuilt wheel on the same terms, and narrow to that one distribution name.
+- The four CI install lines in `.github/workflows/ci.yml` (backend-static, backend-tests, isolation, migration-rollback) are now `pip install --require-hashes -r backend/requirements.lock` then `pip install --no-deps -e "backend[dev]"`, applied from Zeinab's patch because a contributor cannot push workflow files. The patch is the four install lines only; CI on this branch is the first run of them.
 
 ## Final development cleanup
+- CI: the failure-only log step of the real end-to-end job used `tail -100 /tmp/api.log /tmp/worker.log`, which GNU tail rejects with several files, so a failed run printed no API or worker log. It now uses `tail -n 100`. Checked with GNU tail here (old form errors, new form prints both files); the job itself runs only in CI.
+- Replace OIDC wording in the Blueprint, roadmap and phase 1 plan with email and password sign-in as built (ADR-015, ADR-021). Wording change only; no code, no test run.
+- Docs contradictions sweep: `project-status.md` now matches the tool-error policy and failure logging already in the code; `licence-decisions.md` no longer cites the removed release manifest as a live link. Whole docs tree checked for broken links and ADR index mismatches: no others found. Docs only; no code, no test run.
 - Align registry states and functional fixtures; retain the requirement for supported evidence before validation.
 - Synchronize the OpenAPI filename and its generation references.
 - Refresh phase documentation and remove obsolete research and administrative entries from this active record.
