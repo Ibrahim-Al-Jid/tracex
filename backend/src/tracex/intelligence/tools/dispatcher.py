@@ -270,6 +270,30 @@ def _poll_process(proc: subprocess.Popen[str], should_stop: Callable[[], bool] |
         raise
 
 
+def _start_runner(runner: Path, request_name: str) -> subprocess.Popen[str]:
+    """Start the sandbox runner, with one bounded retry if the start itself fails.
+
+    A start that fails is not the tool failing: it is the host refusing a process (no room to fork, a temporary resource
+    shortage, a sandbox that would not come up). One retry covers the transient case; a second failure is
+    ``sandbox_unavailable``, which maps to ``tool_unavailable`` and still fails the review, because SEC-010 says a
+    review never reports coverage it does not have. The retry never applies to a tool that started and then failed.
+    """
+    last: OSError | None = None
+    for attempt in (1, 2):
+        try:
+            return subprocess.Popen(  # noqa: S603  (fixed interpreter and runner path, request via file)
+                [sys.executable, str(runner), "--request", request_name], stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True, start_new_session=True,
+            )
+        except OSError as exc:  # noqa: PERF203  (two attempts, the retry is the point)
+            last = exc
+            log.warning("sandbox start failed: attempt=%d errno=%s", attempt, exc.errno)
+    facts = {"attempts": 2}
+    if last is not None and isinstance(last.errno, int):
+        facts["errno"] = last.errno
+    raise ToolFailure("sandbox_unavailable", facts=facts)
+
+
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, rule_pack: str, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
@@ -298,10 +322,7 @@ def run_registered_tool(
         # The tool runs in its own process group and is polled, so a cancelled run stops the analysis instead of
         # waiting out the tool's wall clock: a cancel used to be noticed only after the tool had finished, which kept
         # the sandbox, the CPU and the memory busy for work nobody would read.
-        proc = subprocess.Popen(  # noqa: S603  (fixed interpreter and runner path, request via file)
-            [sys.executable, str(runner), "--request", req.name], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, start_new_session=True,
-        )
+        proc = _start_runner(runner, req.name)
         deadline = time.monotonic() + limits.analyzer_timeout_seconds + 30
         stdout, _stderr = _poll_process(proc, should_stop, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
         try:
