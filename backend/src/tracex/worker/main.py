@@ -46,6 +46,24 @@ class SeamFactory:
         return seam.seam_for_run(self.engine, self.gateway, job.project_id, job.run_id)
 
 
+def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: Callable[[], datetime],
+                   stop: threading.Event, interval: float) -> None:
+    """Renew the claim every ``interval`` seconds until ``stop`` is set. A lost lease ends this; anything else retries.
+
+    Returning on any exception used to end the renewal for the rest of the run, so one transient database error lapsed
+    the lease, another worker legitimately reclaimed the job and ran it again, and this worker kept working on it too.
+    """
+    while not stop.wait(interval):
+        try:
+            with engine.begin() as c:
+                leases.heartbeat(c, job, now(), limits.lease_seconds)
+        except leases.StaleLease:
+            log.warning("heartbeat lost for job %s: the claim is no longer ours", job.job_id)
+            return
+        except Exception:  # noqa: BLE001 - one bad answer from the database is not a lost lease
+            log.warning("heartbeat failed for job %s; retrying in %.0fs", job.job_id, interval, exc_info=True)
+
+
 def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
              now: Callable[[], datetime] = lambda: datetime.now(UTC),
              specialists: SpecialistSeam | None = None,
@@ -85,13 +103,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     interval = leases.renewal_interval(limits.lease_seconds, limits.heartbeat_stale_seconds)
 
     def beat() -> None:
-        while not stop.wait(interval):
-            try:
-                with engine.begin() as c:
-                    leases.heartbeat(c, job, now(), limits.lease_seconds)
-            except Exception:  # noqa: BLE001 - a lost lease is reported by the pipeline, not here
-                log.warning("heartbeat lost for job %s", job.job_id, exc_info=True)
-                return
+        keep_the_lease(engine, job, limits, now, stop, interval)
 
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
