@@ -32,6 +32,11 @@ DIGESTS = ROOT / "sources.digests.json"
 SUBSET = ROOT / "subset.json"
 LINE_WINDOW = 3
 MAX_TAR_BYTES = 200 * 1024 * 1024
+# What one archive may expand to. The compressed cap above bounds the download; these bound the extraction, so a
+# small archive of highly compressible bytes cannot fill the disk one member at a time.
+MAX_MEMBER_BYTES = 32 * 1024 * 1024
+MAX_EXTRACTED_BYTES = 512 * 1024 * 1024
+EXTRACT_CHUNK = 1 << 20
 
 
 _COMMIT = re.compile(r"[0-9a-f]{7,40}")
@@ -117,7 +122,17 @@ def _download(slug: str, commit: str, dest: Path) -> None:
     part = dest.with_name(dest.name + ".part")  # extracted aside, then renamed: an interrupted fetch never leaves a half tree
     shutil.rmtree(part, ignore_errors=True)
     part.mkdir(parents=True)
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
+    try:
+        _extract(tf_bytes=data, part=part, slug=slug, commit=commit)
+    except BaseException:
+        shutil.rmtree(part, ignore_errors=True)  # a refused or interrupted archive keeps nothing
+        raise
+    part.rename(dest)
+
+
+def _extract(tf_bytes: bytes, part: Path, slug: str, commit: str) -> None:
+    extracted = 0
+    with tarfile.open(fileobj=io.BytesIO(tf_bytes), mode="r:gz") as tf:
         for m in tf.getmembers():
             parts = Path(m.name).parts[1:]  # drop the "<repo>-<sha>/" prefix
             if not parts or ".." in parts or not (m.isfile() or m.isdir()):
@@ -125,12 +140,23 @@ def _download(slug: str, commit: str, dest: Path) -> None:
             target = part.joinpath(*parts)
             if m.isdir():
                 target.mkdir(parents=True, exist_ok=True)
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                f = tf.extractfile(m)
-                if f is not None:
-                    target.write_bytes(f.read())
-    part.rename(dest)
+                continue
+            if m.size > MAX_MEMBER_BYTES:
+                raise ValueError(f"{slug}@{commit}: {m.name} is larger than {MAX_MEMBER_BYTES} bytes")
+            extracted += m.size
+            if extracted > MAX_EXTRACTED_BYTES:
+                raise ValueError(f"{slug}@{commit}: the archive expands past {MAX_EXTRACTED_BYTES} bytes")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            f = tf.extractfile(m)
+            if f is None:
+                continue
+            written = 0
+            with target.open("wb") as out:  # streamed, so the caps are on what was written and not on a declared size
+                while chunk := f.read(EXTRACT_CHUNK):
+                    written += len(chunk)
+                    if written > MAX_MEMBER_BYTES or extracted - m.size + written > MAX_EXTRACTED_BYTES:
+                        raise ValueError(f"{slug}@{commit}: {m.name} expands past its cap")
+                    out.write(chunk)
 
 
 def _fetch_one(job: tuple[dict[str, Any], str, str]) -> tuple[str, str, str | None, str | None]:
