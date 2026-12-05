@@ -15,13 +15,13 @@
 Phases extend one integrated platform. No live target requests in Phases 1–4. Baseline security and observability start in Phase 1. Phase status records implementation, integration, functional tests and unresolved defects. Foundation 0 is the initial engineering package, not a separate product.
 
 ## Foundation decisions and provisional limits
-P1 must verify local runtime isolation, compatible Python/Node/package versions and lockfiles, OIDC/session flow, tool/rule licenses and offline OSV mode, framework scope, executable OpenAPI and migrations, privacy requirements; hosting-specific checks are deferred as described below. Assign named owners and deadlines at kickoff; none are assumed. Initial configurable limits: ZIP 50 MiB compressed / 250 MiB expanded / 10,000 entries; model-eligible file 2 MiB; OpenAPI/policy 5 MiB; observations 10 MiB / 10,000 records; one active review per account, two analyzer tasks per review, 12 model calls, 24,000 total tokens, 15-minute review wall time, 120-second analyzer timeout. Reject or record exclusions; no silent truncation. Verify limits using resource-boundary tests and revise via ADR.
+P1 must verify local runtime isolation, compatible Python/Node/package versions and lockfiles, email and password sign-in and session flow, tool/rule licenses and offline OSV mode, framework scope, executable OpenAPI and migrations, privacy requirements; hosting-specific checks are deferred as described below. Assign named owners and deadlines at kickoff; none are assumed. Initial configurable limits: ZIP 50 MiB compressed / 250 MiB expanded / 10,000 entries; model-eligible file 2 MiB; OpenAPI/policy 5 MiB; observations 10 MiB / 10,000 records; one active review per account, two analyzer tasks per review, 12 model calls, 24,000 total tokens, 15-minute review wall time, 120-second analyzer timeout. Reject or record exclusions; no silent truncation. Verify limits using resource-boundary tests and revise via ADR.
 
 ## Work packages and dependencies
 | Task | phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
 | P1 | Foundation 0 | none | Architecture/Platform | spikes, exact versions, contracts, schema, license and isolation decisions |
-| P2 | Phase 1 | P1 | Web/Backend | React shell, OIDC, private projects, uploads; TEST-001/002/015 |
+| P2 | Phase 1 | P1 | Web/Backend | React shell, email and password sign-in, private projects, uploads; TEST-001/002/015 |
 | P3 | Phase 1 | P2 | AppSec/Backend | ZIP-to-report deterministic pipeline, catalog, tools, code index, risk; TEST-005/006 |
 | P4 | Phase 1 | P1 | AI/Backend | model gateway, BYOK, profiles, budget; TEST-003 |
 | P5 | Phase 1 | P3/P4 | AI/Backend | controlled specialists, validation, activity and partial recovery; TEST-004/006 |
@@ -75,7 +75,7 @@ NFR-001/007 → TEST-012; NFR-002 → TEST-004; NFR-003 → TEST-013; NFR-005 �
 
 ## Operations
 ## Runtime topology and local development
-Reference hosting retains React static frontend and same-origin gateway, FastAPI API, separate Python worker, managed PostgreSQL RDS, private versioned S3 and Secrets Manager; dedicated Linux analyzer host with pinned rootless OCI images. Local Docker Compose starts web/API/worker, PostgreSQL and S3-compatible test store or test adapters; no production keys in local files. P1 determines actual image digests, Python/Node LTS versions and lockfiles. Environment templates contain names only: DATABASE_URL, OBJECT_STORE_BUCKET, OIDC_ISSUER/AUDIENCE, secret reference, runtime endpoint, job limits, model configuration. Separate dev/test/staging/prod credentials and buckets. Phase 5 separate authorized runner, not connected to static sandbox network or private services by default.
+Reference hosting retains React static frontend and same-origin gateway, FastAPI API, separate Python worker, managed PostgreSQL RDS, private versioned S3 and Secrets Manager; dedicated Linux analyzer host with pinned rootless OCI images. Local Docker Compose starts web/API/worker, PostgreSQL and S3-compatible test store or test adapters; no production keys in local files. P1 determines actual image digests, Python/Node LTS versions and lockfiles. Environment templates contain names only: DATABASE_URL, OBJECT_STORE_BUCKET, TRACEX_SESSION_SECRET and TRACEX_SMTP_* for password reset, secret reference, runtime endpoint, job limits, model configuration. Separate dev/test/staging/prod credentials and buckets. Phase 5 separate authorized runner, not connected to static sandbox network or private services by default.
 
 ## Continuous integration and engineering checks
 1. Lint, typecheck, Python and TypeScript unit tests and generated OpenAPI drift checks.

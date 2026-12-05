@@ -11,7 +11,7 @@
 | ADR-004 | Private versioned S3-compatible artifacts | large bytes separate from metadata |
 | ADR-005 | Deterministic orchestration and policy enforcement | models cannot grant authority |
 | ADR-007 | Separate static and dynamic runtimes | preserve offline static boundary |
-| ADR-008 | Backend-owned OIDC session | browser never stores provider access tokens |
+| ADR-008 | Backend-owned session with email and password sign-in (ADR-015) | no external identity provider; the browser holds only an HttpOnly session cookie |
 | ADR-009 | Feature-based modules | one owner for each business invariant |
 All are proposed design decisions. Changes require dated rationale, alternatives, impacted requirements, migrations and test evidence in this register (or Git history).
 
@@ -23,7 +23,7 @@ All are proposed design decisions. Changes require dated rationale, alternatives
 | Forms and visualization | React Hook Form, Zod for form UX, Recharts, Lucide; optional Motion and read-only Monaco |
 | API | Python, FastAPI, Pydantic, generated OpenAPI types via openapi-typescript |
 | Persistence | PostgreSQL, SQLAlchemy Core, Alembic |
-| Identity | OIDC provider (Auth0 candidate), server-side sessions |
+| Identity | Email and password owned by TraceX (argon2id, lockout, SMTP password reset), no external identity provider; server-side sessions |
 | Execution | Python worker, PostgreSQL leases, dedicated Linux rootless OCI analyzer |
 | Artifacts and secrets | private S3-compatible store, managed secret store |
 | Deployment | Docker Compose locally; gateway + separate API/worker/runtime in staging/production |
@@ -36,7 +36,7 @@ flowchart TD
  U[Authorized user] --> G[Same-origin gateway]
  G --> W[React static assets]
  G --> A[FastAPI]
- A --> I[OIDC provider]
+ A --> I[SMTP relay for password reset]
  A --> D[(PostgreSQL)]
  A --> S[(Private object storage)]
  J[Durable review worker] --> D
