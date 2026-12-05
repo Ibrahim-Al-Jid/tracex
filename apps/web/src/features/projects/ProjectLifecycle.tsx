@@ -1,0 +1,79 @@
+// Owner 2, M5: deleting a project and bringing it back while its restore window is open (ADR-019). The screen says
+// what the window means before anything is deleted, and the project stays readable while the deletion is pending.
+import { useRef, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Dialog } from "../../components/ui/dialog";
+import { describeError } from "../../lib/errors";
+import { useDeleteProject, useRestoreProject } from "./hooks";
+
+export function ProjectLifecycle({ projectId, state, name }: { projectId: string; state: string; name: string }) {
+  const remove = useDeleteProject(projectId);
+  const restore = useRestoreProject(projectId);
+  const [confirming, setConfirming] = useState(false);
+  const outcome = useRef<HTMLParagraphElement>(null);
+  const deleting = state === "deleting";
+
+  // The outcome is announced and takes focus, so a reader who pressed the button hears what happened next.
+  const announce = () => window.setTimeout(() => outcome.current?.focus(), 0);
+
+  if (deleting) {
+    return (
+      <section aria-labelledby="lifecycle-h" className="rounded-lg border border-warn/40 bg-warn-soft p-4">
+        <h2 id="lifecycle-h" className="text-sm font-semibold">This project is being deleted</h2>
+        <p className="mt-1 text-sm text-fg-muted">
+          {name} and everything under it stay readable until the restore window closes. Restoring brings it back
+          unchanged.
+        </p>
+        {restore.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(restore.error)}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={restore.isPending}
+            onClick={() => restore.mutate(undefined, { onSuccess: () => { announce(); } })}
+          >
+            {restore.isPending ? "Restoring…" : "Restore project"}
+          </Button>
+          <p ref={outcome} tabIndex={-1} role="status" className="text-xs text-fg-muted">
+            {restore.isSuccess ? "The project is restored." : ""}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="lifecycle-h" className="rounded-lg border border-border bg-surface p-4">
+      <h2 id="lifecycle-h" className="text-sm font-semibold">Delete this project</h2>
+      <p className="mt-1 text-sm text-fg-muted">
+        A deleted project can be restored while its restore window is open. After that it is purged and cannot be
+        brought back.
+      </p>
+      {remove.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(remove.error)}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>Delete project</Button>
+        <p ref={outcome} tabIndex={-1} role="status" className="text-xs text-fg-muted">
+          {remove.isSuccess ? "Deletion started. The project can still be restored for now." : ""}
+        </p>
+      </div>
+
+      <Dialog open={confirming} onClose={() => setConfirming(false)} labelledBy="delete-confirm-h">
+        <h2 id="delete-confirm-h" className="text-sm font-semibold">Delete {name}?</h2>
+        <p className="mt-1 text-sm text-fg-muted">
+          Its artifacts, reviews and findings stop being used, and the project can be restored until the window closes.
+        </p>
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>Keep project</Button>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(undefined, { onSuccess: () => { setConfirming(false); announce(); } })}
+          >
+            {remove.isPending ? "Deleting…" : "Yes, delete"}
+          </Button>
+        </div>
+      </Dialog>
+    </section>
+  );
+}

@@ -14,6 +14,7 @@ import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 import { formatBytes } from "../lib/upload-validation";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
+import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
 import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
 
 const runTone: Record<string, BadgeTone> = {
@@ -151,6 +152,10 @@ export function ProjectOverviewPage() {
             </ul>
           )}
         </section>
+      </div>
+
+      <div className="mt-6">
+        <ProjectLifecycle projectId={projectId} state={p.state} name={p.name} />
       </div>
 
       <RenameProjectDialog
