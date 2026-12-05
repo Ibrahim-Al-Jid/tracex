@@ -164,8 +164,14 @@ def process_job(
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
     static-analysis tools may run at once; 1 is the serial baseline (``static_run``). ``tool_cache`` turns on the
-    per-project cache of tool results (``tool_cache``, ADR-038); it is off unless the caller asks.
+    per-project cache of tool results (``tool_cache``, ADR-038); it is off unless the caller asks. A ``None`` job is
+    refused with :class:`leases.StaleLease`: nothing was claimed, so there is no run to move and no stage to close.
     """
+    if job is None:
+        # A claim that answered nothing is not a job. Raised here rather than left to fail on `job.job_id` later: the
+        # worker's loop already treats StaleLease as "this claim is not usable", and the caller then learns what it
+        # was holding instead of reading an AttributeError from inside a transaction with nothing to close.
+        raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
     clock = clock or (lambda: now)
     stage = "ingest"
     try:

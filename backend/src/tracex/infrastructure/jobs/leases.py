@@ -91,8 +91,16 @@ def claim_next(conn: Connection, worker_id: str, now: datetime, lease_seconds: i
     return ClaimedJob(row.id, row.project_id, row.run_id, gen, attempt, row.created_at, row.request_id)
 
 
-def require_current(conn: Connection, job: ClaimedJob) -> None:
-    """Lock the job row and verify this worker still owns the newest generation."""
+def require_current(conn: Connection, job: ClaimedJob | None) -> None:
+    """Lock the job row and verify this worker still owns the newest generation.
+
+    A caller that holds no claim gets :class:`StaleLease`, the same answer a worker that lost its generation gets. A
+    claim of ``None`` (``claim_next`` found nothing, or a caller passed on a claim it never made) used to fail later as
+    ``AttributeError: 'NoneType' object has no attribute 'job_id'``, which named neither the job nor the reason; there
+    is no generation to be current, so every write that needs one is refused here, before anything is written.
+    """
+    if job is None:
+        raise StaleLease("no claimed job: nothing to fence")
     row = conn.execute(
         text("SELECT lease_generation, state FROM jobs WHERE id=:id FOR UPDATE"), {"id": job.job_id}
     ).first()
