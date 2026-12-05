@@ -15,6 +15,7 @@ published report's coverage says exactly what ran, including the units that did 
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -322,12 +323,14 @@ def process_job(
         # limit), which ToolFailure keeps as whole numbers only, so a failed run can be diagnosed without any text.
         log.error("run failed: %s status=%s tool=%s facts=%s", type(exc).__name__, getattr(exc, "status", ""),
                   getattr(exc, "tool", ""), getattr(exc, "facts", {}), exc_info=True)
-        if _stop_asked_for(engine, job):
-            # A stop that landed while this attempt was working ends the run cancelled, whatever failed next: the owner
-            # asked for the work to stop, and an exception the stop caused (a tool stopped mid-run, a call cut off) is
-            # not a verdict on the review. Without this the same stop ended one run "failed:tool_failed" and the next
-            # "cancelled", which is a race in the state the owner is shown.
-            log.error("run cancelled instead: a stop was recorded while this attempt was working")
+        if _is_a_cancel(exc) and _stop_asked_for(engine, job):
+            # A stop that landed while this attempt was working ends the run cancelled when what was raised is the stop
+            # itself: a tool cut off mid-run or a call cut short raises ``ToolCancelled`` or ``RunCancelled``, and that
+            # is not a verdict on the review. Without this the same stop ended one run "failed:tool_failed" and the
+            # next "cancelled", which is a race in the state the owner is shown. A failure of another kind is a verdict
+            # even when a stop was recorded at the same moment, so it stays failed: a tool that crashed is not hidden
+            # behind a cancel that arrived beside it.
+            log.error("run cancelled instead: a stop was recorded and the exception is the stop")
             with engine.begin() as c:
                 _finish_cancelled(c, job, now)
             return "cancelled"
@@ -344,6 +347,15 @@ def process_job(
 def _is_cancelled(engine: Engine, job: leases.ClaimedJob) -> bool:
     with engine.connect() as c:
         return bool(c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one() == "cancelled")
+
+
+def _is_a_cancel(exc: BaseException) -> bool:
+    """Whether the exception is the run being stopped rather than the work failing.
+
+    ``ToolCancelled`` is a tool the stop cut off, ``RunCancelled`` is a stage that saw the stop between its steps, and
+    ``asyncio.CancelledError`` is the task itself being cancelled. Anything else is a failure and is reported as one.
+    """
+    return isinstance(exc, (ToolCancelled, RunCancelled, asyncio.CancelledError))
 
 
 def _stop_asked_for(engine: Engine, job: leases.ClaimedJob) -> bool:
