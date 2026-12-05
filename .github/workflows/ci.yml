@@ -18,6 +18,10 @@ jobs:
   backend-static:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # The OpenAPI check builds a real app, and the environment setting defaults to production, where a missing SMTP
+      # host refuses startup. This job checks the schema, not a production configuration.
+      TRACEX_ENVIRONMENT: development
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
