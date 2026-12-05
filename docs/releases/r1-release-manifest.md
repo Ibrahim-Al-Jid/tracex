@@ -14,7 +14,7 @@ How to read the markers:
 
 ## 0. Closure record (5 December 2026)
 
-R1 was closed as a stage, not released. The Blueprint's exit gate for R1 (`TraceX_Blueprint/08-delivery.md`, "end-to-end source pilot, seven arms, isolation and parity") was not met: the seven-arm pilot did not run, no benchmark result exists and none of the four required sign-offs was given. A release claim here would be a false record, so there is none: no version string, no release commit, no tag.
+R1 was closed as a stage, not released. The Blueprint's exit gate for R1 (`TraceX_Blueprint/08-delivery.md`, "end-to-end source pilot, seven arms, isolation and parity") was not met: the seven-arm pilot did not run, no benchmark result exists and none of the four required sign-offs was given. The gate was changed on 5 Dec 2026 by Ibrahim Hamdy to HM and R on the existing 24-case holdout, 1 repeat, point estimate only (`TraceX_Blueprint/08-delivery.md`, "Gate change: the R1 pilot"); the seven-arm design moved to a later stage with its own gate. A release claim here would be a false record, so there is none: no version string, no release commit, no tag.
 
 ### What ran for real
 
@@ -149,7 +149,7 @@ The CI flake is still on record and it recurred on 5 Dec 2026: run `47492026273`
 
 | Field | Value |
 |---|---|
-| Pilot design (Blueprint) | seven arms with ablations at matched budgets, repeated runs, failure-inclusive scoring (`docs/roadmap.md` R1.7; `TraceX_Blueprint/07-evaluation.md`, TEST-013) |
+| Pilot design (R1 gate, changed 5 Dec 2026) | two arms, HM and R, on the existing 24-case holdout, 1 repeat, failure-inclusive scoring, point estimate only with no spread and no superiority claim. The seven-arm pilot with ablations at matched budgets and repeats (`TraceX_Blueprint/07-evaluation.md`, TEST-013) is a later stage with its own gate. Holdout caveat to state with any result: WK-015 and WK-016 are spent on holdout split v1 (`evaluation/datasets/express-config-corpus/holdout-spent.json`), so their rows are reported as not blind; rules were also read against the whole corpus before the split (`docs/foundation/holdout-discipline.md` rule 7) |
 | Report file | **PLACEHOLDER (R1.7)** |
 | Experiment id, arms, cohort size, frozen holdout | **PLACEHOLDER (R1.7 / Evaluation)** |
 | Product commit, tool, rule, advisory, prompt and model versions used | **PLACEHOLDER (R1.7)** |
