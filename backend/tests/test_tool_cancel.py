@@ -8,6 +8,7 @@ stops it.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -124,3 +125,45 @@ def test_a_wait_that_fails_stops_the_sandbox_before_the_exception_goes_on(monkey
     with pytest.raises(OSError, match="the pipe broke"):
         dispatcher._poll_process(proc, lambda: False, "semgrep", time.monotonic() + 60, 150)
     assert proc in stops, "an exception left the sandbox running"
+
+
+def test_a_cancel_leaves_no_orphan_process_behind(tmp_path: Path) -> None:
+    """P1-007: the runner is not the only process. Inside the sandbox it starts the tool, and the tool may start its own
+    children, so a cancel that stopped only the runner would leave the work running with nobody reading it. The runner
+    is the head of its own process group, and both it and what it started have to be gone when the cancel returns."""
+    pids = tmp_path / "pids.txt"
+    runner = f"""
+import os, subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+open({str(pids)!r}, "w").write(f"{{os.getpid()}} {{child.pid}}")
+time.sleep(60)
+"""
+    repo = _repo_with_runner(tmp_path, runner)
+    started = time.monotonic()
+    with pytest.raises(dispatcher.ToolCancelled):
+        dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, "configuration", tmp_path, load_limits(),
+                                       repo=repo, targets=["a.js"],
+                                       should_stop=lambda: time.monotonic() - started > 1.0)
+    parent, child = (int(p) for p in pids.read_text().split())
+    # SIGTERM goes to the group, so both are expected to be gone when the cancel returns. A pid that has exited but
+    # whose parent died first stays a zombie until the container's PID 1 reaps it, and a zombie holds no CPU, memory or
+    # sandbox: it is not an orphan process. Anything still in a running state is.
+    gone_by = time.monotonic() + 10
+    while time.monotonic() < gone_by:
+        alive = [pid for pid in (parent, child) if _still_running(pid)]
+        if not alive:
+            return
+        time.sleep(0.05)
+    pytest.fail(f"still running after the cancel: {alive}")
+
+
+def _still_running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except (OSError, IndexError):
+        return False
+    return state != "Z"
