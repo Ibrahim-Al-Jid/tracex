@@ -200,7 +200,7 @@ def test_the_report_carries_the_manifest_the_run_was_configured_with(env):
     reg, limits = load_registry(), load_limits()
     pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
     cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-man-0002"})
-    sid = cl.get(f"/v1/projects/{pid}/scans").json()["items"][0]["id"]
+    sid = cl.get(f"/v1/projects/{pid}/scans").json()["items"][0]["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     assert process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW) == "completed"
@@ -208,7 +208,7 @@ def test_the_report_carries_the_manifest_the_run_was_configured_with(env):
     with eng.connect() as c:
         row = c.execute(text("SELECT id, schema_version, classifier_version, versions, budgets, config_digest "
                              "FROM run_manifests WHERE run_id=:r"), {"r": job.run_id}).mappings().one()
-        manifest_id = c.execute(text("SELECT manifest_id FROM review_runs WHERE run_id=:r"),
+        manifest_id = c.execute(text("SELECT manifest_id FROM review_runs WHERE id=:r"),
                                 {"r": job.run_id}).scalar_one()
     assert rep["manifest"] == {"id": str(row["id"]), "schema_version": row["schema_version"],
                                "classifier_version": row["classifier_version"], "versions": row["versions"],
