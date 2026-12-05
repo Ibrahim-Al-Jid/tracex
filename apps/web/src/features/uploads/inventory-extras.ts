@@ -44,10 +44,17 @@ export function exclusionReasonText(code: string): string {
   return REASON_TEXT[code] ?? code;
 }
 
-/** The check ids one file was eligible for. Always an array on a current answer; absent on an older one. */
+/**
+ * The check ids one file was eligible for. Always an array on a current answer; absent on an older one. A repeated id is
+ * read once, so the screen and the derived section list it once.
+ */
 export function readEligibleCapabilities(item: unknown): string[] {
   if (!asRecord(item) || !Array.isArray(item.eligible_capabilities)) return [];
-  return item.eligible_capabilities.filter((id): id is string => typeof id === "string" && id !== "");
+  const found = new Set<string>();
+  for (const id of item.eligible_capabilities) {
+    if (typeof id === "string" && id !== "") found.add(id);
+  }
+  return [...found];
 }
 
 export type CheckCoverage = { checkId: string; paths: string[] };

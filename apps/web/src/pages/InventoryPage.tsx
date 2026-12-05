@@ -115,15 +115,18 @@ export function InventoryPage() {
 
           {files.length > 0 && (
             <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
-              {files.map((f) => (
+              {files.map((f) => {
+                const eligible = readEligibleCapabilities(f);
+                return (
                 <li key={`${f.path}-${f.digest}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                  {/* The path takes its own line at a phone width, so it is not squeezed into a column five letters wide. */}
-                  <span className="w-full min-w-0 break-all font-mono text-xs text-fg-muted sm:w-auto sm:flex-1">
-                    {f.path}
-                    {/* The checks this file was eligible for, as the API sends them: check ids, no state or reason. */}
-                    {readEligibleCapabilities(f).length > 0 && (
-                      <span className="mt-0.5 block text-[0.6875rem] text-fg-subtle">
-                        Eligible for {readEligibleCapabilities(f).join(", ")}
+                  <span className="w-full min-w-0 sm:w-auto sm:flex-1">
+                    {/* The path takes its own line at a phone width, and only the path breaks anywhere it has to. */}
+                    <span className="block break-all font-mono text-xs text-fg-muted">{f.path}</span>
+                    {/* The checks this file was eligible for, as the API sends them: check ids, no state or reason. Kept
+                        out of the path's break-anywhere span, so a long id breaks at its hyphens instead of mid-word. */}
+                    {eligible.length > 0 && (
+                      <span className="mt-0.5 block break-words text-[0.6875rem] text-fg-subtle">
+                        Eligible for {eligible.join(", ")}
                       </span>
                     )}
                   </span>
@@ -131,7 +134,8 @@ export function InventoryPage() {
                   {f.language !== null && <Badge tone="neutral">{f.language}</Badge>}
                   <Badge tone={f.parse_state === "parsed" ? "ok" : f.parse_state === "failed" ? "danger" : "neutral"}>{f.parse_state}</Badge>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
 
@@ -158,6 +162,12 @@ export function InventoryPage() {
           {checks.length > 0 && (
             <section aria-labelledby="checks-h" className="mt-4 rounded-lg border border-border bg-surface">
               <h2 id="checks-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Checks and the files they cover</h2>
+              {/* Derived from the files loaded so far, so an open page means a check can be missing from this section. */}
+              {inventory.hasNextPage && (
+                <p className="border-b border-border px-4 py-2 text-[0.6875rem] text-fg-subtle">
+                  Built from the files loaded so far; a check whose files are on a later page appears once they are loaded.
+                </p>
+              )}
               <ul className="divide-y divide-border">
                 {checks.map((c) => (
                   <li key={c.checkId} className="flex flex-wrap items-center gap-2 px-4 py-2.5">

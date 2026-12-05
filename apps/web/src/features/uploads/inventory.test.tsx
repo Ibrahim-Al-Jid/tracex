@@ -108,21 +108,43 @@ describe("inventory view", () => {
       "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, {
         artifact_version_id: "ver2", snapshot, next_cursor: null,
         items: [
-          { ...file("package-lock.json"), eligible_capabilities: ["CAP-WK-002-npm-lockfile"] },
+          { ...file("package-lock.json"), eligible_capabilities: ["CAP-WK-002-npm-lockfile", "CAP-WK-002-npm-lockfile"] },
           { ...file("server/app.js"), eligible_capabilities: ["CAP-WK-002-npm-lockfile", "CAP-WK-001-secrets"] },
           { ...file("README.md"), eligible_capabilities: [] },
         ],
       }),
     });
 
-    // Per file, as the API sends it.
+    // Per file, as the API sends it. A repeated id is read once, so it is listed once.
     expect(await screen.findByText(/Eligible for CAP-WK-002-npm-lockfile, CAP-WK-001-secrets/)).toBeInTheDocument();
+    expect(screen.queryByText(/CAP-WK-002-npm-lockfile, CAP-WK-002-npm-lockfile/)).not.toBeInTheDocument();
+    // The checks sit outside the path's break-anywhere span, so a long id breaks at its hyphens instead of mid-word.
+    const pathCell = screen.getAllByText("server/app.js").find((el) => el.className.includes("break-all"));
+    expect(pathCell).toBeDefined();
+    expect(pathCell).toHaveTextContent(/^server\/app\.js$/);
+    expect(screen.getByText(/Eligible for CAP-WK-002-npm-lockfile, CAP-WK-001-secrets/).closest(".break-all")).toBeNull();
+    // Nothing is on a later page here, so the derived section does not call itself partial.
+    expect(screen.queryByText(/Built from the files loaded so far/)).not.toBeInTheDocument();
     // And the other way round, derived here: for each check, the files it covers, in the order the files came.
     expect(screen.getByRole("heading", { name: "Checks and the files they cover" })).toBeInTheDocument();
     expect(screen.getByText("CAP-WK-001-secrets")).toBeInTheDocument();
     // The file row, and the check that covers only it.
     expect(screen.getAllByText("server/app.js").length).toBeGreaterThan(1);
     expect(screen.getByText("package-lock.json, server/app.js")).toBeInTheDocument();
+  });
+
+  it("says the derived checks come from the files loaded so far while a page is still open", async () => {
+    setup({
+      ...shell,
+      "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, {
+        artifact_version_id: "ver2", snapshot, next_cursor: "page-2",
+        items: [{ ...file("server/app.js"), eligible_capabilities: ["CAP-WK-001-secrets"] }],
+      }),
+    });
+
+    // A check whose files sit on the next page cannot be listed yet, so the section says it is partial, as the count does.
+    expect(await screen.findByText(/1 file indexed so far/)).toBeInTheDocument();
+    expect(screen.getByText(/Built from the files loaded so far/)).toBeInTheDocument();
   });
 
   it("says nothing about exclusions or checks when the answer carries neither", async () => {
