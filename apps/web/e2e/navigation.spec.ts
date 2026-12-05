@@ -33,7 +33,9 @@ test("moves between the project's sections and into a review from the reviews pa
   // The findings link carries the review that was picked here.
   await page.getByRole("link", { name: "Findings of review s1" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/findings\?review=s1$/);
-  await expect(page.getByLabel("Review")).toHaveValue("s1");
+  // Wait for the findings screen itself: the review links of the page just left also answer to the word "review".
+  await expect(page.getByRole("heading", { name: "Findings" })).toBeVisible();
+  await expect(page.getByLabel("Review", { exact: true })).toHaveValue("s1");
 });
 
 test("navigates on a phone through the drawer, by keyboard, and the drawer closes behind it", async ({ page }) => {
