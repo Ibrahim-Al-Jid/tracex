@@ -47,3 +47,19 @@ B7 is complete for the scope Ibrahim Hamdy decided on 4 Dec 2026: Chromium only.
 ## Not touched on purpose
 
 ADR statuses are unchanged.
+
+## Screens added by the Foundation 0 / Phase 1 gap review (5 December 2026)
+
+Prepared by Malak Saber on 5 December 2026 on the branch `feat/web-foundation0-phase1-gaps`. Each item names the run
+that backs it. The unit, lint, typecheck and build checks below were run on every commit of the branch; the browser runs
+named here are the two suite runs described in the previous sections, plus the new journeys in the same suites.
+
+- [x] Typecheck, lint, production build and the generated-type check: clean on every commit of the branch (`npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:types` in `apps/web`).
+- [x] Unit suite: passes, 22 files and 136 tests at the head of the branch (`npx vitest run` in `apps/web`). Each new screen has its own file: the reset screen (`src/features/auth/reset-confirm.test.tsx`), the landing page (`src/pages/HomePage.test.tsx`), the findings list (`src/features/findings/findings-list.test.tsx`), a finding (`finding-detail.test.tsx`), the evidence explorer (`evidence-explorer.test.tsx`), the project sections and the New Project action (`src/features/projects/project-navigation.test.tsx`), the reviews list (`src/features/scans/reviews-list.test.tsx`), rename (`rename-project.test.tsx`), delete and restore (`delete-restore.test.tsx`), and asset exposure and criticality (`src/features/uploads/asset-declaration.test.tsx`).
+- [x] Mocked browser journeys, Chromium: `e2e/reset.spec.ts`, `e2e/landing.spec.ts`, `e2e/findings.spec.ts`, `e2e/evidence.spec.ts`, `e2e/navigation.spec.ts` and `e2e/project-lifecycle.spec.ts`. The new specs pass on the machine this branch was written on, and `web-e2e` runs the same suite in CI.
+- [x] Reflow at 320px: `e2e/regression.spec.ts` now walks the reviews page, a finding's detail, the evidence explorer and the workspace carrying a long asset name, in addition to the screens it already covered. No screen scrolls sideways.
+- [x] Real-backend journeys, Chromium: `e2e/real/reset.real.spec.ts` (an unknown reset token is refused and signs nobody in) and `e2e/real/evidence.real.spec.ts` (a real review's stored evidence is read and one row opened). CI's `web-e2e-real` job runs them; they were not run on the author's machine, which has no PostgreSQL server, no Semgrep and no worker.
+- [x] Accessibility pass on the new screens: recorded screen by screen in `web-accessibility-audit.md` under "Screens added after this audit", with the two faults it found fixed in code.
+- [ ] No screen reader session was run on the new screens, and no automatic accessibility check runs (both out of scope by the earlier decision, unchanged here).
+- [ ] The inventory view is not on this branch. It follows once the inventory endpoint is merged, with its own tests and journey.
+- [ ] The rename, delete and restore journeys run against a mocked API only; there is no real-backend twin for them, because the delete path in a real stack needs a purged project to be cleaned up afterwards and this branch does not add that fixture.
