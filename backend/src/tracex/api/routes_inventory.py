@@ -25,6 +25,16 @@ class InventoryFileOut(BaseModel):
     digest: str
     language: str | None
     parse_state: str
+    #: The registered capabilities that apply to this file, by check id. Empty when none does, which is why a file can
+    #: be in the inventory and still not be reviewed by anything.
+    eligible_capabilities: list[str]
+
+
+class ExclusionOut(BaseModel):
+    """One path the scan left out, and why. ``reason`` is the code the scan wrote, not prose."""
+
+    path: str
+    reason: str
 
 
 class SnapshotOut(BaseModel):
@@ -44,6 +54,8 @@ class InventoryOut(BaseModel):
     snapshot: SnapshotOut | None
     items: list[InventoryFileOut]
     next_cursor: str | None
+    #: What the scan excluded, with the reason, so the view can say what was not looked at instead of only what was.
+    exclusions: list[ExclusionOut]
 
 
 def _artifact_version(conn: Connection, project_id: Any, artifact_version_id: str) -> Any:
@@ -71,7 +83,8 @@ def register(app: FastAPI, d: Deps) -> None:
         version = _artifact_version(conn, proj.id, artifact_version_id)
         snapshot = inventory.latest_snapshot(conn, project_id=proj.id, artifact_version_id=version)
         if snapshot is None:
-            return InventoryOut(artifact_version_id=str(version), snapshot=None, items=[], next_cursor=None)
+            return InventoryOut(artifact_version_id=str(version), snapshot=None, items=[], next_cursor=None,
+                                exclusions=[])
         # The cursor is bound to this account, project and version, so a cursor from another list or another
         # account is refused instead of walking someone else's rows (ADR-022).
         scope = f"inventory:{p.account_id}:{proj.id}:{version}"
@@ -81,7 +94,9 @@ def register(app: FastAPI, d: Deps) -> None:
             artifact_version_id=str(version),
             snapshot=SnapshotOut(id=str(snapshot.id), normalized_digest=snapshot.normalized_digest,
                                  created_at=snapshot.created_at.isoformat()),
-            items=[InventoryFileOut(path=f.path, digest=f.digest, language=f.language, parse_state=f.parse_state)
+            items=[InventoryFileOut(path=f.path, digest=f.digest, language=f.language, parse_state=f.parse_state,
+                                    eligible_capabilities=inventory.eligible_capabilities(f.path, f.language))
                    for f in files],
             next_cursor=next_cursor,
+            exclusions=[ExclusionOut(path=e.get("path", ""), reason=e.get("reason", "")) for e in snapshot.exclusions],
         )
