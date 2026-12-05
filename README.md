@@ -36,7 +36,8 @@ A modular monolith (ADR-001): a FastAPI backend with PostgreSQL (durable jobs, i
 Prerequisites: Python 3.12, Node 22, PostgreSQL 16 (tests use an embedded one).
 ```bash
 python -m venv .venv && . .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -c backend/requirements.lock -e "backend[dev]"
+pip install --require-hashes -r backend/requirements.lock
+pip install --no-deps -e "backend[dev]"
 cd backend && python -m pytest tests -q               # backend tests
 cd ../apps/web && npm ci && npm test && npm run build # web tests and build
 ```
