@@ -61,6 +61,7 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | PATCH | `/v1/projects/{project_id}` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Rename a project |
 | GET | `/v1/projects/{project_id}/artifacts` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List artifact versions |
 | POST | `/v1/projects/{project_id}/artifacts/finalize` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Validate and record the artifact |
+| GET | `/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory` | Signed-in account | Project belongs to the caller and the artifact version belongs to that project (404 otherwise) | - | 401 | 404 | Read the file inventory a scan stored for one artifact version |
 | GET | `/v1/projects/{project_id}/assets` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List assets |
 | POST | `/v1/projects/{project_id}/assets` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Register a source asset |
 | PATCH | `/v1/projects/{project_id}/assets/{asset_id}` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Declare an asset's exposure and business criticality |

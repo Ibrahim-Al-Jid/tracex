@@ -1067,6 +1067,86 @@
         "title": "IntentIn",
         "type": "object"
       },
+      "InventoryFileOut": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "parse_state": {
+            "title": "Parse State",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "digest",
+          "language",
+          "parse_state"
+        ],
+        "title": "InventoryFileOut",
+        "type": "object"
+      },
+      "InventoryOut": {
+        "description": "The inventory of one artifact version.\n\n``snapshot`` is null when no scan has read the version yet, which is different from a snapshot that indexed no\nfile: the first says nothing ran, the second says a run read the archive and found nothing it could index.",
+        "properties": {
+          "artifact_version_id": {
+            "title": "Artifact Version Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryFileOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "artifact_version_id",
+          "snapshot",
+          "items",
+          "next_cursor"
+        ],
+        "title": "InventoryOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -1494,6 +1574,29 @@
           "ended_at"
         ],
         "title": "ScanOut",
+        "type": "object"
+      },
+      "SnapshotOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "normalized_digest": {
+            "title": "Normalized Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "normalized_digest",
+          "created_at"
+        ],
+        "title": "SnapshotOut",
         "type": "object"
       },
       "StageOut": {
@@ -2970,6 +3073,87 @@
           }
         },
         "summary": "Finalize"
+      }
+    },
+    "/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory": {
+      "get": {
+        "operationId": "get_inventory_v1_projects__project_id__artifacts__artifact_version_id__inventory_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_version_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Inventory"
       }
     },
     "/v1/projects/{project_id}/assets": {

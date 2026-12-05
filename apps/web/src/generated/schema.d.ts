@@ -377,6 +377,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inventory */
+        get: operations["get_inventory_v1_projects__project_id__artifacts__artifact_version_id__inventory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/assets": {
         parameters: {
             query?: never;
@@ -1062,6 +1079,33 @@ export interface components {
             /** Expected Size */
             expected_size: number;
         };
+        /** InventoryFileOut */
+        InventoryFileOut: {
+            /** Digest */
+            digest: string;
+            /** Language */
+            language: string | null;
+            /** Parse State */
+            parse_state: string;
+            /** Path */
+            path: string;
+        };
+        /**
+         * InventoryOut
+         * @description The inventory of one artifact version.
+         *
+         *     ``snapshot`` is null when no scan has read the version yet, which is different from a snapshot that indexed no
+         *     file: the first says nothing ran, the second says a run read the archive and found nothing it could index.
+         */
+        InventoryOut: {
+            /** Artifact Version Id */
+            artifact_version_id: string;
+            /** Items */
+            items: components["schemas"]["InventoryFileOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            snapshot: components["schemas"]["SnapshotOut"] | null;
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */
@@ -1199,6 +1243,15 @@ export interface components {
             scan_id: string;
             /** State */
             state: string;
+        };
+        /** SnapshotOut */
+        SnapshotOut: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Normalized Digest */
+            normalized_digest: string;
         };
         /** StageOut */
         StageOut: {
@@ -2118,6 +2171,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinalizedArtifactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_inventory_v1_projects__project_id__artifacts__artifact_version_id__inventory_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                artifact_version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryOut"];
                 };
             };
             /** @description Validation Error */
