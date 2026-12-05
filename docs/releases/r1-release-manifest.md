@@ -4,6 +4,8 @@
 
 Re-measured against `main` at `9d32d5ef950e2103164fc6d36818221adebf4110` on 4 Dec 2026 (third refresh; the earlier ones were measured at `4748ac3` and `96c71e1`). Owner: owner 1 (A8). Not a release claim. No pull request was open when this draft was prepared. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
 
+Commit SHAs cited below from before 4 Dec 2026 refer to the pre-rewrite history: `main` was rewritten on 4 Dec 2026, so the same content now carries different SHAs. Read a cited SHA as the tree it names; a CI run id resolves the run.
+
 How to read the markers:
 
 - **PROVEN (main)**: read from a file in the repository at the commit above, or produced by a script run at that commit.
