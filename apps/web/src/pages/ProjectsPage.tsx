@@ -1,6 +1,6 @@
 // Owner 2, B1 (TRX-01, TRX-02): shell, project list, create, switch.
 import { ArrowUpRight, FolderPlus, ShieldQuestion } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { ProjectForm } from "../features/projects/ProjectForm";
@@ -52,6 +52,8 @@ function LoadingCards() {
 
 export function ProjectsPage() {
   const q = useProjects();
+  const [params] = useSearchParams();
+  const wantsNew = params.get("new") === "1";
   const items = q.data?.items ?? [];
   const active = items.filter((p) => p.state === "active").length;
 
@@ -105,7 +107,7 @@ export function ProjectsPage() {
             <FolderPlus size={15} aria-hidden="true" className="text-accent" /> Create project
           </h2>
           <p className="mt-1 text-xs text-fg-muted">Uploads, scans and reports live under one project.</p>
-          <ProjectForm />
+          <ProjectForm autoFocus={wantsNew} />
         </aside>
       </div>
     </section>

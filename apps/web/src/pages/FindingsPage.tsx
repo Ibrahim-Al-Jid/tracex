@@ -11,6 +11,7 @@ import { ReviewSelector, useSelectedReview } from "../features/findings/ReviewSe
 import { useFindings } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
+import { ProjectTabs } from "../features/projects/ProjectTabs";
 
 const severityTone: Record<string, BadgeTone> = {
   critical: "danger", high: "danger", medium: "warn", low: "info", informational: "neutral", unassessed: "neutral",
@@ -102,6 +103,8 @@ export function FindingsPage() {
           {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
         </div>
       </div>
+
+      <ProjectTabs projectId={projectId} />
 
       {scans.isError && <p role="alert" className="mt-4 text-sm text-danger">{describeError(scans.error)}</p>}
 
