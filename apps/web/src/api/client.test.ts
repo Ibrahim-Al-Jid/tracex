@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, getEvidence, getFinding, listEvidence, listFindings } from "./client";
+import { ApiClient, ApiError, deleteProject, getEvidence, getFinding, listEvidence, listFindings, renameProject, restoreProject } from "./client";
 
 function res(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
@@ -78,5 +78,22 @@ describe("ApiClient", () => {
       "/v1/projects/p1/scans/s1/findings/f1",
       "/v1/projects/p1/scans/s1/evidence/e1",
     ]);
+  });
+
+  it("renames, deletes and restores a project on its own route", async () => {
+    const f = vi.fn().mockResolvedValue(res(200, { id: "p 1", name: "Beta", state: "active", created_at: "2026-12-01T09:14:00Z" }));
+    const c = new ApiClient(f);
+    await renameProject(c, "p 1", "Beta");
+    await deleteProject(c, "p1");
+    await restoreProject(c, "p1");
+    const mutations = f.mock.calls.filter((call) => call[0] !== "/v1/session");
+    expect(mutations.map((call) => [call[1]?.method, call[0]])).toEqual([
+      ["PATCH", "/v1/projects/p%201"],
+      ["DELETE", "/v1/projects/p1"],
+      ["POST", "/v1/projects/p1/restore"],
+    ]);
+    expect(JSON.parse(String(mutations[0]![1]?.body))).toEqual({ name: "Beta" });
+    // Every mutation carries the idempotency key the API requires, so a retry cannot delete twice.
+    for (const call of mutations) expect((call[1]?.headers as Record<string, string>)["Idempotency-Key"]).toMatch(/^[\w-]{8,128}$/);
   });
 });

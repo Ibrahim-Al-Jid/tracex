@@ -194,6 +194,15 @@ export const logout = (c: ApiClient) => c.request<void>("POST", "/v1/logout");
 export const listProjects = (c: ApiClient) => c.request<ProjectList>("GET", "/v1/projects");
 export const getProject = (c: ApiClient, id: string) => c.request<Project>("GET", `/v1/projects/${encodeURIComponent(id)}`);
 export const createProject = (c: ApiClient, name: string) => c.request<Project>("POST", "/v1/projects", { name } satisfies ProjectBody);
+/** Renaming keeps the project's id, its artifacts and its reviews; only the name changes (ADR-019). */
+export const renameProject = (c: ApiClient, id: string, name: string) =>
+  c.request<Project>("PATCH", `/v1/projects/${encodeURIComponent(id)}`, { name } satisfies ProjectBody);
+/** Deleting starts the restore window: the project and its data stay readable until that window closes (ADR-019). */
+export const deleteProject = (c: ApiClient, id: string) =>
+  c.request<components["schemas"]["ProjectDeletingOut"]>("DELETE", `/v1/projects/${encodeURIComponent(id)}`);
+/** Restores a project whose window is still open. A closed window answers 410 `restore_window_closed`. */
+export const restoreProject = (c: ApiClient, id: string) =>
+  c.request<Project>("POST", `/v1/projects/${encodeURIComponent(id)}/restore`);
 export const listConnections = (c: ApiClient) => c.request<{ items: ModelConnection[] }>("GET", "/v1/model-connections");
 export const createConnection = (c: ApiClient, body: ConnectionBody) => c.request<ModelConnection>("POST", "/v1/model-connections", body);
 export const verifyConnection = (c: ApiClient, id: string) =>
