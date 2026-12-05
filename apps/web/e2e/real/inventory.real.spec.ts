@@ -24,9 +24,15 @@ test("lists what a real review indexed out of the uploaded archive", async ({ pa
   await expect(page.getByLabel("Snapshot")).toBeVisible();
   await expect(page.getByText("No review has read this snapshot yet, so there is nothing indexed to show.")).toHaveCount(0);
 
-  const files = page.getByRole("listitem").filter({ hasText: /\.(js|json|ts|md)$/ });
-  const count = await files.count();
-  expect(count, "the review indexed no file out of the fixture archive").toBeGreaterThan(0);
-  // The row shows the path the review stored, and the parse state it recorded for it.
-  await expect(files.first()).toBeVisible();
+  // The picker comes from the snapshot list, which is a separate request from the file list, so it says nothing about
+  // whether the rows have arrived. The fixture archive holds exactly three files; the review read all three.
+  const row = (path: string) => page.getByRole("listitem").filter({ hasText: path });
+  await expect(row("app.js")).toHaveCount(1, { timeout: 60_000 });
+  await expect(row("server.js")).toHaveCount(1);
+  await expect(row("package.json")).toHaveCount(1);
+  await expect(page.getByText(/3 files indexed/)).toBeVisible();
+
+  // Each row carries the parse state the review recorded for that file, not a state the screen guessed.
+  await expect(row("app.js")).toContainText(/parsed|failed|unsupported/);
+  await expect(row("package.json")).toContainText(/parsed|failed|unsupported/);
 });
