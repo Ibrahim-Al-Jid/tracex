@@ -67,11 +67,39 @@ def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
 
 
 class ToolFailure(Exception):
-    def __init__(self, status: str, detail: str = "", facts: dict[str, int] | None = None) -> None:
+    def __init__(self, status: str, detail: str = "", facts: dict[str, int] | None = None,
+                 tool: str = "") -> None:
         super().__init__(status)
         self.status = status
         self.detail = detail
         self.facts = {k: v for k, v in (facts or {}).items() if type(v) is int}  # numbers only, whatever the caller passed
+        #: The registered tool id, so a failed run's log line says which tool failed. A code from the registry, never
+        #: text the tool or the scanned source produced.
+        self.tool = tool
+
+
+def failure_detail(outcome: dict[str, Any]) -> str:
+    """The runner's own words for a failed run, or the numbers it measured when it gave none."""
+    return str(outcome.get("error", ""))[:200] or (
+        f"exit_code={outcome.get('exit_code')} signal={outcome.get('signal')} elapsed_ms={outcome.get('elapsed_ms')} "
+        f"peak_rss_kb={outcome.get('peak_rss_kb')} memory_limit={outcome.get('limits', {}).get('memory_bytes')} "
+        f"stderr_tail={str(outcome.get('stderr_tail', ''))[-400:]}")
+
+
+def classify_failure(outcome: dict[str, Any], tool_id: str,
+                     should_stop: Callable[[], bool] | None = None) -> Exception | None:
+    """What a finished tool run means: nothing when it succeeded, a cancel when a stop asked for it, else a failure.
+
+    The stop is asked first, and on purpose. A stop that landed while the tool was running is what ended the work, so
+    the exit code the tool then reported is not a verdict on the tool: reading it as a failed tool turned a cancelled
+    run into ``failed:tool_failed``, and the same stop ended one run cancelled and the next one failed depending on
+    which of the two got there first.
+    """
+    if outcome.get("status") == "ok":
+        return None
+    if should_stop is not None and should_stop():
+        return ToolCancelled()
+    return ToolFailure(str(outcome.get("status")), failure_detail(outcome), failure_facts(outcome), tool_id)
 
 
 class ToolCancelled(Exception):
@@ -157,15 +185,11 @@ def run_registered_tool(
         try:
             outcome = json.loads(stdout.strip().splitlines()[-1])
         except (IndexError, json.JSONDecodeError) as exc:
-            raise ToolFailure("runner_protocol_error") from exc
-        if outcome.get("status") != "ok":
-            # Keep enough of the runner's own report to diagnose a failure. The tail is the tool's stderr: rule and
-            # path names, never source snippets from the scanned archive's content beyond what the tool prints.
-            detail = str(outcome.get("error", ""))[:200] or (
-                f"exit_code={outcome.get('exit_code')} signal={outcome.get('signal')} elapsed_ms={outcome.get('elapsed_ms')} "
-                f"peak_rss_kb={outcome.get('peak_rss_kb')} memory_limit={outcome.get('limits', {}).get('memory_bytes')} "
-                f"stderr_tail={str(outcome.get('stderr_tail', ''))[-400:]}")
-            raise ToolFailure(str(outcome.get("status")), detail, failure_facts(outcome))
+            raise ToolFailure("runner_protocol_error", tool=tool_id) from exc
+        # A run that a stop asked to end is cancelled, whatever the tool's exit code says: see classify_failure.
+        failed = classify_failure(outcome, tool_id, should_stop)
+        if failed is not None:
+            raise failed
         output = Path(out_dir) / tool["output_file"]
         if not output.is_file():
             raise ToolFailure("missing_output")

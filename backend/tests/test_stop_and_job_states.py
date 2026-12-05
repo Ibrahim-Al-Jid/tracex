@@ -1,19 +1,88 @@
-"""A claim that came back empty is a defined refusal, not an attribute error.
+"""Two states a stop and a lost claim used to leave undefined.
 
-Shard 4 reported ``AttributeError: 'NoneType' object has no attribute 'job_id'`` on 2026-12-05: an attempt had ended
-before the job was left for reclaim, the second claim answered ``None``, and the pipeline went on to write with it.
-These tests pin the answer a caller gets instead. Each one names the single change that makes it fail.
+The CI flake behind these tests had two faces. A run whose tool exited 2 was reported as ``failed:tool_failed`` even
+though a stop had been asked for. And shard 4 reported ``AttributeError: 'NoneType' object has no attribute 'job_id'``
+on 2026-12-05: an attempt had ended before the job was left for reclaim, the second claim answered ``None``, and the
+pipeline went on to write with it. Each test names the single change that makes it fail.
 """
 from __future__ import annotations
 
 import pytest
 from sqlalchemy import text
-from tests.test_pipeline_e2e import NOW, TOOL_ROOT
+from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
+from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, classify_failure
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
+
+# The shape of the runner's report that the flake produced: exit code 2, about 25 s, a small peak, the memory limit
+# it ran under, and no stderr text. The numbers are the CI run's own facts (2026-12-05, shard 4).
+FAILED_OUTCOME = {"status": "failed", "exit_code": 2, "elapsed_ms": 24956, "peak_rss_kb": 12544,
+                  "limits": {"memory_bytes": 8589934592}, "stderr_tail": ""}
+
+
+# --- 1. a stop wins over the exit code the stop may have caused ------------------------------------------------
+
+def test_a_tool_that_a_stop_interrupted_is_cancelled_not_a_failed_tool():
+    """Fails if classify_failure builds the failure before it asks about the stop, or never asks: the same stop then
+    ends one run cancelled and the next one failed, which is the flake's ``'failed:tool_failed' == 'cancelled'``."""
+    assert isinstance(classify_failure(FAILED_OUTCOME, "semgrep", lambda: True), ToolCancelled)
+
+
+def test_a_tool_that_failed_with_no_stop_is_a_failure_that_names_the_tool_and_its_facts():
+    """Fails if the tool id or the numbers are dropped from the failure: the log line then says a run failed and not
+    which tool failed or what it measured, which is what made the flake unreadable."""
+    exc = classify_failure(FAILED_OUTCOME, "semgrep", lambda: False)
+    assert isinstance(exc, ToolFailure)
+    assert (exc.status, exc.tool) == ("failed", "semgrep")
+    assert exc.facts == {"exit_code": 2, "elapsed_ms": 24956, "peak_rss_kb": 12544, "stderr_class": 0,
+                         "memory_limit": 8589934592}
+    assert "exit_code=2" in exc.detail
+
+
+def test_a_successful_tool_run_is_neither_a_failure_nor_a_cancel():
+    """A tool that finished its work is a result even when a stop arrived while it ran: the pipeline notices the stop
+    before it commits anything, so the run still ends cancelled and the tool's output is not thrown away here."""
+    assert classify_failure({"status": "ok", "exit_code": 0}, "semgrep", lambda: True) is None
+
+
+def test_a_run_stopped_while_its_tool_was_failing_ends_cancelled(fresh_db_url, tmp_path, monkeypatch):
+    """Fails if process_job's failure handler records ``failed:tool_failed`` without asking whether the owner had
+    already stopped the run. Nothing here runs a real tool: the failure the stop may have caused is the point."""
+    eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+
+    def stop_then_fail(*_args, **_kwargs):
+        with eng.begin() as c:
+            c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
+        raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
+
+    monkeypatch.setattr(pipeline, "run_registered_tool", stop_then_fail)
+    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "cancelled"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "cancelled"
+        assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
+        # A cancelled run never shows a running stage, and nothing was published for it.
+        assert c.execute(text("SELECT count(*) FROM stage_runs WHERE state='running'")).scalar_one() == 0
+        assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 0
+
+
+def test_a_run_whose_tool_failed_with_no_stop_still_fails(fresh_db_url, tmp_path, monkeypatch):
+    """The other half: without a stop the same failure must still fail the run. Fails if the cancel check is written
+    so broadly that every tool failure reads as cancelled."""
+    eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+
+    def fail(*_args, **_kwargs):
+        raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
+
+    monkeypatch.setattr(pipeline, "run_registered_tool", fail)
+    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "failed:tool_failed"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "failed"
+
+
+# --- 2. a claim that came back empty is a defined refusal, not an attribute error ------------------------------
 
 
 def test_a_worker_holding_no_claim_is_refused_with_a_stale_lease(engine):
