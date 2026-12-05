@@ -45,7 +45,8 @@ describe("reviews list", () => {
     setup("/projects/p1/reviews", {
       ...shell,
       "GET /v1/projects/p1/scans": json(200, {
-        items: [review("s2", "completed"), review("s1", "failed", { message: "The review stopped early.", ended_at: null })],
+        // Oldest first, the way the API pages them; the list is read newest first.
+        items: [review("s1", "failed", { message: "The review stopped early.", ended_at: null }), review("s2", "completed")],
         next_cursor: null,
       }),
     });
@@ -55,6 +56,10 @@ describe("reviews list", () => {
     expect(main.getByText("completed")).toBeInTheDocument();
     expect(main.getByText("failed")).toBeInTheDocument();
     expect(main.getByText("The review stopped early.")).toBeInTheDocument();
+
+    // The newest review is the first row, so the reader meets the latest review at the top of the list.
+    const order = main.getAllByRole("link", { name: /^Open review / }).map((a) => a.getAttribute("aria-label"));
+    expect(order).toEqual(["Open review s2", "Open review s1"]);
 
     // A completed review offers its report; a failed one has none to open.
     expect(main.getByRole("link", { name: "Report of review s2" })).toHaveAttribute("href", "/projects/p1/scans/s2/report");

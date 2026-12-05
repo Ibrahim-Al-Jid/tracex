@@ -53,7 +53,8 @@ const shell = (reviews: unknown[]): Record<string, Handler | Response> => ({
 describe("findings list", () => {
   it("reads the newest finished review and lists its findings", async () => {
     const { calls } = setup("/projects/p1/findings", {
-      ...shell([scan("s2", "running"), scan("s1", "completed")]),
+      // The API pages a project's reviews oldest first, so the running review here is the newer one.
+      ...shell([scan("s1", "completed"), scan("s2", "running")]),
       "GET /v1/projects/p1/scans/s1/findings": json(200, {
         items: [finding("f1"), finding("f2", { weakness_id: "WK-001", validation_state: "validated", priority: "P2" })],
         next_cursor: null,
@@ -66,6 +67,19 @@ describe("findings list", () => {
     expect(main.getByText("WK-001")).toBeInTheDocument();
     expect(main.getByText(/Review s1 · 2 findings/)).toBeInTheDocument();
     expect(calls).toContain("GET /v1/projects/p1/scans/s1/findings");
+  });
+
+  it("picks the newer of two finished reviews, not the one the API answers first", async () => {
+    const { calls } = setup("/projects/p1/findings", {
+      ...shell([scan("s1", "completed"), scan("s2", "partial")]),
+      "GET /v1/projects/p1/scans/s1/findings": json(200, { items: [finding("f1")], next_cursor: null, scan_state: "completed" }),
+      "GET /v1/projects/p1/scans/s2/findings": json(200, { items: [], next_cursor: null, scan_state: "partial" }),
+    });
+
+    // Both reviews have finished, so the newest is the one to read; the API listed it last.
+    expect(await screen.findByLabelText("Review")).toHaveValue("s2");
+    await waitFor(() => expect(calls).toContain("GET /v1/projects/p1/scans/s2/findings"));
+    expect(calls).not.toContain("GET /v1/projects/p1/scans/s1/findings");
   });
 
   it("asks for the next page with the cursor the first one answered", async () => {
@@ -110,7 +124,7 @@ describe("findings list", () => {
 
   it("switches to another review and says so in the address", async () => {
     const { router, calls } = setup("/projects/p1/findings", {
-      ...shell([scan("s1", "completed"), scan("s0", "partial")]),
+      ...shell([scan("s0", "partial"), scan("s1", "completed")]),
       "GET /v1/projects/p1/scans/s1/findings": json(200, { items: [finding("f1")], next_cursor: null, scan_state: "completed" }),
       "GET /v1/projects/p1/scans/s0/findings": json(200, { items: [finding("f9", { weakness_id: "WK-019" })], next_cursor: null, scan_state: "partial" }),
     });

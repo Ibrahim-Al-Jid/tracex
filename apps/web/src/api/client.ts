@@ -228,8 +228,8 @@ export const createUploadIntent = (c: ApiClient, projectId: string, body: { asse
   c.request<UploadIntent>("POST", `/v1/projects/${encodeURIComponent(projectId)}/upload-intents`, body);
 export const finalizeUpload = (c: ApiClient, projectId: string, intentId: string) =>
   c.request<FinalizedArtifact>("POST", `/v1/projects/${encodeURIComponent(projectId)}/artifacts/finalize`, { intent_id: intentId });
-export const listScans = (c: ApiClient, projectId: string) =>
-  c.request<ScanList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans`);
+export const listScans = (c: ApiClient, projectId: string, page: PageQuery = {}) =>
+  c.request<ScanList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans${pageQuery(page)}`);
 export const createScan = (c: ApiClient, projectId: string, body: ScanBody) =>
   c.request<{ scan_id: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans`, body);
 export const getScanStatus = (c: ApiClient, projectId: string, scanId: string) =>
