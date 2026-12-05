@@ -103,6 +103,25 @@ def core_exit_word(stderr: object) -> tuple[str, int | None] | None:
     return match.group(1).lower(), arg
 
 
+_CORE_PHRASE = re.compile(r"semgrep-core exited with")
+
+
+def core_exit_shape(stderr: object) -> dict[str, int]:
+    """What follows "semgrep-core exited with" when it is neither a number nor a word: how much text follows it in the
+    kept tail (capped at 255) and the class of the first character after it (0 end of text, 1 space, 2 line break,
+    3 colon or other punctuation, 4 a digit, 5 a letter, 6 anything else). Numbers only; no text."""
+    if not isinstance(stderr, str):
+        return {}
+    match = _CORE_PHRASE.search(stderr)
+    if match is None:
+        return {}
+    rest = stderr[match.end():]
+    first = rest[:1]
+    kind = (0 if not first else 1 if first == " " else 2 if first in "\r\n" else 4 if first.isdigit() else 5 if first.isalpha()
+            else 3 if first in ":;,.-!?()[]'\"" else 6)
+    return {"core_exit_after_len": min(len(rest), 255), "core_exit_after_class": kind}
+
+
 def failure_words(outcome: dict[str, Any]) -> dict[str, str]:
     """The one short word a failed run's stderr names for its child's end, under a fixed key, or nothing."""
     found = core_exit_word(outcome.get("stderr_tail"))
@@ -119,6 +138,8 @@ def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
     found = core_exit_word(outcome.get("stderr_tail"))
     if found is not None and found[1] is not None:
         facts["core_exit_arg"] = found[1]
+    if code is None and found is None:
+        facts.update(core_exit_shape(outcome.get("stderr_tail")))  # neither a number nor a word followed the phrase
     limit = (outcome.get("limits") or {}).get("memory_bytes") if isinstance(outcome.get("limits"), dict) else None
     if type(limit) is int:
         facts["memory_limit"] = limit
@@ -290,6 +311,10 @@ def run_registered_tool(
         # A run that a stop asked to end is cancelled, whatever the tool's exit code says: see classify_failure.
         failed = classify_failure(outcome, tool_id, should_stop)
         if failed is not None:
+            if isinstance(failed, ToolFailure):
+                # Logged here, at the one place every caller goes through, so a failure that no pipeline logs (a test, a
+                # later caller) still leaves its numbers and its one short word. Numbers and a bounded word only.
+                log.error("tool failed: tool=%s status=%s facts=%s words=%s", tool_id, failed.status, failed.facts, failed.words)
             raise failed
         output = Path(out_dir) / tool["output_file"]
         # The tool fills out_dir and this process reads what it wrote, so a link there is the tool choosing a file for
