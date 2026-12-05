@@ -87,6 +87,9 @@ def test_a_scan_that_opts_in_reaches_the_provider_and_one_that_does_not_never_do
     verified = cl.post(f"/v1/model-connections/{connection_id}/verify", headers=h)
     assert verified.status_code == 200 and verified.json()["status"] == "ready", verified.json().get("status")
 
+    # Without this switch no specialist is shown source, and a "real" scan sends the model only metadata.
+    shared = cl.put("/v1/account/code-sharing", json={"share_code_with_models": True}, headers=h)
+    assert shared.status_code == 200 and shared.json()["share_code_with_models"] is True
     reports: dict[str, dict] = {}
     for label, body in (("opted_in", {"model_connection_id": connection_id}), ("not_opted_in", {})):
         pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
@@ -95,7 +98,10 @@ def test_a_scan_that_opts_in_reaches_the_provider_and_one_that_does_not_never_do
         assert scan.status_code == 202, scan.status_code
         _run_to_the_end(eng, settings, limits, store, factory)
         scan_id = scan.json()["scan_id"]
-        assert cl.get(f"/v1/projects/{pid}/scans/{scan_id}").json()["state"] == "completed"
+        # A real model can answer badly (invalid_model_output). The run is then honestly `partial`, not failed; the
+        # scan that names no model has nothing to answer badly and must be `completed`.
+        allowed = ("completed", "partial") if body else ("completed",)
+        assert cl.get(f"/v1/projects/{pid}/scans/{scan_id}").json()["state"] in allowed
         report = cl.get(f"/v1/projects/{pid}/scans/{scan_id}/report")
         assert report.status_code == 200
         reports[label] = report.json()
@@ -104,5 +110,7 @@ def test_a_scan_that_opts_in_reaches_the_provider_and_one_that_does_not_never_do
     opted = reports["opted_in"]["model"]
     assert opted["connection_id"] == connection_id and opted["provider"] == provider
     assert opted["calls"] >= 1 and opted["charged_tokens"] > 0
+    # Source really went to the model: the report would say so if a specialist was shown none of its observations.
+    assert not any("was shown the source for 0 of" in line for line in reports["opted_in"]["limitations"])
     assert reports["not_opted_in"]["model"] == {"connection_id": None, "provider": None, "calls": 0,
                                                 "charged_tokens": 0, "stopped": False, "models": []}

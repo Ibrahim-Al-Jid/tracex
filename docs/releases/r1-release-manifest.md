@@ -1,6 +1,6 @@
 # R1 release manifest and sign-off pack (task A8, skeleton)
 
-**Status: DRAFT SKELETON. R1 is not released and no gate has passed.** R1.7 (hardening, pilot and release gate) is in progress, and its pilot and gate have not run (`docs/roadmap.md`). This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves today. Each value names the file or command it came from. Anything that only R1.7 or another owner can supply is a `PLACEHOLDER` marker. Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
+**Status: R1 is closed as a stage and was not released.** It was closed on 5 Dec 2026 with its gaps written down in section 0. No gate passed, no release version string exists and no tag was created. This file has the structure the Blueprint requires (`TraceX_Blueprint/08-delivery.md`, "Release gate and risk register") and holds only values that `main` proves. Each value names the file or command it came from. The sections after 0 are kept as the record of what a release would still require, and every remaining item is carried by R2 (`docs/roadmap.md`). Do not replace a placeholder with an estimate: fill it from the real run, or leave it.
 
 Re-measured against `main` at `637b6d761d80406121815116c6f8f25cc7343931` on 5 Dec 2026 (fourth refresh; the earlier ones were measured at `4748ac3`, `96c71e1` and `9d32d5e`). Owner: owner 1 (A8). Not a release claim. This refresh was prepared on its own branch, and no other pull request was open. The earlier draft was measured at `c9fb1a2` and named #101 and #102 as open; both have since merged, and this draft replaces its measurements.
 
@@ -11,6 +11,34 @@ How to read the markers:
 - **PROVEN (main)**: read from a file in the repository at the commit above, or produced by a script run at that commit.
 - **PLACEHOLDER (R1.7)**: only the R1.7 pilot or release gate can supply it.
 - **PLACEHOLDER (owner)**: a named role has to supply it.
+
+## 0. Closure record (5 December 2026)
+
+R1 was closed as a stage, not released. The Blueprint's exit gate for R1 (`TraceX_Blueprint/08-delivery.md`, "end-to-end source pilot, seven arms, isolation and parity") was not met: the seven-arm pilot did not run, no benchmark result exists and none of the four required sign-offs was given. A release claim here would be a false record, so there is none: no version string, no release commit, no tag.
+
+### What ran for real
+
+- One scan with source shown to a model: the API and worker with account code sharing on, the repository's own `positive` fixture, the free Nemotron model on OpenRouter through the development-only no-ZDR path. State `partial`, 2 calls, 5,088 tokens, one model note on the one rule finding, no model-originated finding (`docs/foundation/live-runs/2026-12-05-first-scan-with-source-shown-nemotron.md`).
+- GitHub App intake against real GitHub: installation token exchange, repository list, an intake at a pinned commit that matches GitHub's HEAD, and the two 422 refusals (`docs/foundation/github-live-check.md`).
+- A rules-only baseline over the 64 development cases: 50 measured and 14 unmeasured, because the sandbox could not start on a box whose user already carried 244 unreaped zombie tasks, which is environmental and not a rule defect. Failure-inclusive recall on the measured cases, with the denominator shown: WK-001 8/9, WK-014 2/2, WK-015 9/13, WK-016 9/10; precision 1.0 on all four, so 0 false positives. These are development cases with visible labels: a trial baseline, not a gate, and the holdout was not run for this closure, and per `docs/foundation/pilot-design.md` section 14 the split v1 holdout is already spent for WK-015 and WK-016, so those two cannot be scored on it (`evaluation/reports/pilot-trial-rules-development-2026-12-05.json`).
+- A defect the trial found, fixed before closure: a route with two or more unresolved handlers on one line produced two identical `handled_by` edges, the insert hit `pk_code_edges` and the whole scan failed with no report. It blocked 10 of 64 development cases when counted on current `main`; on the older base those cases failed earlier, at sandbox start, which is why it only became visible once the process-cap fix landed. Identical edges are now stored once and every edge id is unchanged (`backend/tests/test_code_index_duplicate_edges.py`).
+
+### What ran partially or is unmeasured
+
+- AGT-002 and AGT-003 behaviour: in the one real scan AGT-002 had no lockfile and AGT-003's model answer was invalid, so both were partial by design, and neither specialist's quality has been measured.
+- The free-tier hybrid trial stopped at the provider's daily cap: every call answered 429 `free-models-per-day`, so that case is `unmeasured` (`docs/foundation/live-runs/2026-12-05-pilot-trial-free-tier-cap.md`).
+- One rules-mode case with no report, separate from the 14 the sandbox could not start.
+- The product-level count after the dedupe fix: 61 of the 64 development repositories can be scanned and 3 cannot until the errors policy in R2 is decided. That figure comes from a 14-case rerun plus the 50 earlier measured cases, not from one clean 64-case run on a single build.
+
+### What was never run
+
+The holdout gate; the seven-arm pilot with ablations, repeated runs and failure-inclusive scoring; the shipped zero-data-retention policy; any paid model; a private repository; a revoked installation; provider rate limits; a backup and restore drill on a host; isolation verification on a dedicated analyzer host.
+
+### Where the remainder lives
+
+Every open item moved to R2 as an explicit item with its blocker. `docs/roadmap.md` carries the ordered list: the tool-`errors` policy first, because it decides what counts as a fatal tool failure, then the per-user process cap, the all-or-nothing scan outcome, the pilot numbers, the four sign-offs, and ZDR plus a paid model.
+
+**The tool-`errors` policy.** Any entry in a static tool's errors list fails the entire scan: the run ends failed, no report is produced and no partial result is kept, even when the tool exited normally and returned valid findings. In the 64 development cases this blocked three repositories: `antrannguyen__E-Commerce-project` (Semgrep reported one warn-level PartialParsing note, a syntax error in `server.ts` line 16), `materiahq__materia-server` (two warn-level Timeout notes for rules running on the minified vendored file `docs/swagger-ui-bundle.js`) and `sahat__hackathon-starter` (the dependency lookup reported no offline OSV database for the GIT ecosystem; the likely trigger is a git-sourced dependency, not confirmed). Each is a coverage gap the report could list as a limitation, but deciding which tool errors are fatal is a policy decision, deliberately not changed at closure because a rushed change could turn real failures into silent successes. It includes one log defect: the `ToolFailure` raised for this case carries no tool id, so the log says `tool=` blank. Evidence: a rerun of the 14 earlier-failed cases on `main` `a12d76d` plus a direct Semgrep run on the same uploaded trees, with no code changed for it.
 
 ## 1. Version and commit
 

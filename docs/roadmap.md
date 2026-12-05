@@ -14,7 +14,7 @@ Status values:
 
 Rules this document follows:
 
-- **Stage 0 (foundation) is Done. R1.1 to R1.6 are In progress. R1.7 is In progress: the bounded parallel static analysis merged, and the B7 frontend regression pass that started on 4 Dec 2026 is complete for the Chromium scope, while its seven-arm pilot, security regression pass, release gate and hosting-dependent items have not started. R2 to R6 are Not started.**
+- **Stage 0 (foundation) is Done. R1 is closed as a stage and was not released (5 Dec 2026): R1.1 to R1.6 closed with it, and R1.7 closed without its seven-arm pilot, security regression pass, release gate or hosting-dependent items. Every remaining R1 item is carried by R2, listed in order at the start of the R2 section, and the closure record is `docs/releases/r1-release-manifest.md` section 0. R2 to R6 are Not started.**
 - **Attribution rule: everything built so far belongs to stage zero.** That includes code that looks like release work (projects, uploads, scans, findings, evidence, report, model connections, the web screens, the one analyser rule). It is stage zero scope, it is not counted against any release stage, and no note about it appears under R1 to R6. Release stages start clean, and each one replaces or extends that work when it gets there. The inventory is in `docs/foundation/r1-boundary.md`.
 - **Stage zero is our own addition.** It covers and extends the Blueprint's P1 foundation package. The Blueprint files are referenced, never rewritten: the Blueprint stays the spec, this file stays the tracker.
 - "Written" and "tested" are kept apart. A test result is only counted when it was observed.
@@ -27,7 +27,7 @@ Rules this document follows:
 | Stage group | Stages | Status |
 |---|---|---|
 | Stage 0: Foundation (not a release) | 1 | Done |
-| R1 / v0.1 Hybrid Security MVP | 7 | In progress |
+| R1 / v0.1 Hybrid Security MVP | 7 | Closed as a stage, not released (remainder in R2) |
 | R2 / v0.2 API Security | 2 | Not started |
 | R3 / v0.3 Contextual Intelligence | 3 | Not started |
 | R4 / v0.4 Vulnerability Lifecycle | 4 | Not started |
@@ -41,13 +41,13 @@ Stage counts are chosen per release from its size and content. They are not fixe
 | Stage | Name | Blueprint package | Status |
 |---|---|---|---|
 | 0 | Foundation (not a release) | P1 | Done |
-| R1.1 | Private web app, accounts and uploads | P2 | In progress |
-| R1.2 | Deterministic source pipeline | P3 | In progress |
-| R1.3 | Model gateway and bring-your-own-key | P4 | In progress |
-| R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | In progress |
-| R1.5 | Controlled specialists and activity | P5 | In progress |
-| R1.6 | GitHub read-only intake | G1 | In progress (installations contract and pinned-commit intake with ZIP parity built and tested offline; web screens for the intake, the scan's model choice and the code-sharing setting built (#129, #131, #133) and tested against a mocked and a local real API, not against real GitHub) |
-| R1.7 | Hardening, pilot and release gate | Q1, B3 | In progress (bounded parallel static analysis merged; B7 frontend regression complete for the Chromium scope; the seven-arm pilot, the release gate and every hosting-dependent item not started) |
+| R1.1 | Private web app, accounts and uploads | P2 | Closed with R1 |
+| R1.2 | Deterministic source pipeline | P3 | Closed with R1 |
+| R1.3 | Model gateway and bring-your-own-key | P4 | Closed with R1 |
+| R1.4 | Evaluation corpus and rules-only baseline | B1, B2 | Closed with R1 |
+| R1.5 | Controlled specialists and activity | P5 | Closed with R1 |
+| R1.6 | GitHub read-only intake | G1 | Closed with R1 (installations contract and pinned-commit intake with ZIP parity built and tested offline; web screens for the intake, the scan's model choice and the code-sharing setting built (#129, #131, #133) and tested against a mocked and a local real API, not against real GitHub) |
+| R1.7 | Hardening, pilot and release gate | Q1, B3 | Closed with R1 and did not pass its gate (bounded parallel static analysis merged; B7 frontend regression complete for the Chromium scope; the seven-arm pilot, the release gate and every hosting-dependent item did not run) |
 | R2.1 | OpenAPI and supplied evidence intake | E1 | Not started |
 | R2.2 | Contract checks, provenance and gate | E1 | Not started |
 | R3.1 | Policy input and verified links | P6 | Not started |
@@ -144,7 +144,7 @@ Exit condition for this stage: every gap above is either completed or recorded a
 
 ---
 
-## R1 / v0.1: Hybrid Security MVP (7 stages) - In progress
+## R1 / v0.1: Hybrid Security MVP (7 stages) - closed as a stage on 5 Dec 2026, not released
 
 Scope (Blueprint): private React UI, ZIP and GitHub read-only intake, JS/TS Express/npm, code inventory, tools, specialists, evidence and risk, JSON export, BYOK.
 Release gate: end-to-end source pilot, seven arms, isolation and parity.
@@ -156,11 +156,11 @@ Recorded honestly: pull requests merged before 3 Dec 2026 were merged by their o
 
 Every stage in R1 starts clean: nothing built during stage zero is counted here, and no stage-zero work is listed under these headings.
 
-### R1.1 Private web app, accounts and uploads (P2) - In progress
+### R1.1 Private web app, accounts and uploads (P2) - closed with R1
 
 Scope: private web app, accounts, project and asset lifecycle, uploads, report and scan screens, cursor pagination, Idempotency-Key on every side-effect mutation, accessibility to WCAG 2.2 AA with automation, route reload and session-expiry behaviour, accessible forms and mobile drawer, Playwright E2E, project purge job, sidebar and project switching.
 
-Status: **In progress.** A1 to A6 (owner 1) and B1 to B6 (owner 2) are merged. A7 (review governance) runs until R1 closes, A8 is a draft skeleton (re-measured at `9d32d5e`; every R1.7, R1.3 and owner value is still a placeholder), and B7 (the frontend regression pass) was held until R1.7 opened; it was allowed to start on 4 Dec 2026 (decided by Ibrahim Hamdy and main) and is complete for the Chromium scope.
+Status: **Closed with R1 on 5 Dec 2026.** A1 to A6 (owner 1) and B1 to B6 (owner 2) are merged. A7 (review governance) runs until R1 closes, A8 is a draft skeleton (re-measured at `9d32d5e`; every R1.7, R1.3 and owner value is still a placeholder), and B7 (the frontend regression pass) was held until R1.7 opened; it was allowed to start on 4 Dec 2026 (decided by Ibrahim Hamdy and main) and is complete for the Chromium scope.
 
 Done (merged, tested locally):
 - A1, cursor pagination (ADR-022), merged in pull request #8: every list endpoint (projects, assets, artifacts, scans, findings, evidence, model connections) takes `limit` and `cursor` and returns `items` and `next_cursor`. Keyset paging on `(created_at, id)`, and on `(weakness_id, finding_id, occurrence_id)` for findings, so a walk has no gaps or repeats while rows arrive or share a timestamp. The cursor is opaque, HMAC-signed and bound to its list and owner; a tampered, foreign or cross-list cursor is `400 invalid_cursor`. `limit` below 1 is 422, above 200 is clamped. New `GET /v1/projects/{project_id}/scans/{scan_id}/evidence` list. The OpenAPI contract and the generated TypeScript types are regenerated, and the web client type follows. Tested by `backend/tests/test_pagination.py`.
@@ -190,11 +190,11 @@ Decisions and follow-ups recorded on 2 Dec 2026 (merged in pull request #19):
   Verified on the merged tree at the 4 Dec 2026 head: 34 vitest tests (30 ran in one environment and the 4 axe tests needed `axe-core`; those axe tests were removed on 4 Dec 2026 by Ibrahim Hamdy's decision), seven Playwright journeys, `tsc` and `eslint` clean, the production build passing, and every CI job green including `web-e2e`. The suite is larger now: 12 unit test files with 89 test cases and seven mocked journeys, counted in the source.
 B7, the R1.7 frontend regression pass, is complete for the Chromium scope (4 Dec 2026). Ibrahim Hamdy decided that B7 is scoped to Chromium (Chrome and Edge) only; Edge is covered by the Chromium engine, and a physical phone, WebKit, Firefox and a screen reader are out of scope by that decision, which is a scope decision and not a pass. The real-model journey ran twice with the free nemotron model through the development-only no-ZDR path: run 1 was hollow (all 3 calls rate limited), run 2 answered 5 calls of which 1 was malformed, and the shipped zero-data-retention policy is not proven (`docs/foundation/web-regression-checklist.md`, `docs/foundation/live-runs/2026-12-04-real-model-journey-notes.md`). Reviewer sign-off on the checklist is recorded for the Chromium scope (5 Dec 2026) as an automated review by the agent, not a human review.
 
-### R1.2 Deterministic source pipeline (P3) - In progress
+### R1.2 Deterministic source pipeline (P3) - closed with R1
 
 Scope: code index (symbols, routes, unknown edges, parser errors), deterministic analysis tools, evidence, findings, coverage, risk scoring, capability registry applied to real inapplicable-check exclusions, offline dependency scanning (OSV), more than one tool, rule packs for JS/TS Express/npm beyond the single test rule, stable finding identities across runs, ignored-repository-scanner-settings test, experimental redacted secret findings only if licence, redaction and quality gates pass.
 
-Status: **In progress.** Every task in the scope is merged or recorded: C1 to C7 are merged and C8 is closed as a deferral and secret findings are out of R1 scope, moved to X1 (ADR-025 amendment, 4 Dec 2026). What stays open is precision on code in general and the limits listed under "Not done" below. The stage is not marked Done until those are accepted as out of scope for R1.2.
+Status: **Closed with R1 on 5 Dec 2026.** Every task in the scope is merged or recorded: C1 to C7 are merged and C8 is closed as a deferral and secret findings are out of R1 scope, moved to X1 (ADR-025 amendment, 4 Dec 2026). What stays open is precision on code in general and the limits listed under "Not done" below. The stage is not marked Done until those are accepted as out of scope for R1.2.
 
 Done (merged, tested locally):
 - C1, code index (TRX-24, ADR-023): every snapshot file gets a parse state and a reason; symbols carry exact spans; static imports, Express routes and middleware on known router objects, and handler and mount edges are extracted; anything that cannot be tied to a symbol inside the snapshot is stored as an unresolved edge with a reason (dynamic specifier, alias path, target missing, computed route path, unknown handler); parser errors are recorded and listed in the report limitations; customer code is never executed. Stored in `indexed_files`, `indexed_symbols` and `code_edges`, summarised in the report, and bounded by `code_index_max_file_bytes`.
@@ -210,17 +210,17 @@ Done (merged, tested locally):
 
 Not done: redacted secret findings (out of R1 scope, moved to X1, ADR-025); precision of the checks on code in general (the four configuration rules are measured on the Express corpus, see C2; the npm checks are measured on the same corpus in `NPM-CHECKS.md` and on 124 real `.npmrc` files in `NPMRC-REAL-FILES.md`, then on a second, licence- and activity-filtered batch of 142 real `.npmrc` files at pinned commits in [npmrc-real-batch-2.md](foundation/npmrc-real-batch-2.md) (92 findings, 92 of 92 an active setting of a condition the check names); the dependency matches are compared with the advisory ranges and the npm registry in `DEPENDENCY-MATCHES.md`; those corpora were chosen by code search, so they measure the condition a check names, not how often it fires on ordinary code; exposure escalation is a rule over a declaration, not a detection, and has no precision to measure; all ten checks stay `experimental`); the full advisory database (the snapshot is every reviewed npm advisory, 7,844 records covering 3,778 packages, but still not the malware or unreviewed records); a formal EPSS licence text (none exists; use rests on FIRST's stated free-use-with-attribution policy, accepted on 2 Dec 2026 in `docs/foundation/licence-decisions.md`). The R1.4 holdout is spent for WK-015 and WK-016: a gated hybrid run needs a new untouched reserve (new repositories, blind second-reader labels, a new split version) and a rules-only baseline on the post-fix rules, with the thresholds not lowered (`docs/foundation/evaluation-protocol.md`).
 
-### R1.3 Model gateway and bring-your-own-key (P4) - In progress
+### R1.3 Model gateway and bring-your-own-key (P4) - closed with R1
 
 Scope: model gateway, real provider adapters, key verification against a real provider, model selector and profiles, budget enforcement, bring-your-own-key storage rules, invalid and revoked key tests, malformed response and rate limit tests against real behaviour.
 Implemented: [model gateway, provider adapters, connection verification and shared review budgets](foundation/model-gateway.md). The call limit counts generations and the token limit binds at realistic prompt sizes; retries release a definitive rejection's (4xx other than 408) reservation and keep it for a timeout, 408 or 5xx; a failed logical request can be retried with the same id; a key without access to the catalogue model is `model_not_available`; when a usage sink is supplied, the gateway writes one `model_usage` row per dispatched provider call with the tokens it charged, the reported usage and, when the catalogue carries prices, its cost. A scan that opts in to a model connection supplies the sink (ADR-037), so `model_usage` rows are written for the calls such a scan makes. Real-provider tests are kept in `backend/tests/test_model_gateway_live.py` and skip without a key. Live key verification: reported done by the team on 2 Dec 2026, according to the project owner, and again on 4 Dec 2026 with the details under B4 above; the repository keeps no evidence of either beyond the reports. D4 adds the outage behaviour at the model layer: one logical request dispatches at most three generation attempts inside its deadline, only retryable errors are retried, an outage is answered with a marked static fallback (reason, safe message, degraded flag, model calls and charged tokens) instead of an empty result, a failure that is the caller's or ours to fix (a rejected key, a bad request, a missing model, an exhausted budget, a local fault) never falls back, except a budget this request drained itself with the reservations it kept for its own outage, which ends as that outage, while a provider outage (unavailable, timeout, rate limit after retries, an expired deadline) does, 429 and 5xx included, and a cancel abandons the request, returns during a backoff and never retries in the background. The review pipeline records a unit's fallback in its report and status. Pending: AWS Secrets Manager verification, and a scan that sends source code to a model (the 4 Dec 2026 journey ran end to end with real calls and code sharing off). The real-provider tests ran once with a key on 4 Dec 2026 (3 passed, 9 skipped, as reported by the team). R1.3 is not Done.
 
-### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - In progress
+### R1.4 Evaluation corpus and rules-only baseline (B1, B2) - closed with R1
 
 Scope: independent corpus, frozen development and holdout split, licence records for every dataset used, adjudication protocol, a real rules-only baseline, thresholds approved before any hybrid tuning, archived raw measurements.
 Done (#122): frozen 64/24 development/holdout split of the Express corpus with tests, the rules-only baseline re-aggregated per half, licence counts, the adjudication protocol and proposed thresholds (`docs/foundation/evaluation-protocol.md`). Thresholds approved 2026-12-04 under the owner's delegation. Also done (4 Dec 2026): the holdout is recorded as spent for WK-015 and WK-016 (`holdout-spent.json`), the rules-only run after the R1.2 fixes is aggregated per half, and an untouched reserve of 100 pinned MIT repositories is selected, with no label (`docs/foundation/evaluation-reserve.md`). Also done (4 Dec 2026, later the same day): the reserve is labelled and frozen (`reserve-labels.json`, two AI readers and an AI adjudicator, `docs/foundation/reserve-labels-ai.md`). The labels are AI-produced, not human, and they hold 4 labelled lines in 2 of the 100 repositories (2 distinct instances), so the reserve is far short of the ~18 positives the gates need and more repositories are required before a gated run. Not done: the rules-only run on the reserve, and any hybrid run; the hybrid run waits for more positives, a model run on Zeinab's or Ibrahim's side and for the owner.
 
-### R1.5 Controlled specialists and activity (P5) - In progress
+### R1.5 Controlled specialists and activity (P5) - closed with R1
 
 Scope: specialist profiles, conditional reviewer, validation, persisted activity and checkpoints, static fallback, bounded model calls (12 calls and 24,000 tokens as provisional limits), partial recovery. Depends on R1.2, R1.3 and R1.4.
 D5 (specialist profiles, conditional reviewer, validation stage; TRX-05, TRX-18): implemented and merged on the combined R1.5 tree with D6 and D7; see ADR-031. Reachable only through an injected seam. Depends on R1.2 and R1.4: the evidence model is used as it exists. The R1.4 corpus, frozen split and thresholds exist now (#122), but no specialist has been measured against them.
@@ -228,14 +228,14 @@ D7 (redaction and scope tests): built and tested, ADR-033. The redacting log han
 Done (D6): persisted activity and partial recovery: committed checkpoints with digest-verified resume, per-attempt persisted activity projected into the status route, static fallback on provider outage, partial reports whose coverage says exactly what ran, and the shared review budget restored across attempts (ADR-032, `docs/foundation/review-activity.md`).
 Done: D5, D6 and D7, and wiring a model connection into scan creation (#125, ADR-037, opt-in per scan). Not done: any scan that sends source code to a model, specialist quality measured against the R1.4 corpus, and the hybrid run.
 
-### R1.6 GitHub read-only intake (G1) - In progress
+### R1.6 GitHub read-only intake (G1) - closed with R1
 
 Scope: GitHub App intake using the snapshot interface, pinned commit, revoked-access handling, equivalent ZIP deterministic parity.
 Done: the installations contract (CTR-006), the read-only client seam with an offline stub, and revoked-access handling at registration and when listing repositories. Done: reading a granted repository at a pinned commit into a project artifact (#119), normalised so the same files give the same bytes and snapshot digest as a ZIP upload, with a scan-level parity test; and the fetch now runs with no database transaction open (#126), so a slow GitHub no longer holds one. The same change added `GET` and `PUT /v1/account/code-sharing`. Tested offline only, against a stub and a fake HTTP transport. The web side landed: a GitHub intake screen (#133), the scan's model connection choice (#129) and the code-sharing switch in Settings (#131), covered by unit tests and browser journeys (axe checks were removed on 4 Dec 2026 by Ibrahim Hamdy's decision). Not done: the App JWT and installation-token exchange, a private repository fetch and the intake route against GitHub (the opt-in live check has not been run; an unauthenticated fetch and the normaliser have, `github-live-check.md`). The App was registered by Ibrahim Hamdy (App ID 6054458, Contents read-only, Metadata read-only); that is recorded in `docs/foundation/github-intake.md`.
 
-### R1.7 Hardening and pilot, release gate (Q1, B3) - In progress
+### R1.7 Hardening and pilot, release gate (Q1, B3) - closed with R1
 
-Status: **In progress.** Merged: the bounded parallel static analysis with the failure-versus-cancel handling it needed (`docs/foundation/parallel-analysis.md`, the parallel-run entries in `CHANGELOG.md`), and B7, the frontend regression pass, complete for the Chromium scope only (recorded under R1.1). Not started: the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring; the security regression pass; the R1 release gate; and everything that needs a real host. No R1 benchmark result exists and no gate has passed, so R1 is not released.
+Status: **Closed with R1 on 5 Dec 2026 without passing its gate.** The seven-arm pilot, the security regression pass, the release gate and every hosting-dependent item did not run; `docs/releases/r1-release-manifest.md` section 0 records what did run and what did not. Merged: the bounded parallel static analysis with the failure-versus-cancel handling it needed (`docs/foundation/parallel-analysis.md`, the parallel-run entries in `CHANGELOG.md`), and B7, the frontend regression pass, complete for the Chromium scope only (recorded under R1.1). Not started: the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring; the security regression pass; the R1 release gate; and everything that needs a real host. No R1 benchmark result exists and no gate has passed, so R1 is not released.
 
 Scope: observability, cache, bounded parallel execution (serial uncached baseline first), security and frontend regression, then the seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring. Then the R1 release manifest and sign-off. The last step, after all of the above, is hosting and cost (ADR-018) and everything that needs a real host: the staging deploy and smoke run, the backup restore drill on a host, isolation verification on the dedicated analyzer host (rootless OCI, gVisor or Firecracker), and the pilot against a hosted analyser. Sign-off items that need host evidence stay open until that step. Depends on R1.5, R1.6 and R1.4.
 Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder; last measured at `637b6d7`, CI run `47493670583`): `docs/releases/r1-release-manifest.md`.
@@ -245,7 +245,15 @@ Release manifest skeleton (A8, draft, every R1.7 value is a marked placeholder; 
 ## R2 / v0.2: API Security (2 stages)
 
 Scope (Blueprint): URL assets, OpenAPI, supplied observations. Gate: declaration and observation separation and provenance. URL-only assets are registered and never probed. No live target requests until R5.
-Starts only after the R1 gate passes.
+R1 closed without passing its gate, so R2 starts from R1's remainder and carries it in this order. Each item names what blocks it:
+
+1. **The static tool-`errors` policy.** Any entry in a tool's errors list currently fails the whole scan with no report and no partial result, even when the tool exited normally and returned valid findings. It blocks three of the 64 development repositories (one Semgrep warn-level PartialParsing note, two warn-level Timeout notes on a minified vendored bundle, and a dependency lookup with no offline OSV database for the GIT ecosystem). Which tool errors are fatal is a policy decision; it was deliberately not changed at R1 closure. The same item carries a log defect: the `ToolFailure` raised for this case has no tool id, so the log says `tool=` blank. Record and evidence: `docs/releases/r1-release-manifest.md` section 0.
+2. **The per-user process cap.** The cap counts every task the user owns, so a box already carrying unreaped zombie processes cannot start a sandbox; that is why 14 of the 64 development cases could not be measured.
+3. **The all-or-nothing scan outcome.** One failed tool discards the whole scan; the report could carry a partial result with its limitations instead.
+4. **The pilot numbers.** The seven-arm pilot with ablations at matched budgets, repeated runs and failure-inclusive scoring has not run, and the holdout was not run for R1. It is not fully available either: `docs/foundation/pilot-design.md` section 14 records that the split v1 holdout is already spent for WK-015 and WK-016, so those two weaknesses cannot be scored on it and a cohort or a split has to be decided first.
+5. **The four R1 sign-offs.** None was given.
+6. **Zero-data-retention and a paid model.** The only model runs so far went to a free endpoint that does not guarantee ZDR, on public development cases.
+
 
 ### R2.1 OpenAPI and supplied evidence intake (E1, part 1) - Not started
 

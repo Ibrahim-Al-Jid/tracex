@@ -77,3 +77,39 @@ hosting and cost approval, R1.5/R1.6 done, staging, owner 4's per-arm budgets, o
 ## 12. Order of work
 1 ratify gates and cohort size. 2 harness skeleton + parity check on R and HM static. 3 dry run on 3 development cases with a fake provider (budget, logging, failure paths).
 4 development runs, tune. 5 freeze configuration, manifest and rationale. 6 holdout once. 7 report.
+
+## 13. What the first real runs prove (5 Dec 2026) and what they do not
+Two runs of one scan, by the agent and not in CI: OpenRouter, free `nvidia/nemotron-3-ultra-550b-a55b:free`, the development no-ZDR
+path, the 7-line fixture `rules/configuration/fixtures/positive/app.js`, code sharing off in the first and on in the second
+(`live-runs/2026-12-05-first-scan-with-source-shown-nemotron.md`).
+They prove: a scan can carry source to a real model through the API and worker, and a model answer can be stored with a finding.
+They do not prove, and must not be quoted as proving: that the model adds detections (it added none: the only finding came from the
+Semgrep rule and the model's note confirmed it), model quality, a false-positive or cost figure, anything under the shipped ZDR
+policy, anything for a paid model, or behaviour on more than one tiny file. Half the calls were invalid (n = 2 per run, not a rate).
+None of this is a pilot number. "A real model scan ran" and "the model adds detections" are different claims, and only the first is made.
+
+## 14. Cost of the smallest real run (prices read 5 Dec 2026)
+Prices are in `configs/model-profiles.json` and equal OpenRouter's public list that day: `openai/gpt-5.4-mini` $0.75 input and $4.50 output
+per million tokens; `anthropic/claude-haiku-5.5` $0.10 and $0.50, cheaper but not checked for ZDR, and the shipped catalogue entry that
+keeps ZDR through OpenRouter is gpt-5.4-mini. Whether OpenRouter has a ZDR-eligible endpoint for it was not verified (its endpoint list
+shows no retention field), so confirm before spending.
+Assumptions: the provisional cap of 24,000 tokens per review (every review hits the cap, which today's 2.5k tokens per call suggests is
+pessimistic), 80% input and 20% output (blended $1.50 per million), three repeats, no retries.
+
+| Run | Tokens at the cap | gpt-5.4-mini | haiku-5.5 |
+| --- | --- | --- | --- |
+| Smallest: R and HM, holdout 24 cases x 3 | 1.73M | $2.59 (ceiling $4.54 if output were 50%) | $0.31 |
+| Cheaper: R and HM, holdout 24 cases x 1 | 0.58M | $0.86 | $0.10 |
+| Add HS (ablation H2), 24 x 3 | 3.46M | $5.18 | $0.62 |
+| All six model arms, holdout 24 x 3 | 10.37M | $15.55 (ceiling $27.22) | $1.87 |
+| Development tuning, HM, 64 cases x 1 | 1.54M | $2.30 | $0.28 |
+
+The one-number ask: about $2.59 expected, $5.00 as a hard ceiling, for R versus HM on the holdout, enforced by the gateway's shared
+review budget. That answers H1 only. S0, S1, M0, M1 and HS need a harness that does not exist, so the six-arm figure is a price for
+work nobody can run yet. Reducing to one repeat gives $0.86 but removes any run-to-run spread, so only a point estimate on 24 cases (10 positive)
+could be stated and no claim that the model is stable. Reducing to R and HM drops H2 and H4 and every claim about specialisation or
+validation. At 10 positives any recall difference is wide in interval; the holdout of split v1 is also already spent for WK-015 and
+WK-016, so those two weaknesses cannot be scored on it. Thresholds stay as approved.
+
+## 15. Where R1's remainder lives
+R1 was closed as a stage on 5 Dec 2026 without running the pilot above and without passing its gate. This plan is unchanged: nothing in sections 1 to 14 is rewritten, no threshold, gate or holdout rule is relaxed, and the design still describes what a pilot would require. What moved is the work. `docs/roadmap.md` opens R2 with R1's remainder in order: the static tool-`errors` policy first (with the `ToolFailure` that logs `tool=` blank), then the per-user process cap, the all-or-nothing scan outcome, the pilot numbers including a decision on the spent holdout for WK-015 and WK-016, the four sign-offs, and ZDR plus a paid model. `docs/releases/r1-release-manifest.md` section 0 is the record of what did run and what did not.
