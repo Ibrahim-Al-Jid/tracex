@@ -842,6 +842,17 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         inapplicable = [{"check_id": rec["check_id"], "reason": rec["reason"]}
                         for rec in sorted(coverage_records, key=lambda x: x["check_id"])
                         if rec["state"] == "not_applicable"]
+        # F0-8: the run manifest is the record of what this run was configured with - schema, classifier, versions,
+        # budgets and the limits digest - and nothing read it back. The report carries it, so a reader can check a
+        # finding against the versions and limits that produced it, and an export keeps it with the report it explains
+        # instead of leaving the provenance in a table nobody queries.
+        manifest_row = c.execute(
+            text("SELECT id, schema_version, classifier_version, versions, budgets, config_digest "
+                 "FROM run_manifests WHERE project_id=:p AND run_id=:r"), {"p": p, "r": r}).mappings().first()
+        manifest_ref = None if manifest_row is None else {
+            "id": str(manifest_row["id"]), "schema_version": manifest_row["schema_version"],
+            "classifier_version": manifest_row["classifier_version"], "versions": manifest_row["versions"],
+            "budgets": manifest_row["budgets"], "config_digest": manifest_row["config_digest"]}
         payload = {"schema_version": REPORT_SCHEMA, "run_id": str(r), "scan_id": str(scan_id),
                    "status": "partial" if partial else "completed", "generated_at": now.isoformat(),
                    "snapshot_digest": snap.normalized_digest,
@@ -853,7 +864,8 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
                    "not_applicable": inapplicable,
                    "exclusions": plan.exclusions + list(snap.exclusions),
                    "comparison": comparison,
-                   "limitations": limitations, "partial": partial, "code_index": index.summary()}
+                   "limitations": limitations, "partial": partial, "code_index": index.summary(),
+                   "manifest": manifest_ref}
         # The static answers that stood in for model judgment (D4's fallback, surfaced at review level): marked
         # degraded, with the fixed safe message and the model accounting of the failed request. Model units carry
         # theirs (D6); the specialists and the reviewer carry theirs here, because a run that dispatched them through
