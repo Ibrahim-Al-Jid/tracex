@@ -148,6 +148,8 @@ class ToolResult:
     output_bytes: int
     observations: list[dict[str, Any]] = field(default_factory=list)
     scanned_paths: list[str] = field(default_factory=list)
+    # Coverage limitations the tool reported without failing (see NON_FATAL_TOOL_ERRORS), one sentence each.
+    notes: list[str] = field(default_factory=list)
 
 
 def _stop(proc: subprocess.Popen[str]) -> None:
@@ -268,14 +270,47 @@ def run_registered_tool(
         if not output.is_file():
             raise ToolFailure("missing_output")
         data = json.loads(output.read_text(encoding="utf-8"))
-        if data.get("errors"):
-            raise ToolFailure("tool_reported_errors", f"{len(data['errors'])} errors")
+        notes = _tool_error_notes(tool_id, data.get("errors"))
         normalizer = NORMALIZERS.get(tool_id)
         if normalizer is None:
             raise ToolFailure("no_normalizer")  # a registered tool without a normalizer must fail loudly, never publish nothing
         observations, scanned = normalizer(data)
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
-                      outcome["output_bytes"], observations, scanned)
+                      outcome["output_bytes"], observations, scanned, notes)
+
+
+# The only entries a tool may list in its "errors" without failing the scan: (tool, entry type, level). Each is a file
+# the tool could not finish, and it is reported as a coverage limitation. Anything else in "errors" (another type, level
+# "error" or no level, an entry that is not an object) fails the scan, as does a tool that exits non-zero, which is
+# classified before the errors are read. Widening this set is a policy change and needs its own reasoning.
+NON_FATAL_TOOL_ERRORS: frozenset[tuple[str, str, str]] = frozenset({
+    ("semgrep", "PartialParsing", "warn"),
+    ("semgrep", "Timeout", "warn"),
+})
+
+
+def _entry_type(entry: dict[str, Any]) -> str | None:
+    kind = entry.get("type")
+    if isinstance(kind, list) and kind:
+        kind = kind[0]  # Semgrep writes some types as [name, details]
+    return kind if isinstance(kind, str) else None
+
+
+def _tool_error_notes(tool_id: str, errors: Any) -> list[str]:
+    """The limitations for a tool's "errors" list, or ToolFailure when any entry is not explicitly non-fatal."""
+    if not errors:
+        return []
+    if not isinstance(errors, list):
+        raise ToolFailure("tool_reported_errors", "errors is not a list", tool=tool_id)
+    notes: list[str] = []
+    for entry in errors:
+        kind = _entry_type(entry) if isinstance(entry, dict) else None
+        if kind is None or (tool_id, kind, str(entry.get("level"))) not in NON_FATAL_TOOL_ERRORS:
+            raise ToolFailure("tool_reported_errors", f"{len(errors)} errors", tool=tool_id)
+        path = _strip_src(str(entry.get("path") or "an unknown file"))
+        what = "could not be fully parsed" if kind == "PartialParsing" else "timed out in a rule"
+        notes.append(f"{tool_id}: {path} {what}, so it was not fully analysed ({kind}, level {entry['level']})")
+    return sorted(set(notes))
 
 
 def _strip_src(path: str) -> str:

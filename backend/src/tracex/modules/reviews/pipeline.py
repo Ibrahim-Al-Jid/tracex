@@ -266,12 +266,13 @@ def process_job(
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}
-                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance)
+                tool_notes = sorted({n for res in results for n in res.notes})
+                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes)
             else:
                 results = None
                 # A committed unit is never re-executed: reload what the committed attempt stored, verified
                 # against the checkpoint's digest. The tools do not run again on this attempt.
-                scanned = _resume_tool_results(engine, job, checkpoint)
+                scanned, tool_notes = _resume_tool_results(engine, job, checkpoint)
             inventory_note = _inventory_note(snap)
             files = {f.path: f for f in snap.files}
             # The specialist stage consumes the committed static-analysis rows, whether this attempt committed
@@ -309,7 +310,7 @@ def process_job(
                 raise RunCancelled()
             outcomes = _run_model_units(engine, job, ctx.scope_id, model_units, budget, now)
         return _publish(engine, job, ctx, snap, reg, now, index, plan, analysis, inventory_note, scanned,
-                        outcomes, model_enabled=specialists is not None)
+                        outcomes, model_enabled=specialists is not None, tool_notes=tool_notes)
     except RunCancelled:
         with engine.begin() as c:
             _finish_cancelled(c, job, now)
@@ -473,7 +474,7 @@ def _results_digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[
 
 def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
                          scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
-                         provenance: dict[str, str] | None = None) -> None:
+                         provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
     One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
@@ -526,16 +527,17 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
                      "pl": json.dumps({"weakness_id": obs["weakness_id"], **obs["payload"],
                                        **({"identity": obs["identity"]} if obs.get("identity") else {})})})
         recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
-                       recovery.digest_of(_results_digest_rows(c, job)), {"scanned": sorted(scanned)})
+                       recovery.digest_of(_results_digest_rows(c, job)),
+                       {"scanned": sorted(scanned), "tool_notes": list(tool_notes or [])})
 
 
-def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Checkpoint) -> set[str]:
+def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Checkpoint) -> tuple[set[str], list[str]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
     with engine.begin() as c:
         leases.require_current(c, job)
         recovery.verify(checkpoint, _results_digest_rows(c, job))
-    scanned = set((checkpoint.payload or {}).get("scanned", []))
-    return scanned
+    payload = checkpoint.payload or {}
+    return set(payload.get("scanned", [])), list(payload.get("tool_notes", []))
 
 
 def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> SharedReviewBudget:
@@ -619,7 +621,8 @@ def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any
 
 def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
              plan: ScanPlan, analysis: Analysis, inventory_note: str | None, scanned: set[str],
-             outcomes: list[UnitOutcome], model_enabled: bool = False) -> str:
+             outcomes: list[UnitOutcome], model_enabled: bool = False, tool_notes: list[str] | None = None) -> str:
+    tool_notes = tool_notes or []
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         # Publication is the one transaction that runs long by design: one statement per finding. Its bound is wider
@@ -779,7 +782,7 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         # records of this run.
         skipped = [(cid, why) for cid, why in coverage_states if why is not None]
         units_not_run = [(u.check_id, u.reason) for u in unit_rows if u.state in ("failed", "budget_limited")]
-        partial = bool(skipped) or analysis.partial or bool(units_not_run)
+        partial = bool(skipped) or analysis.partial or bool(units_not_run) or bool(tool_notes)
         if outcomes:
             # D6's unit activity never changes findings on its own; the analysis stage's validation policy does (D5)
             base = ["specialist unit activity is recorded per unit (D6); findings change only through the analysis "
@@ -796,6 +799,7 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         if rejected_claims:
             limitations.append(f"{rejected_claims} model-only claim(s) were rejected by validation and are not published as findings; "
                                "they remain in the validation record")
+        limitations += list(tool_notes)
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         limitations += [f"check {cid} did not run: {why}" for cid, why in units_not_run]
         if inventory_note:
