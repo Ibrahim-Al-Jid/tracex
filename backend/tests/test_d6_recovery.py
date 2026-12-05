@@ -51,8 +51,19 @@ class Crash(BaseException):
 
 
 def _reclaim(eng, worker="w2"):
+    """Claim the job the crashed attempt left behind, and say what the rows say when there is none.
+
+    A claim of ``None`` used to travel on into the pipeline and fail there on ``None.job_id``, which said nothing about
+    why nothing was queued. Shard 4 reported exactly that on 2026-12-05; this names the two states that explain it.
+    """
     with eng.begin() as c:
-        return leases.claim_next(c, worker, LATER, 60)
+        job = leases.claim_next(c, worker, LATER, 60)
+    if job is None:
+        with eng.connect() as c:
+            jobs = c.execute(text("SELECT state FROM jobs")).scalars().all()
+            runs = c.execute(text("SELECT state FROM review_runs")).scalars().all()
+        raise AssertionError(f"nothing was queued to reclaim: jobs={jobs} review_runs={runs}")
+    return job
 
 
 def _report(eng):
