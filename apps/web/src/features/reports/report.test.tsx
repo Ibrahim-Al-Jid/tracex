@@ -53,10 +53,16 @@ describe("report screen (B3)", () => {
     expect(screen.getByText("high")).toBeInTheDocument();
     expect(screen.getByText("medium")).toBeInTheDocument();
     expect(screen.getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
+    // A digest reads the same way wherever it appears on the card: twelve characters, no algorithm prefix, full on hover.
+    expect(screen.getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
+    expect(screen.queryByText(/sha256:/)).not.toBeInTheDocument();
     expect(screen.getByText("CHK-002")).toBeInTheDocument();
     expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
     expect(screen.getByText(/This run is partial/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Export JSON/ })).toBeInTheDocument();
+    // The report is the summary; the rows behind it are in the explorer, and this is the way there.
+    expect(screen.getByRole("link", { name: "Open the evidence explorer" }))
+      .toHaveAttribute("href", "/projects/p1/evidence?review=s1");
   });
 
   it("says the report is not ready while the scan runs", async () => {
@@ -64,6 +70,14 @@ describe("report screen (B3)", () => {
       "GET /v1/projects/p1/scans/s9/report": json(409, { code: "report_not_ready", message: "The report is not ready yet." }),
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("still running");
+  });
+
+  it("says the report could not be read", async () => {
+    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(500, { detail: "internal_error" }) });
+
+    // A read that failed is not a report that is missing: the screen says the read failed, with the reference.
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Something went wrong|ref/);
+    expect(screen.queryByRole("button", { name: /Export JSON/ })).not.toBeInTheDocument();
   });
 
   it("shows the not-applicable checks, the exclusions and the model use the stored report carries", async () => {

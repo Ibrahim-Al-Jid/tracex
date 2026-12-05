@@ -1,0 +1,129 @@
+import { QueryClient } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+
+type Handler = (init: RequestInit) => Response;
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
+const review = (scanId: string, state: string, over: Record<string, unknown> = {}) => ({
+  scan_id: scanId,
+  state,
+  message: "The review finished.",
+  ended_at: "2026-12-02T10:00:00Z",
+  ...over,
+});
+
+function setup(path: string, handlers: Record<string, Handler | Response>) {
+  const calls: string[] = [];
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    calls.push(key);
+    const bare = key.split("?")[0] ?? key;
+    const h = key === "GET /v1/session" && handlers[key] === undefined ? SESSION.clone() : (handlers[key] ?? handlers[bare]);
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h(init) : h.clone();
+  });
+  const client = new ApiClient(f as unknown as typeof fetch);
+  // No retries: this file checks what a failed read renders, and the retry backoff would only make it slow.
+  const queryClient: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createTestRouter(path);
+  render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={router} /></AppProviders>);
+  return { calls };
+}
+
+const shell: Record<string, Handler | Response> = {
+  "GET /v1/projects/p1": json(200, project),
+};
+
+describe("reviews list", () => {
+  it("lists the project's reviews and sends each one to its own screens", async () => {
+    setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": json(200, {
+        // Oldest first, the way the API pages them; the list is read newest first.
+        items: [review("s1", "failed", { message: "The review stopped early.", ended_at: null }), review("s2", "completed")],
+        next_cursor: null,
+      }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByText("2 reviews of this project")).toBeInTheDocument();
+    expect(main.getByText("completed")).toBeInTheDocument();
+    expect(main.getByText("failed")).toBeInTheDocument();
+    expect(main.getByText("The review stopped early.")).toBeInTheDocument();
+
+    // The newest review is the first row, so the reader meets the latest review at the top of the list.
+    const order = main.getAllByRole("link", { name: /^Open review / }).map((a) => a.getAttribute("aria-label"));
+    expect(order).toEqual(["Open review s2", "Open review s1"]);
+
+    // A completed review offers its report; a failed one has none to open.
+    expect(main.getByRole("link", { name: "Report of review s2" })).toHaveAttribute("href", "/projects/p1/scans/s2/report");
+    expect(main.queryByRole("link", { name: "Report of review s1" })).not.toBeInTheDocument();
+
+    expect(main.getByRole("link", { name: "Open review s1" })).toHaveAttribute("href", "/projects/p1/scans/s1");
+    // The findings link carries the review, so the list opens on the review the reader picked here.
+    expect(main.getByRole("link", { name: "Findings of review s1" })).toHaveAttribute("href", "/projects/p1/findings?review=s1");
+  });
+
+  it("follows the cursor so a project with more reviews than one page shows them all, newest first", async () => {
+    let page = 0;
+    const { calls } = setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": () => {
+        page += 1;
+        return page === 1
+          ? json(200, { items: [review("s1", "failed", { ended_at: null })], next_cursor: "cur-2" })
+          : json(200, { items: [review("s2", "completed")], next_cursor: null });
+      },
+    });
+
+    const main = within(await screen.findByRole("main"));
+    // Both pages are shown, and the newer review of the second page is the first row.
+    await waitFor(() => expect(main.getByText("2 reviews of this project")).toBeInTheDocument());
+    const order = main.getAllByRole("link", { name: /^Open review / }).map((a) => a.getAttribute("aria-label"));
+    expect(order).toEqual(["Open review s2", "Open review s1"]);
+    expect(calls.filter((c) => c.startsWith("GET /v1/projects/p1/scans"))).toHaveLength(2);
+  });
+
+  it("is the section the address names, and the page it belongs to is the one drawn", async () => {
+    setup("/projects/p1/reviews", { ...shell, "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }) });
+
+    // The marker alone would pass without a reviews page behind it, so the page's own content is asserted too.
+    expect(await screen.findByRole("heading", { level: 1, name: "Reviews" })).toBeInTheDocument();
+    expect(await screen.findByText("No reviews yet")).toBeInTheDocument();
+    const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
+    expect(sections.getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("says there are no reviews yet and offers the overview", async () => {
+    setup("/projects/p1/reviews", { ...shell, "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }) });
+
+    expect(await screen.findByText("No reviews yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the project overview" })).toHaveAttribute("href", "/projects/p1/overview");
+  });
+
+
+  it("says the reviews could not be read and asks again", async () => {
+    let attempt = 0;
+    const { calls } = setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": () => {
+        attempt += 1;
+        return attempt === 1 ? json(500, { detail: "internal_error" }) : json(200, { items: [review("s1", "completed")], next_cursor: null });
+      },
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByRole("alert")).toHaveTextContent(/Something went wrong|ref/);
+    expect(main.queryByText("No reviews yet")).not.toBeInTheDocument();
+
+    (await main.findByRole("button", { name: "Try again" })).click();
+    await waitFor(() => expect(main.getByText("1 review of this project")).toBeInTheDocument());
+    expect(calls.filter((c) => c === "GET /v1/projects/p1/scans")).toHaveLength(2);
+  });
+});

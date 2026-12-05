@@ -108,19 +108,22 @@ export class ApiClient {
 // document (docs/foundation/known-gaps.md), so their shapes are written here until they are.
 export type ProjectBody = components["schemas"]["ProjectIn"];
 export type LoginBody = components["schemas"]["LoginIn"];
+export type ResetRequestBody = components["schemas"]["ResetRequestIn"];
+export type ResetConfirmBody = components["schemas"]["ResetConfirmIn"];
 export type RegisterBody = components["schemas"]["RegisterIn"];
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
 export type ConnectionVerification = components["schemas"]["ConnectionVerification"];
 export type RotateConnectionBody = components["schemas"]["RotateIn"];
 /** A scan names the connection it may use, or none for the deterministic-only scan (ADR-037). */
 export type ScanBody = components["schemas"]["ScanIn"];
+export type AssetDeclarationBody = components["schemas"]["AssetDeclarationIn"];
 /** The account-wide answer a scan reads before it may send source to a model. */
 export type CodeSharingBody = components["schemas"]["CodeSharingIn"];
 /** One repository read into a project: the asset, the installation, `owner/name` and an optional ref. */
 export type GitHubIntakeBody = components["schemas"]["IntakeIn"];
 export interface Session { account_id: string; csrf_token: string }
 export interface Project { id: string; name: string; state: string; created_at: string }
-export interface Asset { id: string; identifier: string; kind: string }
+export interface Asset { id: string; identifier: string; kind: string; exposure: string; criticality: string }
 export interface Artifact { artifact_id: string; artifact_version_id: string; asset_id: string; kind: string; digest: string; size_bytes: number; created_at: string }
 export interface ArtifactList { items: Artifact[]; next_cursor: string | null }
 export interface UploadIntent { id: string; upload_url: string }
@@ -180,11 +183,30 @@ export const signIn = (c: ApiClient, body: LoginBody) => {
 };
 export const register = (c: ApiClient, body: RegisterBody) => c.request<{ account_id: string }>("POST", "/auth/register", body, {}, true);
 export const requestPasswordReset = (c: ApiClient, email: string) =>
-  c.request<{ status: string }>("POST", "/auth/password-reset/request", { email }, {}, true);
+  c.request<{ status: string }>("POST", "/auth/password-reset/request", { email } satisfies ResetRequestBody, {}, true);
+/**
+ * Sets the password the token names and signs out every session of that account (ADR-021). An unknown, used or expired
+ * token answers 400 `invalid_reset_token`; a password the policy refuses answers 422 `weak_password` and spends nothing.
+ */
+export const confirmPasswordReset = (c: ApiClient, token: string, newPassword: string) =>
+  c.request<void>("POST", "/auth/password-reset/confirm",
+    { token, new_password: newPassword } satisfies ResetConfirmBody, {}, true);
 export const logout = (c: ApiClient) => c.request<void>("POST", "/v1/logout");
 export const listProjects = (c: ApiClient) => c.request<ProjectList>("GET", "/v1/projects");
 export const getProject = (c: ApiClient, id: string) => c.request<Project>("GET", `/v1/projects/${encodeURIComponent(id)}`);
 export const createProject = (c: ApiClient, name: string) => c.request<Project>("POST", "/v1/projects", { name } satisfies ProjectBody);
+/** Renaming keeps the project's id, its artifacts and its reviews; only the name changes (ADR-019). */
+export const renameProject = (c: ApiClient, id: string, name: string) =>
+  c.request<Project>("PATCH", `/v1/projects/${encodeURIComponent(id)}`, { name } satisfies ProjectBody);
+/**
+ * Deleting starts the restore window. The project leaves `active`, so every project-scoped read answers 404 from the
+ * moment the delete commits; a restore inside the window brings the project and its data back (ADR-019, ADR-027).
+ */
+export const deleteProject = (c: ApiClient, id: string) =>
+  c.request<components["schemas"]["ProjectDeletingOut"]>("DELETE", `/v1/projects/${encodeURIComponent(id)}`);
+/** Restores a project whose window is still open. A closed window answers 410 `restore_window_closed`. */
+export const restoreProject = (c: ApiClient, id: string) =>
+  c.request<Project>("POST", `/v1/projects/${encodeURIComponent(id)}/restore`);
 export const listConnections = (c: ApiClient) => c.request<{ items: ModelConnection[] }>("GET", "/v1/model-connections");
 export const createConnection = (c: ApiClient, body: ConnectionBody) => c.request<ModelConnection>("POST", "/v1/model-connections", body);
 export const verifyConnection = (c: ApiClient, id: string) =>
@@ -195,14 +217,22 @@ export const listAssets = (c: ApiClient, projectId: string) =>
   c.request<{ items: Asset[]; next_cursor: string | null }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/assets`);
 export const createAsset = (c: ApiClient, projectId: string, identifier: string) =>
   c.request<Asset>("POST", `/v1/projects/${encodeURIComponent(projectId)}/assets`, { identifier });
-export const listArtifacts = (c: ApiClient, projectId: string) =>
-  c.request<ArtifactList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/artifacts`);
+/** The owner's own declaration of how an asset is reached and how important it is (ADR-036); omitted fields keep theirs. */
+export const declareAsset = (c: ApiClient, projectId: string, assetId: string, body: AssetDeclarationBody) =>
+  c.request<Asset>("PATCH",
+    `/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`, body);
+export const listArtifacts = (c: ApiClient, projectId: string, page: PageQuery = {}) =>
+  c.request<ArtifactList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/artifacts${pageQuery(page)}`);
+/** The files one artifact version was found to hold. `snapshot` null means no review has read the version yet. */
+export const getInventory = (c: ApiClient, projectId: string, artifactVersionId: string, page: PageQuery = {}) =>
+  c.request<components["schemas"]["InventoryOut"]>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/artifacts/${encodeURIComponent(artifactVersionId)}/inventory${pageQuery(page)}`);
 export const createUploadIntent = (c: ApiClient, projectId: string, body: { asset_id: string; expected_size: number; expected_digest: string }) =>
   c.request<UploadIntent>("POST", `/v1/projects/${encodeURIComponent(projectId)}/upload-intents`, body);
 export const finalizeUpload = (c: ApiClient, projectId: string, intentId: string) =>
   c.request<FinalizedArtifact>("POST", `/v1/projects/${encodeURIComponent(projectId)}/artifacts/finalize`, { intent_id: intentId });
-export const listScans = (c: ApiClient, projectId: string) =>
-  c.request<ScanList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans`);
+export const listScans = (c: ApiClient, projectId: string, page: PageQuery = {}) =>
+  c.request<ScanList>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans${pageQuery(page)}`);
 export const createScan = (c: ApiClient, projectId: string, body: ScanBody) =>
   c.request<{ scan_id: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans`, body);
 export const getScanStatus = (c: ApiClient, projectId: string, scanId: string) =>
@@ -225,6 +255,12 @@ export interface ReportFinding {
   evidence: EvidenceEntry[];
   suggested_resolution: string | null;
 }
+/** The findings and evidence routes' bodies are declared in the OpenAPI, so these come from the generated types. */
+export type FindingList = components["schemas"]["FindingListOut"];
+export type Finding = components["schemas"]["FindingOut"];
+export type EvidenceList = components["schemas"]["EvidenceListOut"];
+export type Evidence = components["schemas"]["EvidenceOut"];
+
 export interface CoverageRecord { check_id: string; state: string; reason: string | null; eligible_count: number; reviewed_count: number }
 export interface TracexReport {
   schema_version: string;
@@ -248,6 +284,35 @@ export interface TracexReport {
 }
 export const getReport = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<TracexReport>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/report`);
+/** Cursor pagination, as the API declares it (ADR-022): an absent limit takes the server's page size. */
+export interface PageQuery { limit?: number; cursor?: string | null }
+
+function pageQuery(page: PageQuery): string {
+  const p = new URLSearchParams();
+  if (page.limit !== undefined) p.set("limit", String(page.limit));
+  if (typeof page.cursor === "string" && page.cursor !== "") p.set("cursor", page.cursor);
+  const s = p.toString();
+  return s === "" ? "" : `?${s}`;
+}
+
+/** One review's findings, cursor-paginated; `scan_state` says whether that review has finished. */
+export const listFindings = (c: ApiClient, projectId: string, scanId: string, page: PageQuery = {}) =>
+  c.request<FindingList>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/findings${pageQuery(page)}`);
+
+export const getFinding = (c: ApiClient, projectId: string, scanId: string, findingId: string) =>
+  c.request<Finding>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(findingId)}`);
+
+/** Every evidence row the review stored: locators and digests only, never a source snippet. */
+export const listEvidence = (c: ApiClient, projectId: string, scanId: string, page: PageQuery = {}) =>
+  c.request<EvidenceList>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/evidence${pageQuery(page)}`);
+
+export const getEvidence = (c: ApiClient, projectId: string, scanId: string, evidenceId: string) =>
+  c.request<Evidence>("GET",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/evidence/${encodeURIComponent(evidenceId)}`);
+
 export const cancelScan = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<{ state: string }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/cancel`);
 export const revokeConnection = (c: ApiClient, id: string) => c.request<void>("DELETE", `/v1/model-connections/${encodeURIComponent(id)}`);

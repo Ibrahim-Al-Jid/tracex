@@ -37,7 +37,7 @@ export function AuthPanel() {
     try {
       if (mode === "reset") {
         await requestPasswordReset(client, v.email);
-        setNotice("If an account exists for this email, a reset link has been requested. Reset delivery is not set up yet.");
+        setNotice("If an account exists for this email, a reset link has been sent. Open the link to choose a new password.");
       } else if (mode === "register") {
         await registerAccount(client, { email: v.email, password: v.password ?? "" });
         await signIn(client, { email: v.email, password: v.password ?? "" });

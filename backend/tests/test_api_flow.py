@@ -19,6 +19,7 @@ from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
 from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.registry import load_registry, pack_digest
 from tracex.modules.identity import sessions
@@ -184,6 +185,40 @@ def test_a_scan_records_the_config_it_ran_with(env):
     assert runs, "the fixture runs at least one tool"
     for run in runs:
         assert run.config_digest == pack_digest(reg, reg.tools[run.tool_id].get("rule_pack", "configuration"))
+
+
+@needs_semgrep
+def test_the_report_carries_the_manifest_the_run_was_configured_with(env):
+    """F0-8: the run manifest was written on every scan and read by nothing.
+
+    The report now carries it, so a reader can check a finding against the versions and limits that produced it, and
+    the counters the metrics module recorded for the same run are readable next to it. The manifest reference is the
+    row this run wrote, not a second copy of it.
+    """
+    eng, store, login = env
+    cl, h = login("a")
+    reg, limits = load_registry(), load_limits()
+    pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
+    cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-man-0002"})
+    sid = cl.get(f"/v1/projects/{pid}/scans").json()["items"][0]["scan_id"]
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    assert process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW) == "completed"
+    rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
+    with eng.connect() as c:
+        row = c.execute(text("SELECT id, schema_version, classifier_version, versions, budgets, config_digest "
+                             "FROM run_manifests WHERE run_id=:r"), {"r": job.run_id}).mappings().one()
+        manifest_id = c.execute(text("SELECT manifest_id FROM review_runs WHERE id=:r"),
+                                {"r": job.run_id}).scalar_one()
+    assert rep["manifest"] == {"id": str(row["id"]), "schema_version": row["schema_version"],
+                               "classifier_version": row["classifier_version"], "versions": row["versions"],
+                               "budgets": row["budgets"], "config_digest": row["config_digest"]}
+    assert rep["manifest"]["id"] == str(manifest_id), "the report points at the run's own manifest row"
+    assert rep["manifest"]["config_digest"] == hashlib.sha256(limits.model_dump_json().encode()).hexdigest()
+    # The same run is visible in the counters, so an operator reads numbers and provenance from the same record.
+    counters = metrics.snapshot()
+    assert counters, "the run recorded counters"
+    assert any(name.startswith("http_request_seconds") or name.startswith("queue_age") for name in counters)
 
 
 @needs_semgrep

@@ -49,6 +49,30 @@ Colour and geometry were read from the rendered page rather than from the token 
 4. **Breadcrumb links and the sign-in switches were 16px tall.** Fixed with a 24px hit area.
 5. **The project switcher had no combobox role.** The arrow keys moved a visual highlight that a screen reader could not follow. Fixed, and covered by `apps/web/src/features/projects/switcher.test.tsx`.
 
+## Screens added after this audit (5 December 2026)
+
+The pass below was made from the accessibility tree, the computed classes and the browser journeys, screen by screen, on
+the screens this branch adds. It is a code-and-tree pass, not a screen reader session; the limits at the end of this page
+apply to it unchanged.
+
+| Screen | What was checked | Result |
+| --- | --- | --- |
+| Password reset (`/reset/confirm`) | Both fields have a `<label for>`; the refusal prints in a `role="alert"`; the success heading takes focus; no horizontal scroll at 320px. | Pass. |
+| Landing page (`/`) | One `h1`, sections in reading order, skip link first, links carry a 24px hit area, nothing animates, so there is no motion to reduce. | Pass. |
+| Findings list | The validation filter is a native `<select>` with its own label; loading is `role="status"` and errors `role="alert"`; the filter says it covers the rows loaded so far, so the count is not read as the review's total. | Pass. |
+| Finding detail | Breadcrumb is a `nav` with an accessible name; the evidence block is a description list; a long locator wraps instead of scrolling the page at 320px. | Pass. |
+| Evidence explorer | Each row's open button is named for the evidence it opens; the panel that opens above the list takes focus when it opens and hands it back to the row when it closes; the paging button is disabled while a page is loading. | Pass after a fix. Opening a row used to leave focus below the panel that had just appeared. |
+| Reviews list | State badges sit beside the message they describe rather than replacing it; each link is named for the review it belongs to (`Open review s1`), not for the word "Open"; the 320px reflow check covers it. | Pass. |
+| Project sections | One `nav` named "Project sections" on every project screen, exactly one link marked `aria-current="page"`, keyboard order following the visual order. | Pass. |
+| Rename dialog | A native `<dialog>`, so focus is contained, Escape closes it and focus returns to the Rename button; the field has its own label; an empty or long name is marked `aria-invalid` and explained in an alert; the heading that carries the new name takes focus on success. | Pass. |
+| Delete and restore | The confirmation is a native `<dialog>` with the project's name in its heading; the restore window is explained in text, not only in the warning colour; each outcome is written into a `role="status"` that also takes focus. | Pass. |
+| Inventory | The snapshot picker is a native `<select>` with its own label; the file list is a plain list, each row a path, a language badge and a parse state, so the state is text and not only colour; the two empty states are different sentences rather than one; a long path wraps instead of scrolling the page at 320px, and takes its own line there rather than being squeezed beside the badges. Two further lists appear only when the answer carries them: what the review left out (each path with its reason in words, and an unknown code shown as the code itself), and the checks and the files they cover, derived from the per-file check ids. Each file row names the checks it is eligible for, and a check id is not split mid-word at 320px; it breaks at its hyphen, because the line naming it sits outside the path's break-anywhere cell and `src/features/uploads/inventory.test.tsx` asserts that structure, since no pixel test would be honest here. | Pass. |
+| Asset exposure and criticality | Each select points at its own visible label, its target is at least 24px tall, "unknown" is an offered answer and the text says what each answer changes. | Pass after a fix. Both selects were previously named by an `aria-label` that repeated the visible label, which reads the same thing twice in some screen readers. |
+
+Not re-measured: the new screens use the colour tokens the earlier pass fixed (subtle text and the success tint in light
+mode, control borders), so the measurements above carry over rather than being taken again. No screen reader and no
+automatic check were used, for the reasons given below.
+
 ## What this audit does not cover
 
 - **No assistive-technology pass.** No NVDA, JAWS or VoiceOver session was run, so the reading order and announcements are judged from the accessibility tree, not from a screen reader's speech. That is the largest remaining gap.

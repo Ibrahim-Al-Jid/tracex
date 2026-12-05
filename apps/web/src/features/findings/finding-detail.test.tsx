@@ -1,0 +1,101 @@
+import { QueryClient } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import { RouterProvider } from "react-router";
+import { ApiClient } from "../../api/client";
+import { AppProviders, createQueryClient } from "../../app/providers";
+import { createTestRouter } from "../../app/router";
+
+type Handler = (init: RequestInit) => Response;
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
+const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
+
+const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
+const scan = { scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null };
+const finding = {
+  finding_id: "f1",
+  occurrence_id: "o1",
+  weakness_id: "WK-014",
+  validation_state: "needs_review",
+  observation_state: "observed",
+  severity: "high",
+  priority: "P1",
+  confidence: "medium",
+  score: 62.5,
+  evidence: [
+    { id: "e1", locator: { path: "server.js", start_line: 6, end_line: 6 }, content_digest: "c".repeat(64), source_kind: "tool_observation" },
+    { id: "e2", locator: { path: "app.js", start_line: 4 }, content_digest: "d".repeat(64), source_kind: "tool_observation" },
+  ],
+};
+
+function setup(path: string, handlers: Record<string, Handler | Response>) {
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    const key = `${init.method} ${url}`;
+    const h = key === "GET /v1/session" && handlers[key] === undefined ? SESSION.clone() : handlers[key];
+    if (h === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof h === "function" ? h(init) : h.clone();
+  });
+  const client = new ApiClient(f as unknown as typeof fetch);
+  const queryClient: QueryClient = createQueryClient();
+  render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={createTestRouter(path)} /></AppProviders>);
+}
+
+const shell: Record<string, Handler | Response> = {
+  "GET /v1/projects/p1": json(200, project),
+  "GET /v1/projects/p1/scans": json(200, { items: [scan], next_cursor: null }),
+};
+
+describe("finding detail", () => {
+  it("shows the finding's states and the evidence the review stored", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByRole("heading", { name: /WK-014/ })).toBeInTheDocument();
+    expect(main.getByText("high")).toBeInTheDocument();
+    expect(main.getByText("needs review")).toBeInTheDocument();
+    expect(main.getByText("P1")).toBeInTheDocument();
+    expect(main.getByText("62.50")).toBeInTheDocument();
+
+    const evidence = main.getByRole("heading", { name: "Evidence" }).parentElement;
+    expect(evidence).not.toBeNull();
+    expect(within(evidence as HTMLElement).getByText(/"path":"server.js","start_line":6/)).toBeInTheDocument();
+    expect(within(evidence as HTMLElement).getAllByText(/^c{64}$/)).toHaveLength(1);
+    expect(within(evidence as HTMLElement).getByText(/^d{64}$/)).toBeInTheDocument();
+  });
+
+  it("reads the review named in the address", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
+    });
+    expect(await screen.findByText(/Review s1/)).toBeInTheDocument();
+  });
+
+  it("says a finding that is not this project's does not exist", async () => {
+    setup("/projects/p1/findings/other?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/other": json(404, { code: "not_found", message: "Not found." }),
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("does not belong to this project or does not exist");
+  });
+
+  it("shows a failed read and offers a retry", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(500, { code: "internal_error", message: "The finding could not be read.", request_id: "r4" }),
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The finding could not be read.");
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("says there is no review to read a finding from", async () => {
+    setup("/projects/p1/findings/f1", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+    });
+    expect(await screen.findByText("This project has no review to read a finding from.")).toBeInTheDocument();
+  });
+});
