@@ -42,9 +42,12 @@ def score_case(expected: list[dict[str, Any]], reported: list[dict[str, Any]], r
     fp = len(reported) - tp
     fn = len(expected) - tp
     p, rec = _ratio(tp, tp + fp), _ratio(tp, tp + fn)
-    f1 = None if p is None or rec is None or (p + rec) == 0 else 2 * p * rec / (p + rec)
-    if p is not None and rec is not None and (p + rec) == 0:
-        f1 = 0.0
+    if p is None or rec is None:
+        f1 = None  # undefined: nothing was expected and nothing was reported, so there is no ratio to combine
+    elif p + rec == 0:
+        f1 = 0.0  # both are defined and both are zero: the run reported nothing and missed nothing, which scores zero
+    else:
+        f1 = 2 * p * rec / (p + rec)
     return Score(tp, fp, fn, p, rec, f1)
 
 
