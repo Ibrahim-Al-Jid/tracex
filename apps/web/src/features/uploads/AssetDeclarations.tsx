@@ -46,30 +46,30 @@ export function AssetDeclarations({ projectId }: { projectId: string }) {
                 <span className="block truncate text-sm text-fg">{asset.identifier}</span>
                 <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-subtle">{asset.kind}</span>
               </span>
-              <label className="text-xs text-fg-subtle">
-                <span className="mb-1 block">Exposure</span>
+              <div className="text-xs text-fg-subtle">
+                <label htmlFor={`asset-${asset.id}-exposure`} className="mb-1 block">Exposure</label>
                 <select
+                  id={`asset-${asset.id}-exposure`}
                   className="min-h-6 rounded-md border border-border bg-surface px-2 text-xs text-fg"
                   value={asset.exposure}
                   disabled={declare.isPending}
                   onChange={(e) => declare.mutate({ assetId: asset.id, body: { exposure: e.target.value as "unknown" | "internal" | "internet" } })}
-                  aria-label={`Exposure of ${asset.identifier}`}
                 >
                   {EXPOSURE.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
-              </label>
-              <label className="text-xs text-fg-subtle">
-                <span className="mb-1 block">Criticality</span>
+              </div>
+              <div className="text-xs text-fg-subtle">
+                <label htmlFor={`asset-${asset.id}-criticality`} className="mb-1 block">Criticality</label>
                 <select
+                  id={`asset-${asset.id}-criticality`}
                   className="min-h-6 rounded-md border border-border bg-surface px-2 text-xs text-fg"
                   value={asset.criticality}
                   disabled={declare.isPending}
                   onChange={(e) => declare.mutate({ assetId: asset.id, body: { criticality: e.target.value as "unknown" | "low" | "medium" | "high" | "critical" } })}
-                  aria-label={`Criticality of ${asset.identifier}`}
                 >
                   {CRITICALITY.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
-              </label>
+              </div>
             </li>
           ))}
         </ul>

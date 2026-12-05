@@ -33,11 +33,14 @@ export function EvidencePage() {
   const loaded = rows.data?.pages.flatMap((p) => p.items) ?? [];
   // Closing the panel returns focus to the row it was opened from, so a keyboard reader keeps their place.
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const panelRef = useRef<HTMLHeadingElement>(null);
   const select = (id: string) => {
     const next = new URLSearchParams(params);
     if (id === "") next.delete("evidence");
     else next.set("evidence", id);
     setParams(next, { replace: true });
+    // The panel opens above the list, so focus goes to it: otherwise a keyboard reader stays below what changed.
+    if (id !== "") requestAnimationFrame(() => panelRef.current?.focus());
   };
   const closePanel = () => {
     const opened = selected;
@@ -81,7 +84,7 @@ export function EvidencePage() {
       {selected !== "" && (
         <section aria-labelledby="selected-evidence-h" className="mt-5 rounded-lg border border-border bg-surface p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <h2 id="selected-evidence-h" className="text-sm font-semibold">Selected evidence</h2>
+            <h2 id="selected-evidence-h" ref={panelRef} tabIndex={-1} className="text-sm font-semibold">Selected evidence</h2>
             <Button variant="ghost" size="sm" onClick={closePanel}>Close</Button>
           </div>
           {detail.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading evidence…</p>}

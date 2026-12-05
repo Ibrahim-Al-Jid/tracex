@@ -60,11 +60,11 @@ describe("asset exposure and criticality", () => {
       },
     });
 
-    const exposure = await screen.findByLabelText("Exposure of acme-api.zip");
+    const exposure = await screen.findByLabelText("Exposure");
     expect(exposure).toHaveValue("unknown");
     fireEvent.change(exposure, { target: { value: "internet" } });
 
-    expect(await screen.findByLabelText("Exposure of acme-api.zip")).toHaveValue("internet");
+    expect(await screen.findByLabelText("Exposure")).toHaveValue("internet");
     const patch = calls.find((c) => c.key === "PATCH /v1/projects/p1/assets/a1");
     expect(patch).toBeDefined();
     expect(JSON.parse(patch!.body ?? "{}")).toEqual({ exposure: "internet" });
@@ -76,7 +76,7 @@ describe("asset exposure and criticality", () => {
       "PATCH /v1/projects/p1/assets/a1": json(200, asset("a1", { exposure: "internal", criticality: "high" })),
     });
 
-    fireEvent.change(await screen.findByLabelText("Criticality of acme-api.zip"), { target: { value: "high" } });
+    fireEvent.change(await screen.findByLabelText("Criticality"), { target: { value: "high" } });
 
     await waitFor(() => expect(calls.some((c) => c.key === "PATCH /v1/projects/p1/assets/a1")).toBe(true));
     const patch = calls.find((c) => c.key === "PATCH /v1/projects/p1/assets/a1");
@@ -89,7 +89,7 @@ describe("asset exposure and criticality", () => {
       "PATCH /v1/projects/p1/assets/a1": json(422, { code: "invalid_criticality", message: "That value is not allowed." }),
     });
 
-    fireEvent.change(await screen.findByLabelText("Criticality of acme-api.zip"), { target: { value: "critical" } });
+    fireEvent.change(await screen.findByLabelText("Criticality"), { target: { value: "critical" } });
 
     expect(await screen.findByText(/That value is not allowed\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Read the saved values again" })).toBeInTheDocument();
