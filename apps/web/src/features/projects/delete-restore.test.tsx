@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
 import { createTestRouter } from "../../app/router";
+import { restoreWindowFor } from "./restore-window";
 
 type Handler = (init: RequestInit) => Response;
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
@@ -116,7 +117,7 @@ describe("deleting and restoring a project", () => {
     expect(calls).toContain("DELETE /v1/projects/p1");
   });
 
-  it("says the restore window has closed and leaves the project as it was", async () => {
+  it("says the restore window has closed and stops offering a restore", async () => {
     setup({
       "POST /v1/projects/p1/restore": json(410, { code: "restore_window_closed", message: "The restore window has closed." }),
     });
@@ -125,7 +126,11 @@ describe("deleting and restoring a project", () => {
     fireEvent.click(await screen.findByText("Yes, delete"));
     fireEvent.click(await screen.findByText("Restore project"));
 
+    // The reason the restore was refused is shown, and the offer goes with it: there is nothing left to restore.
     expect(await screen.findByText(/The restore window has closed\./)).toBeInTheDocument();
-    expect(screen.getByText("This project is being deleted")).toBeInTheDocument();
+    expect(await screen.findByText("This project cannot be brought back.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restore project" })).not.toBeInTheDocument();
+    // The note that opened this screen is dropped, so a later visit does not offer the same dead restore again.
+    await waitFor(() => expect(restoreWindowFor("p1")).toBeNull());
   });
 });

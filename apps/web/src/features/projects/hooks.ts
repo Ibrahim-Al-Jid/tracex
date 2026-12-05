@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../api/client";
+import { ApiError, createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
 import { forgetDelete, rememberDelete } from "./restore-window";
@@ -76,6 +76,11 @@ export function useRestoreProject(id: string) {
       forgetDelete(id);
       qc.setQueryData(projectKeys.one(account_id, id), project);
       return qc.invalidateQueries({ queryKey: projectKeys.all(account_id) });
+    },
+    // A closed window (410) or a project that is no longer there (404) is the end of the window, so the note that opened
+    // this screen is dropped: nothing is left to restore, and the next visit says the project is not there.
+    onError: (error) => {
+      if (error instanceof ApiError && (error.status === 410 || error.status === 404)) forgetDelete(id);
     },
   });
 }
