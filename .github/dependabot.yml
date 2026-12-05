@@ -1,5 +1,7 @@
 # Weekly dependency update PRs. Updates are grouped so a week of minor and patch bumps is one PR per ecosystem, and
-# major versions stay separate PRs. Every PR runs the full CI before it can merge, like any other change.
+# major versions of pip, npm and actions dependencies stay separate PRs. A major version of a docker base image is not
+# opened at all: it changes the runtime and the ABI under the application, so it is a decision taken deliberately
+# rather than a bump to review in passing. Every PR that is opened runs the full CI before it can merge.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -29,12 +31,20 @@ updates:
     groups:
       backend-images:
         patterns: ["*"]
+    # Python major versions are decided deliberately: the image decides the interpreter the backend runs on.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /apps/web
     schedule: {interval: weekly, day: monday}
     groups:
       web-images:
         patterns: ["*"]
+    # Node major versions are decided deliberately: the image decides the runtime the web app is built and served on.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly, day: monday}
