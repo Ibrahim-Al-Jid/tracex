@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: the Python upgrade is deferred (owner 1)
+The Dependabot bump of the backend image from Python 3.12 to 3.15 stays open and unmerged. The dev test database `pgserver` 0.1.4 has no wheels past Python 3.12, so tests cannot run on a newer interpreter, and replacing it is its own change. Python 3.12 is supported into 2028. Docs only.
+
 ## Unreleased: Dependabot no longer opens TypeScript major bumps (owner 1)
 The TypeScript 7.0.2 bump failed `npm ci`: `openapi-typescript@7.13.0` allows only `typescript@^5.x` and `typescript-eslint@8.74.0` allows only `<6.1.0`, and both are at their latest release (checked on the npm registry on 5 Dec 2026). `.github/dependabot.yml` now ignores TypeScript major versions for `/apps/web`, with the revisit condition written next to it. No code change; CI is the check.
 
