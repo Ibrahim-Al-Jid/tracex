@@ -53,6 +53,9 @@ describe("report screen (B3)", () => {
     expect(screen.getByText("high")).toBeInTheDocument();
     expect(screen.getByText("medium")).toBeInTheDocument();
     expect(screen.getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
+    // A digest reads the same way wherever it appears on the card: twelve characters, no algorithm prefix, full on hover.
+    expect(screen.getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
+    expect(screen.queryByText(/sha256:/)).not.toBeInTheDocument();
     expect(screen.getByText("CHK-002")).toBeInTheDocument();
     expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
     expect(screen.getByText(/This run is partial/)).toBeInTheDocument();
