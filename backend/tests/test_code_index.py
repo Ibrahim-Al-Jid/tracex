@@ -181,3 +181,23 @@ def test_index_is_persisted_and_scoped_to_the_snapshot(fresh_db_url, index):
         assert c.execute(bad).scalar_one() == 0
         states = dict(c.execute(text("SELECT path, parse_state FROM indexed_files")).all())
         assert states["broken.js"] == "failed"
+def test_an_empty_index_persists_without_error(fresh_db_url):
+    """A snapshot with nothing to index must not fail the run.
+
+    An empty parameter sequence is deprecated by SQLAlchemy; it raised through the pipeline as an internal error and
+    failed the whole scan, which the WK-014 fixture (one file, no symbols) exposed.
+    """
+    command.upgrade(alembic_config(fresh_db_url), "head")
+    eng = create_engine(fresh_db_url)
+    w = make_world(eng)
+    with eng.begin() as c:
+        art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
+                        {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
+        av = c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                            "VALUES (:p,:a,'k','v',:dg,1) RETURNING id"), {"p": w["project_id"], "a": art, "dg": "0" * 64}).scalar_one()
+        snap = c.execute(text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) "
+                              "VALUES (:p,:a,'2' || repeat('0', 63)) RETURNING id"), {"p": w["project_id"], "a": av}).scalar_one()
+        persist_index(c, w["project_id"], snap, CodeIndex())
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM indexed_files")).scalar_one() == 0
+        assert c.execute(text("SELECT count(*) FROM indexed_symbols")).scalar_one() == 0
