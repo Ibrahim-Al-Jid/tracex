@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: experiment, Semgrep runs with --jobs 1 (owner 1)
+An experiment, not a fix. `tool-definitions/semgrep.json` now passes `--jobs 1`, where before Semgrep took the machine's CPU count, to test whether the exit-2 flake comes from Semgrep's own worker processes competing inside a shard. This changes the tool definition, so the tool config digest and the tool cache key change with it (old cached results are not reused). Before: 20 exit-2 hits in 368 shard jobs (5.4%) since 11:00 UTC on 5 December. Pass condition, stated before the run: fewer than 8 hits in the next 300 shard jobs on pull requests and main; otherwise revert this change. Ran test_registry_manifests, test_foundation_units and test_rule_packs_e2e locally (39 passed); Semgrep is not installed in the author's environment, so the flag itself is first exercised by CI.
+
 ## Unreleased: Dependabot no longer opens Python image minor bumps (owner 1)
 The Python 3.12 to 3.15 image bump (Dependabot, closed) breaks the build and waits for the test-database swap (see the deferral entry). `.github/dependabot.yml` already ignored Python majors for the `/backend` image; it now ignores minors too, so it does not reopen. Config only; CI is the check.
 
