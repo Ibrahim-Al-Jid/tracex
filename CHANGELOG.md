@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: the HM arm runs on a declared 10 of the 24 holdout cases (owner 1)
+Ibrahim Hamdy cut the pilot on 5 Dec 2026 to stay inside the free quota (about 50 requests instead of 120). `evaluation/tools/hm_subset.py` fixes which 10 before any holdout case runs: hash order inside each label group, quotas WK-001 2, WK-015 2, WK-016 1, no label 5, written to `evaluation/reports/hm-subset-v1.json` and pinned by `evaluation/tests/test_hm_subset.py`. 5 positive and 5 negative cases; only the 2 WK-001 positives are still blind, 3 are spent (WK-015, WK-016), so recall from this run is weak and is reported as 10 cases, not 24. R runs on all 24 with no model request. The Blueprint gate text, the manifest and the roadmap say so. Ran the new test and ruff; nothing has run on the holdout.
+
 ## Unreleased: a failed tool run logs its numbers where the tool is run, and no retry (owner 1)
 `run_registered_tool` now logs `tool failed: tool=... status=... facts=... words=...` at the point it classifies a failure, so a failure that no pipeline log line covers (the rule-pack end-to-end test, any later caller) still leaves the exit code, time, peak memory, process count, stderr class and the short word. A second red CI shard on 5 Dec 2026 (`test_rule_packs_e2e`, WK-014 positive fixture, `ToolFailure("failed")`) printed none of it.
 - Also logged when neither a number nor a word follows the phrase (the third red run, on #196's own CI, showed `stderr_class=12` with no `core_exit` and no word, at 24.6 s, 20 MB and 50 tasks, far under the 120 s wall limit): `core_exit_after_len` (text left in the kept tail, at most 255) and `core_exit_after_class` (a code for the first character after the phrase). Numbers only.

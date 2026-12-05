@@ -5,7 +5,7 @@
 ## Canonical release roadmap
 | Release | Version | Scope | Exit gate |
 |---|---|---|---|
-| R1 | v0.1 | Hybrid Security MVP: private React UI, ZIP/GitHub read-only, JS/TS Express/npm, code inventory, tools, specialists, evidence/risk, JSON, BYOK | end-to-end source pilot of two arms (HM and R) on the existing 24-case holdout, 1 repeat, point estimate only; isolation and parity (changed 5 Dec 2026, see "Gate change: the R1 pilot") |
+| R1 | v0.1 | Hybrid Security MVP: private React UI, ZIP/GitHub read-only, JS/TS Express/npm, code inventory, tools, specialists, evidence/risk, JSON, BYOK | end-to-end source pilot of two arms: HM on 10 declared holdout cases and R on all 24, 1 repeat, point estimate only; isolation and parity (changed 5 Dec 2026, see "Gate change: the R1 pilot") |
 | R2 | v0.2 | API Security: URL assets, OpenAPI, supplied observations | declaration/observation separation and provenance |
 | R3 | v0.3 | Contextual Intelligence: internal policies, linked evidence, Ask TraceX | link/citation/abstention and cross-artifact cohort |
 | R4 | v0.4 | Vulnerability Lifecycle: history, dispositions, PDF, notifications, patch preview, approved GitHub PR, recheck | exact-base/diff, retry, export and comparison regression |
@@ -95,14 +95,14 @@ Decided 4 Dec 2026 with the project owner. Everything that needs the real host (
 Until then the local Compose stack and CI are the reference, the smoke test and backup restore run against them, and anything that needs the host is stated as not verified. Nothing paid is started.
 
 ### Gate change: the R1 pilot
-Decided 5 Dec 2026 by the project owner. The R1 exit gate no longer asks for the seven-arm pilot. It asks for two arms, HM (hybrid) and R (rules only), on the existing 24-case holdout, 1 repeat, reported as a point estimate with no spread and no superiority claim. The seven-arm design, its harness and the ablations move to a later stage that has its own gate. Nothing in the design or the approved thresholds is lowered; the scope of what R1 must show is smaller.
+Decided 5 Dec 2026 by the project owner. The R1 exit gate no longer asks for the seven-arm pilot. It asks for two arms, HM (hybrid) and R (rules only), reported as a point estimate with no spread and no superiority claim. HM runs on 10 of the 24 holdout cases, not all 24; R (rules only, no model request) runs on all 24; 1 repeat; point estimate only. The 10 are fixed by `evaluation/tools/hm_subset.py` (rule v1, hash order inside each label group, quotas WK-001 2, WK-015 2, WK-016 1, no label 5), written and committed before any holdout case ran, and listed in `evaluation/reports/hm-subset-v1.json`: 5 positive and 5 negative cases. Only 2 positives are on weaknesses still blind (WK-001); 3 are WK-015 or WK-016, spent. Five positive cases say very little about recall: any recall figure from this run is weak, a case count is not a rate, and the report must say "10 cases, not 24". (Cut from 24 to 10 HM cases by the project owner on 5 Dec 2026 to stay inside the free quota.) The seven-arm design, its harness and the ablations move to a later stage that has its own gate. Nothing in the design or the approved thresholds is lowered; the scope of what R1 must show is smaller.
 
 Why:
 - Five of the seven arms have no harness.
 - The holdout has 10 positives against about 18 needed for the seven-arm comparison.
 - A new reserve would take about 900 repositories and about 6,900 lines read on free quota, which is months.
 
-Cost of what will run: 120 requests. At 100 requests a day across two separate 50-a-day free keys that is about 1.2 days typical, and about 2.9 days at the 12-call ceiling. No paid model and no credits.
+Cost of what will run (the first plan, HM and R on all 24; the 10-case HM arm needs about 50 requests and R needs none): 120 requests. At 100 requests a day across two separate 50-a-day free keys that is about 1.2 days typical, and about 2.9 days at the 12-call ceiling. No paid model and no credits.
 
 القرار: معتمد — إبراهيم حمدي، 5 ديسمبر 2026
 
@@ -183,7 +183,7 @@ This v3 consolidates v2 into eight specifications, removes conversation fragment
 | P5 | specialist profiles, conditional reviewer, checkpoints and activity | scoped evidence gates, static fallback, bounded calls and partial report |
 | G1 | authorized GitHub intake using snapshot interface | pinned commit, access revocation, equivalent ZIP deterministic parity |
 | Q1 | observability, cache and bounded parallel execution | serial uncached baseline first, parity, retry and UI activity regression |
-| B3 | HM vs R pilot on the existing 24-case holdout (seven-arm pilot and ablations moved to a later stage) | failure-inclusive scoring, point estimate only, no spread and no superiority claim |
+| B3 | HM on 10 declared holdout cases vs R on all 24 (seven-arm pilot and ablations moved to a later stage) | failure-inclusive scoring, point estimate only, no spread and no superiority claim |
 | E1 | API evidence intake and contract checks | URL-only no probing, local references, stale/malformed evidence handled |
 | P6 | policy input and verified linking | conflicting and unlinked deployment fixtures remain separately attributed |
 | T1 | report-scoped assistant | citations resolve, missing evidence abstains, scope and budget enforced |
