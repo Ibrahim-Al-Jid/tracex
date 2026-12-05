@@ -67,9 +67,10 @@ Stage counts are chosen per release from its size and content. They are not fixe
 
 ## Evidence basis for the current status
 
-- Source: `main` at `4748ac3`, 4 Dec 2026. The foundation work (pull requests #1 to #5) and every R1 pull request listed below are merged; none is open.
-- CI (GitHub Actions) on `4748ac3`, run 47343729314: all eight jobs green (`backend`, `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback`).
-- Checks re-run for this refresh on `4748ac3` on a fresh checkout of `main`: ruff, the OpenAPI export check, the authorization matrix check, `scripts/version_manifest.py`, `scripts/rules_manifest.py --check` and `scripts/advisory_snapshot.py` (all clean); the web vitest suite ran 30 of its 34 tests, because the four axe accessibility tests could not load `axe-core` in that environment (those tests were later removed, on 4 Dec 2026, by Ibrahim Hamdy's decision). Backend and browser suites are counted from CI, not from that environment.
+- Commit SHAs cited in this file and in the other docs from before 4 Dec 2026 refer to the pre-rewrite history: `main` was rewritten on 4 Dec 2026, so the same content now carries different SHAs. Read a cited SHA as the tree it names, and prefer the pull request number and the CI run id, which still resolve.
+- Source: `main`, 4 Dec 2026. The foundation work (pull requests #1 to #5) and every R1 pull request listed below are merged; none is open.
+- CI (GitHub Actions) run 47343729314 on 4 Dec 2026: all eight jobs green (`backend`, `web`, `web-e2e`, `web-e2e-real`, `evaluation`, `isolation`, `docker`, `migration-rollback`). The run's commit is no longer reachable on `main` (see the note above); the run id still resolves it.
+- Checks re-run for this refresh on a fresh checkout of the same tree: ruff, the OpenAPI export check, the authorization matrix check, `scripts/version_manifest.py`, `scripts/rules_manifest.py --check` and `scripts/advisory_snapshot.py` (all clean); the web vitest suite ran 30 of its 34 tests, because the four axe accessibility tests could not load `axe-core` in that environment (those tests were later removed, on 4 Dec 2026, by Ibrahim Hamdy's decision). Backend and browser suites are counted from CI, not from that environment.
 - Earlier runs on the foundation branch (1 Dec 2026: backend 93 tests, web 20, mypy on 62 source files) are history and are no longer the basis of any figure below.
 - Earlier failures are recorded honestly rather than dropped: a CI setup issue, since fixed, and one unexplained Semgrep end-to-end flake (see Stage 0, accepted gaps).
 - Everything below that says "tested" refers to the CI runs and checks above or to the test named beside it. Anything not in that list is "written" or "not done".
