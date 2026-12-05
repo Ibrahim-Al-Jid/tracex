@@ -39,7 +39,8 @@ function setup(handlers: Record<string, Handler | Response>) {
 
 const shell: Record<string, Handler | Response> = {
   "GET /v1/projects/p1": json(200, project),
-  "GET /v1/projects/p1/artifacts": json(200, { items: [artifact("ver2", "2".repeat(64)), artifact("ver1", "1".repeat(64))], next_cursor: null }),
+  // Oldest first, the way the API pages snapshots; the inventory opens the newest, which is the last one listed.
+  "GET /v1/projects/p1/artifacts": json(200, { items: [artifact("ver1", "1".repeat(64)), artifact("ver2", "2".repeat(64))], next_cursor: null }),
 };
 
 describe("inventory view", () => {

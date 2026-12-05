@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createAsset, createUploadIntent, declareAsset, finalizeUpload, getInventory, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
+import { readEveryPage } from "../../lib/pages";
 import { useSession } from "../auth/session";
 import { sha256Hex } from "../../lib/digest";
 
@@ -51,10 +52,20 @@ export function useDeclareAsset(projectId: string) {
   });
 }
 
+/**
+ * Every snapshot of the project, newest first. The API pages them oldest first, so the pages are read to the end and put
+ * in the order the screens read: the inventory opens the latest snapshot, not the first one uploaded.
+ */
 export function useArtifacts(projectId: string) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: artifactKeys(account_id, projectId), queryFn: () => listArtifacts(client, projectId) });
+  return useQuery({
+    queryKey: artifactKeys(account_id, projectId),
+    queryFn: async () => {
+      const items = await readEveryPage((cursor) => listArtifacts(client, projectId, { cursor }));
+      return { items: items.reverse(), next_cursor: null };
+    },
+  });
 }
 
 export type UploadStage = "hashing" | "intent" | "uploading" | "finalizing";

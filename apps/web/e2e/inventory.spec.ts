@@ -21,7 +21,8 @@ async function twoSnapshots(page: Page) {
   await page.route("**/v1/projects/p1", (r) => r.fulfill(json(200, project)));
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/artifacts", (r) =>
-    r.fulfill(json(200, { items: [artifact("ver2"), artifact("ver1")], next_cursor: null })),
+    // Oldest first, the way the API pages snapshots; the inventory opens the newest, which is listed last.
+    r.fulfill(json(200, { items: [artifact("ver1"), artifact("ver2")], next_cursor: null })),
   );
   await page.route("**/v1/projects/p1/artifacts/ver2/inventory**", (r) =>
     r.fulfill(json(200, {
