@@ -78,48 +78,72 @@ describe("inventory view", () => {
     expect(await screen.findByText(/· 2 files indexed$/)).toBeInTheDocument();
   });
 
-  it("shows what the review left out and the checks it measured, when the answer carries them", async () => {
+  it("shows what the review left out, with the reason in words, when the answer carries it", async () => {
     setup({
       ...shell,
       "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, {
         artifact_version_id: "ver2", snapshot, next_cursor: null,
         items: [file("server/app.js")],
-        // The two lists the contract does not carry yet: the review's own exclusions and its capability records.
-        exclusions: [{ path: "node_modules/left-pad/index.js", reason: "dependency_directory" }],
-        capabilities: [
-          { capability_id: "CAP-SQLI", state: "applicable", reason: null, eligible: ["server/app.js"] },
-          { capability_id: "CAP-LOCKFILE", state: "skipped", reason: "no supported lockfile found", eligible: [] },
+        exclusions: [
+          { path: "node_modules/left-pad/index.js", reason: "dependency_directory" },
+          { path: "dist/app.min.js", reason: "minified_bundle" },
+          { path: "vendor/bundle.tar", reason: "nested_archive_not_opened" },
+          { path: "vendor/odd.bin", reason: "reason_this_build_does_not_know" },
         ],
       }),
     });
 
     expect(await screen.findByRole("heading", { name: "What this review left out" })).toBeInTheDocument();
     expect(screen.getByText("node_modules/left-pad/index.js")).toBeInTheDocument();
-    expect(screen.getByText("dependency_directory")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Checks this snapshot was measured against" })).toBeInTheDocument();
-    expect(screen.getByText("CAP-SQLI")).toBeInTheDocument();
-    expect(screen.getByText("applicable")).toBeInTheDocument();
-    expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
+    // The three codes the API defines are read as words; a code this build does not know is shown as itself.
+    expect(screen.getByText("in a dependency directory")).toBeInTheDocument();
+    expect(screen.getByText("a minified bundle")).toBeInTheDocument();
+    expect(screen.getByText("a nested archive, not opened")).toBeInTheDocument();
+    expect(screen.getByText("reason_this_build_does_not_know")).toBeInTheDocument();
   });
 
-  it("says nothing about exclusions or checks when the answer does not carry them", async () => {
+  it("shows the checks each file is eligible for, and the same answer per check", async () => {
+    setup({
+      ...shell,
+      "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, {
+        artifact_version_id: "ver2", snapshot, next_cursor: null,
+        items: [
+          { ...file("package-lock.json"), eligible_capabilities: ["CAP-WK-002-npm-lockfile"] },
+          { ...file("server/app.js"), eligible_capabilities: ["CAP-WK-002-npm-lockfile", "CAP-WK-001-secrets"] },
+          { ...file("README.md"), eligible_capabilities: [] },
+        ],
+      }),
+    });
+
+    // Per file, as the API sends it.
+    expect(await screen.findByText(/Eligible for CAP-WK-002-npm-lockfile, CAP-WK-001-secrets/)).toBeInTheDocument();
+    // And the other way round, derived here: for each check, the files it covers, in the order the files came.
+    expect(screen.getByRole("heading", { name: "Checks and the files they cover" })).toBeInTheDocument();
+    expect(screen.getByText("CAP-WK-001-secrets")).toBeInTheDocument();
+    // The file row, and the check that covers only it.
+    expect(screen.getAllByText("server/app.js").length).toBeGreaterThan(1);
+    expect(screen.getByText("package-lock.json, server/app.js")).toBeInTheDocument();
+  });
+
+  it("says nothing about exclusions or checks when the answer carries neither", async () => {
     setup({
       ...shell,
       "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, { artifact_version_id: "ver2", snapshot, next_cursor: null, items: [file("server/app.js")] }),
     });
 
-    // The screen behaves exactly as it did before the lists existed: no heading, no empty section, no invented value.
+    // An older answer, without the arrays: the screen is exactly what it was, with nothing invented to fill the gap.
     expect(await screen.findByText("server/app.js")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "What this review left out" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Checks this snapshot was measured against" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Checks and the files they cover" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Eligible for/)).not.toBeInTheDocument();
   });
 
-  it("reads the two lists from the top level only, so a moved field cannot look empty without a test noticing", async () => {
+  it("reads the exclusions from the top level only, so a moved field cannot look empty without a test noticing", async () => {
     setup({
       ...shell,
       "GET /v1/projects/p1/artifacts/ver2/inventory": json(200, {
         artifact_version_id: "ver2", next_cursor: null, items: [file("server/app.js")],
-        // The same lists one level down: nothing is shown, because the reader reads the top level and nothing else.
+        // The same list one level down: nothing is shown, because the reader reads the top level and nothing else.
         snapshot: { ...snapshot, exclusions: [{ path: "node_modules/left-pad/index.js", reason: "dependency_directory" }] },
       }),
     });
