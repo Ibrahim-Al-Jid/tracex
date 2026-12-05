@@ -353,10 +353,22 @@ jobs:
           curl -fsSL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tgz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+      # `gitleaks git` reads every ref by default, and this checkout fetches every branch, so one contributor's branch
+      # turned the scan red on main and on everyone else's pull request (a stray 37,539-file commit on one branch did
+      # exactly that). A pull request scans only the commits it adds (base..merge commit); a push scans the full history
+      # of the pushed commit, which on main is all of main. Other branches are never read.
       - name: Scan history and working tree, report the finding count
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set +e
-          /tmp/gitleaks git . --config .gitleaks.toml --redact --no-banner --report-format json --report-path /tmp/gl-history.json
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            range="${PR_BASE_SHA}..HEAD"
+          else
+            range="HEAD"
+          fi
+          echo "gitleaks history range: $range"
+          /tmp/gitleaks git . --config .gitleaks.toml --redact --no-banner --log-opts="$range" --report-format json --report-path /tmp/gl-history.json
           history=$?
           /tmp/gitleaks dir . --config .gitleaks.toml --redact --no-banner --report-format json --report-path /tmp/gl-tree.json
           tree=$?
@@ -366,6 +378,19 @@ jobs:
           echo "gitleaks findings: history=$h working-tree=$t (allowlist: .gitleaks.toml)" >> "$GITHUB_STEP_SUMMARY"
           # Exit 1 means findings. Any other non-zero code is a scanner error and must not pass as clean.
           test "$history" -eq 0 && test "$tree" -eq 0
+  # A pull request that adds far more files or bytes than a normal change fails here, before anything else reads it
+  # (scripts/check_change_size.py). Deleting files never counts. A change that is large on purpose gets the
+  # `large-change` label.
+  change-size:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ALLOW_LARGE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'large-change') && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - run: python3 scripts/check_change_size.py "origin/${{ github.base_ref }}"
   migration-rollback:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
