@@ -355,11 +355,20 @@ jobs:
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
       # `gitleaks git` reads every ref by default, and this checkout fetches every branch, so one contributor's branch
       # turned the scan red on main and on everyone else's pull request (a stray 37,539-file commit on one branch did
-      # exactly that). `--log-opts=HEAD` scans the history of the commit under test, which is main plus the pull request.
+      # exactly that). A pull request scans only the commits it adds (base..merge commit); a push scans the full history
+      # of the pushed commit, which on main is all of main. Other branches are never read.
       - name: Scan history and working tree, report the finding count
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set +e
-          /tmp/gitleaks git . --config .gitleaks.toml --redact --no-banner --log-opts="HEAD" --report-format json --report-path /tmp/gl-history.json
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            range="${PR_BASE_SHA}..HEAD"
+          else
+            range="HEAD"
+          fi
+          echo "gitleaks history range: $range"
+          /tmp/gitleaks git . --config .gitleaks.toml --redact --no-banner --log-opts="$range" --report-format json --report-path /tmp/gl-history.json
           history=$?
           /tmp/gitleaks dir . --config .gitleaks.toml --redact --no-banner --report-format json --report-path /tmp/gl-tree.json
           tree=$?
