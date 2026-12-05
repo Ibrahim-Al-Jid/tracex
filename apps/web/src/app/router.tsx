@@ -1,6 +1,7 @@
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
 import { RequireSession } from "../features/auth/session";
 import { AppLayout } from "../layouts/AppLayout";
+import { FindingDetailPage } from "../pages/FindingDetailPage";
 import { FindingsPage } from "../pages/FindingsPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
           { path: "/projects/:projectId/intake", element: <GitHubIntakePage /> },
           { path: "/projects/:projectId/findings", element: <FindingsPage /> },
+          { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
           { path: "/settings", element: <SettingsPage /> },

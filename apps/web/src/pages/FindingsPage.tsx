@@ -29,13 +29,19 @@ const FILTERS = [
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
 
-function FindingCard({ finding }: { finding: Finding }) {
+function FindingCard({ finding, projectId, scanId }: { finding: Finding; projectId: string; scanId: string }) {
   return (
     <li className="rounded-lg border border-border bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="flex flex-wrap items-center gap-2">
           <Badge tone={severityTone[finding.severity] ?? "neutral"}>{finding.severity}</Badge>
-          <span className="font-mono text-xs text-fg">{finding.weakness_id}</span>
+          <Link
+            to={`/projects/${projectId}/findings/${finding.finding_id}?review=${encodeURIComponent(scanId)}`}
+            aria-label={`Open finding ${finding.weakness_id}`}
+            className="inline-flex min-h-6 items-center font-mono text-xs text-accent underline hover:opacity-80"
+          >
+            {finding.weakness_id}
+          </Link>
           <Badge tone={validationTone[finding.validation_state] ?? "neutral"}>{finding.validation_state.replace("_", " ")}</Badge>
           <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
         </p>
@@ -141,7 +147,7 @@ export function FindingsPage() {
 
       {rows.length > 0 && (
         <ul className="mt-4 space-y-3">
-          {rows.map((f) => <FindingCard key={f.finding_id} finding={f} />)}
+          {rows.map((f) => <FindingCard key={f.finding_id} finding={f} projectId={projectId} scanId={scanId} />)}
         </ul>
       )}
 
