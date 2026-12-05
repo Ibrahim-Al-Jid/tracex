@@ -22,11 +22,12 @@ def _id(snapshot_id: Any, *parts: str) -> uuid.UUID:
 def persist_index(conn: Connection, project_id: Any, snapshot_id: Any, index: CodeIndex) -> None:
     p, s = str(project_id), str(snapshot_id)
     file_ids = {f.path: _id(s, "file", f.path) for f in index.files}
-    conn.execute(
-        text("INSERT INTO indexed_files(id,project_id,snapshot_id,path,digest,language,parse_state) "
-             "VALUES (:id,:p,:s,:path,:d,:l,:st)"),
-        [{"id": file_ids[f.path], "p": p, "s": s, "path": f.path, "d": f.digest, "l": f.language, "st": f.parse_state}
-         for f in index.files])
+    if index.files:  # an empty sequence is deprecated by SQLAlchemy and, through the pipeline, failed the whole run
+        conn.execute(
+            text("INSERT INTO indexed_files(id,project_id,snapshot_id,path,digest,language,parse_state) "
+                 "VALUES (:id,:p,:s,:path,:d,:l,:st)"),
+            [{"id": file_ids[f.path], "p": p, "s": s, "path": f.path, "d": f.digest, "l": f.language,
+              "st": f.parse_state} for f in index.files])
     sym_ids = {sym.key: _id(s, "symbol", sym.key) for sym in index.symbols}
     if index.symbols:
         conn.execute(
