@@ -25,6 +25,12 @@ updates:
     groups:
       web-minor-and-patch:
         update-types: [minor, patch]
+    # TypeScript 7 is the rewrite. It is not offered until `openapi-typescript` (peer range `^5.x` at 7.13.0) and
+    # `typescript-eslint` (peer range `<6.1.0` at 8.74.0) both allow it, so `npm ci` fails today. Revisit when both
+    # publish a peer range that includes 7, then remove this entry and run the web CI on the bump.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /backend
     schedule: {interval: weekly, day: monday}

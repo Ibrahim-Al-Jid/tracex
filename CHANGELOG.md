@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: Dependabot no longer opens TypeScript major bumps (owner 1)
+The TypeScript 7.0.2 bump failed `npm ci`: `openapi-typescript@7.13.0` allows only `typescript@^5.x` and `typescript-eslint@8.74.0` allows only `<6.1.0`, and both are at their latest release (checked on the npm registry on 5 Dec 2026). `.github/dependabot.yml` now ignores TypeScript major versions for `/apps/web`, with the revisit condition written next to it. No code change; CI is the check.
+
 ## Unreleased: R1 close-out record, pilot deferred (owner 1)
 Ibrahim Hamdy dropped the model test and the pilot on 5 Dec 2026 ("may be tried later, not now") and asked to close the stage with what exists. Documents and evidence files only; no code changed, so the frozen configuration digest still matches.
 - What ran: R on all 24 holdout cases, all `ok`, zero model requests, not scored. HM attempted on 3 of 10 and none measured (9 calls, 4 calls, 0 calls). Invalid model output in 2 of the 3, a count and not a rate. Two earlier attempts timed out and wrote no rows; their requests are an estimate. HM used the development-only no-ZDR endpoint on public code. Rows: `evaluation/reports/r1-holdout-r-rows.jsonl`, `evaluation/reports/r1-holdout-hm-partial-rows.jsonl`; access log row written.
