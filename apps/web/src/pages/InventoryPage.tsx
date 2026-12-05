@@ -116,7 +116,8 @@ export function InventoryPage() {
             <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
               {files.map((f) => (
                 <li key={`${f.path}-${f.digest}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{f.path}</span>
+                  {/* The path takes its own line at a phone width, so it is not squeezed into a column five letters wide. */}
+                  <span className="w-full min-w-0 break-all font-mono text-xs text-fg-muted sm:w-auto sm:flex-1">{f.path}</span>
                   {f.language !== null && <Badge tone="neutral">{f.language}</Badge>}
                   <Badge tone={f.parse_state === "parsed" ? "ok" : "neutral"}>{f.parse_state}</Badge>
                 </li>
@@ -136,7 +137,7 @@ export function InventoryPage() {
               <ul className="divide-y divide-border">
                 {exclusions.map((e) => (
                   <li key={e.path} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                    <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{e.path}</span>
+                    <span className="w-full min-w-0 font-mono text-xs break-all text-fg-muted sm:w-auto sm:flex-1">{e.path}</span>
                     <span className="font-mono text-[0.6875rem] text-fg-subtle">{e.reason === "" ? "no reason recorded" : e.reason}</span>
                   </li>
                 ))}
@@ -150,8 +151,8 @@ export function InventoryPage() {
               <ul className="divide-y divide-border">
                 {capabilities.map((c) => (
                   <li key={c.capabilityId} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                    <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{c.capabilityId}</span>
-                    {c.reason !== null && <span className="text-xs text-fg-subtle">{c.reason}</span>}
+                    <span className="w-full min-w-0 font-mono text-xs break-words text-fg-muted sm:w-auto sm:flex-1">{c.capabilityId}</span>
+                    {c.reason !== null && <span className="w-full min-w-0 text-xs break-words text-fg-subtle sm:w-auto">{c.reason}</span>}
                     <Badge tone={c.state === "applicable" ? "ok" : c.state === "skipped" ? "warn" : "neutral"}>{c.state}</Badge>
                   </li>
                 ))}
