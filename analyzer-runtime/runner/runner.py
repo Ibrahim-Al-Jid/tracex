@@ -20,6 +20,7 @@ Isolation applied (each is verified by analyzer-runtime/tests/test_isolation.py)
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import logging
 import os
@@ -50,7 +51,21 @@ BACKENDS = ("bwrap", "podman")
 PODMAN_TIMEOUT_BACKSTOP = 5
 # Podman runs the tool from an image that already holds it; {tool_root} is the tool's path inside that image.
 DEFAULT_IMAGE_TOOL_ROOT = "/opt/sg"
+DEFAULT_SCRATCH_BYTES = 268435456  # the profile's scratch allowance when a caller passes no limits
 
+
+@functools.lru_cache(maxsize=1)
+def bwrap_can_size_a_tmpfs() -> bool:
+    """Whether this bubblewrap can cap a tmpfs mount with ``--size`` (it grew the option in 0.9).
+
+    Asked once and answered honestly: on an older bubblewrap the mounts stay unbounded, the post-run checks are the
+    only bound, and the run's result says so rather than the caller assuming a cap that is not there.
+    """
+    try:
+        help_text = subprocess.run(["bwrap", "--help"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "--size" in help_text
 
 
 class RunnerError(Exception):
@@ -158,7 +173,14 @@ def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out:
     for link, target in (("/bin", "usr/bin"), ("/sbin", "usr/sbin"), ("/lib", "usr/lib"), ("/lib64", "usr/lib64")):
         if os.path.isdir("/usr/" + target.split("/", 1)[1]):
             cmd += ["--symlink", target, link]
-    cmd += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/home", "--dir", "/work"]
+    # The writable tmpfs mounts are RAM, so an unbounded one lets a tool spend host memory by writing to it. They are
+    # capped at the profile's scratch allowance, the same number the post-run output check enforces.
+    scratch = int((limits or {}).get("scratch_bytes", DEFAULT_SCRATCH_BYTES))
+    size = ["--size", str(scratch)] if bwrap_can_size_a_tmpfs() else []
+    cmd += ["--proc", "/proc", "--dev", "/dev",
+            "--tmpfs", "/tmp", *size,
+            "--tmpfs", "/home", *size,
+            "--dir", "/work"]
     cmd += ["--ro-bind", str(src), "/work/src", "--bind", str(out), "/work/out"]
     if rules is not None:
         cmd += ["--ro-bind", str(rules), "/work/rules"]
@@ -191,7 +213,8 @@ def podman_command(profile: dict, tool: dict, src: Path, rules: Path | None, out
     cmd = ["podman", "run", "--rm", "--name", name, "--pull=never", "--network=none", "--read-only",
            "--cap-drop=all", "--security-opt=no-new-privileges", "--security-opt=label=disable",
            "--user=0:0", "--no-hosts", "--workdir=/work", "--log-driver=none",
-           "--tmpfs=/tmp:rw,exec,nosuid,nodev", "--tmpfs=/home:rw,exec,nosuid,nodev"]
+           f"--tmpfs=/tmp:rw,exec,nosuid,nodev,size={int(limits.get('scratch_bytes', DEFAULT_SCRATCH_BYTES))}",
+           f"--tmpfs=/home:rw,exec,nosuid,nodev,size={int(limits.get('scratch_bytes', DEFAULT_SCRATCH_BYTES))}"]
     if "wall_seconds" in limits:
         # Podman's timer starts before the container does, so with the two equal it can fire first and end the run
         # with its own exit code (124 on some versions, a plain failure on others) a little before the client's
@@ -399,6 +422,9 @@ def run(request: dict) -> dict:
         "stderr_tail": stderr[-2000:].decode("utf-8", "replace"),
         "tool_id": tool["id"], "tool_version": tool.get("version", "unknown"),
         "profile": profile["id"], "limits": limits, "backend": backend,
+        # Whether the scratch tmpfs mounts really carry the profile's size cap on this host, so a caller can tell a
+        # bounded run from one where only the post-run checks applied.
+        "scratch_bounded": backend == "podman" or bwrap_can_size_a_tmpfs(),
     }
 
 

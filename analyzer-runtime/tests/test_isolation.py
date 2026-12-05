@@ -244,6 +244,15 @@ def test_a_link_in_place_of_the_output_is_a_sandbox_failure(dirs):
     assert res["status"] == "sandbox_failed", res
 
 
+def test_scratch_tmpfs_is_bounded_where_the_backend_can_bound_it(dirs) -> None:
+    """The writable tmpfs mounts are RAM; the profile's scratch allowance caps them where the backend can. An older
+    bubblewrap has no --size, and the run says so instead of claiming a cap it does not have."""
+    res = run_runner(base(dirs))
+    assert res["status"] == "ok", res
+    if not res["scratch_bounded"]:
+        pytest.skip(f"{BACKEND} on this host cannot cap a tmpfs mount (bubblewrap before 0.9 has no --size)")
+
+
 def test_advisory_snapshot_is_read_only_and_network_stays_closed(dirs) -> None:
     """R1.2 negative test: the OSV snapshot bind is the only new capability and it can be read, not changed,
     and the scanner's usual route to api.osv.dev stays closed."""
