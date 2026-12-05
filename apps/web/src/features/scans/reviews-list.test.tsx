@@ -70,6 +70,26 @@ describe("reviews list", () => {
     expect(main.getByRole("link", { name: "Findings of review s1" })).toHaveAttribute("href", "/projects/p1/findings?review=s1");
   });
 
+  it("follows the cursor so a project with more reviews than one page shows them all, newest first", async () => {
+    let page = 0;
+    const { calls } = setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": () => {
+        page += 1;
+        return page === 1
+          ? json(200, { items: [review("s1", "failed", { ended_at: null })], next_cursor: "cur-2" })
+          : json(200, { items: [review("s2", "completed")], next_cursor: null });
+      },
+    });
+
+    const main = within(await screen.findByRole("main"));
+    // Both pages are shown, and the newer review of the second page is the first row.
+    await waitFor(() => expect(main.getByText("2 reviews of this project")).toBeInTheDocument());
+    const order = main.getAllByRole("link", { name: /^Open review / }).map((a) => a.getAttribute("aria-label"));
+    expect(order).toEqual(["Open review s2", "Open review s1"]);
+    expect(calls.filter((c) => c.startsWith("GET /v1/projects/p1/scans"))).toHaveLength(2);
+  });
+
   it("is the section the address names, and the page it belongs to is the one drawn", async () => {
     setup("/projects/p1/reviews", { ...shell, "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }) });
 
