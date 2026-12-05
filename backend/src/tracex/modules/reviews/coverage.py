@@ -82,7 +82,8 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
         app = cap.get("applicability", {})
         planned = plan.capabilities.get(cap_id) if plan is not None else None
         if planned is not None:
-            eligible = [f for f in files if f.path in set(planned.eligible)]
+            eligible_paths = set(planned.eligible)  # built once, not once per file
+            eligible = [f for f in files if f.path in eligible_paths]
             if planned.state == "skipped":  # a documented skip: nothing to run on, e.g. no lockfile
                 records.append(CoverageRecord(cap["id"], "skipped", planned.reason, 0, 0, declared=True))
                 continue
