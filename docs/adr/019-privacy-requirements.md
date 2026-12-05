@@ -1,7 +1,8 @@
 # ADR-019: Privacy requirements
 
-Status: **partly decided**. Deletion (item 3, below) was decided by the product owner on 2026-12-02 and the 48-hour retention of a deleted
-project was confirmed by the product owner on 2026-12-04. The other four items are still open. No legal or privacy review has happened.
+Status: **decided**. Deletion (item 3) was decided by the product owner on 2026-12-02 and the 48-hour retention of a deleted project was
+confirmed on 2026-12-04. The other four items were decided on 2026-12-06 by the product owner's delegate, acting on a delegation recorded in
+this session; the record below is that decision and not a legal opinion. No legal or privacy review has happened.
 
 ## Question
 What must TraceX promise about uploaded source code and account data?
@@ -10,20 +11,29 @@ What must TraceX promise about uploaded source code and account data?
 - Uploaded archives and snapshots are stored in a local object store. Evidence holds locators and digests, not code (Blueprint rule).
 - Model-provider keys go only through the secret store.
 - Audit events keep ids, event type, decision and request id, no code and no passwords.
-- Retention starting values (ADR-016): temp uploads 24 h, raw diagnostics 7 days, audit 90 days, backups 30 days.
-- A project can be deleted, and the purge job that removes its rows and stored objects is built (ADR-027): it runs after
-  `project_purge_grace_seconds` (now 48 h, decided below) and keeps audit and security events with the project reference cleared. Backups are
-  not touched by it.
+- Retention values (ADR-016, set on 5 December 2026): temp uploads 24 h, raw diagnostics 30 days, audit 365 days, backups 35 days.
+  Only audit retention is enforced today (monthly partitions dropped by the maintenance pass); the other two are declared and unenforced.
+- A project can be deleted, and the purge job that removes its rows and stored objects is built (ADR-027) and run by the maintenance pass
+  every 15 minutes (ADR-034): it acts after `project_purge_grace_seconds` (now 48 h, decided below) and keeps audit and security events with the
+  project reference cleared. Backups are not touched by it.
 - Accounts hold an email address and a password hash (ADR-015).
 
-## Decisions needed
-1. Is customer source code allowed to leave the host (sent to a model provider)? Today only a fake provider exists.
-2. Retention periods: keep, shorten or lengthen the values above.
-3. Deletion: how fast after a user asks, and does it include backups. **Decided on 2026-12-02 for the live system, see below; backups are still open.**
-4. Where data may be stored (region).
-5. Which privacy rules apply (the product owner has not named any).
+## Decisions
+1. **Source leaving the host.** Customer source may leave the host to a model provider only when the operator has connected their own provider
+   key and the run uses agents. Rules-only mode never sends source off the host. Four provider adapters exist (openai, anthropic, gemini,
+   openrouter); a scan sends source only when the account has code sharing on and the scan names a ready connection (ADR-033, ADR-037).
+2. **Retention periods.** The values in `configs/limits.json` are the decision, and this ADR quotes no separate ones: temp uploads 24 h,
+   raw diagnostics 30 days, audit 365 days, backups 35 days. Audit retention is enforced by the partition drop; the other two are declared and
+   unenforced, and `docs/foundation/known-gaps.md` says so.
+3. **Deletion.** Decided on 2026-12-02, confirmed on 2026-12-04: a deleted project is restorable for 48 hours and then deleted permanently.
+   Deletion on request works through project delete, which is the same path. The purge does not reach backups; they follow
+   `backup_retention_days` (35 days).
+4. **Region and hosting.** Moves to R6 in the [roadmap](../roadmap.md) with the server work: no region is promised until there is a
+   deployment to promise it about.
+5. **Which privacy rules apply.** R1 has no users other than the operator, so user rights are recorded as not applicable until real users
+   exist. Deletion on request still works through project delete. This must be revisited before the first external user.
 
-## Decision
+## Deletion in detail (item 3)
 **Deletion (item 3), decided by the product owner on 2026-12-02.** After a user deletes a project there is a **48-hour window**
 in which the owner can restore it. After that window the code, the stored objects and the reports are deleted permanently.
 
@@ -53,9 +63,8 @@ How it is built:
   wait past the window, then restore is refused and the purge still removes every row and object; the boundary instant; owner
   only; idempotent retry) and the matrix row in `docs/security/authorization-matrix.md`.
 
-Still open, and not decided by this record: whether source code may leave the host for a model provider (item 1), retention
-periods (item 2), whether deletion reaches backups (the 30-day backup value in ADR-016 is untouched and the purge does not
-touch backups), where data may be stored (item 4) and which privacy rules apply (item 5).
+All five items are decided above. What remains is not a decision but a dependency: region and hosting wait for R6, and item 5 has to be
+revisited before the first external user.
 
-Not built: nothing schedules the purge job yet (`docs/foundation/known-gaps.md`). Until it is scheduled a deleted project is
-purged only when an operator runs it, so the 48 hours is a lower bound on how long the data exists, not a promise of when it goes.
+The purge is scheduled: the maintenance pass runs it every 15 minutes (ADR-034), so the 48 hours is a lower bound on how long the data
+exists rather than an instant, and a deployment that never starts the service purges nothing.
