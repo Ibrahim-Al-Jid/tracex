@@ -37,10 +37,13 @@ updates:
     groups:
       backend-images:
         patterns: ["*"]
-    # Python major versions are decided deliberately: the image decides the interpreter the backend runs on.
+    # Python versions are decided deliberately: the image decides the interpreter the backend runs on. Minor versions
+    # are ignored too, because 3.12 to 3.15 is a minor bump to Dependabot. The dev test database `pgserver` has no wheels
+    # past Python 3.12 (0.1.4, its latest release), so tests cannot run on a newer interpreter. Revisit when the test
+    # database is replaced or pgserver ships wheels for a newer Python (see the CHANGELOG entry on the deferral).
     ignore:
       - dependency-name: python
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: docker
     directory: /apps/web
     schedule: {interval: weekly, day: monday}

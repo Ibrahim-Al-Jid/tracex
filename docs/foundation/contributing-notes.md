@@ -14,6 +14,13 @@ the ADRs and [structure.md](structure.md).
 - The generated contract files (`contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts`)
   are committed and checked by CI. Regenerate them in the same commit as the change that moves them; never resolve a
   conflict in them by hand.
+- Stage by path, never with `git add -A` or `git add .`: a leftover untracked directory goes in with it. Look at
+  `git status` and `git diff --cached --stat` before every commit. CI fails a pull request that adds more than 500
+  files or 5 MiB (`scripts/check_change_size.py`); a change that is large on purpose takes the `large-change` label.
+- Before a push, run `make no-key-checks` (it includes the version manifest, the authorization matrix and the CI-file
+  lint). The generated files go stale when their source moves, and CI is a slow way to find out.
+- `secret-scan` reads the history of the commit under test, not every branch. A finding there is in this branch or in
+  main, never in someone else's branch.
 - Web: `cd apps/web && npm ci`, then `npm test` (vitest), `npm run lint`, `npm run typecheck` and `npm run build`.
   The Playwright journeys need a browser once (`npx playwright install chromium`), then `npm run test:e2e`. They
   start the dev server on 127.0.0.1:4173 themselves and answer the API by route interception, so no backend and no
