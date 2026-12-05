@@ -1,6 +1,6 @@
 # Local stack: PostgreSQL, one-shot migration, API, review worker, maintenance, web.
 # Credentials below are local-only placeholders. Real secrets live in .env (git-ignored).
-# Verification status: see docs/foundation/docker.md (written, config checked in CI, not yet run on a Docker host).
+# Verification status: see docs/foundation/docker.md. The `docker` CI job builds and starts this whole stack on every pull request and runs the smoke tests against it.
 services:
   postgres:
     image: postgres:16
