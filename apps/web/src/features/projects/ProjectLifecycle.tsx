@@ -27,8 +27,8 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
       <section aria-labelledby="lifecycle-h" className="rounded-lg border border-warn/40 bg-warn-soft p-4">
         <h2 id="lifecycle-h" ref={deletingHeading} tabIndex={-1} className="text-sm font-semibold">This project is being deleted</h2>
         <p className="mt-1 text-sm text-fg-muted">
-          {name} and everything under it stay readable until the restore window closes. Restoring brings it back
-          unchanged.
+          {name} and everything under it are out of reach while it is deleted: every page under it answers 404.
+          Restoring it while the window is open brings it back unchanged.
         </p>
         {restore.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(restore.error)}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -65,7 +65,8 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
       <Dialog open={confirming} onClose={() => setConfirming(false)} labelledBy="delete-confirm-h">
         <h2 id="delete-confirm-h" className="text-sm font-semibold">Delete {name}?</h2>
         <p className="mt-1 text-sm text-fg-muted">
-          Its artifacts, reviews and findings stop being used, and the project can be restored until the window closes.
+          Its artifacts, reviews and findings stop being readable, and the project can be restored until the window
+          closes.
         </p>
         <div className="mt-4 flex items-center justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>Keep project</Button>
