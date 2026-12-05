@@ -66,6 +66,7 @@ apply to it unchanged.
 | Project sections | One `nav` named "Project sections" on every project screen, exactly one link marked `aria-current="page"`, keyboard order following the visual order. | Pass. |
 | Rename dialog | A native `<dialog>`, so focus is contained, Escape closes it and focus returns to the Rename button; the field has its own label; an empty or long name is marked `aria-invalid` and explained in an alert; the heading that carries the new name takes focus on success. | Pass. |
 | Delete and restore | The confirmation is a native `<dialog>` with the project's name in its heading; the restore window is explained in text, not only in the warning colour; each outcome is written into a `role="status"` that also takes focus. | Pass. |
+| Inventory | The snapshot picker is a native `<select>` with its own label; the file list is a plain list, each row a path, a language badge and a parse state, so the state is text and not only colour; the two empty states are different sentences rather than one; a long path wraps instead of scrolling the page at 320px. | Pass. |
 | Asset exposure and criticality | Each select points at its own visible label, its target is at least 24px tall, "unknown" is an offered answer and the text says what each answer changes. | Pass after a fix. Both selects were previously named by an `aria-label` that repeated the visible label, which reads the same thing twice in some screen readers. |
 
 Not re-measured: the new screens use the colour tokens the earlier pass fixed (subtle text and the success tint in light
