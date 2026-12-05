@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: Dependabot no longer opens Python image minor bumps (owner 1)
+The Python 3.12 to 3.15 image bump (Dependabot, closed) breaks the build and waits for the test-database swap (see the deferral entry). `.github/dependabot.yml` already ignored Python majors for the `/backend` image; it now ignores minors too, so it does not reopen. Config only; CI is the check.
+
 ## Final development cleanup
 - Replace OIDC wording in the Blueprint, roadmap and phase 1 plan with email and password sign-in as built (ADR-015, ADR-021). Wording change only; no code, no test run.
 - Docs contradictions sweep: `project-status.md` now matches the tool-error policy and failure logging already in the code; `licence-decisions.md` no longer cites the removed release manifest as a live link. Whole docs tree checked for broken links and ADR index mismatches: no others found. Docs only; no code, no test run.
