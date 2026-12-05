@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import os
 import stat
 from pathlib import Path
@@ -75,3 +77,23 @@ def test_malformed_references_are_refused(tmp_path: Path, ref: str) -> None:
     store = LocalSecretStore(tmp_path / "s", KEY)
     with pytest.raises(KeyError):
         store.get(ref)
+
+
+def test_a_stored_secret_round_trips_under_a_labelled_derivation(tmp_path: Path) -> None:
+    """The Fernet key is derived with HKDF under a purpose label and its own salt, not a plain SHA-256 of a fixed
+    prefix: the session secret also signs CSRF tokens and idempotency keys."""
+    store = LocalSecretStore(tmp_path / "s", KEY)
+    ref = store.put("sk-test-secret-value")
+    assert store.get(ref) == "sk-test-secret-value"
+    bare = base64.urlsafe_b64encode(hashlib.sha256(b"tracex-secret-store" + KEY).digest())
+    key_in_use = base64.urlsafe_b64encode(store._fernet._signing_key + store._fernet._encryption_key)
+    assert key_in_use != bare, "the Fernet key must not be a bare SHA-256 of a fixed prefix and the session secret"
+
+
+def test_rotating_the_session_secret_orphans_every_stored_key(tmp_path: Path) -> None:
+    """The documented consequence of deriving from the session secret: a rotation makes stored model keys unreadable,
+    which is "secret not available" to the caller and has to be re-entered."""
+    root = tmp_path / "s"
+    ref = LocalSecretStore(root, KEY).put("sk-test-secret-value")
+    with pytest.raises(KeyError, match="not available"):
+        LocalSecretStore(root, b"different-key-material").get(ref)

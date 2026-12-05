@@ -7,13 +7,14 @@ in one directory. Production uses a managed secret store behind the same port (A
 from __future__ import annotations
 
 import base64
-import hashlib
 import os
 import uuid
 from pathlib import Path
 from typing import Protocol
 
 from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 
 class SecretStoreUnavailable(Exception):
@@ -31,11 +32,22 @@ class SecretStore(Protocol):
 
 
 class LocalSecretStore:
+    """Model-provider keys, encrypted at rest under a key derived from the session secret.
+
+    The derivation is HKDF-SHA256 with a purpose label and its own salt, not a bare SHA-256 of a fixed prefix: the
+    session secret is also the CSRF and idempotency key, and a labelled derivation keeps this use separated from those
+    rather than handing out a plain digest of a value that signs other things. The consequence to know: rotating the
+    session secret changes the derived key, so every stored model key becomes unreadable ("secret not available") and
+    has to be entered again.
+    """
+
     def __init__(self, root: Path, key_material: bytes) -> None:
         self.root = root
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.root.chmod(0o700)  # mkdir's mode is cut by the umask and ignored for a directory that already exists
-        self._fernet = Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"tracex-secret-store" + key_material).digest()))
+        derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=b"tracex-secret-store",
+                       info=b"tracex local secret store v1").derive(key_material)
+        self._fernet = Fernet(base64.urlsafe_b64encode(derived))
 
     def _path(self, ref: str) -> Path:
         name = ref[9:]
