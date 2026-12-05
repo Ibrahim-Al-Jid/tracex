@@ -48,6 +48,13 @@ Prerequisite: Docker Desktop running.
 ```
 CI builds and runs this compose stack on every pull request; the scripts themselves have not been run on Windows. See `docs/foundation/docker.md` for exactly what is verified. The stack includes the review worker (bubblewrap inside the container, so the worker service relaxes seccomp, AppArmor and the masked `/proc` paths, see the Docker doc), and the CI job runs a real scan through it; that has been run in CI on a Linux runner only, not on Windows or any other Docker host. `start.sh` and `stop.sh` are the shell equivalents.
 
+## Licence
+
+AGPL-3.0-or-later. The full text is `LICENSE` in this repository. Copyright Ibrahim Hamdy and contributors.
+
+The AGPL's network clause applies to this project: if you run a modified version as a network service, you must offer
+its users the corresponding source.
+
 ## Where things are
 - `docs/adr/`: decisions (ADR-018 deferred and ADR-019 partly decided; ADR-025 is accepted as a recorded deferral, and its 4 Dec 2026 amendment, which takes secret findings out of R1 scope and moves them to X1, is accepted by Ibrahim Hamdy (delegated); the rest are accepted, except ADR-038, which is proposed for R1.7)
 - `docs/foundation/`: known gaps, the dead and unnecessary file report, version and licence manifest, Docker status
