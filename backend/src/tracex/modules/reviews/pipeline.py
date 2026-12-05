@@ -87,6 +87,20 @@ def _check_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
         raise RunCancelled()
 
 
+def _finish_cancelled(conn: Connection, job: leases.ClaimedJob, now: datetime) -> None:
+    """Make the run row terminal as cancelled, close its open stages and close the job.
+
+    The run row is written here because a run can end cancelled without the owner's stop having written it: a tool that
+    a failing sibling stopped raises ``ToolCancelled``, which reaches this handler while the run row still says
+    running. It used to be closed through the job and the stages only, so the run stayed ``running`` with no report and
+    nothing recorded why it stopped. A run that already ended is left as it is.
+    """
+    conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n "
+                      "WHERE id=:r AND ended_at IS NULL"), {"n": now, "r": job.run_id})
+    _close_open_stages(conn, job, now, None, None)
+    leases.finish(conn, job, "cancelled")
+
+
 def _set_run(conn: Connection, job: leases.ClaimedJob, state: str, now: datetime, terminal: bool = False) -> None:
     conn.execute(
         text("UPDATE review_runs SET state=:s, started_at=COALESCE(started_at,:n), "
@@ -297,8 +311,7 @@ def process_job(
                         outcomes, model_enabled=specialists is not None)
     except RunCancelled:
         with engine.begin() as c:
-            _close_open_stages(c, job, now, None, None)
-            leases.finish(c, job, "cancelled")
+            _finish_cancelled(c, job, now)
         return "cancelled"
     except leases.StaleLease:
         raise
@@ -316,8 +329,7 @@ def process_job(
             # "cancelled", which is a race in the state the owner is shown.
             log.error("run cancelled instead: a stop was recorded while this attempt was working")
             with engine.begin() as c:
-                _close_open_stages(c, job, now, None, None)
-                leases.finish(c, job, "cancelled")
+                _finish_cancelled(c, job, now)
             return "cancelled"
         reason = failure_reason(exc)
         with engine.begin() as c:
