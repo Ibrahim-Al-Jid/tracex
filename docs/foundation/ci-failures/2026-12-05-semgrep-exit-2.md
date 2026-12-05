@@ -85,7 +85,7 @@ proof that it happened earlier. Everything below uses the 368 shard jobs from 11
 | Peak RSS of the tool in the hits I read | about 20 MB (12 MB on 4 December) |
 
 By how many `backend-tests` jobs were running at the same moment (overlap with other jobs in the 804, a stand-in for
-runner and registry load, not a measurement of the runner's own load):
+busy periods on shared infrastructure, not a measurement of any runner's load):
 
 | Overlapping shard jobs | Shard jobs | Hits | Rate |
 | --- | --- | --- | --- |
@@ -98,8 +98,10 @@ shard 4 had 8 hits, shard 1 had 6, shard 2 had 5, shard 3 had 1.
 
 What this supports, and what it does not:
 
-- The rate rises with overlap: 3.3%, 5.5% and 8.8% across the three buckets, in the same direction as a loaded-runner
-  or shared-resource cause. That is a correlation in a sample of 20 hits. The buckets are also confounded with time of
+- The rate rises with overlap: 3.3%, 5.5% and 8.8% across the three buckets. This is a weaker lead than it looks: every
+  shard job runs on its own GitHub-hosted virtual machine (`runs-on: ubuntu-24.04`), so overlapping jobs do not share a
+  CPU or memory with each other. If the overlap matters it matters through something shared (the artifact or package
+  cache, the GitHub-side infrastructure, or the time of day), which this count cannot tell apart. That is a correlation in a sample of 20 hits. The buckets are also confounded with time of
   day and with which branches were busy, so it is evidence for a hypothesis, not a cause.
 - It does not point at a memory ceiling (about 20 MB peak against an 8 GiB limit) or at the 120 s tool timeout (hits
   end at 17 to 25 s). Those two stay ruled out as before.
