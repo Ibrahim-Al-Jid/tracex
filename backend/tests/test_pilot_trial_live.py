@@ -3,7 +3,8 @@
 Skipped unless ``TRACEX_TRIAL_OUT`` names a results file (JSON lines) and Semgrep is at the analyzer tool root. It is a
 runner, not a test of behaviour: it asserts only that the harness did its job, never that a result is good.
 
-* Development cases only. A holdout case id is refused before anything is read or sent (holdout discipline).
+* Development cases only by default. A holdout case id is refused before anything is read or sent (holdout discipline).
+  The one exception is ``TRACEX_TRIAL_HALF=holdout`` with a frozen ``TRACEX_TRIAL_CONFIG_DIGEST`` (see ``holdout_cases``).
 * ``TRACEX_TRIAL_MODE=rules`` scans with no model connection (the product's static part, the R arm); ``hybrid`` names a
   model connection built from ``TRACEX_TEST_<PROVIDER>_API_KEY`` and switches account code sharing on, so source of
   public third-party repositories goes to the provider. Never point it at private code.
@@ -21,6 +22,7 @@ import logging
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -63,6 +65,31 @@ def trial_zip(src: Path) -> bytes:
         if (f.suffix in SOURCE_EXT or f.name in {".npmrc", "package-lock.json", "npm-shrinkwrap.json"}) and f.stat().st_size <= MAX_FILE:
             files[rel.as_posix()] = f.read_bytes()
     return zip_bytes(files)
+
+
+def holdout_cases() -> list[dict]:
+    """The R1 pilot's holdout run: R on all 24 holdout cases, HM on the 10 declared in ``hm-subset-v1.json``.
+
+    Refused unless ``TRACEX_TRIAL_CONFIG_DIGEST`` names a frozen configuration that ``holdout_guard.check`` accepts (the
+    thresholds are approved, the split matches the labels, and that digest has no earlier holdout run). The scan result is
+    not read here and nothing about a case can change which cases run: the subset file was committed before any ran.
+    """
+    sys.path.insert(0, str(repo_root() / "evaluation"))
+    from tracex_eval import holdout_guard
+
+    digest = os.environ.get("TRACEX_TRIAL_CONFIG_DIGEST", "")
+    holdout_guard.check(digest)
+    sys.path.insert(0, str(repo_root() / "evaluation" / "tools"))
+    import freeze_config
+
+    # The files that make the configuration are hashed now, so a change after the freeze refuses the run.
+    assert freeze_config.config()["config_digest"] == digest, "the tree is not the frozen configuration"
+    split = json.loads((CORPUS / "split.json").read_text())
+    subset = json.loads((repo_root() / "evaluation" / "reports" / "hm-subset-v1.json").read_text())
+    wanted = set(subset["hm_cases"] if MODE == "hybrid" else subset["r_cases"])
+    assert wanted <= set(split["holdout"]) and len(wanted) == (10 if MODE == "hybrid" else 24)
+    cases = json.loads((CORPUS / "cases.json").read_text())["cases"]
+    return [c for c in cases if c["id"] in wanted]
 
 
 def development_cases() -> list[dict]:
@@ -128,7 +155,7 @@ def test_trial(env, tmp_path):  # noqa: ANN001, F811
                 captured.append(f"{record.getMessage()[:160]}" + detail)
 
     logging.getLogger("tracex").addHandler(_Grab())
-    for case in development_cases():
+    for case in (holdout_cases() if os.environ.get("TRACEX_TRIAL_HALF") == "holdout" else development_cases()):
         captured.clear()
         if case["id"] in done:
             continue
