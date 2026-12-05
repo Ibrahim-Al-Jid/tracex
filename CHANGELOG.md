@@ -11,6 +11,7 @@ Tonight one contributor's branch carried a stray 37,539-file commit (a leftover 
 Not changed: branch protection (required checks) and the Semgrep exit-2 policy; both are Ibrahim's decisions.
 
 ## Final development cleanup
+- CI: the failure-only log step of the real end-to-end job used `tail -100 /tmp/api.log /tmp/worker.log`, which GNU tail rejects with several files, so a failed run printed no API or worker log. It now uses `tail -n 100`. Checked with GNU tail here (old form errors, new form prints both files); the job itself runs only in CI.
 - Replace OIDC wording in the Blueprint, roadmap and phase 1 plan with email and password sign-in as built (ADR-015, ADR-021). Wording change only; no code, no test run.
 - Docs contradictions sweep: `project-status.md` now matches the tool-error policy and failure logging already in the code; `licence-decisions.md` no longer cites the removed release manifest as a live link. Whole docs tree checked for broken links and ADR index mismatches: no others found. Docs only; no code, no test run.
 - Align registry states and functional fixtures; retain the requirement for supported evidence before validation.
