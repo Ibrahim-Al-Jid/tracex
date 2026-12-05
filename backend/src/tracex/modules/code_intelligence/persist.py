@@ -38,6 +38,9 @@ def persist_index(conn: Connection, project_id: Any, snapshot_id: Any, index: Co
         conn.execute(
             text("INSERT INTO code_edges(id,project_id,snapshot_id,source_id,target_id,relation,resolution_state) "
                  "VALUES (:id,:p,:s,:src,:tgt,:rel,:st)"),
-            [{"id": _id(s, "edge", e.source, e.relation, e.target or "", str(e.line), e.reason or ""), "p": p, "s": s,
-              "src": sym_ids[e.source], "tgt": sym_ids[e.target] if e.target else None, "rel": e.relation, "st": e.state}
-             for e in index.edges])
+            # One row per edge id. The id is derived from source, relation, target, line and reason, so a route with several
+            # unresolved handlers on one line yields identical edges; inserting them all hit pk_code_edges and failed the scan.
+            list({row["id"]: row for row in (
+                {"id": _id(s, "edge", e.source, e.relation, e.target or "", str(e.line), e.reason or ""), "p": p, "s": s,
+                 "src": sym_ids[e.source], "tgt": sym_ids[e.target] if e.target else None, "rel": e.relation, "st": e.state}
+                for e in index.edges)}.values()))

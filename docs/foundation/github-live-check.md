@@ -9,7 +9,7 @@ You need the GitHub App's private key. It stays in the vault: do not put it in t
 CI. Save it to a file only you can read, for example `chmod 600 /path/to/app.pem`.
 
 The App id and installation id are not secrets. Values for the current App: id `6054458`, installation `188919860`
-(Contents and Metadata, read-only).
+(Contents and Metadata, read-only; the live installation also reports `actions: read`, see below).
 
 ```sh
 cd backend
@@ -26,7 +26,7 @@ pytest tests/test_github_live.py -v -rs
 
 Without the three variables every test in the file is skipped, so CI is unaffected.
 
-The tests only read. They check that the installation grants contents and metadata read-only and is not suspended,
+The tests only read. They check that the installation grants contents and metadata and every permission it has is read, and is not suspended,
 that a pinned snapshot of the default branch resolves to a 40-character commit and normalises to identical bytes twice,
 and that an unknown ref is reported as `RefNotFound` rather than as a server error.
 
@@ -46,3 +46,26 @@ This does not exercise the App JWT, the installation token or the private-reposi
 
 - The App JWT and installation token exchange against GitHub.
 - A private repository fetch and a revoked installation, end to end.
+
+## Run with the App key on 2026-12-05 (real GitHub, Ibrahim Hamdy's own account)
+
+Run by the agent, from `main` at `637b6d7`, with the App key read from the vault into a private file (not printed, not
+committed). Not run in CI.
+
+- `tests/test_github_live.py`: 3 passed after one test change. The first attempt failed on the installation test: the
+  live installation reports `{actions: read, contents: read, metadata: read}`, and the test pinned the names to contents
+  and metadata. The product only requires every level to be `read` (`only_reads`), so the product was right and the
+  test was too strict. It now asserts contents and metadata are present and every level is read. Whether to remove
+  `actions: read` from the App is the owner's decision; it is read-only and does not weaken the read-only rule.
+- Through the real API and database with the real client (not the stub): `POST /v1/github/installations` for
+  `188919860` answered 201 `active`; the repository list returned one repository, `Ibrahim-Al-Jid/tracex`
+  (public, default branch `main`); `POST /v1/projects/{id}/github-intakes` for that repository answered 201 with
+  commit `637b6d761d80406121815116c6f8f25cc7343931`, which is also what `GET /repos/Ibrahim-Al-Jid/tracex/commits/HEAD`
+  returned from GitHub at the same time. A scan on the stored snapshot was accepted (202); its worker run was not
+  executed in this check.
+- `octocat/Hello-World` (outside the installation): 422 `github_repository_not_granted`. Ref `no-such-ref-x`: 422
+  `github_ref_not_found`.
+
+So the App JWT, the installation token exchange, the real zipball fetch and the two refusals are now verified. Not
+verified: a private repository (the only granted repository is public), a revoked or suspended installation, and the
+rate-limit paths.

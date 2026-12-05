@@ -33,7 +33,10 @@ def client() -> HttpGitHubClient:
 def test_installation_is_read_only_and_active(client):
     installation = client.get_installation(INSTALLATION)
     assert not installation.suspended
-    assert set(installation.permissions) <= {"contents", "metadata"}
+    # The product refuses an installation unless every permission is read (`only_reads`), and this asserts the same
+    # thing. It used to also pin the names to contents and metadata, which the live installation fails: it was
+    # granted `actions: read` as well. That is read-only and the product accepts it.
+    assert {"contents", "metadata"} <= set(installation.permissions)
     assert all(level == "read" for level in installation.permissions.values())
 
 
