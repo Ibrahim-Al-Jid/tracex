@@ -87,7 +87,7 @@ export function ResetConfirmPage() {
         The link works once and expires. If it has expired, request a new one from the sign-in screen.
       </p>
 
-      <form className="mt-6 max-w-sm" noValidate onSubmit={submit} aria-label="Set a new password">
+      <form className="mt-6 max-w-sm" noValidate onSubmit={submit} aria-label="Reset your password">
         <Label htmlFor="reset-password">New password</Label>
         <Input
           id="reset-password"
