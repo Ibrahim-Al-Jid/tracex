@@ -123,7 +123,7 @@ def test_full_probe_every_forbidden_action_fails(dirs, tmp_path, monkeypatch) ->
     assert probe["symlink_escape_read"]["succeeded"] is False, probe["symlink_escape_read"]
     # pid namespace: only a handful of pids visible, none of the host's
     assert len(probe["visible_pids"]) < 15
-    assert probe["nproc_limit"][0] == 256
+    assert probe["nproc_limit"][0] == 256 + res["uid_tasks"]  # the profile's 256 is what the sandbox may add to the user's own tasks
     assert probe["cpu_limit"][0] == 120
     if PODMAN:  # Podman has no RLIMIT_AS flag; the memory bound is the cgroup limit (ADR-040)
         assert res["backend"] == "podman"
@@ -290,3 +290,32 @@ def test_malformed_fixed_env_in_tool_definition_is_rejected(dirs, tmp_path) -> N
     (tool_dir / "bad.json").write_text(json.dumps({"id": "bad", "argv": ["/usr/bin/true"], "fixed_env": {"lower": "x"}}))
     res = run_runner(base(dirs, tool_id="bad", tool_dir=str(tool_dir)))
     assert res["status"] == "rejected" and "fixed_env" in res["error"]
+
+
+@pytest.mark.skipif(PODMAN, reason="a container's process cap is the container's own; the bwrap cap is the user's")
+def test_the_process_cap_counts_what_the_sandbox_adds_not_what_the_host_user_already_runs(dirs, tmp_path) -> None:
+    """RLIMIT_NPROC is compared with the real user's whole task count. With a bare cap of N, a host where the user
+    already runs N tasks cannot start the sandbox at all, and one a few short of N starts it but kills Semgrep half way
+    (exit 2, a different stderr each time). That was the intermittent red CI: the cap is now on top of the baseline."""
+    tool_dir = tmp_path / "tools"
+    tool_dir.mkdir()
+    (tool_dir / "true.json").write_text(json.dumps({"id": "true", "version": "1", "argv": ["/usr/bin/true"],
+                                                    "profile": "static-offline", "ok_exit_codes": [0]}))
+    sys.path.insert(0, str(RUNNER.parent))
+    try:
+        import runner as runner_module
+    finally:
+        sys.path.pop(0)
+    cap = 40
+    release = threading.Event()
+    threads: list[threading.Thread] = []
+    try:
+        while runner_module.uid_task_count() < cap + 30:  # the host user now runs more tasks than the whole cap
+            t = threading.Thread(target=release.wait, daemon=True)
+            t.start()
+            threads.append(t)
+        res = run_runner({**base(dirs), "tool_id": "true", "tool_dir": str(tool_dir), "limits": {"max_processes": cap}})
+    finally:
+        release.set()
+    assert res["status"] == "ok", res
+    assert res["uid_tasks"] >= cap + 30

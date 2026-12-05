@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 
 #: The numbers of a failed tool run that are safe to log: they are counts and codes the runner measured, never text from
 #: the tool or from the scanned source. Anything else the runner reports (its stderr tail above all) stays out.
-FAILURE_FACT_KEYS = ("exit_code", "signal", "elapsed_ms", "peak_rss_kb")
+FAILURE_FACT_KEYS = ("exit_code", "signal", "elapsed_ms", "peak_rss_kb", "uid_tasks")
 
 
 #: What a failed tool's stderr was about, as a number from this fixed list (1 is the first entry, 0 means none matched or

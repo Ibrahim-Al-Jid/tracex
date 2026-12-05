@@ -271,7 +271,31 @@ def exit_status(backend: str, returncode: int, *, nonzero_exit_ok: bool, ok_exit
     return "failed"
 
 
-def _limiter(limits: dict):
+def uid_task_count() -> int:
+    """How many processes and threads this user already has, counting zombies, read from /proc.
+
+    RLIMIT_NPROC is compared with the real user's whole task count on the host, not with the tasks of the sandbox that
+    is being started, so a bare cap of N is really "N minus whatever else this user is running". Semgrep needs about a
+    dozen free slots to start (its Python parent, semgrep-core and its worker threads, bwrap's own init): on a busy
+    host with a cap of 256 it died with exit 2 and a different stderr each time (fork refused, a thread that could not
+    start, semgrep-core killed by SIGSEGV when OCaml could not create a domain thread)."""
+    uid, total = os.getuid(), 0
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return 0
+    for name in entries:
+        if not name.isdigit():
+            continue
+        try:
+            if os.stat("/proc/" + name).st_uid == uid:
+                total += len(os.listdir(f"/proc/{name}/task"))
+        except OSError:
+            continue  # the process ended between the listing and the read
+    return total
+
+
+def _limiter(limits: dict, task_baseline: int = 0):
     def apply() -> None:
         os.setsid()
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -280,7 +304,9 @@ def _limiter(limits: dict):
         if "memory_bytes" in limits:
             resource.setrlimit(resource.RLIMIT_AS, (limits["memory_bytes"], limits["memory_bytes"]))
         if "max_processes" in limits:
-            resource.setrlimit(resource.RLIMIT_NPROC, (limits["max_processes"], limits["max_processes"]))
+            # The profile's number is what the sandbox may add, so it is counted on top of what the user already runs.
+            cap = limits["max_processes"] + task_baseline
+            resource.setrlimit(resource.RLIMIT_NPROC, (cap, cap))
         if "max_open_files" in limits:
             resource.setrlimit(resource.RLIMIT_NOFILE, (limits["max_open_files"], limits["max_open_files"]))
         if "max_file_bytes" in limits:
@@ -372,8 +398,9 @@ def run(request: dict) -> dict:
                             request.get("targets"), limits)
     started = time.monotonic()
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    uid_tasks = uid_task_count()
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            preexec_fn=_limiter(limits), env=_runner_env(backend))  # noqa: PLW1509
+                            preexec_fn=_limiter(limits, uid_tasks), env=_runner_env(backend))  # noqa: PLW1509
     status = "ok"
     try:
         stdout, stderr = proc.communicate(timeout=limits["wall_seconds"])
@@ -421,6 +448,7 @@ def run(request: dict) -> dict:
         "container": container if backend == "podman" else None,
         "output_bytes": scratch, "output_files": files,
         "stdout_bytes": len(stdout), "stderr_bytes": len(stderr), "peak_rss_kb": peak_rss_kb,
+        "uid_tasks": uid_tasks,
         "signal": -proc.returncode if proc.returncode < 0 else (proc.returncode - 128 if proc.returncode > 128 else None),
         "stdout_tail": stdout[-2000:].decode("utf-8", "replace"),
         "stderr_tail": stderr[-2000:].decode("utf-8", "replace"),
