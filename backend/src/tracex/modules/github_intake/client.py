@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import json
 import time
+import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
@@ -215,8 +216,12 @@ class HttpGitHubClient:
         stops, keeping nothing, as soon as it passes ``max_bytes``.
         """
         owner, _, name = full_name.partition("/")
-        if not owner or not name or "/" in name:
+        if not owner or not name or "/" in name or ".." in (owner, name):
             raise RepositoryNotGranted()
+        # A ref is a name, never a path: a ".." segment in one would walk the request to another route, and the API's
+        # own pattern for this parameter accepts "." and "/", so it is refused here rather than trusted.
+        if not ref.strip() or ".." in ref.split("/"):
+            raise RefNotFound()
         try:
             response = self._http.request(
                 "POST", f"/app/installations/{installation_id}/access_tokens",
@@ -233,7 +238,7 @@ class HttpGitHubClient:
         token = str(response.json()["token"])
         auth = {"Authorization": f"Bearer {token}"}
         try:
-            found = self._http.get(f"/repos/{full_name}/commits/{ref}", headers=auth)
+            found = self._http.get(f"/repos/{full_name}/commits/{urllib.parse.quote(ref, safe='')}", headers=auth)
         except httpx.HTTPError:
             raise GitHubUnavailable() from None
         if found.status_code in (404, 422):

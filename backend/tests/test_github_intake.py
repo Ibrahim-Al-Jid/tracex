@@ -283,6 +283,40 @@ def test_a_404_on_the_installation_is_still_a_revocation(pem):
         _client(pem, _refusing(404, {}, "Not Found")).get_installation("111")
 
 
+def test_a_ref_with_a_slash_is_quoted_into_the_commit_url(pem):
+    """A branch named ``feature/login`` went into the path as two segments, so GitHub answered 404 and a real branch
+    was reported as a missing ref."""
+    urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        urls.append(str(request.url))
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(201, json={"token": "ghs_x"})
+        if "/commits/" in request.url.path:
+            return httpx.Response(200, json={"sha": SHA})
+        return httpx.Response(200, content=b"PK-bytes")
+
+    assert _client(pem, handler).fetch_snapshot("111", "acme/web", "feature/login", 1024).commit == SHA
+    commit_url = next(u for u in urls if "/commits/" in u)
+    assert "commits/feature%2Flogin" in commit_url
+
+
+@pytest.mark.parametrize("full_name,ref", [("acme/web", "../.."), ("acme/web", "main/../../app"), ("acme/..", "main"),
+                                           ("acme/web", "   ")])
+def test_a_ref_or_repository_that_could_walk_the_route_is_refused_before_any_call(pem, full_name, ref):
+    """The API's own pattern for the ref accepts "." and "/", so nothing upstream refuses these: a ref of ``../..``
+    would address a different route with the installation token."""
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return httpx.Response(201, json={"token": "ghs_x"})
+
+    with pytest.raises((RefNotFound, RepositoryNotGranted)):
+        _client(pem, handler).fetch_snapshot("111", full_name, ref, 1024)
+    assert calls == []  # refused before the token was even asked for
+
+
 def test_no_database_connection_is_held_while_github_is_called(world):
     """The fetch is the slow part. While it runs the request must hold no connection, so no transaction can sit idle
     behind it (the limit #119 documented). The stub reports how many connections are checked out at each call."""
