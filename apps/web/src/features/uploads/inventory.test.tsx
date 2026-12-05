@@ -80,4 +80,23 @@ describe("inventory view", () => {
     expect(await screen.findByText("A review read this snapshot and found no file it could index.")).toBeInTheDocument();
     expect(screen.queryByText("No review has read this snapshot yet, so there is nothing indexed to show.")).not.toBeInTheDocument();
   });
+
+  it("says the inventory could not be read and asks again", async () => {
+    let attempt = 0;
+    setup({
+      ...shell,
+      "GET /v1/projects/p1/artifacts/ver2/inventory": () => {
+        attempt += 1;
+        return attempt === 1
+          ? json(500, { detail: "internal_error" })
+          : json(200, { artifact_version_id: "ver2", snapshot, next_cursor: null, items: [file("server/app.js")] });
+      },
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/ref/);
+    expect(screen.queryByText("No review has read this snapshot yet, so there is nothing indexed to show.")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("server/app.js")).toBeInTheDocument();
+  });
 });
