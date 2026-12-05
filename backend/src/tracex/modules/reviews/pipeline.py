@@ -656,8 +656,10 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         leases.require_current(c, job)
         _check_not_cancelled(c, job)  # last check before publication
         snapshot_id = c.execute(
-            text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) VALUES (:p,:a,:d) RETURNING id"),
-            {"p": p, "a": ctx.av_id, "d": snap.normalized_digest}).scalar_one()
+            text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest,exclusions) "
+                 "VALUES (:p,:a,:d,CAST(:x AS jsonb)) RETURNING id"),
+            {"p": p, "a": ctx.av_id, "d": snap.normalized_digest,
+             "x": json.dumps(plan.exclusions + list(snap.exclusions))}).scalar_one()
         persist_index(c, p, snapshot_id, index)
         files = {f.path: f for f in snap.files}
         # Clusters and decisions come from the analysis stage (D5), computed over the committed static-analysis
