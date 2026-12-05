@@ -50,3 +50,12 @@ file holds the text `npm config set strict-ssl false` as a line of its own, whic
   `ca=` set to an empty value, `registry` in an environment variable) are not measured.
 - Generality. The files come from a code search for the setting, mostly from non-Express projects, and many are old.
 - Dedupe by content. Several files in one organisation are copies of each other; they were not merged.
+
+## Second batch, 5 Dec 2026
+
+A separate measurement with filters this one did not have (not a fork, not archived, an allowed licence, at most
+200 MB, pushed at or after 1 Jan 2024, the file named exactly `.npmrc`), pinned to the commit each repository's default
+branch pointed at: 142 files in 128 repositories, 92 findings in 81 files, 92 of 92 an active setting of a condition
+the check names, and 12 active `cafile`/`ca` lines the check does not name. It is a different selection, so the two
+sets of counts are not comparable. `docs/foundation/npmrc-real-batch-2.md` has the queries, the funnel and the limits;
+`npmrc-real-batch-2.json` has one row per finding with its repository, commit and sha256.
