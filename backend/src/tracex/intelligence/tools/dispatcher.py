@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 
 #: The numbers of a failed tool run that are safe to log: they are counts and codes the runner measured, never text from
 #: the tool or from the scanned source. Anything else the runner reports (its stderr tail above all) stays out.
-FAILURE_FACT_KEYS = ("exit_code", "signal", "elapsed_ms", "peak_rss_kb", "uid_tasks")
+FAILURE_FACT_KEYS = ("exit_code", "signal", "elapsed_ms", "peak_rss_kb", "uid_tasks", "core_exit")
 
 
 #: What a failed tool's stderr was about, as a number from this fixed list (1 is the first entry, 0 means none matched or
@@ -48,8 +48,22 @@ STDERR_CLASSES = (
     r"network|connection|resolve|ssl|certificate",
     r"fatal|crash|segmentation|core dumped|exception",
     r"invalid|parse|syntax|config",
+    # The shapes a Semgrep run fails in that nothing above named. They come last because the first match wins: a line
+    # saying "fatal error" already answers the question with class 9 and a line saying "timed out waiting" with class 1,
+    # and moving these up would renumber every index already recorded in a log. What they add is a class for the
+    # failures that used to report 0, which said only that the text matched nothing we knew.
+    r"rpc subprocess failed",
+    r"semgrep-core exited with",
+    r"unexpected output",
+    r"fatal error",
+    r"can't start new thread|cannot start new thread",
+    r"timed out waiting",
 )
 _STDERR_PATTERNS = tuple(re.compile(p, re.IGNORECASE) for p in STDERR_CLASSES)
+
+#: The phrasings Semgrep uses when its own child process dies with a code, and the code is the only part worth keeping.
+#: The message itself can name a rule file or a path from the scanned repository, so only the integer is ever logged.
+_CORE_EXIT_PATTERNS = (re.compile(r"semgrep-core exited with (\d{1,3})"), re.compile(r"exited with code (\d{1,3})"))
 
 
 def stderr_class(stderr: object) -> int:
@@ -59,10 +73,25 @@ def stderr_class(stderr: object) -> int:
     return next((i for i, pat in enumerate(_STDERR_PATTERNS, 1) if pat.search(stderr)), 0)
 
 
+def core_exit(stderr: object) -> int | None:
+    """The exit code Semgrep's stderr names for its own child process, or None when it names none. Never the text."""
+    if not isinstance(stderr, str) or not stderr:
+        return None
+    for pattern in _CORE_EXIT_PATTERNS:
+        match = pattern.search(stderr)
+        if match is not None:
+            code = int(match.group(1))
+            return code if 0 <= code <= 255 else None  # a process exit status is one byte; anything else is not one
+    return None
+
+
 def failure_facts(outcome: dict[str, Any]) -> dict[str, int]:
     """The loggable facts of a failed run: only the allowed keys, only whole numbers (a string value is dropped)."""
     facts = {k: outcome[k] for k in FAILURE_FACT_KEYS if type(outcome.get(k)) is int}
     facts["stderr_class"] = stderr_class(outcome.get("stderr_tail"))
+    code = core_exit(outcome.get("stderr_tail"))
+    if code is not None:
+        facts["core_exit"] = code
     limit = (outcome.get("limits") or {}).get("memory_bytes") if isinstance(outcome.get("limits"), dict) else None
     if type(limit) is int:
         facts["memory_limit"] = limit
