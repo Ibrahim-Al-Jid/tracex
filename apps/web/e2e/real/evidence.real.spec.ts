@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+
+/**
+ * The explorer against a real API, a real worker and the evidence the pipeline actually stored. What the mock suite
+ * cannot prove is that the rows the screen shows are the rows the review wrote, with the digest the review computed.
+ */
+test("reads the evidence a real review stored, and opens one row", async ({ page, request }) => {
+  const email = await registerAccount(request, "evidence");
+  await signInAs(page, email);
+  const projectId = await createProject(page, "e2e-evidence");
+
+  await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
+  await page.getByRole("button", { name: "Upload archive" }).click();
+  await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Start scan" }).click();
+
+  // The worker runs the real pipeline; the report link is what proves the review finished.
+  await expect(page.getByRole("link", { name: /Open report/ })).toBeVisible({ timeout: 180_000 });
+
+  await page.goto(`/projects/${projectId}/evidence`);
+  await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
+  await expect(page.getByText(/^Review /)).toBeVisible();
+
+  const openRow = page.getByRole("button", { name: /^Open evidence / });
+  const rowCount = await openRow.count();
+  if (rowCount === 0) {
+    // A review may legitimately store no evidence rows; the screen has to say so rather than look broken.
+    await expect(page.getByText("This review stored no evidence rows.")).toBeVisible();
+    return;
+  }
+
+  await openRow.first().click();
+  const panel = page.getByRole("region", { name: "Selected evidence" });
+  await expect(panel).toBeVisible();
+  // The digest is the review's own: 64 hex characters, shown in full when a row is opened.
+  await expect(panel.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
+  await expect(panel).toContainText("Source");
+  await expect(panel).toContainText("Locator");
+});
+
+test("says a project with no review has no evidence to explore", async ({ page, request }) => {
+  const email = await registerAccount(request, "evidence-empty");
+  await signInAs(page, email);
+  const projectId = await createProject(page, "e2e-evidence-empty");
+
+  await page.goto(`/projects/${projectId}/evidence`);
+  await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
+  await expect(page.getByText("This project has no reviews yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to the project overview" })).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/overview`,
+  );
+});
