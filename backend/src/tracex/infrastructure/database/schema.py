@@ -303,6 +303,7 @@ check(upload_intents, "size_positive", "expected_size > 0")
 source_snapshots = table(
     "source_snapshots", c("artifact_version_id", UUID), c("normalized_digest", sa.Text),
     c("commit_sha", sa.Text, nullable=True), c("inventory_ref", sa.Text, nullable=True),
+    c("exclusions", JSONB, default="'[]'::jsonb"),
 )
 project_fk(source_snapshots, "artifact_version_id", "artifact_versions")
 source_snapshots.append_constraint(sa.UniqueConstraint("project_id", "artifact_version_id", "normalized_digest"))
