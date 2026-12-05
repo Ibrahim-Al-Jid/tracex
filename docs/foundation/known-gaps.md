@@ -31,16 +31,21 @@ Stated plainly so nothing is assumed to work.
 - Limits in configs/limits.json are starting values with reasoning in ADR-016; token, model-call, wall-time and retention values have no real-workload evidence.
 - Declared-but-not-enforced limits (6 of them after the queue and review bounds below; listed in ADR-016 and in `_unenforced` in configs/limits.json): openapi_or_policy_bytes, observations_max_bytes, observations_max_records, raw_diagnostic_ttl_seconds, audit_retention_days, backup_retention_days. They are validated on load and never read, so no retention period and no intake size is actually applied. Three that were on this list are read now: `review_wall_seconds` ends a review that uses it (`failed`, reason `review_wall_seconds_exceeded`), `heartbeat_stale_seconds` sets the worker's lease renewal cadence, and `queue_age_alert_seconds` logs a warning for a claimed job that waited past it (`backend/tests/test_enforced_limits.py`). `analyzer_tasks_per_review` is held by construction: the pipeline runs one analyzer task at a time, so no review reaches two, and the value is not read, so bounded parallel execution has to read it before running two at once. `model_calls_per_review` and `total_tokens_per_review` are enforced by the model gateway's shared review budget (`intelligence/models/budget.py`, tested), but no review calls the gateway yet, so no real review is limited by them. The budget counts dispatched generations (12) and charges tokens; cost is recorded per call when the model catalogue carries prices, and the committed catalogue does not carry any yet.
 - RESOLVED (mechanism proven, CI variance not proven; see CHANGELOG): the Semgrep CI flake below. Old note: on the Blueprint-alignment push, the two real-Semgrep end-to-end tests (tests/test_pipeline_e2e.py positive and clean) failed once in CI with a tool exit code outside the accepted set, then passed on re-run with identical code. Cause not found: the failure detail (tool stderr) was not logged. Diagnostics (exit code and stderr tail) are now logged on failure; the cause is still unknown.
-- Open: the tool-run flake that is still happening (5 Dec 2026). Three CI failures in one day ended a run with a tool
-  exit code of 2: `test_a_restart_after_a_resumed_reviewer...` and `test_fixture_suite.py::...[CAP-WK-016-...:clean]`
-  on shard 4, and `test_a_real_stop_request_made_during_the_first_task_stops_the_second_task`. The runner's own facts
-  were `exit_code` 2, 23 to 25 s elapsed, peak RSS about 12 MB, memory limit 8 GiB. All three tests use Semgrep as
-  their only tool. The cause is not proven: that shape does not match the 1 Dec memory-starvation signature (about
-  2 s, empty stderr, reproduced by lowering the address-space ceiling), and it has not been reproduced locally. Two
-  states that used to depend on the race are defined now (a stop interrupted tool is cancelled, a claim of `None` is a
-  `StaleLease`, and the failure log names the tool), which changes what a recurrence looks like and not whether it
-  happens. The next occurrence's log line carries the tool id and `stderr_class`; a reproduction of exit 2 at about
-  24 s with a small peak is the fact still missing. `backend/tests/test_stop_and_job_states.py` pins the two states.
+- Open: the tool-run flake that is still happening (4 Dec 2026, 21:03 to 21:49 UTC, 23:03 to 23:49 Cairo). Three
+  CI failures that evening, all in tests whose only tool is Semgrep:
+  `test_r15_reviewer_close.py::test_a_restart_after_a_resumed_reviewer...` in `backend-tests (4)` (run 47423817345,
+  attempt 1) with `AttributeError: 'NoneType' object has no attribute 'job_id'`, whose log carries no runner facts
+  at all, so its exit code is not known; `test_r15_last_proofs.py::test_a_real_stop_request_made_during_the_first_task_stops_the_second_task`
+  in `backend-tests (1)` (run 47431664934) with the runner's facts `exit_code` 2, 24,956 ms elapsed, peak RSS
+  12,544 KB, memory limit 8 GiB; and `test_fixture_suite.py::test_same_snapshot_gives_the_same_report[CAP-WK-016-cors-any-origin-credentials:clean]`
+  in `backend-tests (2)` (run 47430565857) with `exit_code` 2, 23,323 ms elapsed, peak RSS 12,608 KB, the same
+  memory limit. Exit 2 after 23 to 25 s with a peak of about 12 MB is the common shape. The cause is not proven:
+  that shape does not match the 1 Dec memory-starvation signature (about 2 s, empty stderr, reproduced by lowering
+  the address-space ceiling), and it has not been reproduced locally. Two states that used to depend on the race
+  are defined now (a stop interrupted tool is cancelled, a claim of `None` is a `StaleLease`, and the failure log
+  names the tool), which changes what a recurrence looks like and not whether it happens. The next occurrence's log
+  line carries the tool id and `stderr_class`; a reproduction of exit 2 at about 24 s with a small peak is the fact
+  still missing. `backend/tests/test_stop_and_job_states.py` pins the two states.
 - Evaluation scope: the committed 14-case benchmark subset is chosen by weakness class, not sampled, so its numbers are a
   feasibility and regression signal and not a detection rate over the 223-case benchmark. No case in the benchmark has the one
   weakness class the registered rules cover (CWE-614), so both scopes currently report 0 in-scope cases and 0 findings.
