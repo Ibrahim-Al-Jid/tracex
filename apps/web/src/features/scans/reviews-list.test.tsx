@@ -1,8 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
-import { AppProviders, createQueryClient } from "../../app/providers";
+import { AppProviders } from "../../app/providers";
 import { createTestRouter } from "../../app/router";
 
 type Handler = (init: RequestInit) => Response;
@@ -29,7 +29,8 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
     return typeof h === "function" ? h(init) : h.clone();
   });
   const client = new ApiClient(f as unknown as typeof fetch);
-  const queryClient: QueryClient = createQueryClient();
+  // No retries: this file checks what a failed read renders, and the retry backoff would only make it slow.
+  const queryClient: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createTestRouter(path);
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={router} /></AppProviders>);
   return { calls };
@@ -78,4 +79,23 @@ describe("reviews list", () => {
     expect(screen.getByRole("link", { name: "Go to the project overview" })).toHaveAttribute("href", "/projects/p1/overview");
   });
 
+
+  it("says the reviews could not be read and asks again", async () => {
+    let attempt = 0;
+    const { calls } = setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": () => {
+        attempt += 1;
+        return attempt === 1 ? json(500, { detail: "internal_error" }) : json(200, { items: [review("s1", "completed")], next_cursor: null });
+      },
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByRole("alert")).toHaveTextContent(/Something went wrong|ref/);
+    expect(main.queryByText("No reviews yet")).not.toBeInTheDocument();
+
+    (await main.findByRole("button", { name: "Try again" })).click();
+    await waitFor(() => expect(main.getByText("1 review of this project")).toBeInTheDocument());
+    expect(calls.filter((c) => c === "GET /v1/projects/p1/scans")).toHaveLength(2);
+  });
 });
