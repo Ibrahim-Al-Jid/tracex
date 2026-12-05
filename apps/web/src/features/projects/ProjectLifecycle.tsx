@@ -1,6 +1,6 @@
 // Owner 2, M5: deleting a project and bringing it back while its restore window is open (ADR-019). The screen says
 // what the window means before anything is deleted, and the project stays readable while the deletion is pending.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { describeError } from "../../lib/errors";
@@ -12,6 +12,12 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
   const [confirming, setConfirming] = useState(false);
   const outcome = useRef<HTMLParagraphElement>(null);
   const deleting = state === "deleting";
+  const deletingHeading = useRef<HTMLHeadingElement>(null);
+
+  // The screen changes shape when the deletion starts, so focus moves to the heading that says so.
+  useEffect(() => {
+    if (deleting) deletingHeading.current?.focus();
+  }, [deleting]);
 
   // The outcome is announced and takes focus, so a reader who pressed the button hears what happened next.
   const announce = () => window.setTimeout(() => outcome.current?.focus(), 0);
@@ -19,7 +25,7 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
   if (deleting) {
     return (
       <section aria-labelledby="lifecycle-h" className="rounded-lg border border-warn/40 bg-warn-soft p-4">
-        <h2 id="lifecycle-h" className="text-sm font-semibold">This project is being deleted</h2>
+        <h2 id="lifecycle-h" ref={deletingHeading} tabIndex={-1} className="text-sm font-semibold">This project is being deleted</h2>
         <p className="mt-1 text-sm text-fg-muted">
           {name} and everything under it stay readable until the restore window closes. Restoring brings it back
           unchanged.
@@ -29,7 +35,7 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
           <Button
             size="sm"
             disabled={restore.isPending}
-            onClick={() => restore.mutate(undefined, { onSuccess: () => { announce(); } })}
+            onClick={() => restore.mutate(undefined, { onSuccess: announce })}
           >
             {restore.isPending ? "Restoring…" : "Restore project"}
           </Button>
