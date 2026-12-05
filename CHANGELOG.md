@@ -15,6 +15,7 @@ Ibrahim Hamdy decided on 5 Dec 2026 that building and the pilot run on free mode
 ## Unreleased: the R1 never-run checks that can run now, recorded (owner 1)
 Docs only. Records a private-repository intake, a suspend and unsuspend of the App installation, a real provider 429 on one key and a 200 on the second, a local backup and restore drill and rollback round trip with real rows, and a partial security regression pass. Details, scope and what each did not prove: `docs/foundation/live-runs/2026-12-05-r1-never-run-checks.md`.
 - `docs/releases/r1-release-manifest.md`: the rollback check, drill and security lines now say what ran and what is still a placeholder. Hosting-dependent checks are outside the R1 release scope. No sign-off row was filled.
+- `docs/security/sec-invariant-test-map.md`: SEC-001 to SEC-010 and the R1 threat rows mapped to the tests that cover them, with the gaps listed (SEC-004, SEC-002, SEC-010 partly, none for SEC-006 to 008 which are later releases). It is a reading of the tests, not a traceability the code enforces.
 - Ran: the checks above, by hand and with the repository's own tests. Not run: the full backend suite on this box, Podman isolation, any host drill.
 
 ## Unreleased: R1 closed as a stage with its gaps recorded, and the code-edge defect the trial found (owner 1)
