@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 
 import pytest
@@ -15,17 +16,29 @@ from conftest import alembic_config
 from helpers import make_world  # noqa: F401  (fixture helpers live next to the tests)
 from tracex.infrastructure.database import schema
 
+# Migration 0023 partitions audit_events and security_events by month. The monthly children are created by the
+# migration and the maintenance pass and are not tables schema.py declares: the parent is the declared table.
+_PARTITION_CHILD = re.compile(r"^(audit|security)_events_\d{4}_\d{2}$")
+
+
+def _not_a_partition_child(obj, name, type_, reflected, compare_to) -> bool:  # type: ignore[no-untyped-def]
+    table = name if type_ == "table" else getattr(getattr(obj, "table", None), "name", None)
+    return not (table and _PARTITION_CHILD.match(table))
+
 
 def test_upgrade_on_empty_database_creates_every_table(migrated_url: str) -> None:
     insp = inspect(create_engine(migrated_url))
-    assert set(insp.get_table_names()) - {"alembic_version"} == set(schema.metadata.tables)
+    tables = {t for t in insp.get_table_names() if not _PARTITION_CHILD.match(t)}
+    assert tables - {"alembic_version"} == set(schema.metadata.tables)
 
 
 def test_models_match_migrations(migrated_url: str) -> None:
     """schema.py (the design) and the frozen migrations must not drift."""
     eng = create_engine(migrated_url)
     with eng.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True}), schema.metadata)
+        diff = compare_metadata(
+            MigrationContext.configure(conn, opts={"compare_type": True, "include_object": _not_a_partition_child}),
+            schema.metadata)
     assert diff == []
 
 
@@ -188,7 +201,8 @@ def test_every_check_constraint_in_schema_exists_in_the_migrated_database_and_ba
         for con in table.constraints:
             if isinstance(con, CheckConstraint) and con.name is not None:
                 declared.add((table.name, str(con.name)))
-    present = {(t, n) for t, n in _check_names_in_database(engine) if n.startswith("ck_")}
+    present = {(t, n) for t, n in _check_names_in_database(engine)
+               if n.startswith("ck_") and not _PARTITION_CHILD.match(t)}
     assert declared - present == set(), "declared in schema.py, missing from the migrations"
     assert present - declared == set(), "created by a migration, missing from schema.py"
 
