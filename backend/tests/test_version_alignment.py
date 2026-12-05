@@ -1,4 +1,4 @@
-"""One version string: pyproject, the package and the API title must agree (R1 release alignment)."""
+"""One version string: pyproject, the package and the API title must agree."""
 from __future__ import annotations
 
 import tomllib

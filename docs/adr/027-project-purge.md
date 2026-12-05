@@ -1,6 +1,6 @@
 # ADR-027: Project purge, and the audit trail outliving the project
 
-Status: accepted. R1.1 A3 (project purge job). Schema change in migration 0005.
+Status: accepted. Phase 1.1 A3 (project purge job). Schema change in migration 0005.
 
 ## Context
 Deleting a project only changed its state: `DELETE /v1/projects/{id}` set `state='deleting'`, and every project-scoped route
@@ -68,4 +68,4 @@ differ by more than a few seconds a restore could be accepted just as the purge 
 - The trigger exception is a real hole in "append-only", closed by a transaction-local setting. Any future code that can run
   `SET LOCAL tracex.purge_project` could use it, so it must stay confined to the purge module and be reviewed as such.
 - Backups are untouched: they expire on their own schedule (`backup_retention_days`, also unenforced).
-- Schedules and notifications do not exist yet (R4/R6), so "stops schedules" is limited to jobs and runs today.
+- Schedules and notifications do not exist yet (Phase 4/Phase 6), so "stops schedules" is limited to jobs and runs today.

@@ -109,7 +109,7 @@ def test_registry_declares_the_new_checks_consistently():
                           ("WK-019", "CAP-WK-019-npm-insecure-npmrc", "ic.npm.insecure-npmrc")]:
         assert reg.weaknesses[wk]["capability_refs"] == [cap] and reg.weaknesses[wk]["rule_refs"] == [rule]
         c = reg.capabilities[cap]
-        assert c["tool_id"] == "internal-checks" and c["support_state"] == "experimental" and c["tool_version"] == "2"
+        assert c["tool_id"] == "internal-checks" and c["support_state"] == "implemented" and c["tool_version"] == "2"
         assert reg.tools["internal-checks"]["builtin_rules"][rule] == wk
     assert reg.tools["internal-checks"]["version"] == "2"
     assert not reg.errors
@@ -123,7 +123,7 @@ def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, t
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == wk]
     assert len(findings) >= 1 and findings[0]["locator"]["path"] == path and findings[0]["locator"]["start_line"] == line
-    assert findings[0]["validation_state"] == "needs_review"  # experimental capability: a person still confirms
+    assert findings[0]["validation_state"] == "needs_review"  # implemented capability: a person still confirms
     # the clean fixture of each capability runs in test_fixture_suite.py, which owns the two-database parity setup
 
 

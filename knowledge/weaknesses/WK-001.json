@@ -10,6 +10,5 @@
   "capability_refs": ["CAP-WK-001-express-session"],
   "remediation": "Set cookie.secure to true (and trust proxy correctly behind a TLS-terminating proxy).",
   "limitations": ["Deployment impact is unknown if TLS terminates elsewhere.", "Only the literal secure: false setting is detected; computed values are not."],
-  "source_version": "foundation-spike-1",
-  "status": "experimental"
+  "source_version": "foundation-spike-1"
 }

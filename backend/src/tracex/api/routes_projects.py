@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Project routes: create, list, get, rename, delete, and restore. The domain is in ``modules/projects/service.py``."""
 
 from __future__ import annotations

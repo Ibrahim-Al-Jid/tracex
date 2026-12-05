@@ -69,7 +69,7 @@ LOC = {"path": "app.js", "start_line": 3, "end_line": 3}
 
 
 def _obs(kind="rule_match", supported=False, rule="r1"):
-    cap = {"id": "CAP-1", "tool_id": "semgrep", "support_state": "supported" if supported else "experimental"}
+    cap = {"id": "CAP-1", "tool_id": "semgrep", "support_state": "supported" if supported else "implemented"}
     return {"kind": kind, "rule_id": rule, "weakness_id": "WK-001", "locator": dict(LOC), "payload": {},
             "capability": None if kind == "agent_candidate" else cap}
 
@@ -78,7 +78,7 @@ def _subject(obs, wk="WK-001", paths=("app.js",)):
     return policy.Subject(wk, tuple(obs), {"app.js": 10}, frozenset(paths), frozenset({"r1"}))
 
 
-def test_experimental_capability_stays_needs_review_at_e2():
+def test_implemented_capability_stays_needs_review_at_e2():
     d = policy.evaluate(_subject([_obs()]))
     assert (d.state, d.level) == ("needs_review", "E2")
 
@@ -192,7 +192,7 @@ def _run(env, script, key, seam_kw=None):  # noqa: F811
 
 
 @SEMGREP
-def test_specialist_run_shows_agents_persists_them_and_never_validates_experimental_findings(env):  # noqa: F811
+def test_specialist_run_shows_agents_persists_them_and_never_validates_implemented_findings(env):  # noqa: F811
     eng, a, pid, sid, state = _run(env, _interp, "key-d5-0001")
     assert state == "completed"
     st = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()

@@ -1,4 +1,4 @@
-# GitHub read-only intake (R1.6)
+# GitHub read-only intake (Phase 1.5)
 
 ## The GitHub App
 Ibrahim Hamdy registered the App and installed it on his account. Facts as he gave them: App ID 6054458, installation ID 188919860, permissions Contents read-only and Metadata read-only. The private key is held in the vault, not in this repository, and no value from it is stored here.

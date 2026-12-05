@@ -102,11 +102,11 @@ shares one bucket.
 - **`HEAD` and `OPTIONS`.** No route registers them separately; `HEAD` is answered from `GET`, and there is no
   CORS middleware, so no automatic `OPTIONS` handler exists.
 - **Roles and sharing.** An account is the only principal. There is no team, no sharing and no second role
-  until R6.2, so every check here is "does this belong to the caller", never "is this role allowed".
+  until Phase 6.2, so every check here is "does this belong to the caller", never "is this role allowed".
 - **Rate limits per route.** Limits are per action (`login`, `register`, `password_reset`, `upload`, `scan`,
   `model_connection`, `mutation`), not per route. A route can be added without a new bucket.
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
   that takes an object key, so nothing in the store is addressable from outside.
 - **The worker.** It has no HTTP surface; it claims jobs from the database with leases.
-- **Routes that do not exist yet.** GitHub intake and every R2 to R6 route. When one is added, the drift check
+- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 6 route. When one is added, the drift check
   in this file's test fails until it has a row.

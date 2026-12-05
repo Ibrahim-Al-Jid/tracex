@@ -22,6 +22,5 @@
     "Only advisories in the pinned snapshot are known; newer advisories are missed until the snapshot is refreshed.",
     "Packages absent from the lockfile (not installed from the registry, vendored code) are not inventoried."
   ],
-  "source_version": "osv-snapshot-npm",
-  "status": "experimental"
+  "source_version": "osv-snapshot-npm"
 }

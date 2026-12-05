@@ -1,6 +1,6 @@
 # ADR-035: A statement bound on every connection, and what a cancelled statement answers
 
-Status: accepted. R1 hardening (a gap recorded in `known-gaps.md` since the foundation). No schema change.
+Status: accepted. Phase 1 hardening (a gap recorded in `known-gaps.md` since the foundation). No schema change.
 
 ## Context
 

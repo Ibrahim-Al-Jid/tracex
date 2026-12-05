@@ -8,7 +8,7 @@ build   NETWORK, run by a person, never by the worker or CI. Downloads the OSV e
 verify  Offline. Fails when the committed zip no longer matches the digest and record list in SNAPSHOT.json.
 
 Layout matches what `osv-scanner --offline` reads: <dir>/osv-scalibr/<ecosystem>/all.zip.
-Scope (R1.2, C4 widened from the 80-package list): every reviewed npm advisory in the OSV export, not a curated package list.
+Scope (Phase 1, C4 widened from the 80-package list): every reviewed npm advisory in the OSV export, not a curated package list.
 Left out on purpose: malware reports (MAL-), advisories GitHub has not reviewed, and withdrawn advisories. See
 docs/foundation/dependency-scan.md for what a clean result does and does not mean.
 """

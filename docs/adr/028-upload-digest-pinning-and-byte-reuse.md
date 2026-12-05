@@ -1,6 +1,6 @@
 # ADR-028: Digest pinning and reuse of stored bytes at upload finalize
 
-Status: accepted. R1.1 A4 (upload finalize hardening). Schema change in migration 0005.
+Status: accepted. Phase 1.1 A4 (upload finalize hardening). Schema change in migration 0005.
 
 ## Context
 The reference spike already checked size and digest on the content PUT and validated the archive on finalize, but three things

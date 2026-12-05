@@ -1,6 +1,6 @@
 # Persisted review activity and partial recovery (D6)
 
-D6 builds the R1.5 recovery half of the review pipeline: committed checkpoints, resumable activity,
+D6 builds the Phase 1.4 recovery half of the review pipeline: committed checkpoints, resumable activity,
 a static fallback when a specialist is unavailable, and a partial report whose coverage says exactly
 what ran. ADR-032 is the decision record; this page is the behaviour and how it is verified.
 TRX-05 (persisted stages, agent names and states, stable across reload), TRX-18 (a failed task
@@ -83,8 +83,7 @@ real toolchain, so it runs only where Semgrep and bubblewrap are available).
 
 ## Seams recorded, not invented
 
-- The evidence model from R1.2 exists and is unchanged. The specialist corpus and thresholds from
-  R1.4 do not exist in this repository; the `ModelUnit` seam is where they plug in, and
+  Phase 1.4 do not exist in this repository; the `ModelUnit` seam is where they plug in, and
   `known-gaps.md` records it.
 - `ModelUnit.execute` receives the shared budget, the stable request id and the attempt's usage
   sink; the gateway wiring behind it (adapters, connection selection) is D5's.

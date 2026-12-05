@@ -23,7 +23,7 @@ REF = "E-0123456789ab"
 # --- policy.apply_review scrubs the reviewer's text itself (policy.py `review = _scrubbed(review)`) ---------------------
 
 def _decision(state="needs_review", level="E2"):
-    preds = (policy.Predicate("locator_resolves", "pass", "ok"), policy.Predicate("capability_supported", "fail", "experimental"))
+    preds = (policy.Predicate("locator_resolves", "pass", "ok"), policy.Predicate("capability_supported", "fail", "implemented"))
     return policy.Decision(state, level, "deterministic_rule", preds, (), "policy-v1: base")
 
 
@@ -76,7 +76,7 @@ def test_an_assessment_of_a_predicate_the_policy_did_not_list_is_kept_out_of_the
 # --- exact (state, level) outcomes of a review, from every starting point ------------------------------------------------
 
 def _obs(kind="rule_match", supported=False):
-    cap = {"id": "CAP-1", "tool_id": "semgrep", "support_state": "supported" if supported else "experimental"}
+    cap = {"id": "CAP-1", "tool_id": "semgrep", "support_state": "supported" if supported else "implemented"}
     return {"kind": kind, "rule_id": "r1", "weakness_id": "WK-001", "locator": {"path": "app.js", "start_line": 3, "end_line": 3},
             "payload": {}, "capability": None if kind == "agent_candidate" else cap}
 

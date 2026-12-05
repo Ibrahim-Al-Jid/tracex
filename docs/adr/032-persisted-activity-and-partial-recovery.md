@@ -1,6 +1,6 @@
 # ADR-032: Persisted review activity, checkpoints and partial recovery
 
-Status: **accepted** (2026-12-03), R1.5 (D6). Checked against `modules/reviews/recovery.py`,
+Status: **accepted** (2026-12-03), Phase 1.4 (D6). Checked against `modules/reviews/recovery.py`,
 `intelligence/orchestration/units.py`, `modules/reviews/pipeline.py`, migration 0015 and
 `tests/test_d6_recovery.py`.
 
@@ -61,8 +61,7 @@ are additive; no existing field changed.
   the specialist layer is missing, and coverage says which and why.
 - Resuming trusts committed state only after the digest check; a database that lost or gained rows
   under a checkpoint is a loud failure, not a silent re-scan.
-- The evidence model from R1.2 (ADR-030) exists and is unchanged. The specialist corpus and
-  thresholds from R1.4 do not exist in this repository; nothing here invents them, and the seam is
+  thresholds from Phase 1.4 do not exist in this repository; nothing here invents them, and the seam is
   recorded as a gap in `docs/foundation/known-gaps.md`.
 - **Two seams, not one.** D6's `ModelUnit` seam (`intelligence/orchestration/units.py`) runs a whole unit that
   owns one call or a few. D5's specialists do not plug into it: they run through `SpecialistSeam`
@@ -80,7 +79,7 @@ are additive; no existing field changed.
   Charging the whole reviewer pool instead starved the reviewer for good after any reviewer crash (found by `test_r15_resume`).
   **Gap:** a crash after a repair call, for a task whose first call did write a usage row, is not detectable, so that one call is not charged again on resume.
 
-## Decision: a stop request that breaks the reviewer loop after some reviews (R1.5 close-out)
+## Decision: a stop request that breaks the reviewer loop after some reviews (Phase 1.4 close-out)
 
 A stop (cancel) request is checked before each specialist task and before each reviewer unit. When it lands after the
 reviewer has already finished some units:

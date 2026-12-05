@@ -1,6 +1,6 @@
-# TraceX v3.1 — System architecture
+# TraceX — System architecture
 
-**Status:** proposed design baseline; all product capabilities are planned unless supported by future release evidence. **Owner:** System architecture. [Index](README.md).
+**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** System architecture. [Index](README.md).
 
 ## Architectural decisions
 | ID | Decision | Rationale / rejected alternative |
@@ -10,7 +10,6 @@
 | ADR-003 | PostgreSQL durable jobs and scoped relational memory | transactional consistency; no mandatory vector database |
 | ADR-004 | Private versioned S3-compatible artifacts | large bytes separate from metadata |
 | ADR-005 | Deterministic orchestration and policy enforcement | models cannot grant authority |
-| ADR-006 | Independent evaluation repository | avoid shipping benchmark labels or modes to production |
 | ADR-007 | Separate static and dynamic runtimes | preserve offline static boundary |
 | ADR-008 | Backend-owned OIDC session | browser never stores provider access tokens |
 | ADR-009 | Feature-based modules | one owner for each business invariant |
@@ -46,9 +45,8 @@ flowchart TD
  J --> M[Model gateway]
  M --> P[Approved model provider]
  A --> H[Scoped GitHub integration]
- E[Independent evaluation] --> A
 ```
-Gateway serves SPA route fallback only for non-API paths. `/v1` and auth paths route to FastAPI; no frontend BFF or direct DB/model access. Production static assets are immutable builds. API validates identity and scope, writes jobs in a transaction, returns promptly. Worker claims leases, executes the plan and publishes saved reports. Analyzer receives only bounded read-only inputs and writes bounded outputs; never receives DB credentials or model keys. R5 dynamic runner is a separate trust zone. GitHub access and advisory refresh are controlled integration processes, not analyzer egress.
+Gateway serves SPA route fallback only for non-API paths. `/v1` and auth paths route to FastAPI; no frontend BFF or direct DB/model access. Production static assets are immutable builds. API validates identity and scope, writes jobs in a transaction, returns promptly. Worker claims leases, executes the plan and publishes saved reports. Analyzer receives only bounded read-only inputs and writes bounded outputs; never receives DB credentials or model keys. Phase 5 dynamic runner is a separate trust zone. GitHub access and advisory refresh are controlled integration processes, not analyzer egress.
 
 ## Component ownership
 | Component | Responsibility |
@@ -101,10 +99,10 @@ tracex/
   infrastructure/  configs/  scripts/  tests/  examples/  .github/workflows/
   compose.yaml  .env.example  .gitignore  Makefile
 ```
-Braces indicate directories, not literal paths. This is a planned layout, not scaffolding. Create modules when first needed. Feature modules own domain types, services, repository ports and policies; shared contracts hold cross-module transport only. Persistence implementations live under infrastructure. API routes delegate to services; workers call the same application interfaces. Domain logic MUST NOT import HTTP, vendor SDKs or worker code. Cross-module calls go through public service/port interfaces; no circular imports or direct manipulation of another module's tables. Composition root wires adapters. Unit tests mirror modules; root tests are cross-component integration and E2E. The sibling `tracex-evaluation/` is not a runtime dependency.
+Braces indicate directories, not literal paths. This is a planned layout, not scaffolding. Create modules when first needed. Feature modules own domain types, services, repository ports and policies; shared contracts hold cross-module transport only. Persistence implementations live under infrastructure. API routes delegate to services; workers call the same application interfaces. Domain logic MUST NOT import HTTP, vendor SDKs or worker code. Cross-module calls go through public service/port interfaces; no circular imports or direct manipulation of another module's tables. Composition root wires adapters. Unit tests mirror modules; root tests are cross-component integration and E2E. 
 
 ## Frontend architecture
-Route groups: public `/`, `/auth/*`; private `/projects`, `/projects/:id/{overview,assets,inputs,reviews,findings,evidence,coverage,reports,remediation,assistant}`; `/settings`. Feature gates follow delivery. Route wrappers are UX only; API enforces authorization. TanStack Query owns remote cache keyed by account/project/review; clear on logout or identity switch. Forms use client validation only for feedback; server is authoritative. Poll status with bounded backoff while active and stop at terminal state/unmount. Respect cancellation, network errors and session expiry. Render evidence as text, never executable HTML. Read-only source viewer and redacted copy controls. Model selector on New Review; connection secrets entered in Settings only. Generate TypeScript API types from backend OpenAPI in CI; do not maintain duplicate transport models. Use loading skeletons, empty states, error recovery and accessible labels; no fabricated progress or fake dashboard metrics.
+Route groups: public `/`, `/auth/*`; private `/projects`, `/projects/:id/{overview,assets,inputs,reviews,findings,evidence,coverage,reports,remediation,assistant}`; `/settings`. Feature availability follows implementation and authorization. Route wrappers are UX only; API enforces authorization. TanStack Query owns remote cache keyed by account/project/review; clear on logout or identity switch. Forms use client validation only for feedback; server is authoritative. Poll status with bounded backoff while active and stop at terminal state/unmount. Respect cancellation, network errors and session expiry. Render evidence as text, never executable HTML. Read-only source viewer and redacted copy controls. Model selector on New Review; connection secrets entered in Settings only. Generate TypeScript API types from backend OpenAPI in CI; do not maintain duplicate transport models. Use loading skeletons, empty states, error recovery and accessible labels; no fabricated progress or fake dashboard metrics.
 
 ## Execution architecture
 ```mermaid
@@ -153,7 +151,7 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | intelligence/models | gateway.py, registry.py, capabilities.py, usage.py, retry.py, providers/ | provider I/O and cost accounting |
 | intelligence/memory | working.py, checkpoints.py, retrieval.py, project_context.py, cache.py, retention.py | scoped context and recovery; no duplicate finding history |
 | intelligence/correlation | fingerprint.py, grouping.py, cross_artifact.py, conflicts.py | candidate grouping; never mutates historical report |
-| intelligence/validation | service.py, predicates.py, decisions.py | evidence gates and conditional review |
+| intelligence/validation | service.py, predicates.py, decisions.py | evidence validations and conditional review |
 | infrastructure/database | session.py, repositories/, unit_of_work.py | SQLAlchemy persistence and transaction boundaries |
 | infrastructure/storage | objects.py, checksums.py | object version and digest operations |
 | infrastructure/jobs | leases.py, queue.py, outbox.py | durable job claims and delivery |
@@ -164,7 +162,7 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | worker | main.py, handlers.py | entry point for same application interfaces as API |
 
 ### Frontend internal layout
-`apps/web/src/app/` owns router and provider composition; `pages/` owns route composition only; `features/` owns feature-specific components, hooks and query keys. Add `features/{auth,projects,assets,inputs,reviews,findings,evidence,coverage,models,reports,remediation,assistant,integrations,settings}/` as each release needs them. Shared `components/ui/` contains reusable primitives; charts, forms, tables and feedback are presentation-only. `api/client.ts` owns session-aware fetch, CSRF header, structured errors and request IDs; `generated/` contains generated transport types; `stores/` only transient client UI state; `lib/` contains formatting and utility functions; `styles/` owns theme tokens and responsive rules. Use a single route registry and feature gate source; direct deep links must load or show the correct permission/error state. Never persist API keys or session tokens in browser storage.
+`apps/web/src/app/` owns router and provider composition; `pages/` owns route composition only; `features/` owns feature-specific components, hooks and query keys. Add `features/{auth,projects,assets,inputs,reviews,findings,evidence,coverage,models,reports,remediation,assistant,integrations,settings}/` as each phase needs them. Shared `components/ui/` contains reusable primitives; charts, forms, tables and feedback are presentation-only. `api/client.ts` owns session-aware fetch, CSRF header, structured errors and request IDs; `generated/` contains generated transport types; `stores/` only transient client UI state; `lib/` contains formatting and utility functions; `styles/` owns theme tokens and responsive rules. Use a single route registry and feature availability source; direct deep links must load or show the correct permission/error state. Never persist API keys or session tokens in browser storage.
 
 ### Runtime and definition directories
 | Directory | Contents | Ownership |
@@ -179,12 +177,12 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | policies | access, tools, models, validation, risk, retention, sandbox and remediation policies | relevant owning specification |
 | analyzer-runtime/images | pinned per-tool image builds | platform |
 | analyzer-runtime/runner | bounded execution, resource enforcement, output collection | platform |
-| analyzer-runtime/profiles | distinct static-offline and gated live profiles | platform/security |
+| analyzer-runtime/profiles | distinct static-offline and authorized live profiles | platform/security |
 | infrastructure | gateway, deployment manifests and environment configuration templates | operations |
 | scripts | reviewed developer setup, generation and validation commands | engineering |
 | tests | cross-module integration, contracts, end-to-end and security regressions | QA |
 | examples | synthetic authorized samples only | QA |
-| .github/workflows | CI validation and approved promotion | platform |
+| .github/workflows | CI engineering checks | platform |
 
 ### Dependency and integration rules
 | Caller | Allowed dependency | Prohibited shortcut |
@@ -195,7 +193,6 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | agent runtime | scoped retrieval and model gateway | direct DB writes, shell, external network or grants |
 | findings/reporting | validated evidence and risk interfaces | raw model text as published truth |
 | infrastructure | repository/adapter ports and vendor SDKs | changing domain decisions |
-| evaluation | ordinary API and isolated evaluation assembly | production importing labels or benchmark modes |
 
 ### Sequence: source review
 ```mermaid
@@ -220,4 +217,4 @@ sequenceDiagram
 ```
 
 ### Extension procedure
-A new tool, language or agent requires an owning module, typed interface, registry entry, security policy review, fixtures, measured benchmark contribution, and a release decision. Additive changes preserve existing contracts; breaking changes require migration and consumer verification. Do not move business policy into adapters for convenience. A parser or external integration failure must not silently change the supported capability inventory.
+A new tool, language or agent requires an owning module, typed interface, registry entry, security policy review, fixtures, functional integration tests and an explicit capability scope. Additive changes preserve existing contracts; breaking changes require migration and consumer verification. Do not move business policy into adapters for convenience. A parser or external integration failure must not silently change the supported capability inventory.

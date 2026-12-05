@@ -1,6 +1,6 @@
 # Security policy
 
-TraceX is a student team project, not a supported product. There is no release with a security support promise and no
+TraceX is a student team project, not a supported product. The team does not provide a security support guarantee or a
 bug bounty. Reports are still welcome, and they will be read and answered on a best-effort basis, with no fixed
 response time.
 

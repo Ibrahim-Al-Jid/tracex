@@ -1,10 +1,10 @@
 # ADR-034: A scheduled maintenance pass, and the retention it enforces
 
-Status: accepted. R1.1 A2 (Idempotency-Key expiry), A3 (the purge is scheduled), A4 (abandoned uploads). No schema change.
+Status: accepted. Phase 1.1 A2 (Idempotency-Key expiry), A3 (the purge is scheduled), A4 (abandoned uploads). No schema change.
 
 ## Context
 
-Three pieces of R1.1 were built and left without a clock, and each gap was written down in
+Three pieces of Phase 1.1 were built and left without a clock, and each gap was written down in
 [known-gaps.md](../foundation/known-gaps.md) rather than hidden:
 
 - **The purge was not scheduled.** `modules/projects/purge.py` works and is tested, and `compose.yaml` had no service that

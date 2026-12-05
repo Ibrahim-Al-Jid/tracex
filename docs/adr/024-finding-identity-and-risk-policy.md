@@ -8,7 +8,7 @@ The spike fingerprinted a finding as weakness + rule id + path. Two matches of o
 ## Decision
 - Fingerprint version 2 = sha256 of weakness id, file path, enclosing code unit (nearest named function, method, route, middleware, class or router from the code index; `module` if none) and an ordinal among distinct problems with the same three values. The rule id is not included, so a second tool reporting the same place keeps the identity.
 - Observations of the same weakness in the same file whose line ranges overlap become one candidate with all their evidence (first is `primary`, others `supporting`). Anything else stays separate.
-- Risk policy `risk-policy-1`: severity from `default_severity` in the reviewed weakness record, confidence from validation state and stored evidence, priority from the Blueprint table. Unknown severity gives `unassessed` and `triage`. An experimental capability still gives `needs_review` and so `triage`.
+- Risk policy `risk-policy-1`: severity from `default_severity` in the reviewed weakness record, confidence from validation state and stored evidence, priority from the Blueprint table. Unknown severity gives `unassessed` and `triage`. An implemented capability still gives `needs_review` and so `triage`.
 
 ## Consequences
 - A renamed or moved file, or a renamed enclosing function, produces a new fingerprint. Blueprint 05 says uncertain cross-revision matches need review, so this is not guessed. Cross-run comparison states are not implemented yet.

@@ -1,6 +1,6 @@
 # ADR-038: A per-project cache of deterministic tool results
 
-Status: **proposed** (2026-12-04), R1.7. Default off.
+Status: **proposed** (2026-12-04), Phase 1.6. Default off.
 
 ## Context
 A scan runs every deterministic tool (Semgrep, OSV-Scanner and the rest) from scratch, even when the archive, the rules

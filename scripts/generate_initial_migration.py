@@ -1,8 +1,7 @@
 #!/usr/bin/env python
 """Emit backend/migrations/versions/0001_r1_core.py as explicit, frozen DDL from schema.py.
 
-Run once when the R1 core schema changes before it is released. After 0001 has been
-applied anywhere, never regenerate it: write a new additive migration instead.
+Historical bootstrap utility for the initial core schema. Migration 0001 is frozen: do not run this utility against the existing project. Write a new additive migration for schema changes.
 `backend/tests/test_migrations.py::test_models_match_migrations` fails if schema.py drifts from head.
 """
 from __future__ import annotations

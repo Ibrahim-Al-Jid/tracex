@@ -35,6 +35,6 @@ run the real `smtplib` client against a local socket server that records what it
 
 ## What this does not do
 - No retry queue: a relay failure is logged (without the token) and the request still answers 202, so the user asks again.
-- Sending is synchronous inside the request, bounded by the SMTP timeout. A queue belongs with the worker work in R1.
+- Sending is synchronous inside the request, bounded by the SMTP timeout. A queue belongs with the worker work in Phase 1.
 - No bounce, complaint or suppression handling, and no DKIM/SPF/DMARC setup: those belong to the sending domain.
 - The web app has no reset-confirm screen yet; the API route (`/auth/password-reset/confirm`) is implemented and tested.

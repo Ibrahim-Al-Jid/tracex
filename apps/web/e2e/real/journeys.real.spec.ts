@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
- * R1 journeys against a real API, a real database and a real worker (B6). The mock suite in `e2e/journeys.spec.ts`
+ * Phase 1 journeys against a real API, a real database and a real worker. The mock suite in `e2e/journeys.spec.ts`
  * stays for fast feedback; this one proves the screens against the contracts the backend actually serves, including
  * the full path from an uploaded archive to the report it produced.
  */

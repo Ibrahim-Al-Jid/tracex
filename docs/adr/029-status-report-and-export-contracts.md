@@ -1,6 +1,6 @@
 # ADR-029: Status, report and export contracts
 
-Status: accepted. R1.1 A6 (TRX-05). No schema change: it uses the existing `stage_runs` and `reports` tables.
+Status: accepted. Phase 1.1 A6 (TRX-05). No schema change: it uses the existing `stage_runs` and `reports` tables.
 
 ## Context
 The spike showed the raw run state (`preparing`, `validating`, `publishing` ...), stage rows that only appeared at publish, no

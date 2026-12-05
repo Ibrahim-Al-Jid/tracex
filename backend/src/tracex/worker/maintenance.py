@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Maintenance entrypoint: one pass, then exit. ``python -m tracex.worker.maintenance``.
 
 Run it from a scheduler (cron, a systemd timer, the ``maintenance`` service in ``compose.yaml``). It is not a

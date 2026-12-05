@@ -6,7 +6,7 @@
 # of one gets recorded.
 .PHONY: no-key-checks
 no-key-checks:
-	ruff check backend evaluation loadtest
+	ruff check backend loadtest
 	cd backend && mypy src
 	python backend/scripts/export_openapi.py --check
 	cd apps/web && npm run check:types

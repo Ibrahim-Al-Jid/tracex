@@ -23,6 +23,5 @@
     "A lifecycle script is a prompt for review, not proof of malicious behaviour.",
     "Only literal '*', 'latest', 'x' and empty ranges are flagged; wide ranges such as '^1.0.0' are not."
   ],
-  "source_version": "internal-checks-1",
-  "status": "experimental"
+  "source_version": "internal-checks-1"
 }

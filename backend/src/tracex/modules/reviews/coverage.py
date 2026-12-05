@@ -65,7 +65,7 @@ def framework_records(capabilities: dict[str, dict[str, Any]], modules: set[str]
     scope = ", ".join(sorted(f.capitalize() for f in supported)) or "none"
     return [
         CoverageRecord(f"framework:{name.lower().replace('.', '')}", "unsupported",
-                       f"{name} is not supported; only {scope} is analysed in this release", 0, 0)
+                       f"{name} is not supported; only {scope} is analysed in the current supported scope", 0, 0)
         for name in sorted(detected_frameworks(modules)) if name.lower() not in supported
     ]
 

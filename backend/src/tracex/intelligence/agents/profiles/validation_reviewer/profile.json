@@ -1,5 +1,5 @@
 {
-  "release": "R1",
+  "phase": "Phase 1",
   "owner": "AI and specialists",
   "input_schema": "agent-input-1",
   "scope": "source_snapshot",
@@ -42,6 +42,5 @@
     "budget_exhausted"
   ],
   "fallback": "no verdict: the candidate stays needs_review",
-  "evaluation_cohort": "R1.4 development split, candidates the deterministic policy leaves unresolved (split not frozen yet)",
   "prompt_sha256": "a47b40ce88576f17e67bbd3f35f89d559fcfe9ca349c56b233867949a5dd2044"
 }

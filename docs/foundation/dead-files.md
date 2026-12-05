@@ -15,7 +15,7 @@ pull requests, one per group, each quoting the evidence here.
   files by pattern; alembic reads `script.py.mako`.
 - The plan, to tell "unused today" from "needed later": `TraceX_Blueprint/02-architecture.md` (the backend layout and
   its rule about creating modules), `TraceX_Blueprint/03-data-and-contracts.md`, `docs/roadmap.md`,
-  `docs/foundation/r1-boundary.md` (what is reference spike and what R1 replaces) and the ADRs.
+  `docs/foundation/phase-boundary.md` (what is reference spike and what Phase 1 replaces) and the ADRs.
 
 The rule applied, as set for this cleanup: a file that is unused today **and** needed by no planned stage is removed; a
 file that is unused today but planned is marked as a placeholder instead of being left looking like dead code; a file
@@ -25,7 +25,6 @@ that is used through a loader stays, and is written down here so the next scan d
 
 `backend/tests/tex_helpers.py` (67 lines)
 
-- Proof it is unused: `grep -rn tex_helpers backend evaluation scripts` returns the file itself and nothing else. No
   module imports it, and pytest collects only `test_*.py`, so it is never loaded.
 - What it is: `make_world(engine, *, with_second_run, with_job, with_artifact_version)` with the same signature and the
   same body as `tests/helpers.py::make_world`, which is the one the suite imports. `helpers.py` also carries
@@ -40,7 +39,7 @@ that is used through a loader stays, and is written down here so the next scan d
 `backend/src/tracex/modules/reporting/`, `backend/src/tracex/intelligence/orchestration/`
 
 > Decided and done (3 Dec 2026): the first four are deleted. `intelligence/orchestration/` stays until the
-> R1.5 branch that fills it lands.
+> Phase 1.4 branch that fills it lands.
 
 - Each is a directory holding a single 0-byte `__init__.py` and nothing else.
 - Proof they are unused: nothing imports them. Searching the repository for `tracex.contracts`, `modules.evidence`,
@@ -62,7 +61,6 @@ that is used through a loader stays, and is written down here so the next scan d
 | `capabilities/*.json`, `knowledge/weaknesses/*.json`, `tool-definitions/*.json` | `load_registry` reads each directory and loads every file in it. A capability or weakness that nothing names by filename is still loaded, validated and used. |
 | `analyzer-runtime/profiles/live-gated.json`, `static-offline.json` | The runner reads `profiles/<name>.json` from the profile a tool definition names, not by a literal path. |
 | `analyzer-runtime/tests/tool-definitions/isolation-probe.json`, `isolation-probe-db.json` | Loaded by `analyzer-runtime/tests/test_isolation.py` from its `TEST_TOOLS` directory. |
-| `evaluation/manifests/wk001-positive.json`, `wk001-clean.json` | `evaluation/tests/test_scoring.py` loads every `*.json` in that directory. |
 | `apps/web/src/api/client.test.ts`, `apps/web/src/app/app.test.tsx` | vitest collects them by pattern; nothing imports a test file. |
 | `backend/migrations/script.py.mako` | Alembic's template for `alembic revision`; referenced by configuration, not by code. |
 | `start.ps1`, `stop.ps1` | Windows equivalents of `start.sh` and `stop.sh`; unused on this machine, not unused in the project. |
@@ -77,7 +75,6 @@ already covers `*.egg-info/`, so there is nothing to delete from the repository.
 - `agent.md` (772 bytes, repository root) was titled "Repository guidance for coding agents" and held real technical
   rules: the test command and the database it needs, how schema changes are made, the sandbox rule, that evidence
   stores locators and digests rather than snippets, that limits come from `configs/limits.json` only, and that
-  `evaluation/` must not import product code.
 - Its name and framing did not fit the repository: those rules apply to any contributor, and a root file addressed to
   coding agents read as though the project were assembled by them. The user decided on 3 Dec 2026 to keep the rules and
   drop the framing, so the content is in [contributing-notes.md](contributing-notes.md) under neutral wording and
