@@ -9,5 +9,8 @@ no-key-checks:
 	ruff check backend loadtest
 	cd backend && mypy src
 	python backend/scripts/export_openapi.py --check
+	python scripts/version_manifest.py
+	cd backend && TRACEX_ENVIRONMENT=development python scripts/export_authorization_matrix.py --check
+	python scripts/lint_ci_files.py
 	cd apps/web && npm run check:types
 	@echo "No key needed for any of the above. Key-gated checks: docs/foundation/live-checks.md"
