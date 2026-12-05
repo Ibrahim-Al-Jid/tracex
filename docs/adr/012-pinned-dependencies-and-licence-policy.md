@@ -13,7 +13,7 @@ The Blueprint requires exact versions, lockfiles and a licence review before any
 - Licences come from package metadata. This is a first filter, not legal review.
 
 ## Consequences
-Two dependencies are recorded as reviewed exceptions in configs/licence-policy.json. psycopg (LGPL-3.0) is **accepted and closed** (decision below). pgserver (no licence in metadata, test-only, never shipped) is still an open item.
+Two dependencies are recorded as reviewed exceptions in configs/licence-policy.json. psycopg (LGPL-3.0) is **accepted and closed** (decision below). pgserver's metadata declares no licence either, and its licence was identified on 2026-12-05 as Apache-2.0 from the shipped wheel and the repository (test-only, never shipped), so the exception stays for the metadata and the decision is closed.
 
 ## psycopg (LGPL-3.0): accepted on 2026-12-02
 On 2026-12-02 the product owner said to accept the licence on the engineering lead's recommendation. The recommendation is to accept LGPL-3.0 for psycopg. The reasoning that matters legally:

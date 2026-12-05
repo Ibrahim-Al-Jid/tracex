@@ -19,7 +19,7 @@
   "reviewed_exceptions": {
     "python:psycopg": "LGPL-3.0-only. ACCEPTED on 2026-12-02 (ADR-012), closed: used unmodified as a separate, pinned library, and TraceX is run as a service and not distributed, so the relink and replace obligation is not triggered today. If TraceX is ever distributed (any copy given to a third party), or psycopg is patched or vendored, this must be re-reviewed before that happens.",
     "python:python-dateutil": "Version 2.9.0.post0 reports Dual License. Its bundled LICENSE records Apache-2.0 for relicensed and newer contributions, and BSD-3-Clause for the legacy code. Both licences are on the allowlist. Source: https://github.com/dateutil/dateutil/blob/2.9.0.post0/LICENSE.",
-    "python:pgserver": "Metadata declares no licence. Test-only dependency (embedded Postgres for tests), never shipped. Licence not verified; open item."
+    "python:pgserver": "Metadata declares no licence, so this exception stays even though the licence is now known: Apache-2.0, identified on 2026-12-05 from the shipped wheel (pgserver-0.1.4.dist-info/LICENSE, the full Apache-2.0 text), the repository (https://github.com/orm011/pgserver/blob/main/LICENSE) and GitHub's licence detection. Test-only dependency (embedded Postgres for tests), never shipped. The wheel also bundles a PostgreSQL 16.2 server with no COPYRIGHT file for it; PostgreSQL's own permissive licence would then apply, which matters only if the wheel is shipped. Decision: docs/foundation/licence-decisions.md, 2026-12-05."
   },
   "tools": {
     "semgrep": {
