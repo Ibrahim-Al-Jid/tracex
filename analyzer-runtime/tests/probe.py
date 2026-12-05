@@ -132,6 +132,21 @@ if mode == "bigfile":
     attempt("oversize_file", big_file)
     json.dump(res, open("/work/out/probe.json", "w"))
     sys.exit(0)
+def fill_tmp():
+    written = 0
+    try:
+        with open("/tmp/fill.bin", "wb") as fh:
+            for _ in range(64):  # 4 MiB in 64 KiB writes
+                fh.write(b"\0" * 65536)
+                written += 65536
+    finally:
+        res["tmpfs_bytes_written"] = written
+
+
+if mode == "filltmp":
+    attempt("tmpfs_fill", fill_tmp)
+    json.dump(res, open("/work/out/probe.json", "w"))
+    sys.exit(0)
 if mode == "link":
     # The declared output as a link to a host file: the worker follows it, the sandbox cannot.
     os.symlink("/etc/passwd", "/work/out/probe.json")
