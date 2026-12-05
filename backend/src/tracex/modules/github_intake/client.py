@@ -79,7 +79,9 @@ def _access_revoked(response: httpx.Response) -> bool:
     GitHub answers a rate limit with 403, so reading every 403 as a revocation disconnected an installation for the hour
     a rate limit lasts, and a 403 is also what the older abuse rules answer. The headers say which it is:
     ``x-ratelimit-remaining: 0`` or a ``Retry-After`` is a rate limit, and when neither is there the body's own message
-    is read for the same thing. A 401 and a 404 stay revoked: neither is something waiting fixes.
+    is read for the same thing. Abuse detection says neither "rate limit" nor sends a ``Retry-After`` ("You have
+    triggered an abuse detection mechanism"), and it is the same wait-and-try-again answer, so it is read from the
+    message too. A 401 and a 404 stay revoked: neither is something waiting fixes.
     """
     if response.status_code in (401, 404):
         return True
@@ -92,7 +94,8 @@ def _access_revoked(response: httpx.Response) -> bool:
     except (ValueError, httpx.HTTPError):
         body = None
     message = str(body.get("message", "")) if isinstance(body, dict) else ""
-    return "rate limit" not in message.lower()
+    lowered = message.lower()
+    return "rate limit" not in lowered and "abuse" not in lowered
 
 
 class GitHubClient(Protocol):
