@@ -57,6 +57,13 @@ export interface NoFindingsOutcome {
 }
 
 export function noFindingsOutcome(partial: boolean, records: readonly CoverageRecord[]): NoFindingsOutcome {
+  // No recorded outcome is not evidence of a clean run: nothing here says a check ever ran.
+  if (records.length === 0) {
+    return {
+      text: "No findings, and no check outcomes were recorded for this review, so nothing here says the code was checked. Read this as unknown, not as clear.",
+      clear: false,
+    };
+  }
   const notRun = records.filter((r) => r.state !== "executed").length;
   if (partial) {
     return {

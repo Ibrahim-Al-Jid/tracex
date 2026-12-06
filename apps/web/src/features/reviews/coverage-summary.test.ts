@@ -48,6 +48,14 @@ describe("no findings", () => {
     expect(out.text).toContain("this run is partial");
   });
 
+  it("does not claim a clean result when no check outcome was recorded at all", () => {
+    const out = noFindingsOutcome(false, []);
+    expect(out.clear).toBe(false);
+    expect(out.text).toContain("nothing here says the code was checked");
+    // The same file's coverage sentence agrees: an empty record is not a pass.
+    expect(coverageSentence([])).toBe("No check outcomes were recorded for this review.");
+  });
+
   it("says which checks did not run when the run finished short of its own scope", () => {
     const out = noFindingsOutcome(false, [rec("executed"), rec("skipped"), rec("unsupported")]);
     expect(out.clear).toBe(false);
