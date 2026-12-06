@@ -31,6 +31,22 @@ published snapshot.
 confirm the point they are about to review could only show a bare 40-character hash. It now also answers `committed_at`,
 the committer date GitHub reports for that commit, ISO-8601, and `null` when the payload carries neither a committer nor an
 author date. Additive: one optional field, nothing else on the route changed, and the import path is untouched.
+## Unreleased: an abstention may say what it read (owner 1)
+The specialist contract refused any abstention that carried interpretations ("an abstention carries no candidates or
+interpretations"), and neither AGT-001 nor AGT-002 prompt said an abstention had to be empty, so the answer the free
+model naturally gives - no candidate, and what it made of each observation - was discarded as a schema failure and cost
+a repair attempt. Measured on the free entry, that was most attempts, and the readings are exactly what the run attaches
+to the deterministic findings (`notes_by_ref` in the specialist stage).
+
+The contract was the side that was wrong, and it is the side that changed: an abstention now refuses candidates and
+accepts interpretations. Both prompts say so explicitly, and their profiles carry the new `prompt_sha256`. Backward
+compatible in both directions: every document that validated before still validates, the JSON shape is unchanged, and a
+consumer that ignores interpretations on an abstention sees the same answer it saw before. A disposition of "candidates"
+still needs a candidate, unchanged.
+
+Tests: the contract accepts an abstention with interpretations and still refuses one with candidates, and a runtime test
+drives the free model's natural answer through the agent runtime and asserts it completes on the first call with its
+readings kept and nothing dropped.
 
 ## Unreleased: the open work is placed in its phase (owner 1)
 Documentation only. Every still-open item that is not a Phase 1 closure condition is now scheduled work in the phase that
