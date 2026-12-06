@@ -56,7 +56,7 @@ test("walks from a review's findings into its evidence and opens a row", async (
   await page.getByRole("link", { name: "Open the evidence explorer" }).click();
   await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
   await expect(page).toHaveURL(/\/projects\/p1\/evidence\?review=s1$/);
-  await expect(page.getByText(/path: server\/app\.js, start_line: 6, end_line: 9/)).toBeVisible();
+  await expect(page.getByText("server/app.js, lines 6-9")).toBeVisible();
 
   await page.getByRole("button", { name: "Open evidence e1" }).click();
   const panel = page.getByRole("region", { name: "Selected evidence" });
@@ -70,7 +70,7 @@ test("walks from a review's findings into its evidence and opens a row", async (
   await expect(page.getByRole("region", { name: "Selected evidence" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Load more evidence" }).click();
-  await expect(page.getByText(/path: package\.json, package: lodash/)).toBeVisible();
+  await expect(page.getByText("package.json (package: lodash)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Load more evidence" })).toHaveCount(0);
 });
 
@@ -78,7 +78,7 @@ test("reaches the explorer from the keyboard alone", async ({ page }) => {
   await review(page);
   await page.goto("/projects/p1/evidence?review=s1");
 
-  await expect(page.getByText(/path: server\/app\.js/)).toBeVisible();
+  await expect(page.getByText("server/app.js, line 6")).toBeVisible();
   const open = page.getByRole("button", { name: "Open evidence e1" });
   await open.focus();
   await page.keyboard.press("Enter");

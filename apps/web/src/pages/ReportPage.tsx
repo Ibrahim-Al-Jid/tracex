@@ -6,6 +6,7 @@ import { ApiError, type ReportFinding } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { useProject } from "../features/projects/hooks";
+import { locatorText } from "../features/reviews/locator";
 import { useReport } from "../features/reports/hooks";
 import { formatDate } from "../lib/date";
 import { downloadDocument } from "../lib/download";
@@ -21,15 +22,6 @@ const coverageTone: Record<string, BadgeTone> = {
   executed: "ok", skipped: "warn", not_applicable: "neutral", unsupported: "warn", failed: "danger", budget_limited: "warn",
 };
 
-function locatorLabel(f: ReportFinding): string {
-  const path = typeof f.locator.path === "string" ? f.locator.path : null;
-  const start = typeof f.locator.start_line === "number" ? f.locator.start_line : null;
-  const end = typeof f.locator.end_line === "number" ? f.locator.end_line : null;
-  if (path === null) return Object.entries(f.locator).map(([k, v]) => `${k}: ${String(v)}`).join(", ");
-  if (start === null) return path;
-  return `${path}:${start}${end !== null && end !== start ? `-${end}` : ""}`;
-}
-
 function EvidenceCard({ finding }: { finding: ReportFinding }) {
   return (
     <li className="rounded-lg border border-border bg-surface p-4">
@@ -43,7 +35,7 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
           </p>
           <p className="mt-2 flex items-center gap-2 font-mono text-xs text-fg-muted">
             <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
-            <span className="break-all">{locatorLabel(finding)}</span>
+            <span className="break-all">{locatorText(finding.locator)}</span>
           </p>
         </div>
         <span className="text-[0.6875rem] tracking-wide text-fg-subtle uppercase">{finding.lifecycle}</span>

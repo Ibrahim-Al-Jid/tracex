@@ -8,6 +8,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { ReviewSelector, useSelectedReview } from "../features/findings/ReviewSelector";
 import { useEvidenceRow, useEvidenceRows } from "../features/findings/hooks";
+import { locatorText } from "../features/reviews/locator";
 import { useProject } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
@@ -16,10 +17,6 @@ import { ProjectTabs } from "../features/projects/ProjectTabs";
  * A locator is a free-form object in the contract, so it is printed in the order the review wrote it rather than in an
  * order this screen invents.
  */
-function locatorText(locator: Record<string, unknown>): string {
-  return Object.entries(locator).map(([key, value]) => `${key}: ${String(value)}`).join(", ");
-}
-
 export function EvidencePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);

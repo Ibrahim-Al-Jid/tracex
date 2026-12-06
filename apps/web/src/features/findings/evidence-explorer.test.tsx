@@ -55,10 +55,10 @@ describe("evidence explorer", () => {
       }),
     });
 
-    expect(await screen.findByText(/path: server\/app\.js, start_line: 6, end_line: 9/)).toBeInTheDocument();
+    expect(await screen.findByText("server/app.js, lines 6-9")).toBeInTheDocument();
     expect(screen.getByText("repository_file")).toBeInTheDocument();
     expect(screen.getByText("package_manifest")).toBeInTheDocument();
-    expect(screen.getByText(/path: package\.json, package: lodash/)).toBeInTheDocument();
+    expect(await screen.findByText("package.json (package: lodash)")).toBeInTheDocument();
     // The list shows a fingerprint, not the whole digest: the full one is read when a row is opened. The contract does
     // not name the digest algorithm, so the screen does not claim one. Hovering a fingerprint gives the whole value, the
     // way the report card does, without opening the row.
@@ -96,10 +96,10 @@ describe("evidence explorer", () => {
       },
     });
 
-    expect(await screen.findByText(/path: server\/app\.js/)).toBeInTheDocument();
+    expect(await screen.findByText("server/app.js, lines 6-9")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Load more evidence" }));
 
-    expect(await screen.findByText(/path: README\.md, start_line: 1/)).toBeInTheDocument();
+    expect(await screen.findByText("README.md, line 1")).toBeInTheDocument();
     expect(calls.filter((c) => c.includes("/evidence?cursor=cur-2"))).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Load more evidence" })).not.toBeInTheDocument());
   });
@@ -166,6 +166,6 @@ describe("evidence explorer", () => {
       }),
     });
 
-    expect(await screen.findByText("path: a.js, custom_key: x, start_line: 2")).toBeInTheDocument();
+    expect(await screen.findByText("a.js, line 2 (custom_key: x)")).toBeInTheDocument();
   });
 });

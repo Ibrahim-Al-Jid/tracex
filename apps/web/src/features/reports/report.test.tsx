@@ -48,7 +48,7 @@ describe("report screen (B3)", () => {
 
     expect(await screen.findByRole("heading", { name: "Report" })).toBeInTheDocument();
     expect(screen.getByText("WK-001")).toBeInTheDocument();
-    expect(screen.getByText("src/session.js:42")).toBeInTheDocument();
+    expect(screen.getByText("src/session.js, line 42")).toBeInTheDocument();
     expect(screen.getAllByText("Needs review").length).toBeGreaterThan(1); // the chip on the finding plus the summary label
     expect(screen.getByText("high")).toBeInTheDocument();
     expect(screen.getByText("medium")).toBeInTheDocument();
