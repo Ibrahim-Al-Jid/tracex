@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
@@ -44,6 +44,36 @@ class RepositoryOut(BaseModel):
 
 class RepositoryListOut(BaseModel):
     items: list[RepositoryOut]
+
+
+class AvailableInstallationOut(BaseModel):
+    installation_id: str
+    #: The GitHub account the installation belongs to (login, and User or Organization), so a picker can name it.
+    account_login: str | None
+    account_type: str | None
+    permissions: dict[str, str]
+    suspended: bool
+    registered: bool
+    claimed: bool
+    read_only: bool
+
+
+class AvailableInstallationListOut(BaseModel):
+    items: list[AvailableInstallationOut]
+
+
+class RefsOut(BaseModel):
+    repository: str
+    branches: list[str]
+    tags: list[str]
+
+
+class ResolvedRefOut(BaseModel):
+    repository: str
+    ref: str
+    commit: str
+    #: When the commit was committed, ISO-8601 as GitHub reports it. Optional: a payload without a date reports none.
+    committed_at: str | None
 
 
 class IntakeIn(BaseModel):
@@ -92,12 +122,42 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         page = paginate(rows, size, d.secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
         return {"items": [service.view(r) for r in page.rows], "next_cursor": page.next_cursor}
 
+    @app.get("/v1/github/available-installations", response_model=AvailableInstallationListOut)
+    def available_installations(p: Principal = Depends(principal_dep),
+                                conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        """What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id."""
+        return {"items": service.available_installations(conn, client, p.account_id)}
+
     @app.get("/v1/github/installations/{github_connection_id}/repositories", response_model=RepositoryListOut)
     def list_repositories(github_connection_id: str, p: Principal = Depends(principal_dep),
                           conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         repos = service.repositories(conn, client, p.account_id, github_connection_id)
         return {"items": [{"repository_id": r.repository_id, "full_name": r.full_name, "private": r.private,
                            "default_branch": r.default_branch} for r in repos]}
+
+    @app.get("/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/refs",
+             response_model=RefsOut)
+    def list_refs(github_connection_id: str,
+                  owner: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
+                  name: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
+                  p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        """The branches and tags of one granted repository, so the screen offers them rather than a blank box."""
+        full_name = f"{owner}/{name}"
+        listing = service.refs(conn, client, p.account_id, github_connection_id, full_name)
+        return {"repository": full_name, "branches": list(listing.branches), "tags": list(listing.tags)}
+
+    @app.get("/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/resolve",
+             response_model=ResolvedRefOut)
+    def resolve_ref(github_connection_id: str,
+                    owner: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
+                    name: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
+                    ref: str = Query(default="HEAD", min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._/-]+$"),
+                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+        """The immutable commit a branch, tag or commit id names right now: what the screen shows before Start."""
+        full_name = f"{owner}/{name}"
+        resolved = service.resolve_ref(conn, client, p.account_id, github_connection_id, full_name, ref)
+        return {"repository": full_name, "ref": ref, "commit": resolved.commit,
+                "committed_at": resolved.committed_at}
 
     @app.post("/v1/projects/{project_id}/github-intakes", status_code=201, response_model=IntakeOut)
     def import_repository(project_id: str, body: IntakeIn, idempotency_key: idempotency.IdempotencyKey,

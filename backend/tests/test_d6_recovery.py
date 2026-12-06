@@ -425,9 +425,13 @@ def test_a_resumed_run_publishes_exactly_what_a_fresh_run_publishes(fresh_db_url
 
 
 def _normalized(rep):
-    """The report with every per-run id removed: the deterministic content two runs must share."""
+    """The report with every per-run id removed: the deterministic content two runs must share.
+
+    ``artifact_version_id`` is one of them: each run here reads its own upload, so the two reports name different rows by
+    design. What has to match is the review of the files, not the row the files were stored as.
+    """
     drop = {"run_id", "scan_id", "generated_at", "finding_id", "occurrence_id", "id", "previous_run_id",
-            "scope_id", "asset_id"}
+            "scope_id", "asset_id", "artifact_version_id"}
 
     def walk(x):
         if isinstance(x, dict):

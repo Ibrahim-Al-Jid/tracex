@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased: the GitHub screen can list, resolve and pin without a typed id (owner 1)
+Additive only: three new read routes and the client calls behind them. No existing route, response shape or client method
+changed, and the import path that has run against real GitHub is untouched.
+
+`GET /v1/github/available-installations` lists the installations the App can see, marked with whether each is already
+connected, claimed by another account, suspended, or entirely read-only, so a screen offers a list instead of asking for
+a numeric installation id. `GET /v1/github/installations/{id}/repositories/{owner}/{name}/refs` lists a repository's
+branches and tags, and `.../resolve?ref=` answers the commit the ref names now, so the immutable commit can be shown
+before a scan starts instead of being learned from the import's 201 afterwards. Both take an installation token limited
+to that one repository.
+
+The return from GitHub needs no new endpoint: the Setup URL carries `installation_id` to the web app, and
+`POST /v1/github/installations` already registers it. Setting that URL is a GitHub App setting and is listed for the
+owner. The authorization matrix, the generated OpenAPI contract and the generated web types carry the three routes.
+Covered by tests for discovery, for the claimed-elsewhere case, for refs, for resolution before any import, and for the
+HTTP client's calls, including that a ref which is a path is refused before any request is made.
+
+## Unreleased: a scan names the source version it reviewed (owner 1)
+`GET .../scans/{scan_id}/report` now carries `artifact_version_id`, the artifact version the run read, so a screen can tie a
+review to the exact source version it reviewed instead of saying the version is unavailable. The value is written at publish
+from the version the attempt opened, not derived from the asset afterwards, where a newer upload would silently repoint it;
+`snapshot_digest` stays as it was and cannot stand in for it, because inventory rows are keyed by artifact version.
+Additive: one field on the stored report body, no route, no response shape and no schema change. `run_manifests` is immutable
+by trigger, so the version is not recorded there. Covered by a test that compares the field with the version recorded on the
+published snapshot.
+
+## Unreleased: the resolve route says when the commit was committed (owner 1)
+`GET .../repositories/{owner}/{name}/resolve` answered the commit hash and nothing else, so a screen asking a person to
+confirm the point they are about to review could only show a bare 40-character hash. It now also answers `committed_at`,
+the committer date GitHub reports for that commit, ISO-8601, and `null` when the payload carries neither a committer nor an
+author date. Additive: one optional field, nothing else on the route changed, and the import path is untouched.
 ## Unreleased: an abstention may say what it read (owner 1)
 The specialist contract refused any abstention that carried interpretations ("an abstention carries no candidates or
 interpretations"), and neither AGT-001 nor AGT-002 prompt said an abstention had to be empty, so the answer the free

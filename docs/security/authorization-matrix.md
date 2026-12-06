@@ -39,15 +39,19 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | POST | `/auth/register` | Anyone, no session yet | - | Origin only | - | - | Create an account |
 | GET | `/v1/account/code-sharing` | Signed-in account | - | - | 401 | - | Whether scans may send source code to a model |
 | PUT | `/v1/account/code-sharing` | Signed-in account | - | Required | 401 | - | Choose whether scans may send source code to a model |
+| GET | `/v1/github/available-installations` | Signed-in account | - | - | 401 | - | Installations the App can see on GitHub, marked with what is already connected and by whom |
 | GET | `/v1/github/installations` | Signed-in account | - | - | 401 | - | List the caller's GitHub installations |
 | POST | `/v1/github/installations` | Signed-in account | - | Required | 401 | - | Register a GitHub App installation (read-only) |
 | GET | `/v1/github/installations/{github_connection_id}/repositories` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Repositories an installation grants |
+| GET | `/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/refs` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Branches and tags of one repository the installation grants |
+| GET | `/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/resolve` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | The commit a branch, tag or commit id names now, resolved before an import |
 | GET | `/v1/health` | Anyone | - | - | - | - | Liveness probe (kept for existing probes) |
 | GET | `/v1/health/live` | Anyone | - | - | - | - | Liveness probe: the process answers |
 | GET | `/v1/health/ready` | Anyone | - | - | - | - | Readiness probe: the database answers |
 | POST | `/v1/logout` | Signed-in account | - | Required | 401 | - | Revoke the presented session |
 | GET | `/v1/model-connections` | Signed-in account | - | - | 401 | - | List the caller's model connections |
 | POST | `/v1/model-connections` | Signed-in account | - | Required | 401 | - | Store a provider key |
+| GET | `/v1/model-connections/providers` | Signed-in account | - | - | 401 | - | Provider ids a connection may name, from the model catalogue |
 | DELETE | `/v1/model-connections/{connection_id}` | Signed-in account | Connection belongs to the caller and is not revoked | Required | 401 | 404 | Revoke a connection |
 | GET | `/v1/model-connections/{connection_id}/history` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Safe verification history of a connection |
 | GET | `/v1/model-connections/{connection_id}/models` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Models a connection offers |

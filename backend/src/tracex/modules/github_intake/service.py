@@ -27,6 +27,7 @@ from tracex.modules.github_intake.client import (
     GitHubClient,
     GitHubUnavailable,
     Installation,
+    RefListing,
     RefNotFound,
     Repository,
     RepositoryNotGranted,
@@ -99,6 +100,64 @@ def repositories(conn: Connection, client: GitHubClient, account_id: UUID, conne
     except AccessRevoked:
         conn.execute(text("UPDATE github_connections SET state='revoked', updated_at=now() WHERE id=:i"), {"i": row.id})
         audit.record(conn, event_type="github_connection.revoked", outcome="allowed", actor_id=account_id, target_id=str(row.id))
+        raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.") from None
+    except GitHubUnavailable:
+        raise Unavailable("GitHub could not be reached.") from None
+
+
+def available_installations(conn: Connection, client: GitHubClient, account_id: UUID) -> list[dict[str, Any]]:
+    """The installations GitHub reports for this App, each marked with whether it can be connected here.
+
+    Discovery is what replaces typing a numeric id. ``GET /app/installations`` is App-level, so the answer covers every
+    account that installed the App, not only the caller: an installation another account already registered is reported
+    as claimed rather than offered, because registering it would give this account access to someone else's grant.
+    """
+    try:
+        found = client.list_installations()
+    except (AccessRevoked, GitHubUnavailable):
+        raise Unavailable("GitHub could not be reached.") from None
+    if not found:
+        return []
+    rows = conn.execute(text("SELECT install_id, account_id FROM github_connections WHERE install_id = ANY(:ids)"),
+                        {"ids": [i.installation_id for i in found]}).all()
+    mine = {r.install_id for r in rows if r.account_id == account_id}
+    elsewhere = {r.install_id for r in rows if r.account_id != account_id}
+    return [{"installation_id": i.installation_id, "permissions": i.permissions, "suspended": i.suspended,
+             "registered": i.installation_id in mine, "claimed": i.installation_id in elsewhere,
+             "read_only": only_reads(i.permissions), "account_login": i.account_login,
+             "account_type": i.account_type} for i in found]
+
+
+def refs(conn: Connection, client: GitHubClient, account_id: UUID, connection_id: str,
+         full_name: str) -> RefListing:
+    """The branches and tags of one granted repository, so a screen can offer them instead of a blank box."""
+    row = open_installation(conn, account_id, connection_id)
+    try:
+        return client.list_refs(row.install_id, full_name)
+    except RepositoryNotGranted:
+        raise Unprocessable("This installation was not granted that repository.",
+                            code="github_repository_not_granted") from None
+    except AccessRevoked:
+        mark_revoked(conn, account_id, row.id)
+        raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.") from None
+    except GitHubUnavailable:
+        raise Unavailable("GitHub could not be reached.") from None
+
+
+def resolve_ref(conn: Connection, client: GitHubClient, account_id: UUID, connection_id: str, full_name: str,
+                wanted: str) -> Any:
+    """The immutable commit a branch, tag or commit id names right now, resolved before anything is imported."""
+    row = open_installation(conn, account_id, connection_id)
+    try:
+        return client.resolve_ref(row.install_id, full_name, wanted)
+    except RepositoryNotGranted:
+        raise Unprocessable("This installation was not granted that repository.",
+                            code="github_repository_not_granted") from None
+    except RefNotFound:
+        raise Unprocessable("That branch, tag or commit does not exist in the repository.",
+                            code="github_ref_not_found") from None
+    except AccessRevoked:
+        mark_revoked(conn, account_id, row.id)
         raise GitHubAccessRevoked("GitHub no longer gives TraceX access to this installation.") from None
     except GitHubUnavailable:
         raise Unavailable("GitHub could not be reached.") from None

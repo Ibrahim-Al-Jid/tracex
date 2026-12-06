@@ -25,6 +25,7 @@ from tracex.modules.github_intake.client import (
     ArchiveTooLarge,
     GitHubUnavailable,
     HttpGitHubClient,
+    RefListing,
     RefNotFound,
     Repository,
     RepositoryNotGranted,
@@ -253,6 +254,76 @@ def _refusing(status: int, headers: dict[str, str] | None = None, message: str =
             return httpx.Response(201, json={"token": "ghs_x"})
         return httpx.Response(status, headers=headers or {}, json={"message": message})
     return handler
+
+
+def test_http_client_lists_the_apps_installations(pem):
+    """App-level, with the App JWT and no installation token: what the discovery screen offers."""
+    def handler(request):
+        assert request.url.path == "/app/installations"
+        assert request.headers["authorization"].startswith("Bearer ey")
+        return httpx.Response(200, json=[
+            {"id": 111, "permissions": {"contents": "read", "metadata": "read"}, "suspended_at": None,
+             "account": {"login": "Ibrahim-Al-Jid", "id": 1, "type": "User"}},
+            {"id": 222, "permissions": {"contents": "read"}, "suspended_at": "2026-12-01T00:00:00Z",
+             "account": {"login": "some-org", "id": 2, "type": "Organization"}}])
+
+    found = _client(pem, handler).list_installations()
+    assert [i.installation_id for i in found] == ["111", "222"]
+    assert found[0].suspended is False and found[1].suspended is True
+    assert found[0].permissions == {"contents": "read", "metadata": "read"}
+    assert (found[0].account_login, found[0].account_type) == ("Ibrahim-Al-Jid", "User")
+    assert (found[1].account_login, found[1].account_type) == ("some-org", "Organization")
+
+
+def test_http_client_lists_the_branches_and_tags_of_one_repository(pem):
+    def handler(request):
+        path = request.url.path
+        if path.endswith("/access_tokens"):
+            return httpx.Response(201, json={"token": "ghs_x"})
+        assert request.headers["authorization"] == "Bearer ghs_x"
+        if path == "/repos/acme/web/branches":
+            return httpx.Response(200, json=[{"name": "main"}, {"name": "dev"}])
+        assert path == "/repos/acme/web/tags"
+        return httpx.Response(200, json=[{"name": "v1.0.0"}])
+
+    got = _client(pem, handler).list_refs("111", "acme/web")
+    assert got == RefListing(("main", "dev"), ("v1.0.0",))
+
+
+def test_http_client_resolves_a_ref_to_its_commit_without_downloading_anything(pem):
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.path)
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(201, json={"token": "ghs_x"})
+        assert request.url.path == "/repos/acme/web/commits/main"
+        return httpx.Response(200, json={"sha": SHA,
+                                         "commit": {"author": {"date": "2026-11-01T00:00:00Z"},
+                                                    "committer": {"date": "2026-12-04T07:21:38Z"}}})
+
+    resolved = _client(pem, handler).resolve_ref("111", "acme/web", "main")
+    assert (resolved.commit, resolved.committed_at) == (SHA, "2026-12-04T07:21:38Z")
+    assert not any("zipball" in p for p in seen)
+
+
+@pytest.mark.parametrize("status", [404, 422])
+def test_http_client_resolve_maps_a_missing_ref(pem, status):
+    def handler(request):
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(201, json={"token": "ghs_x"})
+        return httpx.Response(status, json={"message": "Not Found"})
+
+    with pytest.raises(RefNotFound):
+        _client(pem, handler).resolve_ref("111", "acme/web", "nope")
+
+
+def test_http_client_resolve_refuses_a_ref_that_could_walk_the_route(pem):
+    def handler(request):
+        raise AssertionError("no call should be made for a ref that is a path")
+
+    with pytest.raises(RefNotFound):
+        _client(pem, handler).resolve_ref("111", "acme/web", "../../app/installations")
 
 
 @pytest.mark.parametrize("headers,message", [

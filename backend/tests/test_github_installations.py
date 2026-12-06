@@ -21,6 +21,7 @@ from tracex.modules.github_intake.client import (
     AccessRevoked,
     GitHubUnavailable,
     HttpGitHubClient,
+    RefListing,
     Repository,
     StubGitHubClient,
     app_jwt,
@@ -35,7 +36,7 @@ REPOS = [Repository(1, "acme/web", True, "main"), Repository(2, "acme/api", Fals
 @pytest.fixture
 def stubbed(env, fresh_db_url, tmp_path):  # noqa: F811
     eng, store, login = env
-    stub = StubGitHubClient({"111": REPOS, "222": []})
+    stub = StubGitHubClient({"111": REPOS, "222": []}, account=("ibrahim-al-jid", "User"))
     app = create_app(eng, Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
                                    secret_store_dir=tmp_path / "sec2"), load_limits(), clock=lambda: NOW, store=store, github=stub)
     def as_account(subject):
@@ -97,6 +98,86 @@ def test_an_installation_that_reports_no_permissions_is_refused(stubbed):
     assert r.status_code == 422 and r.json()["code"] == "github_permissions_not_read_only"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM github_connections")).scalar_one() == 0
+
+
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_available_installations_lists_what_github_reports_and_marks_another_accounts_claim(stubbed):
+    """Discovery replaces typing a numeric id. An installation another account already holds is shown as claimed, not
+    offered: registering it would give this account read access to a grant that is not its own."""
+    eng, stub, as_account = stubbed
+    a, ha = as_account("a")
+    assert a.post("/v1/github/installations", json={"installation_id": "111"}, headers=ha).status_code == 201
+    b, hb = as_account("b")
+    listed = b.get("/v1/github/available-installations")
+    assert listed.status_code == 200, listed.text
+    items = {i["installation_id"]: i for i in listed.json()["items"]}
+    assert set(items) == {"111", "222"}
+    assert items["111"]["claimed"] is True and items["111"]["registered"] is False
+    assert items["222"]["claimed"] is False and items["222"]["registered"] is False
+    assert items["111"]["read_only"] is True
+    # a picker needs a name, not a numeric id: the account GitHub reports travels with each installation
+    assert items["111"]["account_login"] == "ibrahim-al-jid" and items["111"]["account_type"] == "User"
+    # the caller's own installation is marked as registered, and it is not claimed from its own point of view
+    mine = {i["installation_id"]: i for i in a.get("/v1/github/available-installations").json()["items"]}
+    assert mine["111"]["registered"] is True and mine["111"]["claimed"] is False
+
+
+def test_refs_lists_the_branches_and_tags_of_a_granted_repository(stubbed):
+    eng, stub, as_account = stubbed
+    stub.refs = {"acme/web": RefListing(("main", "dev"), ("v1.0.0",))}
+    cl, h = as_account("a")
+    cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
+    listed = cl.get(f"/v1/github/installations/{cid}/repositories/acme/web/refs")
+    assert listed.status_code == 200, listed.text
+    assert listed.json() == {"repository": "acme/web", "branches": ["main", "dev"], "tags": ["v1.0.0"]}
+
+
+def test_resolve_gives_the_immutable_commit_before_anything_is_imported(stubbed):
+    """What the screen shows before Start: the commit a ref names now, with no archive fetched and no artifact written."""
+    eng, stub, as_account = stubbed
+    stub.commits = {("acme/web", "main"): COMMIT}
+    stub.commit_dates = {("acme/web", "main"): "2026-12-04T07:21:38Z"}
+    cl, h = as_account("a")
+    cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
+    resolved = cl.get(f"/v1/github/installations/{cid}/repositories/acme/web/resolve", params={"ref": "main"})
+    assert resolved.status_code == 200, resolved.text
+    # The date travels with the hash: a person confirming "this is the point I am reviewing" needs something readable.
+    assert resolved.json() == {"repository": "acme/web", "ref": "main", "commit": COMMIT,
+                               "committed_at": "2026-12-04T07:21:38Z"}
+    assert ("fetch_snapshot", "111:acme/web@main") not in stub.calls
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM artifact_versions")).scalar_one() == 0
+
+
+def test_resolve_reports_no_date_when_github_sends_none(stubbed):
+    """A payload without a committer or author date answers null, rather than a made-up date or a failed request."""
+    eng, stub, as_account = stubbed
+    stub.commits = {("acme/web", "main"): COMMIT}
+    cl, h = as_account("a")
+    cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
+    resolved = cl.get(f"/v1/github/installations/{cid}/repositories/acme/web/resolve", params={"ref": "main"})
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["commit"] == COMMIT and resolved.json()["committed_at"] is None
+
+
+def test_resolve_of_a_ref_that_does_not_exist_is_a_422(stubbed):
+    eng, stub, as_account = stubbed
+    stub.commits = {("acme/web", "main"): COMMIT}
+    cl, h = as_account("a")
+    cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
+    missing = cl.get(f"/v1/github/installations/{cid}/repositories/acme/web/resolve",
+                     params={"ref": "no-such-branch"})
+    assert missing.status_code == 422 and missing.json()["code"] == "github_ref_not_found"
+
+
+def test_refs_of_a_repository_the_installation_was_not_granted_is_a_422(stubbed):
+    eng, stub, as_account = stubbed
+    cl, h = as_account("a")
+    cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
+    other = cl.get(f"/v1/github/installations/{cid}/repositories/acme/private/refs")
+    assert other.status_code == 422 and other.json()["code"] == "github_repository_not_granted"
 
 
 def test_an_installation_github_denies_is_not_registered(stubbed):

@@ -55,6 +55,10 @@ class Installation:
     installation_id: str
     permissions: dict[str, str]
     suspended: bool = False
+    #: The GitHub account the installation belongs to, and whether it is a User or an Organization. A picker that shows
+    #: only numeric installation ids is a list nobody can choose from, so both travel with the installation.
+    account_login: str | None = None
+    account_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +67,27 @@ class Repository:
     full_name: str
     private: bool
     default_branch: str
+
+
+@dataclass(frozen=True)
+class ResolvedCommit:
+    """One commit, and when it was committed.
+
+    The date travels with the hash because a screen that asks a person to confirm "this is the point I am reviewing" has
+    to show something a person can read: a bare 40-character hash names nothing. It is the committer date GitHub reports,
+    in GitHub's own ISO-8601 form, and it is None when the answer does not carry one.
+    """
+
+    commit: str
+    committed_at: str | None = None
+
+
+@dataclass(frozen=True)
+class RefListing:
+    """The branch and tag names GitHub reports for one repository, as they are, so a screen can offer them."""
+
+    branches: tuple[str, ...]
+    tags: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -100,7 +125,10 @@ def _access_revoked(response: httpx.Response) -> bool:
 
 class GitHubClient(Protocol):
     def get_installation(self, installation_id: str) -> Installation: ...
+    def list_installations(self) -> list[Installation]: ...
     def list_repositories(self, installation_id: str) -> list[Repository]: ...
+    def list_refs(self, installation_id: str, full_name: str) -> RefListing: ...
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit: ...
     def fetch_snapshot(self, installation_id: str, full_name: str, ref: str, max_bytes: int) -> PinnedArchive: ...
 
 
@@ -110,9 +138,15 @@ class StubGitHubClient:
     def __init__(self, installations: dict[str, list[Repository]] | None = None, revoked: set[str] | None = None,
                  permissions: dict[str, str] | None = None,
                  commits: dict[tuple[str, str], str] | None = None,
-                 archives: dict[tuple[str, str], bytes] | None = None) -> None:
+                 archives: dict[tuple[str, str], bytes] | None = None,
+                 refs: dict[str, RefListing] | None = None,
+                 account: tuple[str, str] | None = None,
+                 commit_dates: dict[tuple[str, str], str] | None = None) -> None:
         self.commits = commits or {}
         self.archives = archives or {}
+        self.refs = refs or {}
+        self.account = account
+        self.commit_dates = commit_dates or {}
         self.installations = installations or {}
         self.revoked = revoked if revoked is not None else set()
         self.permissions = permissions or dict(READ_ONLY_PERMISSIONS)
@@ -125,6 +159,35 @@ class StubGitHubClient:
         if installation_id not in self.installations:
             raise AccessRevoked()
         return Installation(installation_id, dict(self.permissions))
+
+    def list_installations(self) -> list[Installation]:
+        self.calls.append(("list_installations", ""))
+        login, kind = self.account if self.account is not None else (None, None)
+        return [Installation(i, dict(self.permissions), account_login=login, account_type=kind)
+                for i in sorted(self.installations) if i not in self.revoked]
+
+    def list_refs(self, installation_id: str, full_name: str) -> RefListing:
+        self.calls.append(("list_refs", f"{installation_id}:{full_name}"))
+        if installation_id in self.revoked or installation_id not in self.installations:
+            raise AccessRevoked()
+        if full_name not in {r.full_name for r in self.installations[installation_id]}:
+            raise RepositoryNotGranted()
+        if full_name in self.refs:
+            return self.refs[full_name]
+        # No listing configured: the refs the stub can resolve are the refs it reports, so a test that only cares
+        # about resolution does not have to state them twice.
+        return RefListing(tuple(sorted({ref for (name, ref) in self.commits if name == full_name})), ())
+
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
+        self.calls.append(("resolve_ref", f"{installation_id}:{full_name}@{ref}"))
+        if installation_id in self.revoked or installation_id not in self.installations:
+            raise AccessRevoked()
+        if full_name not in {r.full_name for r in self.installations[installation_id]}:
+            raise RepositoryNotGranted()
+        commit = self.commits.get((full_name, ref))
+        if commit is None:
+            raise RefNotFound()
+        return ResolvedCommit(commit, self.commit_dates.get((full_name, ref)))
 
     def list_repositories(self, installation_id: str) -> list[Repository]:
         self.calls.append(("list_repositories", installation_id))
@@ -145,6 +208,18 @@ class StubGitHubClient:
         if len(data) > max_bytes:
             raise ArchiveTooLarge()
         return PinnedArchive(commit, data)
+
+
+def _owner_and_name(full_name: str) -> tuple[str, str]:
+    """The two halves of ``owner/name``, refused unless each half is one path segment.
+
+    ``fetch_snapshot`` keeps its own inline copy of this rule and is left exactly as it is: the import path is the one
+    that has run against real GitHub, and the resolution calls added beside it must not change its behaviour.
+    """
+    owner, _, name = full_name.partition("/")
+    if not owner or not name or "/" in name or ".." in (owner, name):
+        raise RepositoryNotGranted()
+    return owner, name
 
 
 def _b64(data: bytes) -> bytes:
@@ -206,6 +281,93 @@ class HttpGitHubClient:
         body = self._send("GET", f"/app/installations/{installation_id}", self._jwt()).json()
         return Installation(installation_id, {str(k): str(v) for k, v in body.get("permissions", {}).items()},
                             suspended=body.get("suspended_at") is not None)
+
+    def list_installations(self) -> list[Installation]:
+        """Every installation of this App, across the accounts that installed it. App-level, so no user token."""
+        found: list[Installation] = []
+        token = self._jwt()
+        page = 1
+        while page <= 10:
+            body = self._send("GET", "/app/installations", token, params={"per_page": 100, "page": page}).json()
+            if not isinstance(body, list):
+                raise GitHubUnavailable()
+            for item in body:
+                account = item.get("account") or {}
+                found.append(Installation(str(item["id"]),
+                                          {str(k): str(v) for k, v in item.get("permissions", {}).items()},
+                                          suspended=item.get("suspended_at") is not None,
+                                          account_login=account.get("login"), account_type=account.get("type")))
+            if len(body) < 100:
+                break
+            page += 1
+        return found
+
+    def _repo_token(self, installation_id: str, name: str) -> str:
+        """An installation token limited to one repository and to contents and metadata read.
+
+        Kept separate from ``fetch_snapshot``'s own inline request on purpose: that path has run against real GitHub and
+        is left untouched. This is the same request, for the calls that only read names and a commit id.
+        """
+        try:
+            response = self._http.request(
+                "POST", f"/app/installations/{installation_id}/access_tokens",
+                headers={"Authorization": f"Bearer {self._jwt()}"},
+                json={"permissions": READ_ONLY_PERMISSIONS, "repositories": [name]})
+        except httpx.HTTPError:
+            raise GitHubUnavailable() from None
+        if response.status_code == 422:
+            raise RepositoryNotGranted()
+        if _access_revoked(response):
+            raise AccessRevoked()
+        if response.status_code >= 400:
+            raise GitHubUnavailable()
+        return str(response.json()["token"])
+
+    def _names(self, path: str, token: str) -> list[str]:
+        names: list[str] = []
+        page = 1
+        while page <= 10:
+            body = self._send("GET", path, token, params={"per_page": 100, "page": page}).json()
+            if not isinstance(body, list):
+                raise GitHubUnavailable()
+            names.extend(str(item["name"]) for item in body)
+            if len(body) < 100:
+                break
+            page += 1
+        return names
+
+    def list_refs(self, installation_id: str, full_name: str) -> RefListing:
+        _, name = _owner_and_name(full_name)
+        token = self._repo_token(installation_id, name)
+        return RefListing(tuple(self._names(f"/repos/{full_name}/branches", token)),
+                          tuple(self._names(f"/repos/{full_name}/tags", token)))
+
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
+        """The commit a branch, tag or commit id names right now, and when it was committed. Nothing is downloaded."""
+        _, name = _owner_and_name(full_name)
+        if not ref.strip() or ".." in ref.split("/"):
+            raise RefNotFound()
+        token = self._repo_token(installation_id, name)
+        try:
+            found = self._http.get(f"/repos/{full_name}/commits/{urllib.parse.quote(ref, safe='')}",
+                                   headers={"Authorization": f"Bearer {token}"})
+        except httpx.HTTPError:
+            raise GitHubUnavailable() from None
+        if found.status_code in (404, 422):
+            raise RefNotFound()
+        if _access_revoked(found):
+            raise AccessRevoked()
+        if found.status_code >= 400:
+            raise GitHubUnavailable()
+        body = found.json()
+        commit = str(body["sha"])
+        if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+            raise GitHubUnavailable()
+        # The committer date is the commit's own date; the author date can be much older after a rebase. Either may be
+        # absent on an unusual payload, and an absent date is reported as absent rather than guessed.
+        detail = body.get("commit") or {}
+        committed_at = (detail.get("committer") or {}).get("date") or (detail.get("author") or {}).get("date")
+        return ResolvedCommit(commit, committed_at if isinstance(committed_at, str) else None)
 
     def _installation_token(self, installation_id: str) -> str:
         body = self._send("POST", f"/app/installations/{installation_id}/access_tokens", self._jwt(),
@@ -293,6 +455,15 @@ class DisabledGitHubClient:
     def get_installation(self, installation_id: str) -> Installation:
         raise GitHubUnavailable()
 
+    def list_installations(self) -> list[Installation]:
+        raise GitHubUnavailable()
+
+    def list_refs(self, installation_id: str, full_name: str) -> RefListing:
+        raise GitHubUnavailable()
+
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
+        raise GitHubUnavailable()
+
     def list_repositories(self, installation_id: str) -> list[Repository]:
         raise GitHubUnavailable()
 
@@ -318,6 +489,15 @@ class LazyKeyGitHubClient:
 
     def get_installation(self, installation_id: str) -> Installation:
         return self._real().get_installation(installation_id)
+
+    def list_installations(self) -> list[Installation]:
+        return self._real().list_installations()
+
+    def list_refs(self, installation_id: str, full_name: str) -> RefListing:
+        return self._real().list_refs(installation_id, full_name)
+
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
+        return self._real().resolve_ref(installation_id, full_name, ref)
 
     def list_repositories(self, installation_id: str) -> list[Repository]:
         return self._real().list_repositories(installation_id)

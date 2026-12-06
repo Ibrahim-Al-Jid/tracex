@@ -224,6 +224,9 @@ def _path_values(world: World) -> dict[str, str]:
         "intent_id": i["intent"],
         "connection_id": i["connection"],
         "github_connection_id": i["github_connection"],
+        # The GitHub resolution routes name the repository in the path; the stub grants owner/repo.
+        "owner": "owner",
+        "name": "repo",
     }
 
 
@@ -332,6 +335,15 @@ def test_invalid_session_is_rejected_everywhere(world: World, policy: RoutePolic
     r = _request(world, policy, who)
     assert r.status_code == 401
     assert r.json()["code"] == "unauthenticated"
+
+
+def test_the_provider_list_is_what_the_catalogue_defines(world: World) -> None:
+    """The list a form offers and the list the gateway dispatches to are one list."""
+    from tracex.intelligence.models.selector import ModelSelector
+
+    listed = _request(world, declared()[("GET", "/v1/model-connections/providers")], "a")
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"] == sorted(ModelSelector.load().profiles)
 
 
 @pytest.mark.parametrize("policy", SCOPED_ROWS, ids=_id)

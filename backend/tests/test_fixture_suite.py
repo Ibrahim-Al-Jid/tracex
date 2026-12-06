@@ -93,9 +93,13 @@ def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict
 
 
 def parity_projection(payload: dict) -> dict:
-    """The report without the ids that are generated per run."""
+    """The report without the ids that are generated per run.
+
+    ``artifact_version_id`` is one of them: the two runs here are two databases and two uploads, so they name different
+    artifact version rows by design. What has to match is the review of the files.
+    """
     out = dict(payload)
-    for k in ("run_id", "scan_id", "scopes", "generated_at"):
+    for k in ("run_id", "scan_id", "scopes", "generated_at", "artifact_version_id"):
         out.pop(k, None)
     out["findings"] = [{k: v for k, v in f.items() if k != "finding_id"} for f in payload["findings"]]
     for f in out["findings"]:

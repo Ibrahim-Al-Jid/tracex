@@ -337,6 +337,87 @@
         "title": "AssetOut",
         "type": "object"
       },
+      "AvailableInstallationListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AvailableInstallationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AvailableInstallationListOut",
+        "type": "object"
+      },
+      "AvailableInstallationOut": {
+        "properties": {
+          "account_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Login"
+          },
+          "account_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "claimed": {
+            "title": "Claimed",
+            "type": "boolean"
+          },
+          "installation_id": {
+            "title": "Installation Id",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "object"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "registered": {
+            "title": "Registered",
+            "type": "boolean"
+          },
+          "suspended": {
+            "title": "Suspended",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "installation_id",
+          "account_login",
+          "account_type",
+          "permissions",
+          "suspended",
+          "registered",
+          "claimed",
+          "read_only"
+        ],
+        "title": "AvailableInstallationOut",
+        "type": "object"
+      },
       "CodeSharingIn": {
         "properties": {
           "share_code_with_models": {
@@ -1371,6 +1452,51 @@
         "title": "ProjectOut",
         "type": "object"
       },
+      "ProviderListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProviderListOut",
+        "type": "object"
+      },
+      "RefsOut": {
+        "properties": {
+          "branches": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Branches",
+            "type": "array"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repository",
+          "branches",
+          "tags"
+        ],
+        "title": "RefsOut",
+        "type": "object"
+      },
       "RegisterIn": {
         "properties": {
           "display_name": {
@@ -1479,6 +1605,41 @@
           "email"
         ],
         "title": "ResetRequestIn",
+        "type": "object"
+      },
+      "ResolvedRefOut": {
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "ref",
+          "commit",
+          "committed_at"
+        ],
+        "title": "ResolvedRefOut",
         "type": "object"
       },
       "RotateIn": {
@@ -2150,6 +2311,25 @@
         "summary": "Set Code Sharing"
       }
     },
+    "/v1/github/available-installations": {
+      "get": {
+        "description": "What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id.",
+        "operationId": "available_installations_v1_github_available_installations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableInstallationListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Available Installations"
+      }
+    },
     "/v1/github/installations": {
       "get": {
         "operationId": "list_installations_v1_github_installations_get",
@@ -2301,6 +2481,147 @@
           }
         },
         "summary": "List Repositories"
+      }
+    },
+    "/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/refs": {
+      "get": {
+        "description": "The branches and tags of one granted repository, so the screen offers them rather than a blank box.",
+        "operationId": "list_refs_v1_github_installations__github_connection_id__repositories__owner___name__refs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "github_connection_id",
+            "required": true,
+            "schema": {
+              "title": "Github Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Refs"
+      }
+    },
+    "/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/resolve": {
+      "get": {
+        "description": "The immutable commit a branch, tag or commit id names right now: what the screen shows before Start.",
+        "operationId": "resolve_ref_v1_github_installations__github_connection_id__repositories__owner___name__resolve_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "github_connection_id",
+            "required": true,
+            "schema": {
+              "title": "Github Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "default": "HEAD",
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._/-]+$",
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedRefOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Ref"
       }
     },
     "/v1/health": {
@@ -2486,6 +2807,25 @@
           }
         },
         "summary": "Create Connection"
+      }
+    },
+    "/v1/model-connections/providers": {
+      "get": {
+        "description": "The provider ids this deployment accepts, read from the model catalogue the gateway was built with.\n\nA form that offers a free-text provider can name one nothing serves; this is the same list the gateway dispatches\nto, so it cannot drift from what a connection may actually be created for.",
+        "operationId": "list_providers_v1_model_connections_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Providers"
       }
     },
     "/v1/model-connections/{connection_id}": {

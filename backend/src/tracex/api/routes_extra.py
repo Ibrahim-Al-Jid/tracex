@@ -69,6 +69,10 @@ class ConnectionIn(BaseModel):
     api_key: SecretStr = Field(min_length=8, max_length=512)  # never echoed back or logged
 
 
+class ProviderListOut(BaseModel):
+    items: list[str]  # the provider ids a connection may name, as the catalogue defines them
+
+
 class OverrideIn(BaseModel):
     priority: Literal["P0", "P1", "P2", "P3", "excluded"] | None  # null removes the override
     reason: str = Field(min_length=3, max_length=500)
@@ -222,6 +226,15 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
     async def verify_connection(connection_id: str, p: Principal = Depends(verify_principal_dep)) -> dict[str, Any]:
         await asyncio.to_thread(check_verify_rate, p)
         return _conn(await verification.verify(p.account_id, connection_id))
+
+    @app.get("/v1/model-connections/providers", response_model=ProviderListOut)
+    def list_providers(p: Principal = Depends(principal_dep)) -> ProviderListOut:
+        """The provider ids this deployment accepts, read from the model catalogue the gateway was built with.
+
+        A form that offers a free-text provider can name one nothing serves; this is the same list the gateway dispatches
+        to, so it cannot drift from what a connection may actually be created for.
+        """
+        return ProviderListOut(items=sorted(gateway.selector.profiles))
 
     @app.get("/v1/model-connections", response_model=ConnectionListOut)
     def list_connections(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
