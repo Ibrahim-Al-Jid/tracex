@@ -2,9 +2,14 @@
  * The human name and meaning of a check, so a finding can lead with what the issue is instead of its registry key.
  *
  * The API sends weakness ids (`WK-001`) and capability ids (`CAP-WK-001-express-session`), never titles; the titles
- * live in the backend's knowledge registry. This is that registry's public face, transcribed: the name and the
- * one-line meaning of each weakness, and the weakness each capability checks for. A code this build does not know is
- * not named here, and the screens show it as itself, labeled - a missing name is stated, never invented.
+ * live in the backend's knowledge registry. This is that registry's public face:
+ *   - the `title` of each weakness is copied exactly from `knowledge/weaknesses/*.json`;
+ *   - the `meaning` is a shortened paraphrase of that record's `description`, not a quotation - the registry's own
+ *     sentences are longer and name evidence predicates and limitations this screen does not show;
+ *   - each capability is mapped to the weakness named by its `weakness_id` in `capabilities/*.json`.
+ * `rule-names.drift.test.ts` reads both directories and fails if a copied name or mapping stops matching the registry,
+ * because a hand-copied list goes stale silently otherwise. A code this build does not know is not named here, and the
+ * screens show it as itself, labeled - a missing name is stated, never invented.
  */
 
 export interface RuleName {
@@ -89,4 +94,10 @@ export function checkTitle(checkId: string): string | null {
  */
 export function codeAsLabel(code: string): string {
   return code;
+}
+
+/** What a screen shows for a check id: its human title when known, and the id itself, labeled, when it is not. */
+export function checkLabel(checkId: string): string {
+  const title = checkTitle(checkId);
+  return title === null ? `${checkId} (no name recorded in this build)` : title;
 }

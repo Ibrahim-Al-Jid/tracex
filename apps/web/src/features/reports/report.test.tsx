@@ -100,6 +100,30 @@ describe("report screen (B3)", () => {
     expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument();
   });
 
+  it("names the checks coverage ran, and labels the ones this build has no name for", async () => {
+    const named = {
+      ...report,
+      coverage: {
+        counts: { executed: 1, skipped: 1 },
+        records: [
+          { check_id: "CAP-WK-001-express-session", state: "executed", reason: null, eligible_count: 1, reviewed_count: 1 },
+          { check_id: "CHK-002", state: "skipped", reason: "no supported lockfile found", eligible_count: 0, reviewed_count: 0 },
+        ],
+      },
+      not_applicable: [{ check_id: "CAP-WK-016-cors-any-origin-credentials", reason: "no express app in the snapshot" }],
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, named) });
+
+    const table = (await screen.findByRole("region", { name: "Coverage" })) as HTMLElement;
+    // The check's own name, with its id still on the row for an expert.
+    expect(within(table).getByText("Session cookie without the Secure attribute")).toBeInTheDocument();
+    expect(within(table).getByText("CAP-WK-001-express-session")).toBeInTheDocument();
+    // A code this build does not know is labeled rather than left bare or invented.
+    expect(within(table).getByText("CHK-002 (no name recorded in this build)")).toBeInTheDocument();
+    // The not-applicable list names its check the same way.
+    expect(screen.getByText("Permissive CORS policy with credentials")).toBeInTheDocument();
+  });
+
   it("never lets a run with no findings read as a clean result when it did not finish", async () => {
     const empty = {
       ...report,

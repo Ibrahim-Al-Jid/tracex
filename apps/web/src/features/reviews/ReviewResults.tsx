@@ -7,6 +7,7 @@ import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/clie
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
 import { coverageSentence, findingsSentence, noFindingsOutcome } from "./coverage-summary";
+import { checkLabel } from "./rule-names";
 import { FindingTitle } from "./FindingTitle";
 import { locatorText } from "./locator";
 
@@ -185,7 +186,11 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
           <tbody className="divide-y divide-border">
             {report.coverage.records.map((c) => (
               <tr key={c.check_id}>
-                <td className="px-3 py-2 font-mono text-fg">{c.check_id}</td>
+                <td className="px-3 py-2 text-fg">
+                  {/* The check's own name, with the id beside it as the expert's handle on the same row. */}
+                  {checkLabel(c.check_id)}
+                  <span className="ml-2 font-mono text-[0.6875rem] text-fg-subtle">{c.check_id}</span>
+                </td>
                 <td className="px-3 py-2"><Badge tone={coverageTone[c.state] ?? "neutral"}>{c.state}</Badge></td>
                 <td className="px-3 py-2 text-fg-muted">{c.eligible_count}</td>
                 <td className="px-3 py-2 text-fg-muted">{c.reviewed_count}</td>
@@ -202,7 +207,10 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
           <p className="mt-1 text-xs text-fg-subtle">Checks that had nothing to look at in this snapshot. They are not failures.</p>
           <ul aria-labelledby="not-applicable-h" className="mt-2 space-y-1 text-xs text-fg-muted">
             {report.not_applicable.map((n) => (
-              <li key={n.check_id}><span className="font-mono text-fg">{n.check_id}</span>: {n.reason ?? "no reason recorded"}</li>
+              <li key={n.check_id}>
+                <span className="text-fg">{checkLabel(n.check_id)}</span>: {n.reason ?? "no reason recorded"}{" "}
+                <span className="font-mono text-[0.6875rem] text-fg-subtle">{n.check_id}</span>
+              </li>
             ))}
           </ul>
         </>
