@@ -44,5 +44,5 @@
     "budget_exhausted"
   ],
   "fallback": "abstain and keep the deterministic advisory matches unchanged",
-  "prompt_sha256": "cb6b529e9ad2fa0feec5fcea74c695b993f463c9dc1072eb19e7c92e7f524049"
+  "prompt_sha256": "729dfcafb2ccde0fc51dd2a06abbddbc4d2f60997ec4cbce7a0913237a58bbd1"
 }

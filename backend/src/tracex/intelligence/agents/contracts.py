@@ -69,8 +69,12 @@ class SpecialistOutput(Contract):
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
-        if self.disposition == "abstain" and (self.candidates or self.interpretations):
-            raise ValueError("an abstention carries no candidates or interpretations")
+        # An abstention is "I have no candidate to propose", not "I have nothing to say". What the specialist read in
+        # the context - that an observation looks real, and what the surrounding lines do not show - is exactly the
+        # context the rest of the run attaches to the deterministic findings, so an abstention may carry it. Candidates
+        # are still refused: proposing one is the other disposition.
+        if self.disposition == "abstain" and self.candidates:
+            raise ValueError("an abstention carries no candidates")
         if self.disposition == "candidates" and not (self.candidates or self.interpretations):
             raise ValueError("a disposition of candidates carries at least one candidate or interpretation")
         return self
