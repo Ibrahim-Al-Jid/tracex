@@ -35,6 +35,8 @@ export function useScanStatus(projectId: string, scanId: string) {
   return useQuery({
     queryKey: scanKeys.status(account_id, projectId, scanId),
     queryFn: () => getScanStatus(client, projectId, scanId),
+    // Same guard as the report: a screen that has not got a review yet asks for nothing rather than for `/scans//`.
+    enabled: projectId !== "" && scanId !== "",
     refetchInterval: (query) => (query.state.data && LIVE.has(query.state.data.state) ? 2000 : false),
   });
 }

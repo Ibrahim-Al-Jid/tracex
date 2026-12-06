@@ -170,6 +170,31 @@ describe("finding detail", () => {
     expect(main.queryByText("Suggested fix")).not.toBeInTheDocument();
   });
 
+  it("asks for no report at all when no review is selected, rather than for an empty id", async () => {
+    // Rendering alone cannot catch this: the value is read through data?, so a 404 on `/scans//report` looks like
+    // "nothing to show". This asserts the request was never made.
+    const calls: string[] = [];
+    const f = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push(`${init.method} ${url}`);
+      const key = `${init.method} ${url}`;
+      const h = key === "GET /v1/session" ? SESSION.clone() : key === "GET /v1/projects/p1" ? json(200, project) : undefined;
+      if (h === undefined) throw new Error(`unexpected request ${key}`);
+      return h;
+    });
+    const client = new ApiClient(f as unknown as typeof fetch);
+    const queryClient: QueryClient = createQueryClient();
+    render(
+      <AppProviders client={client} queryClient={queryClient}>
+        <RouterProvider router={createTestRouter("/projects/p1/findings/f1")} />
+      </AppProviders>,
+    );
+
+    // The project has no reviews, so there is no review to read a report for.
+    expect(await screen.findByText("This project has no review to read a finding from.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.includes("/report"))).toEqual([]);
+    expect(calls.filter((c) => c.includes("scans//"))).toEqual([]);
+  });
+
   it("says a finding that is not this project's does not exist", async () => {
     setup("/projects/p1/findings/other?review=s1", {
       ...shell,
