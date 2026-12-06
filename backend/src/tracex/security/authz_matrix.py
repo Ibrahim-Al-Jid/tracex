@@ -88,6 +88,12 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("GET", "/v1/github/installations", ACCOUNT, NO_SCOPE, "List the caller's GitHub installations"),
     RoutePolicy("GET", "/v1/github/installations/{github_connection_id}/repositories", ACCOUNT, ACCOUNT_SCOPE,
                 "Repositories an installation grants"),
+    RoutePolicy("GET", "/v1/github/available-installations", ACCOUNT, NO_SCOPE,
+                "Installations the App can see on GitHub, marked with what is already connected and by whom"),
+    RoutePolicy("GET", "/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/refs", ACCOUNT,
+                ACCOUNT_SCOPE, "Branches and tags of one repository the installation grants"),
+    RoutePolicy("GET", "/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/resolve", ACCOUNT,
+                ACCOUNT_SCOPE, "The commit a branch, tag or commit id names now, resolved before an import"),
     RoutePolicy("POST", "/v1/projects/{project_id}/github-intakes", ACCOUNT, PROJECT_SCOPE,
                 "Read a granted GitHub repository at a pinned commit into the project"),
     # Projects

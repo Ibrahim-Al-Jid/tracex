@@ -224,6 +224,9 @@ def _path_values(world: World) -> dict[str, str]:
         "intent_id": i["intent"],
         "connection_id": i["connection"],
         "github_connection_id": i["github_connection"],
+        # The GitHub resolution routes name the repository in the path; the stub grants owner/repo.
+        "owner": "owner",
+        "name": "repo",
     }
 
 

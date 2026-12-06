@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: the GitHub screen can list, resolve and pin without a typed id (owner 1)
+Additive only: three new read routes and the client calls behind them. No existing route, response shape or client method
+changed, and the import path that has run against real GitHub is untouched.
+
+`GET /v1/github/available-installations` lists the installations the App can see, marked with whether each is already
+connected, claimed by another account, suspended, or entirely read-only, so a screen offers a list instead of asking for
+a numeric installation id. `GET /v1/github/installations/{id}/repositories/{owner}/{name}/refs` lists a repository's
+branches and tags, and `.../resolve?ref=` answers the commit the ref names now, so the immutable commit can be shown
+before a scan starts instead of being learned from the import's 201 afterwards. Both take an installation token limited
+to that one repository.
+
+The return from GitHub needs no new endpoint: the Setup URL carries `installation_id` to the web app, and
+`POST /v1/github/installations` already registers it. Setting that URL is a GitHub App setting and is listed for the
+owner. The authorization matrix, the generated OpenAPI contract and the generated web types carry the three routes.
+Covered by tests for discovery, for the claimed-elsewhere case, for refs, for resolution before any import, and for the
+HTTP client's calls, including that a ref which is a path is refused before any request is made.
+
 ## Unreleased: the open work is placed in its phase (owner 1)
 Documentation only. Every still-open item that is not a Phase 1 closure condition is now scheduled work in the phase that
 owns it, and nothing is described as deferred, postponed or out of scope.

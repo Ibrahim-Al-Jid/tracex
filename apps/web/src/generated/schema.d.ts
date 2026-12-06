@@ -97,6 +97,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/github/available-installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Available Installations
+         * @description What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id.
+         */
+        get: operations["available_installations_v1_github_available_installations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/github/installations": {
         parameters: {
             query?: never;
@@ -124,6 +144,71 @@ export interface paths {
         };
         /** List Repositories */
         get: operations["list_repositories_v1_github_installations__github_connection_id__repositories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/refs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Refs
+         * @description The branches and tags of one granted repository, so the screen offers them rather than a blank box.
+         */
+        get: operations["list_refs_v1_github_installations__github_connection_id__repositories__owner___name__refs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve Ref
+         * @description The immutable commit a branch, tag or commit id names right now: what the screen shows before Start.
+         */
+        get: operations["resolve_ref_v1_github_installations__github_connection_id__repositories__owner___name__resolve_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup
+         * @description The App's Setup URL: GitHub sends the browser here after an install, with the session cookie (SameSite=Lax).
+         *
+         *     It registers the installation for the signed-in account, exactly as ``POST /v1/github/installations`` does, and
+         *     sends the browser back to the web app with the installation id in the query, so the screen can open on it. The
+         *     return path is a setting, never a request parameter: an origin taken from the request is an open redirect.
+         *     Nothing is registered when another account already holds the installation, which keeps one grant to one account.
+         */
+        get: operations["setup_v1_github_setup_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -830,6 +915,28 @@ export interface components {
             /** Kind */
             kind: string;
         };
+        /** AvailableInstallationListOut */
+        AvailableInstallationListOut: {
+            /** Items */
+            items: components["schemas"]["AvailableInstallationOut"][];
+        };
+        /** AvailableInstallationOut */
+        AvailableInstallationOut: {
+            /** Claimed */
+            claimed: boolean;
+            /** Installation Id */
+            installation_id: string;
+            /** Permissions */
+            permissions: {
+                [key: string]: string;
+            };
+            /** Read Only */
+            read_only: boolean;
+            /** Registered */
+            registered: boolean;
+            /** Suspended */
+            suspended: boolean;
+        };
         /** CodeSharingIn */
         CodeSharingIn: {
             /** Share Code With Models */
@@ -1178,6 +1285,15 @@ export interface components {
             /** State */
             state: string;
         };
+        /** RefsOut */
+        RefsOut: {
+            /** Branches */
+            branches: string[];
+            /** Repository */
+            repository: string;
+            /** Tags */
+            tags: string[];
+        };
         /** RegisterIn */
         RegisterIn: {
             /** Display Name */
@@ -1214,6 +1330,15 @@ export interface components {
         ResetRequestIn: {
             /** Email */
             email: string;
+        };
+        /** ResolvedRefOut */
+        ResolvedRefOut: {
+            /** Commit */
+            commit: string;
+            /** Ref */
+            ref: string;
+            /** Repository */
+            repository: string;
         };
         /** RotateIn */
         RotateIn: {
@@ -1543,6 +1668,26 @@ export interface operations {
             };
         };
     };
+    available_installations_v1_github_available_installations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableInstallationListOut"];
+                };
+            };
+        };
+    };
     list_installations_v1_github_installations_get: {
         parameters: {
             query?: {
@@ -1629,6 +1774,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_refs_v1_github_installations__github_connection_id__repositories__owner___name__refs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                github_connection_id: string;
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_ref_v1_github_installations__github_connection_id__repositories__owner___name__resolve_get: {
+        parameters: {
+            query?: {
+                ref?: string;
+            };
+            header?: never;
+            path: {
+                github_connection_id: string;
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedRefOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_v1_github_setup_get: {
+        parameters: {
+            query: {
+                installation_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
