@@ -4,6 +4,7 @@ import { AlertTriangle, FileCode2, ShieldAlert } from "lucide-react";
 import { Link } from "react-router";
 import type { ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
+import { coverageSentence, findingsSentence } from "./coverage-summary";
 import { FindingTitle } from "./FindingTitle";
 import { locatorText } from "./locator";
 
@@ -78,28 +79,26 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
       {report.partial && (
         <div className="mt-4 flex gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
           <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
-          <p>This run is partial: at least one registered check did not run. The limitations below say which.</p>
+          <p>This run is partial: at least one registered check did not run. The limitations in the summary say which.</p>
         </div>
       )}
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          ["Findings", String(report.findings.length)],
-          ["Needs review", String(needsReview)],
-          ["Checks executed", String(report.coverage.counts.executed ?? 0)],
-          ["Checks skipped", String(report.coverage.counts.skipped ?? 0)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-border bg-surface px-3 py-2.5">
-            <dt className="text-[0.6875rem] tracking-wide text-fg-subtle uppercase">{label}</dt>
-            <dd className="mt-0.5 text-xl font-semibold tracking-tight">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* One summary a reader can act on: how many findings, how many still need a person, what actually ran, and what
+          the run could not cover. It stays beside the results instead of being a section further down the page. */}
+      <div className="mt-5 rounded-lg border border-border bg-surface p-4">
+        <p className="text-sm font-medium">{findingsSentence(report.findings.length, needsReview)}</p>
+        <p className="mt-1 text-xs text-fg-muted">{coverageSentence(report.coverage.records)}</p>
+        {report.limitations.length > 0 && (
+          <ul aria-label="Limitations of this review" className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
+            {report.limitations.map((l) => <li key={l}>{l}</li>)}
+          </ul>
+        )}
+      </div>
 
       <h2 id="findings-h" className="mt-8 text-sm font-semibold">Findings</h2>
       {report.findings.length === 0 ? (
         <p className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
-          <ShieldAlert size={15} aria-hidden="true" className="text-ok" /> No findings in this run. The coverage below says what was checked.
+          <ShieldAlert size={15} aria-hidden="true" className="text-ok" /> No findings in this run. The coverage summary says what was checked.
         </p>
       ) : (
         <ul aria-labelledby="findings-h" className="mt-2 space-y-3">
@@ -165,15 +164,6 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
             {report.model.provider} ({report.model.models.join(", ") || "no model named"}): {report.model.calls} call{report.model.calls === 1 ? "" : "s"},{" "}
             {report.model.charged_tokens.toLocaleString()} tokens{report.model.stopped ? ", stopped at the budget" : ""}.
           </p>
-        </>
-      )}
-
-      {report.limitations.length > 0 && (
-        <>
-          <h2 id="limitations-h" className="mt-8 text-sm font-semibold">Limitations</h2>
-          <ul aria-labelledby="limitations-h" className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
-            {report.limitations.map((l) => <li key={l}>{l}</li>)}
-          </ul>
         </>
       )}
 

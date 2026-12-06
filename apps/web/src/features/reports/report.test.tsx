@@ -50,7 +50,11 @@ describe("report screen (B3)", () => {
     expect(screen.getByText("WK-001")).toBeInTheDocument();
     // The finding card and its evidence row both name the place, in the same words.
     expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Needs review").length).toBeGreaterThan(1); // the chip on the finding plus the summary label
+    // The chip on the finding, and a summary that keeps the total and the needs-review subset apart.
+    expect(screen.getByText("Needs review")).toBeInTheDocument();
+    expect(screen.getByText("1 finding, 1 need review")).toBeInTheDocument();
+    // The coverage sentence comes from the recorded outcomes, not from a count of files or of findings.
+    expect(screen.getByText("1 check executed, 1 check skipped. Completion is not a coverage guarantee.")).toBeInTheDocument();
     expect(screen.getByText("high")).toBeInTheDocument();
     // The confidence band reads as a phrase in the card's secondary line, not as a bare cell.
     expect(screen.getByText("medium confidence")).toBeInTheDocument();
