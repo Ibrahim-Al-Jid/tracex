@@ -44,9 +44,9 @@ const report = {
 
 describe("report screen (B3)", () => {
   it("renders the evidence card, the Needs Review label and coverage", async () => {
-    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
 
-    expect(await screen.findByRole("heading", { name: "Report" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Review results" })).toBeInTheDocument();
     expect(screen.getByText("WK-001")).toBeInTheDocument();
     // The finding card and its evidence row both name the place, in the same words.
     expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
@@ -62,20 +62,28 @@ describe("report screen (B3)", () => {
     expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
     expect(screen.getByText(/This run is partial/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Export JSON/ })).toBeInTheDocument();
-    // The report is the summary; the rows behind it are in the explorer, and this is the way there.
-    expect(screen.getByRole("link", { name: "Open the evidence explorer" }))
+    // The full evidence list stays reachable from the results, on this review, as the expert tool it is.
+    expect(screen.getByRole("link", { name: "Browse all evidence of this review" }))
       .toHaveAttribute("href", "/projects/p1/evidence?review=s1");
   });
 
+  it("keeps a saved report link alive by landing it on the same review", async () => {
+    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+
+    // The old address redirects; what a reader sees is the review workspace, for the run the link named.
+    expect(await screen.findByRole("heading", { name: "Review results" })).toBeInTheDocument();
+    expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
+  });
+
   it("says the report is not ready while the scan runs", async () => {
-    setup("/projects/p1/scans/s9/report", {
+    setup("/projects/p1/reviews/s9", {
       "GET /v1/projects/p1/scans/s9/report": json(409, { code: "report_not_ready", message: "The report is not ready yet." }),
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("still running");
   });
 
   it("says the report could not be read", async () => {
-    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(500, { detail: "internal_error" }) });
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(500, { detail: "internal_error" }) });
 
     // A read that failed is not a report that is missing: the screen says the read failed, with the reference.
     expect(await screen.findByRole("alert")).toHaveTextContent(/Something went wrong|ref/);
@@ -83,7 +91,7 @@ describe("report screen (B3)", () => {
   });
 
   it("shows the not-applicable checks, the exclusions and the model use the stored report carries", async () => {
-    setup("/projects/p1/scans/s1/report", {
+    setup("/projects/p1/reviews/s1", {
       "GET /v1/projects/p1/scans/s1/report": json(200, {
         ...report,
         coverage: {
@@ -120,7 +128,7 @@ describe("report screen (B3)", () => {
   });
 
   it("leaves out the sections the report has nothing for", async () => {
-    setup("/projects/p1/scans/s1/report", {
+    setup("/projects/p1/reviews/s1", {
       "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, not_applicable: [], exclusions: [] }),
     });
     await screen.findByRole("heading", { name: "Coverage" });

@@ -71,7 +71,9 @@ test("follows a running scan until it finishes, then opens the report and export
   await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
 
   await page.getByRole("link", { name: /Open report/ }).click();
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  // The old report address lands on the review workspace, for the run the link named.
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s1$/);
   await expect(page.getByText(/This run is partial/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Not applicable" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Exclusions" })).toBeVisible();
@@ -113,7 +115,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
     ["/projects/p1/overview", "Alpha"],
     ["/projects/p1/intake", "Import from GitHub"],
     ["/projects/p1/scans/s1", "Scan"],
-    ["/projects/p1/scans/s1/report", "Report"],
+    ["/projects/p1/reviews/s1", "Review results"],
     ["/settings", "Settings"],
   ];
   for (const [path, heading] of screens) {
@@ -223,7 +225,7 @@ test.describe("at a phone width", () => {
       severity: "high", priority: "P1", confidence: "medium", score: 62.5, evidence: [row],
     })));
 
-    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/reviews", "/projects/p1/inventory", "/projects/p1/findings", "/projects/p1/findings/f1?review=s1", "/projects/p1/evidence", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
+    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/reviews", "/projects/p1/inventory", "/projects/p1/findings", "/projects/p1/findings/f1?review=s1", "/projects/p1/evidence", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/reviews/s1", "/settings"]) {
       await page.goto(path);
       await expect(page.getByRole("main")).toBeVisible();
       await page.waitForLoadState("networkidle");
