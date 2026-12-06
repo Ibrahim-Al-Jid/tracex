@@ -14,7 +14,7 @@ test("reads the evidence a real review stored, and opens one row", async ({ page
   await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
   await page.getByRole("button", { name: "Upload archive" }).click();
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
 
   // The worker runs the real pipeline; the results link is what proves the review finished.
   await expect(page.getByRole("link", { name: /Open results/ })).toBeVisible({ timeout: 180_000 });

@@ -163,11 +163,23 @@ function workspaceHandlers(connections: unknown) {
     "GET /v1/projects/p1/artifacts": json(200, { items: [artifact], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, connections),
+    "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
+    "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
     "GET /v1/projects/p1/scans/s9/status": json(200, scanCreated),
   };
 }
 
 describe("model connection picker (B7)", () => {
+  it("says what the review will do before it starts, with unknown context named as unknown", async () => {
+    setup("/projects/p1/overview", workspaceHandlers({ items: [] }));
+
+    // One action, and above it the three things a person would otherwise only find out after starting.
+    expect(await screen.findByRole("button", { name: "Start review" })).toBeInTheDocument();
+    expect(screen.getByText(/Deterministic checks only: no source goes to a model\./)).toBeInTheDocument();
+    expect(screen.getByText(/Code sharing is off for this account, so no source goes to a model\./)).toBeInTheDocument();
+    expect(screen.getByText("Ranking context: exposure Unknown, criticality Unknown.")).toBeInTheDocument();
+  });
+
   it("pins the ready connection the owner picks", async () => {
     let body: unknown = null;
     setup("/projects/p1/overview", {
@@ -185,7 +197,7 @@ describe("model connection picker (B7)", () => {
     // Only a ready connection can be pinned, so the pending one is not offered.
     expect(within(picker).queryByRole("option", { name: /openai/ })).not.toBeInTheDocument();
     await userEvent.selectOptions(picker, "conn-ready");
-    await userEvent.click(screen.getByRole("button", { name: "Start scan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start review" }));
     await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" }));
   });
 
@@ -197,7 +209,7 @@ describe("model connection picker (B7)", () => {
     });
 
     expect(await screen.findByLabelText("Model connection")).toHaveValue("");
-    await userEvent.click(screen.getByRole("button", { name: "Start scan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start review" }));
     await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: null }));
   });
 

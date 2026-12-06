@@ -105,7 +105,7 @@ test("pins the model connection picked for a scan", async ({ page }) => {
 
   await page.goto("/projects/p1/overview");
   await page.getByLabel("Model connection").selectOption("conn-ready");
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/scans\/s1$/);
   expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" });
 });

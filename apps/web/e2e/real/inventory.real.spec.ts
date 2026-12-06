@@ -14,7 +14,7 @@ test("lists what a real review indexed out of the uploaded archive", async ({ pa
   await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
   await page.getByRole("button", { name: "Upload archive" }).click();
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
   await expect(page.getByRole("link", { name: /Open results/ })).toBeVisible({ timeout: 180_000 });
 
   await page.goto(`/projects/${projectId}/inventory`);

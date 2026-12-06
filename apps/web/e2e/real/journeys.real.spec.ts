@@ -59,7 +59,7 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   await page.getByRole("button", { name: "Upload archive" }).click();
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
   await expect(page.getByRole("heading", { name: "Scan" })).toBeVisible();
 
   // The worker runs the real pipeline: ingest, static analysis, report.

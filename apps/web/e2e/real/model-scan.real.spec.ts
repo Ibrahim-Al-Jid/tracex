@@ -31,7 +31,7 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
 
   const scanRequest = page.waitForRequest((r) => r.method() === "POST" && /\/v1\/projects\/[^/]+\/scans$/.test(r.url()));
   await page.getByLabel("Model connection").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
   const body = (await scanRequest).postDataJSON() as { model_connection_id: string | null };
   expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);
 

@@ -8,7 +8,9 @@ import { Button } from "../components/ui/button";
 import { useProject } from "../features/projects/hooks";
 import { ModelConnectionPicker } from "../features/scans/ModelConnectionPicker";
 import { useCreateScan, useScans } from "../features/scans/hooks";
-import { useArtifacts } from "../features/uploads/hooks";
+import { useArtifacts, useAssets } from "../features/uploads/hooks";
+import { useCodeSharing } from "../features/account/hooks";
+import { Label } from "../components/ui/label";
 import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
 import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
@@ -18,6 +20,15 @@ import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
 import { restoreWindowFor } from "../features/projects/restore-window";
 import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
+
+const selectClass =
+  "block h-9 w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
+
+/** The words the ranking context uses when the owner has not said: unknown is an answer, not a blank. */
+const contextWord = (value: string | undefined) => {
+  const word = value ?? "unknown";
+  return word === "unknown" ? "Unknown" : word.charAt(0).toUpperCase() + word.slice(1);
+};
 
 const runTone: Record<string, BadgeTone> = {
   completed: "ok",
@@ -35,6 +46,10 @@ export function ProjectOverviewPage() {
   const artifacts = useArtifacts(projectId);
   const scans = useScans(projectId);
   const startScan = useCreateScan(projectId);
+  const assets = useAssets(projectId);
+  const sharing = useCodeSharing();
+  // The snapshot a review will read. The newest is what a person almost always means, so it is the default.
+  const [chosenSnapshot, setChosenSnapshot] = useState<string | null>(null);
   // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
   const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -65,6 +80,22 @@ export function ProjectOverviewPage() {
 
   const p = project.data;
   const latest = scans.data?.items[0] ?? null;
+  const snapshots = artifacts.data?.items ?? [];
+  const snapshot = snapshots.find((a) => a.artifact_version_id === chosenSnapshot) ?? snapshots[0] ?? null;
+  const declared = (assets.data?.items ?? []).find((a) => a.id === snapshot?.asset_id) ?? null;
+  // What the review will do, in the words the review itself uses, before anything is started.
+  const modeLine =
+    modelConnectionId === null
+      ? "Deterministic checks only: no source goes to a model."
+      : "Deterministic checks, then model tasks on the connection you picked.";
+  const sharingLine = sharing.isPending
+    ? "Reading this account's code sharing setting…"
+    : sharing.isError
+      ? "This account's code sharing setting could not be read."
+      : sharing.data.share_code_with_models
+        ? "Code sharing is on for this account."
+        : "Code sharing is off for this account, so no source goes to a model.";
+  const rankingLine = `Ranking context: exposure ${contextWord(declared?.exposure)}, criticality ${contextWord(declared?.criticality)}.`;
 
   return (
     <section aria-labelledby="overview-h">
@@ -107,42 +138,73 @@ export function ProjectOverviewPage() {
         <UploadPanel projectId={projectId} />
         <AssetDeclarations projectId={projectId} />
 
-        <section aria-labelledby="artifacts-h" className="rounded-lg border border-border bg-surface">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-3">
-            <div className="min-w-0">
-              <h2 id="artifacts-h" className="text-sm font-semibold">Uploaded snapshots</h2>
-              <p className="mt-0.5 text-xs text-fg-subtle">A scan reads one snapshot. Model analysis is opt-in and pinned to the connection you pick.</p>
-            </div>
-            <ModelConnectionPicker value={modelConnectionId} onChange={setModelConnectionId} disabled={startScan.isPending} />
+        <section aria-labelledby="start-h" className="rounded-lg border border-border bg-surface">
+          <div className="border-b border-border px-4 py-3">
+            <h2 id="start-h" className="text-sm font-semibold">Start a review</h2>
+            <p className="mt-1 text-xs text-fg-muted">A review reads one snapshot. Model analysis is opt-in and pinned to the connection you pick.</p>
           </div>
+
           {artifacts.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
           {artifacts.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
-          {artifacts.isSuccess && artifacts.data.items.length === 0 && (
+          {artifacts.isSuccess && snapshots.length === 0 && (
             <p className="px-4 py-4 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive to start a review.</p>
           )}
-          {artifacts.isSuccess && artifacts.data.items.length > 0 && (
-            <ul className="divide-y divide-border">
-              {artifacts.data.items.map((a) => (
-                <li key={a.artifact_version_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-xs text-fg">{a.digest.slice(0, 16)}…</span>
-                    <span className="mt-0.5 block text-xs text-fg-subtle">{formatBytes(a.size_bytes)} · {formatDate(a.created_at)}</span>
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={startScan.isPending}
-                    onClick={() => {
-                      startScan.mutate({ asset_id: a.asset_id, model_connection_id: modelConnectionId }, { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) });
-                    }}
-                  >
-                    <PlayCircle size={13} aria-hidden="true" /> Start scan
-                  </Button>
+
+          {snapshot !== null && (
+            <div className="space-y-3 px-4 py-4">
+              <div className="max-w-md">
+                <Label htmlFor="start-snapshot">Snapshot</Label>
+                <select
+                  id="start-snapshot"
+                  className={selectClass}
+                  value={snapshot.artifact_version_id}
+                  onChange={(e) => setChosenSnapshot(e.target.value)}
+                  disabled={startScan.isPending}
+                >
+                  {snapshots.map((a) => (
+                    <option key={a.artifact_version_id} value={a.artifact_version_id}>
+                      {a.digest.slice(0, 16)}… · {formatBytes(a.size_bytes)} · {formatDate(a.created_at)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <ModelConnectionPicker value={modelConnectionId} onChange={setModelConnectionId} disabled={startScan.isPending} />
+
+              {/* One statement of what this review will do, so nothing about it is a surprise after it starts. */}
+              <ul className="space-y-1 text-xs text-fg-muted">
+                <li>{modeLine}</li>
+                <li>{sharingLine}</li>
+                <li>{rankingLine}</li>
+              </ul>
+
+              <div>
+                <Button
+                  disabled={startScan.isPending}
+                  onClick={() => {
+                    startScan.mutate(
+                      { asset_id: snapshot.asset_id, model_connection_id: modelConnectionId },
+                      { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) },
+                    );
+                  }}
+                >
+                  <PlayCircle size={14} aria-hidden="true" /> {startScan.isPending ? "Starting…" : "Start review"}
+                </Button>
+              </div>
+              {startScan.isError && <p role="alert" className="text-xs text-danger">{describeError(startScan.error)}</p>}
+            </div>
+          )}
+
+          {snapshots.length > 0 && (
+            <ul className="divide-y divide-border border-t border-border">
+              {snapshots.map((a) => (
+                <li key={a.artifact_version_id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-xs text-fg-subtle">
+                  <span className="font-mono text-fg">{a.digest.slice(0, 16)}…</span>
+                  <span>{formatBytes(a.size_bytes)} · {formatDate(a.created_at)}</span>
                 </li>
               ))}
             </ul>
           )}
-          {startScan.isError && <p role="alert" className="px-4 py-2 text-xs text-danger">{describeError(startScan.error)}</p>}
         </section>
 
         <section aria-labelledby="scans-h" className="rounded-lg border border-border bg-surface">
