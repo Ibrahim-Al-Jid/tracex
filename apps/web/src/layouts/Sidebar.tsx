@@ -1,7 +1,6 @@
 import { FolderKanban, FolderPlus, Settings2 } from "lucide-react";
 import { Link, NavLink, useMatch } from "react-router";
 import { BrandMark } from "../components/BrandMark";
-import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { useProjects } from "../features/projects/hooks";
 import { cn } from "../lib/utils";
@@ -44,7 +43,6 @@ export function SidebarContent({
       <div className="flex items-center gap-2 px-2 py-1.5">
         <BrandMark />
         <span className="text-sm font-semibold tracking-tight">TraceX</span>
-        <Badge tone="neutral" className="ml-auto">Phase 1</Badge>
       </div>
 
       <button

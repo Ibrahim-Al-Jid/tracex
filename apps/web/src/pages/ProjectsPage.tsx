@@ -30,8 +30,8 @@ function ProjectCard({ id, name, state, createdAt }: { id: string; name: string;
         </div>
         <Badge tone={stateTone[state] ?? "neutral"}>{state}</Badge>
       </div>
-      <div className="mt-4 flex items-center justify-between text-xs text-fg-subtle">
-        <span className="truncate font-mono">{id}</span>
+      {/* The card is a name, when it was created and its state. Its id is in the address it opens, not on the card. */}
+      <div className="mt-4 flex items-center justify-end text-xs text-fg-subtle">
         <span className="flex items-center gap-1 text-fg-muted opacity-0 transition-opacity group-hover:opacity-100">
           Open <ArrowUpRight size={13} aria-hidden="true" />
         </span>
