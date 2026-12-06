@@ -6,18 +6,23 @@ timeout, not a bad answer: the free OpenRouter entry inherited the paid catalogu
 request takes about 44 seconds there, so the specialist ended `model_unavailable` with one call and 3,977 tokens
 charged. `TRACEX_E2E_OPENROUTER_TIMEOUT_SECONDS` (default 60) is now the free entry's own ceiling and the catalogue's
 paid entry keeps 30. With it, a run completed: the specialist executed, its interpretation is recorded on the claim the
-policy validated at E3, and no fallback was recorded (`docs/foundation/live-runs/2026-12-06-live-run-specialist-completed.md`
-and the report beside it). `test_r16_live_opt_in_scan.py` now asserts that outcome and no longer passes on a partial run;
-it attempts the opted-in scan up to three times because a shared free endpoint answers this schema inconsistently.
-Proof 2, the GitHub App intake route end to end: `backend/tests/test_github_intake_live.py` registers the real
-installation and imports a real repository at a real commit through the route, with the idempotent replay and the byte
-reuse (`docs/foundation/live-runs/2026-12-06-github-intake-route.md`). The Semgrep exit-2 flake is measured after
-`2442a4a7`: 0 hits in 44 shard jobs against 20 in 368 before; it has not recurred and is not shown to be gone, and the
-ci-failures page says why. Documentation sweep: project-status, roadmap, README, phase boundary, known gaps, the
-validation ceiling, the r16 passes, the github-intake page, the docs index, ADR-016 and ADR-018 corrected against the
-code; every test reference in the docs (116 of them) resolves. No product behaviour changed for any of them. Listed and
-not fixed, Ibrahim's call: `SpecialistOutput.consistent` refuses an abstention that carries interpretations and the
-AGT-001 prompt does not say so, so the natural model answer is discarded as `invalid_model_output`.
+policy validated at E3, and no fallback was recorded
+(`docs/foundation/live-runs/2026-12-06-live-run-specialist-completed.md` and the report beside it).
+`test_r16_live_opt_in_scan.py` now asserts that outcome and no longer passes on a partial run; it attempts the opted-in
+scan up to three times because a shared free endpoint answers this schema inconsistently. Proof 2, the GitHub App intake
+route end to end: `backend/tests/test_github_intake_live.py` registers the real installation and imports a real
+repository at a real commit through the route, with the idempotent replay and the byte reuse
+(`docs/foundation/live-runs/2026-12-06-github-intake-route.md`). The Semgrep exit-2 flake is measured after `2442a4a7`:
+0 hits in 44 shard jobs against 20 in 368 before; it has not recurred and is not shown to be gone, and the ci-failures
+page says why. The pass condition stated before that run - fewer than 8 hits in 300 shard jobs - is about 15 percent
+sampled, so it is unresolved, and `--jobs 1` stays shipped until it is. Documentation sweep: project-status, roadmap,
+README, phase boundary, known gaps, the validation ceiling, the r16 passes, the github-intake page, the docs index,
+ADR-016 and ADR-018 corrected against the code; every test reference in the docs (116 of them) resolves. No product
+behaviour changed for any of them. The `_unenforced` description in `configs/limits.json` no longer names
+`audit_retention_days` and no longer says the partition migration is unwritten; it is a description of state, so no
+behaviour moved with it. Listed and not fixed, Ibrahim's call: `SpecialistOutput.consistent` refuses an
+abstention that carries interpretations and the AGT-001 prompt does not say so, so the natural model answer is discarded
+as `invalid_model_output`.
 
 ## Unreleased: the Semgrep exit-2 flake has a measured rate (owner 1)
 The ci-failures record now has the count of exit-2 hits across the last 26 hours of CI: 20 of 368 shard jobs (5.4%) since the failure facts were logged, rising from 3.3% to 8.8% with the number of shard jobs running at once. It also says plainly that the zero before 11:00 UTC is a logging gap, not an onset. Docs only. The count came from a one-off script over the Actions API that is not committed; nothing in the product or CI changed, no timeout, limit or retry.

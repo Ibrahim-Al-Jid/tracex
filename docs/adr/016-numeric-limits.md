@@ -24,9 +24,9 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Analyzer processes | 256 | Raised from 64 because 64 stopped the sandbox from starting. |
 | Temp upload TTL | 24 h | Uploads not finalised are deleted after a day. |
 | Project purge grace | 48 h | The restore window: how long a deleted project can be brought back, and how long it waits before the purge job removes its rows and bytes. Decided by the product owner on 2026-12-02 (ADR-019); it was 24 h as a starting value. |
-| Raw diagnostics TTL | 7 days | Enough to debug a failed review. |
-| Audit retention | 90 days | Starting value. It depends on the privacy decision in ADR-019. |
-| Backup retention | 30 days | Starting value. Same dependency. |
+| Raw diagnostics TTL | 30 days | Enough to debug a failed review. Set by the product owner on 2026-12-05. |
+| Audit retention | 365 days | Set by the product owner on 2026-12-05. It depends on the privacy decision in ADR-019. |
+| Backup retention | 35 days | Set by the product owner on 2026-12-05. Same dependency. |
 | Page size | 50 default, 200 max | Keeps responses small. |
 | JSON body | 1 MiB | No JSON endpoint needs more. |
 | Code index file size | 1 MiB | A single JS/TS file above this is indexed as `unsupported` with a reason; minified bundles are excluded by name anyway. Added with the code index (ADR-023). |
@@ -50,7 +50,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | total_tokens_per_review | The gateway reserves tokens before each generation and reconciles provider-reported usage; a definitive rejection releases its reservation and an unknown outcome keeps it. The pre-call token count is charged neither tokens nor a call slot, because it produces no output. It is bounded only in the weak sense that the gateway refuses with `budget_exceeded` before counting when the request's smallest possible reservation (its output cap plus thinking allowance) no longer fits the remaining headroom; a count that goes out and comes back too large still fails at reservation. Nothing bounds how many times a caller repeats a refused request, so the review loop has to stop on `budget_exceeded`. Worker integration is pending. |
 | review_wall_seconds | Enforced by the pipeline: the deadline is the run's `started_at` plus this value, checked before the source is read, before the analyzers and before the model stages. A review past it ends `failed` with reason code `review_wall_seconds_exceeded`, and a resumed attempt inherits the time already spent rather than getting a fresh window. The worker passes its own clock; a caller that passes none has no elapsed time to measure. Tested in `backend/tests/test_enforced_limits.py`. |
 | raw_diagnostic_ttl_seconds | **Declared, not enforced.** Nothing reads it yet. |
-| audit_retention_days | **Declared, not enforced.** Nothing reads it yet. |
+| audit_retention_days | Read and enforced by the maintenance pass: `maintenance.drop_expired_partitions` drops the whole partitions of `audit_events` and `security_events` whose range ends before this window, and refuses to drop anything when the value is below the 30-day floor. Covered by `backend/tests/test_audit_partitions.py`. |
 | backup_retention_days | **Declared, not enforced.** Nothing reads it yet. |
 | heartbeat_stale_seconds | Enforced by the worker: it renews its claim at a third of the shorter of this and `lease_seconds` (`leases.renewal_interval`), so a live worker's heartbeat never reaches this age and a stale one is reclaimed by the lease that expires with it. |
 | queue_age_alert_seconds | Enforced as an alert: the worker logs a warning carrying the job and its wait when a claimed job has been queued longer than this. The job still runs; the line is what makes a backlog visible, since nothing else reports queue depth. |
@@ -67,15 +67,16 @@ last column exists.
 | openapi_or_policy_bytes | 5 MiB | Nothing reads it. There is no intake that accepts an OpenAPI or policy file; the only upload is the source ZIP. | The file intake, which is where a size check belongs. | Phase 2 |
 | observations_max_bytes | 10 MiB | Nothing reads it. Observations are written by the analyzers as they are produced, so there is no point where a caller's size could be refused. | The observation intake, and a bound on the assembled result set handed to review. | Phase 2 |
 | observations_max_records | 10,000 | Same as above: nothing reads it. | The same intake, counting records rather than bytes. | Phase 2 |
-| raw_diagnostic_ttl_seconds | 30 days | Nothing reads it. No job deletes raw diagnostics, so nothing can honour a TTL. | A retention job. It needs a decision about what may be deleted, not another sweep. | Phase 6, after that decision |
-| audit_retention_days | 365 days | Nothing reads it, and the number depends on the privacy decision in ADR-019 that is still open. | The same retention job, once ADR-019 sets what may be deleted. The value is Ibrahim's to set. | Phase 6 |
-| backup_retention_days | 35 days | Nothing reads it, and it depends on the same decision. Backups are a deployment concern today: no code takes or expires one. | The deployment's backup policy, with the retention job's decision behind it. The value is Ibrahim's to set. | Phase 6 |
+| raw_diagnostic_ttl_seconds | 30 days | Nothing reads it. No job deletes raw diagnostics, so nothing can honour a TTL. The value itself was set on 2026-12-05. | A retention job. It needs a decision about what may be deleted, not another sweep. | Phase 6, after that decision |
+| audit_retention_days | 365 days | Read by the maintenance pass, which drops the whole month partitions of `audit_events` and `security_events` that end before this window (`maintenance.expire_audit_events`, `backend/tests/test_audit_partitions.py`), so retention holds at month granularity. What is still open is anything finer: no row inside a live partition is ever deleted, and what may be deleted at all is ADR-019's decision. | A row-level retention once ADR-019 sets what may be deleted. | Phase 6 |
+| backup_retention_days | 35 days | Nothing reads it. Backups are a deployment concern today: no code takes or expires one. The value itself was set on 2026-12-05. | The deployment's backup policy, with the retention job's decision behind it. | Phase 6 |
 | model_calls_per_review | 12 | Enforced: the gateway charges every attempt to a shared review budget, and the 2026-12-06 live run spent one call of it (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. The budget is the enforcement, and the budget tests pin the refusal. | Phase 1, closed |
 | total_tokens_per_review | 24,000 | Enforced the same way: the gateway reserves tokens per attempt and reconciles against the provider's own usage, which the 2026-12-06 live run exercised (1,595 tokens charged). | Done. | Phase 1, closed |
 | model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`intelligence/models/scope.py`) and by the D5 context builder, and a live run has built one (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
 
-The three retention values are the ones that need Ibrahim: the numbers are his to set, and until he sets them the rows
-above record that nothing expires anything. They were not changed here and are not called decided.
+The three retention values were set by Ibrahim Hamdy on 2026-12-05: raw diagnostics 30 days, audit 365 days, backups 35
+days. The rows above record what still does not honour them: nothing expires raw diagnostics or backups, while the audit
+window is the one the partition drop reads.
 
 Enforcing the ones still declared needs work that does not exist yet: a retention job for raw diagnostics, audit rows and
 backups, which needs a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI

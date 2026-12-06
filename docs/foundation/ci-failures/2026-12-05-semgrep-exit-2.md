@@ -150,5 +150,12 @@ Two more facts from this count, for whoever picks it up:
   cause is not readable from CI. `--jobs 1` was followed by no recurrence in this window, so Semgrep's internal
   parallelism is a plausible contributor; it is not proven to be the cause.
 
-What would close this: a few hundred single-threaded shard jobs in the window, so the two rates can be compared, or a
-local reproduction that keeps the tool's raw stderr.
+**The experiment has a pass condition and has not met it.** It was stated before the run, in the CHANGELOG entry for
+`2442a4a7`: fewer than 8 exit-2 hits in the next 300 shard jobs on pull requests and main, otherwise revert `--jobs 1`.
+44 of those 300 shard jobs have been counted, about 15 percent of the sample, so the condition is neither met nor
+failed: 0 hits is consistent with both a fixed flake and the 5.4% rate it is being compared against. `--jobs 1` is
+still shipped in `tool-definitions/semgrep.json`. Whoever counts again should count from `2442a4a7` and keep counting
+shard jobs toward the same 300, not restart the sample.
+
+What would close this: the remaining single-threaded shard jobs that make up the 300, so the pass condition can be
+evaluated, or a local reproduction that keeps the tool's raw stderr.
