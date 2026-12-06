@@ -1,9 +1,10 @@
 # ADR-018: Hosting and running cost
 
-Status: **deferred** on 2026-12-02 and placed last: hosting is the final step of the work, after everything else. This costs money,
-so it is not decided or assumed.
+Status: **placed in Phase 6** by the product owner on 2026-12-02, as work items O2 (the dedicated analyzer host), O3 (the
+backup and restore drill) and O4 (the production object store) in the [roadmap](../roadmap.md). Hosting is the last phase
+of the work and costs money, so no option here is decided or assumed.
 
-Deferred by the product owner on 2026-12-02 until the project is complete. Reason: nothing needs a hosting decision before
+Placed in Phase 6 by the product owner on 2026-12-02, as the last phase of the work. Reason: nothing needs a hosting decision before
 then. Development and testing run locally with Docker Compose, and picking a host, a region and a budget now would commit
 money for a system that is not finished. The questions below are left open on purpose and are to be answered when the
 project is complete. Until then no option here is chosen, no provider account is assumed and nothing may be provisioned.
@@ -27,14 +28,17 @@ Where does TraceX run after local development, and who pays?
 No prices are given here because none were quoted. Needed from the decision maker: monthly budget ceiling, region, whether a provider account already exists.
 
 ## Decision
-**Deferred, not made** (2026-12-02, see Status). Still to fill in when the project is complete: option, budget, region, who decided.
+**Not made yet; it is Phase 6 work** (2026-12-02, see Status). Still to fill in when the project is complete: option, budget, region, who decided.
 
 ## Sequence
-Hosting comes last. Nothing that is being built or reviewed now waits on it. Three pieces of work need a hosted environment and are
-therefore sequenced after it, not blocked by an open question today:
-- verification of the Docker host (the rootless OCI backend and the compose stack on a real host);
-- verification of isolation on the dedicated analyzer host.
-Until hosting happens these three are **not verified**. Sequencing them later does not count as verifying them.
+Hosting is the last phase. Nothing that is being built or reviewed now waits on it. Three work items need a hosted
+environment and are Phase 6 work in the roadmap:
+- O2, the dedicated analyzer host: the rootless OCI backend chosen and recorded, cgroup memory and pid limits observed,
+  and the isolation suite plus a real Semgrep scan run on that host;
+- O3, the backup and restore drill against a real deployment, with row counts and byte digests compared;
+- O4, the production object store: a real S3 bucket with versioning and an IAM policy, the adapter exercised against it,
+  and the app constructing it in that deployment.
+None of the three is verified today, and starting them in Phase 6 does not count as verifying them.
 
-What the deferral does not change: the rate limiter no longer depends on the deployment shape (ADR-016), so choosing more
+What placing this work in Phase 6 does not change: the rate limiter no longer depends on the deployment shape (ADR-016), so choosing more
 than one API instance later needs no limiter work.

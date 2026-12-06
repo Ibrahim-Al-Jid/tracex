@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased: the open work is placed in its phase (owner 1)
+Documentation only. Every still-open item that is not a Phase 1 closure condition is now scheduled work in the phase that
+owns it, and nothing is described as deferred, postponed or out of scope.
+
+Phase 2 gains four work items beside E1. E2 is the live run with the conditional reviewer and the dependency specialist:
+it needs a fixture carrying a lockfile and a `needs_review` candidate, and it is proven by one recorded run in which
+AGT-002 executes and AGT-003 reviews. E3 is capability promotion, one capability at a time: the nine records still
+`implemented` are WK-002, WK-003 lifecycle, WK-003 unpinned range, WK-014, WK-015, WK-016, WK-017, WK-018 and WK-019,
+and each needs a stated limitation (three have none yet), a positive fixture that yields the weakness in CI, a clean
+fixture and its test references before it moves. E4 is the Semgrep exit-2 flake: finish the pre-registered 300-shard
+measurement after `2442a4a7`, of which 44 have been counted, and apply the condition it states. E5 is the OSV advisory
+refresh: the snapshot is one dated export with no refresh, and the work is a scheduled refresh that records its snapshot
+date and model version and a report that names the snapshot's date.
+
+Phase 6 gains three deployment items beside O1: O2 the dedicated analyzer host with rootless OCI isolation verified on
+it, O3 the backup and restore drill against a real deployment, and O4 the production object store wired to a real S3
+bucket. Each row says what it needs and what proves it.
+
+The phase plan is the same in the roadmap, project-status, the phase boundary, known gaps, the validation ceiling, the
+Phase 2 and Phase 6 pages, the Blueprint's delivery tables, ADR-016, ADR-018, ADR-019's hosting line, ADR-025, the ADR
+index and the scale budget. No product behaviour, test or limit changed.
+
 ## Unreleased: the two remaining test gaps closed, and the read-only check fails closed (owner 1)
 Two tests for the gaps left open after the Phase 1 closure, and one security check that no longer accepts an empty
 permission set. The free E2E entry's own timeout ceiling is pinned: `e2e_openrouter_timeout_seconds` defaults to 60,

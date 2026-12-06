@@ -55,10 +55,11 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | heartbeat_stale_seconds | Enforced by the worker: it renews its claim at a third of the shorter of this and `lease_seconds` (`leases.renewal_interval`), so a live worker's heartbeat never reaches this age and a stale one is reclaimed by the lease that expires with it. |
 | queue_age_alert_seconds | Enforced as an alert: the worker logs a warning carrying the job and its wait when a claimed job has been queued longer than this. The job still runs; the line is what makes a backlog visible, since nothing else reports queue depth. |
 
-## Deferred on 5 December 2026
+## Work that belongs to a later phase (recorded 5 December 2026)
 
 Every value below is loaded and validated and nothing reads it, or it is read and cannot be enforced yet. Each line says
-why, what would enforce it, and which phase owns it. Three values changed on 5 December 2026, when Ibrahim Hamdy set the
+why it is not enforced today, what will enforce it, and the phase that carries that work: the intake sizes in Phase 2,
+the retention job and the backup policy in Phase 6. Three values changed on 5 December 2026, when Ibrahim Hamdy set the
 retention numbers, and the three model rows are enforced by a live run now; the rest stand until the work named in the
 last column exists.
 

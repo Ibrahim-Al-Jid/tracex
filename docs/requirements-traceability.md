@@ -25,10 +25,10 @@ Canonical source: [Blueprint delivery](../TraceX_Blueprint/08-delivery.md). Thes
 | REQ-019 | TRX-19/22 | M1 | TEST-011 |
 | REQ-020 | TRX-17 | TM1 | TEST-011 |
 | REQ-021 | TRX-16/20 | P3/X1 | TEST-005/013 |
-| REQ-022 | TRX-23 | P1/Q1/O1 and every phase | TEST-012/014 |
+| REQ-022 | TRX-23 | P1/Q1/O1/O3 and every phase | TEST-012/014 |
 | REQ-023 | TRX-08 | Q1 and every phase | TEST-004/015 |
 | REQ-024 | TRX-24 | P3 | TEST-005 |
 | REQ-025 | TRX-25 | P3 | TEST-005 |
 | REQ-026 | TRX-26 | P2 | TEST-015 |
-| REQ-027 | TRX-23 | O1 | TEST-014 |
+| REQ-027 | TRX-23 | O1/O3 | TEST-014 |
 NFR-001/007 → TEST-012; NFR-002 → TEST-004; NFR-003 → TEST-013; NFR-005 → TEST-005/006; NFR-004 → TEST-015; NFR-006 → TEST-004/014; NFR-008 → TEST-014. Story IDs TRX-01 through TRX-23 are retained; TRX-24–26 cover added capabilities. Requirements own acceptance behavior; tests own test families; tasks own implementation timing.

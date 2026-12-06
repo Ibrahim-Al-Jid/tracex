@@ -35,16 +35,21 @@ options are built elsewhere or the middleware is imported under another name.
   model use a WK-014 fixture (`tests/fixtures/pipeline/httponly`), whose capability is still `implemented`, so its
   finding stays `needs_review` and the reviewer has a candidate to work on.
 
-## What is still outstanding
+## What Phase 2 carries
 
-1. A live run that also exercises the conditional reviewer and the dependency specialist. A specialist completing
+1. **E2: a live run that also exercises the conditional reviewer and the dependency specialist.** A specialist completing
    and its claim validating was closed on 2026-12-06 (`live-runs/2026-12-06-live-run-specialist-completed.md`): the
    source specialist executed and its interpretation sits on the claim the policy validated at E3. The reviewer still
    skips on that fixture, because the only candidate validates and `needs_reviewer` is false for it, and the
-   dependency specialist skips because the fixture has no lockfile.
-2. The rest of the family predicates. Only the WK-001, WK-003, WK-014, WK-015, WK-016, WK-017, WK-018 and WK-019 rule
+   dependency specialist skips because the fixture has no lockfile. E2 needs a fixture with a lockfile and a
+   `needs_review` candidate, and is proven by one recorded live run in which AGT-002 executes and AGT-003 reviews.
+2. **E3: the other nine capabilities, promoted one at a time.** Each needs a stated limitation, a positive fixture that
+   yields the weakness in CI, a clean fixture that yields nothing, and its test references; WK-002, WK-003 lifecycle and
+   WK-003 unpinned range have no `limitations` block yet. Each promotion updates this page and
+   `backend/tests/test_validation_ceiling.py` in the same change.
+3. **E3, the family predicates.** Only the WK-001, WK-003, WK-014, WK-015, WK-016, WK-017, WK-018 and WK-019 rule
    families and WK-002's advisory family have predicates defined; a weakness with no predicates cannot reach E3 whatever
-   its capability state.
+   its capability state, so the missing predicates are part of the same promotion work.
 
 ## What stays pinned
 
