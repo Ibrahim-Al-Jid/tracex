@@ -3,7 +3,7 @@ import { RequireSession } from "../features/auth/session";
 import { AppLayout } from "../layouts/AppLayout";
 import { FindingDetailPage } from "../pages/FindingDetailPage";
 import { EvidencePage } from "../pages/EvidencePage";
-import { FindingsPage } from "../pages/FindingsPage";
+import { FindingsRedirectPage } from "../pages/FindingsRedirectPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
 import { InventoryPage } from "../pages/InventoryPage";
@@ -37,7 +37,7 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId/intake", element: <GitHubIntakePage /> },
           { path: "/projects/:projectId/reviews", element: <ReviewsPage /> },
           { path: "/projects/:projectId/reviews/:scanId", element: <ReviewWorkspacePage /> },
-          { path: "/projects/:projectId/findings", element: <FindingsPage /> },
+          { path: "/projects/:projectId/findings", element: <FindingsRedirectPage /> },
           { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
           { path: "/projects/:projectId/evidence", element: <EvidencePage /> },
           { path: "/projects/:projectId/inventory", element: <InventoryPage /> },

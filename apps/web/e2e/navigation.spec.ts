@@ -7,6 +7,12 @@ const json = (status: number, body: unknown) => ({
 });
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
+const report = {
+  schema_version: "report-1", run_id: "r1", scan_id: "s2", status: "completed", generated_at: "2026-12-03T10:20:00Z",
+  snapshot_digest: "a".repeat(64), scopes: [], partial: false, exclusions: [], comparison: {}, code_index: {}, limitations: [],
+  coverage: { counts: { executed: 0, skipped: 0 }, records: [] }, not_applicable: [], findings: [],
+};
+
 const review = (scanId: string, state: string) => ({ scan_id: scanId, state, message: "The review finished.", ended_at: "2026-12-02T10:00:00Z" });
 
 /** One project with two reviews, answered by route interception. */
@@ -15,7 +21,7 @@ async function projectWithReviews(page: Page) {
   await page.route("**/v1/projects", (r) => r.fulfill(json(200, { items: [project], next_cursor: null })));
   await page.route("**/v1/projects/p1", (r) => r.fulfill(json(200, project)));
   await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [review("s2", "completed"), review("s1", "failed")], next_cursor: null })));
-  await page.route("**/v1/projects/p1/scans/s1/findings**", (r) => r.fulfill(json(200, { items: [], next_cursor: null, scan_state: "failed" })));
+  await page.route("**/v1/projects/p1/scans/s2/report", (r) => r.fulfill(json(200, report)));
 }
 
 test("moves between the project's sections and into a review from the reviews page", async ({ page }) => {
@@ -30,12 +36,12 @@ test("moves between the project's sections and into a review from the reviews pa
   await expect(page.getByText("2 reviews of this project")).toBeVisible();
   await expect(sections.getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
 
-  // The findings link carries the review that was picked here.
-  await page.getByRole("link", { name: "Findings of review s1" }).click();
-  await expect(page).toHaveURL(/\/projects\/p1\/findings\?review=s1$/);
-  // Wait for the findings screen itself: the review links of the page just left also answer to the word "review".
-  await expect(page.getByRole("heading", { name: "Findings" })).toBeVisible();
-  await expect(page.getByLabel("Review", { exact: true })).toHaveValue("s1");
+  // A finished review opens its results, which is the one place its report and its findings live.
+  await page.getByRole("link", { name: "Results of review s2" }).click();
+  await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s2$/);
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
+  // Results sit under the Findings section of the project, so the nav says so.
+  await expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
 });
 
 test("navigates on a phone through the drawer, by keyboard, and the drawer closes behind it", async ({ page }) => {

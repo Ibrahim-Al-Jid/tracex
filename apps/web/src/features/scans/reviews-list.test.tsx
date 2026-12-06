@@ -61,13 +61,12 @@ describe("reviews list", () => {
     const order = main.getAllByRole("link", { name: /^Open review / }).map((a) => a.getAttribute("aria-label"));
     expect(order).toEqual(["Open review s2", "Open review s1"]);
 
-    // A completed review offers its report; a failed one has none to open.
-    expect(main.getByRole("link", { name: "Report of review s2" })).toHaveAttribute("href", "/projects/p1/scans/s2/report");
-    expect(main.queryByRole("link", { name: "Report of review s1" })).not.toBeInTheDocument();
+    // A completed review opens its results, and a failed one has none to open.
+    expect(main.getByRole("link", { name: "Results of review s2" })).toHaveAttribute("href", "/projects/p1/reviews/s2");
+    expect(main.queryByRole("link", { name: "Results of review s1" })).not.toBeInTheDocument();
 
+    // A review that is still going is opened, not read: results only exist once the review finished.
     expect(main.getByRole("link", { name: "Open review s1" })).toHaveAttribute("href", "/projects/p1/scans/s1");
-    // The findings link carries the review, so the list opens on the review the reader picked here.
-    expect(main.getByRole("link", { name: "Findings of review s1" })).toHaveAttribute("href", "/projects/p1/findings?review=s1");
   });
 
   it("follows the cursor so a project with more reviews than one page shows them all, newest first", async () => {

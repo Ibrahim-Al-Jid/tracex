@@ -31,7 +31,7 @@ export function FindingDetailPage() {
   // (a review whose report is not ready yet) only means this screen has no fix to show, never that there is none.
   const report = useReport(projectId, scanId);
 
-  const backTo = `/projects/${projectId}/findings${scanId === "" ? "" : `?review=${scanId}`}`;
+  const backTo = scanId === "" ? `/projects/${projectId}/reviews` : `/projects/${projectId}/reviews/${scanId}`;
   // The first evidence row's locator is where the check looked; every row is listed further down.
   const first = finding.data?.evidence[0];
   const where = first === undefined ? null : locatorText(first.locator);

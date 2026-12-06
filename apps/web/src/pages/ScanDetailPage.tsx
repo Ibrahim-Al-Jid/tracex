@@ -114,7 +114,7 @@ export function ScanDetailPage() {
       {s.report_available && (
         <div className="mt-4">
           <Button asChild variant="outline" size="sm">
-            <Link to={`/projects/${projectId}/scans/${scanId}/report`}>
+            <Link to={`/projects/${projectId}/reviews/${scanId}`}>
               <CheckCircle2 size={14} aria-hidden="true" className="text-ok" /> Open report
             </Link>
           </Button>

@@ -2,6 +2,7 @@
 // review. The old report address redirects here, so a link someone saved still lands on the same run.
 import { ChevronRight, Download } from "lucide-react";
 import { useState } from "react";
+import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -68,6 +69,9 @@ export function ReviewWorkspacePage() {
   return (
     <section aria-labelledby="review-h">
       {breadcrumb}
+
+      {/* The project's sections, on every project screen: results are one of them, not a place outside them. */}
+      <ProjectTabs projectId={projectId} />
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
