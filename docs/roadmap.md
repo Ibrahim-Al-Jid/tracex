@@ -1,10 +1,10 @@
 # TraceX development roadmap
-The [Blueprint](../TraceX_Blueprint/README.md) owns product scope. This tracker records engineering implementation and integration. Status is based on the supplied repository snapshot dated 5 December 2026; no fresh runtime checks were performed.
+The [Blueprint](../TraceX_Blueprint/README.md) owns product scope. This tracker records engineering implementation and integration. Status is based on the repository at `ed912202` (6 December 2026), with the live runs of that date recorded under [foundation/live-runs](foundation/live-runs/): a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route read end to end against the real API. Runtime checks outside those two are not performed for this page.
 
 | Phase | Status | Scope |
 |---|---|---|
 | Foundation 0 | Complete | Architecture, contracts, schema, runtime |
-| Phase 1 | Complete apart from two outstanding proofs (live multi-specialist run, GitHub App against real GitHub) | Hybrid source security |
+| Phase 1 | Complete: both proofs closed on 6 December (a live run where the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub). The dependency specialist and the reviewer have not run live | Hybrid source security |
 | Phase 2 | Planned | API evidence and contract security |
 | Phase 3 | Planned | Context, policies and Ask TraceX |
 | Phase 4 | Planned | Finding lifecycle and remediation |
@@ -40,7 +40,7 @@ Every task has planned/in_progress/blocked/reviewed/done state. Done records imp
 - P2: project lifecycle, upload, account and UI paths implemented, including the password-reset completion screen (#207).
 - P3: deterministic pipeline and inventory implemented; tool errors are classified and partial reports are preserved. The Semgrep exit-2 flake on loaded CI runners is open (known gaps).
 - P4: four provider adapters and shared budgets implemented; provider failure paths are covered by the outage tests. The privacy decisions are recorded in ADR-019; region and hosting are Phase 6 work.
-- P5: specialists, reviewer, validation and activity integrated and covered offline; the live multi-specialist run that produces a validated finding is outstanding (validation-ceiling.md).
+- P5: specialists, reviewer, validation and activity integrated and covered offline; the live run in which a specialist completes and its claim is validated is closed (live-runs/2026-12-06-live-run-specialist-completed.md). What remains is a live run that also exercises the reviewer and the dependency specialist (validation-ceiling.md).
 - G1: read-only intake and ZIP parity implemented and covered offline; the App client path has run against real GitHub (6 Dec 2026, 3 live tests, see [GitHub live check](foundation/github-live-check.md)), and the API intake route on top of it is still offline-tested only.
 - Q1: bounded parallel execution, concurrency and Chromium checks recorded; the SEC-002, SEC-004 and SEC-010 gaps are closed by the tests added on 5 December. Accessibility is a manual audit with no automated check (known gaps).
 

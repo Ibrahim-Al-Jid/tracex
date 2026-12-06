@@ -1,0 +1,18 @@
+{
+ "artifact_id": "6601d135-e90a-4acc-92d2-6c94aefe7f56",
+ "artifact_version_id": "52d667ab-f544-4e04-9619-849bd4b0cc26",
+ "commit": "ed912202b052520152a9679cb5af843921e804ed",
+ "digest": "1319647b4e6226ce4621dd2758a5d0a3f404055cbcf77b6096fe24837ad7f1c1",
+ "files": 660,
+ "installation_id": "188919860",
+ "provenance": {
+  "commit": "ed912202b052520152a9679cb5af843921e804ed",
+  "installation_id": "188919860",
+  "ref": "HEAD",
+  "repository": "Ibrahim-Al-Jid/tracex"
+ },
+ "ref": "HEAD",
+ "repository": "Ibrahim-Al-Jid/tracex",
+ "reused_on_second_import": true,
+ "size_bytes": 13150523
+}

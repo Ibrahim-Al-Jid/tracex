@@ -1,0 +1,307 @@
+{
+ "code_index": {
+  "edges": 0,
+  "external_modules": [
+   "express",
+   "express-session"
+  ],
+  "files": 1,
+  "files_by_state": {
+   "parsed": 1
+  },
+  "parser_version": "tracex-lexer-1",
+  "routes": 0,
+  "symbols": 3,
+  "unresolved_edges": {}
+ },
+ "comparison": {
+  "new": 1,
+  "not_comparable": [],
+  "not_observed": [],
+  "persisting": 0,
+  "previous_run_id": null,
+  "reopened": 0
+ },
+ "coverage": {
+  "counts": {
+   "executed": 3,
+   "not_applicable": 7,
+   "skipped": 3
+  },
+  "records": [
+   {
+    "check_id": "CAP-WK-001-express-session",
+    "eligible_count": 1,
+    "reason": null,
+    "reviewed_count": 1,
+    "state": "executed"
+   },
+   {
+    "check_id": "CAP-WK-002-npm-lockfile",
+    "eligible_count": 0,
+    "reason": "no supported lockfile found, so the dependency task was skipped",
+    "reviewed_count": 0,
+    "state": "skipped"
+   },
+   {
+    "check_id": "CAP-WK-003-npm-lifecycle-script",
+    "eligible_count": 0,
+    "reason": "no package.json in the snapshot",
+    "reviewed_count": 0,
+    "state": "not_applicable"
+   },
+   {
+    "check_id": "CAP-WK-003-npm-unpinned-range",
+    "eligible_count": 0,
+    "reason": "no package.json in the snapshot",
+    "reviewed_count": 0,
+    "state": "not_applicable"
+   },
+   {
+    "check_id": "CAP-WK-014-express-session-httponly",
+    "eligible_count": 1,
+    "reason": null,
+    "reviewed_count": 1,
+    "state": "executed"
+   },
+   {
+    "check_id": "CAP-WK-015-errorhandler-unconditional",
+    "eligible_count": 0,
+    "reason": "errorhandler is neither declared in a package.json nor imported by a source file",
+    "reviewed_count": 0,
+    "state": "not_applicable"
+   },
+   {
+    "check_id": "CAP-WK-016-cors-any-origin-credentials",
+    "eligible_count": 0,
+    "reason": "cors is neither declared in a package.json nor imported by a source file",
+    "reviewed_count": 0,
+    "state": "not_applicable"
+   },
+   {
+    "check_id": "CAP-WK-017-npm-non-registry-dependency",
+    "eligible_count": 0,
+    "reason": "no package.json in the snapshot",
+    "reviewed_count": 0,
+    "state": "not_applicable"
+   },
+   {
+    "check_id": "CAP-WK-018-npm-insecure-lockfile-source",
+    "eligible_count": 0,
+    "reason": "no lockfile in the snapshot",
+    "reviewed_count": 0,
+    "state": "not_applicable"
+   },
+   {
+    "check_id": "CAP-WK-019-npm-insecure-npmrc",
+    "eligible_count": 0,
+    "reason": "no .npmrc in the snapshot",
+    "reviewed_count": 0,
+    "state": "not_applicable"
+   },
+   {
+    "check_id": "agent:AGT-001",
+    "eligible_count": 1,
+    "reason": null,
+    "reviewed_count": 1,
+    "state": "executed"
+   },
+   {
+    "check_id": "agent:AGT-002",
+    "eligible_count": 0,
+    "reason": "no_supported_input",
+    "reviewed_count": 0,
+    "state": "skipped"
+   },
+   {
+    "check_id": "agent:AGT-003",
+    "eligible_count": 0,
+    "reason": "no_unresolved_candidates",
+    "reviewed_count": 0,
+    "state": "skipped"
+   }
+  ]
+ },
+ "exclusions": [],
+ "fallbacks": [],
+ "findings": [
+  {
+   "agent_notes": [
+    "The observation correctly identifies a session cookie configuration with `secure: false` at line 4 of app.js. The code shows `app.use(session({ secret: 'k', cookie: { secure: false, httpOnly: true } }));` which explicitly sets the Secure attribute to false. This matches the weakness definition WK-001 exactly. The context shows this is a development or non-TLS configuration; however, the observation does not reveal whether TLS terminates at a reverse proxy or load balancer, which would affect real-world risk."
+   ],
+   "asset_criticality": "unknown",
+   "confidence": "high",
+   "evidence": [
+    {
+     "content_digest": "a8a8ba4d981361e26c3bf2a1e7019c324595ac5c95154ac212d69a80e4c84eab",
+     "id": "7cad9c58-9c51-4808-9075-c02a45657ff3",
+     "locator": {
+      "end_line": 4,
+      "path": "app.js",
+      "start_line": 4
+     },
+     "source_kind": "tool_observation"
+    }
+   ],
+   "evidence_digest": "a8a8ba4d981361e26c3bf2a1e7019c324595ac5c95154ac212d69a80e4c84eab",
+   "exposure": "unknown",
+   "finding_id": "9a87b64f-ce6f-4ca9-a28d-fae63c6d2ffa",
+   "fingerprint": "4a44d49bc4c3681d239cb49456cd53b3c724fc7ff4a852d724076d34fa1b3a8a",
+   "lifecycle": "new",
+   "locator": {
+    "end_line": 4,
+    "path": "app.js",
+    "start_line": 4
+   },
+   "merged_observations": 1,
+   "needs_review": false,
+   "occurrence_id": "c1ebbfb7-8182-49e3-9254-c872cc0f8470",
+   "origin": "rule",
+   "priority": "P2",
+   "severity": "medium",
+   "suggested_resolution": "Set cookie.secure to true (and trust proxy correctly behind a TLS-terminating proxy).",
+   "validation": {
+    "contradictions": [],
+    "evidence_level": "E3",
+    "method": "deterministic_rule",
+    "policy_version": "validation-policy-1",
+    "predicates": [
+     {
+      "detail": "every locator resolves to a file and span",
+      "predicate": "locator_resolves",
+      "state": "pass"
+     },
+     {
+      "detail": "every file was covered by a planned check",
+      "predicate": "in_checked_scope",
+      "state": "pass"
+     },
+     {
+      "detail": "a reviewed check produced an observation",
+      "predicate": "deterministic_observation",
+      "state": "pass"
+     },
+     {
+      "detail": "every capability behind it is supported",
+      "predicate": "capability_supported",
+      "state": "pass"
+     },
+     {
+      "detail": "an observation came from a rule the weakness record lists",
+      "predicate": "reviewed_rule_matched",
+      "state": "pass"
+     }
+    ]
+   },
+   "validation_state": "validated",
+   "weakness_id": "WK-001"
+  }
+ ],
+ "generated_at": "2026-12-06T00:40:08.799210+00:00",
+ "limitations": [
+  "risk is a rule-based policy: severity comes from the reviewed weakness record, plus KEV and EPSS signals from a pinned snapshot for dependency advisories, exposure escalation from the asset's declared exposure and business criticality, and an owner override when one is set; no CVSS vector is produced, and exposure is a declaration the owner makes because nothing in a repository proves internet reachability",
+  "exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; no formal licence text exists as of 2026-12-02) from pinned snapshots",
+  "AGT-002 skipped: no supported lockfile found, so the dependency task was skipped",
+  "check CAP-WK-002-npm-lockfile skipped: no supported lockfile found, so the dependency task was skipped",
+  "check agent:AGT-002 was not reviewed: no_supported_input",
+  "check agent:AGT-003 was not reviewed: no_unresolved_candidates"
+ ],
+ "manifest": {
+  "budgets": {
+   "_comment": "Starting values, decided in ADR-016 with reasoning. They are not measured on production workloads. Change a value only with an ADR update.",
+   "_unenforced": "Declared but NOT enforced yet, so do not assume any of it happens: openapi_or_policy_bytes, observations_max_bytes, observations_max_records, raw_diagnostic_ttl_seconds, audit_retention_days, backup_retention_days. They are loaded and validated and nothing reads them. raw_diagnostic_ttl_seconds and backup_retention_days are a known gap rather than a job that is missing: raw diagnostics have no store to expire and backups are a deployment concern with no code that takes or expires one. audit_retention_days is decided but not built: Ibrahim Hamdy chose monthly partitions on audit_events and security_events and dropping whole partitions outside the window (2026-12-05), with no trigger exception, and the migration is not written yet. The intake sizes belong to Phase 2. The three retention values were set on 2026-12-05 by Ibrahim Hamdy: audit_retention_days 365, raw_diagnostic_ttl_seconds 30 days, backup_retention_days 35. They are starting values chosen that day, not measured, and changing one is an ADR update.",
+   "active_reviews_per_account": 1,
+   "analyzer_max_output_bytes": 10485760,
+   "analyzer_max_processes": 256,
+   "analyzer_memory_bytes": 8589934592,
+   "analyzer_scratch_bytes": 268435456,
+   "analyzer_tasks_per_review": 2,
+   "analyzer_timeout_seconds": 120,
+   "audit_retention_days": 365,
+   "backup_retention_days": 35,
+   "code_index_max_file_bytes": 1048576,
+   "heartbeat_stale_seconds": 60,
+   "idempotency_record_ttl_seconds": 604800,
+   "lease_seconds": 60,
+   "max_json_body_bytes": 1048576,
+   "model_calls_per_review": 12,
+   "model_eligible_file_bytes": 2097152,
+   "observations_max_bytes": 10485760,
+   "observations_max_records": 10000,
+   "openapi_or_policy_bytes": 5242880,
+   "page_size_default": 50,
+   "page_size_max": 200,
+   "project_purge_grace_seconds": 172800,
+   "queue_age_alert_seconds": 300,
+   "raw_diagnostic_ttl_seconds": 2592000,
+   "review_wall_seconds": 900,
+   "temp_upload_ttl_seconds": 86400,
+   "total_tokens_per_review": 24000,
+   "version": "2026-12-04.starting-5",
+   "zip_max_compressed_bytes": 52428800,
+   "zip_max_compression_ratio": 100,
+   "zip_max_entries": 10000,
+   "zip_max_expanded_bytes": 262144000
+  },
+  "classifier_version": "foundation-0",
+  "config_digest": "340cd8fafd1f1a97cffa0931e0beafc853e5c759d3c5d1e1689d159c9403b37d",
+  "id": "b69749cc-056d-43f9-9bc5-83cac9497541",
+  "schema_version": 1,
+  "versions": {
+   "limits": "2026-12-04.starting-5"
+  }
+ },
+ "model": {
+  "calls": 1,
+  "charged_tokens": 1595,
+  "connection_id": "redacted",
+  "models": [
+   "nvidia/nemotron-3-ultra-550b-a55b:free"
+  ],
+  "provider": "openrouter",
+  "stopped": false
+ },
+ "not_applicable": [
+  {
+   "check_id": "CAP-WK-003-npm-lifecycle-script",
+   "reason": "no package.json in the snapshot"
+  },
+  {
+   "check_id": "CAP-WK-003-npm-unpinned-range",
+   "reason": "no package.json in the snapshot"
+  },
+  {
+   "check_id": "CAP-WK-015-errorhandler-unconditional",
+   "reason": "errorhandler is neither declared in a package.json nor imported by a source file"
+  },
+  {
+   "check_id": "CAP-WK-016-cors-any-origin-credentials",
+   "reason": "cors is neither declared in a package.json nor imported by a source file"
+  },
+  {
+   "check_id": "CAP-WK-017-npm-non-registry-dependency",
+   "reason": "no package.json in the snapshot"
+  },
+  {
+   "check_id": "CAP-WK-018-npm-insecure-lockfile-source",
+   "reason": "no lockfile in the snapshot"
+  },
+  {
+   "check_id": "CAP-WK-019-npm-insecure-npmrc",
+   "reason": "no .npmrc in the snapshot"
+  }
+ ],
+ "partial": false,
+ "run_id": "2eb258e3-72ce-4938-8d8a-6b01a49fa756",
+ "scan_id": "da223d5c-759f-4cef-8184-a82884bbb11f",
+ "schema_version": "report-1",
+ "scopes": [
+  {
+   "asset_id": "79f74652-b2c6-43d5-8066-cba9204a2bf5",
+   "perspective": "source",
+   "scope_id": "24cc5420-d2c4-492d-84ef-7831ebbbd6e9"
+  }
+ ],
+ "snapshot_digest": "783235b30a5e097f33ed0e640285fdc76d9eeac25587944bdf4210aa85155889",
+ "status": "completed"
+}

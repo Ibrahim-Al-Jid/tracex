@@ -62,6 +62,9 @@ def _selector(settings: Settings, e2e_no_zdr: bool) -> ModelSelector:
     profiles = dict(selector.profiles)
     profiles["openrouter"] = ProviderProfile(models={settings.e2e_openrouter_model: base.model_copy(update={
         "openrouter_upstream": settings.e2e_openrouter_upstream,
+        # The free entry keeps its own ceiling instead of the paid entry's, which was set for a different model: a
+        # reasoning model on a shared pool can spend the whole of a 30-second deadline thinking and time out.
+        "timeout_seconds": settings.e2e_openrouter_timeout_seconds,
         # The free endpoint costs nothing, so it is left unpriced rather than inheriting the paid entry's prices:
         # no cost is recorded for a run that was not charged, and the usage record says so instead of guessing.
         "input_cost_per_million_tokens": None,
