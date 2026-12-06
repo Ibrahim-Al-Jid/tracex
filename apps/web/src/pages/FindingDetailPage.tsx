@@ -12,7 +12,8 @@ import { useReport } from "../features/reports/hooks";
 import { FindingTitle } from "../features/reviews/FindingTitle";
 import { groupEvidenceByLocation } from "../features/reviews/evidence-groups";
 import { locatorText } from "../features/reviews/locator";
-import { ruleMeaning } from "../features/reviews/rule-names";
+import { formatDate } from "../lib/date";
+import { ruleMeaning, ruleTitle } from "../features/reviews/rule-names";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 
@@ -45,9 +46,12 @@ export function FindingDetailPage() {
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <Link to={backTo} className="inline-flex min-h-6 items-center hover:text-fg-muted">Findings</Link>
+        <Link to={backTo} className="inline-flex min-h-6 items-center hover:text-fg-muted">Review results</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <span aria-current="page" className="text-fg-muted">Finding</span>
+        {/* The finding names itself, the way the heading does; its id is in provenance. */}
+        <span aria-current="page" className="text-fg-muted">
+          {ruleTitle(finding.data?.weakness_id ?? "") ?? "Finding"}
+        </span>
       </nav>
 
       {items.length === 0 && scanId === "" && (
@@ -96,7 +100,11 @@ export function FindingDetailPage() {
                 <span className="break-all">{where}</span>
               </p>
             )}
-            <p className="mt-1 text-xs text-fg-subtle">Review {scanId} · {finding.data.observation_state.replace("_", " ")}</p>
+            {/* Which review this came from, said as a date when the report knows it, never as its id. */}
+            <p className="mt-1 text-xs text-fg-subtle">
+              {report.data ? `Reviewed ${formatDate(report.data.generated_at)}` : "This review"} ·{" "}
+              {finding.data.observation_state.replace("_", " ")}
+            </p>
             {suggested !== null && (
               <div className="mt-4 max-w-prose rounded-md border border-border bg-surface p-3">
                 <p className="text-[0.6875rem] font-medium tracking-wide text-fg-subtle uppercase">Suggested fix</p>
@@ -114,11 +122,17 @@ export function FindingDetailPage() {
               <dt className="text-fg-subtle">Risk score</dt>
               <dd className="mt-1 text-fg-muted">{finding.data.score === null ? "not scored" : finding.data.score.toFixed(2)}</dd>
             </div>
-            <div>
-              <dt className="text-fg-subtle">Finding</dt>
-              <dd className="mt-1 font-mono text-[0.6875rem] break-all text-fg-muted">{finding.data.finding_id}</dd>
-            </div>
           </dl>
+
+          {/* Provenance: the identifiers behind this finding, complete and one action away. */}
+          <details className="mt-3 text-[0.6875rem] text-fg-subtle">
+            <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Technical provenance</summary>
+            <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+              <div className="flex gap-2"><dt>Finding</dt><dd className="font-mono break-all">{finding.data.finding_id}</dd></div>
+              <div className="flex gap-2"><dt>Occurrence</dt><dd className="font-mono break-all">{finding.data.occurrence_id}</dd></div>
+              <div className="flex gap-2"><dt>Check</dt><dd className="font-mono break-all">{finding.data.weakness_id}</dd></div>
+            </dl>
+          </details>
 
           <section aria-labelledby="evidence-h" className="mt-6">
             <h2 id="evidence-h" className="text-sm font-semibold">Evidence</h2>

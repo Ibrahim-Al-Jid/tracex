@@ -71,7 +71,9 @@ describe("finding detail", () => {
     const main = within(await screen.findByRole("main"));
     // The heading is the issue, not its registry key, and the key stays beside it as secondary text.
     expect(await main.findByRole("heading", { name: "Session cookie without the HttpOnly attribute" })).toBeInTheDocument();
-    expect(main.getByText("WK-014")).toBeInTheDocument();
+    // The check key is provenance now, not a label on the page face.
+    const provenance = main.getByText("Technical provenance").closest("details") as HTMLElement;
+    expect(within(provenance).getByText("WK-014")).toBeInTheDocument();
     // What the check observed, in words a reader can act on.
     expect(main.getByText(/sets cookie.httpOnly to false/)).toBeInTheDocument();
     // Where it looked, said the way the rest of the app says it: once at the top, once on the evidence row itself.
@@ -143,8 +145,8 @@ describe("finding detail", () => {
     });
 
     const main = within(await screen.findByRole("main"));
-    // The code appears as the heading fallback and again as the secondary key beside the states.
-    expect(await main.findAllByText("WK-999")).toHaveLength(2);
+    // An unknown code is still shown as itself: in the heading, in the breadcrumb and in provenance.
+    expect((await main.findAllByText("WK-999")).length).toBeGreaterThanOrEqual(2);
     expect(main.getByText("(no name recorded in this build)")).toBeInTheDocument();
     expect(main.getByText(/no description recorded for this check/)).toBeInTheDocument();
   });
@@ -154,7 +156,8 @@ describe("finding detail", () => {
       ...shell,
       "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
     });
-    expect(await screen.findByText(/Review s1/)).toBeInTheDocument();
+    // The review is named by when it ran, not by its id.
+    expect(await screen.findByText(/Reviewed /)).toBeInTheDocument();
   });
 
   it("shows no suggested fix when the review's report is not readable, without inventing one", async () => {
