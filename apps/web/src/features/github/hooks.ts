@@ -6,8 +6,10 @@ import {
   listAssets,
   listAvailableGitHubInstallations,
   listGitHubInstallations,
+  listGitHubRefs,
   listGitHubRepositories,
   registerGitHubInstallation,
+  resolveGitHubRef,
   type GitHubIntake,
   type GitHubIntakeBody,
 } from "../../api/client";
@@ -20,6 +22,10 @@ export const githubKeys = {
   installations: (account: string) => ["account", account, "github", "installations"] as const,
   repositories: (account: string, connectionId: string) =>
     ["account", account, "github", "installations", connectionId, "repositories"] as const,
+  refs: (account: string, connectionId: string, repository: string) =>
+    ["account", account, "github", "installations", connectionId, "refs", repository] as const,
+  resolved: (account: string, connectionId: string, repository: string, ref: string | null) =>
+    ["account", account, "github", "installations", connectionId, "resolve", repository, ref ?? "default"] as const,
 };
 
 /** The server answers 409 and marks the installation revoked when GitHub withdraws its access. */
@@ -61,6 +67,32 @@ export function useGitHubRepositories(connectionId: string | null) {
     queryKey: githubKeys.repositories(account_id, connectionId ?? "none"),
     queryFn: () => listGitHubRepositories(client, connectionId ?? ""),
     enabled: connectionId !== null,
+  });
+}
+
+/** The branches and tags of the repository being imported from. Nothing is asked of GitHub until one is chosen. */
+export function useGitHubRefs(connectionId: string | null, repository: string | null) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: githubKeys.refs(account_id, connectionId ?? "none", repository ?? "none"),
+    queryFn: () => listGitHubRefs(client, connectionId ?? "", repository ?? ""),
+    enabled: connectionId !== null && repository !== null,
+  });
+}
+
+/**
+ * The commit a ref names right now, so the screen can say which immutable commit the review will read before it starts.
+ * An empty ref asks for the repository's default branch.
+ */
+export function useResolvedGitHubRef(connectionId: string | null, repository: string | null, ref: string | null) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: githubKeys.resolved(account_id, connectionId ?? "none", repository ?? "none", ref),
+    queryFn: () => resolveGitHubRef(client, connectionId ?? "", repository ?? "", ref),
+    enabled: connectionId !== null && repository !== null,
+    retry: false,
   });
 }
 

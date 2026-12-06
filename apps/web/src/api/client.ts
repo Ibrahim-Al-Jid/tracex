@@ -369,5 +369,20 @@ export const registerGitHubInstallation = (c: ApiClient, installationId: string)
   c.request<GitHubInstallation>("POST", "/v1/github/installations", { installation_id: installationId });
 export const listGitHubRepositories = (c: ApiClient, connectionId: string) =>
   c.request<{ items: GitHubRepository[] }>("GET", `/v1/github/installations/${encodeURIComponent(connectionId)}/repositories`);
+/** The branches and tags a repository offers, so the screen offers them rather than asking for free text. */
+export interface GitHubRefs { repository: string; branches: string[]; tags: string[] }
+/** What a ref names right now. Reading it writes nothing; it is the commit a review would pin. */
+export interface ResolvedGitHubRef { repository: string; ref: string; commit: string; committed_at: string | null }
+const repositoryPath = (connectionId: string, repository: string) => {
+  const [owner, name] = repository.split("/");
+  return `/v1/github/installations/${encodeURIComponent(connectionId)}/repositories/${encodeURIComponent(owner ?? "")}/${encodeURIComponent(name ?? "")}`;
+};
+export const listGitHubRefs = (c: ApiClient, connectionId: string, repository: string) =>
+  c.request<GitHubRefs>("GET", `${repositoryPath(connectionId, repository)}/refs`);
+export const resolveGitHubRef = (c: ApiClient, connectionId: string, repository: string, ref: string | null) =>
+  c.request<ResolvedGitHubRef>(
+    "GET",
+    `${repositoryPath(connectionId, repository)}/resolve${ref === null || ref === "" ? "" : `?ref=${encodeURIComponent(ref)}`}`,
+  );
 export const importGitHubRepository = (c: ApiClient, projectId: string, body: GitHubIntakeBody) =>
   c.request<GitHubIntake>("POST", `/v1/projects/${encodeURIComponent(projectId)}/github-intakes`, body);

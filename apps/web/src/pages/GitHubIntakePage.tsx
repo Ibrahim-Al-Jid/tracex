@@ -13,7 +13,9 @@ import {
   githubKeys,
   useAvailableGitHubInstallations,
   useGitHubInstallations,
+  useGitHubRefs,
   useGitHubRepositories,
+  useResolvedGitHubRef,
   useImportRepository,
   useRegisterGitHubInstallation,
 } from "../features/github/hooks";
@@ -57,6 +59,10 @@ export function GitHubIntakePage() {
   const repositoryList = useGitHubRepositories(chosen?.id ?? null);
   const importRepository = useImportRepository(projectId);
   const selectedRepository = repositoryList.data?.items.find((r) => r.full_name === repository) ?? null;
+  // The branches and tags the repository offers, and the commit the chosen one names right now. Reading the commit is
+  // what lets the screen name an immutable snapshot before anything is imported.
+  const refs = useGitHubRefs(chosen?.id ?? null, selectedRepository?.full_name ?? null);
+  const resolved = useResolvedGitHubRef(chosen?.id ?? null, selectedRepository?.full_name ?? null, ref === "" ? null : ref);
 
   // The first active installation is the one an owner almost always means; a single one needs no choice at all.
   // A choice that is no longer active (revoked since) falls back to the first one that still is.
@@ -276,22 +282,42 @@ export function GitHubIntakePage() {
           </div>
 
           <div className="max-w-md">
-            <Label htmlFor={refId}>Ref</Label>
-            <Input
+            <Label htmlFor={refId}>Branch or tag</Label>
+            <select
               id={refId}
-              name="ref"
-              autoComplete="off"
+              className={selectClass}
               value={ref}
-              placeholder={selectedRepository?.default_branch ?? "default branch"}
               onChange={(e) => setRef(e.target.value)}
-              disabled={importRepository.isPending}
+              disabled={importRepository.isPending || selectedRepository === null || refs.isPending}
               aria-describedby={`${refId}-hint`}
-            />
-            <p id={`${refId}-hint`} className="mt-1 text-xs text-fg-subtle">A branch, tag or commit. Leave it empty for the repository&apos;s default branch.</p>
+            >
+              <option value="">
+                {selectedRepository === null ? "Choose a repository first" : `Default branch (${selectedRepository.default_branch})`}
+              </option>
+              {(refs.data?.branches ?? []).map((b) => (
+                <option key={`branch-${b}`} value={b}>{b}</option>
+              ))}
+              {(refs.data?.tags ?? []).map((t) => (
+                <option key={`tag-${t}`} value={`refs/tags/${t}`}>tag {t}</option>
+              ))}
+            </select>
+            <p id={`${refId}-hint`} className="mt-1 text-xs text-fg-subtle">The branch or tag to read. The commit it names is resolved before anything is imported.</p>
+            {refs.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(refs.error)}</p>}
+            {selectedRepository !== null && resolved.isPending && (
+              <p role="status" className="mt-1 text-xs text-fg-muted">Resolving the commit…</p>
+            )}
+            {resolved.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(resolved.error)}</p>}
+            {resolved.isSuccess && (
+              // The date is the committer date GitHub reports; a payload without one says the commit and nothing else.
+              <p className="mt-1 text-xs text-fg-muted">
+                Will read commit <span className="font-mono">{resolved.data.commit.slice(0, 12)}</span>
+                {resolved.data.committed_at !== null && ` · committed ${formatDate(resolved.data.committed_at)}`}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={importRepository.isPending || chosen === null || selectedRepository === null}>
+            <Button type="submit" disabled={importRepository.isPending || chosen === null || selectedRepository === null || !resolved.isSuccess}>
               <PlayCircle size={14} aria-hidden="true" /> {importRepository.isPending ? "Importing…" : "Import repository"}
             </Button>
             {selectedRepository?.private && (

@@ -43,6 +43,11 @@ function handlers(overrides: Record<string, Response | ((init: RequestInit) => R
     "GET /v1/github/installations": json(200, { items: [installation], next_cursor: null }),
     "GET /v1/github/available-installations": json(200, { items: [account] }),
     "GET /v1/github/installations/g1/repositories": json(200, { items: [repository] }),
+    "GET /v1/github/installations/g1/repositories/acme/api/refs": json(200, { repository: "acme/api", branches: ["main", "release"], tags: ["v1.0.0"] }),
+    // A chosen ref resolves to the commit it names now; an empty one resolves the default branch.
+    "GET /v1/github/installations/g1/repositories/acme/api/resolve": json(200, { repository: "acme/api", ref: "main", commit, committed_at: "2026-12-01T10:00:00Z" }),
+    "GET /v1/github/installations/g1/repositories/acme/api/resolve?ref=main": json(200, { repository: "acme/api", ref: "main", commit, committed_at: "2026-12-01T10:00:00Z" }),
+    "GET /v1/github/installations/g1/repositories/acme/api/resolve?ref=refs%2Ftags%2Fv1.0.0": json(200, { repository: "acme/api", ref: "refs/tags/v1.0.0", commit, committed_at: null }),
     "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
     "POST /v1/projects/p1/assets": json(201, { id: "a9", identifier: "acme/api", kind: "source" }),
     ...overrides,
@@ -64,7 +69,9 @@ describe("github intake (B7)", () => {
     const picker = await screen.findByLabelText("Repository");
     await waitFor(() => expect(picker).toBeEnabled());
     await userEvent.selectOptions(picker, "acme/api");
-    await userEvent.type(screen.getByLabelText("Ref"), "main");
+    // The commit is resolved and shown before the import can be started.
+    expect(await screen.findByText(/Will read commit/)).toHaveTextContent(`committed 01 Dec 2026`);
+    await userEvent.selectOptions(screen.getByLabelText("Branch or tag"), "main");
     await userEvent.click(screen.getByRole("button", { name: "Import repository" }));
 
     await waitFor(() => expect(body).toEqual({
@@ -75,6 +82,20 @@ describe("github intake (B7)", () => {
     const result = await screen.findByText(/Imported acme\/api at/);
     expect(result.textContent).toContain(commit.slice(0, 12));
     expect(result.textContent).toContain("from main");
+  });
+
+  it("names the commit without a date when GitHub reports none", async () => {
+    setup(handlers());
+
+    const picker = await screen.findByLabelText("Repository");
+    await waitFor(() => expect(picker).toBeEnabled());
+    await userEvent.selectOptions(picker, "acme/api");
+    await userEvent.selectOptions(await screen.findByLabelText("Branch or tag"), "refs/tags/v1.0.0");
+
+    // A tag whose payload carries no committer date still says which commit will be read, and says nothing it does not know.
+    const line = await screen.findByText(/Will read commit/);
+    expect(line.textContent).toContain(commit.slice(0, 12));
+    expect(line.textContent).not.toContain("committed");
   });
 
   it("reuses the source asset an earlier import created", async () => {
@@ -152,6 +173,11 @@ describe("github intake (B7)", () => {
         return json(201, installation);
       },
       "GET /v1/github/installations/g1/repositories": json(200, { items: [repository] }),
+    "GET /v1/github/installations/g1/repositories/acme/api/refs": json(200, { repository: "acme/api", branches: ["main", "release"], tags: ["v1.0.0"] }),
+    // A chosen ref resolves to the commit it names now; an empty one resolves the default branch.
+    "GET /v1/github/installations/g1/repositories/acme/api/resolve": json(200, { repository: "acme/api", ref: "main", commit, committed_at: "2026-12-01T10:00:00Z" }),
+    "GET /v1/github/installations/g1/repositories/acme/api/resolve?ref=main": json(200, { repository: "acme/api", ref: "main", commit, committed_at: "2026-12-01T10:00:00Z" }),
+    "GET /v1/github/installations/g1/repositories/acme/api/resolve?ref=refs%2Ftags%2Fv1.0.0": json(200, { repository: "acme/api", ref: "refs/tags/v1.0.0", commit, committed_at: null }),
     });
 
     // The row names the account and its kind, and offers one action: connect it.
