@@ -146,6 +146,23 @@ def test_one_schema_repair_attempt_then_success_and_never_a_second():
     assert (out.state, out.reason, len(seen)) == ("failed", rt.R_INVALID, 2)
 
 
+def test_a_natural_abstention_keeps_what_it_read():
+    """The answer the free model gives most often: no candidate, and what it made of the observations.
+
+    It used to be discarded as a schema failure and cost a repair attempt, because the contract refused an abstention
+    that carried interpretations. The readings are what the run attaches to the deterministic findings, so they are
+    accepted here and kept, with no candidate invented and no second call made.
+    """
+    ref = _item().ref
+    answer = json.dumps({"disposition": "abstain", "rationale": "nothing further to propose",
+                         "interpretations": [{"evidence_ref": ref, "text": "the cookie is set without secure"}]})
+    out, seen = _drive([_resp(answer)])
+    assert (out.state, out.reason, len(seen)) == ("completed", None, 1)
+    assert out.candidates == ()
+    assert [i.text for i in out.interpretations] == ["the cookie is set without secure"]
+    assert out.rejected == ()
+
+
 def test_outage_fallback_becomes_model_unavailable_and_keeps_the_fixed_message():
     fb = StaticFallback(reason="unavailable", message=GATEWAY_ERROR_MESSAGES["unavailable"][0], model_calls=1, charged_tokens=5)
     out, _ = _drive([_resp(None, "error", _err("unavailable"), fb, 1, 5)])
@@ -214,9 +231,13 @@ def test_contracts_are_strict_bounded_and_refuse_control_characters():
                 _cand(locator={"path": "a", "start_line": 3, "end_line": 2})):
         with pytest.raises(ValidationError):
             AgentCandidate.model_validate(bad)
+    # An abstention may say what it read: that is the context a run attaches to the deterministic findings, and the
+    # free model's natural answer carries it. Proposing a candidate is the other disposition, so that is still refused.
+    abstained = SpecialistOutput.model_validate({"disposition": "abstain", "interpretations": [
+        {"evidence_ref": "E-aaaaaaaaaaaa", "text": "something"}]})
+    assert (abstained.disposition, len(abstained.interpretations), abstained.candidates) == ("abstain", 1, ())
     with pytest.raises(ValidationError):
-        SpecialistOutput.model_validate({"disposition": "abstain", "interpretations": [
-            {"evidence_ref": "E-aaaaaaaaaaaa", "text": "something"}]})
+        SpecialistOutput.model_validate({"disposition": "abstain", "candidates": [_cand()]})
     with pytest.raises(ValidationError):
         SpecialistOutput.model_validate({"disposition": "candidates"})
 
