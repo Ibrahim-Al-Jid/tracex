@@ -36,9 +36,9 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
   expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);
 
   await expect(page.getByRole("heading", { name: "Scan", exact: true })).toBeVisible();
-  const openReport = page.getByRole("link", { name: /Open report/ });
-  await expect(openReport).toBeVisible({ timeout: 180_000 });
-  await openReport.click();
+  const openResults = page.getByRole("link", { name: /Open results/ });
+  await expect(openResults).toBeVisible({ timeout: 180_000 });
+  await openResults.click();
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Coverage" })).toBeVisible();
   // What the stored report says about the checks that had nothing to look at and about the model that was pinned.

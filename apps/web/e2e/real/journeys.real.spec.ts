@@ -63,9 +63,9 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   await expect(page.getByRole("heading", { name: "Scan" })).toBeVisible();
 
   // The worker runs the real pipeline: ingest, static analysis, report.
-  const openReport = page.getByRole("link", { name: /Open report/ });
-  await expect(openReport).toBeVisible({ timeout: 180_000 });
-  await openReport.click();
+  const openResults = page.getByRole("link", { name: /Open results/ });
+  await expect(openResults).toBeVisible({ timeout: 180_000 });
+  await openResults.click();
 
   // Results are one screen: the stored report and its findings, at the review's own address.
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();

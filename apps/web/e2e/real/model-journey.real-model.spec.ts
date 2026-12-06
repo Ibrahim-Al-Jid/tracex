@@ -52,9 +52,9 @@ test("verifies a real provider connection, pins it to a scan and opens a report 
   const body = (await scanRequest).postDataJSON() as { model_connection_id: string | null };
   expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);
 
-  const openReport = page.getByRole("link", { name: /Open report/ });
-  await expect(openReport).toBeVisible({ timeout: 480_000 });
-  await openReport.click();
+  const openResults = page.getByRole("link", { name: /Open results/ });
+  await expect(openResults).toBeVisible({ timeout: 480_000 });
+  await openResults.click();
   await expect(page.getByRole("heading", { name: "Model use" })).toBeVisible();
   // The report names the provider that was pinned, and it has to say the model was called. A key was set and the
   // connection is ready, so a report that records no call did not exercise the model path: that is a failed journey,
