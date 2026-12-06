@@ -952,6 +952,7 @@ def test_a_fault_between_the_reservation_and_the_call_gives_the_slot_back():
 
 FREE_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 FREE_UPSTREAM = "Nvidia"
+PAID_MODEL = "openai/gpt-5.4-mini"
 
 
 def test_the_no_zdr_test_switch_is_off_by_default():
@@ -1016,3 +1017,52 @@ def test_the_no_zdr_test_switch_is_honoured_in_development():
     # and the switch reaches OpenRouter only: every other provider keeps the catalogue it shipped with
     assert {name: gateway.selector.profiles[name] for name in gateway.selector.profiles if name != "openrouter"} == {
         name: profile for name, profile in ModelSelector.load().profiles.items() if name != "openrouter"}
+
+
+def test_the_free_entry_carries_its_own_ceiling_and_the_catalogue_keeps_its_own():
+    """The free entry used to inherit the paid entry's 30-second deadline, which was chosen for a different model: a
+    reasoning model on a shared free pool spends the whole ceiling thinking, the call times out, and the run records an
+    outage. The free entry has its own ceiling now. If the override in ``wiring._selector`` goes away, the free entry
+    falls back to the catalogue's 30 seconds and this test fails."""
+    settings = Settings(environment="development", e2e_allow_no_zdr=True,
+                        e2e_openrouter_model=FREE_MODEL, e2e_openrouter_upstream=FREE_UPSTREAM)
+    gateway = wiring.build_gateway(Mock(), settings, load_limits(), secrets=Mock())
+    free = gateway.profile("openrouter").models[FREE_MODEL]
+    assert free.timeout_seconds == settings.e2e_openrouter_timeout_seconds == 60
+    # The catalogue is untouched: the paid entry keeps the ceiling it shipped with.
+    paid = ModelSelector.load().profiles["openrouter"].models
+    assert {name: profile.timeout_seconds for name, profile in paid.items()} == {PAID_MODEL: 30}
+
+
+def test_the_free_entry_carries_the_ceiling_it_is_given_not_the_catalogue_one():
+    """The override is read, not coincidentally equal to the default: a different value reaches the free entry alone."""
+    settings = Settings(environment="development", e2e_allow_no_zdr=True, e2e_openrouter_model=FREE_MODEL,
+                        e2e_openrouter_upstream=FREE_UPSTREAM, e2e_openrouter_timeout_seconds=45)
+    gateway = wiring.build_gateway(Mock(), settings, load_limits(), secrets=Mock())
+    assert gateway.profile("openrouter").models[FREE_MODEL].timeout_seconds == 45
+    assert ModelSelector.load().profiles["openrouter"].models[PAID_MODEL].timeout_seconds == 30
+
+
+@pytest.mark.parametrize("value", [0, -1, 121])
+def test_the_free_entry_ceiling_refuses_a_value_outside_its_bounds(value):
+    """The field is bounded, so a typo cannot set a deadline no call could meet or one longer than the tool allows."""
+    with pytest.raises(ValidationError):
+        Settings(environment="development", e2e_allow_no_zdr=True, e2e_openrouter_model=FREE_MODEL,
+                 e2e_openrouter_upstream=FREE_UPSTREAM, e2e_openrouter_timeout_seconds=value)
+
+
+def test_the_free_entry_ceiling_accepts_the_top_of_its_range():
+    settings = Settings(environment="development", e2e_allow_no_zdr=True, e2e_openrouter_model=FREE_MODEL,
+                        e2e_openrouter_upstream=FREE_UPSTREAM, e2e_openrouter_timeout_seconds=120)
+    assert settings.e2e_openrouter_timeout_seconds == 120
+
+
+def test_the_free_entry_ceiling_reaches_the_gateway_from_the_environment(monkeypatch: pytest.MonkeyPatch):
+    """The live journey sets this variable, so the path from the environment to the free entry's deadline is pinned."""
+    monkeypatch.setenv("TRACEX_ENVIRONMENT", "development")
+    monkeypatch.setenv("TRACEX_E2E_ALLOW_NO_ZDR", "true")
+    monkeypatch.setenv("TRACEX_E2E_OPENROUTER_MODEL", FREE_MODEL)
+    monkeypatch.setenv("TRACEX_E2E_OPENROUTER_UPSTREAM", FREE_UPSTREAM)
+    monkeypatch.setenv("TRACEX_E2E_OPENROUTER_TIMEOUT_SECONDS", "45")
+    gateway = wiring.build_gateway(Mock(), Settings(), load_limits(), secrets=Mock())
+    assert gateway.profile("openrouter").models[FREE_MODEL].timeout_seconds == 45

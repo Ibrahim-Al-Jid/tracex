@@ -70,6 +70,11 @@ def test_the_route_reads_a_real_repository_at_a_real_commit(env, tmp_path):  # n
     assert registered.status_code == 201, registered.text
     connection_id = registered.json()["id"]
     assert registered.json()["state"] == "active"
+    # The record's permissions column, pinned: GitHub reported a permission set and every level in it is read. The set
+    # being non-empty is asserted too, because "every level is read" is also true of an empty one.
+    permissions = registered.json()["permissions"]
+    assert permissions, "GitHub reported no permissions for this installation"
+    assert set(permissions.values()) == {"read"}, permissions
 
     pid = cl.post("/v1/projects", json={"name": "github-live"}, headers=h).json()["id"]
     aid = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": REPO}, headers=h).json()["id"]
@@ -113,5 +118,6 @@ def test_the_route_reads_a_real_repository_at_a_real_commit(env, tmp_path):  # n
             "commit": imported["commit"], "artifact_id": imported["artifact_id"],
             "artifact_version_id": imported["artifact_version_id"], "size_bytes": rows[0].size_bytes,
             "digest": rows[0].digest, "files": len(zipfile.ZipFile(io.BytesIO(stored)).namelist()),
+            "permissions": permissions,
             "reused_on_second_import": again.json()["reused"], "provenance": provenance,
         }, indent=1, sort_keys=True), encoding="utf-8")

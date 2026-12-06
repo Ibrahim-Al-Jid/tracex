@@ -55,7 +55,8 @@ committed). Not run in CI.
 
 - `tests/test_github_live.py`: 3 passed after one test change. The first attempt failed on the installation test: the
   live installation reports `{actions: read, contents: read, metadata: read}`, and the test pinned the names to contents
-  and metadata. The product only requires every level to be `read` (`only_reads`), so the product was right and the
+  and metadata. The product only requires every level to be `read` and at least one to be reported (`only_reads`), so the product was
+  right and the
   test was too strict. It now asserts contents and metadata are present and every level is read. Whether to remove
   `actions: read` from the App is the owner's decision; it is read-only and does not weaken the read-only rule.
 - Through the real API and database with the real client (not the stub): `POST /v1/github/installations` for

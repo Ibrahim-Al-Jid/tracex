@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: the two remaining test gaps closed, and the read-only check fails closed (owner 1)
+Two tests for the gaps left open after the Phase 1 closure, and one security check that no longer accepts an empty
+permission set. The free E2E entry's own timeout ceiling is pinned: `e2e_openrouter_timeout_seconds` defaults to 60,
+refuses a value outside 0 < x <= 120, reaches the gateway from the environment, and the free entry carries it while the
+paid catalogue entry stays at 30 seconds. `wiring._selector` used to hand the free entry the paid entry's 30-second
+deadline, and removing that override now fails three tests instead of quietly restoring the ceiling that made the 6
+December run record an outage. In `test_github_intake_live.py` the installation's reported permissions are now asserted
+read-only and non-empty, not only its state, so the permissions column in
+`docs/foundation/live-runs/2026-12-06-github-intake-route.md` is pinned by the test, and the optional dump carries them.
+Also fixed, at the owner's instruction: `only_reads` in `github_intake/service.py` returned True for an empty permission
+set (`all()` over nothing is true), so an installation that reported no permissions at all passed the read-only check
+and its connection was stored. It now requires at least one permission to be reported as well as every level to be
+`read`, and `test_an_installation_that_reports_no_permissions_is_refused` pins the 422 and that nothing is stored.
+`docs/foundation/github-intake.md` and the 5 December live-check note say the same.
+
 ## Unreleased: both Phase 1 proofs closed, the Semgrep flake measured, and the docs swept (owner 1)
 Proof 1, a live run in which the source specialist completes and its claim is validated. The earlier partial run was a
 timeout, not a bad answer: the free OpenRouter entry inherited the paid catalogue entry's 30-second ceiling and the same
