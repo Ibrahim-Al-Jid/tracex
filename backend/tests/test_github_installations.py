@@ -87,6 +87,18 @@ def test_a_write_permission_is_refused_and_nothing_is_stored(stubbed):
         assert c.execute(text("SELECT count(*) FROM github_connections")).scalar_one() == 0
 
 
+def test_an_installation_that_reports_no_permissions_is_refused(stubbed):
+    """No permissions is not read-only. `all()` over an empty set is true, so this used to register a connection whose
+    grants nobody had read; the check now fails closed and nothing is stored."""
+    eng, stub, as_account = stubbed
+    stub.permissions = {}
+    cl, h = as_account("a")
+    r = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h)
+    assert r.status_code == 422 and r.json()["code"] == "github_permissions_not_read_only"
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM github_connections")).scalar_one() == 0
+
+
 def test_an_installation_github_denies_is_not_registered(stubbed):
     eng, stub, as_account = stubbed
     cl, h = as_account("a")

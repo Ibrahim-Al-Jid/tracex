@@ -47,7 +47,13 @@ def view(row: Any) -> dict[str, Any]:
 
 
 def only_reads(permissions: dict[str, str]) -> bool:
-    return all(level == "read" for level in permissions.values())
+    """Every reported permission level is `read`, and at least one was reported.
+
+    An empty set is refused rather than accepted: ``all()`` over nothing is true, so an installation that reported no
+    permissions at all would have passed a check meant to keep write access out. A set nobody reported is not evidence
+    of read-only access, and the intake fails closed everywhere else, so it does here too.
+    """
+    return bool(permissions) and all(level == "read" for level in permissions.values())
 
 
 def register_installation(conn: Connection, client: GitHubClient, account_id: UUID, installation_id: str) -> Any:
