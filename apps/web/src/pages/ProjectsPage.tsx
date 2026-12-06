@@ -1,5 +1,5 @@
 // Owner 2, B1 (TRX-01, TRX-02): shell, project list, create, switch.
-import { ArrowUpRight, FolderPlus, ShieldQuestion } from "lucide-react";
+import { ArrowUpRight, Folder, FolderPlus, ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -18,35 +18,28 @@ const stateTone: Record<string, BadgeTone> = {
 
 function ProjectCard({ id, name, state, createdAt }: { id: string; name: string; state: string; createdAt: string }) {
   return (
-    <li className="group relative rounded-lg border border-border bg-surface p-4 transition-colors hover:border-border-strong hover:bg-surface-raised">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          {/* The link carries only the project name, so its accessible name stays exactly the project name. */}
-          <Link
-            to={`/projects/${id}/overview`}
-            className="truncate text-sm font-medium text-fg after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
-          >
-            {name}
-          </Link>
-          <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">Created {formatDate(createdAt)}</p>
-        </div>
-        <Badge tone={stateTone[state] ?? "neutral"}>{state}</Badge>
+    <li className="tx-project-row relative flex items-center gap-3 rounded-lg px-4 py-3 transition-colors sm:gap-4">
+      <span aria-hidden="true" className="tx-icon-tile size-10"><Folder size={18} /></span>
+      <div className="min-w-0 flex-1">
+        <Link
+          to={`/projects/${id}/overview`}
+          className="block truncate text-sm font-semibold text-fg after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
+        >
+          {name}
+        </Link>
+        <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">Created {formatDate(createdAt)}</p>
       </div>
-      {/* The card is a name, when it was created and its state. Its id is in the address it opens, not on the card. */}
-      <div className="mt-4 flex items-center justify-end text-xs text-fg-subtle">
-        <span className="flex items-center gap-1 text-fg-muted opacity-0 transition-opacity group-hover:opacity-100">
-          Open <ArrowUpRight size={13} aria-hidden="true" />
-        </span>
-      </div>
+      <Badge tone={stateTone[state] ?? "neutral"}>{state}</Badge>
+      <ArrowUpRight size={15} aria-hidden="true" className="shrink-0 text-accent" />
     </li>
   );
 }
 
 function LoadingCards() {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2" aria-hidden="true">
-      {[0, 1, 2, 3].map((i) => (
-        <li key={i} className="h-[6.25rem] animate-pulse rounded-lg border border-border bg-surface" />
+    <ul className="grid gap-2" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="tx-panel h-16 animate-pulse" />
       ))}
     </ul>
   );
@@ -85,17 +78,13 @@ export function ProjectsPage() {
 
   return (
     <section aria-labelledby="projects-h">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="tx-page-header flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[0.6875rem] font-medium tracking-wider text-fg-subtle uppercase">Workspace</p>
-          <h1 id="projects-h" className="mt-1 text-2xl font-semibold tracking-tight">Projects</h1>
-          <p className="mt-1 text-sm text-fg-muted">
+          <h1 id="projects-h" className="font-semibold tracking-tight">Projects</h1>
+          <p className="mt-2 text-sm text-fg-muted">
             {q.isSuccess ? `${items.length} project${items.length === 1 ? "" : "s"} · ${active} active` : "One project per codebase you review."}
           </p>
         </div>
-        <p className="hidden text-xs text-fg-subtle sm:block">
-          Press <kbd className="rounded border border-border bg-surface-raised px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd> to switch
-        </p>
       </div>
 
       {returned !== null && (
@@ -124,7 +113,7 @@ export function ProjectsPage() {
           )}
 
           {q.isSuccess && items.length > 0 && (
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul aria-label="Projects" className="tx-panel px-1 py-1">
               {items.map((p) => (
                 <ProjectCard key={p.id} id={p.id} name={p.name} state={p.state} createdAt={p.created_at} />
               ))}
@@ -132,9 +121,9 @@ export function ProjectsPage() {
           )}
         </div>
 
-        <aside className="rounded-lg border border-border bg-surface p-4" aria-labelledby="create-project-h">
-          <h2 id="create-project-h" className="flex items-center gap-2 text-sm font-semibold">
-            <FolderPlus size={15} aria-hidden="true" className="text-accent" /> New project
+        <aside className="tx-panel p-5" aria-labelledby="create-project-h">
+          <h2 id="create-project-h" className="flex items-center gap-3 text-sm font-semibold">
+            <span aria-hidden="true" className="tx-icon-tile size-9"><FolderPlus size={17} /></span> New project
           </h2>
           {showForm ? (
             <>

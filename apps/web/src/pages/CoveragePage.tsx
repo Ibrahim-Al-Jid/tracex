@@ -27,7 +27,7 @@ const stateTone: Record<string, BadgeTone> = {
 export function CoveragePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
-  const { items, scanId, choose } = useSelectedReview(projectId);
+  const { scans, items, scanId, choose } = useSelectedReview(projectId);
   const report = useReport(projectId, scanId);
   // Pinned: the version the review says it read, never the newest upload. A report that predates the field has no
   // version, and then this screen says so instead of showing a different snapshot's files.
@@ -48,10 +48,10 @@ export function CoveragePage() {
         <span aria-current="page" className="text-fg-muted">Coverage and files</span>
       </nav>
 
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 id="coverage-page-h" className="text-2xl font-semibold tracking-tight">Coverage and files</h1>
-          <p className="mt-1 text-xs text-fg-subtle">
+          <h1 id="coverage-page-h" className="font-semibold tracking-tight">Coverage and files</h1>
+          <p className="mt-2 text-sm text-fg-muted">
             What one review checked, what it did not, and the files it read from the source it named.
           </p>
         </div>
@@ -60,7 +60,11 @@ export function CoveragePage() {
 
       <ProjectTabs projectId={projectId} />
 
-      {items.length === 0 && (
+      {scans.isPending && scanId === "" && <p role="status" className="mt-5 text-sm text-fg-muted">Loading reviews…</p>}
+      {scans.isError && scanId === "" && (
+        <p role="alert" className="tx-panel mt-5 p-4 text-sm text-danger">{describeError(scans.error)}</p>
+      )}
+      {scans.isSuccess && items.length === 0 && scanId === "" && (
         <div className="mt-6 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
           <FileSearch size={22} aria-hidden="true" className="mx-auto text-fg-subtle" />
           <p className="mt-3 text-sm font-medium">This project has no reviews yet</p>
@@ -71,7 +75,7 @@ export function CoveragePage() {
         </div>
       )}
 
-      {items.length > 0 && report.isPending && <p role="status" className="mt-6 text-sm text-fg-muted">Loading this review's coverage…</p>}
+      {scanId !== "" && report.isPending && <p role="status" className="mt-6 text-sm text-fg-muted">Loading this review's coverage…</p>}
       {report.isError && (
         <div role="alert" className="mt-6 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
           <p>{describeError(report.error)}</p>
@@ -90,8 +94,13 @@ export function CoveragePage() {
           )}
 
           {/* What ran and what did not, first: a list of files answers a different question from this one. */}
-          <div className="mt-6 rounded-lg border border-border bg-surface p-4">
-            <p className="text-sm font-medium">{coverageSentence(records)}</p>
+          <div className="tx-panel mt-5 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm font-medium">{coverageSentence(records)}</p>
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/projects/${projectId}/reviews/${scanId}`}>Open review results</Link>
+              </Button>
+            </div>
             {report.data.limitations.length > 0 && (
               <ul aria-label="Limitations of this review" className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
                 {report.data.limitations.map((l) => <li key={l}>{l}</li>)}
@@ -99,14 +108,14 @@ export function CoveragePage() {
             )}
           </div>
 
-          <h2 id="checks-h" className="mt-6 text-sm font-semibold">Checks</h2>
+          <h2 id="checks-h" className="mt-6 text-base font-semibold">Checks</h2>
           {records.length === 0 ? (
             <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
               This review recorded no check outcomes, so nothing here says a check ran.
             </p>
           ) : (
-            <div role="region" aria-labelledby="checks-h" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">
-              <table className="w-full text-left text-xs">
+            <div role="region" aria-labelledby="checks-h" tabIndex={0} className="tx-panel mt-2 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">
+              <table className="tx-data-table w-full text-left text-xs">
                 <caption className="sr-only">Every registered check and whether it ran</caption>
                 <thead className="border-b border-border text-fg-subtle">
                   <tr>
@@ -151,7 +160,7 @@ export function CoveragePage() {
             </>
           )}
 
-          <h2 id="files-h" className="mt-6 text-sm font-semibold">Files this review read</h2>
+          <h2 id="files-h" className="mt-6 text-base font-semibold">Files this review read</h2>
           <p className="mt-1 text-xs text-fg-subtle">
             {report.data.artifact_version_id ? (
               <>
@@ -178,11 +187,11 @@ export function CoveragePage() {
           )}
 
           {files.length > 0 && (
-            <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-surface">
+            <ul className="tx-panel mt-2 p-1">
               {files.map((f) => {
                 const eligible = readEligibleCapabilities(f);
                 return (
-                  <li key={`${f.path}-${f.digest}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                  <li key={`${f.path}-${f.digest}`} className="tx-project-row flex flex-wrap items-center gap-3 rounded-lg px-4 py-2.5">
                     <span className="w-full min-w-0 sm:w-auto sm:flex-1">
                       <span className="block break-all font-mono text-xs text-fg-muted">{f.path}</span>
                       {/* Eligibility is a candidate list, not an outcome: the check's own state above says whether it
@@ -210,7 +219,7 @@ export function CoveragePage() {
           )}
 
           {exclusions.length > 0 && (
-            <section aria-labelledby="exclusions-h" className="mt-6 rounded-lg border border-border bg-surface">
+            <section aria-labelledby="exclusions-h" className="tx-panel mt-6">
               <h2 id="exclusions-h" className="border-b border-border px-4 py-3 text-sm font-semibold">What this review left out</h2>
               <ul className="divide-y divide-border">
                 {exclusions.map((e) => (
@@ -224,7 +233,7 @@ export function CoveragePage() {
           )}
 
           {checks.length > 0 && (
-            <section aria-labelledby="check-files-h" className="mt-6 rounded-lg border border-border bg-surface">
+            <section aria-labelledby="check-files-h" className="tx-panel mt-6">
               <h2 id="check-files-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Which files each check could read</h2>
               <p className="border-b border-border px-4 py-2 text-[0.6875rem] text-fg-subtle">
                 Built from the files loaded so far; a check whose files are on a later page appears once they are loaded.

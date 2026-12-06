@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { cancelScan, createScan, getScanStatus, listScans, type ScanBody } from "../../api/client";
+import { useEffect } from "react";
+import { cancelScan, createScan, getScanStatus, listScans, type ScanBody, type ScanList } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { readEveryPage } from "../../lib/pages";
 import { useSession } from "../auth/session";
@@ -32,13 +33,31 @@ export function useScans(projectId: string) {
 export function useScanStatus(projectId: string, scanId: string) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({
+  const qc = useQueryClient();
+  const status = useQuery({
     queryKey: scanKeys.status(account_id, projectId, scanId),
     queryFn: () => getScanStatus(client, projectId, scanId),
     // Same guard as the report: a screen that has not got a review yet asks for nothing rather than for `/scans//`.
     enabled: projectId !== "" && scanId !== "",
     refetchInterval: (query) => (query.state.data && LIVE.has(query.state.data.state) ? 2000 : false),
   });
+  const scan = status.data;
+
+  useEffect(() => {
+    if (!scan || LIVE.has(scan.state)) return;
+    // Results and evidence often open before the scan list's cache expires.
+    const key = scanKeys.list(account_id, projectId);
+    const list = qc.getQueryData<ScanList>(key);
+    if (!list?.items.some((item) => item.scan_id === scan.scan_id && LIVE.has(item.state))) return;
+    qc.setQueryData<ScanList>(key, {
+      ...list,
+      items: list.items.map((item) => item.scan_id === scan.scan_id
+        ? { ...item, state: scan.state, ended_at: scan.ended_at, message: scan.message }
+        : item),
+    });
+  }, [account_id, projectId, qc, scan]);
+
+  return status;
 }
 
 export function useCreateScan(projectId: string) {

@@ -1,7 +1,6 @@
-import { ArrowLeft } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
-import { BrandMark } from "../components/BrandMark";
+import { useSearchParams } from "react-router";
 import { AuthPanel } from "../features/auth/AuthPanel";
+import { PublicHeader } from "./PublicHeader";
 import "./landing.css";
 
 export function LoginPage() {
@@ -11,12 +10,7 @@ export function LoginPage() {
 
   return (
     <div className="landing login-page">
-      <header className="login-header landing-wrap">
-        <Link className="landing-logo" to="/" aria-label="TraceX home">
-          <BrandMark size={29} /><span>Trace<span>X</span></span>
-        </Link>
-        <Link className="landing-sign-in login-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
-      </header>
+      <PublicHeader />
       <main className="login-main landing-wrap">
         <div className="landing-auth">
           <div className="landing-auth-intro" aria-hidden="true">

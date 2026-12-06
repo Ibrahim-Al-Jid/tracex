@@ -50,7 +50,7 @@ describe("upload panel, the cases B2 left out (B7)", () => {
     const big = zip("big.zip");
     Object.defineProperty(big, "size", { value: MAX_ARCHIVE_BYTES + 1 });
     await choose(big);
-    expect(await screen.findByText(/larger than 200 MB/)).toBeInTheDocument();
+    expect(await screen.findByText(/larger than 50 MiB/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload archive" })).toBeDisabled();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
   });

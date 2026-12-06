@@ -236,6 +236,53 @@
 .landing-auth button[type="button"] { min-height: 2.75rem; color: var(--color-fg-muted); text-underline-offset: .2em; }
 .landing-auth button[type="button"]:hover { color: var(--color-accent); }
 .landing-auth form > div:last-child { flex-wrap: wrap; gap: 0 1rem; }
+.landing-auth .reset-form { margin-top: 1.25rem; }
+.reset-content h1 { font-size: clamp(1.6rem, 3.2vw, 2.05rem); line-height: 1.15; letter-spacing: -.045em; }
+.landing a.reset-link { color: var(--color-accent); text-decoration: underline; text-underline-offset: .2em; }
+
+.not-found-panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: min(32rem, 67svh);
+  overflow: clip;
+  border: 1px solid #654577;
+  border-radius: 1.15rem;
+  background: radial-gradient(ellipse at 88% 20%, #351547, transparent 68%), #100c20;
+}
+
+.not-found-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 78%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  mask-image: linear-gradient(90deg, transparent, #000 44%);
+}
+
+.not-found-content {
+  padding: clamp(1.25rem, 6vw, 5.5rem);
+}
+
+.not-found-code {
+  width: fit-content;
+  margin-bottom: .25rem;
+  color: #e49afa;
+  background: linear-gradient(112deg, #ff8ac5, #ae8dff);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: clamp(4.5rem, 10vw, 8rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.09em;
+}
+
+@media (max-width: 46rem) {
+  .not-found-art { width: 100%; opacity: .3; }
+}
 
 .landing-footer {
   display: flex;

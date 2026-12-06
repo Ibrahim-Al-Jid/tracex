@@ -26,7 +26,7 @@ const validationTone: Record<string, BadgeTone> = { validated: "ok", needs_revie
 export function FindingDetailPage() {
   const { projectId = "", findingId = "" } = useParams();
   const project = useProject(projectId);
-  const { items, scanId } = useSelectedReview(projectId);
+  const { scans, scanId } = useSelectedReview(projectId);
   const finding = useFinding(projectId, scanId, findingId);
   // The suggested fix is in the review's report, keyed by the same finding id. It is read separately, and its absence
   // (a review whose report is not ready yet) only means this screen has no fix to show, never that there is none.
@@ -54,13 +54,33 @@ export function FindingDetailPage() {
         </span>
       </nav>
 
-      {items.length === 0 && scanId === "" && (
-        <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+      <div className="tx-page-header">
+        <h1 id="finding-h" className="font-semibold tracking-tight">
+          {finding.isSuccess ? <FindingTitle weaknessId={finding.data.weakness_id} /> : "Finding"}
+        </h1>
+        {finding.isSuccess && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
+            <Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge>
+            <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>
+              {finding.data.validation_state === "needs_review" ? "Needs review" : finding.data.validation_state}
+            </Badge>
+            <span className="font-mono text-xs text-fg-subtle">{finding.data.weakness_id}</span>
+          </div>
+        )}
+      </div>
+
+      <ProjectTabs projectId={projectId} />
+
+      {scanId === "" && scans.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading reviews…</p>}
+      {scanId === "" && scans.isError && (
+        <p role="alert" className="tx-panel mt-4 p-4 text-sm text-danger">{describeError(scans.error)}</p>
+      )}
+      {scanId === "" && scans.isSuccess && (
+        <p className="tx-panel mt-4 p-4 text-sm text-fg-muted">
           This project has no review to read a finding from.
         </p>
       )}
-
-      <ProjectTabs projectId={projectId} />
 
       {scanId !== "" && finding.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading finding…</p>}
 
@@ -77,18 +97,8 @@ export function FindingDetailPage() {
 
       {finding.isSuccess && (
         <>
-          <div className="mt-2">
-            <h1 id="finding-h" className="text-2xl font-semibold tracking-tight">
-              <FindingTitle weaknessId={finding.data.weakness_id} />
-            </h1>
-            <p className="mt-2 flex flex-wrap items-center gap-2">
-              <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
-              <Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge>
-              <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>
-                {finding.data.validation_state === "needs_review" ? "Needs review" : finding.data.validation_state}
-              </Badge>
-              <span className="font-mono text-[0.6875rem] text-fg-subtle">{finding.data.weakness_id}</span>
-            </p>
+          <section aria-labelledby="finding-observation-h" className="tx-panel mt-5 p-5">
+            <h2 id="finding-observation-h" className="text-base font-semibold">Observation</h2>
             {/* What the check observed, in the registry's own words. An unknown code has no sentence here, and says so. */}
             <p className="mt-3 max-w-prose text-sm text-fg-muted">
               {ruleMeaning(finding.data.weakness_id) ?? "This build has no description recorded for this check; the record below is what the review stored."}
@@ -106,26 +116,26 @@ export function FindingDetailPage() {
               {finding.data.observation_state.replace("_", " ")}
             </p>
             {suggested !== null && (
-              <div className="mt-4 max-w-prose rounded-md border border-border bg-surface p-3">
+              <div className="mt-4 max-w-prose rounded-lg bg-surface-raised p-3">
                 <p className="text-[0.6875rem] font-medium tracking-wide text-fg-subtle uppercase">Suggested fix</p>
                 <p className="mt-1 text-sm text-fg-muted">{suggested}</p>
               </div>
             )}
-          </div>
+          </section>
 
-          <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
-            <div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="tx-panel p-4">
               <dt className="text-fg-subtle">Confidence</dt>
               <dd className="mt-1 text-fg-muted">{finding.data.confidence ?? "not banded"}</dd>
             </div>
-            <div>
+            <div className="tx-panel p-4">
               <dt className="text-fg-subtle">Risk score</dt>
               <dd className="mt-1 text-fg-muted">{finding.data.score === null ? "not scored" : finding.data.score.toFixed(2)}</dd>
             </div>
           </dl>
 
           {/* Provenance: the identifiers behind this finding, complete and one action away. */}
-          <details className="mt-3 text-[0.6875rem] text-fg-subtle">
+          <details className="tx-panel mt-4 px-4 py-2 text-xs text-fg-subtle">
             <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Technical provenance</summary>
             <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
               <div className="flex gap-2"><dt>Finding</dt><dd className="font-mono break-all">{finding.data.finding_id}</dd></div>
@@ -135,7 +145,7 @@ export function FindingDetailPage() {
           </details>
 
           <section aria-labelledby="evidence-h" className="mt-6">
-            <h2 id="evidence-h" className="text-sm font-semibold">Evidence</h2>
+            <h2 id="evidence-h" className="text-base font-semibold">Evidence</h2>
             <p className="mt-0.5 max-w-prose text-xs text-fg-subtle">
               Where the check looked, and a digest of exactly what it read. The review kept the location and the digest,
               not the source text, so no snippet is shown here.
@@ -149,7 +159,7 @@ export function FindingDetailPage() {
             ) : (
               <ul className="mt-3 space-y-2">
                 {groups.map((group) => (
-                  <li key={group.location} className="rounded-lg border border-border bg-surface p-3">
+                  <li key={group.location} className="tx-panel p-4">
                     <p className="flex flex-wrap items-center gap-2">
                       <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
                       <span className="min-w-0 break-all font-mono text-xs text-fg-muted">{group.location}</span>

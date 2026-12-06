@@ -45,11 +45,12 @@ describe("scan detail (B2)", () => {
     });
 
     // The page is the review, and while it runs its heading says so.
-    expect(await screen.findByRole("heading", { name: "Review in progress" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Review in progress$/ })).toBeInTheDocument();
     // One current activity leads: the stage running now.
     expect(screen.getByRole("status").textContent).toContain("Static analysis");
     // The stages behind it are history, kept complete.
-    expect(screen.getByText("Stage history (3)")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Stage history (3)"));
+    expect(screen.getByText("1 of 3 stages resolved")).toBeInTheDocument();
     expect(screen.getByText("Prepare source")).toBeInTheDocument();
     expect(screen.getByText("Static analysis")).toBeInTheDocument();
     expect(screen.getByText("Publish report")).toBeInTheDocument();
@@ -170,16 +171,32 @@ function workspaceHandlers(connections: unknown) {
 }
 
 describe("project overview, routine labels (item 5)", () => {
-  it("does not label an active project, and names the snapshot in one place", async () => {
-    setup("/projects/p1/overview", workspaceHandlers({ items: [] }));
+  it("offers one choice per source and defaults to the source with the latest upload", async () => {
+    setup("/projects/p1/overview", {
+      ...workspaceHandlers({ items: [] }),
+      "GET /v1/projects/p1/artifacts": json(200, {
+        items: [
+          artifact,
+          { ...artifact, asset_id: "a2", artifact_version_id: "ver2" },
+          { ...artifact, artifact_version_id: "ver3", created_at: "2026-12-04T09:00:00Z" },
+        ],
+        next_cursor: null,
+      }),
+      "GET /v1/projects/p1/assets": json(200, { items: [
+        { id: "a1", identifier: "app.zip", kind: "source" },
+        { id: "a2", identifier: "library.zip", kind: "source" },
+      ] }),
+    });
     // Wait for the panel itself, not just the shell: the project is still loading until it is there.
     await screen.findByRole("button", { name: "Start review" });
     const main = screen.getByRole("main");
 
     // Active is the normal case, so it is not a badge. A project on its way out still says so.
     expect(within(main).queryByText("active")).toBeNull();
-    // The snapshot is named by the picker; the same digest is not printed a second time underneath it.
-    expect(within(main).getAllByText(/^0123456789abcdef/)).toHaveLength(1);
+    const picker = within(main).getByRole("combobox", { name: "Source" });
+    await within(picker).findByRole("option", { name: "app.zip" });
+    expect(within(picker).getAllByRole("option")).toHaveLength(2);
+    expect(picker).toHaveValue("a1");
   });
 });
 

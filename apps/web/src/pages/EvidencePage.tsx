@@ -1,10 +1,9 @@
 // Owner 2, B3: the evidence explorer of one review (REQ-010). Every row is a locator and a content digest the review
 // stored; opening one reads it back from its own route, so what is shown is what was stored, not a re-render of it.
-import { ChevronRight, Fingerprint } from "lucide-react";
-import { useRef } from "react";
+import { ChevronRight, FileCode2, Fingerprint } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
-import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { ReviewSelector, reviewLabel, useSelectedReview } from "../features/findings/ReviewSelector";
 import { useEvidenceRow, useEvidenceRows } from "../features/findings/hooks";
@@ -20,11 +19,12 @@ import { ProjectTabs } from "../features/projects/ProjectTabs";
 export function EvidencePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
-  const { items, scanId, choose } = useSelectedReview(projectId);
+  const { scans, items, scanId, choose } = useSelectedReview(projectId);
   const rows = useEvidenceRows(projectId, scanId);
   const [params, setParams] = useSearchParams();
   const selected = params.get("evidence") ?? "";
   const detail = useEvidenceRow(projectId, scanId, selected);
+  const showingDetail = selected !== "" && scanId !== "";
 
   const loaded = rows.data?.pages.flatMap((p) => p.items) ?? [];
   // One review, one name: this line names the review with the same words the selector offers, so the screen never calls
@@ -34,19 +34,28 @@ export function EvidencePage() {
   const reviewName = chosenScan ? reviewLabel(chosenScan, chosenIndex) : "";
   // Closing the panel returns focus to the row it was opened from, so a keyboard reader keeps their place.
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const explorerRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLHeadingElement>(null);
+  const focusAfterSelection = useRef<{ next: string; previous: string } | null>(null);
+
+  useLayoutEffect(() => {
+    const target = focusAfterSelection.current;
+    if (target === null || target.next !== selected) return;
+    focusAfterSelection.current = null;
+    if (selected === "") (rowRefs.current[target.previous] ?? explorerRef.current)?.focus();
+    else panelRef.current?.focus();
+  }, [selected]);
+
   const select = (id: string) => {
+    if (id === selected) {
+      panelRef.current?.focus();
+      return;
+    }
+    focusAfterSelection.current = { next: id, previous: selected };
     const next = new URLSearchParams(params);
     if (id === "") next.delete("evidence");
     else next.set("evidence", id);
     setParams(next, { replace: true });
-    // The panel opens above the list, so focus goes to it: otherwise a keyboard reader stays below what changed.
-    if (id !== "") requestAnimationFrame(() => panelRef.current?.focus());
-  };
-  const closePanel = () => {
-    const opened = selected;
-    select("");
-    requestAnimationFrame(() => rowRefs.current[opened]?.focus());
   };
 
   return (
@@ -59,11 +68,11 @@ export function EvidencePage() {
         <span aria-current="page" className="text-fg-muted">Evidence</span>
       </nav>
 
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 id="evidence-explorer-h" className="text-2xl font-semibold tracking-tight">Evidence</h1>
-          <p className="mt-1 text-xs text-fg-subtle">
-            {scanId === "" ? "No review to read yet." : `${reviewName} · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded`}
+          <h1 id="evidence-explorer-h" ref={explorerRef} tabIndex={-1} className="font-semibold tracking-tight">Evidence</h1>
+          <p className="mt-2 text-sm text-fg-muted">
+            {reviewName ? `${reviewName} · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded` : "Inspect the locations and digests recorded by a review."}
           </p>
         </div>
         {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
@@ -71,7 +80,11 @@ export function EvidencePage() {
 
       <ProjectTabs projectId={projectId} />
 
-      {items.length === 0 && (
+      {scans.isPending && scanId === "" && <p role="status" className="mt-5 text-sm text-fg-muted">Loading reviews…</p>}
+      {scans.isError && scanId === "" && (
+        <p role="alert" className="tx-panel mt-5 p-4 text-sm text-danger">{describeError(scans.error)}</p>
+      )}
+      {scans.isSuccess && items.length === 0 && scanId === "" && (
         <div className="mt-6 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
           <Fingerprint size={22} aria-hidden="true" className="mx-auto text-fg-subtle" />
           <p className="mt-3 text-sm font-medium">This project has no reviews yet</p>
@@ -82,91 +95,102 @@ export function EvidencePage() {
         </div>
       )}
 
-      {selected !== "" && (
-        <section aria-labelledby="selected-evidence-h" className="mt-5 rounded-lg border border-border bg-surface p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h2 id="selected-evidence-h" ref={panelRef} tabIndex={-1} className="text-sm font-semibold">Selected evidence</h2>
-            <Button variant="ghost" size="sm" onClick={closePanel}>Close</Button>
-          </div>
-          {detail.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading evidence…</p>}
-          {detail.error instanceof ApiError && detail.error.status === 404 && (
-            <p role="alert" className="mt-2 text-sm text-fg-muted">This evidence row does not belong to this review.</p>
-          )}
-          {detail.isError && !(detail.error instanceof ApiError && detail.error.status === 404) && (
-            <p role="alert" className="mt-2 text-sm text-danger">{describeError(detail.error)}</p>
-          )}
-          {detail.isSuccess && (
-            <dl className="mt-3 space-y-2 text-xs">
-              <div>
-                <dt className="text-fg-subtle">Source</dt>
-                <dd className="mt-0.5 font-mono text-fg-muted">{detail.data.source_kind}</dd>
-              </div>
-              <div>
-                <dt className="text-fg-subtle">Locator</dt>
-                <dd className="mt-0.5 font-mono break-all text-fg-muted">{locatorText(detail.data.locator)}</dd>
-              </div>
-              <div>
-                <dt className="text-fg-subtle">Content digest</dt>
-                <dd className="mt-0.5 font-mono break-all text-fg-muted">{detail.data.content_digest}</dd>
-              </div>
-              <div>
-                <dt className="text-fg-subtle">Evidence id</dt>
-                <dd className="mt-0.5 font-mono break-all text-fg-muted">{detail.data.id}</dd>
-              </div>
-            </dl>
-          )}
-        </section>
-      )}
+      <div className="tx-evidence-grid" data-detail={showingDetail}>
+        {showingDetail && (
+          <section id="selected-evidence" aria-labelledby="selected-evidence-h" className="tx-panel tx-evidence-detail p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h2 id="selected-evidence-h" ref={panelRef} tabIndex={-1} className="flex items-center gap-2 text-base font-semibold">
+                <Fingerprint size={17} aria-hidden="true" className="text-accent" /> Selected evidence
+              </h2>
+              <Button variant="ghost" size="sm" onClick={() => select("")}>Close</Button>
+            </div>
+            {detail.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading evidence…</p>}
+            {detail.error instanceof ApiError && detail.error.status === 404 && (
+              <p role="alert" className="mt-2 text-sm text-fg-muted">This evidence row does not belong to this review.</p>
+            )}
+            {detail.isError && !(detail.error instanceof ApiError && detail.error.status === 404) && (
+              <p role="alert" className="mt-2 text-sm text-danger">{describeError(detail.error)}</p>
+            )}
+            {detail.isSuccess && (
+              <dl className="mt-3 space-y-3 rounded-lg bg-canvas p-4 text-xs">
+                <div>
+                  <dt className="text-fg-subtle">Source</dt>
+                  <dd className="mt-0.5 font-mono text-fg-muted">{detail.data.source_kind}</dd>
+                </div>
+                <div>
+                  <dt className="text-fg-subtle">Locator</dt>
+                  <dd className="mt-0.5 font-mono break-all text-fg-muted">{locatorText(detail.data.locator)}</dd>
+                </div>
+                <div>
+                  <dt className="text-fg-subtle">Content digest</dt>
+                  <dd className="mt-0.5 font-mono break-all text-fg-muted">{detail.data.content_digest}</dd>
+                </div>
+                <div>
+                  <dt className="text-fg-subtle">Evidence id</dt>
+                  <dd className="mt-0.5 font-mono break-all text-fg-muted">{detail.data.id}</dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        )}
 
-      {scanId !== "" && rows.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading evidence…</p>}
+        {scanId !== "" && (
+          <div className="min-w-0">
+            {rows.isPending && <p role="status" className="text-sm text-fg-muted">Loading evidence…</p>}
 
-      {rows.isError && (
-        <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          <p>{describeError(rows.error)}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => void rows.refetch()}>Try again</Button>
-        </div>
-      )}
+            {rows.isError && (
+              <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
+                <p>{describeError(rows.error)}</p>
+                <Button variant="outline" size="sm" className="mt-3" onClick={() => void rows.refetch()}>Try again</Button>
+              </div>
+            )}
 
-      {scanId !== "" && rows.isSuccess && loaded.length === 0 && (
-        <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">This review stored no evidence rows.</p>
-      )}
+            {rows.isSuccess && loaded.length === 0 && (
+              <p className="tx-panel p-4 text-sm text-fg-muted">This review stored no evidence rows.</p>
+            )}
 
-      {loaded.length > 0 && (
-        <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
-          {loaded.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <Badge tone="neutral">{e.source_kind}</Badge>
-              <span className="min-w-0 flex-1 font-mono text-xs break-all text-fg-muted">{locatorText(e.locator)}</span>
-              {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
-              <span className="font-mono text-[0.6875rem] text-fg-subtle" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
-              {selected === e.id && <Badge tone="info">Selected</Badge>}
+            {loaded.length > 0 && (
+              <ul aria-label="Evidence records" className="tx-panel p-1">
+                {loaded.map((e) => (
+                  <li key={e.id} className="tx-project-row flex flex-wrap items-center gap-3 rounded-lg px-3 py-3" data-selected={selected === e.id}>
+                    <span aria-hidden="true" className="tx-icon-tile size-8"><FileCode2 size={15} /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-xs break-all text-fg">{locatorText(e.locator)}</p>
+                      <p className="mt-1 text-[0.6875rem] text-fg-subtle">
+                        <span>{e.source_kind}</span> · <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
+                      </p>
+                    </div>
+                    <Button
+                      ref={(el) => {
+                        rowRefs.current[e.id] = el;
+                      }}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => select(e.id)}
+                      aria-label={`Open evidence ${e.id}`}
+                      aria-expanded={selected === e.id}
+                      aria-controls={selected === e.id ? "selected-evidence" : undefined}
+                    >
+                      Open
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {rows.hasNextPage && (
               <Button
-                ref={(el) => {
-                  rowRefs.current[e.id] = el;
-                }}
                 variant="outline"
                 size="sm"
-                onClick={() => select(e.id)}
-                aria-label={`Open evidence ${e.id}`}
+                className="mt-4"
+                disabled={rows.isFetchingNextPage}
+                onClick={() => void rows.fetchNextPage()}
               >
-                Open
+                {rows.isFetchingNextPage ? "Loading…" : "Load more evidence"}
               </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {rows.hasNextPage && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-4"
-          disabled={rows.isFetchingNextPage}
-          onClick={() => void rows.fetchNextPage()}
-        >
-          {rows.isFetchingNextPage ? "Loading…" : "Load more evidence"}
-        </Button>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

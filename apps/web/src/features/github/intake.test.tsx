@@ -173,7 +173,7 @@ describe("github intake (B7)", () => {
       "GET /v1/github/available-installations": json(200, { items: [] }),
     });
     expect(await screen.findByText(/No GitHub account has given TraceX access yet/)).toBeInTheDocument();
-    expect(screen.getByText(/Connect a GitHub account above/)).toBeInTheDocument();
+    expect(screen.getByText("Connect a GitHub account to choose a repository.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import repository" })).toBeDisabled();
   });
 
@@ -204,7 +204,7 @@ describe("github intake (B7)", () => {
     expect(row.textContent).toContain("not connected");
     await userEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(body).toEqual({ installation_id: "188919860" }));
-    expect(await screen.findByText(/is connected. Choose a repository below./)).toBeInTheDocument();
+    expect(await screen.findByText(/is connected\. Choose a repository to import\./)).toBeInTheDocument();
   });
 
   it("explains a repository list GitHub no longer grants", async () => {

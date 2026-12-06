@@ -180,7 +180,12 @@ describe("finding detail", () => {
     const f = vi.fn(async (url: string, init: RequestInit) => {
       calls.push(`${init.method} ${url}`);
       const key = `${init.method} ${url}`;
-      const h = key === "GET /v1/session" ? SESSION.clone() : key === "GET /v1/projects/p1" ? json(200, project) : undefined;
+      const handlers: Record<string, Response> = {
+        "GET /v1/session": SESSION.clone(),
+        "GET /v1/projects/p1": json(200, project),
+        "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+      };
+      const h = handlers[key];
       if (h === undefined) throw new Error(`unexpected request ${key}`);
       return h;
     });

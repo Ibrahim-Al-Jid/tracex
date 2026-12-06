@@ -18,8 +18,8 @@ export function CodeSharingToggle() {
   const on = setting.data?.share_code_with_models ?? false;
 
   return (
-    <section aria-labelledby="code-sharing-h" className="mt-4 rounded-lg border border-border bg-surface p-4">
-      <h2 id="code-sharing-h" className="flex items-center gap-2 text-sm font-semibold">
+    <section aria-labelledby="code-sharing-h" className="tx-panel mt-4 p-5">
+      <h2 id="code-sharing-h" className="flex items-center gap-2 text-base font-semibold">
         <Code2 size={15} aria-hidden="true" className="text-accent" /> Code sharing
         {setting.isSuccess && <Badge tone={on ? "warn" : "neutral"} className="ml-auto">{on ? "on" : "off"}</Badge>}
       </h2>

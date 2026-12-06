@@ -15,7 +15,6 @@ import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
 import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
-import { formatBytes } from "../lib/upload-validation";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
 import { restoreWindowFor } from "../features/projects/restore-window";
@@ -48,8 +47,7 @@ export function ProjectOverviewPage() {
   const startScan = useCreateScan(projectId);
   const assets = useAssets(projectId);
   const sharing = useCodeSharing();
-  // The snapshot a review will read. The newest is what a person almost always means, so it is the default.
-  const [chosenSnapshot, setChosenSnapshot] = useState<string | null>(null);
+  const [chosenAssetId, setChosenAssetId] = useState<string | null>(null);
   // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
   const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -80,9 +78,13 @@ export function ProjectOverviewPage() {
 
   const p = project.data;
   const latest = scans.data?.items[0] ?? null;
-  const snapshots = artifacts.data?.items ?? [];
-  const snapshot = snapshots.find((a) => a.artifact_version_id === chosenSnapshot) ?? snapshots[0] ?? null;
-  const declared = (assets.data?.items ?? []).find((a) => a.id === snapshot?.asset_id) ?? null;
+  const sources = new Map<string, string>();
+  for (const artifact of artifacts.data?.items ?? []) {
+    if (!sources.has(artifact.asset_id)) sources.set(artifact.asset_id, artifact.digest);
+  }
+  const sourceId = chosenAssetId !== null && sources.has(chosenAssetId) ? chosenAssetId : (sources.keys().next().value ?? null);
+  const assetsById = new Map((assets.data?.items ?? []).map((asset) => [asset.id, asset]));
+  const declared = sourceId !== null ? assetsById.get(sourceId) : undefined;
   // What the review will do, in the words the review itself uses, before anything is started.
   const modeLine =
     modelConnectionId === null
@@ -99,13 +101,13 @@ export function ProjectOverviewPage() {
 
   return (
     <section aria-labelledby="overview-h">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-fg-subtle">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
         <ChevronRight size={12} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">{p.name}</span>
       </nav>
 
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 id="overview-h" ref={headingRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">{p.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
@@ -135,41 +137,42 @@ export function ProjectOverviewPage() {
 
       <ProjectTabs projectId={projectId} />
 
-      <div className="mt-6 space-y-4">
+      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <UploadPanel projectId={projectId} />
-        <AssetDeclarations projectId={projectId} />
 
-        <section aria-labelledby="start-h" className="rounded-lg border border-border bg-surface">
-          <div className="border-b border-border px-4 py-3">
-            <h2 id="start-h" className="text-sm font-semibold">Start a review</h2>
-            <p className="mt-1 text-xs text-fg-muted">A review reads one snapshot. Model analysis is opt-in and pinned to the connection you pick.</p>
+        <section aria-labelledby="start-h" className="tx-panel">
+          <div className="border-b border-border px-5 py-4">
+            <h2 id="start-h" className="flex items-center gap-2 text-base font-semibold">
+              <PlayCircle size={17} aria-hidden="true" className="text-accent" /> Start a review
+            </h2>
+            <p className="mt-1 text-xs text-fg-muted">The review uses the latest upload for the selected source when analysis starts.</p>
           </div>
 
           {artifacts.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
           {artifacts.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
-          {artifacts.isSuccess && snapshots.length === 0 && (
+          {artifacts.isSuccess && sources.size === 0 && (
             <p className="px-4 pt-4 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive to start a review.</p>
           )}
 
           {artifacts.isSuccess && (
-            <div className="space-y-3 px-4 py-4">
-              {snapshot !== null && (
-              <div className="max-w-md">
-                <Label htmlFor="start-snapshot">Snapshot</Label>
-                <select
-                  id="start-snapshot"
-                  className={selectClass}
-                  value={snapshot.artifact_version_id}
-                  onChange={(e) => setChosenSnapshot(e.target.value)}
-                  disabled={startScan.isPending}
-                >
-                  {snapshots.map((a) => (
-                    <option key={a.artifact_version_id} value={a.artifact_version_id}>
-                      {a.digest.slice(0, 16)}… · {formatBytes(a.size_bytes)} · {formatDate(a.created_at)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="space-y-3 px-5 py-4">
+              {sourceId !== null && (
+                <div className="max-w-md">
+                  <Label htmlFor="start-snapshot">Source</Label>
+                  <select
+                    id="start-snapshot"
+                    className={selectClass}
+                    value={sourceId}
+                    onChange={(e) => setChosenAssetId(e.target.value)}
+                    disabled={startScan.isPending}
+                  >
+                    {[...sources].map(([id, digest]) => (
+                      <option key={id} value={id}>
+                        {assetsById.get(id)?.identifier ?? `Source ${digest.slice(0, 16)}…`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
 
               {/* The connection belongs to the panel whether or not there is anything to review yet: it is a setting of
@@ -177,23 +180,23 @@ export function ProjectOverviewPage() {
               <ModelConnectionPicker
                 value={modelConnectionId}
                 onChange={setModelConnectionId}
-                disabled={startScan.isPending || snapshot === null}
+                disabled={startScan.isPending || sourceId === null}
               />
 
               {/* One statement of what this review will do, so nothing about it is a surprise after it starts. */}
-              <ul className="space-y-1 text-xs text-fg-muted">
+              <ul className="space-y-1 rounded-lg bg-surface-raised p-3 text-xs text-fg-muted">
                 <li>{modeLine}</li>
                 <li>{sharingLine}</li>
                 <li>{rankingLine}</li>
               </ul>
 
-              {snapshot !== null && (
+              {sourceId !== null && (
                 <div>
                   <Button
                     disabled={startScan.isPending}
                     onClick={() => {
                       startScan.mutate(
-                        { asset_id: snapshot.asset_id, model_connection_id: modelConnectionId },
+                        { asset_id: sourceId, model_connection_id: modelConnectionId },
                         { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) },
                       );
                     }}
@@ -207,8 +210,11 @@ export function ProjectOverviewPage() {
           )}
 
         </section>
+      </div>
 
-        <section aria-labelledby="scans-h" className="rounded-lg border border-border bg-surface">
+      <div className="mt-4 space-y-4">
+        <AssetDeclarations projectId={projectId} />
+        <section aria-labelledby="scans-h" className="tx-panel">
           <h2 id="scans-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Scans</h2>
           {scans.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
           {scans.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(scans.error)}</p>}

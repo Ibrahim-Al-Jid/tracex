@@ -1,6 +1,6 @@
 // What a finished review found and what it covered, from the stored report and nothing recomputed. The results live in
 // one place, the review workspace, so a reader is never asked to choose between a report and a findings list.
-import { AlertTriangle, FileCode2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, FileCode2, ScrollText, ShieldAlert } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
@@ -22,7 +22,7 @@ const coverageTone: Record<string, BadgeTone> = {
 
 function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; projectId: string; scanId: string }) {
   return (
-    <li className="rounded-lg border border-border bg-surface p-4">
+    <li className="tx-panel p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2">
@@ -46,7 +46,7 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
       </div>
 
       {finding.suggested_resolution && (
-        <div className="mt-3 rounded-md border border-border bg-canvas/40 p-3">
+        <div className="mt-3 rounded-lg bg-surface-raised p-3">
           <p className="text-[0.6875rem] font-medium tracking-wide text-fg-subtle uppercase">Suggested resolution</p>
           <p className="mt-1 text-xs text-fg-muted">{finding.suggested_resolution}</p>
         </div>
@@ -139,7 +139,7 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
   return (
     <>
       <div className="mt-8 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="findings-h" className="text-sm font-semibold">Findings</h2>
+        <h2 id="findings-h" className="text-base font-semibold">Findings</h2>
         {findings.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="findings-filter" className="mb-0">Show</Label>
@@ -187,6 +187,12 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
 
 export function ReviewResults({ projectId, scanId, report }: { projectId: string; scanId: string; report: TracexReport }) {
   const needsReview = report.findings.filter((f) => f.needs_review).length;
+  const severityCounts = new Map<string, number>();
+  for (const { severity } of report.findings) {
+    severityCounts.set(severity, (severityCounts.get(severity) ?? 0) + 1);
+  }
+  const severities = [...new Set([...Object.keys(severityTone), ...severityCounts.keys()])];
+  const reviewQuery = `?review=${encodeURIComponent(scanId)}`;
 
   return (
     <>
@@ -199,21 +205,43 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
 
       {/* One summary a reader can act on: how many findings, how many still need a person, what actually ran, and what
           the run could not cover. It stays beside the results instead of being a section further down the page. */}
-      <div className="mt-5 rounded-lg border border-border bg-surface p-4">
-        <p className="text-sm font-medium">{findingsSentence(report.findings.length, needsReview)}</p>
-        <p className="mt-1 text-xs text-fg-muted">{coverageSentence(report.coverage.records)}</p>
-        {report.limitations.length > 0 && (
-          <ul aria-label="Limitations of this review" className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
-            {report.limitations.map((l) => <li key={l}>{l}</li>)}
-          </ul>
-        )}
-      </div>
+      <section aria-labelledby="report-summary-h" className="tx-panel mt-5 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 basis-72">
+            <h2 id="report-summary-h" className="flex items-center gap-2 text-base font-semibold">
+              <ScrollText size={18} aria-hidden="true" className="text-accent" /> Report summary
+            </h2>
+            <p className="mt-3 text-sm font-medium">{findingsSentence(report.findings.length, needsReview)}</p>
+            {severityCounts.size > 0 && (
+              <ul aria-label="Findings by severity" className="mt-2 flex flex-wrap gap-2">
+                {severities.filter((severity) => severityCounts.has(severity)).map((severity) => (
+                  <li key={severity}><Badge tone={severityTone[severity] ?? "neutral"}>{severityCounts.get(severity)} {severity}</Badge></li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-sm text-fg-muted">{coverageSentence(report.coverage.records)}</p>
+            {report.limitations.length > 0 && (
+              <ul aria-label="Limitations of this review" className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
+                {report.limitations.map((l) => <li key={l}>{l}</li>)}
+              </ul>
+            )}
+          </div>
+          <div className="flex flex-col items-start gap-1 text-sm">
+            <Link to={`/projects/${projectId}/evidence${reviewQuery}`} className="inline-flex min-h-8 items-center gap-1 text-accent hover:underline">
+              Browse all evidence of this review <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+            <Link to={`/projects/${projectId}/coverage${reviewQuery}`} className="inline-flex min-h-8 items-center gap-1 text-accent hover:underline">
+              Coverage and files for this review <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <FindingsSection findings={report.findings} partial={report.partial} records={report.coverage.records} projectId={projectId} scanId={scanId} />
 
-      <h2 id="coverage-h" className="mt-8 text-sm font-semibold">Coverage</h2>
-      <div role="region" aria-labelledby="coverage-h" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">
-        <table className="w-full text-left text-xs">
+      <h2 id="coverage-h" className="mt-8 text-base font-semibold">Coverage</h2>
+      <div role="region" aria-labelledby="coverage-h" tabIndex={0} className="tx-panel mt-2 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">
+        <table className="tx-data-table w-full text-left text-xs">
           <caption className="sr-only">Every registered check and whether it ran</caption>
           <thead className="border-b border-border text-fg-subtle">
             <tr>
@@ -279,12 +307,6 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
         </>
       )}
 
-      <p className="mt-6 text-xs">
-        {/* The full evidence list stays reachable, as the expert tool it is, and it stays on this review. */}
-        <Link to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}`} className="inline-flex min-h-6 items-center text-fg-muted underline hover:text-fg">
-          Browse all evidence of this review
-        </Link>
-      </p>
     </>
   );
 }

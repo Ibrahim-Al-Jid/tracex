@@ -1,5 +1,5 @@
 import { FileArchive, UploadCloud } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { describeError } from "../../lib/errors";
 import { formatBytes, validateArchive } from "../../lib/upload-validation";
@@ -19,9 +19,29 @@ export function UploadPanel({ projectId }: { projectId: string }) {
   const [clientError, setClientError] = useState<string | null>(null);
   const [stage, setStage] = useState<UploadStage | null>(null);
   const [percent, setPercent] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const busy = upload.isPending;
+  const selectArchive = (next: File | null) => {
+    setFile(next);
+    setClientError(next ? validateArchive(next) : null);
+    upload.reset();
+  };
+
+  const dropArchive = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    setDragging(false);
+    if (busy) return;
+    if (inputRef.current) inputRef.current.value = "";
+    if (event.dataTransfer.files.length !== 1) {
+      selectArchive(null);
+      setClientError("Choose one ZIP archive at a time.");
+      return;
+    }
+    selectArchive(event.dataTransfer.files[0] ?? null);
+  };
   const reset = () => {
     setFile(null);
     setClientError(null);
@@ -48,15 +68,24 @@ export function UploadPanel({ projectId }: { projectId: string }) {
   };
 
   return (
-    <section aria-labelledby="upload-h" className="rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <h2 id="upload-h" className="flex items-center gap-2 text-sm font-semibold">
-          <UploadCloud size={15} aria-hidden="true" className="text-accent" /> Upload source
-        </h2>
-        <span className="text-xs text-fg-subtle">.zip, one snapshot per upload</span>
-      </div>
+    <section aria-labelledby="upload-h" className="tx-panel p-5">
+      <h2 id="upload-h" className="text-base font-semibold">Upload source</h2>
 
-      <div className="mt-3 rounded-md border border-dashed border-border-strong bg-canvas/40 p-4">
+      <div
+        className="tx-dropzone mt-3 rounded-xl border border-dashed p-4 text-center sm:p-5"
+        data-dragging={dragging}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = busy ? "none" : "copy";
+          if (!busy) setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          const next = event.relatedTarget;
+          if (!(next instanceof Node) || !event.currentTarget.contains(next)) setDragging(false);
+        }}
+        onDrop={dropArchive}
+      >
         <input
           ref={inputRef}
           id="archive"
@@ -67,20 +96,17 @@ export function UploadPanel({ projectId }: { projectId: string }) {
           disabled={busy}
           aria-describedby={clientError ? "archive-error" : "archive-hint"}
           aria-invalid={clientError ? true : undefined}
-          onChange={(e) => {
-            const next = e.target.files?.[0] ?? null;
-            setFile(next);
-            setClientError(next ? validateArchive(next) : null);
-            upload.reset();
-          }}
+          onChange={(e) => selectArchive(e.target.files?.[0] ?? null)}
           className="sr-only"
         />
-        <div className="flex flex-wrap items-center gap-3">
+        <span aria-hidden="true" className="tx-icon-tile mx-auto size-11"><UploadCloud size={23} /></span>
+        <p className="mt-2 text-sm font-medium">Drop your ZIP archive here</p>
+        <p id="archive-hint" className="mt-1 text-xs text-fg-subtle">One ZIP archive, up to 50 MiB.</p>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
           <Button
             variant="outline"
             size="sm"
             disabled={busy}
-            className={busy ? "pointer-events-none opacity-50" : ""}
             onClick={() => inputRef.current?.click()}
           >
             <FileArchive size={14} aria-hidden="true" /> Choose archive
@@ -94,7 +120,8 @@ export function UploadPanel({ projectId }: { projectId: string }) {
             <span className="text-xs text-fg-subtle">No file chosen</span>
           )}
         </div>
-        <p id="archive-hint" className="mt-2 text-xs text-fg-subtle">ZIP only. The digest is computed in your browser and pinned before the bytes are sent.</p>
+      </div>
+      <div>
         {clientError && <p id="archive-error" role="alert" className="mt-1 text-xs text-danger">{clientError}</p>}
 
         {busy && (
@@ -132,7 +159,7 @@ export function UploadPanel({ projectId }: { projectId: string }) {
           <Button size="sm" onClick={() => void start()} disabled={busy || !file || clientError !== null}>
             {busy ? "Uploading..." : "Upload archive"}
           </Button>
-          {(file || upload.isError || upload.isSuccess) && (
+          {(file || clientError || upload.isError || upload.isSuccess) && (
             <Button size="sm" variant="ghost" onClick={reset} disabled={busy}>Clear</Button>
           )}
         </div>

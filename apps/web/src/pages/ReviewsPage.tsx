@@ -35,11 +35,18 @@ export function ReviewsPage() {
         <span aria-current="page" className="text-fg-muted">Reviews</span>
       </nav>
 
-      <div className="mt-2">
-        <h1 id="reviews-h" className="text-2xl font-semibold tracking-tight">Reviews</h1>
-        <p className="mt-1 text-xs text-fg-subtle">
-          {scans.isSuccess ? `${reviews.length} ${reviews.length === 1 ? "review" : "reviews"} of this project` : "Every review of this project, newest first."}
-        </p>
+      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 id="reviews-h" className="font-semibold tracking-tight">Reviews</h1>
+          <p className="mt-2 text-sm text-fg-muted">
+            {scans.isSuccess ? `${reviews.length} ${reviews.length === 1 ? "review" : "reviews"} of this project` : "Review history for this project."}
+          </p>
+        </div>
+        {reviews.length > 0 && (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/projects/${projectId}/overview`}><PlayCircle size={14} aria-hidden="true" /> Start a review</Link>
+          </Button>
+        )}
       </div>
 
       <ProjectTabs projectId={projectId} />
@@ -65,17 +72,17 @@ export function ReviewsPage() {
       )}
 
       {reviews.length > 0 && (
-        <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
+        <ul className="tx-panel mt-5 p-1">
           {reviews.map((r) => (
-            <li key={r.scan_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <Badge tone={runTone[r.state] ?? "neutral"}>{r.state}</Badge>
+            <li key={r.scan_id} className="tx-project-row flex flex-wrap items-center gap-3 rounded-lg px-4 py-3">
+              <span aria-hidden="true" className="tx-icon-tile size-9"><ScrollText size={16} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-fg">{r.message}</span>
                 <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-subtle">
-                  {r.scan_id}
-                  {r.ended_at !== null && ` · ended ${formatDate(r.ended_at)}`}
+                  {r.ended_at !== null ? `Ended ${formatDate(r.ended_at)}` : `Review ${r.scan_id}`}
                 </span>
               </span>
+              <Badge tone={runTone[r.state] ?? "neutral"}>{r.state}</Badge>
               <span className="flex flex-wrap items-center gap-2">
                 <Button variant="ghost" size="sm" asChild>
                   <Link to={`/projects/${projectId}/scans/${r.scan_id}`} aria-label={`Open review ${r.scan_id}`}>
@@ -83,7 +90,7 @@ export function ReviewsPage() {
                   </Link>
                 </Button>
                 {/* One action for a finished review: its results, which are the report and the findings in one place. */}
-                {r.state === "completed" && (
+                {(r.state === "completed" || r.state === "partial") && (
                   <Button variant="outline" size="sm" asChild>
                     <Link to={`/projects/${projectId}/reviews/${r.scan_id}`} aria-label={`Results of review ${r.scan_id}`}>
                       Results <ArrowRight size={13} aria-hidden="true" />

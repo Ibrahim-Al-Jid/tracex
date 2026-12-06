@@ -40,8 +40,9 @@ export function ReviewWorkspacePage() {
     return (
       <section aria-labelledby="review-h">
         {breadcrumb}
-        <h1 id="review-h" className="mt-2 text-2xl font-semibold tracking-tight">Review results</h1>
-        <p role="alert" className="mt-3 text-sm text-fg-muted">
+        <div className="tx-page-header"><h1 id="review-h" className="font-semibold tracking-tight">Review results</h1></div>
+        <ProjectTabs projectId={projectId} />
+        <p role="alert" className="tx-panel mt-4 p-4 text-sm text-fg-muted">
           {q.error.code === "report_not_ready"
             ? "This review is still running. Its results appear here when it finishes."
             : "This review finished without a stored report, so there are no results to read."}
@@ -58,8 +59,9 @@ export function ReviewWorkspacePage() {
     return (
       <section aria-labelledby="review-h">
         {breadcrumb}
-        <h1 id="review-h" className="mt-2 text-2xl font-semibold tracking-tight">Review results</h1>
-        <p role="alert" className="mt-3 text-sm text-danger">{describeError(q.error)}</p>
+        <div className="tx-page-header"><h1 id="review-h" className="font-semibold tracking-tight">Review results</h1></div>
+        <ProjectTabs projectId={projectId} />
+        <p role="alert" className="tx-panel mt-4 p-4 text-sm text-danger">{describeError(q.error)}</p>
       </section>
     );
   }
@@ -70,26 +72,7 @@ export function ReviewWorkspacePage() {
     <section aria-labelledby="review-h">
       {breadcrumb}
 
-      {/* The project's sections, on every project screen: results are one of them, not a place outside them. */}
-      <ProjectTabs projectId={projectId} />
-      {/* Provenance: which run, which source version and which snapshot digest these results came from. */}
-      <details className="mt-3 text-[0.6875rem] text-fg-subtle">
-        <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Source and provenance</summary>
-        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
-          <div className="flex gap-2"><dt>Review</dt><dd className="font-mono break-all">{r.scan_id}</dd></div>
-          <div className="flex gap-2"><dt>Run</dt><dd className="font-mono break-all">{r.run_id}</dd></div>
-          <div className="flex gap-2 sm:col-span-2">
-            <dt>Source version</dt>
-            <dd className="font-mono break-all">{r.artifact_version_id ?? "not recorded by this report"}</dd>
-          </div>
-          <div className="flex gap-2 sm:col-span-2">
-            <dt>Snapshot digest</dt>
-            <dd className="font-mono break-all">{r.snapshot_digest}</dd>
-          </div>
-        </dl>
-      </details>
-
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 id="review-h" className="text-2xl font-semibold tracking-tight">Review results</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
@@ -120,7 +103,24 @@ export function ReviewWorkspacePage() {
           </Button>
         </div>
       </div>
+      <ProjectTabs projectId={projectId} />
       {exportError && <p role="alert" className="mt-2 text-xs text-danger">{exportError}</p>}
+
+      <details className="tx-panel mt-4 px-4 py-2 text-xs text-fg-subtle">
+        <summary className="min-h-6 cursor-pointer pt-1 text-fg-muted">Source and provenance</summary>
+        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 pb-2 sm:grid-cols-2">
+          <div className="flex gap-2"><dt>Review</dt><dd className="font-mono break-all">{r.scan_id}</dd></div>
+          <div className="flex gap-2"><dt>Run</dt><dd className="font-mono break-all">{r.run_id}</dd></div>
+          <div className="flex gap-2 sm:col-span-2">
+            <dt>Source version</dt>
+            <dd className="font-mono break-all">{r.artifact_version_id ?? "not recorded by this report"}</dd>
+          </div>
+          <div className="flex gap-2 sm:col-span-2">
+            <dt>Snapshot digest</dt>
+            <dd className="font-mono break-all">{r.snapshot_digest}</dd>
+          </div>
+        </dl>
+      </details>
 
       <ReviewResults projectId={projectId} scanId={scanId} report={r} />
     </section>

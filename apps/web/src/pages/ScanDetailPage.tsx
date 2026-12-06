@@ -5,6 +5,7 @@ import { ApiError, type StageState } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { useProject } from "../features/projects/hooks";
+import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useCancelScan, useScanStatus } from "../features/scans/hooks";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
@@ -35,6 +36,7 @@ export function ScanDetailPage() {
 
   const s = q.data;
   const live = s.state === "queued" || s.state === "running";
+  const finishedStages = s.stages.filter(({ state }) => state !== "queued" && state !== "running").length;
   // The stage to speak for the review right now: the one running, else the first waiting, else the last to report.
   const current =
     s.stages.find((stage) => stage.state === "running") ??
@@ -43,7 +45,7 @@ export function ScanDetailPage() {
 
   return (
     <section aria-labelledby="scan-h">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-fg-subtle">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
@@ -51,7 +53,7 @@ export function ScanDetailPage() {
         <span aria-current="page" className="text-fg-muted">Review</span>
       </nav>
 
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 id="scan-h" className="text-2xl font-semibold tracking-tight">
             {live ? "Review in progress" : "Review"}
@@ -63,41 +65,65 @@ export function ScanDetailPage() {
             {s.ended_at && <span>· Ended {formatDate(s.ended_at)}</span>}
           </p>
         </div>
-        {live && (
-          <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-            {cancel.isPending ? "Cancelling..." : "Cancel scan"}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {live && (
+            <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+              {cancel.isPending ? "Cancelling..." : "Cancel scan"}
+            </Button>
+          )}
+          {s.report_available && (
+            <Button asChild size="sm">
+              <Link to={`/projects/${projectId}/reviews/${scanId}`}>
+                <CheckCircle2 size={14} aria-hidden="true" /> Open results
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
+      <ProjectTabs projectId={projectId} />
 
-      {/* One current activity: what is happening now, or how it ended. The stages behind it are history. */}
-      <p role="status" className="mt-3 max-w-prose text-sm text-fg-muted">
-        {current ? `${current.label}: ${current.message ?? current.state}` : s.message}
-      </p>
-      {cancel.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(cancel.error)}</p>}
+      <section className="tx-panel mt-5 px-5 py-4" aria-labelledby="scan-progress-h">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="scan-progress-h" className="text-sm font-semibold">Review activity</h2>
+          {s.stages.length > 0 && (
+            <p className="text-xs text-fg-subtle">{finishedStages} of {s.stages.length} stages resolved</p>
+          )}
+        </div>
+        {s.stages.length > 0 && (
+          <div aria-hidden="true" className="mt-3 flex gap-1.5">
+            {s.stages.map((stage) => (
+              <span key={stage.stage} data-state={stage.state} className="tx-scan-segment h-1.5 flex-1 rounded-full" />
+            ))}
+          </div>
+        )}
+        <p role="status" className="mt-3 max-w-prose text-sm text-fg-muted">
+          {current ? `${current.label}: ${current.message ?? current.state}` : s.message}
+        </p>
+        {cancel.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(cancel.error)}</p>}
+      </section>
 
-      <details className="mt-6" open={!live}>
-        <summary className="inline-flex min-h-6 cursor-pointer items-center text-sm text-fg-muted">
+      <details className="tx-panel mt-4" open={!live}>
+        <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-fg">
           Stage history ({s.stages.length})
         </summary>
-        <ol className="mt-2 space-y-0 rounded-lg border border-border bg-surface">
-        {s.stages.map((stage, i) => {
-          const Icon = stageIcon[stage.state] ?? CircleDashed;
-          return (
-            <li key={stage.stage} className={`flex gap-3 px-4 py-3 ${i > 0 ? "border-t border-border" : ""}`}>
-              <Icon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${stageTone[stage.state] ?? ""} ${stage.state === "running" ? "animate-spin" : ""}`} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">{stage.label}</span>
-                  <span className="font-mono text-[0.6875rem] text-fg-subtle">{stage.stage}</span>
-                  <span className="ml-auto text-xs text-fg-muted">{stage.state}</span>
+        <ol className="divide-y divide-border border-t border-border">
+          {s.stages.map((stage) => {
+            const Icon = stageIcon[stage.state] ?? CircleDashed;
+            return (
+              <li key={stage.stage} className="flex gap-3 px-5 py-3">
+                <Icon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${stageTone[stage.state] ?? ""} ${stage.state === "running" ? "animate-spin" : ""}`} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">{stage.label}</span>
+                    <span className="font-mono text-[0.6875rem] text-fg-subtle">{stage.stage}</span>
+                    <span className="ml-auto text-xs text-fg-muted">{stage.state}</span>
+                  </div>
+                  {stage.message && <p className="mt-1 text-xs text-fg-muted">{stage.message}</p>}
+                  {stage.reason_code && <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">reason: {stage.reason_code}</p>}
                 </div>
-                {stage.message && <p className="mt-1 text-xs text-fg-muted">{stage.message}</p>}
-                {stage.reason_code && <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">reason: {stage.reason_code}</p>}
-              </div>
-            </li>
-          );
-        })}
+              </li>
+            );
+          })}
         </ol>
       </details>
 
@@ -126,15 +152,6 @@ export function ScanDetailPage() {
         </section>
       )}
 
-      {s.report_available && (
-        <div className="mt-6">
-          <Button asChild size="sm">
-            <Link to={`/projects/${projectId}/reviews/${scanId}`}>
-              <CheckCircle2 size={14} aria-hidden="true" /> Open results
-            </Link>
-          </Button>
-        </div>
-      )}
       {s.failure?.reason_code && (
         <p className="mt-4 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
           Failed at a stage with reason <span className="font-mono">{s.failure.reason_code}</span>.
