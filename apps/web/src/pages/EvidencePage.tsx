@@ -58,7 +58,7 @@ export function EvidencePage() {
         <div>
           <h1 id="evidence-explorer-h" className="text-2xl font-semibold tracking-tight">Evidence</h1>
           <p className="mt-1 text-xs text-fg-subtle">
-            {scanId === "" ? "No review to read yet." : `Review ${scanId} · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded`}
+            {scanId === "" ? "No review to read yet." : `This review · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded`}
           </p>
         </div>
         {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}

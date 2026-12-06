@@ -72,6 +72,22 @@ export function ReviewWorkspacePage() {
 
       {/* The project's sections, on every project screen: results are one of them, not a place outside them. */}
       <ProjectTabs projectId={projectId} />
+      {/* Provenance: which run, which source version and which snapshot digest these results came from. */}
+      <details className="mt-3 text-[0.6875rem] text-fg-subtle">
+        <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Source and provenance</summary>
+        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+          <div className="flex gap-2"><dt>Review</dt><dd className="font-mono break-all">{r.scan_id}</dd></div>
+          <div className="flex gap-2"><dt>Run</dt><dd className="font-mono break-all">{r.run_id}</dd></div>
+          <div className="flex gap-2 sm:col-span-2">
+            <dt>Source version</dt>
+            <dd className="font-mono break-all">{r.artifact_version_id ?? "not recorded by this report"}</dd>
+          </div>
+          <div className="flex gap-2 sm:col-span-2">
+            <dt>Snapshot digest</dt>
+            <dd className="font-mono break-all">{r.snapshot_digest}</dd>
+          </div>
+        </dl>
+      </details>
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -79,9 +95,9 @@ export function ReviewWorkspacePage() {
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
             <Badge tone={statusTone[r.status] ?? "neutral"}>{r.status}</Badge>
             <span>Reviewed {formatDate(r.generated_at)}</span>
-            {/* The exact snapshot stays one step away: the short form here, the whole digest on hover. */}
+            {/* What this result is tied to, said in words a reader can act on. The exact values are one step away. */}
             <span aria-hidden="true">·</span>
-            <span className="font-mono" title={r.snapshot_digest}>snapshot {r.snapshot_digest.slice(0, 12)}…</span>
+            <span>{r.artifact_version_id ? "One source version" : "Source version not recorded"}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

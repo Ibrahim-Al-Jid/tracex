@@ -269,6 +269,12 @@ export interface TracexReport {
   status: string;
   generated_at: string;
   snapshot_digest: string;
+  /**
+   * The artifact version this review read, written at publish from the version the attempt actually opened. Reports
+   * published before the field existed do not carry it, so it is optional and the screens say so rather than guess one
+   * from the digest: two uploads can normalize to the same digest.
+   */
+  artifact_version_id?: string | null;
   scopes: { scope_id: string; asset_id: string; perspective: string }[];
   findings: ReportFinding[];
   coverage: { counts: Record<string, number>; records: CoverageRecord[] };

@@ -109,6 +109,31 @@ describe("report screen (B3)", () => {
     expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument();
   });
 
+  it("keeps the run, the source version and the digest in provenance, and says when a report recorded none", async () => {
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+
+    const provenance = (await screen.findByText("Source and provenance")).closest("details") as HTMLElement;
+    // The exact values are complete here, not truncated on the header.
+    expect(within(provenance).getByText("s1")).toBeInTheDocument();
+    expect(within(provenance).getByText("r1")).toBeInTheDocument();
+    expect(within(provenance).getByText(report.snapshot_digest)).toBeInTheDocument();
+    // This fixture is an older report, so it says the version was not recorded instead of inferring one.
+    expect(within(provenance).getByText("not recorded by this report")).toBeInTheDocument();
+    expect(screen.getByText("Source version not recorded")).toBeInTheDocument();
+    // The header no longer prints a truncated digest as prose.
+    expect(screen.queryByText(/^snapshot /)).not.toBeInTheDocument();
+  });
+
+  it("names the source version when the report carries it", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, artifact_version_id: "av-9" }),
+    });
+
+    const provenance = (await screen.findByText("Source and provenance")).closest("details") as HTMLElement;
+    expect(within(provenance).getByText("av-9")).toBeInTheDocument();
+    expect(screen.getByText("One source version")).toBeInTheDocument();
+  });
+
   it("names the checks coverage ran, and labels the ones this build has no name for", async () => {
     const named = {
       ...report,
