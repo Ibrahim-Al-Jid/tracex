@@ -53,8 +53,14 @@ export async function signInAs(page: Page, email: string): Promise<void> {
     // on. That is the projects list, not "/": the landing page at "/" is public and never asks the API who is signed
     // in, so asserting the heading there failed for every test after the first in a file.
     await page.goto("/projects");
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
-    return;
+    try {
+      await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible({ timeout: 15_000 });
+      return;
+    } catch {
+      // A spec in this file can end the session on purpose - the expired-session journey signs out - so the context
+      // no longer carries it. Fall through and sign in again rather than assert against a session that is gone.
+      signedIn.delete(page.context());
+    }
   }
   // First sign-in in this context, or a different account: start from a browser with no session, so the form is the
   // screen rather than the projects of whoever signed in before.
