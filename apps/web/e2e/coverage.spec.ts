@@ -27,7 +27,7 @@ async function oneReview(page: Page) {
           { check_id: "CAP-WK-001-express-session", state: "skipped", reason: "no matching file", eligible_count: 0, reviewed_count: 0 },
         ],
       },
-      not_applicable: [], exclusions: [{ path: "vendor/min.js", reason: "minified_bundle" }],
+      not_applicable: [], exclusions: [],
       comparison: {}, limitations: ["No model was used."], partial: false, code_index: {},
     })),
   );
@@ -37,6 +37,8 @@ async function oneReview(page: Page) {
       artifact_version_id: "ver1",
       snapshot: { id: "snap-1", normalized_digest: "a".repeat(64), created_at: "2026-12-02T09:00:00Z" },
       next_cursor: null,
+      // What the review left out rides on the inventory answer, which is where this screen reads it.
+      exclusions: [{ path: "vendor/min.js", reason: "minified_bundle" }],
       items: [
         { path: "server/app.js", digest: "d".repeat(64), language: "javascript", parse_state: "parsed", eligible_capabilities: [CAP] },
         { path: "package.json", digest: "e".repeat(64), language: null, parse_state: "parsed", eligible_capabilities: [CAP] },
@@ -58,7 +60,8 @@ test("reads what a review covered and the files it read, from its own source ver
   await expect(checks.getByText("no matching file")).toBeVisible();
 
   // The files the review read, and what it left out.
-  await expect(page.getByText("server/app.js")).toBeVisible();
+  // The path is on the file row and again in the check-to-file list, so the row is matched exactly.
+  await expect(page.getByText("server/app.js", { exact: true })).toBeVisible();
   await expect(page.getByText("vendor/min.js")).toBeVisible();
   // Eligibility is a candidate list, and the row says so rather than implying the check ran on the file.
   await expect(page.getByText(/Eligibility is not a result/).first()).toBeVisible();

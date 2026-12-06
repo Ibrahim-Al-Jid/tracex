@@ -162,6 +162,14 @@ test("shows a revoked installation after GitHub withdraws access", async ({ page
   await signedIn(page);
   await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  // The account list is read before the connection list, so a screen that cannot read it says so instead of this state.
+  await page.route("**/v1/github/available-installations", (r) =>
+    r.fulfill(json(200, {
+      items: [{
+        installation_id: "188919860", account_login: "acme", account_type: "Organization",
+        permissions: { contents: "read", metadata: "read" }, suspended: false, registered: true, claimed: true, read_only: true,
+      }],
+    })));
   let revoked = false;
   await page.route("**/v1/github/installations", (r) =>
     r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: revoked ? "revoked" : "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
