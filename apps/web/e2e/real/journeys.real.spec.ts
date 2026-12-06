@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { signInAs } from "./support";
 
 /**
  * Phase 1 journeys against a real API, a real database and a real worker. The mock suite in `e2e/journeys.spec.ts`
@@ -26,12 +27,9 @@ test.beforeAll(async ({ request }) => {
   expect(res.status(), await res.text()).toBe(201);
 });
 
+// The sign-in itself is the shared one, so these five tests spend one login token between them instead of five.
 async function signIn(page: Page) {
-  await page.goto("/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await signInAs(page, email);
 }
 
 /**

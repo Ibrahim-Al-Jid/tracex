@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 
 export const BASE = "http://127.0.0.1:4173";
 export const API = "http://127.0.0.1:8000";
@@ -13,12 +13,32 @@ export async function registerAccount(request: APIRequestContext, label: string)
   return email;
 }
 
+type StoredSession = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
+/**
+ * What a signed-in account already earned. Every test in a file signs in as the same account, so without this the suite
+ * spends one login per test - about fifteen inside seventy seconds from one address - and the API's login rule allows a
+ * burst of ten with one token every six seconds, which a run can exhaust. A file now signs in once; a spec that signs in
+ * as a different account gets its own first sign-in because the map is keyed by the address it signs in as.
+ */
+const sessions = new Map<string, StoredSession>();
+
 export async function signInAs(page: Page, email: string): Promise<void> {
+  const saved = sessions.get(email);
+  if (saved !== undefined) {
+    // The session is a cookie, so loading what the first sign-in earned is the whole of it. The heading below is what
+    // proves the API accepted it: a state that stopped working fails here rather than passing quietly.
+    await page.context().addCookies(saved.cookies);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    return;
+  }
   await page.goto("/");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  sessions.set(email, await page.context().storageState());
 }
 
 /**
