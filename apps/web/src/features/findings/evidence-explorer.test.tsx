@@ -168,4 +168,23 @@ describe("evidence explorer", () => {
 
     expect(await screen.findByText("a.js, line 2 (custom_key: x)")).toBeInTheDocument();
   });
+
+  it("names the review it is reading exactly as the selector names it", async () => {
+    // Two reviews, oldest first as the API returns them. The newest is what the screen reads without a choice.
+    const older = { scan_id: "s1", state: "completed", message: "The review finished.", ended_at: "2026-11-20T10:00:00Z" };
+    const newer = { scan_id: "s2", state: "partial", message: "The review finished with skips.", ended_at: "2026-12-01T10:00:00Z" };
+    setup("/projects/p1/evidence", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/scans": json(200, { items: [older, newer], next_cursor: null }),
+      "GET /v1/projects/p1/scans/s2/evidence": json(200, { items: [evidence("e1")], next_cursor: null }),
+    });
+
+    const picker = (await screen.findByLabelText("Review")) as HTMLSelectElement;
+    const chosen = picker.selectedOptions[0]?.textContent ?? "";
+    expect(chosen).toBe("Latest review · partial");
+    // One review, one name: the line under the heading uses the words the selector offers, not a second name for it.
+    const line = await screen.findByText(/loaded$/);
+    expect(line.textContent).toBe(`${chosen} · 1 row loaded`);
+    expect(line.textContent).not.toContain("This review");
+  });
 });
