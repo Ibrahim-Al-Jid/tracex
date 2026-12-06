@@ -65,6 +65,11 @@ describe("findings list", () => {
     const main = within(await screen.findByRole("main"));
     expect(await main.findByText("WK-014")).toBeInTheDocument();
     expect(main.getByText("WK-001")).toBeInTheDocument();
+    // The row leads with the rule's own name; the registry code stays, as secondary text.
+    expect(main.getByRole("link", { name: "Session cookie without the HttpOnly attribute" })).toBeInTheDocument();
+    expect(main.getByRole("link", { name: "Session cookie without the Secure attribute" })).toBeInTheDocument();
+    // And it says where the check looked, in the words the evidence screens use.
+    expect(main.getAllByText("server.js, line 6").length).toBe(2);
     expect(main.getByText(/Review s1 · 2 findings/)).toBeInTheDocument();
     expect(calls).toContain("GET /v1/projects/p1/scans/s1/findings");
   });

@@ -6,6 +6,7 @@ import { ApiError, type ReportFinding } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { useProject } from "../features/projects/hooks";
+import { FindingTitle } from "../features/reviews/FindingTitle";
 import { locatorText } from "../features/reviews/locator";
 import { useReport } from "../features/reports/hooks";
 import { formatDate } from "../lib/date";
@@ -29,7 +30,7 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2">
             <Badge tone={severityTone[finding.severity] ?? "neutral"}>{finding.severity}</Badge>
-            <span className="font-mono text-xs text-fg">{finding.weakness_id}</span>
+            <span className="text-sm font-medium"><FindingTitle weaknessId={finding.weakness_id} /></span>
             {finding.needs_review && <Badge tone="warn">Needs review</Badge>}
             <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
           </p>
@@ -40,25 +41,6 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
         </div>
         <span className="text-[0.6875rem] tracking-wide text-fg-subtle uppercase">{finding.lifecycle}</span>
       </div>
-
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-4">
-        <div>
-          <dt className="text-fg-subtle">Confidence</dt>
-          <dd className="text-fg-muted">{finding.confidence}</dd>
-        </div>
-        <div>
-          <dt className="text-fg-subtle">Evidence</dt>
-          <dd className="text-fg-muted">{finding.evidence.length} entr{finding.evidence.length === 1 ? "y" : "ies"}</dd>
-        </div>
-        <div>
-          <dt className="text-fg-subtle">Merged</dt>
-          <dd className="text-fg-muted">{finding.merged_observations} observation{finding.merged_observations === 1 ? "" : "s"}</dd>
-        </div>
-        <div className="col-span-2 sm:col-span-1">
-          <dt className="text-fg-subtle">Revision</dt>
-          <dd className="truncate font-mono text-fg-muted" title={finding.evidence_digest}>{finding.evidence_digest.slice(0, 12)}…</dd>
-        </div>
-      </dl>
 
       {finding.suggested_resolution && (
         <div className="mt-3 rounded-md border border-border bg-canvas/40 p-3">
@@ -72,13 +54,24 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
           {finding.evidence.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
               <span className="font-mono">{e.source_kind}</span>
-              <span className="min-w-0 break-all font-mono">{JSON.stringify(e.locator)}</span>
+              <span className="min-w-0 break-all font-mono">{locatorText(e.locator)}</span>
               {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
               <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
             </li>
           ))}
         </ul>
       )}
+
+      {/* Provenance in secondary text: the registry key, the band, the merge count and the digest, none of them lost. */}
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
+        <span className="font-mono">{finding.weakness_id}</span>
+        <span aria-hidden="true">·</span>
+        <span>{finding.confidence} confidence</span>
+        <span aria-hidden="true">·</span>
+        <span>{finding.merged_observations} observation{finding.merged_observations === 1 ? "" : "s"} merged</span>
+        <span aria-hidden="true">·</span>
+        <span className="font-mono" title={finding.evidence_digest}>{finding.evidence_digest.slice(0, 12)}…</span>
+      </p>
     </li>
   );
 }

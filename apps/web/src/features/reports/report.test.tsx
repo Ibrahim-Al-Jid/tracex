@@ -48,10 +48,12 @@ describe("report screen (B3)", () => {
 
     expect(await screen.findByRole("heading", { name: "Report" })).toBeInTheDocument();
     expect(screen.getByText("WK-001")).toBeInTheDocument();
-    expect(screen.getByText("src/session.js, line 42")).toBeInTheDocument();
+    // The finding card and its evidence row both name the place, in the same words.
+    expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Needs review").length).toBeGreaterThan(1); // the chip on the finding plus the summary label
     expect(screen.getByText("high")).toBeInTheDocument();
-    expect(screen.getByText("medium")).toBeInTheDocument();
+    // The confidence band reads as a phrase in the card's secondary line, not as a bare cell.
+    expect(screen.getByText("medium confidence")).toBeInTheDocument();
     expect(screen.getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
     // A digest reads the same way wherever it appears on the card: twelve characters, no algorithm prefix, full on hover.
     expect(screen.getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));

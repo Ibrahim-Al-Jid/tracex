@@ -1,6 +1,6 @@
 // Owner 2, B3: the findings list of one review (REQ-010). It reads the review's own route with the cursor the API
 // returned; nothing here re-derives a severity, a priority or a validation state.
-import { ChevronRight, FileSearch } from "lucide-react";
+import { ChevronRight, FileCode2, FileSearch } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Finding } from "../api/client";
@@ -9,6 +9,8 @@ import { Button } from "../components/ui/button";
 import { Label } from "../components/ui/label";
 import { ReviewSelector, useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFindings } from "../features/findings/hooks";
+import { FindingTitle } from "../features/reviews/FindingTitle";
+import { locatorText } from "../features/reviews/locator";
 import { useProject } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
@@ -31,37 +33,46 @@ const FILTERS = [
 type Filter = (typeof FILTERS)[number]["value"];
 
 function FindingCard({ finding, projectId, scanId }: { finding: Finding; projectId: string; scanId: string }) {
+  const where = finding.evidence[0]?.locator;
   return (
     <li className="rounded-lg border border-border bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="flex flex-wrap items-center gap-2">
-          <Badge tone={severityTone[finding.severity] ?? "neutral"}>{finding.severity}</Badge>
-          <Link
-            to={`/projects/${projectId}/findings/${finding.finding_id}?review=${encodeURIComponent(scanId)}`}
-            aria-label={`Open finding ${finding.weakness_id}`}
-            className="inline-flex min-h-6 items-center font-mono text-xs text-accent underline hover:opacity-80"
-          >
-            {finding.weakness_id}
-          </Link>
-          <Badge tone={validationTone[finding.validation_state] ?? "neutral"}>{finding.validation_state.replace("_", " ")}</Badge>
-          <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
-        </p>
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2">
+            <Badge tone={severityTone[finding.severity] ?? "neutral"}>{finding.severity}</Badge>
+            <Link
+              to={`/projects/${projectId}/findings/${finding.finding_id}?review=${encodeURIComponent(scanId)}`}
+              className="inline-flex min-h-6 items-center text-sm font-medium text-accent underline hover:opacity-80"
+            >
+              <FindingTitle weaknessId={finding.weakness_id} />
+            </Link>
+            <Badge tone={validationTone[finding.validation_state] ?? "neutral"}>
+              {finding.validation_state === "needs_review" ? "Needs review" : finding.validation_state}
+            </Badge>
+            <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
+          </p>
+          {/* Where the check looked: the first evidence row's locator, read the way a person would say it. */}
+          {where !== undefined && (
+            <p className="mt-1 flex items-center gap-2 font-mono text-xs text-fg-muted">
+              <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+              <span className="break-all">{locatorText(where)}</span>
+            </p>
+          )}
+        </div>
         <span className="text-[0.6875rem] tracking-wide text-fg-subtle uppercase">{finding.observation_state.replace("_", " ")}</span>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
-        <div>
-          <dt className="text-fg-subtle">Confidence</dt>
-          <dd className="text-fg-muted">{finding.confidence ?? "not banded"}</dd>
-        </div>
-        <div>
-          <dt className="text-fg-subtle">Risk score</dt>
-          <dd className="text-fg-muted">{finding.score === null ? "not scored" : finding.score.toFixed(2)}</dd>
-        </div>
-        <div>
-          <dt className="text-fg-subtle">Evidence</dt>
-          <dd className="text-fg-muted">{finding.evidence.length} {finding.evidence.length === 1 ? "entry" : "entries"}</dd>
-        </div>
-      </dl>
+      {/* The registry key and the counts stay in secondary text, so nothing is lost and nothing has to be decoded. */}
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
+        <span className="font-mono">{finding.weakness_id}</span>
+        <span aria-hidden="true">·</span>
+        <span>{finding.evidence.length} {finding.evidence.length === 1 ? "evidence entry" : "evidence entries"}</span>
+        {finding.confidence !== null && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{finding.confidence} confidence</span>
+          </>
+        )}
+      </p>
     </li>
   );
 }
