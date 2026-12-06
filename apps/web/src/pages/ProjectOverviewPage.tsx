@@ -148,11 +148,12 @@ export function ProjectOverviewPage() {
           {artifacts.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
           {artifacts.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
           {artifacts.isSuccess && snapshots.length === 0 && (
-            <p className="px-4 py-4 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive to start a review.</p>
+            <p className="px-4 pt-4 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive to start a review.</p>
           )}
 
-          {snapshot !== null && (
+          {artifacts.isSuccess && (
             <div className="space-y-3 px-4 py-4">
+              {snapshot !== null && (
               <div className="max-w-md">
                 <Label htmlFor="start-snapshot">Snapshot</Label>
                 <select
@@ -169,8 +170,15 @@ export function ProjectOverviewPage() {
                   ))}
                 </select>
               </div>
+              )}
 
-              <ModelConnectionPicker value={modelConnectionId} onChange={setModelConnectionId} disabled={startScan.isPending} />
+              {/* The connection belongs to the panel whether or not there is anything to review yet: it is a setting of
+                  the next review, so a project with no snapshot still shows what that review would use. */}
+              <ModelConnectionPicker
+                value={modelConnectionId}
+                onChange={setModelConnectionId}
+                disabled={startScan.isPending || snapshot === null}
+              />
 
               {/* One statement of what this review will do, so nothing about it is a surprise after it starts. */}
               <ul className="space-y-1 text-xs text-fg-muted">
@@ -179,19 +187,21 @@ export function ProjectOverviewPage() {
                 <li>{rankingLine}</li>
               </ul>
 
-              <div>
-                <Button
-                  disabled={startScan.isPending}
-                  onClick={() => {
-                    startScan.mutate(
-                      { asset_id: snapshot.asset_id, model_connection_id: modelConnectionId },
-                      { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) },
-                    );
-                  }}
-                >
-                  <PlayCircle size={14} aria-hidden="true" /> {startScan.isPending ? "Starting…" : "Start review"}
-                </Button>
-              </div>
+              {snapshot !== null && (
+                <div>
+                  <Button
+                    disabled={startScan.isPending}
+                    onClick={() => {
+                      startScan.mutate(
+                        { asset_id: snapshot.asset_id, model_connection_id: modelConnectionId },
+                        { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) },
+                      );
+                    }}
+                  >
+                    <PlayCircle size={14} aria-hidden="true" /> {startScan.isPending ? "Starting…" : "Start review"}
+                  </Button>
+                </div>
+              )}
               {startScan.isError && <p role="alert" className="text-xs text-danger">{describeError(startScan.error)}</p>}
             </div>
           )}
