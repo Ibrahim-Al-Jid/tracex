@@ -7,15 +7,15 @@
 |---|---|
 | Foundation 0 | architecture, contracts, schema, runtime, tool and security foundations |
 | Phase 1 | Hybrid source security: private React UI, ZIP/GitHub read-only, JS/TS Express/npm, inventory, tools, specialists, evidence/risk, JSON, BYOK |
-| Phase 2 | API security: URL assets, OpenAPI, supplied observations |
+| Phase 2 | API security: URL assets, OpenAPI, supplied observations; and the Phase 1 follow-ons that belong here: the reviewer and dependency-specialist live run, capability promotion, the Semgrep exit-2 measurement, the advisory refresh |
 | Phase 3 | Contextual intelligence: internal policies, linked evidence, Ask TraceX |
 | Phase 4 | Vulnerability lifecycle: history, dispositions, PDF, notifications, patch preview, approved GitHub PR, recheck |
 | Phase 5 | Authorized dynamic security: isolated live runtime and scoped checks |
-| Phase 6 | Integrated platform: schedules, advisory refresh, collaboration/RBAC, operational maturity and coverage expansion |
+| Phase 6 | Integrated platform: schedules, advisory refresh, collaboration/RBAC, operational maturity and coverage expansion, including the dedicated analyzer host, the backup and restore drill and the production object store |
 Phases extend one integrated platform. No live target requests in Phases 1–4. Baseline security and observability start in Phase 1. Phase status records implementation, integration, functional tests and unresolved defects. Foundation 0 is the initial engineering package, not a separate product.
 
 ## Foundation decisions and provisional limits
-P1 must verify local runtime isolation, compatible Python/Node/package versions and lockfiles, email and password sign-in and session flow, tool/rule licenses and offline OSV mode, framework scope, executable OpenAPI and migrations, privacy requirements; hosting-specific checks are deferred as described below. Assign named owners and deadlines at kickoff; none are assumed. Initial configurable limits: ZIP 50 MiB compressed / 250 MiB expanded / 10,000 entries; model-eligible file 2 MiB; OpenAPI/policy 5 MiB; observations 10 MiB / 10,000 records; one active review per account, two analyzer tasks per review, 12 model calls, 24,000 total tokens, 15-minute review wall time, 120-second analyzer timeout. Reject or record exclusions; no silent truncation. Verify limits using resource-boundary tests and revise via ADR.
+P1 must verify local runtime isolation, compatible Python/Node/package versions and lockfiles, email and password sign-in and session flow, tool/rule licenses and offline OSV mode, framework scope, executable OpenAPI and migrations, privacy requirements; hosting-specific checks are Phase 6 work items O2-O4, described below. Assign named owners and deadlines at kickoff; none are assumed. Initial configurable limits: ZIP 50 MiB compressed / 250 MiB expanded / 10,000 entries; model-eligible file 2 MiB; OpenAPI/policy 5 MiB; observations 10 MiB / 10,000 records; one active review per account, two analyzer tasks per review, 12 model calls, 24,000 total tokens, 15-minute review wall time, 120-second analyzer timeout. Reject or record exclusions; no silent truncation. Verify limits using resource-boundary tests and revise via ADR.
 
 ## Work packages and dependencies
 | Task | phase | Depends | Owner role | Deliverable / acceptance evidence |
@@ -28,6 +28,10 @@ P1 must verify local runtime isolation, compatible Python/Node/package versions 
 | G1 | Phase 1 | P3 | Integrations | GitHub read-only parity and revoked access tests |
 | Q1 | Phase 1 | P5 | QA/Platform | concurrency, cache, security and frontend regression |
 | E1 | Phase 2 | P5/G1/Q1 | API/AppSec | OpenAPI and imported evidence; TEST-007 |
+| E2 | Phase 2 | P5 | AI/AppSec | a live run with the conditional reviewer and the dependency specialist: a fixture with a lockfile and a `needs_review` candidate, one run where both execute, the report committed |
+| E3 | Phase 2 | P5 | AI/AppSec | capability promotion one at a time: a stated limitation, a positive fixture that yields the weakness in CI, a clean fixture, and test references, with the validation-ceiling page and its test updated per promotion |
+| E4 | Phase 2 | P3/Q1 | QA/Platform | the Semgrep exit-2 flake: the pre-registered 300-shard measurement finished and its condition applied, with the logged facts as the diagnosis input if it recurs |
+| E5 | Phase 2 | P3 | AppSec/Platform | the advisory refresh: a scheduled refresh that records its snapshot date and model version, and a report that names the snapshot's date |
 | P6 | Phase 3 | E1 | AppSec/AI | verified policies, cross-artifact links; TEST-008 |
 | T1 | Phase 3 | P6 | AI/Web | read-only Ask TraceX and citations; TEST-008 |
 | C1 | Phase 4 | T1 | Backend/Web | history, dispositions, notifications and PDF; TEST-009/015 |
@@ -38,7 +42,10 @@ P1 must verify local runtime isolation, compatible Python/Node/package versions 
 | M1 | Phase 6 | D2 | Platform/Backend | schedules and advisory refresh; TEST-011 |
 | TM1 | Phase 6 | C1/D2 | Backend/Security | team roles, invitations, revocation; TEST-011/012 |
 | X1 | Phase 6 | P3/E1 | AppSec/AI | integrated language/provider packs; document unsupported candidates |
-| O1 | Phase 6 | M1/TM1/X1 | Platform/QA | operational readiness and recovery; TEST-014 |
+| O1 | Phase 6 | M1/TM1/X1 | Platform/QA | operational readiness and recovery: queue limits, rollback, cumulative regression; TEST-014 |
+| O2 | Phase 6 | P3/Q1 | Platform/Security | the dedicated analyzer host: the rootless OCI backend chosen and recorded, cgroup memory and pid limits observed, the isolation suite and a real Semgrep scan run on that host |
+| O3 | Phase 6 | P2/O2 | Platform/Backend | the backup and restore drill: a backup of a real deployment restored into a fresh one, row counts and byte digests compared, the drill recorded |
+| O4 | Phase 6 | P3 | Platform/Backend | the production object store: a real S3 bucket with versioning and an IAM policy, the adapter exercised against it, the app constructing it in that deployment |
 Every task has planned/in_progress/blocked/reviewed/done state. Done records implemented behavior, integration tests and updated documentation. Parallel work follows technical dependencies.
 
 ## Requirement traceability and preserved stories
@@ -85,7 +92,7 @@ Reference hosting retains React static frontend and same-origin gateway, FastAPI
 5. Dependency/image license and integrity review; smoke, backup and rollback checks. Destructive schema changes use expand/migrate/contract and backups.
 
 ### Hosting sequence
-Keep local Compose and CI as the reference during development. Defer paid hosting decisions, dedicated analyzer host setup and deployment-specific isolation verification until the platform is integrated. Do not claim host verification before it occurs. Retain runtime isolation and authorization in local development.
+Keep local Compose and CI as the reference during development. Paid hosting decisions, the dedicated analyzer host setup (O2) and deployment-specific isolation verification are Phase 6 work, sequenced after the platform is integrated. Do not claim host verification before it occurs. Retain runtime isolation and authorization in local development.
 
 ## Observability and operations
 Correlation IDs across web/API/worker; trace stage timings and queue age, provider wait, analyzer time, tokens, actual cost where available, failure reason, cache hits, first usable result, p50/p95. Avoid high-cardinality IDs in metric labels, raw prompts/code/keys in logs. Health endpoints separate liveness/readiness; alert on queue backlog, stale leases, repeated provider failures, storage errors, budget spikes or scope denial anomalies. Proposed initial queue age alert 5 min and stale heartbeat 60s; verify during P1. No silent background retries after cancellation. User notices safe and actionable. 
@@ -145,7 +152,7 @@ Maintain the canonical specifications together. Record unresolved technical deci
 |---|---|---|
 | TRX-21 | D1/D2 | Authorized live review only after explicit scoped grant and lab isolation acceptance; expiry, denial and stop behavior verified; unified report retains actual coverage |
 | TRX-22 | M1 | Opt-in schedules with bounded execution, idempotent triggers, disable and trigger-time permission check; revoked grants block new work |
-| TRX-23 | O1 and P1/Q1 | Operational recovery and security evidence; restore tested with versioned artifacts and ownership checks; baseline safety controls apply from Phase 1 |
+| TRX-23 | O1/O3 and P1/Q1 | Operational recovery and security evidence; restore tested with versioned artifacts and ownership checks (O3); baseline safety controls apply from Phase 1 |
 | TRX-24 | P3 | Source inventory, symbol and route mapping; unknown edges and parser errors visible; no execution of customer code |
 | TRX-25 | P3 | Capability registry and pinned knowledge; inapplicable checks excluded with reason; dangling references rejected |
 | TRX-26 | P2 | React SPA, generated types, route reload, session expiration and accessible forms; API enforces scope independently |
@@ -170,8 +177,11 @@ Maintain the canonical specifications together. Record unresolved technical deci
 | D2 | bounded live review integration | authorized lab fixtures and common evidence/coverage pipeline |
 | M1 | schedules and advisory refresh | trigger-time authorization, versioned advisory result and idempotency |
 | TM1 | team membership and assignment | role matrix, revoked sessions/jobs and isolation verified |
-| X1 | compatible expansion candidates | license, compatibility, family coverage and resource limits; record deferred candidates |
-| O1 | operational maturity and cumulative regression | backup/restore, rollback, queue limits, security and integration checks |
+| X1 | compatible expansion candidates | license, compatibility, family coverage and resource limits; record unsupported candidates |
+| O1 | operational maturity and cumulative regression | rollback, queue limits, security and integration checks |
+| O2 | dedicated analyzer host | rootless OCI backend recorded, cgroup limits observed, isolation suite and a real Semgrep scan on that host |
+| O3 | backup and restore drill | a backup restored into a fresh deployment, row counts and byte digests compared, the drill recorded |
+| O4 | production object store | a real S3 bucket with versioning and an IAM policy, the adapter exercised against it, the app constructing it |
 
 ### Execution and change control
 Each package records owner, requirement/story references, dependencies, changed modules, contract versions, functional test references and status. Update the canonical documents and affected contracts together. Preserve package IDs P1–P6 as work-package identifiers, distinct from Phases 1–6. Phase completion is a statement of implemented and integrated scope, not a separate approval process. No completion status is inferred from design text alone.

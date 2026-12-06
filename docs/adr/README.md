@@ -20,13 +20,13 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 - 015 Email and password authentication (deviation from the Blueprint)
 - 016 Starting numeric limits (and the rate limiter decision, 2026-12-02)
 - 017 Framework scope (accepted 2026-12-02: Express only for Phase 1)
-- 018 Hosting and running cost (deferred 2026-12-02 to the last step of the work; nothing in progress waits on it)
+- 018 Hosting and running cost (placed in Phase 6 on 2026-12-02 as O2-O4; nothing in progress waits on it)
 - 019 Privacy requirements (partly decided: 48-hour retention of a deleted project, decided 2026-12-02 and confirmed 2026-12-04, then permanent deletion)
 - 021 Password reset delivery over SMTP
 - 022 Cursor pagination on every list endpoint
 - 023 Code index built on a small lexer, not a full parser
 - 024 Stable finding identity and rule-based risk policy
-- 025 Secret findings deferred (gate not met); amended 2026-12-04: out of Phase 1 scope, moved to X1
+- 025 Secret findings (gate not met); amended 2026-12-04: placed in Phase 6 under X1
 - 026 Idempotency-Key on every side-effect mutation
 - 027 Project purge, and the audit trail outliving the project
 - 028 Digest pinning and reuse of stored bytes at upload finalize

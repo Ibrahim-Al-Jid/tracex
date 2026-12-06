@@ -416,7 +416,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   "version": "1",
   "tool_version": "2",
   "limitations": [
-    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025)."
+    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are Phase 6 work under X1, ADR-025)."
   ]
 }
 ```

@@ -1,3 +1,3 @@
-# ADR-025: Redacted secret findings deferred
-Status: accepted deferral; Phase 6 / X1. No secret scanner or corresponding capability is present in Phase 1. Do not claim secret scanning.
+# ADR-025: Redacted secret findings (Phase 6, X1)
+Status: accepted and placed in Phase 6 under X1 (2026-12-04). No secret scanner or corresponding capability is present in Phase 1. Do not claim secret scanning.
 Candidate: Gitleaks (MIT engine; bundled rule licences need separate review). Before integration, pin the tool version, review rules, use synthetic fake secrets and clean look-alikes in functional tests, and verify that no secret value reaches evidence, reports, exports, logs or model requests. Never collect real secrets for fixtures. Existing redaction covers known shapes only; the recorded no-finding test is narrower than a finding-path test. See ADR-033 and ADR-037. Keep the capability unsupported until safely integrated.
