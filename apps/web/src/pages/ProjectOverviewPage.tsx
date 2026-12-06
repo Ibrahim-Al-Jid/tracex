@@ -80,8 +80,6 @@ export function ProjectOverviewPage() {
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
             <Badge tone={p.state === "active" ? "ok" : "warn"}>{p.state}</Badge>
             <span>Created {formatDate(p.created_at)}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono">{p.id}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +159,10 @@ export function ProjectOverviewPage() {
                   <Link to={`/projects/${projectId}/scans/${s.scan_id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-hover">
                     <ScrollText size={15} aria-hidden="true" className="text-fg-subtle" />
                     <span className="min-w-0 flex-1">
-                      <span className="block font-mono text-xs text-fg">{s.scan_id}</span>
+                      {/* A review is named by when it ran, not by its id: the id is in the address this row opens. */}
+                      <span className="block text-xs text-fg">
+                        {s.ended_at !== null ? `Review of ${formatDate(s.ended_at)}` : "Review in progress"}
+                      </span>
                       <span className="mt-0.5 block truncate text-xs text-fg-subtle">{s.message}</span>
                     </span>
                     <Badge tone={runTone[s.state] ?? "neutral"}>{s.state}</Badge>
