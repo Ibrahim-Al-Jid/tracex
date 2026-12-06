@@ -1,8 +1,7 @@
 // What a finished review found and what it covered, from the stored report and nothing recomputed. The results live in
 // one place, the review workspace, so a reader is never asked to choose between a report and a findings list.
 import { AlertTriangle, FileCode2, ShieldAlert } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
@@ -21,14 +20,20 @@ const coverageTone: Record<string, BadgeTone> = {
   executed: "ok", skipped: "warn", not_applicable: "neutral", unsupported: "warn", failed: "danger", budget_limited: "warn",
 };
 
-function EvidenceCard({ finding }: { finding: ReportFinding }) {
+function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; projectId: string; scanId: string }) {
   return (
     <li className="rounded-lg border border-border bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2">
             <Badge tone={severityTone[finding.severity] ?? "neutral"}>{finding.severity}</Badge>
-            <span className="text-sm font-medium"><FindingTitle weaknessId={finding.weakness_id} /></span>
+            {/* The issue itself is the way in to its own screen, on this review. */}
+            <Link
+              to={`/projects/${projectId}/findings/${finding.finding_id}?review=${encodeURIComponent(scanId)}`}
+              className="inline-flex min-h-6 items-center text-sm font-medium text-accent underline hover:opacity-80"
+            >
+              <FindingTitle weaknessId={finding.weakness_id} />
+            </Link>
             {finding.needs_review && <Badge tone="warn">Needs review</Badge>}
             <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
           </p>
@@ -55,6 +60,13 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
               <span className="min-w-0 break-all font-mono">{locatorText(e.locator)}</span>
               {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
               <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
+              {/* The record itself, one action away, on this review. */}
+              <Link
+                to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}&evidence=${encodeURIComponent(e.id)}`}
+                className="ml-auto inline-flex min-h-6 items-center text-accent underline hover:opacity-80"
+              >
+                Open this evidence record
+              </Link>
             </li>
           ))}
         </ul>
@@ -88,8 +100,17 @@ type Filter = (typeof FILTERS)[number]["value"];
  * never touches it still sees every finding, including the ones nobody has assessed yet, and the line above the list
  * always says how many there are and how many still need a person.
  */
-export function FindingsSection({ findings, partial, records }: { findings: readonly ReportFinding[]; partial: boolean; records: readonly CoverageRecord[] }) {
-  const [filter, setFilter] = useState<Filter>("all");
+export function FindingsSection({ findings, partial, records, projectId, scanId }: { findings: readonly ReportFinding[]; partial: boolean; records: readonly CoverageRecord[]; projectId: string; scanId: string }) {
+  // The choice is in the address, so reloading the page or handing the link on keeps the reader where they were.
+  const [params, setParams] = useSearchParams();
+  const chosen = params.get("show");
+  const filter: Filter = FILTERS.some((f) => f.value === chosen) ? (chosen as Filter) : "all";
+  const setFilter = (next: Filter) => {
+    const search = new URLSearchParams(params);
+    if (next === "all") search.delete("show");
+    else search.set("show", next);
+    setParams(search, { replace: true });
+  };
   const needsReview = findings.filter((f) => f.needs_review).length;
   const rows = filter === "all" ? findings : findings.filter((f) => f.validation_state === filter);
   // The empty state needs the run's coverage, which the section is handed by the results it sits in.
@@ -135,7 +156,7 @@ export function FindingsSection({ findings, partial, records }: { findings: read
             </p>
           ) : (
             <ul aria-labelledby="findings-h" className="mt-2 space-y-3">
-              {rows.map((f) => <EvidenceCard key={f.finding_id} finding={f} />)}
+              {rows.map((f) => <EvidenceCard key={f.finding_id} finding={f} projectId={projectId} scanId={scanId} />)}
             </ul>
           )}
         </>
@@ -168,7 +189,7 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
         )}
       </div>
 
-      <FindingsSection findings={report.findings} partial={report.partial} records={report.coverage.records} />
+      <FindingsSection findings={report.findings} partial={report.partial} records={report.coverage.records} projectId={projectId} scanId={scanId} />
 
       <h2 id="coverage-h" className="mt-8 text-sm font-semibold">Coverage</h2>
       <div role="region" aria-labelledby="coverage-h" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">

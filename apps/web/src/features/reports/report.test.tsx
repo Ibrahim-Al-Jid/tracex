@@ -66,6 +66,11 @@ describe("report screen (B3)", () => {
     expect(screen.getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
     // A digest reads the same way wherever it appears on the card: twelve characters, no algorithm prefix, full on hover.
     expect(screen.getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
+    // Each finding reaches its own screen, and each evidence row its own record, both on this review.
+    expect(screen.getByRole("link", { name: "Session cookie without the Secure attribute" }))
+      .toHaveAttribute("href", "/projects/p1/findings/f1?review=s1");
+    expect(screen.getByRole("link", { name: "Open this evidence record" }))
+      .toHaveAttribute("href", "/projects/p1/evidence?review=s1&evidence=e1");
     expect(screen.queryByText(/sha256:/)).not.toBeInTheDocument();
     expect(screen.getByText("CHK-002")).toBeInTheDocument();
     expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
@@ -122,6 +127,14 @@ describe("report screen (B3)", () => {
     expect(within(table).getByText("CHK-002 (no name recorded in this build)")).toBeInTheDocument();
     // The not-applicable list names its check the same way.
     expect(screen.getByText("Permissive CORS policy with credentials")).toBeInTheDocument();
+  });
+
+  it("keeps the findings filter in the address, so a reload lands where the reader was", async () => {
+    setup("/projects/p1/reviews/s1?show=needs_review", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+
+    // The address chose the filter, so the screen opens narrowed to it rather than resetting to everything.
+    expect(await screen.findByLabelText("Show")).toHaveValue("needs_review");
+    expect(screen.getByText("1 of 1 shown · 1 needs review")).toBeInTheDocument();
   });
 
   it("never lets a run with no findings read as a clean result when it did not finish", async () => {
