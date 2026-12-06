@@ -102,16 +102,22 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
                         cap["id"], "not_applicable",
                         app.get("not_applicable_reason", "no files in a supported language"), 0, 0))
                 continue
-        tool_id = cap["tool_id"]
+        # A capability with no tool behind it still gets a coverage record; it simply never matches a tool
+        # failure or a per-tool read set.
+        tool_id = cap.get("tool_id")
         if tool_failures and tool_id in tool_failures:
             records.append(CoverageRecord(cap["id"], "failed", tool_failures[tool_id], len(eligible), 0))
             continue
-        paths = scanned if tool_scanned is None else reviewed_by_tool.get(tool_id, set())
+        tool_reads = reviewed_by_tool.get(tool_id, set()) if tool_id is not None else set()
+        paths = scanned if tool_scanned is None else tool_reads
         reviewed = [f for f in eligible if f.path in paths]
         if not reviewed:
             records.append(CoverageRecord(cap["id"], "skipped", "the analyser read none of the eligible files", len(eligible), 0))
         else:
-            gap = "the analyser did not report reading every eligible file" if len(reviewed) < len(eligible) else None
+            # The gap is only knowable when the caller says what each tool read; a caller that passes one
+            # scanned set for the whole run has no per-tool answer, so it gets no gap.
+            gap = ("the analyser did not report reading every eligible file"
+                   if tool_scanned is not None and len(reviewed) < len(eligible) else None)
             records.append(CoverageRecord(cap["id"], "executed", gap, len(eligible), len(reviewed)))
     records.extend(framework_records(capabilities, modules or set()))
     return records

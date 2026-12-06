@@ -13,9 +13,6 @@
   "rule_pack": "configuration",
   "rule_id": "tracex.wk-016.django-cors",
   "applicability": {
-    "requires_any_dependency": [
-      "django"
-    ],
     "requires_any_path_matching": [
       "settings.py",
       "settings_*.py",
@@ -32,6 +29,7 @@
     "clean": "rules/configuration/fixtures/django-cors/clean"
   },
   "limitations": [
-    "Django CORS settings allow every origin and credentials in the same settings file. Middleware installation and environment overrides are outside this check."
+    "Django CORS settings allow every origin and credentials in the same settings file. Middleware installation and environment overrides are outside this check.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
   ]
 }
