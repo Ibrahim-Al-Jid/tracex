@@ -1452,6 +1452,22 @@
         "title": "ProjectOut",
         "type": "object"
       },
+      "ProviderListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProviderListOut",
+        "type": "object"
+      },
       "RefsOut": {
         "properties": {
           "branches": {
@@ -2779,6 +2795,25 @@
           }
         },
         "summary": "Create Connection"
+      }
+    },
+    "/v1/model-connections/providers": {
+      "get": {
+        "description": "The provider ids this deployment accepts, read from the model catalogue the gateway was built with.\n\nA form that offers a free-text provider can name one nothing serves; this is the same list the gateway dispatches\nto, so it cannot drift from what a connection may actually be created for.",
+        "operationId": "list_providers_v1_model_connections_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Providers"
       }
     },
     "/v1/model-connections/{connection_id}": {

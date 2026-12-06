@@ -278,6 +278,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/model-connections/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Providers
+         * @description The provider ids this deployment accepts, read from the model catalogue the gateway was built with.
+         *
+         *     A form that offers a free-text provider can name one nothing serves; this is the same list the gateway dispatches
+         *     to, so it cannot drift from what a connection may actually be created for.
+         */
+        get: operations["list_providers_v1_model_connections_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/model-connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -1264,6 +1287,11 @@ export interface components {
             /** State */
             state: string;
         };
+        /** ProviderListOut */
+        ProviderListOut: {
+            /** Items */
+            items: string[];
+        };
         /** RefsOut */
         RefsOut: {
             /** Branches */
@@ -1980,6 +2008,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_providers_v1_model_connections_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderListOut"];
                 };
             };
         };
