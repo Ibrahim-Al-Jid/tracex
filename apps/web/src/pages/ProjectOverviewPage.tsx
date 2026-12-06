@@ -109,7 +109,8 @@ export function ProjectOverviewPage() {
         <div>
           <h1 id="overview-h" ref={headingRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">{p.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
-            <Badge tone={p.state === "active" ? "ok" : "warn"}>{p.state}</Badge>
+            {/* An active project is the normal case, so it says nothing; a project on its way out has to say so. */}
+            {p.state !== "active" && <Badge tone="warn">{p.state}</Badge>}
             <span>Created {formatDate(p.created_at)}</span>
           </p>
         </div>
@@ -195,16 +196,6 @@ export function ProjectOverviewPage() {
             </div>
           )}
 
-          {snapshots.length > 0 && (
-            <ul className="divide-y divide-border border-t border-border">
-              {snapshots.map((a) => (
-                <li key={a.artifact_version_id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-xs text-fg-subtle">
-                  <span className="font-mono text-fg">{a.digest.slice(0, 16)}…</span>
-                  <span>{formatBytes(a.size_bytes)} · {formatDate(a.created_at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
 
         <section aria-labelledby="scans-h" className="rounded-lg border border-border bg-surface">

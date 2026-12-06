@@ -169,6 +169,20 @@ function workspaceHandlers(connections: unknown) {
   };
 }
 
+describe("project overview, routine labels (item 5)", () => {
+  it("does not label an active project, and names the snapshot in one place", async () => {
+    setup("/projects/p1/overview", workspaceHandlers({ items: [] }));
+    // Wait for the panel itself, not just the shell: the project is still loading until it is there.
+    await screen.findByRole("button", { name: "Start review" });
+    const main = screen.getByRole("main");
+
+    // Active is the normal case, so it is not a badge. A project on its way out still says so.
+    expect(within(main).queryByText("active")).toBeNull();
+    // The snapshot is named by the picker; the same digest is not printed a second time underneath it.
+    expect(within(main).getAllByText(/^0123456789abcdef/)).toHaveLength(1);
+  });
+});
+
 describe("model connection picker (B7)", () => {
   it("says what the review will do before it starts, with unknown context named as unknown", async () => {
     setup("/projects/p1/overview", workspaceHandlers({ items: [] }));
