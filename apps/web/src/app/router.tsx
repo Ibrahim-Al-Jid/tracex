@@ -3,14 +3,17 @@ import { RequireSession } from "../features/auth/session";
 import { AppLayout } from "../layouts/AppLayout";
 import { FindingDetailPage } from "../pages/FindingDetailPage";
 import { EvidencePage } from "../pages/EvidencePage";
-import { FindingsPage } from "../pages/FindingsPage";
+import { FindingsRedirectPage } from "../pages/FindingsRedirectPage";
+import { ResultsRedirectPage } from "../pages/ResultsRedirectPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
-import { InventoryPage } from "../pages/InventoryPage";
+import { CoveragePage } from "../pages/CoveragePage";
+import { CoverageRedirectPage } from "../pages/CoverageRedirectPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { ResetConfirmPage } from "../pages/ResetConfirmPage";
+import { ReviewWorkspacePage } from "../pages/ReviewWorkspacePage";
 import { ReviewsPage } from "../pages/ReviewsPage";
 import { ReportPage } from "../pages/ReportPage";
 import { ScanDetailPage } from "../pages/ScanDetailPage";
@@ -35,10 +38,14 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
           { path: "/projects/:projectId/intake", element: <GitHubIntakePage /> },
           { path: "/projects/:projectId/reviews", element: <ReviewsPage /> },
-          { path: "/projects/:projectId/findings", element: <FindingsPage /> },
+          { path: "/projects/:projectId/reviews/:scanId", element: <ReviewWorkspacePage /> },
+          { path: "/projects/:projectId/findings", element: <FindingsRedirectPage /> },
+          { path: "/projects/:projectId/results", element: <ResultsRedirectPage /> },
           { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
           { path: "/projects/:projectId/evidence", element: <EvidencePage /> },
-          { path: "/projects/:projectId/inventory", element: <InventoryPage /> },
+          { path: "/projects/:projectId/coverage", element: <CoveragePage /> },
+          // The old name, kept so a link or a bookmark still lands somewhere true.
+          { path: "/projects/:projectId/inventory", element: <CoverageRedirectPage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
           { path: "/settings", element: <SettingsPage /> },

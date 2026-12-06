@@ -79,6 +79,50 @@ describe("upload panel, the cases B2 left out (B7)", () => {
     expect(alert).not.toHaveTextContent("psycopg");
   });
 
+  it("reads the source list again after an upload, so an empty state cannot outlive the write", async () => {
+    // jsdom has no server for the transfer itself, so only the PUT is stubbed; the rest is the real flow.
+    class AcceptedUpload {
+      upload: { onprogress: ((e: ProgressEvent) => void) | null } = { onprogress: null };
+      status = 204;
+      responseText = "";
+      withCredentials = false;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      open() {}
+      setRequestHeader() {}
+      send() {
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 1 } as ProgressEvent);
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", AcceptedUpload);
+
+    let assetReads = 0;
+    const { calls } = setup({
+      "GET /v1/projects/p1/assets": () => {
+        assetReads += 1;
+        return json(200, {
+          items: assetReads === 1
+            ? []
+            : [{ id: "a1", identifier: "src.zip", kind: "source", exposure: "unknown", criticality: "unknown" }],
+          next_cursor: null,
+        });
+      },
+      "POST /v1/projects/p1/assets": json(201, { id: "a1", identifier: "src.zip", kind: "source" }),
+      "POST /v1/projects/p1/upload-intents": json(201, { id: "i1", upload_url: "/upload/i1" }),
+      "POST /v1/projects/p1/artifacts/finalize": json(201, { artifact_id: "art1", artifact_version_id: "ver1", reused: false }),
+    });
+
+    expect(await screen.findByText(/No assets yet/)).toBeInTheDocument();
+    await choose(zip());
+    await userEvent.click(screen.getByRole("button", { name: "Upload archive" }));
+
+    await waitFor(() => expect(calls.filter((c) => c === "GET /v1/projects/p1/assets").length).toBeGreaterThan(1));
+    // The block above the panel stops saying there are no sources the moment there is one.
+    await waitFor(() => expect(screen.queryByText(/No assets yet/)).toBeNull());
+    vi.unstubAllGlobals();
+  });
+
   it("lets the person try again after a failure and offers Clear", async () => {
     setup({ "POST /v1/projects/p1/assets": json(500, { code: "internal", message: "Something failed.", request_id: "req-3" }) });
     await choose(zip());

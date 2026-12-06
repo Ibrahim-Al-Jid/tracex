@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { registerAccount, signInAs } from "./support";
+import { expect, openProjectForm, registerAccount, signInAs, test } from "./support";
 
 /**
  * Settings against the real API (B7): the code-sharing choice is stored by the server and survives a reload, and a
@@ -35,6 +34,8 @@ test("adds a model connection, verifies it and never shows the key", async ({ pa
   await page.goto("/settings");
   await expect(page.getByText("No model connections.")).toBeVisible();
 
+  // The provider is a select that starts on nothing and is required, so it is chosen before the key.
+  await page.getByLabel("Provider").selectOption("fake");
   await page.getByLabel("API key", { exact: true }).fill("sk-e2e-0123456789");
   await page.getByRole("button", { name: "Add connection" }).click();
   const row = page.getByRole("listitem").filter({ hasText: "pending_verification" });
@@ -50,6 +51,7 @@ test("adds a model connection, verifies it and never shows the key", async ({ pa
 
 test("offers only the ready connection and drops it once it is revoked", async ({ page }) => {
   await signInAs(page, email);
+  await openProjectForm(page);
   await page.getByLabel("Project name").fill("e2e-picker");
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(page.getByRole("heading", { name: "e2e-picker" })).toBeVisible();

@@ -27,15 +27,39 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
 const base = {
   "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
   "GET /v1/model-connections": json(200, { items: [] }),
+  // What this deployment serves, from the catalogue the gateway dispatches to.
+  "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai", "anthropic", "gemini"] }),
 };
 const add = () => userEvent.click(screen.getByRole("button", { name: "Add connection" }));
+/** A provider is chosen, never assumed: the field starts empty and only offers what the deployment serves. */
+const chooseProvider = async (value = "openrouter") => {
+  // The field is disabled until the deployment's list arrives, so the option is what to wait for.
+  await screen.findByRole("option", { name: value });
+  await userEvent.selectOptions(screen.getByLabelText("Provider"), value);
+};
 
 describe("add model connection form (B7)", () => {
-  it("starts on the fake provider and offers the four real ones", async () => {
+  it("offers only the providers this deployment serves, and starts on none", async () => {
     setup(base);
-    expect(await screen.findByLabelText("Provider")).toHaveValue("fake");
-    const options = Array.from(document.querySelectorAll("#model-providers option"), (o) => (o as HTMLOptionElement).value);
-    expect(options).toEqual(["openrouter", "openai", "anthropic", "gemini"]);
+    // Wait for the served list: the field offers nothing until the deployment says what it accepts.
+    await screen.findByRole("option", { name: "openrouter" });
+    const provider = screen.getByLabelText("Provider");
+    // No default: a provider nobody chose is a value the form would submit for them.
+    expect(provider).toHaveValue("");
+    const options = Array.from((provider as HTMLSelectElement).options, (o) => o.value);
+    expect(options).toEqual(["", "openrouter", "openai", "anthropic", "gemini"]);
+  });
+
+  it("says so plainly when the deployment serves no provider at all", async () => {
+    setup({ ...base, "GET /v1/model-connections/providers": json(200, { items: [] }) });
+    expect(await screen.findByText(/accepts no model provider, so a connection cannot be added here/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Provider")).toBeDisabled();
+  });
+
+  it("says the provider list could not be read instead of offering a guess", async () => {
+    setup({ ...base, "GET /v1/model-connections/providers": json(500, { code: "internal_error", message: "boom" }) });
+    expect(await screen.findByText(/provider list could not be read/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Provider")).toBeDisabled();
   });
 
   it("masks the key, turns autocomplete off and describes the rule in a hint", async () => {
@@ -46,9 +70,9 @@ describe("add model connection form (B7)", () => {
     expect(document.getElementById(key.getAttribute("aria-describedby") ?? "")).toHaveTextContent("never stored in this browser");
   });
 
-  it("asks for a provider when it is cleared, and sends nothing", async () => {
+  it("asks for a provider when none is chosen, and sends nothing", async () => {
     const { calls } = setup(base);
-    await userEvent.clear(await screen.findByLabelText("Provider"));
+    await screen.findByLabelText("Provider");
     await userEvent.type(screen.getByLabelText("API key"), "sk-test-123456");
     await add();
     expect(await screen.findByText("Enter a provider.")).toBeInTheDocument();
@@ -61,6 +85,7 @@ describe("add model connection form (B7)", () => {
       ...base,
       "POST /v1/model-connections": (init) => { body = init.body as string; return json(201, { id: "c2", provider: "fake", status: "ready", created_at: "" }); },
     });
+    await chooseProvider();
     await userEvent.click(await screen.findByLabelText("API key"));
     await userEvent.paste("k".repeat(513));
     await add();
@@ -69,7 +94,7 @@ describe("add model connection form (B7)", () => {
     await userEvent.clear(screen.getByLabelText("API key"));
     await userEvent.type(screen.getByLabelText("API key"), "12345678");
     await add();
-    await waitFor(() => expect(JSON.parse(body)).toEqual({ provider: "fake", api_key: "12345678" }));
+    await waitFor(() => expect(JSON.parse(body)).toEqual({ provider: "openrouter", api_key: "12345678" }));
   });
 
   it("keeps the chosen provider after a save and clears only the key", async () => {
@@ -77,9 +102,7 @@ describe("add model connection form (B7)", () => {
       ...base,
       "POST /v1/model-connections": json(201, { id: "c2", provider: "openrouter", status: "pending_verification", created_at: "" }),
     });
-    const provider = await screen.findByLabelText("Provider");
-    await userEvent.clear(provider);
-    await userEvent.type(provider, "openrouter");
+    await chooseProvider("openrouter");
     await userEvent.type(screen.getByLabelText("API key"), "sk-test-123456");
     await add();
     await waitFor(() => expect(screen.getByLabelText("API key")).toHaveValue(""));
@@ -91,6 +114,7 @@ describe("add model connection form (B7)", () => {
       ...base,
       "POST /v1/model-connections": json(422, { code: "invalid_request", message: "This provider is not supported.", request_id: "req-8" }),
     });
+    await chooseProvider();
     await userEvent.type(await screen.findByLabelText("API key"), "sk-test-123456");
     await add();
     expect(await screen.findByText("This provider is not supported. (ref req-8)")).toBeInTheDocument();

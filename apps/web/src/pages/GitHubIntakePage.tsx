@@ -11,8 +11,11 @@ import { Label } from "../components/ui/label";
 import {
   isAccessRevoked,
   githubKeys,
+  useAvailableGitHubInstallations,
   useGitHubInstallations,
+  useGitHubRefs,
   useGitHubRepositories,
+  useResolvedGitHubRef,
   useImportRepository,
   useRegisterGitHubInstallation,
 } from "../features/github/hooks";
@@ -30,6 +33,7 @@ export function GitHubIntakePage() {
   const project = useProject(projectId);
   const qc = useQueryClient();
   const { account_id } = useSession();
+  const available = useAvailableGitHubInstallations();
   const installations = useGitHubInstallations();
   const register = useRegisterGitHubInstallation();
   const [connectionId, setConnectionId] = useState<string | null>(null);
@@ -44,11 +48,21 @@ export function GitHubIntakePage() {
   const installationInputId = useId();
   const installationHintId = `${installationInputId}-hint`;
 
-  const active = (installations.data?.items ?? []).filter((i) => i.state === "active");
+  const connected = installations.data?.items ?? [];
+  const active = connected.filter((i) => i.state === "active");
+  const accounts = available.data?.items ?? [];
+  // A login is what a person recognises; the numeric installation id stays for the troubleshooting note below.
+  const loginFor = (installationId: string) =>
+    accounts.find((a) => a.installation_id === installationId)?.account_login ?? null;
+  const nameFor = (installationId: string) => loginFor(installationId) ?? `Installation ${installationId}`;
   const chosen = active.find((i) => i.id === connectionId) ?? null;
   const repositoryList = useGitHubRepositories(chosen?.id ?? null);
   const importRepository = useImportRepository(projectId);
   const selectedRepository = repositoryList.data?.items.find((r) => r.full_name === repository) ?? null;
+  // The branches and tags the repository offers, and the commit the chosen one names right now. Reading the commit is
+  // what lets the screen name an immutable snapshot before anything is imported.
+  const refs = useGitHubRefs(chosen?.id ?? null, selectedRepository?.full_name ?? null);
+  const resolved = useResolvedGitHubRef(chosen?.id ?? null, selectedRepository?.full_name ?? null, ref === "" ? null : ref);
 
   // The first active installation is the one an owner almost always means; a single one needs no choice at all.
   // A choice that is no longer active (revoked since) falls back to the first one that still is.
@@ -65,6 +79,14 @@ export function GitHubIntakePage() {
     }
   }, [listError, qc, account_id]);
   const repositoryProblem = repositoryList.isError ? describeError(repositoryList.error) : revokedNotice;
+
+  async function connect(id: string) {
+    try {
+      await register.mutateAsync(id);
+    } catch {
+      /* the mutation error is rendered above the list */
+    }
+  }
 
   async function submitInstallation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -120,60 +142,94 @@ export function GitHubIntakePage() {
         nothing is written back and nothing is cloned onto your machine.
       </p>
 
-      <section aria-labelledby="installations-h" className="mt-6 rounded-lg border border-border bg-surface">
-        <h2 id="installations-h" className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold">
-          <ShieldCheck size={15} aria-hidden="true" className="text-accent" /> Installations
+      <section aria-labelledby="accounts-h" className="mt-6 rounded-lg border border-border bg-surface">
+        <h2 id="accounts-h" className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold">
+          <ShieldCheck size={15} aria-hidden="true" className="text-accent" /> GitHub accounts
         </h2>
 
-        {installations.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
-        {installations.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(installations.error)}</p>}
-        {installations.isSuccess && installations.data.items.length === 0 && (
+        {available.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
+        {available.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(available.error)}</p>}
+        {available.isSuccess && accounts.length === 0 && (
           <p className="px-4 py-4 text-sm text-fg-muted">
-            No installation yet. Install the TraceX GitHub App on the account that owns the repository, then register the
-            installation id below.
+            No GitHub account has given TraceX access yet. Install the TraceX GitHub App on the account that owns the
+            repository, then come back to this screen and the account appears here.
           </p>
         )}
-        {installations.isSuccess && installations.data.items.length > 0 && (
+        {available.isSuccess && accounts.length > 0 && (
           <ul className="divide-y divide-border">
-            {installations.data.items.map((i) => (
+            {accounts.map((a) => {
+              const known = connected.find((i) => i.installation_id === a.installation_id) ?? null;
+              const busy = register.isPending && register.variables === a.installation_id;
+              return (
+                <li key={a.installation_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <span className="text-sm font-medium">{a.account_login ?? `Installation ${a.installation_id}`}</span>
+                  {a.account_type !== null && <span className="text-xs text-fg-subtle">{a.account_type}</span>}
+                  {a.suspended && <Badge tone="warn">suspended</Badge>}
+                  {!a.suspended && a.registered && <Badge tone="ok">connected</Badge>}
+                  {!a.suspended && !a.registered && <Badge tone="neutral">not connected</Badge>}
+                  <span className="ml-auto text-xs text-fg-subtle">
+                    {Object.entries(a.permissions).map(([scope, level]) => `${scope} ${level}`).join(" · ") || "no permissions recorded"}
+                  </span>
+                  {known !== null && (
+                    <span className="w-full text-xs text-fg-subtle sm:w-auto">Connected {formatDate(known.created_at)}</span>
+                  )}
+                  {!a.registered && !a.suspended && (
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void connect(a.installation_id)}>
+                      {busy ? "Connecting…" : "Connect"}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {register.isError && <p role="alert" className="px-4 pb-3 text-xs text-danger">{describeError(register.error)}</p>}
+        {register.isSuccess && (
+          <p role="status" className="px-4 pb-3 text-xs text-ok">
+            {nameFor(register.data.installation_id)} is connected. Choose a repository below.
+          </p>
+        )}
+
+        {/* A connection GitHub withdrew is still listed, because a review that pointed at it has to say why it cannot read. */}
+        {connected.some((i) => i.state !== "active") && (
+          <ul className="divide-y divide-border border-t border-border">
+            {connected.filter((i) => i.state !== "active").map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="text-sm font-medium">Installation {i.installation_id}</span>
-                <Badge tone={i.state === "active" ? "ok" : "neutral"}>{i.state}</Badge>
-                <span className="font-mono text-[0.6875rem] text-fg-subtle">{i.id.slice(0, 8)}</span>
-                <span className="ml-auto text-xs text-fg-subtle">
-                  {Object.entries(i.permissions).map(([scope, level]) => `${scope} ${level}`).join(" · ") || "no permissions recorded"}
-                </span>
-                <span className="w-full text-xs text-fg-subtle sm:w-auto">Registered {formatDate(i.created_at)}</span>
+                <span className="text-sm">{nameFor(i.installation_id)}</span>
+                <Badge tone="warn">{i.state}</Badge>
+                <span className="ml-auto text-xs text-fg-subtle">Grant access on GitHub again to read from this account.</span>
               </li>
             ))}
           </ul>
         )}
 
-        <form className="flex flex-wrap items-end gap-3 border-t border-border px-4 py-3" noValidate onSubmit={(e) => void submitInstallation(e)}>
-          <div className="min-w-[12rem] flex-1">
-            <Label htmlFor={installationInputId}>Installation id</Label>
-            <Input
-              id={installationInputId}
-              name="installation_id"
-              inputMode="numeric"
-              autoComplete="off"
-              value={installationId}
-              onChange={(e) => setInstallationId(e.target.value)}
-              disabled={register.isPending}
-              aria-describedby={installationHintId}
-              aria-invalid={installationError ? true : undefined}
-            />
-            <p id={installationHintId} className="mt-1 text-xs text-fg-subtle">
-              The number GitHub shows for the App installation. It must grant contents and metadata read only.
-            </p>
-          </div>
-          <Button type="submit" size="sm" disabled={register.isPending}>
-            {register.isPending ? "Registering…" : "Register installation"}
-          </Button>
-        </form>
-        {installationError && <p role="alert" className="px-4 pb-3 text-xs text-danger">{installationError}</p>}
-        {register.isError && <p role="alert" className="px-4 pb-3 text-xs text-danger">{describeError(register.error)}</p>}
-        {register.isSuccess && <p role="status" className="px-4 pb-3 text-xs text-ok">Installation {register.data.installation_id} is registered.</p>}
+        <details className="border-t border-border px-4 py-3">
+          <summary className="cursor-pointer text-xs text-fg-muted">Connection troubleshooting: register an installation id</summary>
+          <form className="mt-3 flex flex-wrap items-end gap-3" noValidate onSubmit={(e) => void submitInstallation(e)}>
+            <div className="min-w-[12rem] flex-1">
+              <Label htmlFor={installationInputId}>Installation id</Label>
+              <Input
+                id={installationInputId}
+                name="installation_id"
+                inputMode="numeric"
+                autoComplete="off"
+                value={installationId}
+                onChange={(e) => setInstallationId(e.target.value)}
+                disabled={register.isPending}
+                aria-describedby={installationHintId}
+                aria-invalid={installationError ? true : undefined}
+              />
+              <p id={installationHintId} className="mt-1 text-xs text-fg-subtle">
+                The number GitHub shows for the App installation. It must grant contents and metadata read only. Use this
+                when the account list above cannot be read.
+              </p>
+            </div>
+            <Button type="submit" size="sm" variant="outline" disabled={register.isPending}>
+              {register.isPending ? "Registering…" : "Register installation"}
+            </Button>
+          </form>
+          {installationError && <p role="alert" className="mt-2 text-xs text-danger">{installationError}</p>}
+        </details>
       </section>
 
       <section aria-labelledby="import-h" className="mt-4 rounded-lg border border-border bg-surface p-4">
@@ -183,13 +239,13 @@ export function GitHubIntakePage() {
         <p className="mt-1 text-xs text-fg-muted">Pick a repository the installation can read, and the commit to import. The default branch is used when you name none.</p>
 
         {active.length === 0 && (
-          <p className="mt-2 text-xs text-fg-subtle">Register an active installation above to choose a repository.</p>
+          <p className="mt-2 text-xs text-fg-subtle">Connect a GitHub account above to choose a repository.</p>
         )}
 
         <form className="mt-3 space-y-3" noValidate onSubmit={(e) => void submitImport(e)}>
           {active.length > 1 && (
             <div className="max-w-md">
-              <Label htmlFor="intake-installation">Installation</Label>
+              <Label htmlFor="intake-installation">GitHub account</Label>
               <select
                 id="intake-installation"
                 className={selectClass}
@@ -197,7 +253,7 @@ export function GitHubIntakePage() {
                 onChange={(e) => { setConnectionId(e.target.value); setRepository(""); setRevokedNotice(null); }}
               >
                 {active.map((i) => (
-                  <option key={i.id} value={i.id}>Installation {i.installation_id}</option>
+                  <option key={i.id} value={i.id}>{nameFor(i.installation_id)}</option>
                 ))}
               </select>
             </div>
@@ -212,7 +268,14 @@ export function GitHubIntakePage() {
               onChange={(e) => setRepository(e.target.value)}
               disabled={chosen === null || repositoryList.isPending}
             >
-              <option value="">{repositoryList.isPending ? "Loading repositories…" : "Choose a repository"}</option>
+              {/* A query with nothing to ask about never leaves pending, so the label says which thing is missing. */}
+              <option value="">
+                {chosen === null
+                  ? "Connect a GitHub account first"
+                  : repositoryList.isPending
+                    ? "Loading repositories…"
+                    : "Choose a repository"}
+              </option>
               {(repositoryList.data?.items ?? []).map((r) => (
                 <option key={r.repository_id} value={r.full_name}>
                   {r.full_name}{r.private ? " (private)" : ""}
@@ -226,22 +289,42 @@ export function GitHubIntakePage() {
           </div>
 
           <div className="max-w-md">
-            <Label htmlFor={refId}>Ref</Label>
-            <Input
+            <Label htmlFor={refId}>Branch or tag</Label>
+            <select
               id={refId}
-              name="ref"
-              autoComplete="off"
+              className={selectClass}
               value={ref}
-              placeholder={selectedRepository?.default_branch ?? "default branch"}
               onChange={(e) => setRef(e.target.value)}
-              disabled={importRepository.isPending}
+              disabled={importRepository.isPending || selectedRepository === null || refs.isPending}
               aria-describedby={`${refId}-hint`}
-            />
-            <p id={`${refId}-hint`} className="mt-1 text-xs text-fg-subtle">A branch, tag or commit. Leave it empty for the repository&apos;s default branch.</p>
+            >
+              <option value="">
+                {selectedRepository === null ? "Choose a repository first" : `Default branch (${selectedRepository.default_branch})`}
+              </option>
+              {(refs.data?.branches ?? []).map((b) => (
+                <option key={`branch-${b}`} value={b}>{b}</option>
+              ))}
+              {(refs.data?.tags ?? []).map((t) => (
+                <option key={`tag-${t}`} value={`refs/tags/${t}`}>tag {t}</option>
+              ))}
+            </select>
+            <p id={`${refId}-hint`} className="mt-1 text-xs text-fg-subtle">The branch or tag to read. The commit it names is resolved before anything is imported.</p>
+            {refs.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(refs.error)}</p>}
+            {selectedRepository !== null && resolved.isPending && (
+              <p role="status" className="mt-1 text-xs text-fg-muted">Resolving the commit…</p>
+            )}
+            {resolved.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(resolved.error)}</p>}
+            {resolved.isSuccess && (
+              // The date is the committer date GitHub reports; a payload without one says the commit and nothing else.
+              <p className="mt-1 text-xs text-fg-muted">
+                Will read commit <span className="font-mono">{resolved.data.commit.slice(0, 12)}</span>
+                {resolved.data.committed_at !== null && ` · committed ${formatDate(resolved.data.committed_at)}`}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={importRepository.isPending || chosen === null || selectedRepository === null}>
+            <Button type="submit" disabled={importRepository.isPending || chosen === null || selectedRepository === null || !resolved.isSuccess}>
               <PlayCircle size={14} aria-hidden="true" /> {importRepository.isPending ? "Importing…" : "Import repository"}
             </Button>
             {selectedRepository?.private && (

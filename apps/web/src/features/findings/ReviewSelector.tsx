@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router";
 import type { Scan } from "../../api/client";
 import { Label } from "../../components/ui/label";
+import { formatDate } from "../../lib/date";
 import { useScans } from "../scans/hooks";
 
 /**
@@ -27,6 +28,15 @@ export function useSelectedReview(projectId: string) {
   return { scans, items, scanId, choose };
 }
 
+/** How a review reads in a list: newest first, so the first one is the latest, and the rest are dated by their end. */
+export function reviewLabel(scan: Scan, index: number): string {
+  if (index === 0) return `Latest review · ${scan.state}`;
+  if (scan.ended_at !== null && scan.ended_at !== undefined && scan.ended_at !== "") {
+    return `Review of ${formatDate(scan.ended_at)} · ${scan.state}`;
+  }
+  return `Review · ${scan.state}`;
+}
+
 /** A native select: the platform gives it the keyboard, the announcement and the phone behaviour for free. */
 export function ReviewSelector({ scans, value, onChange }: { scans: Scan[]; value: string; onChange: (scanId: string) => void }) {
   return (
@@ -39,8 +49,10 @@ export function ReviewSelector({ scans, value, onChange }: { scans: Scan[]; valu
         className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
       >
         {scans.length === 0 && <option value="">No reviews yet</option>}
-        {scans.map((s) => (
-          <option key={s.scan_id} value={s.scan_id}>{s.scan_id} · {s.state}</option>
+        {scans.map((s, i) => (
+          // Named the way a person names a review: the newest is "Latest review", the rest by when they ended. The id is
+          // the option's value, never its label, because a UUID in a list is not a name.
+          <option key={s.scan_id} value={s.scan_id}>{reviewLabel(s, i)}</option>
         ))}
       </select>
     </div>

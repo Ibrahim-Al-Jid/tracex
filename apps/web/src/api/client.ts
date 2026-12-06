@@ -208,6 +208,12 @@ export const deleteProject = (c: ApiClient, id: string) =>
 export const restoreProject = (c: ApiClient, id: string) =>
   c.request<Project>("POST", `/v1/projects/${encodeURIComponent(id)}/restore`);
 export const listConnections = (c: ApiClient) => c.request<{ items: ModelConnection[] }>("GET", "/v1/model-connections");
+
+/**
+ * The provider ids this deployment accepts, read from the catalogue the gateway dispatches to. The form offers these and
+ * nothing else: a free-text provider lets someone name one nothing serves, and the connection is created and then fails.
+ */
+export const listModelProviders = (c: ApiClient) => c.request<{ items: string[] }>("GET", "/v1/model-connections/providers");
 export const createConnection = (c: ApiClient, body: ConnectionBody) => c.request<ModelConnection>("POST", "/v1/model-connections", body);
 export const verifyConnection = (c: ApiClient, id: string) =>
   c.request<ConnectionVerification>("POST", `/v1/model-connections/${encodeURIComponent(id)}/verify`);
@@ -269,6 +275,12 @@ export interface TracexReport {
   status: string;
   generated_at: string;
   snapshot_digest: string;
+  /**
+   * The artifact version this review read, written at publish from the version the attempt actually opened. Reports
+   * published before the field existed do not carry it, so it is optional and the screens say so rather than guess one
+   * from the digest: two uploads can normalize to the same digest.
+   */
+  artifact_version_id?: string | null;
   scopes: { scope_id: string; asset_id: string; perspective: string }[];
   findings: ReportFinding[];
   coverage: { counts: Record<string, number>; records: CoverageRecord[] };
@@ -335,11 +347,42 @@ export interface GitHubIntake {
   commit: string;
   ref: string;
 }
+/**
+ * What the App can see on GitHub. A person recognises an account login, not a numeric installation id, so the screen
+ * offers these and keeps the id for troubleshooting only.
+ */
+export interface AvailableInstallation {
+  installation_id: string;
+  account_login: string | null;
+  account_type: string | null;
+  permissions: Record<string, string>;
+  suspended: boolean;
+  registered: boolean;
+  claimed: boolean;
+  read_only: boolean;
+}
+export const listAvailableGitHubInstallations = (c: ApiClient) =>
+  c.request<{ items: AvailableInstallation[] }>("GET", "/v1/github/available-installations");
 export const listGitHubInstallations = (c: ApiClient) =>
   c.request<GitHubInstallationList>("GET", "/v1/github/installations");
 export const registerGitHubInstallation = (c: ApiClient, installationId: string) =>
   c.request<GitHubInstallation>("POST", "/v1/github/installations", { installation_id: installationId });
 export const listGitHubRepositories = (c: ApiClient, connectionId: string) =>
   c.request<{ items: GitHubRepository[] }>("GET", `/v1/github/installations/${encodeURIComponent(connectionId)}/repositories`);
+/** The branches and tags a repository offers, so the screen offers them rather than asking for free text. */
+export interface GitHubRefs { repository: string; branches: string[]; tags: string[] }
+/** What a ref names right now. Reading it writes nothing; it is the commit a review would pin. */
+export interface ResolvedGitHubRef { repository: string; ref: string; commit: string; committed_at: string | null }
+const repositoryPath = (connectionId: string, repository: string) => {
+  const [owner, name] = repository.split("/");
+  return `/v1/github/installations/${encodeURIComponent(connectionId)}/repositories/${encodeURIComponent(owner ?? "")}/${encodeURIComponent(name ?? "")}`;
+};
+export const listGitHubRefs = (c: ApiClient, connectionId: string, repository: string) =>
+  c.request<GitHubRefs>("GET", `${repositoryPath(connectionId, repository)}/refs`);
+export const resolveGitHubRef = (c: ApiClient, connectionId: string, repository: string, ref: string | null) =>
+  c.request<ResolvedGitHubRef>(
+    "GET",
+    `${repositoryPath(connectionId, repository)}/resolve${ref === null || ref === "" ? "" : `?ref=${encodeURIComponent(ref)}`}`,
+  );
 export const importGitHubRepository = (c: ApiClient, projectId: string, body: GitHubIntakeBody) =>
   c.request<GitHubIntake>("POST", `/v1/projects/${encodeURIComponent(projectId)}/github-intakes`, body);

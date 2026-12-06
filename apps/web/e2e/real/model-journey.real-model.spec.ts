@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+import { ARCHIVE_PATH, createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * The real-model journey (B7): the same path as model-scan.real.spec.ts, but with a connection to a real provider
@@ -31,7 +30,8 @@ test("verifies a real provider connection, pins it to a scan and opens a report 
   await signInAs(page, email);
 
   await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByLabel("Provider").fill(provider);
+  // The provider is a choice of what the deployment serves, not a text field.
+  await page.getByLabel("Provider").selectOption(provider);
   await page.getByLabel("API key", { exact: true }).fill(key);
   await page.getByRole("button", { name: "Add connection" }).click();
   await expect(page.getByLabel("API key", { exact: true })).toHaveValue("");
@@ -48,13 +48,13 @@ test("verifies a real provider connection, pins it to a scan and opens a report 
 
   const scanRequest = page.waitForRequest((r) => r.method() === "POST" && /\/v1\/projects\/[^/]+\/scans$/.test(r.url()));
   await page.getByLabel("Model connection").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
   const body = (await scanRequest).postDataJSON() as { model_connection_id: string | null };
   expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);
 
-  const openReport = page.getByRole("link", { name: /Open report/ });
-  await expect(openReport).toBeVisible({ timeout: 480_000 });
-  await openReport.click();
+  const openResults = page.getByRole("link", { name: /Open results/ });
+  await expect(openResults).toBeVisible({ timeout: 480_000 });
+  await openResults.click();
   await expect(page.getByRole("heading", { name: "Model use" })).toBeVisible();
   // The report names the provider that was pinned, and it has to say the model was called. A key was set and the
   // connection is ready, so a report that records no call did not exercise the model path: that is a failed journey,

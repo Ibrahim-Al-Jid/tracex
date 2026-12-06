@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { expect, signInAs, test } from "./support";
 
 /**
  * Phase 1 journeys against a real API, a real database and a real worker. The mock suite in `e2e/journeys.spec.ts`
@@ -26,12 +27,24 @@ test.beforeAll(async ({ request }) => {
   expect(res.status(), await res.text()).toBe(201);
 });
 
+// The sign-in itself is the shared one, so these five tests spend one login token between them instead of five.
 async function signIn(page: Page) {
-  await page.goto("/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await signInAs(page, email);
+}
+
+/**
+ * Names a new project. This file carries its own helpers rather than importing them, so it repeats the rule
+ * `support.ts` applies: the form is open on an account with no projects and behind an action once the list has loaded,
+ * so this waits for whichever appears before deciding which one to use.
+ */
+async function openProjectForm(page: Page) {
+  const name = page.getByLabel("Project name");
+  const opener = page.getByRole("button", { name: "Create a project" });
+  await expect(name.or(opener).first()).toBeVisible();
+  if (await name.count() === 0) {
+    await opener.click();
+  }
+  await name.fill("");
 }
 
 test("signs in and lands on the projects screen", async ({ page }) => {
@@ -41,12 +54,13 @@ test("signs in and lands on the projects screen", async ({ page }) => {
 
 test("creates a project and lands on its workspace", async ({ page }) => {
   await signIn(page);
+  await openProjectForm(page);
   await page.getByLabel("Project name").fill("e2e-workspace");
   await page.getByRole("button", { name: "New Project" }).click();
   // Creating a project opens it, so the workspace is the next screen, not the list.
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/overview$/);
   await expect(page.getByRole("heading", { name: "e2e-workspace" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Uploaded snapshots" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a review" })).toBeVisible();
 });
 
 test("uploads an archive, runs the review and reads the report it produced", async ({ page }) => {
@@ -59,17 +73,19 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   await page.getByRole("button", { name: "Upload archive" }).click();
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole("button", { name: "Start scan" }).click();
-  await expect(page.getByRole("heading", { name: "Scan" })).toBeVisible();
+  await page.getByRole("button", { name: "Start review" }).click();
+  // Substring matching made "Scan" match the overview's "Scans" heading, so this asserts the review screen exactly.
+  await expect(page.getByRole("heading", { name: /^Review( in progress)?$/ })).toBeVisible();
 
   // The worker runs the real pipeline: ingest, static analysis, report.
-  const openReport = page.getByRole("link", { name: /Open report/ });
-  await expect(openReport).toBeVisible({ timeout: 180_000 });
-  await openReport.click();
+  const openResults = page.getByRole("link", { name: /Open results/ });
+  await expect(openResults).toBeVisible({ timeout: 180_000 });
+  await openResults.click();
 
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  // Results are one screen: the stored report and its findings, at the review's own address.
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Coverage" })).toBeVisible();
-  const coverageRows = page.locator("table tbody tr");
+  const coverageRows = page.getByRole("region", { name: "Coverage" }).locator("tbody tr");
   await expect(coverageRows.first()).toBeVisible();
   const rowCount = await coverageRows.count();
   expect(rowCount).toBeGreaterThan(0);
@@ -85,7 +101,7 @@ test("uploads an archive, runs the review and reads the report it produced", asy
 
   // Reload parity: the same stored report comes back.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(coverageRows).toHaveCount(rowCount);
 });
 

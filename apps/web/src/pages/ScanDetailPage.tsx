@@ -35,6 +35,11 @@ export function ScanDetailPage() {
 
   const s = q.data;
   const live = s.state === "queued" || s.state === "running";
+  // The stage to speak for the review right now: the one running, else the first waiting, else the last to report.
+  const current =
+    s.stages.find((stage) => stage.state === "running") ??
+    s.stages.find((stage) => stage.state === "queued") ??
+    [...s.stages].reverse().find((stage) => stage.state !== "skipped");
 
   return (
     <section aria-labelledby="scan-h">
@@ -43,12 +48,14 @@ export function ScanDetailPage() {
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <span aria-current="page" className="font-mono text-fg-muted">{scanId}</span>
+        <span aria-current="page" className="text-fg-muted">Review</span>
       </nav>
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 id="scan-h" className="text-2xl font-semibold tracking-tight">Scan</h1>
+          <h1 id="scan-h" className="text-2xl font-semibold tracking-tight">
+            {live ? "Review in progress" : "Review"}
+          </h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
             <Badge tone={runTone[s.state] ?? "neutral"}>{s.state}</Badge>
             {s.partial && s.state !== "partial" && <Badge tone="warn">partial</Badge>}
@@ -63,10 +70,17 @@ export function ScanDetailPage() {
         )}
       </div>
 
-      <p role="status" className="mt-3 text-sm text-fg-muted">{s.message}</p>
+      {/* One current activity: what is happening now, or how it ended. The stages behind it are history. */}
+      <p role="status" className="mt-3 max-w-prose text-sm text-fg-muted">
+        {current ? `${current.label}: ${current.message ?? current.state}` : s.message}
+      </p>
       {cancel.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(cancel.error)}</p>}
 
-      <ol className="mt-6 space-y-0 rounded-lg border border-border bg-surface">
+      <details className="mt-6" open={!live}>
+        <summary className="inline-flex min-h-6 cursor-pointer items-center text-sm text-fg-muted">
+          Stage history ({s.stages.length})
+        </summary>
+        <ol className="mt-2 space-y-0 rounded-lg border border-border bg-surface">
         {s.stages.map((stage, i) => {
           const Icon = stageIcon[stage.state] ?? CircleDashed;
           return (
@@ -84,7 +98,8 @@ export function ScanDetailPage() {
             </li>
           );
         })}
-      </ol>
+        </ol>
+      </details>
 
       {s.agents.length > 0 && (
         <section aria-labelledby="agents-h" className="mt-6">
@@ -112,10 +127,10 @@ export function ScanDetailPage() {
       )}
 
       {s.report_available && (
-        <div className="mt-4">
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/projects/${projectId}/scans/${scanId}/report`}>
-              <CheckCircle2 size={14} aria-hidden="true" className="text-ok" /> Open report
+        <div className="mt-6">
+          <Button asChild size="sm">
+            <Link to={`/projects/${projectId}/reviews/${scanId}`}>
+              <CheckCircle2 size={14} aria-hidden="true" /> Open results
             </Link>
           </Button>
         </div>

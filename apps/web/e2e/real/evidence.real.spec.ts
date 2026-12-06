@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+import { ARCHIVE_PATH, createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * The explorer against a real API, a real worker and the evidence the pipeline actually stored. What the mock suite
@@ -14,14 +13,16 @@ test("reads the evidence a real review stored, and opens one row", async ({ page
   await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
   await page.getByRole("button", { name: "Upload archive" }).click();
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
 
-  // The worker runs the real pipeline; the report link is what proves the review finished.
-  await expect(page.getByRole("link", { name: /Open report/ })).toBeVisible({ timeout: 180_000 });
+  // The worker runs the real pipeline; the results link is what proves the review finished.
+  await expect(page.getByRole("link", { name: /Open results/ })).toBeVisible({ timeout: 180_000 });
 
   await page.goto(`/projects/${projectId}/evidence`);
   await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
-  await expect(page.getByText(/^Review /)).toBeVisible();
+  // The review is named by the selector beside this line, and the line uses the same words: the newest review is
+  // "Latest review", never a second name for the review the selector is showing.
+  await expect(page.getByText(/^Latest review · .* loaded$/)).toBeVisible();
 
   const openRow = page.getByRole("button", { name: /^Open evidence / });
   // This archive is the one the suite uses because it produces findings, so a finished review that stored no evidence

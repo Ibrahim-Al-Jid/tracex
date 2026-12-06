@@ -17,12 +17,19 @@ function setup(path = "/") {
 }
 
 describe("landing page", () => {
-  it("says what can be reviewed, how a review runs, what it does not do, and what happens to the code", () => {
+  it("leads with the outcome, then what can be reviewed, what it does not do, and what happens to the code", () => {
     setup();
+    expect(screen.getByRole("heading", { level: 1, name: "Evidence-first security review of source code" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What you can review" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "How a review works" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What it does not do" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your code stays yours" })).toBeInTheDocument();
+  });
+
+  it("does not walk a newcomer through the engine, or name the internal milestone", () => {
+    setup();
+    // The stages are the report's business once there is a report; the way in is one scope line and a sign-in form.
+    expect(screen.queryByRole("heading", { name: "How a review works" })).toBeNull();
+    expect(screen.queryByText(/Phase 1/)).toBeNull();
   });
 
   it("names the inputs and the framework scope it actually supports", () => {

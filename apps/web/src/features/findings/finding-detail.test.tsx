@@ -39,9 +39,26 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={createTestRouter(path)} /></AppProviders>);
 }
 
+const report = {
+  schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-03T10:20:00Z",
+  snapshot_digest: "a".repeat(64), scopes: [], partial: false, exclusions: [], comparison: {}, code_index: {}, limitations: [],
+  coverage: { counts: { executed: 1, skipped: 0 }, records: [{ check_id: "CHK-001", state: "executed", reason: null, eligible_count: 1, reviewed_count: 1 }] },
+  not_applicable: [],
+  findings: [
+    {
+      finding_id: "f1", fingerprint: "fp1", weakness_id: "WK-014", validation_state: "needs_review",
+      locator: { path: "server.js", start_line: 6, end_line: 6 }, evidence_digest: "c".repeat(64), merged_observations: 1,
+      severity: "high", confidence: "medium", priority: "P1", occurrence_id: "o1", needs_review: true, lifecycle: "new",
+      suggested_resolution: "Remove httpOnly: false so the session cookie is not readable from page scripts.",
+      evidence: [{ id: "e1", locator: { path: "server.js", start_line: 6 }, content_digest: "c".repeat(64), source_kind: "tool_observation" }],
+    },
+  ],
+};
+
 const shell: Record<string, Handler | Response> = {
   "GET /v1/projects/p1": json(200, project),
   "GET /v1/projects/p1/scans": json(200, { items: [scan], next_cursor: null }),
+  "GET /v1/projects/p1/scans/s1/report": json(200, report),
 };
 
 describe("finding detail", () => {
@@ -52,17 +69,86 @@ describe("finding detail", () => {
     });
 
     const main = within(await screen.findByRole("main"));
-    expect(await main.findByRole("heading", { name: /WK-014/ })).toBeInTheDocument();
+    // The heading is the issue, not its registry key, and the key stays beside it as secondary text.
+    expect(await main.findByRole("heading", { name: "Session cookie without the HttpOnly attribute" })).toBeInTheDocument();
+    // The check key is provenance now, not a label on the page face.
+    const provenance = main.getByText("Technical provenance").closest("details") as HTMLElement;
+    expect(within(provenance).getByText("WK-014")).toBeInTheDocument();
+    // What the check observed, in words a reader can act on.
+    expect(main.getByText(/sets cookie.httpOnly to false/)).toBeInTheDocument();
+    // Where it looked, said the way the rest of the app says it: once at the top, once on the evidence row itself.
+    expect(main.getAllByText("server.js, line 6")).toHaveLength(2);
     expect(main.getByText("high")).toBeInTheDocument();
-    expect(main.getByText("needs review")).toBeInTheDocument();
+    expect(main.getByText("Needs review")).toBeInTheDocument();
     expect(main.getByText("P1")).toBeInTheDocument();
+    // The fix the review supplied, on the screen where the reader decides what to do about it.
+    expect(main.getByText("Suggested fix")).toBeInTheDocument();
+    expect(main.getByText(/Remove httpOnly: false/)).toBeInTheDocument();
     expect(main.getByText("62.50")).toBeInTheDocument();
 
     const evidence = main.getByRole("heading", { name: "Evidence" }).parentElement;
     expect(evidence).not.toBeNull();
-    expect(within(evidence as HTMLElement).getByText(/"path":"server.js","start_line":6/)).toBeInTheDocument();
-    expect(within(evidence as HTMLElement).getAllByText(/^c{64}$/)).toHaveLength(1);
-    expect(within(evidence as HTMLElement).getByText(/^d{64}$/)).toBeInTheDocument();
+    expect(within(evidence as HTMLElement).getByText("server.js, line 6")).toBeInTheDocument();
+    expect(within(evidence as HTMLElement).getByText("app.js, line 4")).toBeInTheDocument();
+    // The full digest is one hover away, and the source text is stated as not kept rather than invented.
+    expect(within(evidence as HTMLElement).getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
+    expect(within(evidence as HTMLElement).getByText("dddddddddddd…")).toHaveAttribute("title", "d".repeat(64));
+    expect(within(evidence as HTMLElement).getByText(/not the source text, so no snippet is shown/)).toBeInTheDocument();
+    // Each row reaches its own record on this review.
+    const links = within(evidence as HTMLElement).getAllByRole("link", { name: "Open this evidence record" });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", "/projects/p1/evidence?review=s1&evidence=e1");
+    expect(links[1]).toHaveAttribute("href", "/projects/p1/evidence?review=s1&evidence=e2");
+  });
+
+  it("keeps two observations at one location apart instead of merging them", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, {
+        ...finding,
+        evidence: [
+          { id: "e1", locator: { path: "server.js", start_line: 6 }, content_digest: "c".repeat(64), source_kind: "tool_observation" },
+          { id: "e2", locator: { path: "server.js", start_line: 6 }, content_digest: "d".repeat(64), source_kind: "agent_observation" },
+        ],
+      }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    const evidence = (await main.findByRole("heading", { name: "Evidence" })).parentElement as HTMLElement;
+    // One location, said once, with the count of records the review stored there.
+    expect(within(evidence).getAllByText("server.js, line 6")).toHaveLength(1);
+    expect(within(evidence).getByText("2 observations at this location")).toBeInTheDocument();
+    // Both records survive, each with its own kind, digest and record link.
+    expect(within(evidence).getByText("tool_observation")).toBeInTheDocument();
+    expect(within(evidence).getByText("agent_observation")).toBeInTheDocument();
+    const links = within(evidence).getAllByRole("link", { name: "Open this evidence record" });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/projects/p1/evidence?review=s1&evidence=e1",
+      "/projects/p1/evidence?review=s1&evidence=e2",
+    ]);
+  });
+
+  it("says a finding with no evidence rows cannot be verified", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, { ...finding, evidence: [] }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByText(/carries no evidence rows, so there is no location to check/)).toBeInTheDocument();
+  });
+
+  it("says so when this build has no name or meaning for the code, instead of inventing one", async () => {
+    setup("/projects/p1/findings/f9?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f9": json(200, { ...finding, finding_id: "f9", weakness_id: "WK-999" }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    // An unknown code is still shown as itself: in the heading, in the breadcrumb and in provenance.
+    expect((await main.findAllByText("WK-999")).length).toBeGreaterThanOrEqual(2);
+    expect(main.getByText("(no name recorded in this build)")).toBeInTheDocument();
+    expect(main.getByText(/no description recorded for this check/)).toBeInTheDocument();
   });
 
   it("reads the review named in the address", async () => {
@@ -70,7 +156,46 @@ describe("finding detail", () => {
       ...shell,
       "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
     });
-    expect(await screen.findByText(/Review s1/)).toBeInTheDocument();
+    // The review is named by when it ran, not by its id.
+    expect(await screen.findByText(/Reviewed /)).toBeInTheDocument();
+  });
+
+  it("shows no suggested fix when the review's report is not readable, without inventing one", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/scans": json(200, { items: [scan], next_cursor: null }),
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
+      "GET /v1/projects/p1/scans/s1/report": json(409, { code: "report_not_ready", message: "The report is not ready yet." }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByRole("heading", { name: "Session cookie without the HttpOnly attribute" })).toBeInTheDocument();
+    expect(main.queryByText("Suggested fix")).not.toBeInTheDocument();
+  });
+
+  it("asks for no report at all when no review is selected, rather than for an empty id", async () => {
+    // Rendering alone cannot catch this: the value is read through data?, so a 404 on `/scans//report` looks like
+    // "nothing to show". This asserts the request was never made.
+    const calls: string[] = [];
+    const f = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push(`${init.method} ${url}`);
+      const key = `${init.method} ${url}`;
+      const h = key === "GET /v1/session" ? SESSION.clone() : key === "GET /v1/projects/p1" ? json(200, project) : undefined;
+      if (h === undefined) throw new Error(`unexpected request ${key}`);
+      return h;
+    });
+    const client = new ApiClient(f as unknown as typeof fetch);
+    const queryClient: QueryClient = createQueryClient();
+    render(
+      <AppProviders client={client} queryClient={queryClient}>
+        <RouterProvider router={createTestRouter("/projects/p1/findings/f1")} />
+      </AppProviders>,
+    );
+
+    // The project has no reviews, so there is no review to read a report for.
+    expect(await screen.findByText("This project has no review to read a finding from.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.includes("/report"))).toEqual([]);
+    expect(calls.filter((c) => c.includes("scans//"))).toEqual([]);
   });
 
   it("says a finding that is not this project's does not exist", async () => {

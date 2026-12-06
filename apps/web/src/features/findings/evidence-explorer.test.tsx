@@ -55,10 +55,10 @@ describe("evidence explorer", () => {
       }),
     });
 
-    expect(await screen.findByText(/path: server\/app\.js, start_line: 6, end_line: 9/)).toBeInTheDocument();
+    expect(await screen.findByText("server/app.js, lines 6-9")).toBeInTheDocument();
     expect(screen.getByText("repository_file")).toBeInTheDocument();
     expect(screen.getByText("package_manifest")).toBeInTheDocument();
-    expect(screen.getByText(/path: package\.json, package: lodash/)).toBeInTheDocument();
+    expect(await screen.findByText("package.json (package: lodash)")).toBeInTheDocument();
     // The list shows a fingerprint, not the whole digest: the full one is read when a row is opened. The contract does
     // not name the digest algorithm, so the screen does not claim one. Hovering a fingerprint gives the whole value, the
     // way the report card does, without opening the row.
@@ -96,10 +96,10 @@ describe("evidence explorer", () => {
       },
     });
 
-    expect(await screen.findByText(/path: server\/app\.js/)).toBeInTheDocument();
+    expect(await screen.findByText("server/app.js, lines 6-9")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Load more evidence" }));
 
-    expect(await screen.findByText(/path: README\.md, start_line: 1/)).toBeInTheDocument();
+    expect(await screen.findByText("README.md, line 1")).toBeInTheDocument();
     expect(calls.filter((c) => c.includes("/evidence?cursor=cur-2"))).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Load more evidence" })).not.toBeInTheDocument());
   });
@@ -166,6 +166,25 @@ describe("evidence explorer", () => {
       }),
     });
 
-    expect(await screen.findByText("path: a.js, custom_key: x, start_line: 2")).toBeInTheDocument();
+    expect(await screen.findByText("a.js, line 2 (custom_key: x)")).toBeInTheDocument();
+  });
+
+  it("names the review it is reading exactly as the selector names it", async () => {
+    // Two reviews, oldest first as the API returns them. The newest is what the screen reads without a choice.
+    const older = { scan_id: "s1", state: "completed", message: "The review finished.", ended_at: "2026-11-20T10:00:00Z" };
+    const newer = { scan_id: "s2", state: "partial", message: "The review finished with skips.", ended_at: "2026-12-01T10:00:00Z" };
+    setup("/projects/p1/evidence", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/scans": json(200, { items: [older, newer], next_cursor: null }),
+      "GET /v1/projects/p1/scans/s2/evidence": json(200, { items: [evidence("e1")], next_cursor: null }),
+    });
+
+    const picker = (await screen.findByLabelText("Review")) as HTMLSelectElement;
+    const chosen = picker.selectedOptions[0]?.textContent ?? "";
+    expect(chosen).toBe("Latest review · partial");
+    // One review, one name: the line under the heading uses the words the selector offers, not a second name for it.
+    const line = await screen.findByText(/loaded$/);
+    expect(line.textContent).toBe(`${chosen} · 1 row loaded`);
+    expect(line.textContent).not.toContain("This review");
   });
 });

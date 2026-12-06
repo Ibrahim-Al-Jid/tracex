@@ -1,6 +1,6 @@
 // Owner 2, B3: one finding of one review, with the evidence the review stored for it (REQ-010). The evidence is a
 // locator and a content digest, never a source snippet, so nothing here can show code the review did not keep.
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, FileCode2 } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -8,6 +8,12 @@ import { Button } from "../components/ui/button";
 import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
+import { useReport } from "../features/reports/hooks";
+import { FindingTitle } from "../features/reviews/FindingTitle";
+import { groupEvidenceByLocation } from "../features/reviews/evidence-groups";
+import { locatorText } from "../features/reviews/locator";
+import { formatDate } from "../lib/date";
+import { ruleMeaning, ruleTitle } from "../features/reviews/rule-names";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 
@@ -22,8 +28,16 @@ export function FindingDetailPage() {
   const project = useProject(projectId);
   const { items, scanId } = useSelectedReview(projectId);
   const finding = useFinding(projectId, scanId, findingId);
+  // The suggested fix is in the review's report, keyed by the same finding id. It is read separately, and its absence
+  // (a review whose report is not ready yet) only means this screen has no fix to show, never that there is none.
+  const report = useReport(projectId, scanId);
 
-  const backTo = `/projects/${projectId}/findings${scanId === "" ? "" : `?review=${scanId}`}`;
+  const backTo = scanId === "" ? `/projects/${projectId}/reviews` : `/projects/${projectId}/reviews/${scanId}`;
+  // The first evidence row's locator is where the check looked; every row is listed further down.
+  const first = finding.data?.evidence[0];
+  const where = first === undefined ? null : locatorText(first.locator);
+  const groups = groupEvidenceByLocation(finding.data?.evidence ?? []);
+  const suggested = report.data?.findings.find((f) => f.finding_id === findingId)?.suggested_resolution ?? null;
 
   return (
     <section aria-labelledby="finding-h">
@@ -32,9 +46,12 @@ export function FindingDetailPage() {
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <Link to={backTo} className="inline-flex min-h-6 items-center hover:text-fg-muted">Findings</Link>
+        <Link to={backTo} className="inline-flex min-h-6 items-center hover:text-fg-muted">Review results</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <span aria-current="page" className="font-mono text-fg-muted">{finding.data?.weakness_id ?? "Finding"}</span>
+        {/* The finding names itself, the way the heading does; its id is in provenance. */}
+        <span aria-current="page" className="text-fg-muted">
+          {ruleTitle(finding.data?.weakness_id ?? "") ?? "Finding"}
+        </span>
       </nav>
 
       {items.length === 0 && scanId === "" && (
@@ -61,19 +78,42 @@ export function FindingDetailPage() {
       {finding.isSuccess && (
         <>
           <div className="mt-2">
-            <h1 id="finding-h" className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
-              <span className="font-mono">{finding.data.weakness_id}</span>
-              <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
-              <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>{finding.data.validation_state.replace("_", " ")}</Badge>
+            <h1 id="finding-h" className="text-2xl font-semibold tracking-tight">
+              <FindingTitle weaknessId={finding.data.weakness_id} />
             </h1>
-            <p className="mt-1 text-xs text-fg-subtle">Review {scanId} · {finding.data.observation_state.replace("_", " ")}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-2">
+              <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
+              <Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge>
+              <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>
+                {finding.data.validation_state === "needs_review" ? "Needs review" : finding.data.validation_state}
+              </Badge>
+              <span className="font-mono text-[0.6875rem] text-fg-subtle">{finding.data.weakness_id}</span>
+            </p>
+            {/* What the check observed, in the registry's own words. An unknown code has no sentence here, and says so. */}
+            <p className="mt-3 max-w-prose text-sm text-fg-muted">
+              {ruleMeaning(finding.data.weakness_id) ?? "This build has no description recorded for this check; the record below is what the review stored."}
+            </p>
+            {/* Where the check looked, in the words the rest of the app uses. A locator alone is not proof of exploitability. */}
+            {where !== null && (
+              <p className="mt-3 flex items-center gap-2 font-mono text-xs text-fg-muted">
+                <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+                <span className="break-all">{where}</span>
+              </p>
+            )}
+            {/* Which review this came from, said as a date when the report knows it, never as its id. */}
+            <p className="mt-1 text-xs text-fg-subtle">
+              {report.data ? `Reviewed ${formatDate(report.data.generated_at)}` : "This review"} ·{" "}
+              {finding.data.observation_state.replace("_", " ")}
+            </p>
+            {suggested !== null && (
+              <div className="mt-4 max-w-prose rounded-md border border-border bg-surface p-3">
+                <p className="text-[0.6875rem] font-medium tracking-wide text-fg-subtle uppercase">Suggested fix</p>
+                <p className="mt-1 text-sm text-fg-muted">{suggested}</p>
+              </div>
+            )}
           </div>
 
-          <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-            <div>
-              <dt className="text-fg-subtle">Priority</dt>
-              <dd className="mt-1"><Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge></dd>
-            </div>
+          <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <div>
               <dt className="text-fg-subtle">Confidence</dt>
               <dd className="mt-1 text-fg-muted">{finding.data.confidence ?? "not banded"}</dd>
@@ -82,30 +122,61 @@ export function FindingDetailPage() {
               <dt className="text-fg-subtle">Risk score</dt>
               <dd className="mt-1 text-fg-muted">{finding.data.score === null ? "not scored" : finding.data.score.toFixed(2)}</dd>
             </div>
-            <div>
-              <dt className="text-fg-subtle">Finding</dt>
-              <dd className="mt-1 font-mono text-[0.6875rem] break-all text-fg-muted">{finding.data.finding_id}</dd>
-            </div>
           </dl>
+
+          {/* Provenance: the identifiers behind this finding, complete and one action away. */}
+          <details className="mt-3 text-[0.6875rem] text-fg-subtle">
+            <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Technical provenance</summary>
+            <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+              <div className="flex gap-2"><dt>Finding</dt><dd className="font-mono break-all">{finding.data.finding_id}</dd></div>
+              <div className="flex gap-2"><dt>Occurrence</dt><dd className="font-mono break-all">{finding.data.occurrence_id}</dd></div>
+              <div className="flex gap-2"><dt>Check</dt><dd className="font-mono break-all">{finding.data.weakness_id}</dd></div>
+            </dl>
+          </details>
 
           <section aria-labelledby="evidence-h" className="mt-6">
             <h2 id="evidence-h" className="text-sm font-semibold">Evidence</h2>
-            <p className="mt-0.5 text-xs text-fg-subtle">
-              A locator says where in the snapshot the check looked; the digest names the exact bytes it read.
+            <p className="mt-0.5 max-w-prose text-xs text-fg-subtle">
+              Where the check looked, and a digest of exactly what it read. The review kept the location and the digest,
+              not the source text, so no snippet is shown here.
             </p>
-            <ul className="mt-3 space-y-2">
-              {finding.data.evidence.map((e) => (
-                <li key={e.id} className="rounded-lg border border-border bg-surface p-3">
-                  <p className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
-                    <span className="font-mono">{e.source_kind}</span>
-                    <span className="font-mono">{e.content_digest.slice(0, 16)}…</span>
-                  </p>
-                  <p className="mt-1 font-mono text-xs break-all text-fg-muted">{JSON.stringify(e.locator)}</p>
-                  <p className="mt-1 font-mono text-[0.6875rem] break-all text-fg-subtle" title={e.content_digest}>{e.content_digest}</p>
-                </li>
-              ))}
-              {finding.data.evidence.length === 0 && <li className="text-sm text-fg-muted">This finding carries no evidence rows.</li>}
-            </ul>
+
+            {groups.length === 0 ? (
+              <p className="mt-3 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+                This finding carries no evidence rows, so there is no location to check. Treat it as unproven rather than
+                as something you can verify.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {groups.map((group) => (
+                  <li key={group.location} className="rounded-lg border border-border bg-surface p-3">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+                      <span className="min-w-0 break-all font-mono text-xs text-fg-muted">{group.location}</span>
+                      <span className="ml-auto text-[0.6875rem] text-fg-subtle">
+                        {group.rows.length} {group.rows.length === 1 ? "observation" : "observations"} at this location
+                      </span>
+                    </p>
+                    <ul className="mt-2 space-y-1.5 border-t border-border pt-2">
+                      {group.rows.map((e) => (
+                        <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
+                          <span className="font-mono">{e.source_kind}</span>
+                          {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
+                          <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
+                          {/* The record itself, one action away, on this review. */}
+                          <Link
+                            to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}&evidence=${encodeURIComponent(e.id)}`}
+                            className="ml-auto inline-flex min-h-6 items-center text-accent underline hover:opacity-80"
+                          >
+                            Open this evidence record
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </>
       )}

@@ -50,6 +50,7 @@ async function store(page: Page) {
     return r.fulfill(json(200, found));
   });
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
+  await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
 }
 
 test("creates a project, renames it, deletes it and brings it back", async ({ page }) => {

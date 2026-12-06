@@ -26,6 +26,7 @@ async function signedIn(page: Page, overrides: { sessionStatus?: number } = {}) 
   await page.route("**/v1/model-connections", (r) =>
     r.fulfill(json(200, { items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T09:00:00Z" }] })),
   );
+  await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
   await page.route("**/v1/projects/p1/scans", (r) =>
     r.request().method() === "POST"
       ? r.fulfill(json(202, { scan_id: "s1" }))
@@ -53,6 +54,7 @@ test("signs in and lands on the projects screen", async ({ page }) => {
 test("creates a project and switches to it with the keyboard", async ({ page }) => {
   await signedIn(page);
   await page.goto("/projects");
+  await page.getByRole("button", { name: "Create a project" }).click();
   await page.getByLabel("Project name").fill("Beta");
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(page.getByRole("main").getByRole("link", { name: "Alpha" })).toBeVisible();
@@ -103,7 +105,7 @@ test("pins the model connection picked for a scan", async ({ page }) => {
 
   await page.goto("/projects/p1/overview");
   await page.getByLabel("Model connection").selectOption("conn-ready");
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/scans\/s1$/);
   expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" });
 });
@@ -116,8 +118,25 @@ test("imports a repository through the intake screen", async ({ page }) => {
       next_cursor: null,
     })),
   );
+  await page.route("**/v1/github/available-installations", (r) =>
+    r.fulfill(json(200, {
+      items: [{
+        installation_id: "188919860", account_login: "acme", account_type: "Organization",
+        permissions: { contents: "read", metadata: "read" }, suspended: false, registered: true, claimed: true, read_only: true,
+      }],
+    })),
+  );
   await page.route("**/v1/github/installations/g1/repositories", (r) =>
     r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/api", private: true, default_branch: "main" }] })),
+  );
+  await page.route("**/v1/github/installations/g1/repositories/acme/api/refs", (r) =>
+    r.fulfill(json(200, { repository: "acme/api", branches: ["main", "release"], tags: ["v1.0.0"] })),
+  );
+  await page.route("**/v1/github/installations/g1/repositories/acme/api/resolve**", (r) =>
+    r.fulfill(json(200, {
+      repository: "acme/api", ref: "main", commit: "9f1c2b7d4e5a6b8c0d1e2f3a4b5c6d7e8f901234",
+      committed_at: "2026-12-01T10:00:00Z",
+    })),
   );
   await page.route("**/v1/projects/p1/assets", (r) =>
     r.request().method() === "POST"
@@ -139,6 +158,8 @@ test("imports a repository through the intake screen", async ({ page }) => {
   await page.getByRole("link", { name: "Import from GitHub" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/intake$/);
   await page.getByLabel("Repository", { exact: true }).selectOption("acme/api");
+  // The commit the branch names is shown before the import is offered, so the reader knows what will be read.
+  await expect(page.getByText(/Will read commit/)).toContainText("committed 01 Dec 2026");
   await page.getByRole("button", { name: "Import repository" }).click();
   await expect(page.getByText(/Imported acme\/api at/)).toBeVisible();
   expect(body).toEqual({ asset_id: "a9", github_connection_id: "g1", repository: "acme/api", ref: null });

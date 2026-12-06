@@ -1,26 +1,17 @@
-// Owner 2, B1: the public landing page. It says what the product reviews, how a review runs, what it does not do, and
-// what happens to the code, then hands the visitor to the sign-in form. Nothing here animates, so the reduced-motion
-// rule in styles/index.css has nothing to suppress.
+// Owner 2, B1: the public landing page. It says what the product reviews, what it does not do and what happens to the
+// code, then hands the visitor to the sign-in form. The engine's stages are not a newcomer's business on the way in:
+// one scope line says what is analysed, and the report says the rest once there is a report.
 import { BrandMark } from "../components/BrandMark";
-import { Badge } from "../components/ui/badge";
 import { AuthPanel } from "../features/auth/AuthPanel";
 
 const inputs = [
   "A ZIP archive of a JavaScript or TypeScript codebase: up to 50 MiB compressed, 250 MiB expanded and 10,000 entries.",
   "A GitHub repository through a read-only installation, pinned to the commit you choose.",
-  "Phase 1 analyses Express applications and npm dependencies. Other frameworks are recorded as unsupported in the coverage.",
-];
-
-const workflow = [
-  "Upload a snapshot. The stored bytes are pinned by digest, so a report always names the code it read.",
-  "TraceX indexes the source and runs the registered checks: Semgrep rules, package and configuration checks, and an offline advisory snapshot.",
-  "Findings are validated, merged by fingerprint across runs, and assessed by a versioned risk policy.",
-  "The report carries each finding's evidence and a coverage record: what ran, what did not, and why.",
-  "A review can use a model connection when the account has one ready and has turned code sharing on.",
+  "It analyses Express applications and npm dependencies today. Other frameworks are recorded as unsupported in the coverage.",
 ];
 
 const limits = [
-  "It does not run your code. Phase 1 is static analysis of a snapshot.",
+  "It does not run your code. It reads a snapshot, statically.",
   "It does not claim to find everything. The coverage record says what was not checked, and the report repeats it.",
   "It does not send source to a model unless the account has a ready connection and code sharing on; a scan with neither stays deterministic.",
   "It does not replace a human review.",
@@ -39,7 +30,6 @@ export function HomePage() {
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-4">
           <span className="flex items-center gap-2 text-sm font-semibold tracking-tight"><BrandMark size={20} /> TraceX</span>
-          <Badge tone="neutral" className="ml-auto">Phase 1</Badge>
           {/* A plain anchor: this is a jump within the page, not a route change. */}
           <a href="#sign-in" className="inline-flex min-h-6 items-center text-sm text-fg-muted underline hover:text-fg">
             Sign in
@@ -61,18 +51,6 @@ export function HomePage() {
               <ul className="mt-3 space-y-2 text-sm text-fg-muted">
                 {inputs.map((item) => <li key={item} className="flex gap-2"><span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />{item}</li>)}
               </ul>
-            </section>
-
-            <section aria-labelledby="workflow-h" className="mt-8">
-              <h2 id="workflow-h" className="text-lg font-semibold">How a review works</h2>
-              <ol className="mt-3 space-y-2 text-sm text-fg-muted">
-                {workflow.map((item, i) => (
-                  <li key={item} className="flex gap-2">
-                    <span aria-hidden="true" className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-surface-raised font-mono text-[0.6875rem] text-fg-subtle">{i + 1}</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ol>
             </section>
 
             <section aria-labelledby="limits-h" className="mt-8">

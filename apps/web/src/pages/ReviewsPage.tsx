@@ -1,6 +1,6 @@
 // Owner 2, M2: the reviews of one project, in one place, so a review can be found without going through the overview
 // or remembering a scan id (REQ-004).
-import { ArrowRight, ChevronRight, ListChecks, PlayCircle, ScrollText } from "lucide-react";
+import { ArrowRight, ChevronRight, PlayCircle, ScrollText } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -82,15 +82,11 @@ export function ReviewsPage() {
                     <ScrollText size={13} aria-hidden="true" /> Open
                   </Link>
                 </Button>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link to={`/projects/${projectId}/findings?review=${encodeURIComponent(r.scan_id)}`} aria-label={`Findings of review ${r.scan_id}`}>
-                    <ListChecks size={13} aria-hidden="true" /> Findings
-                  </Link>
-                </Button>
+                {/* One action for a finished review: its results, which are the report and the findings in one place. */}
                 {r.state === "completed" && (
                   <Button variant="outline" size="sm" asChild>
-                    <Link to={`/projects/${projectId}/scans/${r.scan_id}/report`} aria-label={`Report of review ${r.scan_id}`}>
-                      Report <ArrowRight size={13} aria-hidden="true" />
+                    <Link to={`/projects/${projectId}/reviews/${r.scan_id}`} aria-label={`Results of review ${r.scan_id}`}>
+                      Results <ArrowRight size={13} aria-hidden="true" />
                     </Link>
                   </Button>
                 )}

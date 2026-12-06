@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
@@ -44,36 +45,186 @@ const report = {
 
 describe("report screen (B3)", () => {
   it("renders the evidence card, the Needs Review label and coverage", async () => {
-    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
 
-    expect(await screen.findByRole("heading", { name: "Report" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Review results" })).toBeInTheDocument();
     expect(screen.getByText("WK-001")).toBeInTheDocument();
-    expect(screen.getByText("src/session.js:42")).toBeInTheDocument();
-    expect(screen.getAllByText("Needs review").length).toBeGreaterThan(1); // the chip on the finding plus the summary label
+    // The finding card and its evidence row both name the place, in the same words.
+    expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
+    // The chip on the finding, and a summary that keeps the total and the needs-review subset apart.
+    // The chip on the finding, plus the filter option that names the same state.
+    expect(screen.getAllByText("Needs review").length).toBeGreaterThan(0);
+    // The list opens on All findings and says how much of it is shown.
+    expect(screen.getByLabelText("Show")).toHaveValue("all");
+    // The count is stated once, in the summary; the line beside the filter adds nothing when nothing is filtered.
+    expect(screen.queryByText(/shown/)).not.toBeInTheDocument();
+    expect(screen.getByText("1 finding, 1 need review")).toBeInTheDocument();
+    // The coverage sentence comes from the recorded outcomes, not from a count of files or of findings.
+    expect(screen.getByText("1 check executed, 1 check skipped. Completion is not a coverage guarantee.")).toBeInTheDocument();
     expect(screen.getByText("high")).toBeInTheDocument();
-    expect(screen.getByText("medium")).toBeInTheDocument();
+    // The confidence band, the digests and the record ids sit behind the provenance disclosure, not on the card.
+    const provenance = screen.getByText("Technical provenance").closest("details") as HTMLElement;
+    expect(within(provenance).getByText("medium")).toBeInTheDocument();
+    expect(within(provenance).getByText("c".repeat(64))).toBeInTheDocument();
+    expect(within(provenance).getByText("f1")).toBeInTheDocument();
     expect(screen.getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
     // A digest reads the same way wherever it appears on the card: twelve characters, no algorithm prefix, full on hover.
-    expect(screen.getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
+    // Nothing on the card prints a digest; the whole value is in provenance.
+    expect(screen.queryByText("cccccccccccc…")).not.toBeInTheDocument();
+    // Each finding reaches its own screen, and each evidence row its own record, both on this review.
+    expect(screen.getByRole("link", { name: "Session cookie without the Secure attribute" }))
+      .toHaveAttribute("href", "/projects/p1/findings/f1?review=s1");
+    expect(screen.getByRole("link", { name: "Open this evidence record" }))
+      .toHaveAttribute("href", "/projects/p1/evidence?review=s1&evidence=e1");
     expect(screen.queryByText(/sha256:/)).not.toBeInTheDocument();
     expect(screen.getByText("CHK-002")).toBeInTheDocument();
     expect(screen.getByText("no supported lockfile found")).toBeInTheDocument();
     expect(screen.getByText(/This run is partial/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Export JSON/ })).toBeInTheDocument();
-    // The report is the summary; the rows behind it are in the explorer, and this is the way there.
-    expect(screen.getByRole("link", { name: "Open the evidence explorer" }))
+    // The full evidence list stays reachable from the results, on this review, as the expert tool it is.
+    expect(screen.getByRole("link", { name: "Browse all evidence of this review" }))
       .toHaveAttribute("href", "/projects/p1/evidence?review=s1");
   });
 
+  it("shows every finding by default, and narrows only when the reader asks", async () => {
+    const three = {
+      ...report,
+      findings: [
+        report.findings[0],
+        { ...report.findings[0], finding_id: "f2", fingerprint: "fp2", weakness_id: "WK-014", needs_review: true },
+        { ...report.findings[0], finding_id: "f3", fingerprint: "fp3", weakness_id: "WK-016", validation_state: "validated", needs_review: false },
+      ],
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, three) });
+
+    // The default is every finding, including the two nobody has decided on yet.
+    // The summary states the count once; with no filter the line beside it says nothing more.
+    expect(await screen.findByText("3 findings, 2 need review")).toBeInTheDocument();
+    expect(screen.getByText("Permissive CORS policy with credentials")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "needs_review");
+    // Narrowed, the line adds what the filter changed and repeats nothing else.
+    expect(screen.getByText("2 of 3 shown")).toBeInTheDocument();
+    expect(screen.queryByText("Permissive CORS policy with credentials")).not.toBeInTheDocument();
+
+    // A state with nothing in it says so instead of showing an empty page.
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "rejected");
+    expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument();
+  });
+
+  it("keeps the run, the source version and the digest in provenance, and says when a report recorded none", async () => {
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+
+    const provenance = (await screen.findByText("Source and provenance")).closest("details") as HTMLElement;
+    // The exact values are complete here, not truncated on the header.
+    expect(within(provenance).getByText("s1")).toBeInTheDocument();
+    expect(within(provenance).getByText("r1")).toBeInTheDocument();
+    expect(within(provenance).getByText(report.snapshot_digest)).toBeInTheDocument();
+    // This fixture is an older report, so it says the version was not recorded instead of inferring one.
+    expect(within(provenance).getByText("not recorded by this report")).toBeInTheDocument();
+    expect(screen.getByText("Source version not recorded")).toBeInTheDocument();
+    // The header no longer prints a truncated digest as prose.
+    expect(screen.queryByText(/^snapshot /)).not.toBeInTheDocument();
+  });
+
+  it("names the source version when the report carries it", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, artifact_version_id: "av-9" }),
+    });
+
+    const provenance = (await screen.findByText("Source and provenance")).closest("details") as HTMLElement;
+    expect(within(provenance).getByText("av-9")).toBeInTheDocument();
+    expect(screen.getByText("One source version")).toBeInTheDocument();
+  });
+
+  it("names the checks coverage ran, and labels the ones this build has no name for", async () => {
+    const named = {
+      ...report,
+      coverage: {
+        counts: { executed: 1, skipped: 1 },
+        records: [
+          { check_id: "CAP-WK-001-express-session", state: "executed", reason: null, eligible_count: 1, reviewed_count: 1 },
+          { check_id: "CHK-002", state: "skipped", reason: "no supported lockfile found", eligible_count: 0, reviewed_count: 0 },
+        ],
+      },
+      not_applicable: [{ check_id: "CAP-WK-016-cors-any-origin-credentials", reason: "no express app in the snapshot" }],
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, named) });
+
+    const table = (await screen.findByRole("region", { name: "Coverage" })) as HTMLElement;
+    // The check's own name, with its id still on the row for an expert.
+    expect(within(table).getByText("Session cookie without the Secure attribute")).toBeInTheDocument();
+    expect(within(table).getByText("CAP-WK-001-express-session")).toBeInTheDocument();
+    // A code this build does not know is labeled rather than left bare or invented.
+    expect(within(table).getByText("CHK-002 (no name recorded in this build)")).toBeInTheDocument();
+    // The not-applicable list names its check the same way.
+    expect(screen.getByText("Permissive CORS policy with credentials")).toBeInTheDocument();
+  });
+
+  it("keeps the findings filter in the address, so a reload lands where the reader was", async () => {
+    setup("/projects/p1/reviews/s1?show=needs_review", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+
+    // The address chose the filter, so the screen opens narrowed to it rather than resetting to everything.
+    expect(await screen.findByLabelText("Show")).toHaveValue("needs_review");
+    // The count is stated once, in the summary; the line beside the filter adds nothing when nothing is filtered.
+    expect(screen.queryByText(/shown/)).not.toBeInTheDocument();
+  });
+
+  it("never lets a run with no findings read as a clean result when it did not finish", async () => {
+    const empty = {
+      ...report,
+      partial: true,
+      findings: [],
+      coverage: {
+        counts: { executed: 1, skipped: 1 },
+        records: [
+          { check_id: "CHK-001", state: "executed", reason: null, eligible_count: 3, reviewed_count: 3 },
+          { check_id: "CHK-002", state: "skipped", reason: "no supported lockfile found", eligible_count: 0, reviewed_count: 0 },
+        ],
+      },
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, empty) });
+
+    expect(await screen.findByText(/No findings, but this run is partial/)).toBeInTheDocument();
+    // And the one sentence that would be good news is nowhere on the screen.
+    expect(screen.queryByText(/Every registered check ran and none reported an issue/)).not.toBeInTheDocument();
+  });
+
+  it("says no findings plainly when the run finished and every check ran", async () => {
+    const clean = {
+      ...report,
+      partial: false,
+      findings: [],
+      coverage: {
+        counts: { executed: 2, skipped: 0 },
+        records: [
+          { check_id: "CHK-001", state: "executed", reason: null, eligible_count: 3, reviewed_count: 3 },
+          { check_id: "CHK-003", state: "executed", reason: null, eligible_count: 2, reviewed_count: 2 },
+        ],
+      },
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, clean) });
+
+    expect(await screen.findByText("No findings. Every registered check ran and none reported an issue.")).toBeInTheDocument();
+  });
+
+  it("keeps a saved report link alive by landing it on the same review", async () => {
+    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
+
+    // The old address redirects; what a reader sees is the review workspace, for the run the link named.
+    expect(await screen.findByRole("heading", { name: "Review results" })).toBeInTheDocument();
+    expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
+  });
+
   it("says the report is not ready while the scan runs", async () => {
-    setup("/projects/p1/scans/s9/report", {
+    setup("/projects/p1/reviews/s9", {
       "GET /v1/projects/p1/scans/s9/report": json(409, { code: "report_not_ready", message: "The report is not ready yet." }),
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("still running");
   });
 
   it("says the report could not be read", async () => {
-    setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(500, { detail: "internal_error" }) });
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(500, { detail: "internal_error" }) });
 
     // A read that failed is not a report that is missing: the screen says the read failed, with the reference.
     expect(await screen.findByRole("alert")).toHaveTextContent(/Something went wrong|ref/);
@@ -81,7 +232,7 @@ describe("report screen (B3)", () => {
   });
 
   it("shows the not-applicable checks, the exclusions and the model use the stored report carries", async () => {
-    setup("/projects/p1/scans/s1/report", {
+    setup("/projects/p1/reviews/s1", {
       "GET /v1/projects/p1/scans/s1/report": json(200, {
         ...report,
         coverage: {
@@ -118,7 +269,7 @@ describe("report screen (B3)", () => {
   });
 
   it("leaves out the sections the report has nothing for", async () => {
-    setup("/projects/p1/scans/s1/report", {
+    setup("/projects/p1/reviews/s1", {
       "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, not_applicable: [], exclusions: [] }),
     });
     await screen.findByRole("heading", { name: "Coverage" });

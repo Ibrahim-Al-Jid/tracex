@@ -36,6 +36,7 @@ async function review(page: Page) {
   await page.route("**/v1/projects/p1/scans", (r) =>
     r.fulfill(json(200, { items: [{ scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null }], next_cursor: null })),
   );
+  await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
   await page.route("**/v1/projects/p1/scans/s1/findings**", (r) =>
     r.fulfill(json(200, { items: [finding], next_cursor: null, scan_state: "completed" })),
   );
@@ -49,14 +50,20 @@ async function review(page: Page) {
   });
 }
 
+const report = {
+  schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-03T10:20:00Z",
+  snapshot_digest: "9f2c".repeat(16), scopes: [], partial: false, exclusions: [], comparison: {}, code_index: {}, limitations: [],
+  coverage: { counts: { executed: 0, skipped: 0 }, records: [] }, not_applicable: [], findings: [],
+};
+
 test("walks from a review's findings into its evidence and opens a row", async ({ page }) => {
   await review(page);
-  await page.goto("/projects/p1/findings");
+  await page.goto("/projects/p1/reviews/s1");
 
-  await page.getByRole("link", { name: "Open the evidence explorer" }).click();
+  await page.getByRole("link", { name: "Browse all evidence of this review" }).click();
   await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
   await expect(page).toHaveURL(/\/projects\/p1\/evidence\?review=s1$/);
-  await expect(page.getByText(/path: server\/app\.js, start_line: 6, end_line: 9/)).toBeVisible();
+  await expect(page.getByText("server/app.js, lines 6-9")).toBeVisible();
 
   await page.getByRole("button", { name: "Open evidence e1" }).click();
   const panel = page.getByRole("region", { name: "Selected evidence" });
@@ -70,7 +77,7 @@ test("walks from a review's findings into its evidence and opens a row", async (
   await expect(page.getByRole("region", { name: "Selected evidence" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Load more evidence" }).click();
-  await expect(page.getByText(/path: package\.json, package: lodash/)).toBeVisible();
+  await expect(page.getByText("package.json (package: lodash)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Load more evidence" })).toHaveCount(0);
 });
 
@@ -78,7 +85,8 @@ test("reaches the explorer from the keyboard alone", async ({ page }) => {
   await review(page);
   await page.goto("/projects/p1/evidence?review=s1");
 
-  await expect(page.getByText(/path: server\/app\.js/)).toBeVisible();
+  // The list mock gives this row a start and an end line, so it reads as a range.
+  await expect(page.getByText("server/app.js, lines 6-9")).toBeVisible();
   const open = page.getByRole("button", { name: "Open evidence e1" });
   await open.focus();
   await page.keyboard.press("Enter");

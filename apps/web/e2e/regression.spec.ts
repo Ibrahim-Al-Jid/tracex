@@ -67,11 +67,13 @@ test("follows a running scan until it finishes, then opens the report and export
 
   await page.goto("/projects/p1/scans/s1");
   await expect(page.getByRole("button", { name: "Cancel scan" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Open report/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("link", { name: /Open results/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: /Open report/ }).click();
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await page.getByRole("link", { name: /Open results/ }).click();
+  // The old report address lands on the review workspace, for the run the link named.
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s1$/);
   await expect(page.getByText(/This run is partial/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Not applicable" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Exclusions" })).toBeVisible();
@@ -94,7 +96,7 @@ test("shows a failed scan with its reason and no report link", async ({ page }) 
   await page.goto("/projects/p1/scans/s1");
   await expect(page.getByText("reason: tool_timeout").first()).toBeVisible();
   await expect(page.getByText(/Failed at a stage with reason/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /Open report/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Open results/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
 });
 
@@ -105,6 +107,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
   await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
+  await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
   await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: false })));
   await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
 
@@ -112,8 +115,8 @@ test("reloads every deep link to the same screen", async ({ page }) => {
     ["/projects", "Projects"],
     ["/projects/p1/overview", "Alpha"],
     ["/projects/p1/intake", "Import from GitHub"],
-    ["/projects/p1/scans/s1", "Scan"],
-    ["/projects/p1/scans/s1/report", "Report"],
+    ["/projects/p1/scans/s1", "Review"],
+    ["/projects/p1/reviews/s1", "Review results"],
     ["/settings", "Settings"],
   ];
   for (const [path, heading] of screens) {
@@ -128,6 +131,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
 test("keeps the code-sharing choice the server answered and explains a refused change", async ({ page }) => {
   await signedIn(page);
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
+  await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
   let stored = false;
   let refuse = false;
   const bodies: unknown[] = [];
@@ -158,6 +162,14 @@ test("shows a revoked installation after GitHub withdraws access", async ({ page
   await signedIn(page);
   await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  // The account list is read before the connection list, so a screen that cannot read it says so instead of this state.
+  await page.route("**/v1/github/available-installations", (r) =>
+    r.fulfill(json(200, {
+      items: [{
+        installation_id: "188919860", account_login: "acme", account_type: "Organization",
+        permissions: { contents: "read", metadata: "read" }, suspended: false, registered: true, claimed: true, read_only: true,
+      }],
+    })));
   let revoked = false;
   await page.route("**/v1/github/installations", (r) =>
     r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: revoked ? "revoked" : "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
@@ -201,6 +213,7 @@ test.describe("at a phone width", () => {
     await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [{ artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source", digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [{ scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null }], next_cursor: null })));
     await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [connection("c-ready-0001", "openrouter", "ready"), connection("c-bad-00002", "openai", "invalid")] })));
+    await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
     await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: true })));
     await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/github/installations/g1/repositories", (r) => r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/a-repository-with-a-rather-long-name", private: true, default_branch: "main" }] })));
@@ -223,7 +236,7 @@ test.describe("at a phone width", () => {
       severity: "high", priority: "P1", confidence: "medium", score: 62.5, evidence: [row],
     })));
 
-    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/reviews", "/projects/p1/inventory", "/projects/p1/findings", "/projects/p1/findings/f1?review=s1", "/projects/p1/evidence", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/scans/s1/report", "/settings"]) {
+    for (const path of ["/", "/reset/confirm", "/projects", "/projects/p1/overview", "/projects/p1/reviews", "/projects/p1/inventory", "/projects/p1/findings", "/projects/p1/findings/f1?review=s1", "/projects/p1/evidence", "/projects/p1/intake", "/projects/p1/scans/s1", "/projects/p1/reviews/s1", "/settings"]) {
       await page.goto(path);
       await expect(page.getByRole("main")).toBeVisible();
       await page.waitForLoadState("networkidle");

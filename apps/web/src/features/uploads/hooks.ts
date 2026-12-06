@@ -91,6 +91,12 @@ export function useUploadArchive(projectId: string) {
       onStage("finalizing");
       return await finalizeUpload(client, projectId, intent.id);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: artifactKeys(account_id, projectId) }),
+    // The upload creates a source asset before it stores anything, so the asset list is re-read too: otherwise the
+    // panel above still says there are no assets after a successful upload.
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: artifactKeys(account_id, projectId) }),
+        qc.invalidateQueries({ queryKey: assetKeys(account_id, projectId) }),
+      ]),
   });
 }

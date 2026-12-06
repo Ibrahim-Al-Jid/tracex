@@ -22,7 +22,9 @@ test("reads what the product does and signs in from the page", async ({ page }) 
   await publicPage(page);
   await page.goto("/");
 
-  for (const name of ["What you can review", "How a review works", "What it does not do", "Your code stays yours"]) {
+  // The way in says what is reviewed, what it does not do and what happens to the code. The engine's stages are the
+  // report's business, so the page does not walk a newcomer through them.
+  for (const name of ["What you can review", "What it does not do", "Your code stays yours"]) {
     await expect(page.getByRole("heading", { name })).toBeVisible();
   }
 

@@ -6,8 +6,9 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { ReviewSelector, useSelectedReview } from "../features/findings/ReviewSelector";
+import { ReviewSelector, reviewLabel, useSelectedReview } from "../features/findings/ReviewSelector";
 import { useEvidenceRow, useEvidenceRows } from "../features/findings/hooks";
+import { locatorText } from "../features/reviews/locator";
 import { useProject } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
@@ -16,10 +17,6 @@ import { ProjectTabs } from "../features/projects/ProjectTabs";
  * A locator is a free-form object in the contract, so it is printed in the order the review wrote it rather than in an
  * order this screen invents.
  */
-function locatorText(locator: Record<string, unknown>): string {
-  return Object.entries(locator).map(([key, value]) => `${key}: ${String(value)}`).join(", ");
-}
-
 export function EvidencePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
@@ -30,6 +27,11 @@ export function EvidencePage() {
   const detail = useEvidenceRow(projectId, scanId, selected);
 
   const loaded = rows.data?.pages.flatMap((p) => p.items) ?? [];
+  // One review, one name: this line names the review with the same words the selector offers, so the screen never calls
+  // the review being read two different things.
+  const chosenIndex = items.findIndex((s) => s.scan_id === scanId);
+  const chosenScan = items[chosenIndex];
+  const reviewName = chosenScan ? reviewLabel(chosenScan, chosenIndex) : "";
   // Closing the panel returns focus to the row it was opened from, so a keyboard reader keeps their place.
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const panelRef = useRef<HTMLHeadingElement>(null);
@@ -61,7 +63,7 @@ export function EvidencePage() {
         <div>
           <h1 id="evidence-explorer-h" className="text-2xl font-semibold tracking-tight">Evidence</h1>
           <p className="mt-1 text-xs text-fg-subtle">
-            {scanId === "" ? "No review to read yet." : `Review ${scanId} · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded`}
+            {scanId === "" ? "No review to read yet." : `${reviewName} · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded`}
           </p>
         </div>
         {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}

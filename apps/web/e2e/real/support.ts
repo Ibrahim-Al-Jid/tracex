@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test as base, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 
 export const BASE = "http://127.0.0.1:4173";
 export const API = "http://127.0.0.1:8000";
@@ -13,16 +13,85 @@ export async function registerAccount(request: APIRequestContext, label: string)
   return email;
 }
 
+export { expect };
+
+/**
+ * One browser context for the whole file, signed in once. Every test in a file signs in as the same account, so a
+ * context per test spent one login per test - about fifteen inside seventy seconds from one address - and the API's
+ * login rule (a burst of ten, one token every six seconds) can refuse the last of them. The context keeps the session it
+ * earned and each test gets a fresh page inside it, so nothing is copied out of a browser and replayed into another.
+ *
+ * `reset.real.spec.ts` and `session.real.spec.ts` keep Playwright's own `test` on purpose: the first asserts what a
+ * signed-out visitor sees, and the second clears the session cookie to prove the screen sends them back to sign-in. Both
+ * need a context that carries no session, which this one does by design.
+ */
+export const test = base.extend<{ context: BrowserContext; page: Page }, { sharedContext: BrowserContext }>({
+  sharedContext: [
+    async ({ browser }, use) => {
+      const context = await browser.newContext();
+      await use(context);
+      await context.close();
+    },
+    { scope: "worker" },
+  ],
+  context: async ({ sharedContext }, use) => {
+    await use(sharedContext);
+  },
+  page: async ({ sharedContext }, use) => {
+    const page = await sharedContext.newPage();
+    await use(page);
+    await page.close();
+  },
+});
+
+/** Which account the shared context currently holds, so the second test in a file does not sign in again. */
+const signedIn = new WeakMap<BrowserContext, string>();
+
 export async function signInAs(page: Page, email: string): Promise<void> {
+  if (signedIn.get(page.context()) === email) {
+    // The context already carries this account's session, so the test starts on the screen a signed-in visitor lands
+    // on. That is the projects list, not "/": the landing page at "/" is public and never asks the API who is signed
+    // in, so asserting the heading there failed for every test after the first in a file.
+    await page.goto("/projects");
+    try {
+      await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible({ timeout: 15_000 });
+      return;
+    } catch {
+      // A spec in this file can end the session on purpose - the expired-session journey signs out - so the context
+      // no longer carries it. Fall through and sign in again rather than assert against a session that is gone.
+      signedIn.delete(page.context());
+    }
+  }
+  // First sign-in in this context, or a different account: start from a browser with no session, so the form is the
+  // screen rather than the projects of whoever signed in before.
+  await page.context().clearCookies();
   await page.goto("/");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  signedIn.set(page.context(), email);
+}
+
+/**
+ * Names a new project. The projects screen keeps the form closed beside a list and opens it on request, so this presses
+ * the action first unless the form is already there, which it is on an account with no projects. Neither one is on
+ * screen until the list has loaded, so this waits for whichever the screen settles on before deciding: a count read
+ * first came back zero on an account whose action had not rendered yet.
+ */
+export async function openProjectForm(page: Page): Promise<void> {
+  const name = page.getByLabel("Project name");
+  const opener = page.getByRole("button", { name: "Create a project" });
+  await expect(name.or(opener).first()).toBeVisible();
+  if (await name.count() === 0) {
+    await opener.click();
+  }
+  await name.fill("");
 }
 
 /** Creates a project through the screen and returns its id from the workspace URL. */
 export async function createProject(page: Page, name: string): Promise<string> {
+  await openProjectForm(page);
   await page.getByLabel("Project name").fill(name);
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/overview$/);

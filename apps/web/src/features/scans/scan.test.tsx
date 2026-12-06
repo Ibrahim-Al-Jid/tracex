@@ -44,7 +44,12 @@ describe("scan detail (B2)", () => {
       "POST /v1/projects/p1/scans/s1/cancel": () => { state = "cancelled"; return json(200, { state: "cancelled" }); },
     });
 
-    expect(await screen.findByRole("heading", { name: "Scan" })).toBeInTheDocument();
+    // The page is the review, and while it runs its heading says so.
+    expect(await screen.findByRole("heading", { name: "Review in progress" })).toBeInTheDocument();
+    // One current activity leads: the stage running now.
+    expect(screen.getByRole("status").textContent).toContain("Static analysis");
+    // The stages behind it are history, kept complete.
+    expect(screen.getByText("Stage history (3)")).toBeInTheDocument();
     expect(screen.getByText("Prepare source")).toBeInTheDocument();
     expect(screen.getByText("Static analysis")).toBeInTheDocument();
     expect(screen.getByText("Publish report")).toBeInTheDocument();
@@ -52,6 +57,28 @@ describe("scan detail (B2)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
     await waitFor(() => expect(calls).toContain("POST /v1/projects/p1/scans/s1/cancel"));
+  });
+
+  it("ends on one action: a finished review opens its results", async () => {
+    setup("/projects/p1/scans/s1", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/scans/s1/status": json(200, {
+        ...running,
+        state: "completed",
+        message: "The review finished.",
+        ended_at: "2026-12-03T10:20:00Z",
+        report_available: true,
+        stages: running.stages.map((st) => ({ ...st, state: "completed", message: st.message ?? "Done." })),
+      }),
+    });
+
+    // A finished review is a review, not a scan, and it says how it ended where the reader looks first.
+    expect(await screen.findByRole("heading", { name: "Review" })).toBeInTheDocument();
+    expect(screen.getByRole("status").textContent).toContain("Publish report");
+    // One action, and it is the results, not a separate report screen.
+    const open = screen.getByRole("link", { name: /Open results/ });
+    expect(open).toHaveAttribute("href", "/projects/p1/reviews/s1");
+    expect(screen.queryByRole("button", { name: /Cancel scan/ })).not.toBeInTheDocument();
   });
 
   it("lists the specialists that ran, with their state", async () => {
@@ -136,11 +163,37 @@ function workspaceHandlers(connections: unknown) {
     "GET /v1/projects/p1/artifacts": json(200, { items: [artifact], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, connections),
+    "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
+    "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
     "GET /v1/projects/p1/scans/s9/status": json(200, scanCreated),
   };
 }
 
+describe("project overview, routine labels (item 5)", () => {
+  it("does not label an active project, and names the snapshot in one place", async () => {
+    setup("/projects/p1/overview", workspaceHandlers({ items: [] }));
+    // Wait for the panel itself, not just the shell: the project is still loading until it is there.
+    await screen.findByRole("button", { name: "Start review" });
+    const main = screen.getByRole("main");
+
+    // Active is the normal case, so it is not a badge. A project on its way out still says so.
+    expect(within(main).queryByText("active")).toBeNull();
+    // The snapshot is named by the picker; the same digest is not printed a second time underneath it.
+    expect(within(main).getAllByText(/^0123456789abcdef/)).toHaveLength(1);
+  });
+});
+
 describe("model connection picker (B7)", () => {
+  it("says what the review will do before it starts, with unknown context named as unknown", async () => {
+    setup("/projects/p1/overview", workspaceHandlers({ items: [] }));
+
+    // One action, and above it the three things a person would otherwise only find out after starting.
+    expect(await screen.findByRole("button", { name: "Start review" })).toBeInTheDocument();
+    expect(screen.getByText(/Deterministic checks only: no source goes to a model\./)).toBeInTheDocument();
+    expect(screen.getByText(/Code sharing is off for this account, so no source goes to a model\./)).toBeInTheDocument();
+    expect(screen.getByText("Ranking context: exposure Unknown, criticality Unknown.")).toBeInTheDocument();
+  });
+
   it("pins the ready connection the owner picks", async () => {
     let body: unknown = null;
     setup("/projects/p1/overview", {
@@ -158,7 +211,7 @@ describe("model connection picker (B7)", () => {
     // Only a ready connection can be pinned, so the pending one is not offered.
     expect(within(picker).queryByRole("option", { name: /openai/ })).not.toBeInTheDocument();
     await userEvent.selectOptions(picker, "conn-ready");
-    await userEvent.click(screen.getByRole("button", { name: "Start scan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start review" }));
     await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" }));
   });
 
@@ -170,7 +223,7 @@ describe("model connection picker (B7)", () => {
     });
 
     expect(await screen.findByLabelText("Model connection")).toHaveValue("");
-    await userEvent.click(screen.getByRole("button", { name: "Start scan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start review" }));
     await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: null }));
   });
 

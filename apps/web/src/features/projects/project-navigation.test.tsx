@@ -6,6 +6,12 @@ import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
 import { createTestRouter } from "../../app/router";
 
+const report = {
+  schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-03T10:20:00Z",
+  snapshot_digest: "a".repeat(64), scopes: [], partial: false, exclusions: [], comparison: {}, code_index: {}, limitations: [],
+  coverage: { counts: { executed: 0, skipped: 0 }, records: [] }, not_applicable: [], findings: [],
+};
+
 type Handler = (init: RequestInit) => Response;
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
@@ -39,10 +45,10 @@ describe("project navigation", () => {
 
     const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/projects/p1/overview");
-    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("href", "/projects/p1/findings");
+    expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/projects/p1/results");
     expect(sections.getByRole("link", { name: "Evidence" })).toHaveAttribute("href", "/projects/p1/evidence");
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-    expect(sections.getByRole("link", { name: "Findings" })).not.toHaveAttribute("aria-current");
+    expect(sections.getByRole("link", { name: "Results" })).not.toHaveAttribute("aria-current");
   });
 
   it("says the project could not be read", async () => {
@@ -54,20 +60,20 @@ describe("project navigation", () => {
     expect(screen.queryByText(/does not exist or you do not have access/)).not.toBeInTheDocument();
   });
 
-  it("keeps the same sections on the findings screen and moves the marker with the address", async () => {
-    setup("/projects/p1/findings", {
+  it("keeps the same sections on the review results screen and moves the marker with the address", async () => {
+    setup("/projects/p1/reviews/s1", {
       ...shell,
-      "GET /v1/projects/p1/scans/s1/findings": json(200, { items: [], next_cursor: null, scan_state: "completed" }),
       "GET /v1/projects/p1/scans": json(200, {
         items: [{ scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null }],
         next_cursor: null,
       }),
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
     });
 
-    // The findings screen itself is drawn, not only its place in the nav, so removing it would fail here.
-    expect(await screen.findByRole("heading", { level: 1, name: "Findings" })).toBeInTheDocument();
+    // The results screen itself is drawn, not only its place in the nav, so removing it would fail here.
+    expect(await screen.findByRole("heading", { level: 1, name: "Review results" })).toBeInTheDocument();
     const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
-    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
+    expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("aria-current", "page");
     expect(sections.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 

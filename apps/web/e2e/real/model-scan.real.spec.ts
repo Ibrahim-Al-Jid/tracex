@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+import { ARCHIVE_PATH, createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * A scan that names a model connection, run by the real worker (B7). The connection uses the `fake` provider, which
@@ -17,6 +16,8 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
   await signInAs(page, email);
 
   await page.getByRole("link", { name: "Settings" }).click();
+  // The form starts on no provider and offers only what the deployment serves, so the offline one is chosen here.
+  await page.getByLabel("Provider").selectOption("fake");
   await page.getByLabel("API key", { exact: true }).fill("sk-e2e-0123456789");
   await page.getByRole("button", { name: "Add connection" }).click();
   await page.getByRole("button", { name: "Verify fake connection" }).click();
@@ -31,15 +32,16 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
 
   const scanRequest = page.waitForRequest((r) => r.method() === "POST" && /\/v1\/projects\/[^/]+\/scans$/.test(r.url()));
   await page.getByLabel("Model connection").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Start scan" }).click();
+  await page.getByRole("button", { name: "Start review" }).click();
   const body = (await scanRequest).postDataJSON() as { model_connection_id: string | null };
   expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);
 
-  await expect(page.getByRole("heading", { name: "Scan", exact: true })).toBeVisible();
-  const openReport = page.getByRole("link", { name: /Open report/ });
-  await expect(openReport).toBeVisible({ timeout: 180_000 });
-  await openReport.click();
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  // A running review says what it is doing: the heading is the state, not the word "Scan".
+  await expect(page.getByRole("heading", { name: /^Review( in progress)?$/ })).toBeVisible();
+  const openResults = page.getByRole("link", { name: /Open results/ });
+  await expect(openResults).toBeVisible({ timeout: 180_000 });
+  await openResults.click();
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Coverage" })).toBeVisible();
   // What the stored report says about the checks that had nothing to look at and about the model that was pinned.
   await expect(page.getByRole("heading", { name: "Not applicable" })).toBeVisible();
