@@ -101,7 +101,7 @@ def test_capability_positive_fixture_fires_only_its_rule_and_clean_fixture_is_si
     pos, clean = repo / cap["fixtures"]["positive"], repo / cap["fixtures"]["clean"]
     hit = run_registered_tool(reg, "semgrep", pos, cap["rule_pack"], TOOL_ROOT, load_limits(), targets=_all_files(pos))
     assert {o["rule_id"] for o in hit.observations} == {cap["rule_id"]}
-    assert {o["locator"]["path"] for o in hit.observations} == {p for p in _all_files(pos) if p.endswith((".js", ".ts"))}
+    assert {o["locator"]["path"] for o in hit.observations} == {p for p in _all_files(pos) if p.endswith((".js", ".ts", ".py"))}
     assert {o["weakness_id"] for o in hit.observations} == {cap["weakness_id"]}
     none = run_registered_tool(reg, "semgrep", clean, cap["rule_pack"], TOOL_ROOT, load_limits(), targets=_all_files(clean))
     assert none.observations == [] and set(none.scanned_paths) == set(_all_files(clean))  # read, and found nothing
@@ -168,9 +168,14 @@ def test_exclusions_and_inapplicable_checks_are_reported_with_reasons(fresh_db_u
     assert cov["CAP-WK-014-express-session-httponly"] == ("executed", None, 1, 1)
     state_, reason, eligible, reviewed = cov["CAP-WK-016-cors-any-origin-credentials"]
     assert (state_, eligible, reviewed) == ("not_applicable", 0, 0) and "cors" in reason
-    assert {n["check_id"] for n in rep["not_applicable"]} == {
+    inapplicable = {n["check_id"] for n in rep["not_applicable"]}
+    assert inapplicable == {check for check, row in cov.items() if row[0] == "not_applicable"}
+    assert {
         "CAP-WK-015-errorhandler-unconditional", "CAP-WK-016-cors-any-origin-credentials",
-        "CAP-WK-018-npm-insecure-lockfile-source", "CAP-WK-019-npm-insecure-npmrc"}
+        "CAP-WK-018-npm-insecure-lockfile-source", "CAP-WK-019-npm-insecure-npmrc",
+        "CAP-WK-002-pypi-lockfile", "CAP-WK-015-flask-debug", "CAP-WK-015-django-debug",
+        "CAP-WK-016-fastify-cors", "CAP-WK-016-nestjs-cors", "CAP-WK-016-koa-cors",
+    } <= inapplicable
 
 
 @needs_tool
@@ -179,7 +184,7 @@ def test_repository_without_javascript_runs_no_tool_and_every_check_is_not_appli
     assert state == "completed" and rep["findings"] == []
     # a repository with no JavaScript: the Semgrep checks have nothing in a supported language, the package.json
     # check has no package.json, and the dependency task is skipped for want of a lockfile (R1.2 C3/C4, C6)
-    assert {cid: v[0] for cid, v in cov.items()} == {
+    expected = {
         "CAP-WK-001-express-session": "not_applicable",
         "CAP-WK-014-express-session-httponly": "not_applicable",
         "CAP-WK-015-errorhandler-unconditional": "not_applicable",
@@ -191,6 +196,8 @@ def test_repository_without_javascript_runs_no_tool_and_every_check_is_not_appli
         "CAP-WK-018-npm-insecure-lockfile-source": "not_applicable",
         "CAP-WK-019-npm-insecure-npmrc": "not_applicable",
     }
+    assert {cid: cov[cid][0] for cid in expected} == expected
+    assert all(v[0] == "not_applicable" for cid, v in cov.items() if cid not in expected)
     assert cov["CAP-WK-001-express-session"][1] == "no files in a supported language"
     assert cov["CAP-WK-003-npm-lifecycle-script"][1] == "no package.json in the snapshot"
     assert "lockfile" in cov["CAP-WK-002-npm-lockfile"][1]

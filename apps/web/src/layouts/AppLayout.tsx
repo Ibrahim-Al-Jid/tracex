@@ -21,7 +21,7 @@ export function AppLayout() {
     try { await logout(client); } finally {
       client.reset();
       qc.clear(); // the remote cache never outlives the session
-      navigate("/", { replace: true });
+      navigate("/login", { replace: true });
     }
   };
 

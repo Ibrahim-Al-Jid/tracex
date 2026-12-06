@@ -1,4 +1,4 @@
-"""ADR-017: Express only in R1. Every other framework a snapshot imports is recorded as unsupported."""
+"""Coverage for detectable frameworks outside the registered capability scope."""
 from __future__ import annotations
 
 import json
@@ -15,10 +15,12 @@ def test_the_registered_capability_claims_express_and_nothing_else() -> None:
     assert [f.lower() for f in CAP["frameworks"]] == ["express"]
 
 
-def test_the_reason_names_only_express_with_every_registered_capability() -> None:
+def test_the_reason_names_registered_frameworks() -> None:
     caps = {c["id"]: c for c in (json.loads(f.read_text()) for f in sorted((Path(__file__).parents[2] / "capabilities").glob("*.json")))}
-    rec = {r.check_id: r for r in compute_coverage(caps, FILES, {"app.js"}, modules={"koa"})}["framework:koa"]
-    assert rec.reason == "Koa is not supported; only Express is analysed in the current supported scope"
+    records = {r.check_id: r for r in compute_coverage(caps, FILES, {"app.js"}, modules={"koa", "next"})}
+    assert "framework:koa" not in records
+    reason = records["framework:nextjs"].reason or ""
+    assert all(name in reason for name in ("Next.js", "Express", "Fastify", "Koa", "NestJS", "Flask", "Django"))
 
 
 def test_express_alone_adds_no_unsupported_record() -> None:
@@ -65,15 +67,15 @@ needs_tools = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or
 
 
 @needs_tools
-def test_a_fastify_project_gets_an_unsupported_record_and_a_partial_report(fresh_db_url, tmp_path) -> None:
+def test_a_nextjs_project_gets_an_unsupported_record_and_a_partial_report(fresh_db_url, tmp_path) -> None:
     src = tmp_path / "proj"
     src.mkdir()
-    (src / "app.js").write_text("const fastify = require('fastify')()\nfastify.get('/', async () => 'ok')\n")
+    (src / "app.js").write_text("const next = require('next')\nnext({ dev: false })\n")
     eng, _, store, job = _setup(fresh_db_url, tmp_path, str(src))
     assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "partial"
     with eng.connect() as c:
-        row = c.execute(text("SELECT state, reason FROM coverage_records WHERE check_id='framework:fastify'")).one()
+        row = c.execute(text("SELECT state, reason FROM coverage_records WHERE check_id='framework:nextjs'")).one()
         report = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
-    assert row.state == "unsupported" and "only Express is analysed" in row.reason
+    assert row.state == "unsupported" and "Next.js is not supported" in row.reason
     assert report["partial"] is True
-    assert any("framework:fastify" in item for item in report["limitations"])
+    assert any("framework:nextjs" in item for item in report["limitations"])

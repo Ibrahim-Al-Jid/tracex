@@ -1,0 +1,32 @@
+{
+  "id": "CAP-WK-016-koa-cors",
+  "version": "1",
+  "weakness_id": "WK-016",
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "frameworks": [
+    "koa"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rule_pack": "configuration",
+  "rule_id": "tracex.wk-016.koa-cors",
+  "applicability": {
+    "requires_any_dependency": [
+      "@koa/cors"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/configuration/fixtures/koa-cors/positive",
+    "clean": "rules/configuration/fixtures/koa-cors/clean"
+  },
+  "limitations": [
+    "Koa CORS enables credentials without an explicit origin allowlist, so it can reflect the request origin."
+  ]
+}

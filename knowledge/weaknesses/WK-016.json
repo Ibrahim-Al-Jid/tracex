@@ -5,22 +5,29 @@
     "CWE-942"
   ],
   "family": "configuration",
-  "description": "The cors middleware is configured with origin: true (any requesting origin is reflected) together with credentials: true, so any website can make credentialed cross-origin requests.",
+  "description": "The framework CORS policy allows arbitrary request origins and credentials.",
   "evidence_predicates": [
-    "exact supported setting present at a resolvable file and line",
-    "origin: true and credentials: true in the same cors(...) options object"
+    "A reviewed framework rule matched a supported literal setting at a resolvable source location."
   ],
   "rule_refs": [
-    "tracex.wk-016.cors-any-origin-with-credentials"
+    "tracex.wk-016.cors-any-origin-with-credentials",
+    "tracex.wk-016.flask-cors",
+    "tracex.wk-016.django-cors",
+    "tracex.wk-016.fastify-cors",
+    "tracex.wk-016.nestjs-cors",
+    "tracex.wk-016.koa-cors"
   ],
   "capability_refs": [
-    "CAP-WK-016-cors-any-origin-credentials"
+    "CAP-WK-016-cors-any-origin-credentials",
+    "CAP-WK-016-flask-cors",
+    "CAP-WK-016-django-cors",
+    "CAP-WK-016-fastify-cors",
+    "CAP-WK-016-nestjs-cors",
+    "CAP-WK-016-koa-cors"
   ],
-  "remediation": "Replace origin: true with an explicit allow-list of origins, or drop credentials: true.",
+  "remediation": "Use an explicit origin allowlist or disable credentialed cross-origin requests.",
   "limitations": [
-    "A wildcard origin alone is not reported.",
-    "Origin functions, regular expressions and headers set by hand are not analysed.",
-    "Whether the API relies on cookies or other ambient credentials is not established."
+    "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
   ],
   "source_version": "r1.2-1"
 }

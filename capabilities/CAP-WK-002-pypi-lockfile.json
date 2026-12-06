@@ -1,0 +1,24 @@
+{
+  "id": "CAP-WK-002-pypi-lockfile",
+  "version": "1",
+  "weakness_id": "WK-002",
+  "languages": ["text", "json", "toml"],
+  "frameworks": ["pypi"],
+  "tool_id": "osv-scanner",
+  "tool_version": "2.7.1",
+  "rule_pack": "dependency",
+  "rule_id": "osv.pypi.advisory-match",
+  "applicability": {
+    "requires_any_file_named": ["requirements.txt", "poetry.lock", "Pipfile.lock"],
+    "not_applicable_reason": "no supported PyPI dependency file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": ["lockfile_path_package_version_advisory_id"],
+  "fixtures": {
+    "positive": "rules/dependency/fixtures/pypi/positive",
+    "clean": "rules/dependency/fixtures/pypi/clean"
+  },
+  "limitations": [
+    "Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability."
+  ]
+}

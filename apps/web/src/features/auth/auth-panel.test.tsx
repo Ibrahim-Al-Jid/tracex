@@ -17,7 +17,7 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
-  const router = createTestRouter("/");
+  const router = createTestRouter("/login");
   render(
     <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
       <RouterProvider router={router} />
@@ -55,7 +55,7 @@ describe("sign-in panel, the cases B5 and B6 left out (B7)", () => {
     await click("Sign in");
     expect(await screen.findByText(/incorrect/)).toBeInTheDocument();
     expect(screen.queryByText("Use at least 12 characters.")).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/login");
   });
 
   it("refuses a password of 129 characters on registration and accepts 128", async () => {

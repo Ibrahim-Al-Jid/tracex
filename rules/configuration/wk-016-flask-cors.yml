@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-016.flask-cors
+    languages: [python]
+    severity: WARNING
+    message: "Flask-CORS allows all origins with credentialed requests in a direct CORS configuration. Dynamic options are outside this check."
+    metadata:
+      weakness_id: WK-016
+      cwe: ["CWE-942"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: flask_cors.CORS(..., origins="*", supports_credentials=True, ...)
+      - pattern-not: flask_cors.CORS(..., send_wildcard=True, ...)

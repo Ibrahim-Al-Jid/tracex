@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-015.flask-debug
+    languages: [python]
+    severity: WARNING
+    message: "A Flask app starts its development server with debug explicitly enabled. Deployment configuration is outside this check."
+    metadata:
+      weakness_id: WK-015
+      cwe: ["CWE-215"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: $APP.run(..., debug=True, ...)
+      - pattern-inside: |
+          $APP = flask.Flask(...)
+          ...

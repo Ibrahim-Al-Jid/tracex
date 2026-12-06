@@ -45,6 +45,11 @@
       "licence": "CC-BY-4.0 for GitHub Advisory Database records (each record keeps its own id and origin)",
       "use": "every reviewed (GHSA-) npm record in the OSV export that is not withdrawn, copied unchanged into knowledge/advisories/osv-snapshot and pinned by SHA-256 (7,844 records covering 3,778 packages on 2026-12-04); attribution is kept in each record. Licence per source is a first filter, not legal review; widening the snapshot to another ecosystem needs a per-source check.",
       "source": "https://osv.dev/docs/ and https://github.com/github/advisory-database"
+    },
+    "osv-pypi": {
+      "licence": "CC-BY-4.0 (GitHub Advisory Database and PyPI Advisory Database)",
+      "use": "Reviewed GHSA and PYSEC records affecting PyPI in the OSV export, with withdrawn records excluded. Source IDs and attribution fields are retained and the snapshot is pinned by SHA-256.",
+      "source": "https://google.github.io/osv.dev/data/ and https://github.com/pypa/advisory-database"
     }
   },
   "exploit_signals": {

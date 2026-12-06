@@ -19,9 +19,9 @@ function setup(path = "/") {
 describe("landing page", () => {
   it("leads with the outcome, then what can be reviewed, what it does not do, and what happens to the code", () => {
     setup();
-    expect(screen.getByRole("heading", { level: 1, name: "Evidence-first security review of source code" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Hunt the unseen.*Secure your code/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What you can review" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "What it does not do" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Review coverage" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your code stays yours" })).toBeInTheDocument();
   });
 
@@ -35,24 +35,33 @@ describe("landing page", () => {
   it("names the inputs and the framework scope it actually supports", () => {
     setup();
     const main = screen.getByRole("main");
-    expect(within(main).getByText(/ZIP archive of a JavaScript or TypeScript codebase/)).toBeInTheDocument();
-    expect(within(main).getByText(/read-only installation, pinned to the commit you choose/)).toBeInTheDocument();
-    expect(within(main).getByText(/Other frameworks are recorded as unsupported/)).toBeInTheDocument();
+    expect(within(main).getByText(/Upload a ZIP up to 50 MiB/)).toBeInTheDocument();
+    expect(within(main).getByText(/specific commit through a read-only GitHub installation/)).toBeInTheDocument();
+    expect(within(main).getByText(/Express, Flask and Django/)).toBeInTheDocument();
+    expect(within(main).getByText(/pinned npm and PyPI package versions/)).toBeInTheDocument();
   });
 
   it("keeps the limits and the privacy promises on the page", () => {
     setup();
     const main = screen.getByRole("main");
-    expect(within(main).getByText(/It does not run your code/)).toBeInTheDocument();
+    expect(within(main).getByText(/reads a snapshot without running your code/)).toBeInTheDocument();
     expect(within(main).getByText(/Code sharing is off by default/)).toBeInTheDocument();
     expect(within(main).getByText(/48-hour restore window/)).toBeInTheDocument();
   });
 
-  it("invites the visitor to sign in and keeps the form on the page", () => {
+  it("links to dedicated authentication pages", () => {
     setup();
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "#sign-in");
-    const signIn = screen.getByRole("region", { name: "Sign in" });
-    expect(within(signIn).getByLabelText("Email")).toBeInTheDocument();
-    expect(within(signIn).getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login?mode=register");
+    expect(screen.queryByRole("form", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+
+  it("renders the hero as an image with real navigation and no embedded player", () => {
+    setup();
+    const main = screen.getByRole("main");
+    expect(main.querySelector('img[src="/images/trace-reference.webp"]')).toHaveAttribute("alt", "");
+    expect(main.querySelector("video, iframe")).toBeNull();
+    expect(within(main).getByRole("link", { name: "Start a review" })).toHaveAttribute("href", "/login");
+    expect(within(main).getByRole("link", { name: "Explore TraceX" })).toHaveAttribute("href", "#how-it-works");
   });
 });

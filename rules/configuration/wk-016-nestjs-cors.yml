@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-016.nestjs-cors
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A NestJS application reflects any origin with credentials in a direct enableCors call. Adapter overrides and dynamic options are outside this check."
+    metadata:
+      weakness_id: WK-016
+      cwe: ["CWE-942"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: '$APP.enableCors({ ..., origin: true, credentials: true, ... })'
+      - pattern-inside: |
+          const $APP = await NestFactory.create(...);
+          ...

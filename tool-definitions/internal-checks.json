@@ -5,7 +5,7 @@
   "license": "TraceX-authored",
   "profile": "static-offline",
   "argv": [
-    "/usr/bin/python3",
+    "{runtime_python}",
     "/work/checks/internal_checks.py",
     "/work/src",
     "/work/out/internal-checks.json"

@@ -4,6 +4,7 @@
   "tool_id": "osv-scanner",
   "files": {},
   "rules": [
-    "osv.npm.advisory-match"
+    "osv.npm.advisory-match",
+    "osv.pypi.advisory-match"
   ]
 }

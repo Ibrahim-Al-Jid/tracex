@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-015-django-debug",
+  "version": "1",
+  "weakness_id": "WK-015",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rule_pack": "configuration",
+  "rule_id": "tracex.wk-015.django-debug",
+  "applicability": {
+    "requires_any_dependency": [
+      "django"
+    ],
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/configuration/fixtures/django-debug/positive",
+    "clean": "rules/configuration/fixtures/django-debug/clean"
+  },
+  "limitations": [
+    "Django DEBUG is explicitly True in a conventional settings file. Which settings module production loads is outside this check."
+  ]
+}

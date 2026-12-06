@@ -49,7 +49,7 @@ export function ResetConfirmPage() {
           This address has no reset token in it. Open the link from the reset email, or request a new one.
         </p>
         <p className="mt-4 text-sm">
-          <Link to="/" className="inline-flex min-h-6 items-center underline">Request a new reset link</Link>
+          <Link to="/login?mode=reset" className="inline-flex min-h-6 items-center underline">Request a new reset link</Link>
         </p>
       </main>
     );
@@ -63,7 +63,7 @@ export function ResetConfirmPage() {
           Your new password is set and every other session was signed out. Sign in with the new password.
         </p>
         <Button asChild className="mt-4">
-          <Link to="/">Sign in</Link>
+          <Link to="/login">Sign in</Link>
         </Button>
       </main>
     );
@@ -102,14 +102,14 @@ export function ResetConfirmPage() {
         {failure !== null && (
           <p role="alert" className="mt-1 text-sm text-danger">
             {failure.message}{" "}
-            {failure.requestNew && <Link to="/" className="inline-flex min-h-6 items-center underline">Request a new reset link</Link>}
+            {failure.requestNew && <Link to="/login?mode=reset" className="inline-flex min-h-6 items-center underline">Request a new reset link</Link>}
           </p>
         )}
         <Button type="submit" className="mt-3" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Set new password"}</Button>
       </form>
 
       <p className="mt-4 text-sm">
-        <Link to="/" className="inline-flex min-h-6 items-center underline">Back to sign in</Link>
+        <Link to="/login" className="inline-flex min-h-6 items-center underline">Back to sign in</Link>
       </p>
     </main>
   );

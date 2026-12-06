@@ -132,6 +132,9 @@ def expand_argv(argv: list[str], extra: dict[str, str], targets: list[str] | Non
         if arg == "{targets}":
             out += expand_targets(targets)
             continue
+        if arg == "{lockfiles}":
+            out.extend("--lockfile=" + path for path in expand_targets(targets))
+            continue
         for key, val in {**PLACEHOLDERS, **extra}.items():
             arg = arg.replace(key, val)
         if re.search(r"\{[a-z_]+\}", arg):
@@ -197,8 +200,9 @@ def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out:
     cmd += ["--remount-ro", "/", "--chdir", "/work"]
     cmd += ["--"]
     placeholders = dict(extra_args)
+    placeholders["{runtime_python}"] = sys.executable
     if tool_root is not None:
-        placeholders["{tool_root}"] = str(tool_root)
+        placeholders["{tool_root}"] = str(tool_root.resolve())
     cmd += expand_argv(tool["argv"], placeholders, targets)
     return cmd
 
@@ -244,6 +248,7 @@ def podman_command(profile: dict, tool: dict, src: Path, rules: Path | None, out
     for key, val in profile.get("env", {}).items():
         cmd += ["--env", f"{key}={val}"]
     placeholders = dict(extra_args)
+    placeholders["{runtime_python}"] = f"{image_tool_root}/bin/python" if image_tool_root else "/usr/bin/python3"
     if image_tool_root:
         placeholders["{tool_root}"] = image_tool_root
     cmd += [image]

@@ -1,5 +1,9 @@
 # The validation ceiling, and what lifted it (6 December 2026)
 
+The Python and additional framework capabilities were added as `implemented`. The original Express
+`CAP-WK-001-express-session` is still the only capability that can reach E3. The counts below refer to the
+original registry when the promotion was recorded.
+
 `validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. On
 6 December 2026 the product owner promoted one capability, so one family can now reach E3 and the rest still cannot.
 This page records which one moved, why that one, and what is still outstanding.

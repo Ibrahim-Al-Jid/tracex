@@ -29,7 +29,7 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.core.limits import Limits
+from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
@@ -37,7 +37,7 @@ from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
 from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
-from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, run_registered_tool
+from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, run_registered_tool
 from tracex.intelligence.tools.registry import Registry, pack_digest, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
@@ -50,7 +50,7 @@ from tracex.modules.reviews import recovery, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
-from tracex.modules.reviews.coverage import compute_coverage, eligible_files
+from tracex.modules.reviews.coverage import compute_coverage
 from tracex.modules.reviews.recovery import Checkpoint, RunCancelled
 from tracex.modules.reviews.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides
@@ -236,7 +236,7 @@ def process_job(
             # them in memory instead of storing working state (Blueprint 04: working context is ephemeral).
             snap = extract_zip(data, Path(td) / "src", limits)
             index = index_snapshot(snap, limits.code_index_max_file_bytes)  # reads text only, executes nothing
-            plan = plan_scan(reg, snap.files, snap.root)  # what applies and what is left out, with reasons
+            plan = plan_scan(reg, snap.files, snap.root, {str(m["specifier"]) for m in index.external_modules})
             with engine.begin() as c:
                 leases.require_current(c, job)
                 _check_not_cancelled(c, job)
@@ -252,12 +252,19 @@ def process_job(
                                       {"r": job.run_id}).scalar_one()
                 return str(state) == "cancelled"
 
+            tool_scanned: dict[str, list[str]] | None
             if checkpoint is None:
                 _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
                 provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
 
-                def run_one(tool_id: str, stop: Callable[[], bool]) -> Any:
-                    targets = plan.targets if tool_id == "semgrep" else None
+                def run_one(tool_id: str, stop: Callable[[], bool]) -> ToolResult:
+                    if stop():
+                        raise ToolCancelled()
+                    mode = reg.tools[tool_id].get("target_mode")
+                    targets = plan.targets if mode == "explicit_files" else None
+                    if mode == "lockfiles":
+                        targets = sorted({path for cap_id, check in plan.capabilities.items()
+                                          if reg.capabilities[cap_id]["tool_id"] == tool_id for path in check.eligible})
                     doc = (tool_cache_mod.inputs(reg, tool_id, project_id=job.project_id, artifact_digest=ctx.digest,
                                                  limits=limits, targets=targets) if tool_cache else None)
                     if doc is not None:
@@ -265,25 +272,41 @@ def process_job(
                         if hit is not None:
                             provenance[tool_id] = "hit"
                             return hit
-                    result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
-                                                 targets=targets, should_stop=stop)
+                    try:
+                        result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
+                                                     targets=targets, should_stop=stop)
+                    except ToolFailure as exc:
+                        code = failure_reason(exc)
+                        message = pub.reason_message(code) if code != "internal_error" else pub.reason_message("tool_failed")
+                        if exc.facts.get("stderr_class") == 6:
+                            message = "The analysis tool could not find a required file or executable."
+                        log.error("static tool incomplete: tool=%s code=%s facts=%s", tool_id, code, exc.facts)
+                        return ToolResult(tool_id, reg.tools[tool_id]["version"], "failed",
+                                          exc.facts.get("elapsed_ms", 0), 0, 0,
+                                          failure_reason=f"{tool_id}: {message}" +
+                                          (f" (exit {exc.facts['exit_code']})" if "exit_code" in exc.facts else ""))
                     if doc is not None:
                         provenance[tool_id] = "miss"
                         tool_cache_mod.store_result(engine, store, job.project_id, doc, result, clock())
                     return result
 
                 try:
-                    results = run_tools(_tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
+                    tool_ids = sorted({reg.capabilities[cap]["tool_id"] for cap, check in plan.capabilities.items()
+                                       if check.state == "applicable"})
+                    results = run_tools(tool_ids, run_one, cancelled, parallelism)
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}
+                tool_scanned = {res.tool_id: res.scanned_paths for res in results}
+                tool_failures = {res.tool_id: res.failure_reason for res in results if res.failure_reason is not None}
                 tool_notes = sorted({n for res in results for n in res.notes})
-                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes)
+                advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
+                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
+                                     advisory_notes)
             else:
-                results = None
                 # A committed unit is never re-executed: reload what the committed attempt stored, verified
                 # against the checkpoint's digest. The tools do not run again on this attempt.
-                scanned, tool_notes = _resume_tool_results(engine, job, checkpoint)
+                scanned, tool_notes, tool_scanned, tool_failures, advisory_notes = _resume_tool_results(engine, job, checkpoint)
             inventory_note = _inventory_note(snap)
             files = {f.path: f for f in snap.files}
             # The specialist stage consumes the committed static-analysis rows, whether this attempt committed
@@ -297,7 +320,7 @@ def process_job(
                 # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
                 # later in the run can never leave it "running".
                 _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
-                       "no_applicable_files" if no_files else None)
+                       "no_applicable_files" if no_files else "static_checks_failed" if tool_failures else None)
                 _stage(c, job, "specialist_analysis", "running" if specialists else "skipped", now,
                        None if specialists else "model_not_configured")
             stage = "specialist_analysis"
@@ -321,7 +344,8 @@ def process_job(
                 raise RunCancelled()
             outcomes = _run_model_units(engine, job, ctx.scope_id, model_units, budget, now)
         return _publish(engine, job, ctx, snap, reg, now, index, plan, analysis, inventory_note, scanned,
-                        outcomes, model_enabled=specialists is not None, tool_notes=tool_notes)
+                        outcomes, model_enabled=specialists is not None, tool_notes=tool_notes,
+                        tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes)
     except RunCancelled:
         with engine.begin() as c:
             _finish_cancelled(c, job, now)
@@ -392,24 +416,37 @@ def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str,
     return out
 
 
-def _tools_to_run(reg: Registry, files: list[SnapshotFile]) -> list[str]:
-    """A tool runs only when at least one of its capabilities has something to check; never run for nothing."""
-    return sorted({c["tool_id"] for c in reg.capabilities.values() if eligible_files(c, files)})
-
-
 def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     """What the dependency task read, from our own parser: a count, no package contents in the report."""
-    npm = find_lockfiles([f.path for f in snap.files])
-    if not npm:
+    paths = find_lockfiles([f.path for f in snap.files])
+    if not paths:
         return None
     total, bad = 0, 0
-    for path in npm:
+    for path in paths:
         try:
             total += len(parse_lockfile(path, (snap.root / path).read_text(encoding="utf-8", errors="replace")).packages)
-        except LockfileError:
+        except (LockfileError, RecursionError):
             bad += 1
-    note = f"dependency inventory: {total} resolved packages from {len(npm) - bad} lockfile(s)"
+    note = f"dependency inventory: {total} resolved packages from {len(paths) - bad} lockfile(s)"
     return note + (f"; {bad} lockfile(s) could not be parsed" if bad else "")
+
+
+def _advisory_snapshot_notes(plan: ScanPlan, scanned_paths: list[str]) -> list[str]:
+    root = repo_root() / "knowledge" / "advisories" / "osv-snapshot"
+    manifests = {"CAP-WK-002-npm-lockfile": "SNAPSHOT.json", "CAP-WK-002-pypi-lockfile": "SNAPSHOT-PyPI.json"}
+    scanned = set(scanned_paths)
+    notes = []
+    for check_id, filename in manifests.items():
+        check = plan.capabilities.get(check_id)
+        if check is None or not scanned.intersection(check.eligible):
+            continue
+        try:
+            manifest = json.loads((root / filename).read_text(encoding="utf-8"))
+            notes.append(f"{manifest['ecosystem']} advisory snapshot: {manifest['version']} "
+                         f"(OSV export last modified {manifest['export_last_modified']}; SHA-256 {manifest['zip_sha256']})")
+        except (OSError, ValueError, KeyError, TypeError):
+            notes.append(f"{check_id}: advisory snapshot metadata was unavailable.")
+    return notes
 
 
 def _publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile],
@@ -485,7 +522,8 @@ def _results_digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[
 
 def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
                          scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
-                         provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None) -> None:
+                         provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
+                         advisory_notes: list[str] | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
     One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
@@ -508,9 +546,9 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
             # "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
             tool_run_id = c.execute(
                 text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
-                     "VALUES (:p,:r,:s,:t,:v,:cd,'completed') RETURNING id"),
+                     "VALUES (:p,:r,:s,:t,:v,:cd,:state) RETURNING id"),
                 {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
-                 "cd": pack_digest(reg, pack)}).scalar_one()
+                 "cd": pack_digest(reg, pack), "state": "failed" if res.failure_reason else "completed"}).scalar_one()
             # What the tool cost, for the operating stats (F2). Same transaction as the tool run, so a unit that is
             # committed has its figures and a unit that is not has none.
             # A cache hit did no analysis on this run, so it is counted as a hit and its stored figures are not
@@ -539,16 +577,21 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
                                        **({"identity": obs["identity"]} if obs.get("identity") else {})})})
         recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
                        recovery.digest_of(_results_digest_rows(c, job)),
-                       {"scanned": sorted(scanned), "tool_notes": list(tool_notes or [])})
+                       {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
+                        "advisory_notes": list(advisory_notes or []),
+                        "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
+                        "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
 
 
-def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Checkpoint) -> tuple[set[str], list[str]]:
+def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Checkpoint
+                         ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str], list[str]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
     with engine.begin() as c:
         leases.require_current(c, job)
         recovery.verify(checkpoint, _results_digest_rows(c, job))
     payload = checkpoint.payload or {}
-    return set(payload.get("scanned", [])), list(payload.get("tool_notes", []))
+    return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
+            payload.get("tool_scanned"), payload.get("tool_failures", {}), list(payload.get("advisory_notes", [])))
 
 
 def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> SharedReviewBudget:
@@ -646,7 +689,9 @@ def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any
 
 def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
              plan: ScanPlan, analysis: Analysis, inventory_note: str | None, scanned: set[str],
-             outcomes: list[UnitOutcome], model_enabled: bool = False, tool_notes: list[str] | None = None) -> str:
+             outcomes: list[UnitOutcome], model_enabled: bool = False, tool_notes: list[str] | None = None,
+             tool_scanned: dict[str, list[str]] | None = None, tool_failures: dict[str, str] | None = None,
+             advisory_notes: list[str] | None = None) -> str:
     tool_notes = tool_notes or []
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
@@ -760,7 +805,8 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
                                 "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
         coverage_states: list[tuple[str, str | None]] = []
         records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
-                                   {str(m["specifier"]) for m in index.external_modules})
+                                   {str(m["specifier"]) for m in index.external_modules},
+                                   tool_scanned=tool_scanned, tool_failures=tool_failures)
         coverage_records: list[dict[str, Any]] = [
             {"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
              "eligible_count": rec.eligible, "reviewed_count": rec.reviewed} for rec in records]
@@ -768,7 +814,8 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             # not_applicable and declared skips (no lockfile) carry their reason but do not make a run partial; a
             # check whose eligible files were not read does, and so does a framework that is not supported (ADR-017),
             # so the report says what was not looked at
-            coverage_states.append((rec.check_id, rec.reason if rec.state in ("skipped", "unsupported") and not rec.declared else None))
+            coverage_states.append((rec.check_id, rec.reason if rec.state in ("failed", "skipped", "unsupported")
+                                    and not rec.declared else None))
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
@@ -810,6 +857,8 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         skipped = [(cid, why) for cid, why in coverage_states if why is not None]
         units_not_run = [(u.check_id, u.reason) for u in unit_rows if u.state in ("failed", "budget_limited")]
         partial = bool(skipped) or analysis.partial or bool(units_not_run) or bool(tool_notes)
+        coverage_gaps = [rec for rec in records if rec.state == "executed" and rec.reviewed < rec.eligible]
+        partial = partial or bool(coverage_gaps)
         if outcomes:
             # D6's unit activity never changes findings on its own; the analysis stage's validation policy does (D5)
             base = ["specialist unit activity is recorded per unit (D6); findings change only through the analysis "
@@ -829,8 +878,10 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         limitations += list(tool_notes)
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         limitations += [f"check {cid} did not run: {why}" for cid, why in units_not_run]
+        limitations += [f"check {rec.check_id} read {rec.reviewed} of {rec.eligible} eligible files" for rec in coverage_gaps]
         if inventory_note:
             limitations.append(inventory_note)
+        limitations += list(advisory_notes or [])
         limitations += [f"check {rec.check_id} skipped: {rec.reason}" for rec in records if rec.declared]
         # Z2, Ibrahim's decision of 5 December 2026: the report always states what was not reviewed and why. The lines
         # above are derived one source at a time, so a state nobody wrote a line for would be invisible to a reader.

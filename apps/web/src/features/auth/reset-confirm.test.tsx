@@ -41,7 +41,7 @@ describe("reset confirm", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "Password changed" })).toHaveFocus());
     expect(calls).toContain("POST /auth/password-reset/confirm");
     expect(bodies).toEqual([{ token: "tok-1", new_password: PASSWORD }]);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
   it("says an expired token was refused and offers a new link", async () => {

@@ -1,5 +1,23 @@
 # Dependency scan and second tool (Phase 1.2, tasks C4 and C3)
 
+## Current scanner behavior
+
+OSV-Scanner receives one explicit target per supported input. The sandbox sees only these inputs and the pinned
+advisory database. Dependency resolution and uploaded scanner configuration are disabled. The npm files are
+`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock` and `pnpm-lock.yaml`. The PyPI inputs are
+`requirements.txt` with exact pins, `poetry.lock` and `Pipfile.lock`. Version ranges, environment-specific
+resolution and installed dependencies are outside this check. The Python inventory does not follow includes.
+
+The report records which ecosystem ran and its snapshot version, date and digest. npm uses reviewed GHSA records,
+and PyPI uses reviewed GHSA and PYSEC records. KEV and EPSS enrichment is pinned to the npm dataset. A tool error
+appears as failed coverage for the applicable checks, and the report still includes results from tools that finished.
+
+The [refresh workflow](../../.github/workflows/advisory-refresh.yml) checks both sources weekly and opens a pull
+request for changed snapshots. The repository must allow GitHub Actions to create pull requests. Merge the refresh
+and rebuild the worker to use it in new reviews. Existing reports retain their original evidence. Run
+`python scripts/advisory_snapshot.py verify` and `python scripts/exploit_signals.py verify` to check the pins offline.
+The rows below describe the original npm integration.
+
 ## What exists
 
 | Part | Where | State |

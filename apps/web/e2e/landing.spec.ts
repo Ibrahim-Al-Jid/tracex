@@ -18,18 +18,19 @@ async function publicPage(page: Page) {
   await page.route("**/v1/projects", (r) => r.fulfill(json(200, { items: [project], next_cursor: null })));
 }
 
-test("reads what the product does and signs in from the page", async ({ page }) => {
+test("explores the public landing then signs in on its own route", async ({ page }) => {
   await publicPage(page);
   await page.goto("/");
 
   // The way in says what is reviewed, what it does not do and what happens to the code. The engine's stages are the
   // report's business, so the page does not walk a newcomer through them.
-  for (const name of ["What you can review", "What it does not do", "Your code stays yours"]) {
+  for (const name of ["What you can review", "Review coverage", "Your code stays yours"]) {
     await expect(page.getByRole("heading", { name })).toBeVisible();
   }
 
+  await expect(page.getByRole("form", { name: "Sign in" })).toHaveCount(0);
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/#sign-in$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByLabel("Email")).toBeInViewport();
 
   await page.getByLabel("Email").fill("owner2@example.test");
@@ -38,4 +39,31 @@ test("reads what the product does and signs in from the page", async ({ page }) 
 
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole("main").getByRole("link", { name: "Alpha" })).toBeVisible();
+});
+
+for (const [width, height] of [[1280, 720], [1366, 768]]) {
+  test(`fits the hero, capability cards and dedicated sign-in on a ${width}×${height} laptop`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Capabilities" })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await page.getByRole("link", { name: "Start a review" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByLabel("Email")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeInViewport();
+  });
+}
+
+test("opens account creation and password reset directly", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Get started" }).click();
+  await expect(page).toHaveURL(/\/login\?mode=register$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Create account" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to sign in" }).click();
+  await page.getByRole("button", { name: "Forgot password" }).click();
+  await expect(page).toHaveURL(/\/login\?mode=reset$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Reset password" })).toBeVisible();
 });

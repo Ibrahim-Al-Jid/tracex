@@ -75,7 +75,7 @@ describe("finding detail", () => {
     const provenance = main.getByText("Technical provenance").closest("details") as HTMLElement;
     expect(within(provenance).getByText("WK-014")).toBeInTheDocument();
     // What the check observed, in words a reader can act on.
-    expect(main.getByText(/sets cookie.httpOnly to false/)).toBeInTheDocument();
+    expect(main.getByText(/disables the HttpOnly attribute/)).toBeInTheDocument();
     // Where it looked, said the way the rest of the app says it: once at the top, once on the evidence row itself.
     expect(main.getAllByText("server.js, line 6")).toHaveLength(2);
     expect(main.getByText("high")).toBeInTheDocument();

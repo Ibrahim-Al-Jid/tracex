@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-014.django-cookie-httponly
+    languages: [python]
+    severity: WARNING
+    message: "Django SESSION_COOKIE_HTTPONLY is explicitly False in a conventional settings file. Environment overrides are outside this check."
+    metadata:
+      weakness_id: WK-014
+      cwe: ["CWE-1004"]
+      rule_pack: configuration
+      rule_version: "1"
+    paths:
+      include: ["**/settings.py", "**/settings_*.py", "**/settings/*.py", "**/settings/**/*.py"]
+    pattern: SESSION_COOKIE_HTTPONLY = False

@@ -1,0 +1,21 @@
+rules:
+  - id: tracex.wk-016.koa-cors
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "Koa CORS enables credentials without an explicit origin allowlist, so it can reflect the request origin."
+    metadata:
+      weakness_id: WK-016
+      cwe: ["CWE-942"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: '$APP.use($CORS({ ..., credentials: true, ... }))'
+      - pattern-not: '$APP.use($CORS({ ..., origin: $ORIGIN, ... }))'
+      - pattern-not: '$APP.use($CORS({ ..., ...$OPTIONS, ... }))'
+      - pattern-either:
+          - pattern-inside: |
+              import $CORS from "@koa/cors";
+              ...
+          - pattern-inside: |
+              const $CORS = require("@koa/cors");
+              ...

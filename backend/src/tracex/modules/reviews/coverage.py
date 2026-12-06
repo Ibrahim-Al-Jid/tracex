@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from tracex.intelligence.tools.applicability import file_matches
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
 
@@ -27,12 +28,7 @@ class CoverageRecord:
 
 
 def eligible_files(cap: dict[str, Any], files: list[SnapshotFile]) -> list[SnapshotFile]:
-    # By file name when the capability names files (lockfiles, package.json), otherwise by language. Framework
-    # applicability belongs to the capability registry work (R1.2 C6) and plugs in here.
-    names = cap.get("applicability", {}).get("requires_any_file_named")
-    if names:
-        return [f for f in files if f.path.rsplit("/", 1)[-1] in names and "node_modules" not in f.path.split("/")]
-    return [f for f in files if f.language in cap["languages"]]
+    return [file for file in files if file_matches(cap, file)]
 
 
 # Server frameworks TraceX recognises and does not analyse. A package specifier (or its scope prefix, ending in "/")
@@ -40,6 +36,7 @@ def eligible_files(cap: dict[str, Any], files: list[SnapshotFile]) -> list[Snaps
 # supported and never reported here.
 KNOWN_FRAMEWORKS: dict[str, str] = {
     "fastify": "Fastify", "@fastify/": "Fastify", "koa": "Koa", "@koa/": "Koa", "@nestjs/": "NestJS", "@hapi/": "hapi", "hapi": "hapi",
+    "flask": "Flask", "django": "Django",
     "restify": "Restify", "sails": "Sails", "hono": "Hono", "next": "Next.js", "@adonisjs/": "AdonisJS",
     "@feathersjs/": "Feathers", "@loopback/": "LoopBack", "polka": "Polka",
 }
@@ -57,12 +54,13 @@ def detected_frameworks(modules: set[str]) -> set[str]:
 
 
 # Tags in a capability's "frameworks" list that name an ecosystem or file type, not a server framework.
-NOT_SERVER_FRAMEWORKS = {"npm"}
+NOT_SERVER_FRAMEWORKS = {"npm", "pypi"}
 
 
 def framework_records(capabilities: dict[str, dict[str, Any]], modules: set[str]) -> list[CoverageRecord]:
     supported = {str(f).lower() for cap in capabilities.values() for f in cap.get("frameworks", [])} - NOT_SERVER_FRAMEWORKS
-    scope = ", ".join(sorted(f.capitalize() for f in supported)) or "none"
+    display = {name.lower(): name for name in KNOWN_FRAMEWORKS.values()}
+    scope = ", ".join(display.get(f, f.capitalize()) for f in sorted(supported)) or "none"
     return [
         CoverageRecord(f"framework:{name.lower().replace('.', '')}", "unsupported",
                        f"{name} is not supported; only {scope} is analysed in the current supported scope", 0, 0)
@@ -71,12 +69,15 @@ def framework_records(capabilities: dict[str, dict[str, Any]], modules: set[str]
 
 
 def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile], scanned: set[str],
-                     plan: Any = None, modules: set[str] | None = None) -> list[CoverageRecord]:
+                     plan: Any = None, modules: set[str] | None = None, *,
+                     tool_scanned: dict[str, list[str]] | None = None,
+                     tool_failures: dict[str, str] | None = None) -> list[CoverageRecord]:
     """One record per capability, plus one `unsupported` record per other framework found in `modules` (ADR-017).
     With a scan plan (R1.2 C6), eligibility and the not_applicable reason come from the plan, so framework applicability,
     excluded dependency directories and minified bundles are honoured; without one, language alone decides, as in the
     foundation spike."""
     records = []
+    reviewed_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
     for cap_id in sorted(capabilities):
         cap = capabilities[cap_id]
         app = cap.get("applicability", {})
@@ -101,10 +102,16 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
                         cap["id"], "not_applicable",
                         app.get("not_applicable_reason", "no files in a supported language"), 0, 0))
                 continue
-        reviewed = [f for f in eligible if f.path in scanned]
+        tool_id = cap["tool_id"]
+        if tool_failures and tool_id in tool_failures:
+            records.append(CoverageRecord(cap["id"], "failed", tool_failures[tool_id], len(eligible), 0))
+            continue
+        paths = scanned if tool_scanned is None else reviewed_by_tool.get(tool_id, set())
+        reviewed = [f for f in eligible if f.path in paths]
         if not reviewed:
             records.append(CoverageRecord(cap["id"], "skipped", "the analyser read none of the eligible files", len(eligible), 0))
         else:
-            records.append(CoverageRecord(cap["id"], "executed", None, len(eligible), len(reviewed)))
+            gap = "the analyser did not report reading every eligible file" if len(reviewed) < len(eligible) else None
+            records.append(CoverageRecord(cap["id"], "executed", gap, len(eligible), len(reviewed)))
     records.extend(framework_records(capabilities, modules or set()))
     return records

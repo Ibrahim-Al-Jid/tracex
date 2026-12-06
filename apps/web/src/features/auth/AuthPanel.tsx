@@ -19,18 +19,16 @@ const registerSchema = z.object({ email, password });
 const resetSchema = z.object({ email });
 type Mode = "signin" | "register" | "reset";
 
-export function AuthPanel() {
-  const [mode, setMode] = useState<Mode>("signin");
+export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (mode: Mode) => void }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const client = useApiClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const schema = mode === "signin" ? loginSchema : mode === "register" ? registerSchema : resetSchema;
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, formState: { errors, isSubmitting } } =
     useForm<{ email: string; password?: string }>({ resolver: zodResolver(schema) });
 
-  const switchTo = (m: Mode) => { setMode(m); setError(null); setNotice(null); reset(); };
   const submit = handleSubmit(async (v) => {
     setError(null);
     setNotice(null);
@@ -56,7 +54,7 @@ export function AuthPanel() {
   const title = { signin: "Sign in", register: "Create account", reset: "Reset password" }[mode];
   return (
     <form className="mt-6 max-w-sm" noValidate onSubmit={submit} aria-label={title}>
-      <h2 className="text-lg font-medium">{title}</h2>
+      <h1 className="text-2xl font-semibold">{title}</h1>
       <Label htmlFor="auth-email">Email</Label>
       <Input id="auth-email" type="email" autoComplete="email" aria-invalid={errors.email ? true : undefined} {...register("email")} />
       <p role={errors.email ? "alert" : undefined} className="mt-1 text-sm text-danger">{errors.email?.message}</p>
@@ -72,9 +70,9 @@ export function AuthPanel() {
       {notice !== null && <p role="status" className="mt-1 text-sm">{notice}</p>}
       <Button type="submit" className="mt-3" disabled={isSubmitting}>{title}</Button>
       <div className="mt-4 flex gap-4 text-sm">
-        {mode !== "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => switchTo("signin")}>Back to sign in</button>}
-        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => switchTo("register")}>Create an account</button>}
-        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => switchTo("reset")}>Forgot password</button>}
+        {mode !== "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => onModeChange("signin")}>Back to sign in</button>}
+        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => onModeChange("register")}>Create an account</button>}
+        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => onModeChange("reset")}>Forgot password</button>}
       </div>
     </form>
   );
