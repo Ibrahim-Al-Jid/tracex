@@ -34,6 +34,21 @@ async function signIn(page: Page) {
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
 }
 
+/**
+ * Names a new project. This file carries its own helpers rather than importing them, so it repeats the rule
+ * `support.ts` applies: the form is open on an account with no projects and behind an action once the list has loaded,
+ * so this waits for whichever appears before deciding which one to use.
+ */
+async function openProjectForm(page: Page) {
+  const name = page.getByLabel("Project name");
+  const opener = page.getByRole("button", { name: "Create a project" });
+  await expect(name.or(opener).first()).toBeVisible();
+  if (await name.count() === 0) {
+    await opener.click();
+  }
+  await name.fill("");
+}
+
 test("signs in and lands on the projects screen", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("main").getByText("No projects yet")).toBeVisible();

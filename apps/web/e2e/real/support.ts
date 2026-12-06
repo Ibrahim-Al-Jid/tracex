@@ -23,12 +23,16 @@ export async function signInAs(page: Page, email: string): Promise<void> {
 
 /**
  * Names a new project. The projects screen keeps the form closed beside a list and opens it on request, so this presses
- * the action first unless the form is already there, which it is on an account with no projects.
+ * the action first unless the form is already there, which it is on an account with no projects. Neither one is on
+ * screen until the list has loaded, so this waits for whichever the screen settles on before deciding: a count read
+ * first came back zero on an account whose action had not rendered yet.
  */
 export async function openProjectForm(page: Page): Promise<void> {
   const name = page.getByLabel("Project name");
+  const opener = page.getByRole("button", { name: "Create a project" });
+  await expect(name.or(opener).first()).toBeVisible();
   if (await name.count() === 0) {
-    await page.getByRole("button", { name: "Create a project" }).click();
+    await opener.click();
   }
   await name.fill("");
 }
