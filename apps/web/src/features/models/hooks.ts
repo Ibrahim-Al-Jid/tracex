@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createConnection, listConnections, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "../../api/client";
+import { createConnection, listConnections, listModelProviders, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
 
@@ -7,6 +7,19 @@ export function useConnections() {
   const client = useApiClient();
   const { account_id } = useSession();
   return useQuery({ queryKey: ["account", account_id, "model-connections"], queryFn: () => listConnections(client) });
+}
+
+/** The provider ids the deployment accepts. Nothing is offered until the list arrives, so a form cannot invent one. */
+export function useModelProviders() {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: ["account", account_id, "model-connections", "providers"],
+    queryFn: () => listModelProviders(client),
+    // A catalogue read that fails is worth saying once, not retrying behind a form the reader is filling in.
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
 }
 
 export function useConnectionMutations() {

@@ -24,7 +24,11 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
   return { calls };
 }
 
-const connections = { "GET /v1/model-connections": json(200, { items: [] }) };
+const connections = {
+  "GET /v1/model-connections": json(200, { items: [] }),
+  // The settings screen's connection form reads the served provider list on the same screen.
+  "GET /v1/model-connections/providers": json(200, { items: ["openrouter"] }),
+};
 
 describe("code sharing (B7)", () => {
   it("turns source sharing on and shows the answer the server stored", async () => {

@@ -50,6 +50,7 @@ describe("routing and session guard", () => {
       "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
       "GET /v1/model-connections": json(200, { items: [] }),
+      "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
     });
     expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
   });
@@ -80,6 +81,7 @@ describe("projects", () => {
       "GET /v1/projects/p2/artifacts": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p2/scans": json(200, { items: [], next_cursor: null }),
       "GET /v1/model-connections": json(200, { items: [] }),
+      "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
     });
     expect(await (await inMain()).findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
     await userEvent.type(screen.getByLabelText("Project name"), "Beta");
@@ -107,6 +109,7 @@ describe("settings and model connections", () => {
     const { calls } = setup("/settings", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": json(200, { items: [{ id: "c1", provider: "fake", status: "ready", created_at: "" }] }),
+      "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
       "DELETE /v1/model-connections/c1": json(204, null),
     });
     expect(await screen.findByText("ready")).toBeInTheDocument();
@@ -120,6 +123,7 @@ describe("settings and model connections", () => {
     const { calls } = setup("/settings", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
+      "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
       "POST /v1/model-connections/router1/verify": () => {
         status = "ready";
         return json(200, { ...connection, status, capability: {} });
@@ -138,6 +142,7 @@ describe("settings and model connections", () => {
     const { calls } = setup("/settings", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
+      "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
       "POST /v1/model-connections/router1/rotate": (init) => {
         rotationBody = JSON.parse(init.body as string);
         status = "pending_verification";
@@ -163,6 +168,7 @@ describe("settings and model connections", () => {
     setup("/settings", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": json(200, { items: [] }),
+      "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
       "POST /v1/model-connections": (init) => { body = init.body as string; return json(201, { id: "c2", provider: "fake", status: "ready", created_at: "" }); },
     });
     await screen.findByText("No model connections.");
@@ -172,8 +178,11 @@ describe("settings and model connections", () => {
     expect(body).toBe("");
     await userEvent.clear(screen.getByLabelText("API key"));
     await userEvent.type(screen.getByLabelText("API key"), "sk-test-123456");
+    // A provider is chosen from what the deployment serves; nothing is assumed on the reader's behalf.
+    await screen.findByRole("option", { name: "openrouter" });
+    await userEvent.selectOptions(screen.getByLabelText("Provider"), "openrouter");
     await userEvent.click(screen.getByRole("button", { name: "Add connection" }));
-    await waitFor(() => expect(JSON.parse(body)).toEqual({ provider: "fake", api_key: "sk-test-123456" }));
+    await waitFor(() => expect(JSON.parse(body)).toEqual({ provider: "openrouter", api_key: "sk-test-123456" }));
     expect(JSON.stringify({ ...localStorage })).not.toContain("sk-test");
     expect(JSON.stringify({ ...sessionStorage })).not.toContain("sk-test");
     await waitFor(() => expect(screen.getByLabelText("API key")).toHaveValue(""));

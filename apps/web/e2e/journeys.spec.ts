@@ -26,6 +26,7 @@ async function signedIn(page: Page, overrides: { sessionStatus?: number } = {}) 
   await page.route("**/v1/model-connections", (r) =>
     r.fulfill(json(200, { items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T09:00:00Z" }] })),
   );
+  await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
   await page.route("**/v1/projects/p1/scans", (r) =>
     r.request().method() === "POST"
       ? r.fulfill(json(202, { scan_id: "s1" }))

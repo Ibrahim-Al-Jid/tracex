@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { describeError } from "../../lib/errors";
-import { useConnectionMutations } from "./hooks";
+import { useConnectionMutations, useModelProviders } from "./hooks";
 
 const schema = z.object({
   provider: z.string().trim().min(1, "Enter a provider.").max(40),
@@ -17,20 +17,38 @@ type Values = z.infer<typeof schema>;
 /** Connection secrets are entered here only. The key is never stored in the browser and is cleared after submit. */
 export function ConnectionForm() {
   const { create } = useConnectionMutations();
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { provider: "fake" } });
+  const providers = useModelProviders();
+  const offered = providers.data?.items ?? [];
+  // The form starts empty: a default provider is a value nobody chose, and "fake" is not a provider a reader can use.
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { provider: "" } });
   return (
     <form className="mt-4 max-w-md space-y-3" noValidate onSubmit={handleSubmit(async (v) => {
       await create.mutateAsync(v).then(() => reset({ provider: v.provider, api_key: "" }), () => undefined);
     })}>
       <div>
         <Label htmlFor="provider">Provider</Label>
-        <Input id="provider" list="model-providers" {...register("provider")} />
-        <datalist id="model-providers">
-          <option value="openrouter">OpenRouter</option>
-          <option value="openai">OpenAI</option>
-          <option value="anthropic">Anthropic</option>
-          <option value="gemini">Google Gemini</option>
-        </datalist>
+        {/* A select of what this deployment serves, not a free-text field with a hardcoded list beside it. */}
+        <select
+          id="provider"
+          className="h-9 w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg"
+          disabled={providers.isPending || offered.length === 0}
+          {...register("provider")}
+        >
+          <option value="">{providers.isPending ? "Loading providers…" : "Choose a provider"}</option>
+          {offered.map((id) => (
+            <option key={id} value={id}>{id}</option>
+          ))}
+        </select>
+        {providers.isSuccess && offered.length === 0 && (
+          <p className="mt-1 text-xs text-fg-subtle">
+            This deployment accepts no model provider, so a connection cannot be added here.
+          </p>
+        )}
+        {providers.isError && (
+          <p role="alert" className="mt-1 text-xs text-danger">
+            The provider list could not be read, so no provider can be chosen: {describeError(providers.error)}
+          </p>
+        )}
         {errors.provider && <p role="alert" className="mt-1 text-xs text-danger">{errors.provider.message}</p>}
       </div>
       <div>

@@ -107,6 +107,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
   await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
+  await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
   await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: false })));
   await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
 
@@ -130,6 +131,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
 test("keeps the code-sharing choice the server answered and explains a refused change", async ({ page }) => {
   await signedIn(page);
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
+  await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
   let stored = false;
   let refuse = false;
   const bodies: unknown[] = [];
@@ -203,6 +205,7 @@ test.describe("at a phone width", () => {
     await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [{ artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source", digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [{ scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null }], next_cursor: null })));
     await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [connection("c-ready-0001", "openrouter", "ready"), connection("c-bad-00002", "openai", "invalid")] })));
+    await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
     await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: true })));
     await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [{ id: "g1", installation_id: "188919860", permissions: { contents: "read", metadata: "read" }, state: "active", created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/github/installations/g1/repositories", (r) => r.fulfill(json(200, { items: [{ repository_id: 7, full_name: "acme/a-repository-with-a-rather-long-name", private: true, default_branch: "main" }] })));

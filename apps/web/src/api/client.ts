@@ -208,6 +208,12 @@ export const deleteProject = (c: ApiClient, id: string) =>
 export const restoreProject = (c: ApiClient, id: string) =>
   c.request<Project>("POST", `/v1/projects/${encodeURIComponent(id)}/restore`);
 export const listConnections = (c: ApiClient) => c.request<{ items: ModelConnection[] }>("GET", "/v1/model-connections");
+
+/**
+ * The provider ids this deployment accepts, read from the catalogue the gateway dispatches to. The form offers these and
+ * nothing else: a free-text provider lets someone name one nothing serves, and the connection is created and then fails.
+ */
+export const listModelProviders = (c: ApiClient) => c.request<{ items: string[] }>("GET", "/v1/model-connections/providers");
 export const createConnection = (c: ApiClient, body: ConnectionBody) => c.request<ModelConnection>("POST", "/v1/model-connections", body);
 export const verifyConnection = (c: ApiClient, id: string) =>
   c.request<ConnectionVerification>("POST", `/v1/model-connections/${encodeURIComponent(id)}/verify`);
