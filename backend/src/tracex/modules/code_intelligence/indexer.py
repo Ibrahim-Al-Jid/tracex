@@ -17,6 +17,7 @@ from pathlib import Path
 
 from tracex.modules.code_intelligence.lexer import Token, tokenize
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedEdge, IndexedFile, IndexedSymbol
+from tracex.modules.code_intelligence.python_index import add_python_index
 from tracex.modules.ingestion.snapshot import Snapshot
 
 HTTP_METHODS = {"get", "post", "put", "delete", "patch", "all", "options", "head"}
@@ -550,6 +551,8 @@ def index_snapshot(snap: Snapshot, max_file_bytes: int) -> CodeIndex:
     # Pass 1
     for f in sorted(snap.files, key=lambda x: x.path):
         lang = f.language
+        if lang == "python":
+            continue  # Python has its own AST and module resolution.
         if lang not in ("javascript", "typescript"):
             index.files.append(IndexedFile(f.path, f.digest, lang, "unsupported", "not_javascript_or_typescript"))
             continue
@@ -661,6 +664,7 @@ def index_snapshot(snap: Snapshot, max_file_bytes: int) -> CodeIndex:
     # Pass 3: routes
     for path, facts in facts_by_path.items():
         _routes(index, facts, symbols_by_file.get(path, {}), scope.get(path, {}))
+    add_python_index(index, snap, max_file_bytes)
     index.symbols.sort(key=lambda s: s.key)
     index.edges.sort(key=lambda e: (e.source, e.relation, e.target or "", e.line))
     index.files.sort(key=lambda f: f.path)

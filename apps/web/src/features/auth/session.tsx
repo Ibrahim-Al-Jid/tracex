@@ -17,7 +17,7 @@ export function RequireSession() {
   const client = useApiClient();
   const q = useQuery({ queryKey: ["session"], queryFn: () => getSession(client), retry: false });
   if (q.isPending) return <p role="status">Loading…</p>;
-  if (q.error instanceof ApiError && q.error.status === 401) return <Navigate to="/" replace />;
+  if (q.error instanceof ApiError && q.error.status === 401) return <Navigate to="/login" replace />;
   if (q.isError) {
     const ref = q.error instanceof ApiError ? ` (ref ${q.error.requestId ?? "n/a"})` : "";
     return <p role="alert">Something went wrong{ref}.</p>;

@@ -1,0 +1,21 @@
+rules:
+  - id: tracex.wk-016.django-cors
+    languages: [python]
+    severity: WARNING
+    message: "Django CORS settings allow every origin and credentials in the same settings file. Middleware installation and environment overrides are outside this check."
+    metadata:
+      weakness_id: WK-016
+      cwe: ["CWE-942"]
+      rule_pack: configuration
+      rule_version: "1"
+    paths:
+      include: ["**/settings.py", "**/settings_*.py", "**/settings/*.py", "**/settings/**/*.py"]
+    pattern-either:
+      - pattern: |
+          CORS_ALLOW_ALL_ORIGINS = True
+          ...
+          CORS_ALLOW_CREDENTIALS = True
+      - pattern: |
+          CORS_ALLOW_CREDENTIALS = True
+          ...
+          CORS_ALLOW_ALL_ORIGINS = True

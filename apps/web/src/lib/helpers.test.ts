@@ -19,7 +19,7 @@ describe("validateArchive (B7)", () => {
 
   it("accepts an archive of exactly the maximum size and rejects one byte more", () => {
     expect(validateArchive(fileOf("a.zip", MAX_ARCHIVE_BYTES))).toBeNull();
-    expect(validateArchive(fileOf("a.zip", MAX_ARCHIVE_BYTES + 1))).toMatch(/larger than 200 MB/);
+    expect(validateArchive(fileOf("a.zip", MAX_ARCHIVE_BYTES + 1))).toMatch(/larger than 50 MiB/);
   });
 
   it("rejects an empty file and anything that is not a .zip", () => {
@@ -41,7 +41,7 @@ describe("formatBytes (B7)", () => {
     expect(formatBytes(1024)).toBe("1.0 KB");
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(1024 * 1024)).toBe("1.0 MB");
-    expect(formatBytes(MAX_ARCHIVE_BYTES)).toBe("200.0 MB");
+    expect(formatBytes(MAX_ARCHIVE_BYTES)).toBe("50.0 MB");
   });
 });
 

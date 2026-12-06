@@ -47,6 +47,9 @@ REASON_MESSAGES = {
     "tool_resource_limit": "The analysis tool stopped at its resource limit.",
     "tool_unavailable": "The analysis tool could not be started.",
     "tool_failed": "The analysis tool reported an error.",
+    "static_checks_failed": "Some static checks failed. See Coverage in the report for details.",
+    "dependency_file_unreadable": "OSV could not parse a selected dependency file. Check its format and try again.",
+    "no_dependency_versions": "OSV found no package versions in the selected dependency files.",
     "model_not_configured": "No model was set up for this review, so only the deterministic checks ran.",
     "nothing_to_review": "The checks assigned to this specialist found nothing for it to review.",
     "no_supported_input": "This specialist had no supported input, for example no lockfile, so it did not run.",
@@ -73,8 +76,10 @@ _RAW_TO_REASON = {
     "resource_limit": "tool_resource_limit",
     "output_limit": "tool_resource_limit",
     "sandbox_unavailable": "tool_unavailable",
+    "sandbox_failed": "tool_unavailable",
     "runner_protocol_error": "tool_unavailable",
     "missing_output": "tool_failed",
+    "invalid_output": "tool_failed",
     "unsafe_output": "tool_failed",
     "tool_reported_errors": "tool_failed",
     "error": "tool_failed",
@@ -107,14 +112,14 @@ def run_message(state: str) -> str:
 
 
 def stage_message(state: str, reason: str | None) -> str | None:
-    if state in ("skipped", "failed"):
+    if state in ("skipped", "failed") or reason == "static_checks_failed":
         return reason_message(reason or ("internal_error" if state == "failed" else None))
     return STAGE_STATE_MESSAGES.get(state)
 
 
 def stage_view(row: Any) -> dict[str, Any]:
     state = row.state if row.state in STAGE_STATES else "failed"
-    code = reason_code(row.reason) if state in ("skipped", "failed") else None
+    code = reason_code(row.reason) if state in ("skipped", "failed") or row.reason == "static_checks_failed" else None
     return {
         "stage": row.stage_id,
         "label": STAGE_LABELS.get(row.stage_id, "Review step"),

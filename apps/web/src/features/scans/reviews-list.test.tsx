@@ -89,6 +89,15 @@ describe("reviews list", () => {
     expect(calls.filter((c) => c.startsWith("GET /v1/projects/p1/scans"))).toHaveLength(2);
   });
 
+  it("links to the report published by a partial review", async () => {
+    setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": json(200, { items: [review("s1", "partial")], next_cursor: null }),
+    });
+
+    expect(await screen.findByRole("link", { name: "Results of review s1" })).toHaveAttribute("href", "/projects/p1/reviews/s1");
+  });
+
   it("is the section the address names, and the page it belongs to is the one drawn", async () => {
     setup("/projects/p1/reviews", { ...shell, "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }) });
 

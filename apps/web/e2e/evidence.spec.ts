@@ -91,9 +91,32 @@ test("reaches the explorer from the keyboard alone", async ({ page }) => {
   await open.focus();
   await page.keyboard.press("Enter");
 
+  await expect(page.getByRole("heading", { name: "Selected evidence" })).toBeFocused();
   await expect(page.getByRole("region", { name: "Selected evidence" }).getByText(DIGEST)).toBeVisible();
   // Closing puts focus back on the row it came from, so the keyboard user is not dropped at the top of the page.
   await page.getByRole("button", { name: "Close" }).focus();
   await page.keyboard.press("Enter");
   await expect(open).toBeFocused();
+});
+
+test("closes the selected evidence when another review is chosen", async ({ page }) => {
+  await review(page);
+  await page.route("**/v1/projects/p1/scans", (route) => route.fulfill(json(200, {
+    items: [
+      { scan_id: "s1", state: "completed", ended_at: "2026-12-03T10:20:00Z" },
+      { scan_id: "s2", state: "completed", ended_at: "2026-12-05T10:20:00Z" },
+    ],
+    next_cursor: null,
+  })));
+  await page.route("**/v1/projects/p1/scans/s2/evidence", (route) => route.fulfill(json(200, {
+    items: [evidence("e2", { locator: { path: "next/source.js" } })],
+    next_cursor: null,
+  })));
+  await page.goto("/projects/p1/evidence?review=s1&evidence=e1");
+  await expect(page.getByRole("region", { name: "Selected evidence" }).getByText(DIGEST)).toBeVisible();
+
+  await page.getByLabel("Review", { exact: true }).selectOption("s2");
+  await expect(page).toHaveURL(/evidence\?review=s2$/);
+  await expect(page.getByRole("region", { name: "Selected evidence" })).toHaveCount(0);
+  await expect(page.getByText("next/source.js", { exact: true })).toBeVisible();
 });

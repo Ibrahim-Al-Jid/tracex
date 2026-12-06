@@ -22,7 +22,7 @@ export interface RuleName {
 const RULES: Record<string, RuleName> = {
   "WK-001": {
     title: "Session cookie without the Secure attribute",
-    meaning: "The session configuration sets cookie.secure to false, so the session cookie may be sent over unencrypted connections.",
+    meaning: "The session configuration disables the Secure attribute, so the session cookie may be sent over unencrypted connections.",
   },
   "WK-002": {
     title: "Vulnerable dependency",
@@ -34,11 +34,11 @@ const RULES: Record<string, RuleName> = {
   },
   "WK-014": {
     title: "Session cookie without the HttpOnly attribute",
-    meaning: "The session configuration sets cookie.httpOnly to false, so page scripts can read the session cookie.",
+    meaning: "The session configuration disables the HttpOnly attribute, so page scripts can read the session cookie.",
   },
   "WK-015": {
-    title: "Development error handler registered without a condition",
-    meaning: "The error handler that sends stack traces to the client is registered for every environment, not just development.",
+    title: "Development error handler or debug mode enabled",
+    meaning: "A development error handler or debug mode is enabled in the source configuration.",
   },
   "WK-016": {
     title: "Permissive CORS policy with credentials",
@@ -60,6 +60,18 @@ const RULES: Record<string, RuleName> = {
 
 /** Each capability checks for one weakness; the id alone says nothing a reader can use. */
 const CAPABILITY_TO_WEAKNESS: Record<string, string> = {
+  "CAP-WK-001-django-cookie-secure": "WK-001",
+  "CAP-WK-001-flask-cookie-secure": "WK-001",
+  "CAP-WK-002-pypi-lockfile": "WK-002",
+  "CAP-WK-014-django-cookie-httponly": "WK-014",
+  "CAP-WK-014-flask-cookie-httponly": "WK-014",
+  "CAP-WK-015-django-debug": "WK-015",
+  "CAP-WK-015-flask-debug": "WK-015",
+  "CAP-WK-016-django-cors": "WK-016",
+  "CAP-WK-016-fastify-cors": "WK-016",
+  "CAP-WK-016-flask-cors": "WK-016",
+  "CAP-WK-016-koa-cors": "WK-016",
+  "CAP-WK-016-nestjs-cors": "WK-016",
   "CAP-WK-001-express-session": "WK-001",
   "CAP-WK-002-npm-lockfile": "WK-002",
   "CAP-WK-003-npm-lifecycle-script": "WK-003",
@@ -70,6 +82,10 @@ const CAPABILITY_TO_WEAKNESS: Record<string, string> = {
   "CAP-WK-017-npm-non-registry-dependency": "WK-017",
   "CAP-WK-018-npm-insecure-lockfile-source": "WK-018",
   "CAP-WK-019-npm-insecure-npmrc": "WK-019",
+};
+
+const CHECK_CONTEXT: Record<string, string> = {
+  django: "Django", flask: "Flask", fastify: "Fastify", koa: "Koa", nestjs: "NestJS", pypi: "PyPI",
 };
 
 /** The human title of a weakness id, or null when this build does not know the code. */
@@ -99,5 +115,7 @@ export function codeAsLabel(code: string): string {
 /** What a screen shows for a check id: its human title when known, and the id itself, labeled, when it is not. */
 export function checkLabel(checkId: string): string {
   const title = checkTitle(checkId);
-  return title === null ? `${checkId} (no name recorded in this build)` : title;
+  if (title === null) return `${checkId} (no name recorded in this build)`;
+  const context = CHECK_CONTEXT[checkId.split("-", 4)[3] ?? ""];
+  return context ? `${title} (${context})` : title;
 }

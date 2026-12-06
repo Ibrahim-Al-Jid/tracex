@@ -21,6 +21,8 @@ export function useSelectedReview(projectId: string) {
   const choose = (id: string) => {
     const next = new URLSearchParams(params);
     next.set("review", id);
+    // An evidence record belongs to the previous review, so close it when the selection changes.
+    next.delete("evidence");
     // A review switch is not a place in the history: Back should leave the screen, not walk back through choices.
     setParams(next, { replace: true });
   };
@@ -46,7 +48,7 @@ export function ReviewSelector({ scans, value, onChange }: { scans: Scan[]; valu
         id="review-select"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+        className="h-9 max-w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg"
       >
         {scans.length === 0 && <option value="">No reviews yet</option>}
         {scans.map((s, i) => (

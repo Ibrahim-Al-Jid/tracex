@@ -1,0 +1,35 @@
+{
+  "id": "CAP-WK-014-django-cookie-httponly",
+  "version": "1",
+  "weakness_id": "WK-014",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rule_pack": "configuration",
+  "rule_id": "tracex.wk-014.django-cookie-httponly",
+  "applicability": {
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/configuration/fixtures/django-cookie-httponly/positive",
+    "clean": "rules/configuration/fixtures/django-cookie-httponly/clean"
+  },
+  "limitations": [
+    "Django SESSION_COOKIE_HTTPONLY is explicitly False in a conventional settings file. Environment overrides are outside this check.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ]
+}

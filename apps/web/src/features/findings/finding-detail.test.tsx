@@ -75,7 +75,7 @@ describe("finding detail", () => {
     const provenance = main.getByText("Technical provenance").closest("details") as HTMLElement;
     expect(within(provenance).getByText("WK-014")).toBeInTheDocument();
     // What the check observed, in words a reader can act on.
-    expect(main.getByText(/sets cookie.httpOnly to false/)).toBeInTheDocument();
+    expect(main.getByText(/disables the HttpOnly attribute/)).toBeInTheDocument();
     // Where it looked, said the way the rest of the app says it: once at the top, once on the evidence row itself.
     expect(main.getAllByText("server.js, line 6")).toHaveLength(2);
     expect(main.getByText("high")).toBeInTheDocument();
@@ -180,7 +180,12 @@ describe("finding detail", () => {
     const f = vi.fn(async (url: string, init: RequestInit) => {
       calls.push(`${init.method} ${url}`);
       const key = `${init.method} ${url}`;
-      const h = key === "GET /v1/session" ? SESSION.clone() : key === "GET /v1/projects/p1" ? json(200, project) : undefined;
+      const handlers: Record<string, Response> = {
+        "GET /v1/session": SESSION.clone(),
+        "GET /v1/projects/p1": json(200, project),
+        "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+      };
+      const h = handlers[key];
       if (h === undefined) throw new Error(`unexpected request ${key}`);
       return h;
     });

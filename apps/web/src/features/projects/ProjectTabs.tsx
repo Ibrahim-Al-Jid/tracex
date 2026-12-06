@@ -24,14 +24,15 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
   const isActive = (key: string): boolean => {
     // Results are one review's report and findings; the history of reviews is its own section.
     if (key === "results") {
-      return pathname.startsWith(`${base}/results`) || pathname.startsWith(`${base}/reviews/`);
+      return pathname === `${base}/results` || pathname.startsWith(`${base}/reviews/`) || pathname.startsWith(`${base}/findings/`);
     }
-    if (key === "reviews") return pathname === `${base}/reviews`;
+    if (key === "reviews") return pathname === `${base}/reviews` || pathname.startsWith(`${base}/scans/`);
+    if (key === "overview" && pathname === `${base}/intake`) return true;
     return pathname === `${base}/${key}` || pathname.startsWith(`${base}/${key}/`);
   };
 
   return (
-    <nav aria-label="Project sections" className="mt-4 border-b border-border">
+    <nav aria-label="Project sections" className="tx-project-tabs mt-4 border-b border-border">
       <ul className="-mb-px flex flex-wrap gap-1">
         {SECTIONS.map((s) => {
           const active = isActive(s.key);

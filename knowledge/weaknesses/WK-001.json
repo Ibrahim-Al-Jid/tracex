@@ -1,14 +1,28 @@
 {
   "id": "WK-001",
   "name": "Session cookie without the Secure attribute",
-  "cwe": ["CWE-614"],
+  "cwe": [
+    "CWE-614"
+  ],
   "family": "configuration",
   "default_severity": "medium",
-  "description": "An Express session middleware configuration sets cookie.secure to false, so the session cookie may be sent over unencrypted connections.",
-  "evidence_predicates": ["exact supported setting present at a resolvable file and line", "setting is inside a session(...) options object"],
-  "rule_refs": ["tracex.wk-001.session-cookie-secure-false"],
-  "capability_refs": ["CAP-WK-001-express-session"],
-  "remediation": "Set cookie.secure to true (and trust proxy correctly behind a TLS-terminating proxy).",
-  "limitations": ["Deployment impact is unknown if TLS terminates elsewhere.", "Only the literal secure: false setting is detected; computed values are not."],
+  "description": "A supported session configuration disables the Secure cookie attribute.",
+  "evidence_predicates": [
+    "A reviewed framework rule matched a supported literal setting at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-001.session-cookie-secure-false",
+    "tracex.wk-001.flask-cookie-secure",
+    "tracex.wk-001.django-cookie-secure"
+  ],
+  "capability_refs": [
+    "CAP-WK-001-express-session",
+    "CAP-WK-001-flask-cookie-secure",
+    "CAP-WK-001-django-cookie-secure"
+  ],
+  "remediation": "Enable the session cookie Secure setting for the framework and configure HTTPS and trusted proxies appropriately.",
+  "limitations": [
+    "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
+  ],
   "source_version": "foundation-spike-1"
 }

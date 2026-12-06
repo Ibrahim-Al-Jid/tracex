@@ -5,21 +5,23 @@
     "CWE-1004"
   ],
   "family": "configuration",
-  "description": "An Express session middleware configuration sets cookie.httpOnly to false, so page scripts can read the session cookie.",
+  "description": "A supported session configuration disables the HttpOnly cookie attribute.",
   "evidence_predicates": [
-    "exact supported setting present at a resolvable file and line",
-    "setting is inside a session(...) options object"
+    "A reviewed framework rule matched a supported literal setting at a resolvable source location."
   ],
   "rule_refs": [
-    "tracex.wk-014.session-cookie-httponly-false"
+    "tracex.wk-014.session-cookie-httponly-false",
+    "tracex.wk-014.flask-cookie-httponly",
+    "tracex.wk-014.django-cookie-httponly"
   ],
   "capability_refs": [
-    "CAP-WK-014-express-session-httponly"
+    "CAP-WK-014-express-session-httponly",
+    "CAP-WK-014-flask-cookie-httponly",
+    "CAP-WK-014-django-cookie-httponly"
   ],
-  "remediation": "Remove httpOnly: false (express-session defaults to true) or set cookie.httpOnly to true.",
+  "remediation": "Enable HttpOnly for the session cookie using the framework setting.",
   "limitations": [
-    "Only the literal httpOnly: false setting is detected; computed values and a missing setting are not.",
-    "Whether the cookie is the authentication session cookie is not established."
+    "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
   ],
   "source_version": "r1.2-1"
 }

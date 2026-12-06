@@ -42,7 +42,7 @@ test("signs in and lands on the projects screen", async ({ page }) => {
   await page.route("**/auth/login", (r) => { signedIn = true; return r.fulfill(json(204, null)); });
   await page.route("**/v1/projects", (r) => r.fulfill(json(200, { items: [project], next_cursor: null })));
 
-  await page.goto("/");
+  await page.goto("/login");
   await page.getByLabel("Email").fill("owner2@example.test");
   await page.getByLabel("Password").fill("a long enough password");
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -79,7 +79,7 @@ test("sends an expired session back to sign-in", async ({ page }) => {
   await signedIn(page, { sessionStatus: 401 });
   await page.goto("/projects");
   await expect(page.getByLabel("Email")).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("rejects a non-zip archive before uploading", async ({ page }) => {

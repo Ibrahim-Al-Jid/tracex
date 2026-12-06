@@ -65,7 +65,7 @@ export async function signInAs(page: Page, email: string): Promise<void> {
   // First sign-in in this context, or a different account: start from a browser with no session, so the form is the
   // screen rather than the projects of whoever signed in before.
   await page.context().clearCookies();
-  await page.goto("/");
+  await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();

@@ -14,7 +14,7 @@ from tests.test_r15_last_proofs import _both
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, classify_failure
+from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, classify_failure
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 
@@ -49,10 +49,8 @@ def test_a_successful_tool_run_is_neither_a_failure_nor_a_cancel():
     assert classify_failure({"status": "ok", "exit_code": 0}, "semgrep", lambda: True) is None
 
 
-def test_a_run_where_a_stop_was_recorded_and_a_tool_really_failed_fails(fresh_db_url, tmp_path, monkeypatch):
-    """A stop recorded beside a genuine failure must not hide the failure. The exception here is a ``ToolFailure``, not
-    the stop, so the attempt is a verdict on the review and the job ends failed. Fails if the cancel branch is taken on
-    any exception once a stop is recorded, which is how a crashed tool came out as a cancelled run."""
+def test_a_stop_recorded_beside_a_recoverable_tool_failure_remains_cancelled(fresh_db_url, tmp_path, monkeypatch):
+    """Cancellation still prevents publication even when a tool independently fails."""
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
 
     def stop_then_fail(*_args, **_kwargs):
@@ -61,12 +59,11 @@ def test_a_run_where_a_stop_was_recorded_and_a_tool_really_failed_fails(fresh_db
         raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
 
     monkeypatch.setattr(pipeline, "run_registered_tool", stop_then_fail)
-    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "failed:tool_failed"
+    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "cancelled"
     with eng.connect() as c:
-        # The owner's stop already ended the run row, and nothing here overwrites a terminal row: it keeps the verdict
-        # the owner asked for, while the job records that this attempt failed.
         assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "cancelled"
-        assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "failed"
+        assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
+        assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 0
 
 
 def test_a_run_stopped_while_its_tool_was_cut_off_ends_cancelled(fresh_db_url, tmp_path, monkeypatch):
@@ -103,18 +100,17 @@ def test_the_cancel_path_writes_the_run_row_itself(fresh_db_url, tmp_path):
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
 
 
-def test_a_run_whose_tool_failed_with_no_stop_still_fails(fresh_db_url, tmp_path, monkeypatch):
-    """The other half: without a stop the same failure must still fail the run. Fails if the cancel check is written
-    so broadly that every tool failure reads as cancelled."""
+def test_a_run_with_only_a_failed_tool_publishes_partial_coverage(fresh_db_url, tmp_path, monkeypatch):
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
 
     def fail(*_args, **_kwargs):
         raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
 
     monkeypatch.setattr(pipeline, "run_registered_tool", fail)
-    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "failed:tool_failed"
+    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "partial"
     with eng.connect() as c:
-        assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "failed"
+        assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "partial"
+        assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 1
 
 
 # --- 2. a claim that came back empty is a defined refusal, not an attribute error ------------------------------
@@ -143,22 +139,21 @@ def test_the_heartbeat_and_the_finish_of_a_lost_claim_are_refused_the_same_way(e
         leases.finish(c, None, "cancelled")  # type: ignore[arg-type]
 
 
-def test_a_parallel_run_where_one_tool_failed_and_a_sibling_was_stopped_fails(fresh_db_url, tmp_path, monkeypatch):
-    """Fails on both halves of the audit's finding. The sibling's cancel used to win in tool order, so a genuine failure
-    was reported as a cancelled run; and the cancelled handler closed the stages and the job but never wrote the run
-    row, so the run stayed running with no report and the failure was recorded nowhere."""
+def test_a_parallel_tool_failure_keeps_its_sibling_running(fresh_db_url, tmp_path, monkeypatch):
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, _both(tmp_path))
 
-    def one_fails_one_is_stopped(reg, tool_id, *args, **kwargs):
-        if tool_id == "osv-scanner":  # first in tool order: the cancel the failing sibling caused
-            raise ToolCancelled()
-        raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
+    def one_fails_one_completes(reg, tool_id, *args, **kwargs):
+        if tool_id == "semgrep":
+            raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, tool_id)
+        assert not kwargs["should_stop"]()
+        return ToolResult(tool_id, reg.tools[tool_id]["version"], "ok", 0, 0, 0,
+                          scanned_paths=["package-lock.json", "package.json"])
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", one_fails_one_is_stopped)
+    monkeypatch.setattr(pipeline, "run_registered_tool", one_fails_one_completes)
     result = pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=2)
-    assert result == "failed:tool_failed", "a real failure must not be reported as a cancelled run"
+    assert result == "partial"
     with eng.connect() as c:
         state, ended = c.execute(text("SELECT state, ended_at FROM review_runs")).one()
-        assert (state, ended is not None) == ("failed", True), "the run row must be terminal, not left running"
+        assert (state, ended is not None) == ("partial", True)
         assert c.execute(text("SELECT count(*) FROM stage_runs WHERE state IN ('running','queued')")).scalar_one() == 0
-        assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "failed"
+        assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "succeeded"

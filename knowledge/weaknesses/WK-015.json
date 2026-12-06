@@ -1,26 +1,27 @@
 {
   "id": "WK-015",
-  "name": "Development error handler registered without a condition",
+  "name": "Development error handler or debug mode enabled",
   "cwe": [
     "CWE-215"
   ],
   "family": "configuration",
-  "description": "The errorhandler middleware, which sends stack traces to the client, is registered with app.use(...) and nothing around it limits it to development.",
+  "description": "A supported development error handler or debug mode is explicitly enabled.",
   "evidence_predicates": [
-    "errorhandler is imported or required in the same file",
-    "the app.use(errorhandler(...)) call is not inside an if statement"
+    "A reviewed framework rule matched a supported literal setting at a resolvable source location."
   ],
   "rule_refs": [
-    "tracex.wk-015.errorhandler-unconditional"
+    "tracex.wk-015.errorhandler-unconditional",
+    "tracex.wk-015.flask-debug",
+    "tracex.wk-015.django-debug"
   ],
   "capability_refs": [
-    "CAP-WK-015-errorhandler-unconditional"
+    "CAP-WK-015-errorhandler-unconditional",
+    "CAP-WK-015-flask-debug",
+    "CAP-WK-015-django-debug"
   ],
-  "remediation": "Register errorhandler only when NODE_ENV is development, and use a generic error handler otherwise.",
+  "remediation": "Disable debug mode and development error handlers in deployed environments.",
   "limitations": [
-    "Deployment impact is unknown: the environment may set NODE_ENV or replace the handler elsewhere.",
-    "Any enclosing if statement suppresses the finding, even a condition that is always true.",
-    "Only a direct import or require in the same file is followed."
+    "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
   ],
   "source_version": "r1.2-1"
 }

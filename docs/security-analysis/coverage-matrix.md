@@ -1,5 +1,13 @@
 # Tool and capability inventory
 
+The current registry is in `capabilities/`. In addition to Express and npm, it contains a PyPI advisory check
+for exact versions, Flask and Django checks for explicit Secure, HttpOnly, debug and CORS settings, and one
+credentialed CORS check each for Fastify, NestJS and Koa. These additions are `implemented` and findings based on
+them require review. The Python code index uses Python's AST to record symbols, local imports and direct
+Flask/Django route and handler links. The rules check literal configuration, with no dynamic settings evaluation.
+Each capability describes its inputs, exact limits and positive and clean fixtures. The remaining sections record
+the original capability inventory.
+
 Snapshot definitions below are literal source metadata. Registry states reflect the current capability manifests. Presence of a definition is not proof of functional coverage.
 
 ## CAP-WK-001-express-session

@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-001.django-cookie-secure
+    languages: [python]
+    severity: WARNING
+    message: "Django SESSION_COOKIE_SECURE is explicitly False in a conventional settings file. Environment overrides are outside this check."
+    metadata:
+      weakness_id: WK-001
+      cwe: ["CWE-614"]
+      rule_pack: configuration
+      rule_version: "1"
+    paths:
+      include: ["**/settings.py", "**/settings_*.py", "**/settings/*.py", "**/settings/**/*.py"]
+    pattern: SESSION_COOKIE_SECURE = False

@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tracex.intelligence.tools.registry import Registry
+from tracex.modules.dependencies.lockfiles import DEPENDENCY_DIRS
 
 MAX_READ_BYTES = 2 * 1024 * 1024  # a larger source file is still analysed; it is just not read for import detection
 DEP_KEYS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
@@ -47,11 +48,27 @@ class ScanPlan:
 
 def exclusion_reason(path: str) -> str | None:
     pure = PurePosixPath(path)
-    if "node_modules" in pure.parts[:-1]:
+    if DEPENDENCY_DIRS.intersection(pure.parts[:-1]):
         return EXCL_DEPENDENCY_DIR
     if MINIFIED.search(pure.name):
         return EXCL_MINIFIED
     return None
+
+
+def file_matches(capability: dict[str, Any], file: Any) -> bool:
+    path = PurePosixPath(file.path)
+    if exclusion_reason(file.path) is not None:
+        return False
+    applicability = capability.get("applicability", {})
+    names = applicability.get("requires_any_file_named", [])
+    if names:
+        return path.name in names
+    languages = applicability.get("requires_languages", capability.get("languages", []))
+    globs = applicability.get("requires_any_file_matching", [])
+    path_globs = applicability.get("requires_any_path_matching", [])
+    return (file.language in languages
+            and (not globs or any(fnmatch(path.name, glob) for glob in globs))
+            and (not path_globs or any(fnmatch(file.path, glob) or fnmatch(file.path, "*/" + glob) for glob in path_globs)))
 
 
 def _declared_packages(root: Path, paths: list[str]) -> set[str]:
@@ -84,12 +101,12 @@ def _imported(root: Path, path: str, modules: set[str]) -> set[str]:
     return hits
 
 
-def plan_scan(reg: Registry, files: list[Any], root: Path) -> ScanPlan:
+def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | None = None) -> ScanPlan:
     """``files`` are snapshot files (path, language). Returns targets, exclusions and per-capability dispositions."""
     plan = ScanPlan()
     analysable: list[Any] = []
     for f in sorted(files, key=lambda x: x.path):
-        if f.language not in ("javascript", "typescript"):
+        if f.language not in ("javascript", "typescript", "python"):
             continue  # not a source language TraceX analyses: out of scope, not an exclusion
         why = exclusion_reason(f.path)
         if why:
@@ -98,25 +115,16 @@ def plan_scan(reg: Registry, files: list[Any], root: Path) -> ScanPlan:
             analysable.append(f)
     declared = _declared_packages(root, [f.path for f in files if exclusion_reason(f.path) is None])
     wanted = {d for c in reg.capabilities.values() for d in c.get("applicability", {}).get("requires_any_dependency", [])}
-    imported: set[str] = set()
+    imported = {specifier.split(".", 1)[0] for specifier in modules or ()}
     for f in analysable:
-        if wanted - imported:
+        if f.language != "python" and wanted - imported:
             imported |= _imported(root, f.path, wanted - imported)
     targets: set[str] = set()
     for cap_id, cap in sorted(reg.capabilities.items()):
         app = cap.get("applicability", {})
         named = app.get("requires_any_file_named", [])
-        langs = set(app.get("requires_languages", cap.get("languages", [])))
-        globs = app.get("requires_any_file_matching", [])
-        if named:
-            # a capability that names its files (lockfiles, package.json) is not a source-file check: it is eligible
-            # when one of those files is in the snapshot, and it never adds a target to a source scanner
-            eligible = tuple(f.path for f in files
-                             if PurePosixPath(f.path).name in named and "node_modules" not in PurePosixPath(f.path).parts)
-        else:
-            eligible = tuple(
-                f.path for f in analysable
-                if f.language in langs and (not globs or any(fnmatch(PurePosixPath(f.path).name, g) for g in globs)))
+        candidates = files if named else analysable
+        eligible = tuple(file.path for file in candidates if file_matches(cap, file))
         deps = app.get("requires_any_dependency", [])
         missing = app.get("when_missing", {})
         if not eligible:

@@ -23,7 +23,7 @@ export function AssetDeclarations({ projectId }: { projectId: string }) {
   const items = assets.data?.items ?? [];
 
   return (
-    <section aria-labelledby="assets-h" className="rounded-lg border border-border bg-surface">
+    <section aria-labelledby="assets-h" className="tx-panel">
       <div className="border-b border-border px-4 py-3">
         <h2 id="assets-h" className="text-sm font-semibold">Asset exposure and criticality</h2>
         <p className="mt-1 text-xs text-fg-muted">

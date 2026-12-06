@@ -27,7 +27,7 @@ test("sets a new password from a reset link and returns to sign-in", async ({ pa
   expect(seen).toEqual([{ token: "tok-1", new_password: "a long enough password" }]);
 
   await page.getByRole("link", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 });
 

@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-014.flask-cookie-httponly
+    languages: [python]
+    severity: WARNING
+    message: "Flask SESSION_COOKIE_HTTPONLY is explicitly False on an app constructed in the same file. Computed settings are outside this check."
+    metadata:
+      weakness_id: WK-014
+      cwe: ["CWE-1004"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: $APP.config["SESSION_COOKIE_HTTPONLY"] = False
+      - pattern-inside: |
+          $APP = flask.Flask(...)
+          ...

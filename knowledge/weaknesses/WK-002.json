@@ -11,16 +11,16 @@
     "advisory record present in the pinned snapshot version used by the run"
   ],
   "rule_refs": [
-    "osv.npm.advisory-match"
+    "osv.npm.advisory-match",
+    "osv.pypi.advisory-match"
   ],
   "capability_refs": [
-    "CAP-WK-002-npm-lockfile"
+    "CAP-WK-002-npm-lockfile",
+    "CAP-WK-002-pypi-lockfile"
   ],
   "remediation": "Upgrade to a version outside the affected range named by the advisory, then regenerate the lockfile.",
   "limitations": [
-    "A match is not exploitability: reachability is not analysed.",
-    "Only advisories in the pinned snapshot are known; newer advisories are missed until the snapshot is refreshed.",
-    "Packages absent from the lockfile (not installed from the registry, vendored code) are not inventoried."
+    "Uses pinned reviewed npm and PyPI advisories. A match does not establish runtime reachability."
   ],
-  "source_version": "osv-snapshot-npm"
+  "source_version": "osv-snapshot-npm-pypi"
 }

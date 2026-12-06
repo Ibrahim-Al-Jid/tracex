@@ -16,7 +16,7 @@ from tracex.core.limits import Limits
 from tracex.modules.ingestion.validators.archive import STREAM_CHUNK, ValidatedArchive, validate_zip
 
 LANGUAGES = {".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "javascript",
-             ".ts": "typescript", ".tsx": "typescript", ".json": "json"}
+             ".ts": "typescript", ".tsx": "typescript", ".json": "json", ".py": "python"}
 
 
 @dataclass(frozen=True)

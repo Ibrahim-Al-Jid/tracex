@@ -15,12 +15,14 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tracex.core.limits import Limits, repo_root
 from tracex.intelligence.tools.registry import Registry
+from tracex.modules.dependencies.lockfiles import is_lockfile
 
 # How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is
 # one cheap read, so it is a second rather than a fraction of one.
@@ -181,8 +183,13 @@ def classify_failure(outcome: dict[str, Any], tool_id: str,
         return None
     if should_stop is not None and should_stop():
         return ToolCancelled()
-    return ToolFailure(str(outcome.get("status")), failure_detail(outcome), failure_facts(outcome), tool_id,
-                       failure_words(outcome))
+    status = str(outcome.get("status"))
+    if tool_id == "osv-scanner" and status == "failed":
+        if outcome.get("exit_code") == 128:
+            status = "no_dependency_versions"
+        elif outcome.get("exit_code") == 127 and "extraction failed on specified lockfile" in str(outcome.get("stderr_tail", "")):
+            status = "dependency_file_unreadable"
+    return ToolFailure(status, failure_detail(outcome), failure_facts(outcome), tool_id, failure_words(outcome))
 
 
 class ToolCancelled(Exception):
@@ -201,6 +208,7 @@ class ToolResult:
     scanned_paths: list[str] = field(default_factory=list)
     # Coverage limitations the tool reported without failing (see NON_FATAL_TOOL_ERRORS), one sentence each.
     notes: list[str] = field(default_factory=list)
+    failure_reason: str | None = None
 
 
 def _stop(proc: subprocess.Popen[str]) -> None:
@@ -303,14 +311,34 @@ def run_registered_tool(
     if tool_id not in reg.tools:
         raise ToolFailure("unregistered_tool")
     tool = reg.tools[tool_id]
-    if tool.get("target_mode") == "explicit_files" and not targets:
+    mode = tool.get("target_mode")
+    if mode == "lockfiles" and targets is None:
+        targets = sorted(path.relative_to(snapshot_root).as_posix() for path in snapshot_root.rglob("*")
+                         if is_lockfile(path.relative_to(snapshot_root).as_posix()) and path.is_file())
+    if mode in ("explicit_files", "lockfiles") and not targets:
         # nothing eligible: say so without starting the tool, never scan the whole tree instead
         return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
     runner = repo / "analyzer-runtime" / "runner" / "runner.py"
-    with tempfile.TemporaryDirectory(prefix="tx-out-") as out_dir, tempfile.NamedTemporaryFile("w", suffix=".json") as req:
+    with ExitStack() as stack:
+        out_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="tx-out-"))
+        req = stack.enter_context(tempfile.NamedTemporaryFile("w", suffix=".json"))
+        source_dir = snapshot_root
+        if mode == "lockfiles":
+            # A scanner's own file reads (such as a requirements include) can only see the selected inputs.
+            source_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="tx-deps-")))
+            accepted = set(tool["accepted_lockfiles"])
+            for target in targets or []:
+                source = snapshot_root / target
+                rel = PurePosixPath(target)
+                if (rel.is_absolute() or ".." in rel.parts or source.name not in accepted or not is_lockfile(target)
+                        or not _inside(snapshot_root, source) or source.is_symlink() or not source.is_file()):
+                    raise ToolFailure("invalid_dependency_target", tool=tool_id)
+                projected = source_dir / target
+                projected.parent.mkdir(parents=True, exist_ok=True)
+                os.link(source, projected)
         json.dump(
             {
-                "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(snapshot_root),
+                "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(source_dir),
                 "rules_dir": str(repo / "rules" / tool.get("rule_pack", rule_pack)), "output_dir": out_dir,
                 "tool_root": str(tool_root), "targets": targets,
                 "limits": {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
@@ -345,12 +373,15 @@ def run_registered_tool(
             raise ToolFailure("unsafe_output", tool=tool_id)
         if not output.is_file():
             raise ToolFailure("missing_output")
-        data = json.loads(output.read_text(encoding="utf-8"))
-        notes = _tool_error_notes(tool_id, data.get("errors"))
         normalizer = NORMALIZERS.get(tool_id)
         if normalizer is None:
             raise ToolFailure("no_normalizer")  # a registered tool without a normalizer must fail loudly, never publish nothing
-        observations, scanned = normalizer(data)
+        try:
+            data = json.loads(output.read_text(encoding="utf-8"))
+            notes = _tool_error_notes(tool_id, data.get("errors"))
+            observations, scanned = normalizer(data)
+        except (ValueError, OSError, AttributeError, KeyError, TypeError):
+            raise ToolFailure("invalid_output", tool=tool_id) from None
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes)
 
@@ -409,13 +440,17 @@ def _osv(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
         scanned.append(path)
         for pkg in res.get("packages", []):
             info = pkg["package"]
+            ecosystem = info["ecosystem"]
+            if ecosystem not in ("npm", "PyPI"):
+                continue
             vulns = {v["id"]: v for v in pkg.get("vulnerabilities", [])}
             for group in pkg.get("groups", []):
                 ids = sorted(group.get("ids", []))
                 if not ids or ids[0] not in vulns:
                     continue
                 observations.append({
-                    "kind": "dependency_advisory", "rule_id": "osv.npm.advisory-match", "weakness_id": "WK-002",
+                    "kind": "dependency_advisory", "rule_id": f"osv.{ecosystem.lower()}.advisory-match",
+                    "weakness_id": "WK-002",
                     "locator": {"path": path, "package": info["name"], "version": info["version"],
                                 "ecosystem": info["ecosystem"], "advisory_id": ids[0]},
                     "identity": f"{info['ecosystem']}:{info['name']}@{info['version']}|{ids[0]}",

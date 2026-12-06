@@ -17,5 +17,5 @@ test("returns to sign-in when the session ends while a screen is open", async ({
   await page.getByLabel("Project name").fill("e2e-after-expiry");
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
 });

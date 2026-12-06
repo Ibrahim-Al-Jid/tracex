@@ -1,4 +1,4 @@
-import { FolderKanban, FolderPlus, Settings2 } from "lucide-react";
+import { FolderKanban, FolderPlus, LogOut, Search, Settings2 } from "lucide-react";
 import { Link, NavLink, useMatch } from "react-router";
 import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/ui/button";
@@ -12,8 +12,8 @@ function NavRow({ to, icon: Icon, children, onNavigate }: { to: string; icon: ty
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          "flex h-8 items-center gap-2 rounded-md px-2 text-sm",
-          isActive ? "bg-surface-raised text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+          "tx-rail-link flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm",
+          isActive && "tx-rail-link--active",
         )
       }
     >
@@ -39,28 +39,29 @@ export function SidebarContent({
   const recent = (projects.data?.items ?? []).slice(0, 6);
 
   return (
-    <div className="flex h-full flex-col p-3">
-      <div className="flex items-center gap-2 px-2 py-1.5">
-        <BrandMark />
-        <span className="text-sm font-semibold tracking-tight">TraceX</span>
+    <div className="tx-rail-content flex h-full flex-col px-3.5 py-4">
+      <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-3">
+        <BrandMark size={27} />
+        <span className="tx-wordmark text-xl font-bold tracking-tight" aria-label="TraceX">Trace<span>X</span></span>
       </div>
 
       <button
         type="button"
         onClick={onOpenSwitcher}
-        className="mt-3 flex h-8 w-full items-center gap-2 rounded-md border border-border bg-surface px-2 text-left text-xs text-fg-subtle hover:border-border-strong hover:text-fg-muted"
+        className="tx-rail-search mt-3 flex h-10 w-full items-center gap-2 rounded-md border px-2.5 text-left text-xs"
       >
+        <Search size={14} aria-hidden="true" />
         <span className="flex-1">Search projects</span>
-        <kbd className="rounded border border-border bg-surface-raised px-1 py-0.5 font-mono text-[10px] text-fg-subtle">⌘K</kbd>
+        <kbd aria-hidden="true" className="rounded border border-border px-1 py-0.5 font-mono text-[10px]">{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
-      <nav aria-label="Primary" className="mt-4 space-y-0.5">
+      <nav aria-label="Primary" className="mt-5 space-y-1">
         <NavRow to="/projects" icon={FolderKanban} onNavigate={onNavigate}>Projects</NavRow>
         {/* An action, not a place, so it is a link that never claims to be the current section. */}
         <Link
           to="/projects?new=1"
           onClick={onNavigate}
-          className="flex h-8 items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-surface-hover hover:text-fg"
+          className="tx-rail-link flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm"
         >
           <FolderPlus size={15} aria-hidden="true" className="shrink-0" />
           New Project
@@ -68,7 +69,7 @@ export function SidebarContent({
         <NavRow to="/settings" icon={Settings2} onNavigate={onNavigate}>Settings</NavRow>
       </nav>
 
-      <div className="mt-6 min-h-0 flex-1">
+      <div className="mt-7 min-h-0 flex-1 overflow-y-auto">
         <p className="px-2 text-[0.6875rem] font-medium tracking-wider text-fg-subtle uppercase">Recent projects</p>
         <ul className="mt-1 space-y-0.5">
           {recent.map((p) => (
@@ -77,8 +78,8 @@ export function SidebarContent({
                 to={`/projects/${p.id}/overview`}
                 onClick={onNavigate}
                 className={cn(
-                  "flex h-7 items-center gap-2 truncate rounded-md px-2 text-[0.8125rem]",
-                  p.id === activeId ? "bg-surface-raised text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+                  "tx-rail-link flex min-h-9 items-center gap-2 rounded-md px-3 text-[0.8125rem]",
+                  p.id === activeId && "tx-rail-link--recent",
                 )}
               >
                 <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", p.state === "active" ? "bg-ok" : "bg-fg-subtle")} />
@@ -91,7 +92,9 @@ export function SidebarContent({
       </div>
 
       <div className="mt-3 border-t border-border pt-3">
-        <Button variant="ghost" size="sm" className="w-full justify-start" onClick={onSignOut}>Sign out</Button>
+        <Button variant="ghost" className="tx-rail-link w-full justify-start" onClick={onSignOut}>
+          <LogOut size={15} aria-hidden="true" /> Sign out
+        </Button>
       </div>
     </div>
   );

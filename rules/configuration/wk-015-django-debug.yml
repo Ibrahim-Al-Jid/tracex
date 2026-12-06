@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-015.django-debug
+    languages: [python]
+    severity: WARNING
+    message: "Django DEBUG is explicitly True in a conventional settings file. Which settings module production loads is outside this check."
+    metadata:
+      weakness_id: WK-015
+      cwe: ["CWE-215"]
+      rule_pack: configuration
+      rule_version: "1"
+    paths:
+      include: ["**/settings.py", "**/settings_*.py", "**/settings/*.py", "**/settings/**/*.py"]
+    pattern: DEBUG = True

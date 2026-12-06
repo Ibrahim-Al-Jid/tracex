@@ -7,6 +7,7 @@ import { FindingsRedirectPage } from "../pages/FindingsRedirectPage";
 import { ResultsRedirectPage } from "../pages/ResultsRedirectPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
+import { LoginPage } from "../pages/LoginPage";
 import { CoveragePage } from "../pages/CoveragePage";
 import { CoverageRedirectPage } from "../pages/CoverageRedirectPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
@@ -20,12 +21,13 @@ import { ScanDetailPage } from "../pages/ScanDetailPage";
 import { SettingsPage } from "../pages/SettingsPage";
 
 /**
- * The single route registry. Public: "/" and "/reset/confirm" (the reset link carries its own token). Private: "/projects", "/projects/:projectId/overview",
+ * The single route registry. Public: "/", "/login" and "/reset/confirm" (the reset link carries its own token). Private: "/projects", "/projects/:projectId/overview",
  * "/projects/:projectId/intake", "/projects/:projectId/findings", "/projects/:projectId/scans/:scanId", "/settings".
  * "/auth/*" and "/v1/*" are served by the API, never by this router. Later development phases add routes here as their features are implemented.
  */
 export const routes: RouteObject[] = [
   { path: "/", element: <HomePage /> },
+  { path: "/login", element: <LoginPage /> },
   { path: "/reset/confirm", element: <ResetConfirmPage /> },
   {
     element: <RequireSession />,

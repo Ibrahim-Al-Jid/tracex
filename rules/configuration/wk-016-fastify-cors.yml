@@ -1,0 +1,19 @@
+rules:
+  - id: tracex.wk-016.fastify-cors
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "The Fastify CORS plugin reflects any origin with credentials in a direct registration. Imported or computed options are outside this check."
+    metadata:
+      weakness_id: WK-016
+      cwe: ["CWE-942"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: '$APP.register($CORS, { ..., origin: true, credentials: true, ... })'
+      - pattern-either:
+          - pattern-inside: |
+              import $CORS from "@fastify/cors";
+              ...
+          - pattern-inside: |
+              const $CORS = require("@fastify/cors");
+              ...

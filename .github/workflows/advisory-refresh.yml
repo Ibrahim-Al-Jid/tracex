@@ -1,0 +1,56 @@
+name: Refresh advisory snapshots
+
+on:
+  schedule:
+    - cron: '35 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: tracex-advisory-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Refresh and verify both ecosystems
+        run: |
+          python scripts/advisory_snapshot.py build
+          if ! python scripts/exploit_signals.py verify; then
+            python scripts/exploit_signals.py build
+          fi
+          python scripts/advisory_snapshot.py verify
+          python scripts/exploit_signals.py verify
+      - name: Open a pull request for changed data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git add knowledge/advisories/osv-snapshot knowledge/advisories/exploit-signals/SIGNALS.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          if gh pr list --base "$BASE_BRANCH" --state open --json headRefName --jq '.[].headRefName' | grep -q '^advisory-refresh/'; then
+            echo "A snapshot refresh pull request is already open."
+            exit 0
+          fi
+          branch="advisory-refresh/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "Refresh pinned npm and PyPI advisory snapshots"
+          git push origin "$branch"
+          gh pr create --base "$BASE_BRANCH" --head "$branch" \
+            --title "Refresh pinned npm and PyPI advisory snapshots" \
+            --body "Both offline advisory databases and the npm exploit-signal manifest passed integrity verification. Merge and rebuild the worker image to use these versions for new reviews."

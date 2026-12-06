@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -16,7 +17,9 @@ NPM_LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json")
 YARN_LOCKFILES = ("yarn.lock",)
 PNPM_LOCKFILES = ("pnpm-lock.yaml",)
 OTHER_LOCKFILES = YARN_LOCKFILES + PNPM_LOCKFILES
-SUPPORTED = NPM_LOCKFILES + OTHER_LOCKFILES
+PYPI_FILES = ("requirements.txt", "poetry.lock", "Pipfile.lock")
+SUPPORTED = NPM_LOCKFILES + OTHER_LOCKFILES + PYPI_FILES
+DEPENDENCY_DIRS = {"node_modules", ".git", ".venv", "venv", "__pypackages__", "site-packages"}
 
 
 class LockfileError(ValueError):
@@ -32,7 +35,7 @@ class Inventory:
 
 def is_lockfile(path: str) -> bool:
     parts = PurePosixPath(path).parts
-    return parts[-1] in SUPPORTED and "node_modules" not in parts[:-1]
+    return bool(parts) and parts[-1] in SUPPORTED and not DEPENDENCY_DIRS.intersection(parts[:-1])
 
 
 def find_lockfiles(paths: list[str]) -> list[str]:
@@ -79,7 +82,53 @@ def parse_lockfile(path: str, text: str) -> Inventory:
         return parse_yarn_lock(path, text)
     if base in PNPM_LOCKFILES:
         return parse_pnpm_lock(path, text)
+    if base in PYPI_FILES:
+        return parse_pypi(path, text)
     return parse_npm_lock(path, text)
+
+
+_PYPI_NAME = r"[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?"
+_PYPI_PIN = re.compile(r"^(" + _PYPI_NAME + r")(?:\[[^\]]+\])?\s*==\s*([^*\s;#,]+)(?=$|[\s;#])")
+_PINNED_VERSION = re.compile(r"^==\s*([^*\s;#,]+)$")
+
+
+def parse_pypi(path: str, text: str) -> Inventory:
+    """Inventory literal versions. Never follow includes, consult package indexes or evaluate markers."""
+    filename = PurePosixPath(path).name
+    pins: set[tuple[str, str]] = set()
+    if filename == "requirements.txt":
+        text = re.sub(r"\\\r?\n", " ", text)
+        for line in text.splitlines():
+            match = _PYPI_PIN.match(line.strip())
+            if match:
+                pins.add((match[1], match[2]))
+    elif filename == "poetry.lock":
+        try:
+            packages = tomllib.loads(text).get("package", [])
+        except (ValueError, RecursionError) as exc:
+            raise LockfileError(f"{path}: not valid Poetry lockfile") from exc
+        if not isinstance(packages, list):
+            raise LockfileError(f"{path}: unexpected Poetry package list")
+        pins.update((pkg["name"], pkg["version"]) for pkg in packages if isinstance(pkg, dict)
+                    and isinstance(pkg.get("name"), str) and isinstance(pkg.get("version"), str)
+                    and "source" not in pkg)
+    else:
+        try:
+            doc = json.loads(text)
+        except (ValueError, RecursionError) as exc:
+            raise LockfileError(f"{path}: not valid Pipfile lockfile") from exc
+        if not isinstance(doc, dict):
+            raise LockfileError(f"{path}: unexpected Pipfile structure")
+        for category, packages in doc.items():
+            if category == "_meta" or not isinstance(packages, dict):
+                continue
+            for name, pkg in packages.items():
+                version = pkg.get("version") if isinstance(pkg, dict) else None
+                match = _PINNED_VERSION.fullmatch(version) if isinstance(version, str) else None
+                if match:
+                    pins.add((name, match[1]))
+    normalized = {(re.sub(r"[-_.]+", "-", name).lower(), version) for name, version in pins}
+    return Inventory(path, 1, tuple(sorted(normalized)))
 
 
 _YARN_VERSION = re.compile(r'^\s{2}version:?\s+"?([^"\s]+)"?\s*$')
