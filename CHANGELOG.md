@@ -17,6 +17,15 @@ owner. The authorization matrix, the generated OpenAPI contract and the generate
 Covered by tests for discovery, for the claimed-elsewhere case, for refs, for resolution before any import, and for the
 HTTP client's calls, including that a ref which is a path is refused before any request is made.
 
+## Unreleased: a scan names the source version it reviewed (owner 1)
+`GET .../scans/{scan_id}/report` now carries `artifact_version_id`, the artifact version the run read, so a screen can tie a
+review to the exact source version it reviewed instead of saying the version is unavailable. The value is written at publish
+from the version the attempt opened, not derived from the asset afterwards, where a newer upload would silently repoint it;
+`snapshot_digest` stays as it was and cannot stand in for it, because inventory rows are keyed by artifact version.
+Additive: one field on the stored report body, no route, no response shape and no schema change. `run_manifests` is immutable
+by trigger, so the version is not recorded there. Covered by a test that compares the field with the version recorded on the
+published snapshot.
+
 ## Unreleased: the open work is placed in its phase (owner 1)
 Documentation only. Every still-open item that is not a Phase 1 closure condition is now scheduled work in the phase that
 owns it, and nothing is described as deferred, postponed or out of scope.

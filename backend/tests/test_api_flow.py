@@ -187,6 +187,30 @@ def test_a_scan_records_the_config_it_ran_with(env):
         assert run.config_digest == pack_digest(reg, reg.tools[run.tool_id].get("rule_pack", "configuration"))
 
 
+def test_the_report_names_the_artifact_version_the_scan_read(env):
+    """Nothing linked a scan to the artifact version it reviewed: the report carried the normalized digest, which is a
+    different key from the one inventory uses, so a coverage screen could not name the source version.
+
+    The report now carries it, taken from the version this attempt opened rather than derived from the asset later. It is
+    checked against the version recorded on the published snapshot, which is written from the same read.
+    """
+    eng, store, login = env
+    cl, h = login("a")
+    reg, limits = load_registry(), load_limits()
+    pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
+    cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-av-0001"})
+    sid = cl.get(f"/v1/projects/{pid}/scans").json()["items"][0]["scan_id"]
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    assert process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW) == "completed"
+    rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
+    with eng.connect() as c:
+        published = c.execute(text("SELECT artifact_version_id FROM source_snapshots WHERE project_id=:p"),
+                              {"p": pid}).scalar_one()
+    assert rep["artifact_version_id"] == str(published)
+    assert rep["snapshot_digest"]
+
+
 @needs_semgrep
 def test_the_report_carries_the_manifest_the_run_was_configured_with(env):
     """F0-8: the run manifest was written on every scan and read by nothing.

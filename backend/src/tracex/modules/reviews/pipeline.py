@@ -877,6 +877,11 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         payload = {"schema_version": REPORT_SCHEMA, "run_id": str(r), "scan_id": str(scan_id),
                    "status": "partial" if partial else "completed", "generated_at": now.isoformat(),
                    "snapshot_digest": snap.normalized_digest,
+                   # The artifact version this run read, so a scan can be tied to the exact source version it reviewed.
+                   # The normalized digest alone does not do it: inventory rows are keyed by artifact version, and two
+                   # uploads can normalize to the same digest. It is written here, from the version this attempt opened,
+                   # rather than derived from the asset later, where a newer upload would silently repoint it.
+                   "artifact_version_id": str(ctx.av_id),
                    "scopes": [{"scope_id": str(scope), "asset_id": str(ctx.asset_id), "perspective": "source"}],
                    "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"],
                                                                   o["locator"].get("start_line", 0), o["fingerprint"])),
