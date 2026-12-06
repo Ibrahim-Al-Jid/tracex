@@ -1,8 +1,10 @@
 // Owner 2, B1 (TRX-01, TRX-02): shell, project list, create, switch.
 import { ArrowUpRight, FolderPlus, ShieldQuestion } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { GitHubReturnNotice } from "../features/github/GitHubReturnNotice";
 import { ProjectForm } from "../features/projects/ProjectForm";
 import { useProjects } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
@@ -52,8 +54,19 @@ function LoadingCards() {
 
 export function ProjectsPage() {
   const q = useProjects();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const wantsNew = params.get("new") === "1";
+  // GitHub's return carries the installation id in the address. It is taken out of the address at once and kept here,
+  // so the notice survives its own cleanup and a reload does not register the same installation twice.
+  const [returned, setReturned] = useState<string | null>(null);
+  const installationId = params.get("installation_id");
+  useEffect(() => {
+    if (installationId === null) return;
+    setReturned(installationId);
+    const next = new URLSearchParams(params);
+    next.delete("installation_id");
+    setParams(next, { replace: true });
+  }, [installationId, params, setParams]);
   const items = q.data?.items ?? [];
   const active = items.filter((p) => p.state === "active").length;
 
@@ -71,6 +84,10 @@ export function ProjectsPage() {
           Press <kbd className="rounded border border-border bg-surface-raised px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd> to switch
         </p>
       </div>
+
+      {returned !== null && (
+        <GitHubReturnNotice installationId={returned} projects={items} onDismiss={() => setReturned(null)} />
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div>
