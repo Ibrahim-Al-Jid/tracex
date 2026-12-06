@@ -1,4 +1,4 @@
-import { coverageSentence, findingsSentence } from "./coverage-summary";
+import { coverageSentence, findingsSentence, noFindingsOutcome } from "./coverage-summary";
 
 const rec = (state: string) => ({ check_id: `C-${state}`, state, reason: null, eligible_count: 1, reviewed_count: 1 });
 
@@ -32,5 +32,25 @@ describe("findings sentence", () => {
     expect(findingsSentence(3, 2)).toBe("3 findings, 2 need review");
     expect(findingsSentence(1, 0)).toBe("1 finding, none need review");
     expect(findingsSentence(0, 0)).toBe("No findings");
+  });
+});
+
+describe("no findings", () => {
+  it("is only clear news when the run finished and every check ran", () => {
+    const out = noFindingsOutcome(false, [rec("executed"), rec("executed")]);
+    expect(out.clear).toBe(true);
+    expect(out.text).toBe("No findings. Every registered check ran and none reported an issue.");
+  });
+
+  it("does not let a partial run read as a clean result", () => {
+    const out = noFindingsOutcome(true, [rec("executed"), rec("skipped")]);
+    expect(out.clear).toBe(false);
+    expect(out.text).toContain("this run is partial");
+  });
+
+  it("says which checks did not run when the run finished short of its own scope", () => {
+    const out = noFindingsOutcome(false, [rec("executed"), rec("skipped"), rec("unsupported")]);
+    expect(out.clear).toBe(false);
+    expect(out.text).toBe("No findings. 2 checks did not run, so this is not a clean bill of health; the coverage below says which and why.");
   });
 });

@@ -45,3 +45,30 @@ export function findingsSentence(total: number, needsReview: number): string {
   if (total === 0) return "No findings";
   return needsReview === 0 ? `${found}, none need review` : `${found}, ${needsReview} need review`;
 }
+
+/**
+ * What a run with no findings actually means. An empty findings list is only good news when the run finished and every
+ * registered check ran; otherwise it is an unfinished result, and the screen has to say so in those words.
+ */
+export interface NoFindingsOutcome {
+  text: string;
+  /** True only when the run finished and every registered check ran: the one case where "no findings" is the answer. */
+  clear: boolean;
+}
+
+export function noFindingsOutcome(partial: boolean, records: readonly CoverageRecord[]): NoFindingsOutcome {
+  const notRun = records.filter((r) => r.state !== "executed").length;
+  if (partial) {
+    return {
+      text: "No findings, but this run is partial: at least one registered check did not run. Read the coverage below before treating this as clear.",
+      clear: false,
+    };
+  }
+  if (notRun > 0) {
+    return {
+      text: `No findings. ${plural(notRun, "check", "checks")} did not run, so this is not a clean bill of health; the coverage below says which and why.`,
+      clear: false,
+    };
+  }
+  return { text: "No findings. Every registered check ran and none reported an issue.", clear: true };
+}

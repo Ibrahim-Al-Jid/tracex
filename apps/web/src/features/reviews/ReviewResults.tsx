@@ -3,10 +3,10 @@
 import { AlertTriangle, FileCode2, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import type { ReportFinding, TracexReport } from "../../api/client";
+import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
-import { coverageSentence, findingsSentence } from "./coverage-summary";
+import { coverageSentence, findingsSentence, noFindingsOutcome } from "./coverage-summary";
 import { FindingTitle } from "./FindingTitle";
 import { locatorText } from "./locator";
 
@@ -87,10 +87,12 @@ type Filter = (typeof FILTERS)[number]["value"];
  * never touches it still sees every finding, including the ones nobody has assessed yet, and the line above the list
  * always says how many there are and how many still need a person.
  */
-export function FindingsSection({ findings }: { findings: readonly ReportFinding[] }) {
+export function FindingsSection({ findings, partial, records }: { findings: readonly ReportFinding[]; partial: boolean; records: readonly CoverageRecord[] }) {
   const [filter, setFilter] = useState<Filter>("all");
   const needsReview = findings.filter((f) => f.needs_review).length;
   const rows = filter === "all" ? findings : findings.filter((f) => f.validation_state === filter);
+  // The empty state needs the run's coverage, which the section is handed by the results it sits in.
+  const outcome = noFindingsOutcome(partial, records);
 
   return (
     <>
@@ -112,8 +114,11 @@ export function FindingsSection({ findings }: { findings: readonly ReportFinding
       </div>
 
       {findings.length === 0 ? (
-        <p className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
-          <ShieldAlert size={15} aria-hidden="true" className="text-ok" /> No findings in this run. The coverage summary says what was checked.
+        <p
+          role={outcome.clear ? undefined : "status"}
+          className={`mt-2 flex items-center gap-2 rounded-lg border p-4 text-sm ${outcome.clear ? "border-border bg-surface text-fg-muted" : "border-warn/40 bg-warn-soft text-warn"}`}
+        >
+          <ShieldAlert size={15} aria-hidden="true" className={outcome.clear ? "text-ok" : "text-warn"} /> {outcome.text}
         </p>
       ) : (
         <>
@@ -162,7 +167,7 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
         )}
       </div>
 
-      <FindingsSection findings={report.findings} />
+      <FindingsSection findings={report.findings} partial={report.partial} records={report.coverage.records} />
 
       <h2 id="coverage-h" className="mt-8 text-sm font-semibold">Coverage</h2>
       <div role="region" aria-labelledby="coverage-h" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">

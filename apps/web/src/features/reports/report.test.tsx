@@ -100,6 +100,44 @@ describe("report screen (B3)", () => {
     expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument();
   });
 
+  it("never lets a run with no findings read as a clean result when it did not finish", async () => {
+    const empty = {
+      ...report,
+      partial: true,
+      findings: [],
+      coverage: {
+        counts: { executed: 1, skipped: 1 },
+        records: [
+          { check_id: "CHK-001", state: "executed", reason: null, eligible_count: 3, reviewed_count: 3 },
+          { check_id: "CHK-002", state: "skipped", reason: "no supported lockfile found", eligible_count: 0, reviewed_count: 0 },
+        ],
+      },
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, empty) });
+
+    expect(await screen.findByText(/No findings, but this run is partial/)).toBeInTheDocument();
+    // And the one sentence that would be good news is nowhere on the screen.
+    expect(screen.queryByText(/Every registered check ran and none reported an issue/)).not.toBeInTheDocument();
+  });
+
+  it("says no findings plainly when the run finished and every check ran", async () => {
+    const clean = {
+      ...report,
+      partial: false,
+      findings: [],
+      coverage: {
+        counts: { executed: 2, skipped: 0 },
+        records: [
+          { check_id: "CHK-001", state: "executed", reason: null, eligible_count: 3, reviewed_count: 3 },
+          { check_id: "CHK-003", state: "executed", reason: null, eligible_count: 2, reviewed_count: 2 },
+        ],
+      },
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, clean) });
+
+    expect(await screen.findByText("No findings. Every registered check ran and none reported an issue.")).toBeInTheDocument();
+  });
+
   it("keeps a saved report link alive by landing it on the same review", async () => {
     setup("/projects/p1/scans/s1/report", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
 
