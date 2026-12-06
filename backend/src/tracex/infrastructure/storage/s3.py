@@ -19,6 +19,7 @@ import base64
 import hashlib
 import logging
 import tempfile
+from collections.abc import Iterator
 from typing import IO, Any
 
 from botocore.exceptions import ClientError
@@ -87,7 +88,7 @@ class S3ObjectStore:
         self._check(key)
         try:
             result = self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version)
-            body = result["Body"].read()
+            body: bytes = result["Body"].read()
         except ClientError as exc:
             raise self._error(exc, "object version not found") from None
         expected = self._digest_of(result)
@@ -168,7 +169,7 @@ class S3ObjectStore:
             raise ObjectStoreError("the bucket is not versioned, so a version cannot be immutable")
         return StoredObject(key, version, size, digest)
 
-    def _version_pages(self, key: str):
+    def _version_pages(self, key: str) -> Iterator[dict[str, Any]]:
         token: str | None = None
         while True:
             kwargs: dict[str, Any] = {"Bucket": self.bucket, "Prefix": key}
