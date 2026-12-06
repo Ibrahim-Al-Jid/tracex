@@ -8,6 +8,7 @@ import { Button } from "../components/ui/button";
 import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
+import { useReport } from "../features/reports/hooks";
 import { FindingTitle } from "../features/reviews/FindingTitle";
 import { groupEvidenceByLocation } from "../features/reviews/evidence-groups";
 import { locatorText } from "../features/reviews/locator";
@@ -26,12 +27,16 @@ export function FindingDetailPage() {
   const project = useProject(projectId);
   const { items, scanId } = useSelectedReview(projectId);
   const finding = useFinding(projectId, scanId, findingId);
+  // The suggested fix is in the review's report, keyed by the same finding id. It is read separately, and its absence
+  // (a review whose report is not ready yet) only means this screen has no fix to show, never that there is none.
+  const report = useReport(projectId, scanId);
 
   const backTo = `/projects/${projectId}/findings${scanId === "" ? "" : `?review=${scanId}`}`;
   // The first evidence row's locator is where the check looked; every row is listed further down.
   const first = finding.data?.evidence[0];
   const where = first === undefined ? null : locatorText(first.locator);
   const groups = groupEvidenceByLocation(finding.data?.evidence ?? []);
+  const suggested = report.data?.findings.find((f) => f.finding_id === findingId)?.suggested_resolution ?? null;
 
   return (
     <section aria-labelledby="finding-h">
@@ -92,6 +97,12 @@ export function FindingDetailPage() {
               </p>
             )}
             <p className="mt-1 text-xs text-fg-subtle">Review {scanId} · {finding.data.observation_state.replace("_", " ")}</p>
+            {suggested !== null && (
+              <div className="mt-4 max-w-prose rounded-md border border-border bg-surface p-3">
+                <p className="text-[0.6875rem] font-medium tracking-wide text-fg-subtle uppercase">Suggested fix</p>
+                <p className="mt-1 text-sm text-fg-muted">{suggested}</p>
+              </div>
+            )}
           </div>
 
           <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">

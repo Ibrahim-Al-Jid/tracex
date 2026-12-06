@@ -39,9 +39,26 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={createTestRouter(path)} /></AppProviders>);
 }
 
+const report = {
+  schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-03T10:20:00Z",
+  snapshot_digest: "a".repeat(64), scopes: [], partial: false, exclusions: [], comparison: {}, code_index: {}, limitations: [],
+  coverage: { counts: { executed: 1, skipped: 0 }, records: [{ check_id: "CHK-001", state: "executed", reason: null, eligible_count: 1, reviewed_count: 1 }] },
+  not_applicable: [],
+  findings: [
+    {
+      finding_id: "f1", fingerprint: "fp1", weakness_id: "WK-014", validation_state: "needs_review",
+      locator: { path: "server.js", start_line: 6, end_line: 6 }, evidence_digest: "c".repeat(64), merged_observations: 1,
+      severity: "high", confidence: "medium", priority: "P1", occurrence_id: "o1", needs_review: true, lifecycle: "new",
+      suggested_resolution: "Remove httpOnly: false so the session cookie is not readable from page scripts.",
+      evidence: [{ id: "e1", locator: { path: "server.js", start_line: 6 }, content_digest: "c".repeat(64), source_kind: "tool_observation" }],
+    },
+  ],
+};
+
 const shell: Record<string, Handler | Response> = {
   "GET /v1/projects/p1": json(200, project),
   "GET /v1/projects/p1/scans": json(200, { items: [scan], next_cursor: null }),
+  "GET /v1/projects/p1/scans/s1/report": json(200, report),
 };
 
 describe("finding detail", () => {
@@ -62,6 +79,9 @@ describe("finding detail", () => {
     expect(main.getByText("high")).toBeInTheDocument();
     expect(main.getByText("Needs review")).toBeInTheDocument();
     expect(main.getByText("P1")).toBeInTheDocument();
+    // The fix the review supplied, on the screen where the reader decides what to do about it.
+    expect(main.getByText("Suggested fix")).toBeInTheDocument();
+    expect(main.getByText(/Remove httpOnly: false/)).toBeInTheDocument();
     expect(main.getByText("62.50")).toBeInTheDocument();
 
     const evidence = main.getByRole("heading", { name: "Evidence" }).parentElement;
@@ -135,6 +155,19 @@ describe("finding detail", () => {
       "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
     });
     expect(await screen.findByText(/Review s1/)).toBeInTheDocument();
+  });
+
+  it("shows no suggested fix when the review's report is not readable, without inventing one", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/scans": json(200, { items: [scan], next_cursor: null }),
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
+      "GET /v1/projects/p1/scans/s1/report": json(409, { code: "report_not_ready", message: "The report is not ready yet." }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByRole("heading", { name: "Session cookie without the HttpOnly attribute" })).toBeInTheDocument();
+    expect(main.queryByText("Suggested fix")).not.toBeInTheDocument();
   });
 
   it("says a finding that is not this project's does not exist", async () => {
