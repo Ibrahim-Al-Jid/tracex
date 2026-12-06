@@ -45,10 +45,10 @@ describe("project navigation", () => {
 
     const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/projects/p1/overview");
-    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("href", "/projects/p1/findings");
+    expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/projects/p1/results");
     expect(sections.getByRole("link", { name: "Evidence" })).toHaveAttribute("href", "/projects/p1/evidence");
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-    expect(sections.getByRole("link", { name: "Findings" })).not.toHaveAttribute("aria-current");
+    expect(sections.getByRole("link", { name: "Results" })).not.toHaveAttribute("aria-current");
   });
 
   it("says the project could not be read", async () => {
@@ -73,7 +73,7 @@ describe("project navigation", () => {
     // The results screen itself is drawn, not only its place in the nav, so removing it would fail here.
     expect(await screen.findByRole("heading", { level: 1, name: "Review results" })).toBeInTheDocument();
     const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
-    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
+    expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("aria-current", "page");
     expect(sections.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 

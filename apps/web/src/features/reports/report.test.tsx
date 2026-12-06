@@ -56,7 +56,8 @@ describe("report screen (B3)", () => {
     expect(screen.getAllByText("Needs review").length).toBeGreaterThan(0);
     // The list opens on All findings and says how much of it is shown.
     expect(screen.getByLabelText("Show")).toHaveValue("all");
-    expect(screen.getByText("1 of 1 shown · 1 needs review")).toBeInTheDocument();
+    // The count is stated once, in the summary; the line beside the filter adds nothing when nothing is filtered.
+    expect(screen.queryByText(/shown/)).not.toBeInTheDocument();
     expect(screen.getByText("1 finding, 1 need review")).toBeInTheDocument();
     // The coverage sentence comes from the recorded outcomes, not from a count of files or of findings.
     expect(screen.getByText("1 check executed, 1 check skipped. Completion is not a coverage guarantee.")).toBeInTheDocument();
@@ -97,11 +98,13 @@ describe("report screen (B3)", () => {
     setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, three) });
 
     // The default is every finding, including the two nobody has decided on yet.
-    expect(await screen.findByText("3 of 3 shown · 2 need review")).toBeInTheDocument();
+    // The summary states the count once; with no filter the line beside it says nothing more.
+    expect(await screen.findByText("3 findings, 2 need review")).toBeInTheDocument();
     expect(screen.getByText("Permissive CORS policy with credentials")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Show"), "needs_review");
-    expect(screen.getByText("2 of 3 shown · 2 need review")).toBeInTheDocument();
+    // Narrowed, the line adds what the filter changed and repeats nothing else.
+    expect(screen.getByText("2 of 3 shown")).toBeInTheDocument();
     expect(screen.queryByText("Permissive CORS policy with credentials")).not.toBeInTheDocument();
 
     // A state with nothing in it says so instead of showing an empty page.
@@ -163,7 +166,8 @@ describe("report screen (B3)", () => {
 
     // The address chose the filter, so the screen opens narrowed to it rather than resetting to everything.
     expect(await screen.findByLabelText("Show")).toHaveValue("needs_review");
-    expect(screen.getByText("1 of 1 shown · 1 needs review")).toBeInTheDocument();
+    // The count is stated once, in the summary; the line beside the filter adds nothing when nothing is filtered.
+    expect(screen.queryByText(/shown/)).not.toBeInTheDocument();
   });
 
   it("never lets a run with no findings read as a clean result when it did not finish", async () => {

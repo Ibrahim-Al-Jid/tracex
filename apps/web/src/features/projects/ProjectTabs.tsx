@@ -7,7 +7,7 @@ import { cn } from "../../lib/utils";
 const SECTIONS = [
   { key: "overview", label: "Overview" },
   { key: "reviews", label: "Reviews" },
-  { key: "findings", label: "Findings" },
+  { key: "results", label: "Results" },
   { key: "evidence", label: "Evidence" },
   { key: "inventory", label: "Inventory" },
 ] as const;
@@ -22,8 +22,9 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
    * guessed by prefix matching, which would mark nothing at all on a results screen.
    */
   const isActive = (key: string): boolean => {
-    if (key === "findings") {
-      return pathname.startsWith(`${base}/findings`) || pathname.startsWith(`${base}/reviews/`);
+    // Results are one review's report and findings; the history of reviews is its own section.
+    if (key === "results") {
+      return pathname.startsWith(`${base}/results`) || pathname.startsWith(`${base}/reviews/`);
     }
     if (key === "reviews") return pathname === `${base}/reviews`;
     return pathname === `${base}/${key}` || pathname.startsWith(`${base}/${key}/`);

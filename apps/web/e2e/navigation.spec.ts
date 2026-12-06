@@ -40,8 +40,8 @@ test("moves between the project's sections and into a review from the reviews pa
   await page.getByRole("link", { name: "Results of review s2" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s2$/);
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
-  // Results sit under the Findings section of the project, so the nav says so.
-  await expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
+  // Results are their own section, and the nav says so on the screen that shows them.
+  await expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("aria-current", "page");
 });
 
 test("navigates on a phone through the drawer, by keyboard, and the drawer closes behind it", async ({ page }) => {

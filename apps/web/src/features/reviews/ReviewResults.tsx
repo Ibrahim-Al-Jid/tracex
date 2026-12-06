@@ -132,7 +132,6 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
     else search.set("show", next);
     setParams(search, { replace: true });
   };
-  const needsReview = findings.filter((f) => f.needs_review).length;
   const rows = filter === "all" ? findings : findings.filter((f) => f.validation_state === filter);
   // The empty state needs the run's coverage, which the section is handed by the results it sits in.
   const outcome = noFindingsOutcome(partial, records);
@@ -165,12 +164,12 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
         </p>
       ) : (
         <>
-          <p className="mt-1 text-xs text-fg-subtle">
-            {rows.length === findings.length
-              ? `${findings.length} of ${findings.length} shown`
-              : `${rows.length} of ${findings.length} shown`}
-            {needsReview > 0 && ` · ${needsReview} need${needsReview === 1 ? "s" : ""} review`}
-          </p>
+          {/* The count is stated once, in the summary above; this line adds only what a filter changed. */}
+          {rows.length !== findings.length && (
+            <p className="mt-1 text-xs text-fg-subtle">
+              {rows.length} of {findings.length} shown
+            </p>
+          )}
           {rows.length === 0 ? (
             <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
               No finding in this review is in that state. Choose All findings to see them all.

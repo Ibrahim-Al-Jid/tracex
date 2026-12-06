@@ -4,6 +4,7 @@ import { AppLayout } from "../layouts/AppLayout";
 import { FindingDetailPage } from "../pages/FindingDetailPage";
 import { EvidencePage } from "../pages/EvidencePage";
 import { FindingsRedirectPage } from "../pages/FindingsRedirectPage";
+import { ResultsRedirectPage } from "../pages/ResultsRedirectPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
 import { InventoryPage } from "../pages/InventoryPage";
@@ -38,6 +39,7 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId/reviews", element: <ReviewsPage /> },
           { path: "/projects/:projectId/reviews/:scanId", element: <ReviewWorkspacePage /> },
           { path: "/projects/:projectId/findings", element: <FindingsRedirectPage /> },
+          { path: "/projects/:projectId/results", element: <ResultsRedirectPage /> },
           { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
           { path: "/projects/:projectId/evidence", element: <EvidencePage /> },
           { path: "/projects/:projectId/inventory", element: <InventoryPage /> },
