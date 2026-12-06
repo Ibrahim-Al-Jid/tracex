@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+import { ARCHIVE_PATH, createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * Coverage and files against a real API, a real worker and a real review. What the mocked suite cannot prove is that

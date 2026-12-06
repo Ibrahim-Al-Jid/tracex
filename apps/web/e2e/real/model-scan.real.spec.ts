@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+import { ARCHIVE_PATH, createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * A scan that names a model connection, run by the real worker (B7). The connection uses the `fake` provider, which

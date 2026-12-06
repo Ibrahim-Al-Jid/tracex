@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { createProject, registerAccount, signInAs } from "./support";
+import { createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * The GitHub intake screen against the real API (B7). The CI stack has no GitHub App configured and no network route

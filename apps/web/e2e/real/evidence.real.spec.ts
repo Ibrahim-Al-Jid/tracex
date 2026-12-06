@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { ARCHIVE_PATH, createProject, registerAccount, signInAs } from "./support";
+import { ARCHIVE_PATH, createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * The explorer against a real API, a real worker and the evidence the pipeline actually stored. What the mock suite

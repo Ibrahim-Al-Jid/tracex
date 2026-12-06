@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { openProjectForm, registerAccount, signInAs } from "./support";
+import { expect, openProjectForm, registerAccount, signInAs, test } from "./support";
 
 /**
  * Settings against the real API (B7): the code-sharing choice is stored by the server and survives a reload, and a

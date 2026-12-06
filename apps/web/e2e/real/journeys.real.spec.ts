@@ -1,7 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { signInAs } from "./support";
+import { expect, signInAs, test } from "./support";
 
 /**
  * Phase 1 journeys against a real API, a real database and a real worker. The mock suite in `e2e/journeys.spec.ts`
