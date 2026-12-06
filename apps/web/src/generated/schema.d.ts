@@ -192,31 +192,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/github/setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Setup
-         * @description The App's Setup URL: GitHub sends the browser here after an install, with the session cookie (SameSite=Lax).
-         *
-         *     It registers the installation for the signed-in account, exactly as ``POST /v1/github/installations`` does, and
-         *     sends the browser back to the web app with the installation id in the query, so the screen can open on it. The
-         *     return path is a setting, never a request parameter: an origin taken from the request is an open redirect.
-         *     Nothing is registered when another account already holds the installation, which keeps one grant to one account.
-         */
-        get: operations["setup_v1_github_setup_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -1842,37 +1817,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedRefOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    setup_v1_github_setup_get: {
-        parameters: {
-            query: {
-                installation_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
