@@ -9,7 +9,7 @@ const SECTIONS = [
   { key: "reviews", label: "Reviews" },
   { key: "results", label: "Results" },
   { key: "evidence", label: "Evidence" },
-  { key: "inventory", label: "Inventory" },
+  { key: "coverage", label: "Coverage and files" },
 ] as const;
 
 export function ProjectTabs({ projectId }: { projectId: string }) {

@@ -7,7 +7,8 @@ import { FindingsRedirectPage } from "../pages/FindingsRedirectPage";
 import { ResultsRedirectPage } from "../pages/ResultsRedirectPage";
 import { GitHubIntakePage } from "../pages/GitHubIntakePage";
 import { HomePage } from "../pages/HomePage";
-import { InventoryPage } from "../pages/InventoryPage";
+import { CoveragePage } from "../pages/CoveragePage";
+import { CoverageRedirectPage } from "../pages/CoverageRedirectPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
@@ -42,7 +43,9 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId/results", element: <ResultsRedirectPage /> },
           { path: "/projects/:projectId/findings/:findingId", element: <FindingDetailPage /> },
           { path: "/projects/:projectId/evidence", element: <EvidencePage /> },
-          { path: "/projects/:projectId/inventory", element: <InventoryPage /> },
+          { path: "/projects/:projectId/coverage", element: <CoveragePage /> },
+          // The old name, kept so a link or a bookmark still lands somewhere true.
+          { path: "/projects/:projectId/inventory", element: <CoverageRedirectPage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
           { path: "/settings", element: <SettingsPage /> },
