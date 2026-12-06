@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../api/client";
 import { AppProviders, createQueryClient } from "../app/providers";
@@ -38,6 +39,30 @@ describe("project list", () => {
     expect(within(card as HTMLElement).getByText(/Created/)).toBeInTheDocument();
     // The id is in the address the card opens, not on the card: a UUID on a card is not a name.
     expect(within(card as HTMLElement).queryByText("p1")).toBeNull();
+  });
+
+  it("offers one action to name a project, and opens the form when it is asked for", async () => {
+    setup("/projects", {
+      "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
+      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+    });
+
+    const action = await screen.findByRole("button", { name: "Create a project" });
+    // Beside a list of projects the form is not sitting open: the list is the destination.
+    expect(screen.queryByLabelText("Project name")).toBeNull();
+    await userEvent.click(action);
+    expect(await screen.findByLabelText("Project name")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByLabelText("Project name")).toBeNull());
+  });
+
+  it("has the form open when there is nothing else to do", async () => {
+    setup("/projects", {
+      "GET /v1/projects": json(200, { items: [], next_cursor: null }),
+    });
+
+    expect(await screen.findByLabelText("Project name")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create a project" })).toBeNull();
   });
 
   it("does not label the product with an internal milestone", async () => {

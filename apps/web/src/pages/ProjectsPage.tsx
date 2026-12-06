@@ -69,6 +69,19 @@ export function ProjectsPage() {
   }, [installationId, params, setParams]);
   const items = q.data?.items ?? [];
   const active = items.filter((p) => p.state === "active").length;
+  // The list is the destination; naming a project is something a person asks for. With no projects at all the form is
+  // the only thing to do, so it is already open.
+  const showForm = wantsNew || items.length === 0;
+  const openForm = () => {
+    const next = new URLSearchParams(params);
+    next.set("new", "1");
+    setParams(next);
+  };
+  const closeForm = () => {
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  };
 
   return (
     <section aria-labelledby="projects-h">
@@ -121,10 +134,24 @@ export function ProjectsPage() {
 
         <aside className="rounded-lg border border-border bg-surface p-4" aria-labelledby="create-project-h">
           <h2 id="create-project-h" className="flex items-center gap-2 text-sm font-semibold">
-            <FolderPlus size={15} aria-hidden="true" className="text-accent" /> Create project
+            <FolderPlus size={15} aria-hidden="true" className="text-accent" /> New project
           </h2>
-          <p className="mt-1 text-xs text-fg-muted">Uploads, scans and reports live under one project.</p>
-          <ProjectForm autoFocus={wantsNew} />
+          {showForm ? (
+            <>
+              <p className="mt-1 text-xs text-fg-muted">Uploads, scans and reports live under one project.</p>
+              <ProjectForm autoFocus={wantsNew} />
+              {items.length > 0 && (
+                <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={closeForm}>Cancel</Button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-xs text-fg-muted">One project per codebase you review. Its uploads, reviews and evidence live under it.</p>
+              <Button className="mt-3 w-full" onClick={openForm}>
+                <FolderPlus size={14} aria-hidden="true" /> Create a project
+              </Button>
+            </>
+          )}
         </aside>
       </div>
     </section>

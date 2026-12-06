@@ -84,6 +84,8 @@ describe("projects", () => {
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
     });
     expect(await (await inMain()).findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
+    // The form is not sitting open beside a list of projects: it is asked for.
+    await userEvent.click(screen.getByRole("button", { name: "Create a project" }));
     await userEvent.type(screen.getByLabelText("Project name"), "Beta");
     await userEvent.click(screen.getByRole("button", { name: "New Project" }));
     await waitFor(() => expect(created).not.toBeNull());

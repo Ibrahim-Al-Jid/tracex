@@ -54,6 +54,7 @@ test("signs in and lands on the projects screen", async ({ page }) => {
 test("creates a project and switches to it with the keyboard", async ({ page }) => {
   await signedIn(page);
   await page.goto("/projects");
+  await page.getByRole("button", { name: "Create a project" }).click();
   await page.getByLabel("Project name").fill("Beta");
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(page.getByRole("main").getByRole("link", { name: "Alpha" })).toBeVisible();
