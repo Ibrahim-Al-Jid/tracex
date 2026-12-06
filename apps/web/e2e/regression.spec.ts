@@ -67,10 +67,10 @@ test("follows a running scan until it finishes, then opens the report and export
 
   await page.goto("/projects/p1/scans/s1");
   await expect(page.getByRole("button", { name: "Cancel scan" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Open report/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("link", { name: /Open results/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: /Open report/ }).click();
+  await page.getByRole("link", { name: /Open results/ }).click();
   // The old report address lands on the review workspace, for the run the link named.
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s1$/);
@@ -96,7 +96,7 @@ test("shows a failed scan with its reason and no report link", async ({ page }) 
   await page.goto("/projects/p1/scans/s1");
   await expect(page.getByText("reason: tool_timeout").first()).toBeVisible();
   await expect(page.getByText(/Failed at a stage with reason/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /Open report/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Open results/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
 });
 
@@ -114,7 +114,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
     ["/projects", "Projects"],
     ["/projects/p1/overview", "Alpha"],
     ["/projects/p1/intake", "Import from GitHub"],
-    ["/projects/p1/scans/s1", "Scan"],
+    ["/projects/p1/scans/s1", "Review"],
     ["/projects/p1/reviews/s1", "Review results"],
     ["/settings", "Settings"],
   ];

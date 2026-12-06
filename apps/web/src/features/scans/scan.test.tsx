@@ -44,7 +44,12 @@ describe("scan detail (B2)", () => {
       "POST /v1/projects/p1/scans/s1/cancel": () => { state = "cancelled"; return json(200, { state: "cancelled" }); },
     });
 
-    expect(await screen.findByRole("heading", { name: "Scan" })).toBeInTheDocument();
+    // The page is the review, and while it runs its heading says so.
+    expect(await screen.findByRole("heading", { name: "Review in progress" })).toBeInTheDocument();
+    // One current activity leads: the stage running now.
+    expect(screen.getByRole("status").textContent).toContain("Static analysis");
+    // The stages behind it are history, kept complete.
+    expect(screen.getByText("Stage history (3)")).toBeInTheDocument();
     expect(screen.getByText("Prepare source")).toBeInTheDocument();
     expect(screen.getByText("Static analysis")).toBeInTheDocument();
     expect(screen.getByText("Publish report")).toBeInTheDocument();
@@ -52,6 +57,28 @@ describe("scan detail (B2)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
     await waitFor(() => expect(calls).toContain("POST /v1/projects/p1/scans/s1/cancel"));
+  });
+
+  it("ends on one action: a finished review opens its results", async () => {
+    setup("/projects/p1/scans/s1", {
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/scans/s1/status": json(200, {
+        ...running,
+        state: "completed",
+        message: "The review finished.",
+        ended_at: "2026-12-03T10:20:00Z",
+        report_available: true,
+        stages: running.stages.map((st) => ({ ...st, state: "completed", message: st.message ?? "Done." })),
+      }),
+    });
+
+    // A finished review is a review, not a scan, and it says how it ended where the reader looks first.
+    expect(await screen.findByRole("heading", { name: "Review" })).toBeInTheDocument();
+    expect(screen.getByRole("status").textContent).toContain("Publish report");
+    // One action, and it is the results, not a separate report screen.
+    const open = screen.getByRole("link", { name: /Open results/ });
+    expect(open).toHaveAttribute("href", "/projects/p1/reviews/s1");
+    expect(screen.queryByRole("button", { name: /Cancel scan/ })).not.toBeInTheDocument();
   });
 
   it("lists the specialists that ran, with their state", async () => {
