@@ -35,6 +35,8 @@ test("adds a model connection, verifies it and never shows the key", async ({ pa
   await page.goto("/settings");
   await expect(page.getByText("No model connections.")).toBeVisible();
 
+  // The provider is a select that starts on nothing and is required, so it is chosen before the key.
+  await page.getByLabel("Provider").selectOption("fake");
   await page.getByLabel("API key", { exact: true }).fill("sk-e2e-0123456789");
   await page.getByRole("button", { name: "Add connection" }).click();
   const row = page.getByRole("listitem").filter({ hasText: "pending_verification" });

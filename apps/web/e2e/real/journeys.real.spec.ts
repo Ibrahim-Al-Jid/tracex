@@ -61,7 +61,8 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
 
   await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("heading", { name: "Scan" })).toBeVisible();
+  // Substring matching made "Scan" match the overview's "Scans" heading, so this asserts the review screen exactly.
+  await expect(page.getByRole("heading", { name: /^Review( in progress)?$/ })).toBeVisible();
 
   // The worker runs the real pipeline: ingest, static analysis, report.
   const openResults = page.getByRole("link", { name: /Open results/ });
