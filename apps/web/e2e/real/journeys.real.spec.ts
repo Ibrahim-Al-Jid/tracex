@@ -46,7 +46,7 @@ test("creates a project and lands on its workspace", async ({ page }) => {
   // Creating a project opens it, so the workspace is the next screen, not the list.
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/overview$/);
   await expect(page.getByRole("heading", { name: "e2e-workspace" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Uploaded snapshots" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a review" })).toBeVisible();
 });
 
 test("uploads an archive, runs the review and reads the report it produced", async ({ page }) => {
