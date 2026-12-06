@@ -61,11 +61,15 @@ describe("report screen (B3)", () => {
     // The coverage sentence comes from the recorded outcomes, not from a count of files or of findings.
     expect(screen.getByText("1 check executed, 1 check skipped. Completion is not a coverage guarantee.")).toBeInTheDocument();
     expect(screen.getByText("high")).toBeInTheDocument();
-    // The confidence band reads as a phrase in the card's secondary line, not as a bare cell.
-    expect(screen.getByText("medium confidence")).toBeInTheDocument();
+    // The confidence band, the digests and the record ids sit behind the provenance disclosure, not on the card.
+    const provenance = screen.getByText("Technical provenance").closest("details") as HTMLElement;
+    expect(within(provenance).getByText("medium")).toBeInTheDocument();
+    expect(within(provenance).getByText("c".repeat(64))).toBeInTheDocument();
+    expect(within(provenance).getByText("f1")).toBeInTheDocument();
     expect(screen.getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
     // A digest reads the same way wherever it appears on the card: twelve characters, no algorithm prefix, full on hover.
-    expect(screen.getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
+    // Nothing on the card prints a digest; the whole value is in provenance.
+    expect(screen.queryByText("cccccccccccc…")).not.toBeInTheDocument();
     // Each finding reaches its own screen, and each evidence row its own record, both on this review.
     expect(screen.getByRole("link", { name: "Session cookie without the Secure attribute" }))
       .toHaveAttribute("href", "/projects/p1/findings/f1?review=s1");

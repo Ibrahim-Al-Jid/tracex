@@ -58,8 +58,6 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
             <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
               <span className="font-mono">{e.source_kind}</span>
               <span className="min-w-0 break-all font-mono">{locatorText(e.locator)}</span>
-              {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
-              <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
               {/* The record itself, one action away, on this review. */}
               <Link
                 to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}&evidence=${encodeURIComponent(e.id)}`}
@@ -72,16 +70,39 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
         </ul>
       )}
 
-      {/* Provenance in secondary text: the registry key, the band, the merge count and the digest, none of them lost. */}
-      <p className="mt-2 flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
-        <span className="font-mono">{finding.weakness_id}</span>
-        <span aria-hidden="true">·</span>
-        <span>{finding.confidence} confidence</span>
-        <span aria-hidden="true">·</span>
-        <span>{finding.merged_observations} observation{finding.merged_observations === 1 ? "" : "s"} merged</span>
-        <span aria-hidden="true">·</span>
-        <span className="font-mono" title={finding.evidence_digest}>{finding.evidence_digest.slice(0, 12)}…</span>
-      </p>
+      {/* Technical provenance: the registry key, the band, the merge count, the digests and the record ids. All of it
+          stays one action away rather than on the card a reader is scanning. */}
+      <details className="mt-3 text-[0.6875rem] text-fg-subtle">
+        <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Technical provenance</summary>
+        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+          <div className="flex gap-2">
+            <dt>Check</dt>
+            <dd className="font-mono">{finding.weakness_id}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt>Confidence</dt>
+            <dd>{finding.confidence}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt>Merged</dt>
+            <dd>{finding.merged_observations} observation{finding.merged_observations === 1 ? "" : "s"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt>Finding</dt>
+            <dd className="font-mono break-all">{finding.finding_id}</dd>
+          </div>
+          <div className="flex gap-2 sm:col-span-2">
+            <dt>Evidence digest</dt>
+            <dd className="font-mono break-all">{finding.evidence_digest}</dd>
+          </div>
+          {finding.evidence.map((e) => (
+            <div key={e.id} className="flex gap-2 sm:col-span-2">
+              <dt>Evidence {e.id}</dt>
+              <dd className="font-mono break-all">{e.content_digest}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </li>
   );
 }
