@@ -68,8 +68,52 @@ describe("finding detail", () => {
     expect(evidence).not.toBeNull();
     expect(within(evidence as HTMLElement).getByText("server.js, line 6")).toBeInTheDocument();
     expect(within(evidence as HTMLElement).getByText("app.js, line 4")).toBeInTheDocument();
-    expect(within(evidence as HTMLElement).getAllByText(/^c{64}$/)).toHaveLength(1);
-    expect(within(evidence as HTMLElement).getByText(/^d{64}$/)).toBeInTheDocument();
+    // The full digest is one hover away, and the source text is stated as not kept rather than invented.
+    expect(within(evidence as HTMLElement).getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
+    expect(within(evidence as HTMLElement).getByText("dddddddddddd…")).toHaveAttribute("title", "d".repeat(64));
+    expect(within(evidence as HTMLElement).getByText(/not the source text, so no snippet is shown/)).toBeInTheDocument();
+    // Each row reaches its own record on this review.
+    const links = within(evidence as HTMLElement).getAllByRole("link", { name: "Open this evidence record" });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", "/projects/p1/evidence?review=s1&evidence=e1");
+    expect(links[1]).toHaveAttribute("href", "/projects/p1/evidence?review=s1&evidence=e2");
+  });
+
+  it("keeps two observations at one location apart instead of merging them", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, {
+        ...finding,
+        evidence: [
+          { id: "e1", locator: { path: "server.js", start_line: 6 }, content_digest: "c".repeat(64), source_kind: "tool_observation" },
+          { id: "e2", locator: { path: "server.js", start_line: 6 }, content_digest: "d".repeat(64), source_kind: "agent_observation" },
+        ],
+      }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    const evidence = (await main.findByRole("heading", { name: "Evidence" })).parentElement as HTMLElement;
+    // One location, said once, with the count of records the review stored there.
+    expect(within(evidence).getAllByText("server.js, line 6")).toHaveLength(1);
+    expect(within(evidence).getByText("2 observations at this location")).toBeInTheDocument();
+    // Both records survive, each with its own kind, digest and record link.
+    expect(within(evidence).getByText("tool_observation")).toBeInTheDocument();
+    expect(within(evidence).getByText("agent_observation")).toBeInTheDocument();
+    const links = within(evidence).getAllByRole("link", { name: "Open this evidence record" });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/projects/p1/evidence?review=s1&evidence=e1",
+      "/projects/p1/evidence?review=s1&evidence=e2",
+    ]);
+  });
+
+  it("says a finding with no evidence rows cannot be verified", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, { ...finding, evidence: [] }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByText(/carries no evidence rows, so there is no location to check/)).toBeInTheDocument();
   });
 
   it("says so when this build has no name or meaning for the code, instead of inventing one", async () => {

@@ -78,7 +78,8 @@ test("reaches the explorer from the keyboard alone", async ({ page }) => {
   await review(page);
   await page.goto("/projects/p1/evidence?review=s1");
 
-  await expect(page.getByText("server/app.js, line 6")).toBeVisible();
+  // The list mock gives this row a start and an end line, so it reads as a range.
+  await expect(page.getByText("server/app.js, lines 6-9")).toBeVisible();
   const open = page.getByRole("button", { name: "Open evidence e1" });
   await open.focus();
   await page.keyboard.press("Enter");

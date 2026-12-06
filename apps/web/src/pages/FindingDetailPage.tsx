@@ -9,6 +9,7 @@ import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
 import { FindingTitle } from "../features/reviews/FindingTitle";
+import { groupEvidenceByLocation } from "../features/reviews/evidence-groups";
 import { locatorText } from "../features/reviews/locator";
 import { ruleMeaning } from "../features/reviews/rule-names";
 import { describeError } from "../lib/errors";
@@ -30,6 +31,7 @@ export function FindingDetailPage() {
   // The first evidence row's locator is where the check looked; every row is listed further down.
   const first = finding.data?.evidence[0];
   const where = first === undefined ? null : locatorText(first.locator);
+  const groups = groupEvidenceByLocation(finding.data?.evidence ?? []);
 
   return (
     <section aria-labelledby="finding-h">
@@ -109,22 +111,47 @@ export function FindingDetailPage() {
 
           <section aria-labelledby="evidence-h" className="mt-6">
             <h2 id="evidence-h" className="text-sm font-semibold">Evidence</h2>
-            <p className="mt-0.5 text-xs text-fg-subtle">
-              A locator says where in the snapshot the check looked; the digest names the exact bytes it read.
+            <p className="mt-0.5 max-w-prose text-xs text-fg-subtle">
+              Where the check looked, and a digest of exactly what it read. The review kept the location and the digest,
+              not the source text, so no snippet is shown here.
             </p>
-            <ul className="mt-3 space-y-2">
-              {finding.data.evidence.map((e) => (
-                <li key={e.id} className="rounded-lg border border-border bg-surface p-3">
-                  <p className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
-                    <span className="font-mono">{e.source_kind}</span>
-                    <span className="font-mono">{e.content_digest.slice(0, 16)}…</span>
-                  </p>
-                  <p className="mt-1 font-mono text-xs break-all text-fg-muted">{locatorText(e.locator)}</p>
-                  <p className="mt-1 font-mono text-[0.6875rem] break-all text-fg-subtle" title={e.content_digest}>{e.content_digest}</p>
-                </li>
-              ))}
-              {finding.data.evidence.length === 0 && <li className="text-sm text-fg-muted">This finding carries no evidence rows.</li>}
-            </ul>
+
+            {groups.length === 0 ? (
+              <p className="mt-3 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+                This finding carries no evidence rows, so there is no location to check. Treat it as unproven rather than
+                as something you can verify.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {groups.map((group) => (
+                  <li key={group.location} className="rounded-lg border border-border bg-surface p-3">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+                      <span className="min-w-0 break-all font-mono text-xs text-fg-muted">{group.location}</span>
+                      <span className="ml-auto text-[0.6875rem] text-fg-subtle">
+                        {group.rows.length} {group.rows.length === 1 ? "observation" : "observations"} at this location
+                      </span>
+                    </p>
+                    <ul className="mt-2 space-y-1.5 border-t border-border pt-2">
+                      {group.rows.map((e) => (
+                        <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
+                          <span className="font-mono">{e.source_kind}</span>
+                          {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
+                          <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
+                          {/* The record itself, one action away, on this review. */}
+                          <Link
+                            to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}&evidence=${encodeURIComponent(e.id)}`}
+                            className="ml-auto inline-flex min-h-6 items-center text-accent underline hover:opacity-80"
+                          >
+                            Open this evidence record
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </>
       )}
