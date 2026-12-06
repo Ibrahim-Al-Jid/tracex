@@ -26,6 +26,12 @@ Additive: one field on the stored report body, no route, no response shape and n
 by trigger, so the version is not recorded there. Covered by a test that compares the field with the version recorded on the
 published snapshot.
 
+## Unreleased: the resolve route says when the commit was committed (owner 1)
+`GET .../repositories/{owner}/{name}/resolve` answered the commit hash and nothing else, so a screen asking a person to
+confirm the point they are about to review could only show a bare 40-character hash. It now also answers `committed_at`,
+the committer date GitHub reports for that commit, ISO-8601, and `null` when the payload carries neither a committer nor an
+author date. Additive: one optional field, nothing else on the route changed, and the import path is untouched.
+
 ## Unreleased: the open work is placed in its phase (owner 1)
 Documentation only. Every still-open item that is not a Phase 1 closure condition is now scheduled work in the phase that
 owns it, and nothing is described as deferred, postponed or out of scope.

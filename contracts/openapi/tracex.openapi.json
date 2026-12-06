@@ -1613,6 +1613,17 @@
             "title": "Commit",
             "type": "string"
           },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
@@ -1625,7 +1636,8 @@
         "required": [
           "repository",
           "ref",
-          "commit"
+          "commit",
+          "committed_at"
         ],
         "title": "ResolvedRefOut",
         "type": "object"

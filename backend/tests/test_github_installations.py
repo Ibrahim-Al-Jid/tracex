@@ -138,14 +138,28 @@ def test_resolve_gives_the_immutable_commit_before_anything_is_imported(stubbed)
     """What the screen shows before Start: the commit a ref names now, with no archive fetched and no artifact written."""
     eng, stub, as_account = stubbed
     stub.commits = {("acme/web", "main"): COMMIT}
+    stub.commit_dates = {("acme/web", "main"): "2026-12-04T07:21:38Z"}
     cl, h = as_account("a")
     cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
     resolved = cl.get(f"/v1/github/installations/{cid}/repositories/acme/web/resolve", params={"ref": "main"})
     assert resolved.status_code == 200, resolved.text
-    assert resolved.json() == {"repository": "acme/web", "ref": "main", "commit": COMMIT}
+    # The date travels with the hash: a person confirming "this is the point I am reviewing" needs something readable.
+    assert resolved.json() == {"repository": "acme/web", "ref": "main", "commit": COMMIT,
+                               "committed_at": "2026-12-04T07:21:38Z"}
     assert ("fetch_snapshot", "111:acme/web@main") not in stub.calls
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM artifact_versions")).scalar_one() == 0
+
+
+def test_resolve_reports_no_date_when_github_sends_none(stubbed):
+    """A payload without a committer or author date answers null, rather than a made-up date or a failed request."""
+    eng, stub, as_account = stubbed
+    stub.commits = {("acme/web", "main"): COMMIT}
+    cl, h = as_account("a")
+    cid = cl.post("/v1/github/installations", json={"installation_id": "111"}, headers=h).json()["id"]
+    resolved = cl.get(f"/v1/github/installations/{cid}/repositories/acme/web/resolve", params={"ref": "main"})
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["commit"] == COMMIT and resolved.json()["committed_at"] is None
 
 
 def test_resolve_of_a_ref_that_does_not_exist_is_a_422(stubbed):

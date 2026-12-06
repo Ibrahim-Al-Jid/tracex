@@ -1342,6 +1342,8 @@ export interface components {
         ResolvedRefOut: {
             /** Commit */
             commit: string;
+            /** Committed At */
+            committed_at: string | null;
             /** Ref */
             ref: string;
             /** Repository */

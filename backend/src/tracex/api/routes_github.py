@@ -72,6 +72,8 @@ class ResolvedRefOut(BaseModel):
     repository: str
     ref: str
     commit: str
+    #: When the commit was committed, ISO-8601 as GitHub reports it. Optional: a payload without a date reports none.
+    committed_at: str | None
 
 
 class IntakeIn(BaseModel):
@@ -153,8 +155,9 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
                     p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
         """The immutable commit a branch, tag or commit id names right now: what the screen shows before Start."""
         full_name = f"{owner}/{name}"
-        commit = service.resolve_ref(conn, client, p.account_id, github_connection_id, full_name, ref)
-        return {"repository": full_name, "ref": ref, "commit": commit}
+        resolved = service.resolve_ref(conn, client, p.account_id, github_connection_id, full_name, ref)
+        return {"repository": full_name, "ref": ref, "commit": resolved.commit,
+                "committed_at": resolved.committed_at}
 
     @app.post("/v1/projects/{project_id}/github-intakes", status_code=201, response_model=IntakeOut)
     def import_repository(project_id: str, body: IntakeIn, idempotency_key: idempotency.IdempotencyKey,

@@ -145,7 +145,7 @@ def refs(conn: Connection, client: GitHubClient, account_id: UUID, connection_id
 
 
 def resolve_ref(conn: Connection, client: GitHubClient, account_id: UUID, connection_id: str, full_name: str,
-                wanted: str) -> str:
+                wanted: str) -> Any:
     """The immutable commit a branch, tag or commit id names right now, resolved before anything is imported."""
     row = open_installation(conn, account_id, connection_id)
     try:

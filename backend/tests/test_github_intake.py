@@ -298,9 +298,12 @@ def test_http_client_resolves_a_ref_to_its_commit_without_downloading_anything(p
         if request.url.path.endswith("/access_tokens"):
             return httpx.Response(201, json={"token": "ghs_x"})
         assert request.url.path == "/repos/acme/web/commits/main"
-        return httpx.Response(200, json={"sha": SHA})
+        return httpx.Response(200, json={"sha": SHA,
+                                         "commit": {"author": {"date": "2026-11-01T00:00:00Z"},
+                                                    "committer": {"date": "2026-12-04T07:21:38Z"}}})
 
-    assert _client(pem, handler).resolve_ref("111", "acme/web", "main") == SHA
+    resolved = _client(pem, handler).resolve_ref("111", "acme/web", "main")
+    assert (resolved.commit, resolved.committed_at) == (SHA, "2026-12-04T07:21:38Z")
     assert not any("zipball" in p for p in seen)
 
 

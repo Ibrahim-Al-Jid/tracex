@@ -70,6 +70,19 @@ class Repository:
 
 
 @dataclass(frozen=True)
+class ResolvedCommit:
+    """One commit, and when it was committed.
+
+    The date travels with the hash because a screen that asks a person to confirm "this is the point I am reviewing" has
+    to show something a person can read: a bare 40-character hash names nothing. It is the committer date GitHub reports,
+    in GitHub's own ISO-8601 form, and it is None when the answer does not carry one.
+    """
+
+    commit: str
+    committed_at: str | None = None
+
+
+@dataclass(frozen=True)
 class RefListing:
     """The branch and tag names GitHub reports for one repository, as they are, so a screen can offer them."""
 
@@ -115,7 +128,7 @@ class GitHubClient(Protocol):
     def list_installations(self) -> list[Installation]: ...
     def list_repositories(self, installation_id: str) -> list[Repository]: ...
     def list_refs(self, installation_id: str, full_name: str) -> RefListing: ...
-    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> str: ...
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit: ...
     def fetch_snapshot(self, installation_id: str, full_name: str, ref: str, max_bytes: int) -> PinnedArchive: ...
 
 
@@ -127,11 +140,13 @@ class StubGitHubClient:
                  commits: dict[tuple[str, str], str] | None = None,
                  archives: dict[tuple[str, str], bytes] | None = None,
                  refs: dict[str, RefListing] | None = None,
-                 account: tuple[str, str] | None = None) -> None:
+                 account: tuple[str, str] | None = None,
+                 commit_dates: dict[tuple[str, str], str] | None = None) -> None:
         self.commits = commits or {}
         self.archives = archives or {}
         self.refs = refs or {}
         self.account = account
+        self.commit_dates = commit_dates or {}
         self.installations = installations or {}
         self.revoked = revoked if revoked is not None else set()
         self.permissions = permissions or dict(READ_ONLY_PERMISSIONS)
@@ -163,7 +178,7 @@ class StubGitHubClient:
         # about resolution does not have to state them twice.
         return RefListing(tuple(sorted({ref for (name, ref) in self.commits if name == full_name})), ())
 
-    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> str:
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
         self.calls.append(("resolve_ref", f"{installation_id}:{full_name}@{ref}"))
         if installation_id in self.revoked or installation_id not in self.installations:
             raise AccessRevoked()
@@ -172,7 +187,7 @@ class StubGitHubClient:
         commit = self.commits.get((full_name, ref))
         if commit is None:
             raise RefNotFound()
-        return commit
+        return ResolvedCommit(commit, self.commit_dates.get((full_name, ref)))
 
     def list_repositories(self, installation_id: str) -> list[Repository]:
         self.calls.append(("list_repositories", installation_id))
@@ -327,8 +342,8 @@ class HttpGitHubClient:
         return RefListing(tuple(self._names(f"/repos/{full_name}/branches", token)),
                           tuple(self._names(f"/repos/{full_name}/tags", token)))
 
-    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> str:
-        """The 40-character commit a branch, tag or commit id names right now. No archive is downloaded."""
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
+        """The commit a branch, tag or commit id names right now, and when it was committed. Nothing is downloaded."""
         _, name = _owner_and_name(full_name)
         if not ref.strip() or ".." in ref.split("/"):
             raise RefNotFound()
@@ -344,10 +359,15 @@ class HttpGitHubClient:
             raise AccessRevoked()
         if found.status_code >= 400:
             raise GitHubUnavailable()
-        commit = str(found.json()["sha"])
+        body = found.json()
+        commit = str(body["sha"])
         if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
             raise GitHubUnavailable()
-        return commit
+        # The committer date is the commit's own date; the author date can be much older after a rebase. Either may be
+        # absent on an unusual payload, and an absent date is reported as absent rather than guessed.
+        detail = body.get("commit") or {}
+        committed_at = (detail.get("committer") or {}).get("date") or (detail.get("author") or {}).get("date")
+        return ResolvedCommit(commit, committed_at if isinstance(committed_at, str) else None)
 
     def _installation_token(self, installation_id: str) -> str:
         body = self._send("POST", f"/app/installations/{installation_id}/access_tokens", self._jwt(),
@@ -441,7 +461,7 @@ class DisabledGitHubClient:
     def list_refs(self, installation_id: str, full_name: str) -> RefListing:
         raise GitHubUnavailable()
 
-    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> str:
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
         raise GitHubUnavailable()
 
     def list_repositories(self, installation_id: str) -> list[Repository]:
@@ -476,7 +496,7 @@ class LazyKeyGitHubClient:
     def list_refs(self, installation_id: str, full_name: str) -> RefListing:
         return self._real().list_refs(installation_id, full_name)
 
-    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> str:
+    def resolve_ref(self, installation_id: str, full_name: str, ref: str) -> ResolvedCommit:
         return self._real().resolve_ref(installation_id, full_name, ref)
 
     def list_repositories(self, installation_id: str) -> list[Repository]:
