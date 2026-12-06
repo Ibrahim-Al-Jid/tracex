@@ -36,7 +36,7 @@ REPOS = [Repository(1, "acme/web", True, "main"), Repository(2, "acme/api", Fals
 @pytest.fixture
 def stubbed(env, fresh_db_url, tmp_path):  # noqa: F811
     eng, store, login = env
-    stub = StubGitHubClient({"111": REPOS, "222": []})
+    stub = StubGitHubClient({"111": REPOS, "222": []}, account=("ibrahim-al-jid", "User"))
     app = create_app(eng, Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
                                    secret_store_dir=tmp_path / "sec2"), load_limits(), clock=lambda: NOW, store=store, github=stub)
     def as_account(subject):
@@ -117,6 +117,8 @@ def test_available_installations_lists_what_github_reports_and_marks_another_acc
     assert items["111"]["claimed"] is True and items["111"]["registered"] is False
     assert items["222"]["claimed"] is False and items["222"]["registered"] is False
     assert items["111"]["read_only"] is True
+    # a picker needs a name, not a numeric id: the account GitHub reports travels with each installation
+    assert items["111"]["account_login"] == "ibrahim-al-jid" and items["111"]["account_type"] == "User"
     # the caller's own installation is marked as registered, and it is not claimed from its own point of view
     mine = {i["installation_id"]: i for i in a.get("/v1/github/available-installations").json()["items"]}
     assert mine["111"]["registered"] is True and mine["111"]["claimed"] is False

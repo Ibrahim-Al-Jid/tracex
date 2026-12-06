@@ -355,6 +355,28 @@
       },
       "AvailableInstallationOut": {
         "properties": {
+          "account_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Login"
+          },
+          "account_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
           "claimed": {
             "title": "Claimed",
             "type": "boolean"
@@ -385,6 +407,8 @@
         },
         "required": [
           "installation_id",
+          "account_login",
+          "account_type",
           "permissions",
           "suspended",
           "registered",

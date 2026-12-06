@@ -48,6 +48,9 @@ class RepositoryListOut(BaseModel):
 
 class AvailableInstallationOut(BaseModel):
     installation_id: str
+    #: The GitHub account the installation belongs to (login, and User or Organization), so a picker can name it.
+    account_login: str | None
+    account_type: str | None
     permissions: dict[str, str]
     suspended: bool
     registered: bool

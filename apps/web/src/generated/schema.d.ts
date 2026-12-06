@@ -897,6 +897,10 @@ export interface components {
         };
         /** AvailableInstallationOut */
         AvailableInstallationOut: {
+            /** Account Login */
+            account_login: string | null;
+            /** Account Type */
+            account_type: string | null;
             /** Claimed */
             claimed: boolean;
             /** Installation Id */

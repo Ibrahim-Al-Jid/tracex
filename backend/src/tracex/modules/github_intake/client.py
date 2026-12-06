@@ -55,6 +55,10 @@ class Installation:
     installation_id: str
     permissions: dict[str, str]
     suspended: bool = False
+    #: The GitHub account the installation belongs to, and whether it is a User or an Organization. A picker that shows
+    #: only numeric installation ids is a list nobody can choose from, so both travel with the installation.
+    account_login: str | None = None
+    account_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -122,10 +126,12 @@ class StubGitHubClient:
                  permissions: dict[str, str] | None = None,
                  commits: dict[tuple[str, str], str] | None = None,
                  archives: dict[tuple[str, str], bytes] | None = None,
-                 refs: dict[str, RefListing] | None = None) -> None:
+                 refs: dict[str, RefListing] | None = None,
+                 account: tuple[str, str] | None = None) -> None:
         self.commits = commits or {}
         self.archives = archives or {}
         self.refs = refs or {}
+        self.account = account
         self.installations = installations or {}
         self.revoked = revoked if revoked is not None else set()
         self.permissions = permissions or dict(READ_ONLY_PERMISSIONS)
@@ -141,7 +147,8 @@ class StubGitHubClient:
 
     def list_installations(self) -> list[Installation]:
         self.calls.append(("list_installations", ""))
-        return [Installation(i, dict(self.permissions))
+        login, kind = self.account if self.account is not None else (None, None)
+        return [Installation(i, dict(self.permissions), account_login=login, account_type=kind)
                 for i in sorted(self.installations) if i not in self.revoked]
 
     def list_refs(self, installation_id: str, full_name: str) -> RefListing:
@@ -270,9 +277,11 @@ class HttpGitHubClient:
             if not isinstance(body, list):
                 raise GitHubUnavailable()
             for item in body:
+                account = item.get("account") or {}
                 found.append(Installation(str(item["id"]),
                                           {str(k): str(v) for k, v in item.get("permissions", {}).items()},
-                                          suspended=item.get("suspended_at") is not None))
+                                          suspended=item.get("suspended_at") is not None,
+                                          account_login=account.get("login"), account_type=account.get("type")))
             if len(body) < 100:
                 break
             page += 1

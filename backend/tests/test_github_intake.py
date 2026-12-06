@@ -262,13 +262,17 @@ def test_http_client_lists_the_apps_installations(pem):
         assert request.url.path == "/app/installations"
         assert request.headers["authorization"].startswith("Bearer ey")
         return httpx.Response(200, json=[
-            {"id": 111, "permissions": {"contents": "read", "metadata": "read"}, "suspended_at": None},
-            {"id": 222, "permissions": {"contents": "read"}, "suspended_at": "2026-12-01T00:00:00Z"}])
+            {"id": 111, "permissions": {"contents": "read", "metadata": "read"}, "suspended_at": None,
+             "account": {"login": "Ibrahim-Al-Jid", "id": 1, "type": "User"}},
+            {"id": 222, "permissions": {"contents": "read"}, "suspended_at": "2026-12-01T00:00:00Z",
+             "account": {"login": "some-org", "id": 2, "type": "Organization"}}])
 
     found = _client(pem, handler).list_installations()
     assert [i.installation_id for i in found] == ["111", "222"]
     assert found[0].suspended is False and found[1].suspended is True
     assert found[0].permissions == {"contents": "read", "metadata": "read"}
+    assert (found[0].account_login, found[0].account_type) == ("Ibrahim-Al-Jid", "User")
+    assert (found[1].account_login, found[1].account_type) == ("some-org", "Organization")
 
 
 def test_http_client_lists_the_branches_and_tags_of_one_repository(pem):

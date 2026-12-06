@@ -124,7 +124,8 @@ def available_installations(conn: Connection, client: GitHubClient, account_id: 
     elsewhere = {r.install_id for r in rows if r.account_id != account_id}
     return [{"installation_id": i.installation_id, "permissions": i.permissions, "suspended": i.suspended,
              "registered": i.installation_id in mine, "claimed": i.installation_id in elsewhere,
-             "read_only": only_reads(i.permissions)} for i in found]
+             "read_only": only_reads(i.permissions), "account_login": i.account_login,
+             "account_type": i.account_type} for i in found]
 
 
 def refs(conn: Connection, client: GitHubClient, account_id: UUID, connection_id: str,
