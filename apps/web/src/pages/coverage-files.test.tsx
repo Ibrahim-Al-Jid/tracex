@@ -99,6 +99,72 @@ describe("coverage and files", () => {
     expect(screen.getByText(/no package script/)).toBeInTheDocument();
   });
 
+  it("calls the digest a snapshot digest and counts the files it has loaded", async () => {
+    setup("/projects/p1/coverage", {
+      ...shell(),
+      "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, inventory),
+    });
+
+    const line = await screen.findByText(/file[s]? indexed/);
+    // The count follows the files: it is read again once the page arrives.
+    await waitFor(() => expect(line.textContent).toContain("1 file indexed"));
+    // The digest is the snapshot's, not the artifact version: "source version" is the recorded version, not this.
+    expect(line.textContent).toContain("Snapshot digest");
+    expect(line.textContent).not.toContain("Source version");
+    // One page at a time and no total from the API, so a finished list does not say "so far".
+    expect(line.textContent).not.toContain("so far");
+  });
+
+  it("says the count and the per-check list come from the files loaded so far while another page is open", async () => {
+    setup("/projects/p1/coverage", {
+      ...shell(),
+      "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, { ...inventory, next_cursor: "c1" }),
+    });
+
+    const line = await screen.findByText(/file[s]? indexed/);
+    await waitFor(() => expect(line.textContent).toContain("1 file indexed so far"));
+    expect(screen.getByText(/Built from the files loaded so far/)).toBeInTheDocument();
+  });
+
+  it("reads the exclusions from the top level only, so a moved field cannot look empty without a test noticing", async () => {
+    setup("/projects/p1/coverage", {
+      ...shell(),
+      "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, {
+        ...inventory,
+        // Nested where the API does not put them: this must not be read as the review's exclusions.
+        items: [{ ...inventory.items[0], exclusions: [{ path: "vendor/min.js", reason: "minified_bundle" }] }],
+      }),
+    });
+
+    expect((await screen.findAllByText("package.json")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "What this review left out" })).toBeNull();
+    expect(screen.queryByText("vendor/min.js")).toBeNull();
+  });
+
+  it("says nothing about exclusions or checks when the answer carries neither", async () => {
+    setup("/projects/p1/coverage", {
+      ...shell(),
+      "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, {
+        ...inventory,
+        items: [{ path: "package.json", digest: "b".repeat(64), language: null, parse_state: "parsed" }],
+      }),
+    });
+
+    expect((await screen.findAllByText("package.json")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "What this review left out" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Which files each check could read" })).toBeNull();
+    expect(screen.queryByText(/Eligible for/)).toBeNull();
+  });
+
+  it("marks a partial run in the same words the results screen uses", async () => {
+    setup("/projects/p1/coverage", {
+      ...shell({ partial: true }),
+      "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, inventory),
+    });
+
+    expect(await screen.findByText(/This run is partial: at least one registered check did not run/)).toBeInTheDocument();
+  });
+
   it("never presents eligibility as a result", async () => {
     setup("/projects/p1/coverage", {
       ...shell(),
@@ -176,14 +242,16 @@ describe("coverage and files", () => {
     expect((await screen.findAllByText("package.json")).length).toBeGreaterThan(0);
   });
 
-  it("lands the old Inventory address here, keeping the review it named", async () => {
-    const { router } = setup("/projects/p1/inventory?review=s1", {
+  it("lands the old Inventory address here, keeping the review and the anchor and dropping the snapshot", async () => {
+    const { router } = setup("/projects/p1/inventory?review=s1&artifact=ver9#evidence", {
       ...shell(),
       "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, inventory),
     });
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/coverage"));
+    // The review and the anchor are what a link meant. The snapshot is not: this screen has none to switch to.
     expect(router.state.location.search).toBe("?review=s1");
+    expect(router.state.location.hash).toBe("#evidence");
     expect(await screen.findByRole("heading", { name: "Coverage and files" })).toBeInTheDocument();
   });
 });

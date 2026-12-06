@@ -1,7 +1,7 @@
 // Owner 2, M6 (proposal item 2): what one review covered and the files it read, on one screen. The review is named in
 // the address and its source version comes from the report itself, so the screen cannot drift onto another snapshot
 // while a reader is looking at it: there is no snapshot picker here, only the review's own source.
-import { ChevronRight, FileSearch } from "lucide-react";
+import { AlertTriangle, ChevronRight, FileSearch } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -81,6 +81,14 @@ export function CoveragePage() {
 
       {report.isSuccess && (
         <>
+          {/* A partial run says so here in the same words the results screen uses, so the two screens agree. */}
+          {report.data.partial && (
+            <div className="mt-6 flex gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
+              <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <p>This run is partial: at least one registered check did not run. The limitations in the summary say which.</p>
+            </div>
+          )}
+
           {/* What ran and what did not, first: a list of files answers a different question from this one. */}
           <div className="mt-6 rounded-lg border border-border bg-surface p-4">
             <p className="text-sm font-medium">{coverageSentence(records)}</p>
@@ -145,9 +153,15 @@ export function CoveragePage() {
 
           <h2 id="files-h" className="mt-6 text-sm font-semibold">Files this review read</h2>
           <p className="mt-1 text-xs text-fg-subtle">
-            {report.data.artifact_version_id
-              ? `Source version ${report.data.snapshot_digest.slice(0, 12)}…, the one this review says it read.`
-              : "This report did not record which source version it read, so no file list is shown rather than a guess."}
+            {report.data.artifact_version_id ? (
+              <>
+                {/* One page of files at a time and no total from the API, so this counts the files loaded. */}
+                Snapshot digest <span className="font-mono">{report.data.snapshot_digest.slice(0, 12)}…</span> · {files.length}{" "}
+                {files.length === 1 ? "file" : "files"} indexed{inventory.hasNextPage ? " so far" : ""}
+              </>
+            ) : (
+              "This report did not record which source version it read, so no file list is shown rather than a guess."
+            )}
           </p>
 
           {versionId !== "" && inventory.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading files…</p>}
