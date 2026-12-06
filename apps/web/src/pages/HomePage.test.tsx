@@ -19,7 +19,7 @@ function setup(path = "/") {
 describe("landing page", () => {
   it("leads with the outcome, then what can be reviewed, what it does not do, and what happens to the code", () => {
     setup();
-    expect(screen.getByRole("heading", { level: 1, name: /Hunt the unseen.*Secure your code/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Find security risks.*See the evidence/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What you can review" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Review coverage" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your code stays yours" })).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe("landing page", () => {
     const main = screen.getByRole("main");
     expect(within(main).getByText(/reads a snapshot without running your code/)).toBeInTheDocument();
     expect(within(main).getByText(/Code sharing is off by default/)).toBeInTheDocument();
-    expect(within(main).getByText(/48-hour restore window/)).toBeInTheDocument();
+    expect(within(main).getByText(/Projects are private/)).toBeInTheDocument();
   });
 
   it("links to dedicated authentication pages", () => {
@@ -56,12 +56,18 @@ describe("landing page", () => {
     expect(screen.queryByRole("form", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
-  it("renders the hero as an image with real navigation and no embedded player", () => {
+  it("renders a drawn scene without a playback control and links to the relevant details", () => {
     setup();
     const main = screen.getByRole("main");
-    expect(main.querySelector('img[src="/images/trace-reference.webp"]')).toHaveAttribute("alt", "");
-    expect(main.querySelector("video, iframe")).toBeNull();
+    const scene = main.querySelector(".landing-scene");
+    expect(scene).toHaveAttribute("aria-hidden", "true");
+    expect(scene?.querySelector("canvas")).toBeInTheDocument();
+    expect(scene?.querySelector("img, video, iframe")).toBeNull();
+    expect(within(main).queryByRole("button", { name: /pause|play animation/i })).not.toBeInTheDocument();
     expect(within(main).getByRole("link", { name: "Start a review" })).toHaveAttribute("href", "/login");
     expect(within(main).getByRole("link", { name: "Explore TraceX" })).toHaveAttribute("href", "#how-it-works");
+    expect(within(main).getByRole("link", { name: /Source analysis/ })).toHaveAttribute("href", "#source-rules");
+    expect(within(main).getByRole("link", { name: /Dependency checks/ })).toHaveAttribute("href", "#dependencies");
+    expect(within(main).getByRole("link", { name: /Evidence-backed findings/ })).toHaveAttribute("href", "#limits-h");
   });
 });
