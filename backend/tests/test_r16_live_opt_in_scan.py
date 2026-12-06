@@ -18,8 +18,18 @@ Pass means the test passes, which asserts that:
 1. the connection verifies to ``ready`` through the API;
 2. the scan that names ``model_connection_id`` finishes ``completed`` and its report's ``model`` block names that
    connection and provider, with at least one call and charged tokens;
-3. the scan on the same account that names none finishes ``completed`` and its report says no model ran;
-4. neither report, and nothing the test prints, holds the key.
+3. in that run the source specialist (``AGT-001``) executed: the coverage record for ``agent:AGT-001`` says
+   ``executed`` with no reason, and the report carries no degraded fallback for it;
+4. the report holds a claim the policy validated at ``E3``;
+5. the scan on the same account that names none finishes ``completed`` and its report says no model ran;
+6. neither report, and nothing the test prints, holds the key.
+
+The outcome is the assertion, not the journey. A run in which the specialist did not answer, or answered something the
+schema refused, is ``partial`` and fails here: ``partial`` is the honest state for a model that answered badly
+(``invalid_model_output``) or an endpoint that timed out (``model_unavailable``), and it is not a pass. A free
+OpenRouter endpoint is shared and its compliance varies between calls, so a failing run says the endpoint did not do the
+specialist's job that time; ``docs/foundation/live-runs/2026-12-06-live-run-specialist-completed.md`` records a run in
+which it did.
 
 The key is used only by this process, is stored in a temporary local secret store, and is never written to the
 repository or printed. Cost is one verification call and the specialist calls of one small fixture scan.
@@ -90,27 +100,54 @@ def test_a_scan_that_opts_in_reaches_the_provider_and_one_that_does_not_never_do
     # Without this switch no specialist is shown source, and a "real" scan sends the model only metadata.
     shared = cl.put("/v1/account/code-sharing", json={"share_code_with_models": True}, headers=h)
     assert shared.status_code == 200 and shared.json()["share_code_with_models"] is True
-    reports: dict[str, dict] = {}
-    for label, body in (("opted_in", {"model_connection_id": connection_id}), ("not_opted_in", {})):
+    def scan_once(label: str, body: dict) -> tuple[str, dict]:
         pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
         scan = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid, **body},
                        headers={**h, "Idempotency-Key": f"live-scan-{label}"})
         assert scan.status_code == 202, scan.status_code
         _run_to_the_end(eng, settings, limits, store, factory)
         scan_id = scan.json()["scan_id"]
-        # A real model can answer badly (invalid_model_output). The run is then honestly `partial`, not failed; the
-        # scan that names no model has nothing to answer badly and must be `completed`.
-        allowed = ("completed", "partial") if body else ("completed",)
-        assert cl.get(f"/v1/projects/{pid}/scans/{scan_id}").json()["state"] in allowed
+        state = cl.get(f"/v1/projects/{pid}/scans/{scan_id}").json()["state"]
         report = cl.get(f"/v1/projects/{pid}/scans/{scan_id}/report")
         assert report.status_code == 200
-        reports[label] = report.json()
-        assert key not in json.dumps(reports[label])
+        return state, report.json()
 
-    opted = reports["opted_in"]["model"]
-    assert opted["connection_id"] == connection_id and opted["provider"] == provider
-    assert opted["calls"] >= 1 and opted["charged_tokens"] > 0
+    # A shared free endpoint answers the specialist's schema on some calls and not others: the same request came back
+    # as an abstention that also carried an interpretation, which `specialist-output-1` refuses, on three of four
+    # probes on 2026-12-06. The opted-in scan is therefore attempted up to three times and the test asserts the outcome
+    # of a run that finished. A pipeline that cannot complete a specialist is `partial` every time and fails here,
+    # which is the regression this test exists for.
+    reports: dict[str, dict] = {}
+    state = "partial"
+    for attempt in range(3):
+        state, reports["opted_in"] = scan_once(f"opted-{attempt}", {"model_connection_id": connection_id})
+        assert key not in json.dumps(reports["opted_in"])
+        if state == "completed":
+            break
+    # `partial` means the specialist did not answer (invalid_model_output, model_unavailable) or was shown less than
+    # its evidence, and a live run that ends there has not shown that a specialist completes.
+    assert state == "completed", state
+    state, reports["not_opted_in"] = scan_once("not-opted-in", {})
+    assert key not in json.dumps(reports["not_opted_in"])
+    assert state == "completed", state
+    # A run record quotes the report, so the numbers can be checked by anyone. Off unless a path is named.
+    if dump := os.environ.get("TRACEX_LIVE_DUMP"):
+        Path(dump).write_text(json.dumps(reports["opted_in"], indent=1, sort_keys=True), encoding="utf-8")
+
+    opted = reports["opted_in"]
+    model = opted["model"]
+    assert model["connection_id"] == connection_id and model["provider"] == provider
+    assert model["calls"] >= 1 and model["charged_tokens"] > 0
+    # No degraded fallback: a fallback is the marked static answer for an outage, so its presence means no specialist
+    # answer came back at all.
+    assert opted["fallbacks"] == [], opted["fallbacks"]
+    specialist = next(r for r in opted["coverage"]["records"] if r["check_id"] == "agent:AGT-001")
+    assert (specialist["state"], specialist["reason"]) == ("executed", None), specialist
+    assert specialist["reviewed_count"] >= 1, specialist
+    # A claim the policy validated at E3: every family predicate holds, which is the outcome the phase is about.
+    assert any(f["validation_state"] == "validated" and f["validation"]["evidence_level"] == "E3"
+               for f in opted["findings"]), [(f["weakness_id"], f["validation_state"]) for f in opted["findings"]]
     # Source really went to the model: the report would say so if a specialist was shown none of its observations.
-    assert not any("was shown the source for 0 of" in line for line in reports["opted_in"]["limitations"])
+    assert not any("was shown the source for 0 of" in line for line in opted["limitations"])
     assert reports["not_opted_in"]["model"] == {"connection_id": None, "provider": None, "calls": 0,
                                                 "charged_tokens": 0, "stopped": False, "models": []}

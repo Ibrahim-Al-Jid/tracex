@@ -58,20 +58,21 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 ## Deferred on 5 December 2026
 
 Every value below is loaded and validated and nothing reads it, or it is read and cannot be enforced yet. Each line says
-why, what would enforce it, and which phase owns it. Nothing here is closed, and no value was changed: the numbers stay
-as they are until the work named in the last column exists.
+why, what would enforce it, and which phase owns it. Three values changed on 5 December 2026, when Ibrahim Hamdy set the
+retention numbers, and the three model rows are enforced by a live run now; the rest stand until the work named in the
+last column exists.
 
 | Limit | Value | Why it is not enforced yet (5 Dec 2026) | What would enforce it | Phase |
 | --- | --- | --- | --- | --- |
 | openapi_or_policy_bytes | 5 MiB | Nothing reads it. There is no intake that accepts an OpenAPI or policy file; the only upload is the source ZIP. | The file intake, which is where a size check belongs. | Phase 2 |
 | observations_max_bytes | 10 MiB | Nothing reads it. Observations are written by the analyzers as they are produced, so there is no point where a caller's size could be refused. | The observation intake, and a bound on the assembled result set handed to review. | Phase 2 |
 | observations_max_records | 10,000 | Same as above: nothing reads it. | The same intake, counting records rather than bytes. | Phase 2 |
-| raw_diagnostic_ttl_seconds | 7 days | Nothing reads it. No job deletes raw diagnostics, so nothing can honour a TTL. | A retention job. It needs a decision about what may be deleted, not another sweep. | Phase 6, after that decision |
-| audit_retention_days | 90 days | Nothing reads it, and the number depends on the privacy decision in ADR-019 that is still open. | The same retention job, once ADR-019 sets what may be deleted. The value is Ibrahim's to set. | Phase 6 |
-| backup_retention_days | 30 days | Nothing reads it, and it depends on the same decision. Backups are a deployment concern today: no code takes or expires one. | The deployment's backup policy, with the retention job's decision behind it. The value is Ibrahim's to set. | Phase 6 |
-| model_calls_per_review | 12 | The gateway enforces it against a shared review budget, but no worker builds model requests yet, so no running review spends from it. | Wiring the model layer to real scans (the D3/D4/D5/D6 seam). | Phase 1, needs a live run |
-| total_tokens_per_review | 24,000 | Same: the gateway reserves and reconciles tokens, and nothing outside tests calls it. | The same wiring. | Phase 1, needs a live run |
-| model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`intelligence/models/scope.py`) and by the D5 context builder, but no running code builds a request. | The same wiring. | Phase 1, needs a live run |
+| raw_diagnostic_ttl_seconds | 30 days | Nothing reads it. No job deletes raw diagnostics, so nothing can honour a TTL. | A retention job. It needs a decision about what may be deleted, not another sweep. | Phase 6, after that decision |
+| audit_retention_days | 365 days | Nothing reads it, and the number depends on the privacy decision in ADR-019 that is still open. | The same retention job, once ADR-019 sets what may be deleted. The value is Ibrahim's to set. | Phase 6 |
+| backup_retention_days | 35 days | Nothing reads it, and it depends on the same decision. Backups are a deployment concern today: no code takes or expires one. | The deployment's backup policy, with the retention job's decision behind it. The value is Ibrahim's to set. | Phase 6 |
+| model_calls_per_review | 12 | Enforced: the gateway charges every attempt to a shared review budget, and the 2026-12-06 live run spent one call of it (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. The budget is the enforcement, and the budget tests pin the refusal. | Phase 1, closed |
+| total_tokens_per_review | 24,000 | Enforced the same way: the gateway reserves tokens per attempt and reconciles against the provider's own usage, which the 2026-12-06 live run exercised (1,595 tokens charged). | Done. | Phase 1, closed |
+| model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`intelligence/models/scope.py`) and by the D5 context builder, and a live run has built one (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
 
 The three retention values are the ones that need Ibrahim: the numbers are his to set, and until he sets them the rows
 above record that nothing expires anything. They were not changed here and are not called decided.

@@ -15,7 +15,7 @@ Where does TraceX run after local development, and who pays?
 - PostgreSQL 16 with a backup plan.
 - The API process, and a worker process.
 - The worker needs a host where bubblewrap works (unprivileged user namespaces) or a rootless OCI runner. A plain container cannot run the sandbox (see known gaps). This points to a virtual machine rather than a container-only platform.
-- Local object and secret directories today. An S3-compatible store and a managed secret store are not built.
+- Local object and secret directories in development. An S3-compatible object store adapter exists (`infrastructure/storage/s3.py`) but is not wired into the app: the API and the worker always build the local store. A managed secret store is built and selected by configuration outside development (`infrastructure/secrets/aws.py`, AWS Secrets Manager). Neither has been run against a real bucket or a real AWS account.
 - If a real model provider is added, per-call cost arrives with it (bounded by ADR-016).
 
 ## Options

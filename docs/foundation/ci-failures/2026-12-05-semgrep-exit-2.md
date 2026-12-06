@@ -113,3 +113,42 @@ What this supports, and what it does not:
 Not changed: no timeout, limit or retry. Policy stays one rerun of the failed jobs, with the timestamp reported. What
 would test the overlap hypothesis directly: run the same shard with and without other jobs competing, and log the
 runner's load average at the moment a tool run fails. Neither is done.
+
+## The `--jobs 1` measurement (added 6 December 2026, 02:50 Cairo)
+
+`2442a4a7` ("Experiment: run Semgrep with --jobs 1 to test the exit-2 flake", 5 December 22:55:51 UTC) made every
+Semgrep run single-threaded, to test whether the exit-2 flake was Semgrep's own parallelism. This counts what happened
+after it.
+
+Method: the GitHub Actions API for this repository, every `ci` workflow run created at or after `2026-12-05T22:55:51Z`
+up to `2026-12-06T00:42:40Z` (the newest run at the time of counting), every `backend-tests` shard job of every
+attempt, and the job log of every failed shard job searched for `exit_code': 2`. The same pattern as the earlier count,
+so the two are comparable. The script is not committed, so this is a record of one count, not a tool to rerun.
+
+| Measure | Before `2442a4a7` (5 December, from 11:00 UTC) | After `2442a4a7` (5 December 22:55 to 6 December 00:42 UTC) |
+| --- | --- | --- |
+| Workflow runs | 264 | 11 |
+| `backend-tests` shard jobs | 368 | 44 (25 success, 3 failure, 12 cancelled, 4 still running) |
+| Exit-2 hits | 20 | **0** |
+| Rate per shard job | 5.4% | 0% |
+
+**The flake did not recur in the measured window, and that is not the same as fixed.** The sample is small: 44 shard
+jobs against 368 before. At the earlier rate of 5.4%, about 2.4 hits would have been expected in 44 jobs, and seeing
+none has a probability of about 9% - unusual, but not a result that rules the flake out. The 95% upper bound on the
+rate from 0 hits in 44 jobs is about 6.8% (the rule of three), which is above the 5.4% measured before the change. So
+this count supports "it has not happened since", not "single-threaded Semgrep removed it".
+
+Two more facts from this count, for whoever picks it up:
+
+- The 3 failed shard jobs in the window are not exit-2 hits: none of their logs carries the Semgrep failure line, so
+  they failed for other reasons.
+- The last exit-2 hits before the change carry the full facts line, which is what a future diagnosis needs:
+  `{'exit_code': 2, 'elapsed_ms': 27923, 'peak_rss_kb': 20112, 'uid_tasks': 47, 'stderr_class': 12,
+  'core_exit_after_len': 6, 'core_exit_after_class': 1, 'memory_limit': 8589934592}` with `words={}` (run 47575062467,
+  shard 3, 5 December 22:07 UTC). The tool dies at 15 to 28 seconds with about 20 MB peak, well inside the 120 s tool
+  timeout and the 8 GiB ceiling, and Semgrep's own stderr is reduced to a class number before it is stored, so the
+  cause is not readable from CI. `--jobs 1` was followed by no recurrence in this window, so Semgrep's internal
+  parallelism is a plausible contributor; it is not proven to be the cause.
+
+What would close this: a few hundred single-threaded shard jobs in the window, so the two rates can be compared, or a
+local reproduction that keeps the tool's raw stderr.

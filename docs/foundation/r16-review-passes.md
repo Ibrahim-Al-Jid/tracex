@@ -50,7 +50,7 @@ Commits are on `r1.6/model-layer-to-scan`. The work before the passes is `de1dbb
 | 26 | all | Added lines: no `TODO`, `FIXME`, debug print, or key-shaped string | Nothing. |
 | 27 | all | Imports and dead code in every changed file | Nothing beyond `from __future__ import annotations`, which the AST pass flags by construction. |
 | 28 | all | Naming and reason codes against the repository's conventions | Nothing. The new reason is the existing `model_not_configured`; no new public reason code was invented. |
-| 29 | all | ADR-037 and the changelog against the code as it now stands | Nothing. The limits section names what is still blocked (D2) and what is still open (no API route for code sharing). |
+| 29 | all | ADR-037 and the changelog against the code as it now stands | Nothing. The limits section names what is still blocked (D2). The code-sharing switch has an API route since `routes_auth.py` added `GET` and `PUT /v1/account/code-sharing`, and the live run of 6 December set it through `PUT`. |
 | 30 | all | The whole diff once more, with every earlier finding in hand | Nothing new. The three code findings of passes 6–8 and the documentation finding of pass 13 are the whole list. |
 
 ## What the passes did not close

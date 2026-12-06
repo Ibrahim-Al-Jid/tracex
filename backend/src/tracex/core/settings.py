@@ -85,6 +85,10 @@ class Settings(BaseSettings):
     e2e_allow_no_zdr: bool = False
     e2e_openrouter_model: str = ""
     e2e_openrouter_upstream: str = ""
+    # The free entry's own ceiling. It used to inherit the paid entry's 30 seconds, a value chosen for a different
+    # model: a reasoning model on a shared free pool spends that whole ceiling thinking and the call times out, which
+    # the run then records as an outage. The test path names its own ceiling and the catalogue keeps its own.
+    e2e_openrouter_timeout_seconds: float = Field(default=60, gt=0, le=120)
 
     # Connection bounds (ADR-035). Every connection the API, the worker and the purge open carries these, so a runaway
     # query or a transaction left idle cannot hold a pooled connection until Postgres or the client gives up. The
