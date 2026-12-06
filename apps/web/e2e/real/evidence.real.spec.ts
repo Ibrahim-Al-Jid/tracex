@@ -21,7 +21,8 @@ test("reads the evidence a real review stored, and opens one row", async ({ page
 
   await page.goto(`/projects/${projectId}/evidence`);
   await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
-  await expect(page.getByText(/^Review /)).toBeVisible();
+  // The review is named by the selector beside this line, not by its id in prose.
+  await expect(page.getByText(/^This review · /)).toBeVisible();
 
   const openRow = page.getByRole("button", { name: /^Open evidence / });
   // This archive is the one the suite uses because it produces findings, so a finished review that stored no evidence

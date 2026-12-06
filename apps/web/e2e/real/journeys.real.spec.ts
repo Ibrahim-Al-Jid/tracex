@@ -67,9 +67,10 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   await expect(openReport).toBeVisible({ timeout: 180_000 });
   await openReport.click();
 
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  // Results are one screen: the stored report and its findings, at the review's own address.
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Coverage" })).toBeVisible();
-  const coverageRows = page.locator("table tbody tr");
+  const coverageRows = page.getByRole("region", { name: "Coverage" }).locator("tbody tr");
   await expect(coverageRows.first()).toBeVisible();
   const rowCount = await coverageRows.count();
   expect(rowCount).toBeGreaterThan(0);
@@ -85,7 +86,7 @@ test("uploads an archive, runs the review and reads the report it produced", asy
 
   // Reload parity: the same stored report comes back.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(coverageRows).toHaveCount(rowCount);
 });
 

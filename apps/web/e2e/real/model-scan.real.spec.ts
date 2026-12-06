@@ -39,7 +39,7 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
   const openReport = page.getByRole("link", { name: /Open report/ });
   await expect(openReport).toBeVisible({ timeout: 180_000 });
   await openReport.click();
-  await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Coverage" })).toBeVisible();
   // What the stored report says about the checks that had nothing to look at and about the model that was pinned.
   await expect(page.getByRole("heading", { name: "Not applicable" })).toBeVisible();
