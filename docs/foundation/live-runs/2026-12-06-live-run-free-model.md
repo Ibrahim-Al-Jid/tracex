@@ -12,6 +12,10 @@
   same flow once more with a report dump; the raw dump is not committed because it carries a connection id and a key
   fingerprint, and every fact that matters is in the table.
 
+The 3,977-token and about-44-second figures in this record come from the run itself and cannot be reproduced from
+the repository: no report JSON for this run was committed, so nothing here can be re-read or re-checked against an
+artifact. The later completed run has its report committed beside its record.
+
 ## What the two scans did
 
 | Scan | State | Model calls | Charged tokens | Finding | Validation |
