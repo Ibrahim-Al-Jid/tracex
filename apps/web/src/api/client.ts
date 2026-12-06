@@ -347,6 +347,22 @@ export interface GitHubIntake {
   commit: string;
   ref: string;
 }
+/**
+ * What the App can see on GitHub. A person recognises an account login, not a numeric installation id, so the screen
+ * offers these and keeps the id for troubleshooting only.
+ */
+export interface AvailableInstallation {
+  installation_id: string;
+  account_login: string | null;
+  account_type: string | null;
+  permissions: Record<string, string>;
+  suspended: boolean;
+  registered: boolean;
+  claimed: boolean;
+  read_only: boolean;
+}
+export const listAvailableGitHubInstallations = (c: ApiClient) =>
+  c.request<{ items: AvailableInstallation[] }>("GET", "/v1/github/available-installations");
 export const listGitHubInstallations = (c: ApiClient) =>
   c.request<GitHubInstallationList>("GET", "/v1/github/installations");
 export const registerGitHubInstallation = (c: ApiClient, installationId: string) =>

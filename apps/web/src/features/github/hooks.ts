@@ -4,6 +4,7 @@ import {
   createAsset,
   importGitHubRepository,
   listAssets,
+  listAvailableGitHubInstallations,
   listGitHubInstallations,
   listGitHubRepositories,
   registerGitHubInstallation,
@@ -15,6 +16,7 @@ import { useSession } from "../auth/session";
 import { artifactKeys } from "../uploads/hooks";
 
 export const githubKeys = {
+  available: (account: string) => ["account", account, "github", "available"] as const,
   installations: (account: string) => ["account", account, "github", "installations"] as const,
   repositories: (account: string, connectionId: string) =>
     ["account", account, "github", "installations", connectionId, "repositories"] as const,
@@ -22,6 +24,13 @@ export const githubKeys = {
 
 /** The server answers 409 and marks the installation revoked when GitHub withdraws its access. */
 export const isAccessRevoked = (error: unknown) => error instanceof ApiError && error.status === 409 && error.code === "github_access_revoked";
+
+/** The accounts the App can see. Connecting one is what turns it into an installation this account may read through. */
+export function useAvailableGitHubInstallations() {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({ queryKey: githubKeys.available(account_id), queryFn: () => listAvailableGitHubInstallations(client) });
+}
 
 export function useGitHubInstallations() {
   const client = useApiClient();
@@ -35,7 +44,12 @@ export function useRegisterGitHubInstallation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (installationId: string) => registerGitHubInstallation(client, installationId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: githubKeys.installations(account_id) }),
+    // Registering moves the account from "the App can see it" to "this account may read through it".
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: githubKeys.installations(account_id) }),
+        qc.invalidateQueries({ queryKey: githubKeys.available(account_id) }),
+      ]),
   });
 }
 

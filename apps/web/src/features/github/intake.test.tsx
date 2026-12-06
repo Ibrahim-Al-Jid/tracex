@@ -30,6 +30,10 @@ const installation = {
   state: "active", created_at: "2026-12-01T00:00:00Z",
 };
 const repository = { repository_id: 7, full_name: "acme/api", private: true, default_branch: "main" };
+const account = {
+  installation_id: "188919860", account_login: "acme", account_type: "Organization",
+  permissions: { contents: "read", metadata: "read" }, suspended: false, registered: true, claimed: true, read_only: true,
+};
 const commit = "9f1c2b7d4e5a6b8c0d1e2f3a4b5c6d7e8f901234";
 
 function handlers(overrides: Record<string, Response | ((init: RequestInit) => Response)> = {}) {
@@ -37,6 +41,7 @@ function handlers(overrides: Record<string, Response | ((init: RequestInit) => R
     "GET /v1/projects/p1": json(200, project),
     "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
     "GET /v1/github/installations": json(200, { items: [installation], next_cursor: null }),
+    "GET /v1/github/available-installations": json(200, { items: [account] }),
     "GET /v1/github/installations/g1/repositories": json(200, { items: [repository] }),
     "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
     "POST /v1/projects/p1/assets": json(201, { id: "a9", identifier: "acme/api", kind: "source" }),
@@ -54,7 +59,8 @@ describe("github intake (B7)", () => {
       },
     }));
 
-    expect(await screen.findByText("Installation 188919860")).toBeInTheDocument();
+    // The account login is the name; the numeric installation id is not what a person looks for.
+    expect(await screen.findByText("acme")).toBeInTheDocument();
     const picker = await screen.findByLabelText("Repository");
     await waitFor(() => expect(picker).toBeEnabled());
     await userEvent.selectOptions(picker, "acme/api");
@@ -100,33 +106,61 @@ describe("github intake (B7)", () => {
       "GET /v1/projects/p1": json(200, project),
       "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
       "GET /v1/github/installations": () => json(200, { items: registered ? [installation] : [], next_cursor: null }),
+      "GET /v1/github/available-installations": () => json(200, { items: registered ? [account] : [] }),
       "POST /v1/github/installations": (init) => { body = JSON.parse(init.body as string); registered = true; return json(201, installation); },
     });
 
-    expect(await screen.findByText(/No installation yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No GitHub account has given TraceX access yet/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Installation id"), "188919860");
     await userEvent.click(screen.getByRole("button", { name: "Register installation" }));
     await waitFor(() => expect(body).toEqual({ installation_id: "188919860" }));
-    expect(await screen.findByText("Installation 188919860")).toBeInTheDocument();
+    expect(await screen.findByText("acme")).toBeInTheDocument();
   });
 
   it("refuses a non-numeric installation id before any request", async () => {
     const { calls } = setup(handlers());
-    await screen.findByText("Installation 188919860");
+    await screen.findByText("acme");
     await userEvent.type(screen.getByLabelText("Installation id"), "acme");
     await userEvent.click(screen.getByRole("button", { name: "Register installation" }));
     expect(await screen.findByText(/numeric installation id/)).toBeInTheDocument();
     expect(calls).not.toContain("POST /v1/github/installations");
   });
 
-  it("asks for an installation before a repository can be chosen", async () => {
+  it("asks for a connected account before a repository can be chosen", async () => {
     setup({
       "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
       "GET /v1/github/installations": json(200, { items: [], next_cursor: null }),
+      "GET /v1/github/available-installations": json(200, { items: [] }),
     });
-    expect(await screen.findByText(/No installation yet/)).toBeInTheDocument();
-    expect(screen.getByText(/Register an active installation above/)).toBeInTheDocument();
+    expect(await screen.findByText(/No GitHub account has given TraceX access yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect a GitHub account above/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import repository" })).toBeDisabled();
+  });
+
+  it("connects an account the App can see, without asking for a numeric id", async () => {
+    let body: unknown = null;
+    const seen: string[] = [];
+    setup({
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/github/installations": json(200, { items: [], next_cursor: null }),
+      "GET /v1/github/available-installations": json(200, { items: [{ ...account, registered: false }] }),
+      "POST /v1/github/installations": (init) => {
+        body = JSON.parse(init.body as string);
+        seen.push("registered");
+        return json(201, installation);
+      },
+      "GET /v1/github/installations/g1/repositories": json(200, { items: [repository] }),
+    });
+
+    // The row names the account and its kind, and offers one action: connect it.
+    const row = (await screen.findByText("acme")).closest("li") as HTMLElement;
+    expect(row.textContent).toContain("Organization");
+    expect(row.textContent).toContain("not connected");
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(body).toEqual({ installation_id: "188919860" }));
+    expect(await screen.findByText(/is connected. Choose a repository below./)).toBeInTheDocument();
   });
 
   it("explains a repository list GitHub no longer grants", async () => {
