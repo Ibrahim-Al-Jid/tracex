@@ -24,7 +24,9 @@ test("reaches the intake screen from the workspace and reports that GitHub is no
   await expect(page.getByRole("alert").filter({ hasText: "GitHub could not be reached." }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Import repository" })).toBeDisabled();
   // A picker with nothing to ask about says so rather than claiming to load repositories.
-  await expect(page.getByLabel("Repository")).toContainText("Connect a GitHub account first");
+  // The section around the picker is named "Repository and commit", so the label has to be exact to reach the
+  // select alone rather than both.
+  await expect(page.getByLabel("Repository", { exact: true })).toContainText("Connect a GitHub account first");
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Import from GitHub" })).toBeVisible();
