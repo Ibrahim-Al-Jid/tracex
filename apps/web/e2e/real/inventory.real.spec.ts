@@ -23,7 +23,8 @@ test("lists what a real review indexed out of the uploaded archive", async ({ pa
 
   // The screen is pinned to the source version the review names, so there is no snapshot to switch to.
   await expect(page.getByLabel("Snapshot")).toHaveCount(0);
-  await expect(page.getByText(/Source version/)).toBeVisible();
+  // The digest on this line is the snapshot's, and the count of files comes with it.
+  await expect(page.getByText(/Snapshot digest/)).toBeVisible();
 
   // The fixture archive holds exactly three files; the review read all three.
   // A file row is the list item that shows the file's digest (shortened, ending in an ellipsis). The "Checks and the

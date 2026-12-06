@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { registerAccount, signInAs } from "./support";
+import { openProjectForm, registerAccount, signInAs } from "./support";
 
 /**
  * Settings against the real API (B7): the code-sharing choice is stored by the server and survives a reload, and a
@@ -50,6 +50,7 @@ test("adds a model connection, verifies it and never shows the key", async ({ pa
 
 test("offers only the ready connection and drops it once it is revoked", async ({ page }) => {
   await signInAs(page, email);
+  await openProjectForm(page);
   await page.getByLabel("Project name").fill("e2e-picker");
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(page.getByRole("heading", { name: "e2e-picker" })).toBeVisible();

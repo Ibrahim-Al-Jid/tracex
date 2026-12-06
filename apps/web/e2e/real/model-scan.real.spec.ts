@@ -17,6 +17,8 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
   await signInAs(page, email);
 
   await page.getByRole("link", { name: "Settings" }).click();
+  // The form starts on no provider and offers only what the deployment serves, so the offline one is chosen here.
+  await page.getByLabel("Provider").selectOption("fake");
   await page.getByLabel("API key", { exact: true }).fill("sk-e2e-0123456789");
   await page.getByRole("button", { name: "Add connection" }).click();
   await page.getByRole("button", { name: "Verify fake connection" }).click();
@@ -35,7 +37,8 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
   const body = (await scanRequest).postDataJSON() as { model_connection_id: string | null };
   expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);
 
-  await expect(page.getByRole("heading", { name: "Scan", exact: true })).toBeVisible();
+  // A running review says what it is doing: the heading is the state, not the word "Scan".
+  await expect(page.getByRole("heading", { name: /^Review( in progress)?$/ })).toBeVisible();
   const openResults = page.getByRole("link", { name: /Open results/ });
   await expect(openResults).toBeVisible({ timeout: 180_000 });
   await openResults.click();

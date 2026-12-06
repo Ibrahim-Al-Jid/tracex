@@ -21,8 +21,21 @@ export async function signInAs(page: Page, email: string): Promise<void> {
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
 }
 
+/**
+ * Names a new project. The projects screen keeps the form closed beside a list and opens it on request, so this presses
+ * the action first unless the form is already there, which it is on an account with no projects.
+ */
+export async function openProjectForm(page: Page): Promise<void> {
+  const name = page.getByLabel("Project name");
+  if (await name.count() === 0) {
+    await page.getByRole("button", { name: "Create a project" }).click();
+  }
+  await name.fill("");
+}
+
 /** Creates a project through the screen and returns its id from the workspace URL. */
 export async function createProject(page: Page, name: string): Promise<string> {
+  await openProjectForm(page);
   await page.getByLabel("Project name").fill(name);
   await page.getByRole("button", { name: "New Project" }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/overview$/);

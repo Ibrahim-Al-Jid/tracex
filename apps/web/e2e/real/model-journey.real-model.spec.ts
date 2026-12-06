@@ -31,7 +31,8 @@ test("verifies a real provider connection, pins it to a scan and opens a report 
   await signInAs(page, email);
 
   await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByLabel("Provider").fill(provider);
+  // The provider is a choice of what the deployment serves, not a text field.
+  await page.getByLabel("Provider").selectOption(provider);
   await page.getByLabel("API key", { exact: true }).fill(key);
   await page.getByRole("button", { name: "Add connection" }).click();
   await expect(page.getByLabel("API key", { exact: true })).toHaveValue("");

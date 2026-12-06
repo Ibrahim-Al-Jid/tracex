@@ -41,6 +41,7 @@ test("signs in and lands on the projects screen", async ({ page }) => {
 
 test("creates a project and lands on its workspace", async ({ page }) => {
   await signIn(page);
+  await openProjectForm(page);
   await page.getByLabel("Project name").fill("e2e-workspace");
   await page.getByRole("button", { name: "New Project" }).click();
   // Creating a project opens it, so the workspace is the next screen, not the list.
