@@ -49,8 +49,10 @@ const signedIn = new WeakMap<BrowserContext, string>();
 
 export async function signInAs(page: Page, email: string): Promise<void> {
   if (signedIn.get(page.context()) === email) {
-    // The context already carries this account's session, so the test starts where a signed-in visitor starts.
-    await page.goto("/");
+    // The context already carries this account's session, so the test starts on the screen a signed-in visitor lands
+    // on. That is the projects list, not "/": the landing page at "/" is public and never asks the API who is signed
+    // in, so asserting the heading there failed for every test after the first in a file.
+    await page.goto("/projects");
     await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
     return;
   }
