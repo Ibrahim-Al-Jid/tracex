@@ -110,15 +110,26 @@ def test_failure_has_a_safe_message_and_marks_later_stages(env, monkeypatch):  #
 
 
 def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch):  # noqa: F811
+    """A tool that fails is failed coverage on the checks it served, not a failed review.
+
+    The review still publishes what the tools that did finish found, and the stage says so in public words: the
+    static stage completes with the static_checks_failed reason, the run is partial, and the report stays available.
+    """
     eng, store, a, ha, pid, sid = _scan(env, fixture_zip("positive"), "key-st-0005")
     job, run = _work(eng, store)
     monkeypatch.setattr(pipeline, "run_registered_tool", lambda *a_, **k: (_ for _ in ()).throw(ToolFailure("timeout", SECRET_TEXT)))
-    assert run() == "failed:tool_timeout"
+    assert run() == "partial"
     st = _status(a, pid, sid)
     states = {s["stage"]: s for s in st["stages"]}
     assert states["ingest"]["state"] == "completed"
-    assert states["static_analysis"]["state"] == "failed" and states["static_analysis"]["reason_code"] == "tool_timeout"
-    assert "TOKEN-123" not in str(st) and st["failure"]["code"] == "tool_timeout"
+    assert states["static_analysis"]["state"] == "completed"
+    assert states["static_analysis"]["reason_code"] == "static_checks_failed"
+    assert st["partial"] is True and st["failure"] is None
+    failed = {r["check_id"]: r for r in st["coverage"]["records"] if r["state"] == "failed"}
+    assert set(failed) == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly"}
+    assert all(r["reason"].startswith("semgrep: ") for r in failed.values())
+    assert "TOKEN-123" not in str(st)
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/report").status_code == 200
 
 
 def test_digest_mismatch_is_reported_with_its_own_code(env, monkeypatch):  # noqa: F811

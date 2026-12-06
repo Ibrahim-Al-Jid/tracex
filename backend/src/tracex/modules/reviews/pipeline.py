@@ -50,7 +50,7 @@ from tracex.modules.reviews import recovery, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
-from tracex.modules.reviews.coverage import compute_coverage
+from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.reviews.recovery import Checkpoint, RunCancelled
 from tracex.modules.reviews.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides
@@ -291,9 +291,7 @@ def process_job(
                     return result
 
                 try:
-                    tool_ids = sorted({reg.capabilities[cap]["tool_id"] for cap, check in plan.capabilities.items()
-                                       if check.state == "applicable"})
-                    results = run_tools(tool_ids, run_one, cancelled, parallelism)
+                    results = run_tools(_tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}
@@ -414,6 +412,17 @@ def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str,
             continue
         out.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap, "tool_id": res.tool_id})
     return out
+
+
+def _tools_to_run(reg: Registry, files: list[SnapshotFile]) -> list[str]:
+    """A tool runs when at least one of its capabilities has a file it could check; never run for nothing.
+
+    The scan plan decides what each check reports. It must not decide whether a tool reads the tree at all: a
+    capability whose files are there but whose dependency is not declared still leaves the scanner with work
+    (its other checks, and the source scan itself). Selecting on the plan state instead skipped the source
+    scan for any project without a manifest, which is a coverage loss, so selection is by file eligibility.
+    """
+    return sorted({cap["tool_id"] for cap in reg.capabilities.values() if eligible_files(cap, files)})
 
 
 def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
