@@ -52,17 +52,37 @@ describe("finding detail", () => {
     });
 
     const main = within(await screen.findByRole("main"));
-    expect(await main.findByRole("heading", { name: /WK-014/ })).toBeInTheDocument();
+    // The heading is the issue, not its registry key, and the key stays beside it as secondary text.
+    expect(await main.findByRole("heading", { name: "Session cookie without the HttpOnly attribute" })).toBeInTheDocument();
+    expect(main.getByText("WK-014")).toBeInTheDocument();
+    // What the check observed, in words a reader can act on.
+    expect(main.getByText(/sets cookie.httpOnly to false/)).toBeInTheDocument();
+    // Where it looked, said the way the rest of the app says it: once at the top, once on the evidence row itself.
+    expect(main.getAllByText("server.js, line 6")).toHaveLength(2);
     expect(main.getByText("high")).toBeInTheDocument();
-    expect(main.getByText("needs review")).toBeInTheDocument();
+    expect(main.getByText("Needs review")).toBeInTheDocument();
     expect(main.getByText("P1")).toBeInTheDocument();
     expect(main.getByText("62.50")).toBeInTheDocument();
 
     const evidence = main.getByRole("heading", { name: "Evidence" }).parentElement;
     expect(evidence).not.toBeNull();
-    expect(within(evidence as HTMLElement).getByText(/"path":"server.js","start_line":6/)).toBeInTheDocument();
+    expect(within(evidence as HTMLElement).getByText("server.js, line 6")).toBeInTheDocument();
+    expect(within(evidence as HTMLElement).getByText("app.js, line 4")).toBeInTheDocument();
     expect(within(evidence as HTMLElement).getAllByText(/^c{64}$/)).toHaveLength(1);
     expect(within(evidence as HTMLElement).getByText(/^d{64}$/)).toBeInTheDocument();
+  });
+
+  it("says so when this build has no name or meaning for the code, instead of inventing one", async () => {
+    setup("/projects/p1/findings/f9?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f9": json(200, { ...finding, finding_id: "f9", weakness_id: "WK-999" }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    // The code appears as the heading fallback and again as the secondary key beside the states.
+    expect(await main.findAllByText("WK-999")).toHaveLength(2);
+    expect(main.getByText("(no name recorded in this build)")).toBeInTheDocument();
+    expect(main.getByText(/no description recorded for this check/)).toBeInTheDocument();
   });
 
   it("reads the review named in the address", async () => {

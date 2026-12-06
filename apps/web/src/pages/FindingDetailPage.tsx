@@ -1,6 +1,6 @@
 // Owner 2, B3: one finding of one review, with the evidence the review stored for it (REQ-010). The evidence is a
 // locator and a content digest, never a source snippet, so nothing here can show code the review did not keep.
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, FileCode2 } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -8,6 +8,9 @@ import { Button } from "../components/ui/button";
 import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
+import { FindingTitle } from "../features/reviews/FindingTitle";
+import { locatorText } from "../features/reviews/locator";
+import { ruleMeaning } from "../features/reviews/rule-names";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 
@@ -24,6 +27,9 @@ export function FindingDetailPage() {
   const finding = useFinding(projectId, scanId, findingId);
 
   const backTo = `/projects/${projectId}/findings${scanId === "" ? "" : `?review=${scanId}`}`;
+  // The first evidence row's locator is where the check looked; every row is listed further down.
+  const first = finding.data?.evidence[0];
+  const where = first === undefined ? null : locatorText(first.locator);
 
   return (
     <section aria-labelledby="finding-h">
@@ -34,7 +40,7 @@ export function FindingDetailPage() {
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={backTo} className="inline-flex min-h-6 items-center hover:text-fg-muted">Findings</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <span aria-current="page" className="font-mono text-fg-muted">{finding.data?.weakness_id ?? "Finding"}</span>
+        <span aria-current="page" className="text-fg-muted">Finding</span>
       </nav>
 
       {items.length === 0 && scanId === "" && (
@@ -61,19 +67,32 @@ export function FindingDetailPage() {
       {finding.isSuccess && (
         <>
           <div className="mt-2">
-            <h1 id="finding-h" className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
-              <span className="font-mono">{finding.data.weakness_id}</span>
-              <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
-              <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>{finding.data.validation_state.replace("_", " ")}</Badge>
+            <h1 id="finding-h" className="text-2xl font-semibold tracking-tight">
+              <FindingTitle weaknessId={finding.data.weakness_id} />
             </h1>
+            <p className="mt-2 flex flex-wrap items-center gap-2">
+              <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
+              <Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge>
+              <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>
+                {finding.data.validation_state === "needs_review" ? "Needs review" : finding.data.validation_state}
+              </Badge>
+              <span className="font-mono text-[0.6875rem] text-fg-subtle">{finding.data.weakness_id}</span>
+            </p>
+            {/* What the check observed, in the registry's own words. An unknown code has no sentence here, and says so. */}
+            <p className="mt-3 max-w-prose text-sm text-fg-muted">
+              {ruleMeaning(finding.data.weakness_id) ?? "This build has no description recorded for this check; the record below is what the review stored."}
+            </p>
+            {/* Where the check looked, in the words the rest of the app uses. A locator alone is not proof of exploitability. */}
+            {where !== null && (
+              <p className="mt-3 flex items-center gap-2 font-mono text-xs text-fg-muted">
+                <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+                <span className="break-all">{where}</span>
+              </p>
+            )}
             <p className="mt-1 text-xs text-fg-subtle">Review {scanId} · {finding.data.observation_state.replace("_", " ")}</p>
           </div>
 
-          <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-            <div>
-              <dt className="text-fg-subtle">Priority</dt>
-              <dd className="mt-1"><Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge></dd>
-            </div>
+          <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <div>
               <dt className="text-fg-subtle">Confidence</dt>
               <dd className="mt-1 text-fg-muted">{finding.data.confidence ?? "not banded"}</dd>
@@ -100,7 +119,7 @@ export function FindingDetailPage() {
                     <span className="font-mono">{e.source_kind}</span>
                     <span className="font-mono">{e.content_digest.slice(0, 16)}…</span>
                   </p>
-                  <p className="mt-1 font-mono text-xs break-all text-fg-muted">{JSON.stringify(e.locator)}</p>
+                  <p className="mt-1 font-mono text-xs break-all text-fg-muted">{locatorText(e.locator)}</p>
                   <p className="mt-1 font-mono text-[0.6875rem] break-all text-fg-subtle" title={e.content_digest}>{e.content_digest}</p>
                 </li>
               ))}
