@@ -35,7 +35,13 @@ export const isAccessRevoked = (error: unknown) => error instanceof ApiError && 
 export function useAvailableGitHubInstallations() {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: githubKeys.available(account_id), queryFn: () => listAvailableGitHubInstallations(client) });
+  // A deployment with no App configured answers 503; retrying that hides the reason behind a loading line, so it is read
+  // once and reported.
+  return useQuery({
+    queryKey: githubKeys.available(account_id),
+    queryFn: () => listAvailableGitHubInstallations(client),
+    retry: false,
+  });
 }
 
 export function useGitHubInstallations() {

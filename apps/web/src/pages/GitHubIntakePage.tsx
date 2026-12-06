@@ -268,7 +268,14 @@ export function GitHubIntakePage() {
               onChange={(e) => setRepository(e.target.value)}
               disabled={chosen === null || repositoryList.isPending}
             >
-              <option value="">{repositoryList.isPending ? "Loading repositories…" : "Choose a repository"}</option>
+              {/* A query with nothing to ask about never leaves pending, so the label says which thing is missing. */}
+              <option value="">
+                {chosen === null
+                  ? "Connect a GitHub account first"
+                  : repositoryList.isPending
+                    ? "Loading repositories…"
+                    : "Choose a repository"}
+              </option>
               {(repositoryList.data?.items ?? []).map((r) => (
                 <option key={r.repository_id} value={r.full_name}>
                   {r.full_name}{r.private ? " (private)" : ""}

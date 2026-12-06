@@ -147,6 +147,24 @@ describe("github intake (B7)", () => {
     expect(calls).not.toContain("POST /v1/github/installations");
   });
 
+  it("says the App is not configured instead of waiting on a list that will never come", async () => {
+    setup({
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/github/installations": json(200, { items: [], next_cursor: null }),
+      "GET /v1/github/available-installations": json(503, {
+        code: "github_not_configured", message: "GitHub intake is not set up on this server.", request_id: "req-7",
+      }),
+    });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("not set up on this server");
+    // The repository picker is not loading anything: there is no account it could ask about.
+    const picker = screen.getByLabelText("Repository");
+    expect(picker).toBeDisabled();
+    expect(picker.textContent).toContain("Connect a GitHub account first");
+    expect(picker.textContent).not.toContain("Loading repositories");
+  });
+
   it("asks for a connected account before a repository can be chosen", async () => {
     setup({
       "GET /v1/projects/p1": json(200, project),
