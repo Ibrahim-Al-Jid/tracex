@@ -1,9 +1,11 @@
 // What a finished review found and what it covered, from the stored report and nothing recomputed. The results live in
 // one place, the review workspace, so a reader is never asked to choose between a report and a findings list.
 import { AlertTriangle, FileCode2, ShieldAlert } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import type { ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
+import { Label } from "../../components/ui/label";
 import { coverageSentence, findingsSentence } from "./coverage-summary";
 import { FindingTitle } from "./FindingTitle";
 import { locatorText } from "./locator";
@@ -71,6 +73,71 @@ function EvidenceCard({ finding }: { finding: ReportFinding }) {
   );
 }
 
+/** The states a reader can filter by, as the API declares them. "All findings" is the default, so nothing is hidden. */
+const FILTERS = [
+  { value: "all", label: "All findings" },
+  { value: "needs_review", label: "Needs review" },
+  { value: "validated", label: "Validated" },
+  { value: "rejected", label: "Rejected" },
+] as const;
+type Filter = (typeof FILTERS)[number]["value"];
+
+/**
+ * The findings of the review being read, in the review workspace. The filter starts at "All findings": a reader who
+ * never touches it still sees every finding, including the ones nobody has assessed yet, and the line above the list
+ * always says how many there are and how many still need a person.
+ */
+export function FindingsSection({ findings }: { findings: readonly ReportFinding[] }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const needsReview = findings.filter((f) => f.needs_review).length;
+  const rows = filter === "all" ? findings : findings.filter((f) => f.validation_state === filter);
+
+  return (
+    <>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="findings-h" className="text-sm font-semibold">Findings</h2>
+        {findings.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="findings-filter" className="mb-0">Show</Label>
+            <select
+              id="findings-filter"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as Filter)}
+              className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+            >
+              {FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {findings.length === 0 ? (
+        <p className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+          <ShieldAlert size={15} aria-hidden="true" className="text-ok" /> No findings in this run. The coverage summary says what was checked.
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 text-xs text-fg-subtle">
+            {rows.length === findings.length
+              ? `${findings.length} of ${findings.length} shown`
+              : `${rows.length} of ${findings.length} shown`}
+            {needsReview > 0 && ` · ${needsReview} need${needsReview === 1 ? "s" : ""} review`}
+          </p>
+          {rows.length === 0 ? (
+            <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+              No finding in this review is in that state. Choose All findings to see them all.
+            </p>
+          ) : (
+            <ul aria-labelledby="findings-h" className="mt-2 space-y-3">
+              {rows.map((f) => <EvidenceCard key={f.finding_id} finding={f} />)}
+            </ul>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 export function ReviewResults({ projectId, scanId, report }: { projectId: string; scanId: string; report: TracexReport }) {
   const needsReview = report.findings.filter((f) => f.needs_review).length;
 
@@ -95,16 +162,7 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
         )}
       </div>
 
-      <h2 id="findings-h" className="mt-8 text-sm font-semibold">Findings</h2>
-      {report.findings.length === 0 ? (
-        <p className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
-          <ShieldAlert size={15} aria-hidden="true" className="text-ok" /> No findings in this run. The coverage summary says what was checked.
-        </p>
-      ) : (
-        <ul aria-labelledby="findings-h" className="mt-2 space-y-3">
-          {report.findings.map((f) => <EvidenceCard key={f.finding_id} finding={f} />)}
-        </ul>
-      )}
+      <FindingsSection findings={report.findings} />
 
       <h2 id="coverage-h" className="mt-8 text-sm font-semibold">Coverage</h2>
       <div role="region" aria-labelledby="coverage-h" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">

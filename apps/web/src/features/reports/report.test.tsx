@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
@@ -51,7 +52,11 @@ describe("report screen (B3)", () => {
     // The finding card and its evidence row both name the place, in the same words.
     expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
     // The chip on the finding, and a summary that keeps the total and the needs-review subset apart.
-    expect(screen.getByText("Needs review")).toBeInTheDocument();
+    // The chip on the finding, plus the filter option that names the same state.
+    expect(screen.getAllByText("Needs review").length).toBeGreaterThan(0);
+    // The list opens on All findings and says how much of it is shown.
+    expect(screen.getByLabelText("Show")).toHaveValue("all");
+    expect(screen.getByText("1 of 1 shown · 1 needs review")).toBeInTheDocument();
     expect(screen.getByText("1 finding, 1 need review")).toBeInTheDocument();
     // The coverage sentence comes from the recorded outcomes, not from a count of files or of findings.
     expect(screen.getByText("1 check executed, 1 check skipped. Completion is not a coverage guarantee.")).toBeInTheDocument();
@@ -69,6 +74,30 @@ describe("report screen (B3)", () => {
     // The full evidence list stays reachable from the results, on this review, as the expert tool it is.
     expect(screen.getByRole("link", { name: "Browse all evidence of this review" }))
       .toHaveAttribute("href", "/projects/p1/evidence?review=s1");
+  });
+
+  it("shows every finding by default, and narrows only when the reader asks", async () => {
+    const three = {
+      ...report,
+      findings: [
+        report.findings[0],
+        { ...report.findings[0], finding_id: "f2", fingerprint: "fp2", weakness_id: "WK-014", needs_review: true },
+        { ...report.findings[0], finding_id: "f3", fingerprint: "fp3", weakness_id: "WK-016", validation_state: "validated", needs_review: false },
+      ],
+    };
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, three) });
+
+    // The default is every finding, including the two nobody has decided on yet.
+    expect(await screen.findByText("3 of 3 shown · 2 need review")).toBeInTheDocument();
+    expect(screen.getByText("Permissive CORS policy with credentials")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "needs_review");
+    expect(screen.getByText("2 of 3 shown · 2 need review")).toBeInTheDocument();
+    expect(screen.queryByText("Permissive CORS policy with credentials")).not.toBeInTheDocument();
+
+    // A state with nothing in it says so instead of showing an empty page.
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "rejected");
+    expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument();
   });
 
   it("keeps a saved report link alive by landing it on the same review", async () => {
