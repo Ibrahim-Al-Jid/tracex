@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import type { ReactNode } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import { ApiClientContext } from "../hooks/useApiClient";
+import { ToastProvider } from "../components/ui/toast";
 
 /**
  * A 401 from any call other than the session check itself means the session ended behind an open screen (expired or
@@ -32,7 +33,9 @@ export function createQueryClient(): QueryClient {
 export function AppProviders({ client, queryClient, children }: { client: ApiClient; queryClient: QueryClient; children: ReactNode }) {
   return (
     <ApiClientContext.Provider value={client}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>{children}</ToastProvider>
+      </QueryClientProvider>
     </ApiClientContext.Provider>
   );
 }
