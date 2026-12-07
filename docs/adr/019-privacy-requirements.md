@@ -28,7 +28,7 @@ What must TraceX promise about uploaded source code and account data?
 3. **Deletion.** Decided on 2026-12-02, confirmed on 2026-12-04: a deleted project is restorable for 48 hours and then deleted permanently.
    Deletion on request works through project delete, which is the same path. The purge does not reach backups; they follow
    `backup_retention_days` (35 days).
-4. **Region and hosting.** Moves to Phase 6 in the [roadmap](../roadmap.md) with the server work: no region is promised until there is a
+4. **Region and hosting.** Moves to Phase 6 in the [roadmap](../status.md) with the server work: no region is promised until there is a
    deployment to promise it about.
 5. **Which privacy rules apply.** R1 has no users other than the operator, so user rights are recorded as not applicable until real users
    exist. Deletion on request still works through project delete. This must be revisited before the first external user.
@@ -61,7 +61,7 @@ How it is built:
   cleared.
 - Tests: `tests/test_project_restore.py` (delete then restore inside the window returns the project and its artifacts; delete,
   wait past the window, then restore is refused and the purge still removes every row and object; the boundary instant; owner
-  only; idempotent retry) and the matrix row in `docs/security/authorization-matrix.md`.
+  only; idempotent retry) and the matrix row in `docs/security.md`.
 
 All five items are decided above. What remains is not a decision but a dependency: region and hosting wait for Phase 6, and item 5 has to be
 revisited before the first external user.
