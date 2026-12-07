@@ -13,10 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tracex.core.limits import Limits
+from tracex.modules.ingestion.languages import languages
 from tracex.modules.ingestion.validators.archive import STREAM_CHUNK, ValidatedArchive, validate_zip
 
-LANGUAGES = {".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "javascript",
-             ".ts": "typescript", ".tsx": "typescript", ".json": "json", ".py": "python"}
+#: Extension to language, from ``engine/languages.json`` rather than from this module: a language the vocabulary names
+#: is inventoried without a code change, and a tree whose vocabulary cannot be read does not start on a guess.
+LANGUAGES = languages().by_extension
 
 
 @dataclass(frozen=True)
