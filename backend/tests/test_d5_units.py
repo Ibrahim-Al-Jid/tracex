@@ -347,8 +347,12 @@ def test_a_failing_specialist_stage_closes_the_agent_row_and_fails_the_run(env, 
 # ---------- dependency specialist e2e ----------
 
 
+_DEP_FIXTURES = {"positive": "fixtures/positive", "clean": "fixtures/clean", "no-lockfile": "fixtures/no_lockfile"}
+
+
 def _dir_zip(name):
-    d = Path(__file__).resolve().parents[2] / "rules" / "dependency" / "fixtures" / name
+    root = Path(__file__).resolve().parents[2] / "engine" / "checks" / "CAP-WK-002-npm-lockfile"
+    d = root / _DEP_FIXTURES[name]
     return zip_bytes({f.relative_to(d).as_posix(): f.read_bytes() for f in d.rglob("*") if f.is_file()})
 
 

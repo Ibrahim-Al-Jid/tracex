@@ -20,7 +20,7 @@ from tracex.core.limits import load_limits
 from tracex.modules.reviews import pipeline
 
 REPO = Path(__file__).resolve().parents[2]
-DEP_POSITIVE = REPO / "rules" / "dependency" / "fixtures" / "positive"
+DEP_POSITIVE = REPO / "engine" / "checks" / "CAP-WK-002-npm-lockfile" / "fixtures" / "positive"
 CFG_POSITIVE = REPO / "rules" / "configuration" / "fixtures" / "positive"
 
 
