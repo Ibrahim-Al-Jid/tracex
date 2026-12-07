@@ -1,13 +1,16 @@
-"""scripts/generate_coverage_matrix.py renders the coverage page from the registry, and the committed page matches it.
+"""scripts/generate_coverage_matrix.py renders the coverage matrix from the registry, and the committed section matches it.
 
-The page is the coverage answer the review and the report both point at, so it is generated rather than written: a check
+The matrix is the coverage answer the review and the report both point at, so it is generated rather than written: a check
 whose record changed must show its new language, tool or support state without anybody remembering to edit a second copy.
+It is a section of docs/security.md between two markers, so the page keeps the prose and the inventory around it.
 """
 
 from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+
+import pytest
 
 from tracex.intelligence.tools.registry import Registry, load_registry
 
@@ -17,6 +20,9 @@ spec = importlib.util.spec_from_file_location("generate_coverage_matrix",
 assert spec and spec.loader
 matrix = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(matrix)
+
+OPEN = matrix.OPEN_MARKER
+CLOSE = matrix.CLOSE_MARKER
 
 
 def _check(check_id: str, weakness: str, *, languages: list[str], support_state: str = "implemented",
@@ -65,8 +71,40 @@ def test_rendering_twice_gives_the_same_bytes() -> None:
     assert matrix.render(_registry()) == matrix.render(_registry())
 
 
-def test_the_committed_page_is_the_one_the_registry_renders() -> None:
+def test_splicing_replaces_the_section_and_leaves_the_rest_alone() -> None:
+    document = f"# Page\n\nintro\n\n{OPEN}\nstale\n{CLOSE}\n\n## After\n\ntail\n"
+    spliced = matrix.splice(document, "fresh\n")
+    assert spliced == f"# Page\n\nintro\n\n{OPEN}\nfresh\n\n{CLOSE}\n\n## After\n\ntail\n"
+    assert matrix.section_of(spliced) == "fresh\n"
+
+
+def test_a_run_leaves_the_rest_of_the_page_byte_identical(tmp_path: Path) -> None:
+    """The page belongs to whoever wrote it: a run replaces its own section and touches nothing else."""
+    page = tmp_path / "page.md"
+    original = f"# Page\n\nintro, with a `path` and a [link](x.md)\n\n{OPEN}\nstale\n{CLOSE}\n\n## After\n\ntail\n"
+    page.write_text(original, encoding="utf-8")
+    assert matrix.main(["--output", str(page)]) == 0
+    written = page.read_text(encoding="utf-8")
+    assert written != original
+    assert written.split(OPEN)[0] == original.split(OPEN)[0]
+    assert written.split(CLOSE)[1] == original.split(CLOSE)[1]
+    assert matrix.section_of(written) == matrix.render(load_registry(ROOT))
+
+
+def test_a_missing_marker_pair_is_an_error_and_not_an_append(tmp_path: Path) -> None:
+    """No markers, no write: the section never lands at the end of a page that did not ask for it."""
+    page = tmp_path / "page.md"
+    original = "# Page\n\n## Something else\n\nno generated section here\n"
+    page.write_text(original, encoding="utf-8")
+    with pytest.raises(SystemExit):
+        matrix.main(["--output", str(page)])
+    assert page.read_text(encoding="utf-8") == original
+    with pytest.raises(SystemExit):
+        matrix.splice(f"# Page\n\n{CLOSE}\nstale\n{OPEN}\n", "fresh\n")
+
+
+def test_the_committed_section_is_the_one_the_registry_renders() -> None:
     """The guard the CI job runs, held here as well: edit a check without regenerating and this fails."""
-    committed = (ROOT / "docs" / "security-analysis" / "coverage-matrix.md").read_text(encoding="utf-8")
+    committed = matrix.section_of((ROOT / "docs" / "security.md").read_text(encoding="utf-8"))
     assert committed == matrix.render(load_registry(ROOT))
     assert matrix.main(["--check"]) == 0

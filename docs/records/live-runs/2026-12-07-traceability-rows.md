@@ -10,7 +10,7 @@
 
 ## What the rows are
 
-One row per requirement the Blueprint declares: REQ-001 to REQ-027 from the register in `TraceX_Blueprint/01-product.md`,
+One row per requirement the Blueprint declares: REQ-001 to REQ-027 from the register in `docs/blueprint/01-product.md`,
 and NFR-001 to NFR-008, which were a single prose line at the bottom of the page (`NFR-001/007 -> TEST-012; ...`) and are
 now one row each. Each row names the module and the test file that prove it, not only a TEST id.
 
@@ -34,7 +34,7 @@ exist in this repository. The 9 `partial` rows name what exists and what does no
 - NFR-004: a manual accessibility pass exists; no automated accessibility check runs.
 - NFR-008: the runbook and the smoke script exist; tested recovery targets do not.
 
-Each of those is also one line in `docs/foundation/known-gaps.md` under "Requirements with no proof yet (7 December
+Each of those is also one line in `docs/gaps.md` under "Requirements with no proof yet (7 December
 2026)", appended in the first commit of the branch.
 
 ## What ran
