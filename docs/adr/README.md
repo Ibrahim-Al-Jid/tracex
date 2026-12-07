@@ -6,6 +6,10 @@ The web application moved to `frontend/` on 7 December 2026. The ADRs that name 
 
 **Vacant numbers: 006, 020 and 039.** Those three records were removed on 5 December 2026 by the phase restructure (`e32bdff2`), together with the evaluation work they governed: 006 (an independent evaluation repository), 020 (the benchmark dataset and its licences) and 039 (the R1.4 corpus feasibility decision). The numbers are left vacant rather than reused, so a reference to ADR-020 in an old commit still means what it meant. Nothing in the tree cites them now; the restructure is the record of why they are gone.
 
+**Vacant numbers: 006, 020 and 039.** All three were written and then deleted; none of them was skipped. `006-independent-evaluation-repository.md` and `020-benchmark-dataset-and-licences.md` came in with stage zero (`6c64f7c`), `039-r1-4-corpus-feasibility-decision.md` in `de467c5`, and the phase restructure removed all three on 5 December 2026 (`e32bdff2`) together with the evaluation and release work they governed: an independent evaluation repository, the benchmark dataset and its licences, and the R1.4 corpus feasibility decision.
+
+The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 041.
+
 - 001 Modular monolith with isolated workers
 - 002 React SPA + Vite, FastAPI same-origin API
 - 003 PostgreSQL durable jobs and scoped relational memory
