@@ -864,6 +864,7 @@ the matched line and the commit author never leave the sandbox.
 ```json
 {
   "id": "CAP-WK-025-aws-access-token",
+  "version": "1",
   "weakness_id": "WK-025",
   "languages": [
     "any"
@@ -872,7 +873,10 @@ the matched line and the commit author never leave the sandbox.
     "any"
   ],
   "tool_id": "gitleaks",
-  "rule_pack": "secrets",
+  "tool_version": "8.30.1",
+  "rules": {
+    "gitleaks.toml": "sha256:606433a837da8b45b3bcf0946e43c4c2da8191c9c2ddc00075caccf45c5bc62e"
+  },
   "rule_id": "gitleaks.aws-access-token",
   "applicability": {
     "when_missing": {
@@ -885,11 +889,10 @@ the matched line and the commit author never leave the sandbox.
     "secret_path_rule_and_line_never_the_value"
   ],
   "fixtures": {
-    "positive": "rules/secrets/fixtures/positive",
-    "clean": "rules/secrets/fixtures/clean"
-  },
-  "version": "1",
-  "tool_version": "8.30.1"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "partial": "fixtures/partial"
+  }
 }
 ```
 
@@ -898,6 +901,7 @@ the matched line and the commit author never leave the sandbox.
 ```json
 {
   "id": "CAP-WK-025-generic-api-key",
+  "version": "1",
   "weakness_id": "WK-025",
   "languages": [
     "any"
@@ -906,7 +910,10 @@ the matched line and the commit author never leave the sandbox.
     "any"
   ],
   "tool_id": "gitleaks",
-  "rule_pack": "secrets",
+  "tool_version": "8.30.1",
+  "rules": {
+    "gitleaks.toml": "sha256:606433a837da8b45b3bcf0946e43c4c2da8191c9c2ddc00075caccf45c5bc62e"
+  },
   "rule_id": "gitleaks.generic-api-key",
   "applicability": {
     "when_missing": {
@@ -919,11 +926,9 @@ the matched line and the commit author never leave the sandbox.
     "secret_path_rule_and_line_never_the_value"
   ],
   "fixtures": {
-    "positive": "rules/secrets/fixtures/positive",
-    "clean": "rules/secrets/fixtures/clean"
-  },
-  "version": "1",
-  "tool_version": "8.30.1"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  }
 }
 ```
 
