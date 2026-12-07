@@ -205,11 +205,12 @@
         "toml"
       ],
       "limitations": [
-        "Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability."
+        "Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability.",
+        "A match does not establish runtime reachability, and only the 1,727 packages in the pinned PyPI snapshot are covered."
       ],
       "rule_files": {},
       "rule_id": "osv.pypi.advisory-match",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "osv-scanner",
       "tool_version": "2.7.1",
       "version": "1",
@@ -245,7 +246,7 @@
       "rule_id": "ic.npm.lifecycle-script",
       "support_state": "implemented",
       "tool_id": "internal-checks",
-      "tool_version": "2",
+      "tool_version": "3",
       "version": "1",
       "weakness_id": "WK-003"
     },
@@ -279,7 +280,7 @@
       "rule_id": "ic.npm.unpinned-dependency-range",
       "support_state": "implemented",
       "tool_id": "internal-checks",
-      "tool_version": "2",
+      "tool_version": "3",
       "version": "1",
       "weakness_id": "WK-003"
     },
@@ -822,7 +823,7 @@
       "rule_id": "ic.npm.non-registry-dependency",
       "support_state": "implemented",
       "tool_id": "internal-checks",
-      "tool_version": "2",
+      "tool_version": "3",
       "version": "1",
       "weakness_id": "WK-017"
     },
@@ -861,7 +862,47 @@
       "rule_id": "ic.npm.insecure-lockfile-source",
       "support_state": "implemented",
       "tool_id": "internal-checks",
-      "tool_version": "2",
+      "tool_version": "3",
+      "version": "1",
+      "weakness_id": "WK-018"
+    },
+    "CAP-WK-018-pypi-insecure-lockfile-source": {
+      "applicability": {
+        "not_applicable_reason": "no supported Python lockfile in the snapshot",
+        "requires_any_file_named": [
+          "poetry.lock",
+          "Pipfile.lock",
+          "uv.lock",
+          "pdm.lock"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "poetry.lock": "83eb772b6b1fb58cc561eb392b665cf97470dfe4d75e284325d3d2b0a8f17e0d"
+        },
+        "positive": {
+          "poetry.lock": "e6ab829010933f2f48c354b41bf2a372b7594dfbc47d456c8c33867a0a2b5f86"
+        }
+      },
+      "frameworks": [
+        "pypi"
+      ],
+      "id": "CAP-WK-018-pypi-insecure-lockfile-source",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "Only a url, resolved or tarball field is read.",
+        "A requirements file's pinned artifact URL is read by the index check, not this one."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.pypi.insecure-lockfile-source",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "3",
       "version": "1",
       "weakness_id": "WK-018"
     },
@@ -897,9 +938,160 @@
       "rule_id": "ic.npm.insecure-npmrc",
       "support_state": "implemented",
       "tool_id": "internal-checks",
-      "tool_version": "2",
+      "tool_version": "3",
       "version": "1",
       "weakness_id": "WK-019"
+    },
+    "CAP-WK-020-pypi-insecure-index-url": {
+      "applicability": {
+        "not_applicable_reason": "no pip configuration or requirements file in the snapshot",
+        "requires_any_file_named": [
+          "pip.conf",
+          "pip.ini",
+          "requirements.txt"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "pip.conf": "fcb22606a1bca2a7cec07c29ca1e6c50a0b274176e707ea2c5b2a92a0726ac50"
+        },
+        "positive": {
+          "pip.conf": "84eb8a400ad854045fab05f5d55c6b57cbe62ebf8a9098096cfad330687061a1"
+        }
+      },
+      "frameworks": [
+        "pypi"
+      ],
+      "id": "CAP-WK-020-pypi-insecure-index-url",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "Only a repository's own pip.conf, pip.ini and requirements files are read, not a developer's or CI's global pip configuration."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.pypi.insecure-index-url",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "3",
+      "version": "1",
+      "weakness_id": "WK-020"
+    },
+    "CAP-WK-021-pypi-install-hook": {
+      "applicability": {
+        "not_applicable_reason": "no setup.py or pyproject.toml in the snapshot",
+        "requires_any_file_named": [
+          "setup.py",
+          "pyproject.toml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "setup.py": "2b4a8d84fc98421269d2b2f0eb64889a74ce65b98e6f6f1586a2d87d5de3a0f2"
+        },
+        "positive": {
+          "setup.py": "95bda1d5e5a3288f14b27f79395cd1a263d1f6857308623452bcf513f075b197"
+        }
+      },
+      "frameworks": [
+        "pypi"
+      ],
+      "id": "CAP-WK-021-pypi-install-hook",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "Only a cmdclass hook is reported. A build backend named in pyproject.toml is not read as a hook."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.pypi.install-hook",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "3",
+      "version": "1",
+      "weakness_id": "WK-021"
+    },
+    "CAP-WK-022-pypi-unpinned-range": {
+      "applicability": {
+        "not_applicable_reason": "no requirements file or pyproject.toml in the snapshot",
+        "requires_any_file_named": [
+          "requirements.txt",
+          "pyproject.toml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "requirements.txt": "e85104eedbe624d4e96dfe19016e2f32a62cade9fa8a1d40b04c545f30c1a3d3"
+        },
+        "positive": {
+          "requirements.txt": "c816b9759bde7e501eae589f689079ffdb9d15db51443bc3c699f96096685cbb"
+        }
+      },
+      "frameworks": [
+        "pypi"
+      ],
+      "id": "CAP-WK-022-pypi-unpinned-range",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "A range such as '>=2' or '~=2.0' is not flagged; only a requirement with no version specifier at all.",
+        "setup.py install_requires is not read."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.pypi.unpinned-dependency-range",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "3",
+      "version": "1",
+      "weakness_id": "WK-022"
+    },
+    "CAP-WK-023-pypi-non-registry-dependency": {
+      "applicability": {
+        "not_applicable_reason": "no requirements file or pyproject.toml in the snapshot",
+        "requires_any_file_named": [
+          "requirements.txt",
+          "pyproject.toml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "requirements.txt": "8acd497c94d4a69dcf78bda98f9550f5f3197503a3e952e1a3dd209d3c8cf968"
+        },
+        "positive": {
+          "requirements.txt": "70a2eb4fd6963bcd1bf26fe556845ff7d04c7e5d411e6d9138301510b84cdaa6"
+        }
+      },
+      "frameworks": [
+        "pypi"
+      ],
+      "id": "CAP-WK-023-pypi-non-registry-dependency",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "A VCS or path source is sometimes intended. It is a prompt for review, not proof of a problem.",
+        "setup.py install_requires is not read."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.pypi.non-registry-dependency",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "3",
+      "version": "1",
+      "weakness_id": "WK-023"
     },
     "CAP-WK-025-aws-access-token": {
       "applicability": {
@@ -1060,7 +1252,7 @@
         "CWE-494"
       ],
       "rule_pack": "internal-checks",
-      "rule_version": "2",
+      "rule_version": "3",
       "weakness_id": "WK-018"
     },
     "ic.npm.insecure-npmrc": {
@@ -1070,7 +1262,7 @@
         "CWE-319"
       ],
       "rule_pack": "internal-checks",
-      "rule_version": "2",
+      "rule_version": "3",
       "weakness_id": "WK-019"
     },
     "ic.npm.lifecycle-script": {
@@ -1080,7 +1272,7 @@
         "CWE-829"
       ],
       "rule_pack": "internal-checks",
-      "rule_version": "2",
+      "rule_version": "3",
       "weakness_id": "WK-003"
     },
     "ic.npm.non-registry-dependency": {
@@ -1090,7 +1282,7 @@
         "CWE-829"
       ],
       "rule_pack": "internal-checks",
-      "rule_version": "2",
+      "rule_version": "3",
       "weakness_id": "WK-017"
     },
     "ic.npm.unpinned-dependency-range": {
@@ -1100,8 +1292,56 @@
         "CWE-829"
       ],
       "rule_pack": "internal-checks",
-      "rule_version": "2",
+      "rule_version": "3",
       "weakness_id": "WK-003"
+    },
+    "ic.pypi.insecure-index-url": {
+      "builtin": true,
+      "cwe": [
+        "CWE-295",
+        "CWE-319"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "3",
+      "weakness_id": "WK-020"
+    },
+    "ic.pypi.insecure-lockfile-source": {
+      "builtin": true,
+      "cwe": [
+        "CWE-319",
+        "CWE-494"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "3",
+      "weakness_id": "WK-018"
+    },
+    "ic.pypi.install-hook": {
+      "builtin": true,
+      "cwe": [
+        "CWE-829"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "3",
+      "weakness_id": "WK-021"
+    },
+    "ic.pypi.non-registry-dependency": {
+      "builtin": true,
+      "cwe": [
+        "CWE-494",
+        "CWE-829"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "3",
+      "weakness_id": "WK-023"
+    },
+    "ic.pypi.unpinned-dependency-range": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1104"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "3",
+      "weakness_id": "WK-022"
     },
     "osv.npm.advisory-match": {
       "builtin": true,
@@ -1322,19 +1562,24 @@
         "ic.npm.insecure-npmrc": "WK-019",
         "ic.npm.lifecycle-script": "WK-003",
         "ic.npm.non-registry-dependency": "WK-017",
-        "ic.npm.unpinned-dependency-range": "WK-003"
+        "ic.npm.unpinned-dependency-range": "WK-003",
+        "ic.pypi.insecure-index-url": "WK-020",
+        "ic.pypi.insecure-lockfile-source": "WK-018",
+        "ic.pypi.install-hook": "WK-021",
+        "ic.pypi.non-registry-dependency": "WK-023",
+        "ic.pypi.unpinned-dependency-range": "WK-022"
       },
       "id": "internal-checks",
       "license": "TraceX-authored",
       "name": "TraceX internal reviewed checks (TOOL-003)",
-      "notes": "Deterministic, standard-library-only reads of package.json, lockfiles and .npmrc. Never executes anything from the scanned source. Version 2 adds three checks (WK-017, WK-018, WK-019).",
+      "notes": "Deterministic, standard-library-only reads of package.json, lockfiles, .npmrc, requirements files, pyproject.toml, setup.py and pip config. Never executes anything from the scanned source. Version 3 adds the five Python checks (WK-018, WK-020 to WK-023).",
       "ok_exit_codes": [
         0
       ],
       "output_file": "internal-checks.json",
       "profile": "static-offline",
       "rule_pack": "internal-checks",
-      "version": "2"
+      "version": "3"
     },
     "osv-scanner": {
       "accepted_lockfiles": [
@@ -1661,7 +1906,8 @@
     },
     "WK-018": {
       "capability_refs": [
-        "CAP-WK-018-npm-insecure-lockfile-source"
+        "CAP-WK-018-npm-insecure-lockfile-source",
+        "CAP-WK-018-pypi-insecure-lockfile-source"
       ],
       "cwe": [
         "CWE-319",
@@ -1680,7 +1926,8 @@
       "name": "Lockfile resolves a package without TLS",
       "remediation": "Re-resolve the package from an https:// registry and regenerate the lockfile.",
       "rule_refs": [
-        "ic.npm.insecure-lockfile-source"
+        "ic.npm.insecure-lockfile-source",
+        "ic.pypi.insecure-lockfile-source"
       ],
       "source_version": "internal-checks-2"
     },
@@ -1707,6 +1954,103 @@
         "ic.npm.insecure-npmrc"
       ],
       "source_version": "internal-checks-2"
+    },
+    "WK-020": {
+      "capability_refs": [
+        "CAP-WK-020-pypi-insecure-index-url"
+      ],
+      "cwe": [
+        "CWE-295",
+        "CWE-319"
+      ],
+      "description": "A pip configuration file or a requirements option names an http:// package index or trusts a host, so a download can be read or replaced on the network path.",
+      "evidence_predicates": [
+        "exact setting present at a resolvable file and line in a pip config or a requirements file"
+      ],
+      "family": "configuration",
+      "id": "WK-020",
+      "limitations": [
+        "Only a repository's own pip.conf, pip.ini and requirements files are read, not a developer's or CI's global pip configuration."
+      ],
+      "name": "Python index configuration weakens transport security",
+      "remediation": "Use an https:// index and fix the certificate problem instead of trusting the host.",
+      "rule_refs": [
+        "ic.pypi.insecure-index-url"
+      ],
+      "source_version": "internal-checks-3"
+    },
+    "WK-021": {
+      "capability_refs": [
+        "CAP-WK-021-pypi-install-hook"
+      ],
+      "cwe": [
+        "CWE-829"
+      ],
+      "description": "setup.py defines a cmdclass hook, or pyproject.toml declares one, so code of the package's choosing runs at install time.",
+      "evidence_predicates": [
+        "exact cmdclass hook at a resolvable file and line"
+      ],
+      "family": "configuration",
+      "id": "WK-021",
+      "limitations": [
+        "A cmdclass hook is a prompt for review, not proof of malicious behaviour.",
+        "A build backend named in pyproject.toml is not itself reported; only a cmdclass hook is."
+      ],
+      "name": "Python install-time hook",
+      "remediation": "Remove the install-time hook, or build the artefact from a reviewed source and pin it.",
+      "rule_refs": [
+        "ic.pypi.install-hook"
+      ],
+      "source_version": "internal-checks-3"
+    },
+    "WK-022": {
+      "capability_refs": [
+        "CAP-WK-022-pypi-unpinned-range"
+      ],
+      "cwe": [
+        "CWE-1104"
+      ],
+      "description": "A requirement declares no version at all, so what is installed is whatever the index serves that day.",
+      "evidence_predicates": [
+        "exact requirement at a resolvable file and line with no version specifier"
+      ],
+      "family": "configuration",
+      "id": "WK-022",
+      "limitations": [
+        "Only a requirement with no version specifier at all is flagged; a range such as '>=2' or '~=2.0' is not.",
+        "setup.py install_requires is not read."
+      ],
+      "name": "Unpinned Python requirement",
+      "remediation": "Pin the requirement to a reviewed version, or take it from a lockfile with hashes.",
+      "rule_refs": [
+        "ic.pypi.unpinned-dependency-range"
+      ],
+      "source_version": "internal-checks-3"
+    },
+    "WK-023": {
+      "capability_refs": [
+        "CAP-WK-023-pypi-non-registry-dependency"
+      ],
+      "cwe": [
+        "CWE-829",
+        "CWE-494"
+      ],
+      "description": "A requirement points at a URL, a VCS, a local path or an editable install instead of a registry version, so what is installed is not covered by registry integrity data or advisory matching.",
+      "evidence_predicates": [
+        "exact requirement at a resolvable file and line naming a URL, VCS, path or editable source"
+      ],
+      "family": "configuration",
+      "id": "WK-023",
+      "limitations": [
+        "A VCS or path source is sometimes intended (internal packages, monorepos). It is a prompt for review, not proof of a problem.",
+        "setup.py install_requires is not read."
+      ],
+      "name": "Python dependency from a non-registry source",
+      "remediation": "Depend on a published registry version, or vendor the code and review it. If a VCS source is needed, pin an exact commit.",
+      "rule_refs": [
+        "ic.pypi.non-registry-dependency"
+      ],
+      "source_version": "internal-checks-3"
     },
     "WK-025": {
       "capability_refs": [
