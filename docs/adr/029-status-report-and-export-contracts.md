@@ -57,6 +57,27 @@ had any, because a reader must know the review did not cover everything. A body 
 is: the guarantee that every check which did not run has its reason in the limitations only holds from `report-2`, and the
 renderer refuses a `report-2` body that breaks it rather than print a count with no reason anywhere.
 
+**A scan with no findings still reads as a finished report.** The verdict says `No findings in 12 checks.`, the executed
+count read from the body's own coverage, because a clean report is the one most likely to be forwarded and "no findings"
+alone cannot tell twelve checks that passed from nothing having run at all. The count is the body's: a body that carries
+no executed count gets the plain line rather than a number the renderer worked out for itself. The Findings and Finding
+detail sections are absent, because both are built from findings, and the limitations and the closing line still print.
+A partial run with no findings leads with `Incomplete:` instead, so the one line a reader skims never reads clean when
+checks never ran.
+
+**The paper prints the code a finding was made on.** A `report-3` finding that carries a block prints it at the end of its
+detail: a lead line naming the file and the range the block shows and ending with the block's verification in words
+(`digest-verified against the scan`), then the stored lines in Courier, one per line of the page, each with its number in
+the file in the gutter and a mark on the lines the finding is about, and a line saying how many lines were masked when
+any were. The digest is not printed again under the block, because the Evidence line above it already carries it, and the
+findings that got no block are counted in one limitation rather than noted under each one. A finding with no block prints
+no code section at all. A block whose `verification` is not `digest_verified` is not printed: it was dropped at publish,
+so there is nothing on the page to mark, and the page's words for a block are a claim the body has to support. The block
+is drawn as one element and moves to the next page whole, because a lead line on one page and the code it names on the
+next is worse than a gap. Courier's advance is 0.6 em, so a block and the prose around it do not share a wrap limit and a
+wrapped code line continues under the code rather than under the gutter. The 20,000-character budget is the report's and
+is spent at publish, worst finding first; the renderer prints what the body carries and never re-allocates it.
+
 The limitations are printed verbatim. The ones that name a check from that run come first, numbered with the position
 they hold in the stored body; the standing policy ones follow under a small heading and carry no number, because the
 same sentences appear on every report and nobody cites them. No limitation is reworded and none is renumbered, so a
