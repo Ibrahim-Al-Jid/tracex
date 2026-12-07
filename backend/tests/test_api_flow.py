@@ -170,7 +170,8 @@ def test_full_flow_through_api_worker_and_back(env):
 
 @needs_semgrep
 def test_a_scan_records_the_config_it_ran_with(env):
-    """The manifest holds the limits digest the request applied; each tool run holds its rule pack digest.
+    """The manifest holds the limits digest the request applied; each tool run holds the digest of
+    the tool and the checks it could report on.
 
     Neither is read back by an endpoint yet: the manifest read belongs to the stage that exposes it, so this test pins
     what the two columns mean, and a later change cannot quietly repoint either one.
