@@ -78,9 +78,13 @@ describe("report screen (B3)", () => {
     expect(screen.getByLabelText("Show")).toHaveValue("all");
     // The count is stated once, in the summary; the line beside the filter adds nothing when nothing is filtered.
     expect(screen.queryByText(/shown/)).not.toBeInTheDocument();
-    expect(screen.getByText("1 finding, 1 need review")).toBeInTheDocument();
+    // One strip carries the four numbers, so the sentence and the per-severity badges that repeated them are gone.
+    const strip = screen.getByLabelText("This review in numbers");
+    expect(within(strip).getByText("Findings")).toBeInTheDocument();
+    expect(within(strip).getAllByRole("definition").map((d) => d.textContent)).toEqual(["1", "1", "1", "1"]);
     // The coverage sentence comes from the recorded outcomes, not from a count of files or of findings.
-    expect(screen.getByText("1 check executed, 1 check skipped. Completion is not a coverage guarantee.")).toBeInTheDocument();
+    expect(within(strip).getByText("Checks run")).toBeInTheDocument();
+    expect(within(strip).getByText("Checks skipped")).toBeInTheDocument();
     // The severity reads in the row and again in the pane beside it, which is where the detail of the picked row lives.
     expect(screen.getAllByText("high").length).toBeGreaterThan(0);
     const rows = screen.getByRole("table", { name: "Findings" });
@@ -159,7 +163,8 @@ describe("report screen (B3)", () => {
 
     // The default is every finding, including the two nobody has decided on yet.
     // The summary states the count once; with no filter the line beside it says nothing more.
-    expect(await screen.findByText("3 findings, 2 need review")).toBeInTheDocument();
+    const strip = await screen.findByLabelText("This review in numbers");
+    expect(within(strip).getAllByRole("definition").map((d) => d.textContent).slice(0, 2)).toEqual(["3", "2"]);
     expect(screen.getByText("Permissive CORS policy with credentials")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Show"), "needs_review");

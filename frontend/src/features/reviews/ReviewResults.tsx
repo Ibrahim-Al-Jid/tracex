@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
-import { coverageSentence, findingsSentence, noFindingsOutcome } from "./coverage-summary";
+import { noFindingsOutcome } from "./coverage-summary";
 import { checkLabel } from "./rule-names";
 import { FindingTitle } from "./FindingTitle";
 import { locatorText } from "./locator";
@@ -303,11 +303,8 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
 
 export function ReviewResults({ projectId, scanId, report }: { projectId: string; scanId: string; report: TracexReport }) {
   const needsReview = report.findings.filter((f) => f.needs_review).length;
-  const severityCounts = new Map<string, number>();
-  for (const { severity } of report.findings) {
-    severityCounts.set(severity, (severityCounts.get(severity) ?? 0) + 1);
-  }
-  const severities = [...new Set([...Object.keys(severityTone), ...severityCounts.keys()])];
+  const executed = report.coverage.records.filter((r) => r.state === "executed").length;
+  const skipped = report.coverage.records.filter((r) => r.state === "skipped").length;
   const reviewQuery = `?review=${encodeURIComponent(scanId)}`;
 
   return (
@@ -327,15 +324,21 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
             <h2 id="report-summary-h" className="flex items-center gap-2 text-base font-semibold">
               <ScrollText size={16} aria-hidden="true" className="text-accent" /> Report summary
             </h2>
-            <p className="mt-3 text-sm font-medium">{findingsSentence(report.findings.length, needsReview)}</p>
-            {severityCounts.size > 0 && (
-              <ul aria-label="Findings by severity" className="mt-2 flex flex-wrap gap-2">
-                {severities.filter((severity) => severityCounts.has(severity)).map((severity) => (
-                  <li key={severity}><Badge tone={severityTone[severity] ?? "neutral"}>{severityCounts.get(severity)} {severity}</Badge></li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-3 text-sm text-fg-muted">{coverageSentence(report.coverage.records)}</p>
+            {/* One strip for the four numbers a reader acts on. The sentences and the per-severity badges said the same
+                things again in words, so the numbers say them once. */}
+            <dl aria-label="This review in numbers" className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([
+                ["Findings", report.findings.length],
+                ["Need review", needsReview],
+                ["Checks run", executed],
+                ["Checks skipped", skipped],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-surface-raised px-3 py-2">
+                  <dt className="text-xs text-fg-subtle">{label}</dt>
+                  <dd className="text-lg font-semibold text-fg">{value}</dd>
+                </div>
+              ))}
+            </dl>
             {report.limitations.length > 0 && (
               <ul aria-label="Limitations of this review" className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
                 {report.limitations.map((l) => <li key={l}>{l}</li>)}
