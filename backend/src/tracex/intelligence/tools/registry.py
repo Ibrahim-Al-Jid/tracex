@@ -24,6 +24,17 @@ from tracex.core.limits import repo_root
 
 ENGINE_DIR = "engine"
 CHECK_RECORD = "check.json"
+# A tool's rule files are YAML, and a tool whose behaviour a config file changes keeps that file in the same folder:
+# gitleaks reads TOML. Both are digested, because a config change has to change the digest the cache keys on, while
+# only the YAML files define rules.
+RULE_SUFFIXES = (".yml", ".yaml")
+CONFIG_SUFFIXES = (".toml",)
+DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
+
+
+def _digested_files(folder: Path) -> list[Path]:
+    """Every file in a pack or check folder whose content can change what the tool reports."""
+    return sorted(p for p in folder.glob("*") if p.is_file() and p.suffix in DIGESTED_SUFFIXES)
 
 
 @dataclass
@@ -84,8 +95,9 @@ def _load_rule_packs(reg: Registry, root: Path) -> None:
             continue
         if (pack / "manifest.json").is_file():
             reg.packs[pack.name] = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
-        for f in sorted(pack.glob("*.yml")):
-            _load_rules(reg, f, root, pack=pack.name)
+        for f in _digested_files(pack):
+            if f.suffix in RULE_SUFFIXES:  # a config file is digested, not parsed for rules
+                _load_rules(reg, f, root, pack=pack.name)
 
 
 def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
@@ -108,8 +120,9 @@ def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
         doc["fixtures"] = {kind: (folder / rel).relative_to(root).as_posix()
                            for kind, rel in doc.get("fixtures", {}).items()}
         reg.capabilities[doc["id"]] = doc
-        for f in sorted((folder / "rules").glob("*.yml")):
-            _load_rules(reg, f, root, check=folder.name)
+        for f in _digested_files(folder / "rules"):
+            if f.suffix in RULE_SUFFIXES:
+                _load_rules(reg, f, root, check=folder.name)
 
 
 def load_registry(root: Path | None = None) -> Registry:
@@ -208,7 +221,7 @@ def _validate_rule_packs(reg: Registry, root: Path) -> None:
         if man.get("tool_id") not in reg.tools:
             reg.errors.append(f"pack {pack.name}: dangling tool reference {man.get('tool_id')}")
         listed = man.get("files", {})
-        on_disk = sorted(f.name for f in pack.glob("*.yml"))
+        on_disk = [f.name for f in _digested_files(pack)]
         for name in sorted(set(on_disk) - set(listed)):
             reg.errors.append(f"pack {pack.name}: rule file {name} is not listed in the manifest")
         for name, digest in sorted(listed.items()):
@@ -225,7 +238,7 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
     """A check folder is its own manifest: the rules it lists are the rules it holds, by digest, and nothing else."""
     folder = engine_root(root) / "checks" / cap["id"]
     listed = cap.get("rules", {})
-    on_disk = sorted(p.name for p in (folder / "rules").glob("*.yml"))
+    on_disk = [f.name for f in _digested_files(folder / "rules")]
     for name in sorted(set(on_disk) - set(listed)):
         reg.errors.append(f"{cap['id']}: rule file {name} is not listed in check.json")
     for name, digest in sorted(listed.items()):
