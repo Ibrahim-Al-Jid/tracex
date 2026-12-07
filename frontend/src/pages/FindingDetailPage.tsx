@@ -44,7 +44,7 @@ export function FindingDetailPage() {
   const reported = report.data?.findings.find((f) => f.finding_id === findingId);
   const suggested = reported?.suggested_resolution ?? null;
   // The report's own words about the blocks it could not keep, shown as written rather than counted here.
-  const blockNotes = report.data?.limitations.filter((l) => l.toLowerCase().includes("code block")) ?? [];
+  const blockNotes = report.data?.limitations?.filter((l) => l.toLowerCase().includes("code block")) ?? [];
 
   return (
     <section aria-labelledby="finding-h">
