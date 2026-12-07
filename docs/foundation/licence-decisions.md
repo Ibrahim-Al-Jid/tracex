@@ -31,8 +31,8 @@ writes a row here.
 ## What this log does not cover
 
 - Container base images (`postgres:16`, the Python and Node images the Dockerfiles build from). Their licences are
-  not recorded here; a release that ships images needs them in the manifest (the release manifest, `docs/releases/r1-release-manifest.md`,
-  was removed on 5 December 2026 by the phase restructure, `e32bdff2`; a new one has to be written).
+  not recorded here; a release that ships images needs them in the manifest (the R1 release manifest was removed on 5 December 2026 by
+  the phase restructure, `e32bdff2`; a new one has to be written).
 - Transitive licences that package metadata reports wrongly. The check reads metadata, which is a first filter.
 - Any obligation that only starts on distribution. TraceX is a service today; the `psycopg` and Semgrep rows say what
   changes if that changes.
