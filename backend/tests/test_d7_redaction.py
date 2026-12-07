@@ -395,14 +395,17 @@ def test_a_planted_secret_in_source_reaches_no_log_row_report_or_status(fresh_db
         job = leases.claim_next(c, "w1", now, 60)
     with caplog.at_level(logging.DEBUG):
         state = pipeline.process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/no-tools"), now)
-    assert state == "completed", state
+    # The secrets check reads every file now, so a run whose tool root has no binaries cannot be complete: the check
+    # that should have run did not, and the report says so. That is the honest state; what this test guards is what
+    # the planted value must never reach, and that assertion is unchanged below.
+    assert state == "partial", state
     with eng.connect() as c:
         tables = c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars().all()
         dump = []
         for table in tables:
             dump.extend(c.execute(text(f'SELECT row_to_json(t)::text FROM "{table}" t')).scalars())  # noqa: S608 - names from pg_tables
         report = c.execute(text("SELECT payload_ref FROM reports")).scalar_one()
-    assert "reports" in tables and len(dump) > 10 and "completed" in report, "the dump covers the run's own rows"
+    assert "reports" in tables and len(dump) > 10 and f'"status":"{state}"' in report, "the dump covers the run's own rows"
     assert not [row for row in dump if PLANTED in row], "no table holds the planted value"
     assert PLANTED not in report
     for record in caplog.records:
