@@ -30,7 +30,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-022 | TRX-23 | P1/Q1/O1/O3 and every phase | TEST-012/014 | proved | `backend/src/tracex/security/authorization.py`, `backend/src/tracex/security/authz_matrix.py`, `backend/src/tracex/security/audit.py`; tests `backend/tests/test_authorization_matrix.py`, `backend/tests/test_audit_partitions.py`, `backend/tests/test_multi_tenant_concurrency.py`, `backend/tests/test_project_purge.py` |
 | REQ-023 | TRX-08 | Q1 and every phase | TEST-004/015 | proved | `scripts/version_manifest.py`, `docs/foundation/version-manifest.json`, `backend/src/tracex/modules/reviews/stages.py`; tests `backend/tests/test_version_manifest.py`, `backend/tests/test_stage_writers.py`, `backend/tests/test_version_alignment.py` |
 | REQ-024 | TRX-24 | P3 | TEST-005 | proved | `backend/src/tracex/modules/code_intelligence/indexer.py`, `backend/src/tracex/modules/code_intelligence/python_index.py`; tests `backend/tests/test_code_index.py`, `backend/tests/test_inventory.py` |
-| REQ-025 | TRX-25 | P3 | TEST-005 |
+| REQ-025 | TRX-25 | P3 | TEST-005 | proved | `backend/src/tracex/intelligence/tools/registry.py`; tests `backend/tests/test_registry_manifests.py`, `backend/tests/test_fixture_suite.py` |
 | REQ-026 | TRX-26 | P2 | TEST-015 |
 | REQ-027 | TRX-23 | O1/O3 | TEST-014 |
 
