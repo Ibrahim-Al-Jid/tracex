@@ -115,7 +115,7 @@ describe("coverage and files", () => {
     expect(line.textContent).not.toContain("so far");
   });
 
-  it("says the count and the per-check list come from the files loaded so far while another page is open", async () => {
+  it("says the file count comes from the files loaded so far while another page is open", async () => {
     setup("/projects/p1/coverage", {
       ...shell(),
       "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, { ...inventory, next_cursor: "c1" }),
@@ -123,7 +123,6 @@ describe("coverage and files", () => {
 
     const line = await screen.findByText(/file[s]? indexed/);
     await waitFor(() => expect(line.textContent).toContain("1 file indexed so far"));
-    expect(screen.getByText(/Built from the files loaded so far/)).toBeInTheDocument();
   });
 
   it("reads the exclusions from the top level only, so a moved field cannot look empty without a test noticing", async () => {
@@ -171,13 +170,14 @@ describe("coverage and files", () => {
       "GET /v1/projects/p1/artifacts/ver1/inventory": json(200, inventory),
     });
 
-    // The file row is the one that carries the digest; the other mention is the derived check-to-file list.
+    // One files table: the row carries the path, the digest and the checks the file was a candidate for.
     const rows = await screen.findAllByText("package.json");
-    const row = rows.map((el) => el.closest("li")).find((li) => li?.textContent?.includes("\u2026")) as HTMLElement;
+    const row = rows.map((el) => el.closest("tr")).find((tr) => tr?.textContent?.includes("\u2026")) as HTMLElement;
     expect(row).toBeDefined();
-    // The file was a candidate for the check; whether the check ran is the table's business, and the row says so.
     expect(row.textContent).toContain(`Eligible for ${checkLabel(CAP)}`);
-    expect(row.textContent).toContain("Eligibility is not a result");
+    // Said once on the page, not once per file.
+    expect(screen.getAllByText(/Eligibility is not a result/)).toHaveLength(1);
+    expect(row.textContent).not.toContain("Eligibility is not a result");
   });
 
   it("shows no file list when the report does not say which version it read", async () => {

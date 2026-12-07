@@ -9,7 +9,7 @@ import { PageHeader } from "../components/ui/page-header";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useProject } from "../features/projects/hooks";
 import { useInventory } from "../features/uploads/hooks";
-import { deriveCheckCoverage, exclusionReasonText, readEligibleCapabilities, readExclusions } from "../features/uploads/inventory-extras";
+import { exclusionReasonText, readEligibleCapabilities, readExclusions } from "../features/uploads/inventory-extras";
 import { ReviewSelector, useSelectedReview } from "../features/findings/ReviewSelector";
 import { useReport } from "../features/reports/hooks";
 import { coverageSentence } from "../features/reviews/coverage-summary";
@@ -36,7 +36,6 @@ export function CoveragePage() {
   const inventory = useInventory(projectId, versionId);
   const files = inventory.data?.pages.flatMap((p) => p.items) ?? [];
   const exclusions = readExclusions(inventory.data?.pages[0]);
-  const checks = deriveCheckCoverage(files);
   const records = report.data?.coverage.records ?? [];
 
   return (
@@ -185,29 +184,49 @@ export function CoveragePage() {
           )}
 
           {files.length > 0 && (
-            <ul className="tx-panel mt-2 p-1">
-              {files.map((f) => {
-                const eligible = readEligibleCapabilities(f);
-                return (
-                  <li key={`${f.path}-${f.digest}`} className="tx-project-row flex flex-wrap items-center gap-3 rounded-lg px-4 py-2.5">
-                    <span className="w-full min-w-0 sm:w-auto sm:flex-1">
-                      <span className="block break-all font-mono text-xs text-fg-muted">{f.path}</span>
-                      {/* Eligibility is a candidate list, not an outcome: the check's own state above says whether it
-                          ran. The names are the checks' names, with the ids kept as the expert's handle. */}
-                      {eligible.length > 0 && (
-                        <span className="mt-0.5 block break-words text-xs text-fg-subtle">
-                          Eligible for {eligible.map((id) => checkLabel(id)).join(", ")}. Eligibility is not a result: the
-                          check&apos;s state above says whether it ran.
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-mono text-xs text-fg-subtle" title={f.digest}>{f.digest.slice(0, 12)}…</span>
-                    {f.language !== null && <Badge tone="neutral">{f.language}</Badge>}
-                    <Badge tone={f.parse_state === "parsed" ? "ok" : f.parse_state === "failed" ? "danger" : "neutral"}>{f.parse_state}</Badge>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <p className="mt-2 text-xs text-fg-subtle">
+                Eligibility is not a result: a file can be eligible for a check that never ran, so the checks table above is
+                what says whether it ran.
+              </p>
+              <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface">
+                <table className="tx-data-table w-full text-left text-xs">
+                  <caption className="sr-only">Every file this review read, and which checks it was eligible for</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="px-3 py-2 font-medium">File</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Language</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Parse</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Digest</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {files.map((f) => {
+                      const eligible = readEligibleCapabilities(f);
+                      return (
+                        <tr key={`${f.path}-${f.digest}`}>
+                          <td className="px-3 py-2">
+                            <span className="block break-all font-mono text-xs text-fg-muted">{f.path}</span>
+                            {eligible.length > 0 && (
+                              <span className="mt-0.5 block break-words text-xs text-fg-subtle">
+                                Eligible for {eligible.map((id) => checkLabel(id)).join(", ")}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2">
+                            {f.language !== null ? <Badge tone="neutral">{f.language}</Badge> : <span className="text-fg-subtle">—</span>}
+                          </td>
+                          <td className="px-3 py-2">
+                            <Badge tone={f.parse_state === "parsed" ? "ok" : f.parse_state === "failed" ? "danger" : "neutral"}>{f.parse_state}</Badge>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-xs text-fg-subtle" title={f.digest}>{f.digest.slice(0, 12)}…</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {inventory.hasNextPage && (
@@ -230,28 +249,6 @@ export function CoveragePage() {
             </section>
           )}
 
-          {checks.length > 0 && (
-            <section aria-labelledby="check-files-h" className="tx-panel mt-6">
-              <h2 id="check-files-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Which files each check could read</h2>
-              <p className="border-b border-border px-4 py-2 text-xs text-fg-subtle">
-                Built from the files loaded so far; a check whose files are on a later page appears once they are loaded.
-                A file listed here was a candidate for that check, not a file it ran on.
-              </p>
-              <ul className="divide-y divide-border">
-                {checks.map((c) => (
-                  <li key={c.checkId} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-                    <span className="w-full min-w-0 text-xs break-words text-fg-muted sm:w-auto sm:flex-1">
-                      {checkLabel(c.checkId)}
-                      <span className="ml-2 font-mono text-xs text-fg-subtle">{c.checkId}</span>
-                    </span>
-                    <span className="w-full min-w-0 text-xs break-all text-fg-subtle sm:w-auto">
-                      {c.paths.length === 0 ? "no file listed" : c.paths.join(", ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </>
       )}
     </section>
