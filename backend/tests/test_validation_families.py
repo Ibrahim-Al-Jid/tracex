@@ -231,3 +231,16 @@ WK_018 = Case(
 
 def test_wk_018_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_018.check()
+
+# --- WK-019: an .npmrc that turns TLS checking off or points at http://
+
+WK_019 = Case(
+    "WK-019",
+    "rule",
+    "CAP-WK-019-npm-insecure-npmrc",
+    rule_id="ic.npm.insecure-npmrc",
+)
+
+
+def test_wk_019_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_019.check()
