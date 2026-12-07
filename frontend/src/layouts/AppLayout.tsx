@@ -6,7 +6,7 @@ import { logout } from "../api/client";
 import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
-import { ProjectSwitcher } from "../features/projects/ProjectSwitcher";
+import { CommandPalette } from "../features/search/CommandPalette";
 import { useApiClient } from "../hooks/useApiClient";
 import { SidebarContent } from "./Sidebar";
 import "./workspace.css";
@@ -16,7 +16,7 @@ export function AppLayout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const signOut = async () => {
     try { await logout(client); } finally {
@@ -26,12 +26,12 @@ export function AppLayout() {
     }
   };
 
-  // One keyboard path to every project, from anywhere in the app.
+  // One keyboard path to every project, review, finding, file and check, from anywhere in the app.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSwitcherOpen((v) => !v);
+        setSearchOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -43,7 +43,7 @@ export function AppLayout() {
       <a href="#main" className="skip-link">Skip to content</a>
 
       <aside className="tx-rail fixed inset-y-0 left-0 z-30 hidden w-56 border-r md:block">
-        <SidebarContent onOpenSwitcher={() => setSwitcherOpen(true)} onSignOut={() => void signOut()} />
+        <SidebarContent onOpenSearch={() => setSearchOpen(true)} onSignOut={() => void signOut()} />
       </aside>
 
       <div className="md:pl-56">
@@ -71,13 +71,13 @@ export function AppLayout() {
           <h2 id="mobile-nav-h" className="sr-only">Navigation</h2>
           <SidebarContent
             onNavigate={() => setDrawerOpen(false)}
-            onOpenSwitcher={() => { setDrawerOpen(false); setSwitcherOpen(true); }}
+            onOpenSearch={() => { setDrawerOpen(false); setSearchOpen(true); }}
             onSignOut={() => void signOut()}
           />
         </div>
       </Dialog>
 
-      <ProjectSwitcher open={switcherOpen} onOpenChange={setSwitcherOpen} />
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 }
