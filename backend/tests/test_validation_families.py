@@ -192,3 +192,16 @@ WK_015 = Case(
 
 def test_wk_015_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_015.check()
+
+# --- WK-016: a CORS policy that allows any origin with credentials
+
+WK_016 = Case(
+    "WK-016",
+    "rule",
+    "CAP-WK-016-cors-any-origin-credentials",
+    rule_id="tracex.wk-016.cors-any-origin-with-credentials",
+)
+
+
+def test_wk_016_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_016.check()
