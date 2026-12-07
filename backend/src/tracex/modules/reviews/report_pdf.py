@@ -156,16 +156,45 @@ def _findings_table(findings: list[dict[str, Any]]) -> Table | None:
                  rows, (52.0, 58.0, 50.0, 58.0, 46.0, 66.0, 52.0, 117.0))
 
 
-def _summary_line(findings: list[dict[str, Any]]) -> Line:
-    """One plain sentence: how many, how bad, and where the first one is. No counts a reader has to add up."""
-    if not findings:
-        return Line("No findings.", size=10.0, bold=True)
-    worst = max((str(f.get("severity") or "") for f in findings), key=lambda word: _SEVERITY_RANK.get(word, -1),
-                default="")
-    first = findings[0]
-    where = _location(first.get("locator") or {})
-    noun = "finding" if len(findings) == 1 else "findings"
-    return Line(f"{len(findings)} {noun}, worst severity {worst or 'unknown'}, first in {where}.", size=10.0, bold=True)
+def _did_not_run(counts: dict[str, Any]) -> tuple[str, tuple[str, ...]]:
+    """The words for the checks that did not run, and the states they name, so the counts line does not repeat them."""
+    failed = int(counts.get("failed", 0) or 0)
+    skipped = int(counts.get("skipped", 0) or 0)
+    parts: list[str] = []
+    named: list[str] = []
+    if failed:
+        parts.append(f"{failed} check{'s' if failed != 1 else ''} failed")
+        named.append("failed")
+    if skipped:
+        parts.append(f"{skipped} {'was' if skipped == 1 else 'were'} skipped")
+        named.append("skipped")
+    return " and ".join(parts), tuple(named)
+
+
+def _summary_line(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple[Line, tuple[str, ...]]:
+    """One plain sentence, and a run that did not finish says so first.
+
+    A partial run must not read as a clean one. A reader skimming the verdict would take "no findings" as the whole
+    answer while checks never ran, so the incompleteness leads, the finding follows, and the states the sentence names
+    are returned so the counts line below does not say them a second time. A completed run with no findings gets the
+    plain line, because there is nothing to warn about.
+    """
+    counts = (body.get("coverage") or {}).get("counts") or {}
+    if findings:
+        worst = max((str(f.get("severity") or "") for f in findings), key=lambda word: _SEVERITY_RANK.get(word, -1),
+                    default="")
+        where = _location(findings[0].get("locator") or {})
+        noun = "finding" if len(findings) == 1 else "findings"
+        about = f"{len(findings)} {noun}, worst severity {worst or 'unknown'}, first in {where}"
+    else:
+        about = "no findings"
+    if str(body.get("status") or "") == "completed":
+        if not findings:
+            return Line("No findings.", size=10.0, bold=True), ()
+        return Line(f"{about}.", size=10.0, bold=True), ()
+    did_not_run, named = _did_not_run(counts)
+    joiner = "and" if findings else "but"
+    return Line(f"Incomplete: {about}, {joiner} {did_not_run or 'the scan did not finish'}.", size=10.0, bold=True), named
 
 
 def _exclusion_line(body: dict[str, Any]) -> Line | None:
@@ -180,20 +209,21 @@ def _exclusion_line(body: dict[str, Any]) -> Line | None:
     return Line(f"{len(paths)} {noun} excluded from this run: {shown}{more}.")
 
 
-def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple[Line, ...]:
+def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]],
+                   named: tuple[str, ...] = ()) -> tuple[Line, ...]:
     """The counts a reader needs and nothing they already read in the sentence above.
 
     Findings and validation share one line, and only when there are findings: with none, the sentence above has already
     said so and a count of zero would repeat it. The check states share the last line, in the words a person reads rather
-    than the record's state names, and a state with no checks still says zero so two runs compare line for line.
+    than the record's state names, minus any state the sentence above already named, and a state with no checks still
+    says zero so two runs compare line for line.
     """
     counts = (body.get("coverage") or {}).get("counts") or {}
-    states = [("failed", int(counts.get("failed", 0) or 0)),
-              ("skipped", int(counts.get("skipped", 0) or 0)),
-              ("not applicable", int(counts.get("not_applicable", 0) or 0))]
+    states = [(word, int(counts.get(key, 0) or 0))
+              for word, key in (("failed", "failed"), ("skipped", "skipped"), ("not applicable", "not_applicable"))
+              if word not in named]
     checks = Line("Checks: " + ", ".join(f"{count} {word}" for word, count in states))
     if not findings:
-        # "No findings." is the whole answer above: a count of zero here would say it a second time.
         return (checks,)
     severity_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "severity").items()) or "none"
     validation_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "validation_state").items()) or "none"
@@ -319,7 +349,8 @@ def build_document(body: dict[str, Any]) -> Document:
         Line(f"Status: {body.get('status') or 'unknown'}"),
     )
 
-    verdict = (_summary_line(findings), *_verdict_lines(body, findings))
+    summary, named = _summary_line(body, findings)
+    verdict = (summary, *_verdict_lines(body, findings, named))
     exclusion = _exclusion_line(body)
     if exclusion is not None:
         verdict = (*verdict, exclusion)
