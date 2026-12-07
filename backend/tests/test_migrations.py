@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 
@@ -10,11 +11,13 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from conftest import alembic_config
 from helpers import make_world  # noqa: F401  (fixture helpers live next to the tests)
 from tracex.infrastructure.database import schema
+from tracex.modules.reviews import report_pdf
 
 # Migration 0023 partitions audit_events and security_events by month. The monthly children are created by the
 # migration and the maintenance pass and are not tables schema.py declares: the parent is the declared table.
@@ -95,6 +98,114 @@ def test_upgrade_from_0024_on_a_populated_database_backfills_ordinals_and_downgr
     assert "ordinal" not in {c["name"] for c in inspect(eng).get_columns("reports")}
     with eng.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM reports")).scalar_one() == 3
+
+
+def test_backfilled_report_date_is_the_day_the_downloaded_name_uses(fresh_db_url: str) -> None:
+    """One source of truth for a report's day: the backfill reads the same field the file name is built from.
+
+    A pre-0025 body records when it was generated, and ``report_pdf.file_name`` takes its day from that field, so a row
+    whose ``created_at`` falls on another day must still be dated by its body, or the saved file and the column would
+    disagree. The second row's body carries no ``generated_at``: that is the fallback branch, where the column takes
+    ``created_at`` and the name carries no day at all ("undated"), so there is nothing for the two to disagree about.
+    """
+    cfg = alembic_config(fresh_db_url)
+    command.upgrade(cfg, "0024")
+    eng = create_engine(fresh_db_url, future=True)
+    w = make_world(eng)
+    bodies = {
+        # (created_at, body): the body's day is five days before the row was created
+        "from_body": ("2026-12-06T00:00:00+00:00", '{"generated_at":"2026-12-01T10:00:00+00:00","project":{"name":"p"}}'),
+        # no generated_at in the body at all
+        "fallback": ("2026-12-05T00:00:00+00:00", '{"project":{"name":"p"}}'),
+    }
+    with eng.begin() as conn:
+        for attempt, (label, (created_at, body)) in enumerate(bodies.items(), start=2):
+            run_id = conn.execute(
+                text("INSERT INTO review_runs(project_id,review_id,attempt) VALUES (:p,:r,:a) RETURNING id"),
+                {"p": w["project_id"], "r": w["review_id"], "a": attempt},
+            ).scalar_one()
+            conn.execute(
+                text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,created_at) "
+                     "VALUES (:p,:r,2,:d,:ref,:ts)"),
+                {"p": w["project_id"], "r": run_id, "d": "a" * 64, "ref": "inline:" + body, "ts": created_at},
+            )
+            bodies[label] = (created_at, body, run_id)
+    command.upgrade(cfg, "0025")
+    with eng.connect() as conn:
+        rows = {label: (conn.execute(
+            text("SELECT report_date, ordinal, payload_ref FROM reports WHERE run_id=:r"), {"r": run_id}).one(), body)
+            for label, (_created_at, body, run_id) in bodies.items()}
+    from_body, from_body_body = rows["from_body"]
+    fallback, fallback_body = rows["fallback"]
+    # the row whose body says 2026-12-01 keeps that day, though it was created on 2026-12-06
+    assert str(from_body.report_date) == "2026-12-01"
+    assert report_pdf.file_name(json.loads(from_body_body), from_body.ordinal) == "TraceX-p-2026-12-01.pdf"
+    assert f"-{from_body.report_date.isoformat()}" in report_pdf.file_name(
+        json.loads(from_body_body), from_body.ordinal)
+    # the body with no generated_at falls back to created_at, and the name carries no day to disagree with
+    assert str(fallback.report_date) == "2026-12-05"
+    assert report_pdf.file_name(json.loads(fallback_body), fallback.ordinal) == "TraceX-p-undated.pdf"
+
+
+def test_backfilled_report_date_is_utc_under_any_session_time_zone(fresh_db_url: str, pg_admin_url: str) -> None:
+    """``report_date`` is UTC by definition, so the backfill dates a row the same way on any server.
+
+    The same three bodies are backfilled twice: once with the session time zone set to ``UTC`` and once to
+    ``Africa/Cairo``. The 23:30Z body is the one a local cast moves to the next day, so it is the row that proves the
+    cast. Both runs must date it 2026-12-05, and the day in the downloaded file name must be the column's day.
+    """
+    seeded = {
+        "2026-12-05T23:30:00+00:00": "2026-12-06T05:00:00+00:00",  # 23:30Z: a local cast makes this the 6th
+        "2026-12-06T09:00:00+00:00": "2026-12-06T00:00:00+00:00",
+        "2026-12-07T00:00:00+00:00": "2026-12-07T00:00:00+00:00",
+    }
+
+    def backfilled(url: str, zone: str) -> dict[str, tuple[str, str]]:
+        base = make_url(url)
+        cfg = alembic_config(base.set(query={**base.query, "options": f"-c timezone={zone}"})
+                             .render_as_string(hide_password=False))
+        command.upgrade(cfg, "0024")
+        eng = create_engine(url, future=True)
+        w = make_world(eng)
+        with eng.begin() as conn:
+            for attempt, (generated_at, created_at) in enumerate(seeded.items(), start=2):
+                run_id = conn.execute(
+                    text("INSERT INTO review_runs(project_id,review_id,attempt) VALUES (:p,:r,:a) RETURNING id"),
+                    {"p": w["project_id"], "r": w["review_id"], "a": attempt},
+                ).scalar_one()
+                conn.execute(
+                    text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,created_at) "
+                         "VALUES (:p,:r,2,:d,:ref,:ts)"),
+                    {"p": w["project_id"], "r": run_id, "d": "a" * 64,
+                     "ref": f'inline:{{"generated_at":"{generated_at}","project":{{"name":"p"}}}}', "ts": created_at},
+                )
+        command.upgrade(cfg, "0025")
+        with eng.connect() as conn:
+            rows = conn.execute(text("SELECT report_date, ordinal, payload_ref FROM reports")).all()
+        eng.dispose()
+        out = {}
+        for day, ordinal, ref in rows:
+            body = json.loads(ref[len("inline:"):])
+            out[body["generated_at"]] = (str(day), report_pdf.file_name(body, ordinal))
+        return out
+
+    utc = backfilled(fresh_db_url, "UTC")
+    name = "tx_" + uuid.uuid4().hex[:12]
+    admin = create_engine(pg_admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    try:
+        cairo = backfilled(make_url(pg_admin_url).set(database=name).render_as_string(hide_password=False),
+                           "Africa/Cairo")
+    finally:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+    assert utc == cairo
+    assert utc["2026-12-05T23:30:00+00:00"][0] == "2026-12-05"
+    for day, file_name in utc.values():
+        assert f"-{day}" in file_name
 
 
 def test_downgrade_to_base_and_back(fresh_db_url: str) -> None:
