@@ -9,6 +9,9 @@ would show today's database on a page that is meant to be a record of last week'
 The layout is deliberately plain: A4, one column, a header with the scan on every page, page numbers in the footer, and
 tables for the parts that are tabular. Nothing decorative is drawn and no section is invented: a part of the body with
 nothing in it is left out rather than printed as an empty table.
+
+A finding that carries a code block prints it under its detail, set in Courier with the file's line numbers in the
+gutter. The block is drawn as one element: it moves to the next page whole rather than leaving its lead line behind.
 """
 
 from __future__ import annotations
@@ -27,6 +30,23 @@ BOTTOM: Final = 56.0
 #: Helvetica's average advance is close enough to half the point size for wrapping prose; nothing is justified, so a
 #: slightly wide estimate only costs a line break.
 CHAR_WIDTH: Final = 0.5
+
+#: Courier's advance is exactly 0.6 em, which is the only reason a code line and the gutter beside it line up: the
+#: character that starts the code starts at the same x on every line of a block, wrapped ones included.
+MONO_CHAR_WIDTH: Final = 0.6
+
+#: Code is set a little smaller than prose so a full line of it fits the column without a wrap nobody needs.
+CODE_SIZE: Final = 8.0
+
+#: What marks a line the finding is about, in the gutter beside its number.
+GUTTER_MARK: Final = ">"
+
+#: The one state a stored block can carry, and the words the page prints for it. A block is kept at publish time only
+#: when its bytes still hash to the digest the scan recorded for that file, so this is the only value this renderer can
+#: honestly print; a block that says anything else is not printed at all, because the page has no words for it that
+#: would not be a claim the body does not support.
+VERIFIED_BLOCK: Final = "digest_verified"
+VERIFIED_WORDS: Final = "digest-verified against the scan"
 
 NOT_RECORDED: Final = "not recorded at scan time"
 
@@ -77,6 +97,14 @@ class Line:
     indent: float = 0.0
     #: A numbered limitation reads as one thought, so it moves to the next page whole rather than splitting at a break.
     keep_together: bool = False
+    #: Set in Courier. A code line is monospaced so its columns line up with the gutter beside it and with each other.
+    mono: bool = False
+    #: What the gutter prints beside a code line: the line's number in the file, and a mark on the lines the finding is
+    #: about. Drawn once, beside the first piece, so a wrapped line does not look like a second line of the file.
+    gutter: str = ""
+    #: Lines that share a block number are one element and move to the next page together. A code block is taller than
+    #: one line, so keep_together on a line cannot hold it: the layout measures the run and places it whole.
+    block: int | None = None
 
 
 @dataclass(frozen=True)
@@ -223,6 +251,11 @@ def _summary_line(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple
         about = "no findings"
     if str(body.get("status") or "") == "completed":
         if not findings:
+            # A clean report is the one most likely to be forwarded, and "No findings" alone cannot tell twelve checks
+            # that passed from nothing having run at all. The count is the body's, printed when it carries one.
+            executed = _executed_count(body)
+            if executed:
+                return Line(f"No findings in {executed} check{'s' if executed != 1 else ''}.", size=10.0, bold=True), ()
             return Line("No findings.", size=10.0, bold=True), ()
         return Line(f"{about}.", size=10.0, bold=True), ()
     did_not_run, named = _did_not_run(counts)
@@ -265,6 +298,23 @@ def _checks_line(counts: dict[str, Any], named: tuple[str, ...]) -> Line | None:
     if word == "failed":
         return Line(f"{lead}{count} {noun} failed.")
     return Line(f"{lead}{count} {noun} {'was' if count == 1 else 'were'} skipped.")
+
+
+def _executed_count(body: dict[str, Any]) -> int | None:
+    """How many checks the body says ran, or None when it does not say.
+
+    The number is read from the body's own coverage counts and never derived from anything else on the page: a clean
+    report that counted checks itself would be inventing the one number it has to be able to defend. None is the answer
+    for a body that carries no count, and the line then says only what it can.
+    """
+    counts = (body.get("coverage") or {}).get("counts") or {}
+    value = counts.get("executed") if isinstance(counts, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
 
 def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]],
@@ -464,6 +514,72 @@ def _limitations_section(body: dict[str, Any], limitations: list[str]) -> Sectio
     return Section("Limitations", lines=tuple(lines))
 
 
+def _line_number(stored: dict[str, Any]) -> int | None:
+    """The line's number in the file, when the body carries one that is a number."""
+    value = stored.get("number")
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def _masked_count(snippet: dict[str, Any]) -> int:
+    """How many lines of this block had a secret masked out of them, or 0."""
+    value = snippet.get("masked_lines")
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return 0
+    return value
+
+
+def _range_words(snippet: dict[str, Any]) -> str:
+    """The range a block shows, in words: the stored window, widened by the context, not the offending lines alone."""
+    first, last = snippet.get("start_line"), snippet.get("end_line")
+    if isinstance(first, int) and isinstance(last, int) and not isinstance(first, bool):
+        return f"line {first}" if first == last else f"lines {first}-{last}"
+    return f"line range {NOT_RECORDED}"
+
+
+def _code_lines(finding: dict[str, Any], block: int) -> tuple[Line, ...]:
+    """The code block a finding carries, as lines to draw, or nothing when it carries none.
+
+    The block is printed as stored: one line of the file per line of the page, in the order the body holds them, each
+    with its number in the gutter and a mark on the lines the finding is about. The digest is not repeated under the
+    block because the Evidence line above already prints it, and how many findings got no block belongs in the
+    Limitations, not under each one.
+
+    A block whose verification is not the state the publish path guarantees is not printed. The page's words for a block
+    are "digest-verified against the scan", and printing source under any other state would be showing code to a reader
+    under a claim the body does not support. Nothing is marked as unverified instead: a block that failed the check was
+    dropped before the body was stored, so there is nothing here to mark.
+    """
+    snippet = finding.get("snippet")
+    if not isinstance(snippet, dict) or str(snippet.get("verification") or "") != VERIFIED_BLOCK:
+        return ()
+    stored = [line for line in (snippet.get("lines") or []) if isinstance(line, dict)]
+    if not stored:
+        return ()
+    digits = max((len(str(number)) for number in (_line_number(line) for line in stored) if number is not None),
+                 default=1)
+    # The gutter is the mark column, a space, and the number right-aligned to the widest number in the block; one more
+    # space separates it from the code. Every code line starts at that same x, which is what lets a wrapped line
+    # continue under its own text rather than under the gutter.
+    gutter_width = (digits + 3) * CODE_SIZE * MONO_CHAR_WIDTH
+    lines: list[Line] = [Line(f"Code: {snippet.get('path') or '?'} {_range_words(snippet)} {VERIFIED_WORDS}",
+                              block=block)]
+    for stored_line in stored:
+        number = _line_number(stored_line)
+        text = str(stored_line.get("text") or "").replace("\t", "    ")
+        gutter = ""
+        if number is not None:
+            gutter = f"{GUTTER_MARK if stored_line.get('offending') else ' '} {number:>{digits}}"
+        lines.append(Line(text, size=CODE_SIZE, mono=True, gutter=gutter, indent=gutter_width, block=block))
+    masked = _masked_count(snippet)
+    if masked:
+        # A reader has to know the text beside the number is not the file's own: a masked secret looks like short code.
+        lines.append(Line(f"{masked} line{'s' if masked != 1 else ''} masked", size=8.0, indent=gutter_width,
+                          block=block))
+    return tuple(lines)
+
+
 def build_document(body: dict[str, Any]) -> Document:
     """The report as a document, from the stored body alone. No database, no registry, no file system."""
     findings = list(body.get("findings") or [])
@@ -497,7 +613,7 @@ def build_document(body: dict[str, Any]) -> Document:
                                 tables=(findings_table,)))
 
     detail_lines: list[Line] = []
-    for f in findings:
+    for position, f in enumerate(findings):
         detail_lines.append(Line(f"{_finding_ref(f)}  {_weakness_label(f)}", size=10.0, bold=True))
         detail_lines.append(Line(f"Location: {_location(f.get('locator') or {})}"))
         detail_lines.append(Line(f"Severity {f.get('severity') or '?'}, confidence {f.get('confidence') or '?'}, "
@@ -509,6 +625,9 @@ def build_document(body: dict[str, Any]) -> Document:
         resolution = f.get("suggested_resolution")
         if isinstance(resolution, str) and resolution.strip():
             detail_lines.append(Line(f"Resolution: {resolution.strip()}"))
+        # The block comes last, after the resolution, and only when the finding carries one: a finding with no block
+        # prints no code section at all rather than a line saying there is none.
+        detail_lines.extend(_code_lines(f, position))
         detail_lines.append(Line(""))
     if detail_lines:
         sections.append(Section("Finding detail", lines=tuple(detail_lines)))
@@ -535,11 +654,24 @@ def build_document(body: dict[str, Any]) -> Document:
 
 @dataclass
 class _Page:
-    ops: list[tuple[float, float, str, float, bool]] = field(default_factory=list)
+    #: x, y, text, size, bold, mono: the mono flag chooses Courier, which is the only face whose columns line up.
+    ops: list[tuple[float, float, str, float, bool, bool]] = field(default_factory=list)
     rules: list[tuple[float, float, float]] = field(default_factory=list)
 
 
-def _wrap(text: str, width: float, size: float, bold: bool = False) -> list[str]:
+def _wrap(text: str, width: float, size: float, bold: bool = False, mono: bool = False) -> list[str]:
+    """Split one line into the pieces the page has room for.
+
+    Prose breaks at spaces. A code line breaks at the column, not at a space: the spaces in a line of code are part of
+    what it says, so moving a token down to the next piece would show the code as something other than it is. The
+    advance is 0.6 em for Courier and an estimate of 0.5 em for Helvetica, so a block and the prose around it do not
+    share a limit, which is the whole of what mono-aware wrapping means here.
+    """
+    if mono:
+        limit = max(8, int(width / (size * MONO_CHAR_WIDTH)))
+        if len(text) <= limit:
+            return [text]
+        return [text[start:start + limit] for start in range(0, len(text), limit)]
     limit = max(8, int(width / (size * CHAR_WIDTH * (1.06 if bold else 1.0))))
     if len(text) <= limit:
         return [text]
@@ -577,7 +709,7 @@ class _Layout:
         self.pages.append(self.page)
         self.y = PAGE_HEIGHT - MARGIN
         if self.document.running_header:
-            self.page.ops.append((MARGIN, self.y, self.document.running_header, 9.0, False))
+            self.page.ops.append((MARGIN, self.y, self.document.running_header, 9.0, False, False))
             self.y -= 14.0
             self.page.rules.append((self.y + 4.0, MARGIN, PAGE_WIDTH - MARGIN))
             self.y -= 8.0
@@ -588,33 +720,64 @@ class _Layout:
             self._new_page()
 
     def _header(self) -> None:
-        self.page.ops.append((MARGIN, self.y, self.document.title, 15.0, True))
+        self.page.ops.append((MARGIN, self.y, self.document.title, 15.0, True, False))
         self.y -= 20.0
         for line in self.document.header:
-            self.page.ops.append((MARGIN, self.y, line.text, 9.0, False))
+            self.page.ops.append((MARGIN, self.y, line.text, 9.0, False, False))
             self.y -= 12.0
         self.page.rules.append((self.y + 6.0, MARGIN, PAGE_WIDTH - MARGIN))
         self.y -= 10.0
         self._header_height = PAGE_HEIGHT - MARGIN - self.y
 
+    def _height(self, line: Line) -> float:
+        """How tall a line will be once wrapped, so a block can be measured before any of it is drawn."""
+        if not line.text:
+            return 6.0
+        return len(_wrap(line.text, CONTENT_WIDTH - line.indent, line.size, line.bold, line.mono)) * (line.size + 3.5)
+
+    def _line(self, line: Line) -> None:
+        if not line.text:
+            self.y -= 6.0
+            return
+        left = MARGIN + line.indent
+        pieces = _wrap(line.text, CONTENT_WIDTH - line.indent, line.size, line.bold, line.mono)
+        if line.keep_together:
+            self._room(len(pieces) * (line.size + 3.5))
+        for position, piece in enumerate(pieces):
+            self._room(line.size + 4.0)
+            # The gutter is drawn once, beside the first piece: a wrapped code line continues under the code, and its
+            # number repeated against the tail would read as another line of the file.
+            if position == 0 and line.gutter:
+                self.page.ops.append((MARGIN, self.y, line.gutter, line.size, False, True))
+            self.page.ops.append((left, self.y, piece, line.size, line.bold, line.mono))
+            self.y -= line.size + 3.5
+
     def section(self, section: Section) -> None:
         self._room(60.0)
         if section.title:
             self.y -= 6.0
-            self.page.ops.append((MARGIN, self.y, section.title, 12.5, True))
+            self.page.ops.append((MARGIN, self.y, section.title, 12.5, True, False))
             self.y -= 16.0
-        for line in section.lines:
-            if not line.text:
-                self.y -= 6.0
+        index = 0
+        while index < len(section.lines):
+            line = section.lines[index]
+            if line.block is None:
+                self._line(line)
+                index += 1
                 continue
-            left = MARGIN + line.indent
-            pieces = _wrap(line.text, CONTENT_WIDTH - line.indent, line.size, line.bold)
-            if line.keep_together:
-                self._room(len(pieces) * (line.size + 3.5))
-            for piece in pieces:
-                self._room(line.size + 4.0)
-                self.page.ops.append((left, self.y, piece, line.size, line.bold))
-                self.y -= line.size + 3.5
+            end = index
+            while end < len(section.lines) and section.lines[end].block == line.block:
+                end += 1
+            run = section.lines[index:end]
+            # A code block is one element: its lead line, its lines and its note move to the next page together, because
+            # a lead line on one page and the code it names on the next is worse than a gap. A block taller than an
+            # empty page cannot be kept whole anywhere, so it splits by line rather than running off the paper.
+            height = sum(self._height(item) for item in run)
+            if height < PAGE_HEIGHT - MARGIN - BOTTOM:
+                self._room(height)
+            for item in run:
+                self._line(item)
+            index = end
         for table in section.tables:
             self.table(table)
 
@@ -646,7 +809,7 @@ class _Layout:
         for lines, width in zip(wrapped, widths, strict=True):
             yy = top
             for piece in lines:
-                self.page.ops.append((x, yy, piece, size, bold))
+                self.page.ops.append((x, yy, piece, size, bold, False))
                 yy -= size + 3.0
             x += width
         self.y = top - height
@@ -669,8 +832,9 @@ def _escape(text: str) -> str:
 
 def _content(page: _Page, footer: tuple[str, str]) -> str:
     parts = ["BT"]
-    for x, y, text, size, bold in page.ops:
-        parts.append(f"/{'F2' if bold else 'F1'} {size:.1f} Tf 1 0 0 1 {x:.2f} {y:.2f} Tm ({_escape(text)}) Tj")
+    for x, y, text, size, bold, mono in page.ops:
+        face = "F3" if mono else ("F2" if bold else "F1")
+        parts.append(f"/{face} {size:.1f} Tf 1 0 0 1 {x:.2f} {y:.2f} Tm ({_escape(text)}) Tj")
     parts.append("ET")
     for y, x1, x2 in page.rules:
         parts.append(f"0.5 w 0.6 G {x1:.2f} {y:.2f} m {x2:.2f} {y:.2f} l S")
@@ -699,13 +863,16 @@ def render(document: Document) -> bytes:
     pages_obj = add(b"")
     font_regular = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
     font_bold = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+    # The third face is the one a code block needs. A base-14 font is a name the reader already has, so the file stays
+    # a few kilobytes and still carries a monospaced face on every reader that can open a PDF at all.
+    font_mono = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
     page_ids: list[int] = []
     for number, page in enumerate(pages, start=1):
         stream = _content(page, (document.footer_left, f"{number} of {len(pages)}")).encode("latin-1", "replace")
         content_id = add(b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream")
         page_ids.append(add(
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f}] "
-            f"/Resources << /Font << /F1 {font_regular} 0 R /F2 {font_bold} 0 R >> >> "
+            f"/Resources << /Font << /F1 {font_regular} 0 R /F2 {font_bold} 0 R /F3 {font_mono} 0 R >> >> "
             f"/Contents {content_id} 0 R >>".encode()))
     objects[catalog - 1] = b"<< /Type /Catalog /Pages 2 0 R >>"
     kids = " ".join(f"{pid} 0 R" for pid in page_ids).encode()
