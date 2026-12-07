@@ -25,7 +25,7 @@ def register(app: FastAPI, d: Deps) -> None:
     principal_dep, conn_dep = d.principal_dep, d.conn_dep
 
     @app.get("/v1/account", response_model=AccountOut)
-    def account(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+    def account(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         """The caller's own name, email and avatar.
 
         A display name is optional and sign-up does not ask for one, so the name falls back to the part of the email

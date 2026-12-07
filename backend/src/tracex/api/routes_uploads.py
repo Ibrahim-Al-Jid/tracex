@@ -92,7 +92,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.post("/v1/projects/{project_id}/assets", status_code=201, response_model=AssetOut)
     def create_asset(project_id: str, body: AssetIn, p: Principal = Depends(principal_dep),
-                     conn: Connection = Depends(conn_dep)) -> AssetOut:
+                     conn: Connection = Depends(conn_dep, scope="function")) -> AssetOut:
         proj = project_for(conn, p, project_id)
         asset = assets.create(conn, project_id=proj.id, identifier=body.identifier)
         return AssetOut(id=str(asset.asset_id), identifier=asset.identifier, kind=asset.kind,
@@ -101,7 +101,7 @@ def register(app: FastAPI, d: Deps) -> None:
     @app.patch("/v1/projects/{project_id}/assets/{asset_id}", response_model=AssetOut)
     def declare_asset(project_id: str, asset_id: str, body: AssetDeclarationIn,
                       idempotency_key: idempotency.IdempotencyKey, p: Principal = Depends(principal_dep),
-                      conn: Connection = Depends(conn_dep)) -> Any:
+                      conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         """The owner declares the asset's exposure and business criticality, which is what the risk policy reads (ADR-036).
 
         Nothing in a repository proves internet reachability, so this declaration is the only input the escalation rule
@@ -122,7 +122,7 @@ def register(app: FastAPI, d: Deps) -> None:
         return view
 
     @app.get("/v1/projects/{project_id}/assets", response_model=AssetListOut)
-    def list_assets(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+    def list_assets(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function"),
                     limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> AssetListOut:
         proj = project_for(conn, p, project_id)
         rows, next_cursor = assets.page(conn, project_id=proj.id, size=page_size(limits, limit), cursor=cursor,
@@ -132,7 +132,7 @@ def register(app: FastAPI, d: Deps) -> None:
                             next_cursor=next_cursor)
 
     @app.get("/v1/projects/{project_id}/artifacts", response_model=ArtifactListOut)
-    def list_artifacts(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+    def list_artifacts(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function"),
                        limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> ArtifactListOut:
         proj = project_for(conn, p, project_id)
         rows, next_cursor = ingestion.page_artifacts(conn, project_id=proj.id, size=page_size(limits, limit),
@@ -145,7 +145,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.post("/v1/projects/{project_id}/upload-intents", status_code=201, response_model=UploadIntentOut)
     def create_intent(project_id: str, body: IntentIn, idempotency_key: idempotency.IdempotencyKey,
-                      p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                      p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="upload_intent.create",
@@ -167,7 +167,7 @@ def register(app: FastAPI, d: Deps) -> None:
     @app.put("/v1/projects/{project_id}/upload-intents/{intent_id}/content", status_code=204)
     async def put_content(project_id: str, intent_id: str, request: Request,
                           idempotency_key: idempotency.IdempotencyKey,
-                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Response:
+                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         proj = project_for(conn, p, project_id)
         intent = ingestion.find_intent(conn, project_id=proj.id, intent_id=intent_id)
         # The body is spooled as it arrives and hashed on the way, never held in one piece in memory. The cap is the
@@ -192,7 +192,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.post("/v1/projects/{project_id}/artifacts/finalize", status_code=201, response_model=FinalizedArtifactOut)
     def finalize(project_id: str, body: FinalizeIn, idempotency_key: idempotency.IdempotencyKey,
-                 p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                 p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         # A project id that does not own the intent answers 404: an intent is never usable from another project.
         intent = ingestion.find_intent(conn, project_id=proj.id, intent_id=body.intent_id)

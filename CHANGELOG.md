@@ -1,6 +1,18 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: a queued scan is readable when the 202 arrives (owner 1)
+`POST .../scans` answered 202 before its own transaction had committed. FastAPI runs a yield dependency's exit after
+the response has gone to the client, so the row landed a moment later and a client that read the status straight away
+could be told the scan does not exist: `scripts/docker_scan_smoke.sh` creates a scan and reads its status in the next
+request, and one docker run got a 404 114ms after the 202.
+
+Every `Depends(conn_dep)` now declares `scope="function"`, so the exit - and with it the commit - runs before the
+response is sent, and a commit that fails is a 500 rather than a 202 for a scan nobody can read. The scope is also
+part of FastAPI's dependency cache key, so this removes the second connection five routes had been opening by mixing
+the two scopes. Covered by a test that reads the status at the moment the 202 is handed over, which fails on the old
+ordering, and by a check that no route takes the connection in the request scope.
+
 ## Unreleased: an unhandled exception keeps its traceback (owner 1)
 Two failures in one CI run could not be diagnosed from the artifact: the API wrote uvicorn's ASGI error as one
 structured line carrying `exc_type` and threw the stack away, so a RuntimeError on a scan POST and one on a login read

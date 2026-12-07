@@ -140,7 +140,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.post("/v1/projects/{project_id}/scans", status_code=202, response_model=ScanCreatedOut)
     def create_scan(project_id: str, body: ScanIn, idempotency_key: idempotency.IdempotencyKey,
-                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
         service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
@@ -157,7 +157,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.get("/v1/projects/{project_id}/scans", response_model=ScanListOut)
     def list_scans(project_id: str, limit: int | None = Query(default=None, ge=1), cursor: str | None = None,
-                   p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> ScanListOut:
+                   p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> ScanListOut:
         proj = project_for(conn, p, project_id)
         items, next_cursor = service.page(conn, project_id=proj.id, size=page_size(limits, limit), cursor=cursor,
                                           secret=secret)
@@ -167,7 +167,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/status", response_model=StatusOut)
     def get_scan_status(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
-                        conn: Connection = Depends(conn_dep)) -> StatusOut:
+                        conn: Connection = Depends(conn_dep, scope="function")) -> StatusOut:
         proj = project_for(conn, p, project_id)
         scan = service.find_scan(conn, proj.id, scan_id)
         s = service.status(conn, project_id=proj.id, scan=scan, audit_denied=d.audit_denied, actor_id=p.account_id)
@@ -183,7 +183,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}", response_model=EvidenceOut)
     def get_evidence(project_id: str, scan_id: str, evidence_id: str, p: Principal = Depends(principal_dep),
-                     conn: Connection = Depends(conn_dep)) -> EvidenceOut:
+                     conn: Connection = Depends(conn_dep, scope="function")) -> EvidenceOut:
         proj = project_for(conn, p, project_id)
         scan = service.find_scan(conn, proj.id, scan_id)
         e = service.find_evidence(conn, project_id=proj.id, scan=scan, evidence_id=evidence_id)
@@ -191,14 +191,14 @@ def register(app: FastAPI, d: Deps) -> None:
                            source_kind=e.source_kind)
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}", response_model=ScanOut)
-    def get_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> ScanOut:
+    def get_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> ScanOut:
         proj = project_for(conn, p, project_id)
         scan = service.find_scan(conn, proj.id, scan_id)
         return ScanOut(scan_id=str(scan.review_id), state=scan.state, message=scan.message, ended_at=_iso(scan.ended_at))
 
     @app.post("/v1/projects/{project_id}/scans/{scan_id}/cancel", status_code=202, response_model=ScanCancelledOut)
     def cancel_scan(project_id: str, scan_id: str, idempotency_key: idempotency.IdempotencyKey,
-                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         scan = service.find_scan(conn, proj.id, scan_id)
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.cancel",
@@ -211,7 +211,7 @@ def register(app: FastAPI, d: Deps) -> None:
         return view
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/report")
-    def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+    def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         scan = service.find_scan(conn, proj.id, scan_id)
         body = service.report_body(conn, project_id=proj.id, scan=scan, audit_denied=d.audit_denied,

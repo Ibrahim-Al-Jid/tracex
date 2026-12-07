@@ -77,7 +77,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.get("/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory", response_model=InventoryOut)
     def get_inventory(project_id: str, artifact_version_id: str, p: Principal = Depends(principal_dep),
-                      conn: Connection = Depends(conn_dep), limit: int | None = Query(default=None, ge=1),
+                      conn: Connection = Depends(conn_dep, scope="function"), limit: int | None = Query(default=None, ge=1),
                       cursor: str | None = None) -> InventoryOut:
         proj = project_for(conn, p, project_id)
         version = _artifact_version(conn, proj.id, artifact_version_id)
