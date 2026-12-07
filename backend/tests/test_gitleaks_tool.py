@@ -39,7 +39,7 @@ def test_a_finding_carries_a_path_a_rule_and_a_line_and_never_the_secret() -> No
     observations, scanned = NORMALIZERS["gitleaks"](RAW, load_registry(ROOT).tools["gitleaks"])
     assert len(observations) == 1
     found = observations[0]
-    assert found["kind"] == "secret_match" and found["rule_id"] == "aws-access-token"
+    assert found["kind"] == "secret_match" and found["rule_id"] == "gitleaks.aws-access-token"
     assert found["locator"] == {"path": "app/settings.py", "start_line": 12, "end_line": 12}
     assert found["payload"] == {}
     # The whole observation, serialised: neither the secret, nor the matched line, nor the author reaches a report.
@@ -47,6 +47,16 @@ def test_a_finding_carries_a_path_a_rule_and_a_line_and_never_the_secret() -> No
     for forbidden in ("AKIAIOSFODNN7EXAMPLE", "aws_access_key_id", "someone@example.test", "someone"):
         assert forbidden not in blob
     assert scanned == []  # gitleaks reports what it found, not what it read
+
+
+def test_every_rule_it_reports_is_a_rule_the_registry_knows() -> None:
+    """The id has to be the id a capability declares: an unprefixed one is unregistered, so the finding is dropped."""
+    reg = load_registry(ROOT)
+    raw = [dict(RAW[0]), dict(RAW[0], RuleID="generic-api-key", File="/work/src/app/.env", StartLine=2, EndLine=2)]
+    observations, _ = NORMALIZERS["gitleaks"](raw, reg.tools["gitleaks"])
+    reported = {o["rule_id"] for o in observations}
+    assert reported == {"gitleaks.aws-access-token", "gitleaks.generic-api-key"}
+    assert reported <= set(reg.rules), f"unregistered rule ids: {reported - set(reg.rules)}"
 
 
 def test_output_that_is_not_a_list_of_findings_is_a_tool_failure() -> None:

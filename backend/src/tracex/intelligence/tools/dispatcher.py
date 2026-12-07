@@ -536,11 +536,15 @@ def _gitleaks(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], li
         path = entry.get("File")
         if not isinstance(rule, str) or not rule or not isinstance(path, str) or not path:
             raise ToolFailure("tool_reported_unexpected_output", "gitleaks entry has no rule or path", tool="gitleaks")
+        # The rule a capability ships is namespaced by its tool: gitleaks reports `aws-access-token`, the registry knows
+        # `gitleaks.aws-access-token`. An unprefixed id is an unregistered check, which the boundary drops, so a finding
+        # would be found and never published. Trivy's normaliser writes its id the same way.
+        rule_id = f"gitleaks.{rule}"
         observations.append({
-            "kind": "secret_match", "rule_id": rule, "weakness_id": None,
+            "kind": "secret_match", "rule_id": rule_id, "weakness_id": None,
             "locator": {"path": _strip_src(path), "start_line": entry.get("StartLine"),
                         "end_line": entry.get("EndLine")},
-            "identity": f"{_strip_src(path)}|{rule}|{entry.get('StartLine')}",
+            "identity": f"{_strip_src(path)}|{rule_id}|{entry.get('StartLine')}",
             "payload": {},
         })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
