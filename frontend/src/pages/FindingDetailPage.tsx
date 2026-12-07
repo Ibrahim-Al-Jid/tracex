@@ -9,6 +9,7 @@ import { Button } from "../components/ui/button";
 import { PageHeader } from "../components/ui/page-header";
 import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
+import { PriorityOverride } from "../features/findings/PriorityOverride";
 import { useProject } from "../features/projects/hooks";
 import { useReport } from "../features/reports/hooks";
 import { FindingTitle } from "../features/reviews/FindingTitle";
@@ -136,6 +137,9 @@ export function FindingDetailPage() {
               <dd className="mt-1 text-fg-muted">{finding.data.score === null ? "not scored" : finding.data.score.toFixed(2)}</dd>
             </div>
           </dl>
+
+          {/* A person's own priority, next to what the review recorded, with the reason it was set for. */}
+          <PriorityOverride projectId={projectId} scanId={scanId} findingId={finding.data.finding_id} priority={finding.data.priority} />
 
           {/* Provenance: the identifiers behind this finding, complete and one action away. */}
           <details className="tx-panel mt-4 px-4 py-2 text-xs text-fg-subtle">

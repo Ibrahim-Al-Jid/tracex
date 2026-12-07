@@ -262,6 +262,9 @@ export interface ReportFinding {
   suggested_resolution: string | null;
 }
 /** The findings and evidence routes' bodies are declared in the OpenAPI, so these come from the generated types. */
+/** The override's request and answer are in the OpenAPI document, so both come from the generated types. */
+export type OverrideBody = components["schemas"]["OverrideIn"];
+export type OverrideResult = components["schemas"]["OverrideOut"];
 export type FindingList = components["schemas"]["FindingListOut"];
 export type Finding = components["schemas"]["FindingOut"];
 export type EvidenceList = components["schemas"]["EvidenceListOut"];
@@ -315,6 +318,14 @@ export const listFindings = (c: ApiClient, projectId: string, scanId: string, pa
 export const getFinding = (c: ApiClient, projectId: string, scanId: string, findingId: string) =>
   c.request<Finding>("GET",
     `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(findingId)}`);
+
+/**
+ * A person's priority for one finding, replacing the one the review recorded. It is project-scoped, not review-scoped:
+ * the override outlives the review that raised the finding, and the reason travels with it.
+ */
+export const overrideFinding = (c: ApiClient, projectId: string, findingId: string, body: OverrideBody) =>
+  c.request<OverrideResult>("PUT",
+    `/v1/projects/${encodeURIComponent(projectId)}/findings/${encodeURIComponent(findingId)}/override`, body);
 
 /** Every evidence row the review stored: locators and digests. The snippet is in the report body, not here. */
 export const listEvidence = (c: ApiClient, projectId: string, scanId: string, page: PageQuery = {}) =>
