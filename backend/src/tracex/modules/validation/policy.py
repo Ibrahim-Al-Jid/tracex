@@ -136,8 +136,10 @@ FAMILY_PREDICATES_BY_FAMILY: dict[str, tuple[Callable[[Subject], Predicate], ...
     "none": (),
 }
 
-#: The mapping before it moved into data: the fallback for a tree that does not carry ``engine/families.json`` yet, and
-#: the table a test compares the shipped file against so the two cannot drift apart.
+#: The mapping as it stood before it moved into data: the fallback for a tree that does not carry
+#: ``engine/families.json``. It does not grow with the data on purpose. A weakness added after the move lives only in
+#: the file, and a tree without the file treats it as having no family, which cannot validate: the safe direction. A
+#: test holds the two together for every weakness named here, so the fallback cannot disagree with the shipped file.
 BUILTIN_FAMILIES: dict[str, str] = {
     "WK-001": "rule", "WK-002": "advisory", "WK-003": "rule", "WK-014": "rule", "WK-015": "rule",
     "WK-016": "rule", "WK-017": "rule", "WK-018": "rule", "WK-019": "rule",

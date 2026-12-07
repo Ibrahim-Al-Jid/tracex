@@ -38,10 +38,14 @@ def test_the_shipped_file_parses_and_reports_no_errors() -> None:
     assert policy.FAMILIES.mapping
 
 
-def test_the_shipped_file_says_what_the_built_in_table_says() -> None:
-    # The fallback exists for a tree without the file. If the two disagree, one of them is wrong, and a tree without
-    # the file would decide differently from one with it.
-    assert policy.FAMILIES.mapping == policy.BUILTIN_FAMILIES
+def test_the_shipped_file_agrees_with_the_built_in_table_wherever_they_overlap() -> None:
+    # The fallback exists for a tree without the file, and it does not grow with the data: a weakness added after the
+    # move lives only in the file, and a tree without the file treats it as having no family, which cannot validate.
+    # Wherever both name a weakness they have to agree, or a tree without the file would decide differently from one
+    # with it.
+    assert set(policy.BUILTIN_FAMILIES) <= set(policy.FAMILIES.mapping)
+    for weakness_id, family in policy.BUILTIN_FAMILIES.items():
+        assert policy.FAMILIES.mapping[weakness_id] == family, weakness_id
 
 
 def test_every_weakness_record_has_a_family_or_an_explicit_none() -> None:
