@@ -37,6 +37,10 @@ behind its observation is only `implemented`, whatever its family says. That is 
 | WK-017 | `rule` | a dependency taken from a git, URL or path source | no: its capability is `implemented` |
 | WK-018 | `rule` | a lockfile entry resolved over http:// or git:// | no: its capability is `implemented` |
 | WK-019 | `rule` | an .npmrc that turns TLS checking off or points at http:// | no: its capability is `implemented` |
+| WK-020 | `rule` | a pip config or a requirements option naming an http:// index or trusting a host | no: its capability is `implemented` |
+| WK-021 | `rule` | a cmdclass install-time hook in setup.py or pyproject.toml | no: its capability is `implemented` |
+| WK-022 | `rule` | a requirement with no version specifier at all | no: its capability is `implemented` |
+| WK-023 | `rule` | a requirement naming a URL, VCS, path or editable source | no: its capability is `implemented` |
 
 ## What this page does not say
 
