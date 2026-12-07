@@ -76,7 +76,7 @@ The AGPL's network clause applies to this project: if you run a modified version
 its users the corresponding source.
 
 ## Where things are
-- `TraceX_Blueprint/`: product and engineering design.
+- [docs/blueprint/](docs/blueprint/README.md): product and engineering design.
 - `docs/`: [documentation index](docs/README.md), [roadmap](docs/status.md), [status](docs/status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
 - `backend/`, `frontend/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
 - `engine/`, `capabilities/`, `rules/`: detection knowledge. The weakness records, the tool definitions and the pinned
