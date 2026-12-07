@@ -26,9 +26,9 @@ test("lists what a real review indexed out of the uploaded archive", async ({ pa
   await expect(page.getByText(/Snapshot digest/)).toBeVisible();
 
   // The fixture archive holds exactly three files; the review read all three.
-  // A file row is the list item that shows the file's digest (shortened, ending in an ellipsis). The "Checks and the
+  // A file row is the table row that shows the file's digest (shortened, ending in an ellipsis). The "Checks and the
   // files they cover" section also lists file paths in its own items, so matching on the path alone counts those too.
-  const row = (path: string) => page.getByRole("listitem").filter({ hasText: path }).filter({ hasText: "\u2026" });
+  const row = (path: string) => page.getByRole("row").filter({ hasText: path }).filter({ hasText: "\u2026" });
   await expect(row("app.js")).toHaveCount(1, { timeout: 60_000 });
   await expect(row("server.js")).toHaveCount(1);
   await expect(row("package.json")).toHaveCount(1);
