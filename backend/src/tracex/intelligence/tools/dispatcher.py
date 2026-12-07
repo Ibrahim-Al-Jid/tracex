@@ -313,6 +313,11 @@ def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None
     ``engine/checks/<id>/rules/``. One run gets one config, so the copies have to agree: no covered check declaring it
     is a refusal, and two checks declaring different files is a refusal too, because picking one would run a check
     under a config it did not ship. A run never falls back to a shared path.
+
+    The path it returns is inside the sandbox, not in the repository. ``/work/rules`` is the mount:
+    ``pipeline.assemble_rule_dir`` copies each covered check's rules into ``<dest>/<check_id>/``, and
+    ``analyzer-runtime/runner/runner.py`` read-only binds that dest at ``/work/rules``, so what the tool opens is that
+    check's own copy of the file.
     """
     name = tool.get("config_file")
     declared: list[tuple[str, str]] = []
