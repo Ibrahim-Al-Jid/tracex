@@ -60,6 +60,43 @@ def test_upgrade_from_previous_revision_keeps_data_and_enables_triggers(fresh_db
         conn.execute(text("DELETE FROM audit_events"))
 
 
+def test_upgrade_from_0024_on_a_populated_database_backfills_ordinals_and_downgrades(fresh_db_url: str) -> None:
+    """The populated path, which an empty database never exercises: 0025 backfills ``reports`` while the table's
+    immutability trigger (0002) is lifted for those writes, so an instance that has already published reports upgrades
+    instead of aborting. Two of the three reports are on the same day and take ordinals 1 and 2 in publish order; the
+    third is alone on its day and takes 1. The guard is back on afterwards, and the downgrade also runs populated.
+    """
+    cfg = alembic_config(fresh_db_url)
+    command.upgrade(cfg, "0024")
+    eng = create_engine(fresh_db_url, future=True)
+    w = make_world(eng)
+    with eng.begin() as conn:
+        for attempt, generated_at in enumerate(
+                ["2026-12-06T00:00:00+00:00", "2026-12-06T09:00:00+00:00", "2026-12-07T00:00:00+00:00"], start=2):
+            run_id = conn.execute(
+                text("INSERT INTO review_runs(project_id,review_id,attempt) VALUES (:p,:r,:a) RETURNING id"),
+                {"p": w["project_id"], "r": w["review_id"], "a": attempt},
+            ).scalar_one()
+            conn.execute(
+                text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,created_at) "
+                     "VALUES (:p,:r,2,:d,:ref,:ts)"),
+                {"p": w["project_id"], "r": run_id, "d": "a" * 64,
+                 "ref": f'inline:{{"generated_at":"{generated_at}"}}', "ts": generated_at},
+            )
+    command.upgrade(cfg, "0025")  # this is the assertion that the populated upgrade completes
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0025"
+        numbered = conn.execute(
+            text("SELECT report_date, ordinal FROM reports ORDER BY report_date, ordinal")).all()
+    assert [(str(d), o) for d, o in numbered] == [("2026-12-06", 1), ("2026-12-06", 2), ("2026-12-07", 1)]
+    with pytest.raises(DBAPIError), eng.begin() as conn:  # the guard is back on for every other write
+        conn.execute(text("UPDATE reports SET ordinal = 9"))
+    command.downgrade(cfg, "0024")  # the downgrade also runs populated
+    assert "ordinal" not in {c["name"] for c in inspect(eng).get_columns("reports")}
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM reports")).scalar_one() == 3
+
+
 def test_downgrade_to_base_and_back(fresh_db_url: str) -> None:
     cfg = alembic_config(fresh_db_url)
     command.upgrade(cfg, "head")
