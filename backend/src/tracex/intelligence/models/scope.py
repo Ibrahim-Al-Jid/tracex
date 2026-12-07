@@ -10,6 +10,10 @@ and a ``ModelFile`` can only come from ``read_model_file``, which refuses
 * a file whose content no longer matches the digest the snapshot recorded;
 * anything that resolves outside the snapshot root, a symlink included.
 
+Which languages may pass comes from the ``model_visible`` flag on a language in ``engine/languages.json``. A tree
+without that file, or with it before the flag lands, keeps the built-in set in ``MODEL_LANGUAGES``, so a language
+never becomes visible to a model by accident.
+
 A refusal is a ``ScopeViolation`` carrying a fixed code. It never carries a path's content, and the
 message is the code, so nothing a file contained can reach a log or a report through it.
 
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import errno
 import hashlib
+import json
 import os
 import stat
 from collections.abc import Collection, Iterable, Sequence
@@ -31,14 +36,58 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from tracex.core.limits import Limits
+from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.observability.redaction import redact_shapes
 from tracex.intelligence.models.contracts import GenerationRequest, Message
 from tracex.modules.code_intelligence.indexer import GENERATED_MARKERS
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
 
-#: The languages the model may read. Lockfiles, JSON and other data stay with the deterministic tools.
+#: The languages the model may read before the language vocabulary says otherwise. Lockfiles, JSON and other data stay
+#: with the deterministic tools.
 MODEL_LANGUAGES: Final = frozenset({"javascript", "typescript"})
+
+#: Where the language vocabulary lives once the engine folder carries it. A language's ``model_visible`` flag decides
+#: whether a model request may contain it; a tree without the file keeps the built-in set above.
+LANGUAGES_FILE = Path("engine/languages.json")
+
+
+@dataclass(frozen=True)
+class ModelLanguages:
+    """The languages a model may read, and what was wrong with the file that said so."""
+
+    allowed: frozenset[str]
+    errors: tuple[str, ...]
+
+
+def load_model_languages(root: Path | None = None) -> ModelLanguages:
+    """Read which languages a model may see from ``engine/languages.json``.
+
+    Three answers keep the built-in set: no file (the vocabulary has not landed in this tree), a file that records no
+    ``model_visible`` flag yet (the vocabulary landed first, the flag follows), and a file that is wrong, which reports
+    its errors the way the families file does instead of half-applying. Anything else is the data's answer, so this is
+    the one place a language becomes visible to a model or stops being visible.
+    """
+    path = (root or repo_root()) / LANGUAGES_FILE
+    if not path.is_file():
+        return ModelLanguages(MODEL_LANGUAGES, ())
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return ModelLanguages(MODEL_LANGUAGES, (f"{LANGUAGES_FILE}: {exc}",))
+    languages = doc.get("languages") if isinstance(doc, dict) else None
+    if not isinstance(languages, dict) or not languages:
+        return ModelLanguages(MODEL_LANGUAGES, (f"{LANGUAGES_FILE}: no languages block",))
+    flags = {name: record.get("model_visible") for name, record in languages.items() if isinstance(record, dict)}
+    if not any(isinstance(value, bool) for value in flags.values()):
+        return ModelLanguages(MODEL_LANGUAGES, ())
+    errors = tuple(f"{LANGUAGES_FILE}: {name} records model_visible as {value!r}, which is not a boolean"
+                   for name, value in sorted(flags.items()) if value is not None and not isinstance(value, bool))
+    if errors:
+        return ModelLanguages(MODEL_LANGUAGES, errors)
+    return ModelLanguages(frozenset(name for name, value in flags.items() if value is True), ())
+
+
+MODEL_SCOPE = load_model_languages()
 
 #: Why a file is not in the plan. Fixed strings: they are the vocabulary of coverage and of the tests.
 ExclusionReason = str
@@ -118,7 +167,7 @@ def plan_files(
             reason = CODE_SHARING_DISABLED
         elif wanted is not None and f.path not in wanted:
             reason = NOT_REQUESTED
-        elif f.language not in MODEL_LANGUAGES:
+        elif f.language not in MODEL_SCOPE.allowed:
             reason = UNSUPPORTED_LANGUAGE
         elif any(m in f.path for m in GENERATED_MARKERS) or f.path.endswith((".min.js", ".d.ts")):
             reason = GENERATED_OR_VENDORED
