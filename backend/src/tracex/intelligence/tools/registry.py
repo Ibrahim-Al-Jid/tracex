@@ -312,9 +312,11 @@ def _validate_check_folder_fixtures(reg: Registry, root: Path, folder: Path, cap
     fixtures_dir = folder / "fixtures"
     if fixtures_dir.is_dir():
         for entry in sorted(p for p in fixtures_dir.iterdir()):
-            rel = entry.relative_to(folder_abs).as_posix()
+            # Written from the folder, once: "fixtures/partial", the path a reader can go and look at. The declared
+            # values are in the same shape, so this compares like with like whatever the root was given as.
+            rel = f"fixtures/{entry.name}"
             if rel not in declared.values():
-                reg.errors.append(f"{cap['id']}: fixtures/{rel} is not declared in check.json")
+                reg.errors.append(f"{cap['id']}: {rel} is not declared in check.json")
 
 
 def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> None:
