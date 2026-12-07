@@ -160,7 +160,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 ### Summary
 
 - 30 checks over 15 weaknesses, using 5 tools.
-- Support states: implemented 26, supported 4.
+- Support states: implemented 25, supported 5.
 - Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
 - Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
 
@@ -181,7 +181,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-015-django-debug | WK-015 | python | django | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-015-errorhandler-unconditional | WK-015 | javascript, typescript | express | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-015-flask-debug | WK-015 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-016-cors-any-origin-credentials | WK-016 | javascript, typescript | express | semgrep 1.187.0 | implemented | file_and_line_locator |
+| CAP-WK-016-cors-any-origin-credentials | WK-016 | javascript, typescript | express | semgrep 1.187.0 | supported | file_and_line_locator |
 | CAP-WK-016-django-cors | WK-016 | python | django | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-016-fastify-cors | WK-016 | javascript, typescript | fastify | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-016-flask-cors | WK-016 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
@@ -632,7 +632,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
       "cors"
     ]
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],

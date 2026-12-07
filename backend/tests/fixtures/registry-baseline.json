@@ -593,7 +593,7 @@
         "wk-016-cors-reflect-with-credentials.yml": "adf53922ab9693fddadff2bcfec4fa6758e5ffcaffc57b112785f5f3b81aa5d4"
       },
       "rule_id": "tracex.wk-016.cors-any-origin-with-credentials",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
