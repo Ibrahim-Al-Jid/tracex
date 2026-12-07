@@ -72,6 +72,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Account
+         * @description The caller's own name, email and avatar.
+         *
+         *     A display name is optional and sign-up does not ask for one, so the name falls back to the part of the email
+         *     before the @: a screen with a blank heading reads as a broken account, and this is the one thing the account
+         *     already knows.
+         */
+        get: operations["account_v1_account_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/account/code-sharing": {
         parameters: {
             query?: never;
@@ -109,6 +133,56 @@ export interface paths {
          * @description What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id.
          */
         get: operations["available_installations_v1_github_available_installations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/install/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Install Callback
+         * @description Register the installation GitHub just made and put the browser back on the intake screen.
+         *
+         *     The state GitHub returns is compared against the one this session was issued, and it has to be young enough to
+         *     still be the flow the user is in. The three columns are cleared first, so a replayed callback finds nothing to
+         *     match and registers nothing twice. A refusal from the read-only rule is sent back to the screen as a reason
+         *     rather than shown as an API error, because a browser arrives here and a person is looking at it.
+         */
+        get: operations["install_callback_v1_github_install_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/install/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Install Start
+         * @description Send the browser to GitHub to install the App, carrying a state only this session can answer for.
+         *
+         *     The state is random and only its hash is kept, on the session row that started the flow, so the callback can
+         *     tell a return that belongs to this session from one that does not, and a state is spent when it is used. The
+         *     project id is kept with it only to send the browser back to the screen it came from, and it is checked to be the
+         *     caller's before it is kept.
+         */
+        get: operations["install_start_v1_github_install_start_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -814,6 +888,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountOut */
+        AccountOut: {
+            /** Avatar Url */
+            avatar_url: string | null;
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ActivityOut */
         ActivityOut: {
             /** Attempts */
@@ -1624,6 +1709,26 @@ export interface operations {
             };
         };
     };
+    account_v1_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+        };
+    };
     get_code_sharing_v1_account_code_sharing_get: {
         parameters: {
             query?: never;
@@ -1693,6 +1798,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailableInstallationListOut"];
+                };
+            };
+        };
+    };
+    install_callback_v1_github_install_callback_get: {
+        parameters: {
+            query: {
+                state: string;
+                setup_action?: string;
+                installation_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_start_v1_github_install_start_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
