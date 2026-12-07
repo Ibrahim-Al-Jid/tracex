@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Button } from "../components/ui/button";
+import { useToast } from "../components/ui/toast";
 import { PageHeader } from "../components/ui/page-header";
 import { ReviewSelector, reviewLabel, useSelectedReview } from "../features/findings/ReviewSelector";
 import { useEvidenceRow, useEvidenceRows } from "../features/findings/hooks";
@@ -22,6 +23,7 @@ export function EvidencePage() {
   const project = useProject(projectId);
   const { scans, items, scanId, choose } = useSelectedReview(projectId);
   const rows = useEvidenceRows(projectId, scanId);
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const selected = params.get("evidence") ?? "";
   const detail = useEvidenceRow(projectId, scanId, selected);
@@ -46,6 +48,17 @@ export function EvidencePage() {
     if (selected === "") (rowRefs.current[target.previous] ?? explorerRef.current)?.focus();
     else panelRef.current?.focus();
   }, [selected]);
+
+  // The review keeps a location and a digest, never the source text, so the one thing a reader can take away from
+  // this panel is the locator or the digest itself.
+  async function copy(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.show({ message: `Copied the ${what}.` });
+    } catch {
+      toast.show({ message: `This browser would not let the page copy the ${what}. Select it and copy it by hand.` });
+    }
+  }
 
   const select = (id: string) => {
     if (id === selected) {
@@ -134,6 +147,23 @@ export function EvidencePage() {
                   <dd className="mt-0.5 font-mono break-all text-fg-muted">{detail.data.id}</dd>
                 </div>
               </dl>
+            )}
+            {detail.isSuccess && (
+              <div className="mt-3">
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => void copy(locatorText(detail.data.locator), "locator")}>
+                    Copy locator
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => void copy(detail.data.content_digest, "digest")}>
+                    Copy digest
+                  </Button>
+                </div>
+                {/* Said once, plainly: there is no code pane because no route returns source lines, not because this
+                    screen chose not to show them. */}
+                <p className="mt-2 text-xs text-fg-subtle">
+                  The review kept this location and a digest of what it read, not the source text, so there is no code to show here.
+                </p>
+              </div>
             )}
           </section>
         )}

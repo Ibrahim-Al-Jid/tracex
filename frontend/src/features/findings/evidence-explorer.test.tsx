@@ -188,3 +188,27 @@ describe("evidence explorer", () => {
     expect(line.textContent).not.toContain("This review");
   });
 });
+
+describe("copying evidence", () => {
+  it("copies the locator, and says so plainly when the browser refuses the copy", async () => {
+    const user = userEvent.setup();
+    const write = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
+    setup("/projects/p1/evidence", {
+      ...shell(),
+      "GET /v1/projects/p1/scans/s1/evidence": json(200, { items: [evidence("e1")], next_cursor: null }),
+      "GET /v1/projects/p1/scans/s1/evidence/e1": json(200, evidence("e1")),
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Open evidence e1" }));
+    await user.click(await screen.findByRole("button", { name: "Copy locator" }));
+    expect(write).toHaveBeenCalledWith("server/app.js, lines 6-9");
+    expect(await screen.findByText("Copied the locator.")).toBeInTheDocument();
+
+    write.mockRejectedValueOnce(new Error("blocked"));
+    await user.click(screen.getByRole("button", { name: "Copy digest" }));
+    expect(await screen.findByText(/would not let the page copy the digest/)).toBeInTheDocument();
+    // Why there is no code here, said once, rather than a pane that pretends the source is missing.
+    expect(screen.getByText(/no code to show here/)).toBeInTheDocument();
+  });
+});
