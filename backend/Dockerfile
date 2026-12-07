@@ -8,7 +8,6 @@ COPY backend/alembic.ini /app/backend/alembic.ini
 COPY configs /app/configs
 COPY engine /app/engine
 COPY rules /app/rules
-COPY capabilities /app/capabilities
 # The lock is the full closure and every pin carries the sha256 of every file PyPI publishes, so it is installed
 # as requirements with hash checking on; the project itself then goes in without dependencies, because they are
 # already there and pip cannot hash-check an editable local path. The `docker` CI job builds this image.

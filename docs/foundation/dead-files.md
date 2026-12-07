@@ -11,7 +11,7 @@ pull requests, one per group, each quoting the evidence here.
   For each file, its name, and for Python and TypeScript its module stem, was searched across every text file in the
   repository. A candidate is a file whose name no other file mentions.
 - The loaders that read files without naming them, so a file reached that way is not dead: the registry reads
-  `engine/weaknesses/`, `engine/checks/` and `engine/tools/` by directory and every `rules/*/manifest.json`; the
+  `engine/weaknesses/`, `capabilities/` and `engine/tools/` by directory and every `rules/*/manifest.json`; the
   analyzer runner reads `profiles/<name>.json` by the profile a tool definition names; pytest and vitest collect test
   files by pattern; alembic reads `script.py.mako`.
 - The plan, to tell "unused today" from "needed later": `TraceX_Blueprint/02-architecture.md` (the backend layout and
