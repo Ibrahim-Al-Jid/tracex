@@ -73,7 +73,7 @@ Determine availability per asset and revision. Store routing decisions internall
 For Phase 5, a verified live authorization and accepted scan plan permit a distinct dynamic perspective. Without those, URL-only remains insufficient. Evidence from different deployments or revisions MUST NOT be linked merely by URL or route name.
 
 ## Output contract and interface
-Reports expose saved findings, validation state, severity, confidence, priority, evidence locators, affected asset/revision, remediation guidance, coverage and exclusions. JSON starts in Phase 1; PDF and optional SARIF in Phase 4. Report exports and dashboard use the same immutable report projection. [Data contracts](../../TraceX_Blueprint/03-data-and-contracts.md) owns exact fields.
+Reports expose saved findings, validation state, severity, confidence, priority, evidence locators, affected asset/revision, remediation guidance, coverage and exclusions. JSON starts in Phase 1; PDF and optional SARIF in Phase 4. Report exports and dashboard use the same immutable report projection. [Data contracts](03-data-and-contracts.md) owns exact fields.
 ## Product interfaces
 
 ### Account dashboard and sidebar
