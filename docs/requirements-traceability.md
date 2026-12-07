@@ -24,7 +24,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-016 | TRX-14 | F1 | TEST-009 | unproven | Phase 4 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
 | REQ-017 | TRX-15 | F2 | TEST-009 | unproven | Phase 4 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
 | REQ-018 | TRX-21 | D1/D2 | TEST-010/012 | unproven | Phase 5 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
-| REQ-019 | TRX-19/22 | M1 | TEST-011 |
+| REQ-019 | TRX-19/22 | M1 | TEST-011 | partial | The advisory refresh is built and scheduled: `scripts/advisory_snapshot.py`, `.github/workflows/advisory-refresh.yml`, `backend/tests/test_dependency_scan.py`. Scheduled reviews are Phase 6 and not built (`docs/foundation/known-gaps.md`). |
 | REQ-020 | TRX-17 | TM1 | TEST-011 |
 | REQ-021 | TRX-16/20 | P3/X1 | TEST-005/013 |
 | REQ-022 | TRX-23 | P1/Q1/O1/O3 and every phase | TEST-012/014 |
