@@ -45,6 +45,16 @@
   --color-brand-foreground: var(--color-accent-fg);
   --color-muted: var(--color-surface-raised);
 
+  /* motion: three durations and one curve, so no component invents its own timing */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* what Tailwind's transition utilities use when a component does not name a duration */
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: var(--motion-ease);
+
   --radius-xs: 3px;
   --radius-sm: 5px;
   --radius-md: 8px;
