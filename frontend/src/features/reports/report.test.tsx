@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
@@ -43,12 +43,32 @@ const report = {
   not_applicable: [], limitations: ["check CHK-002 did not run: no supported lockfile found"],
 };
 
+const twoFindings = {
+  ...report,
+  findings: [
+    report.findings[0],
+    {
+      ...report.findings[0],
+      finding_id: "f2",
+      weakness_id: "WK-002",
+      severity: "low",
+      priority: "P3",
+      locator: { path: "src/app.js", start_line: 9, end_line: 9 },
+      needs_review: false,
+      validation_state: "validated",
+      suggested_resolution: "Pin the dependency.",
+      evidence: [],
+    },
+  ],
+};
+
 describe("report screen (B3)", () => {
   it("renders the evidence card, the Needs Review label and coverage", async () => {
     setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, report) });
 
     expect(await screen.findByRole("heading", { name: "Review results" })).toBeInTheDocument();
-    expect(screen.getByText("WK-001")).toBeInTheDocument();
+    // The check id reads in the row's provenance and again as an option in the check filter, so neither is assumed unique.
+    expect(screen.getAllByText("WK-001").length).toBeGreaterThan(0);
     // The finding card and its evidence row both name the place, in the same words.
     expect(screen.getAllByText("src/session.js, line 42").length).toBeGreaterThan(0);
     // The chip on the finding, and a summary that keeps the total and the needs-review subset apart.
@@ -91,6 +111,39 @@ describe("report screen (B3)", () => {
     // The full evidence list stays reachable from the results, on this review, as the expert tool it is.
     expect(screen.getByRole("link", { name: "Browse all evidence of this review" }))
       .toHaveAttribute("href", "/projects/p1/evidence?review=s1");
+  });
+
+  it("narrows by severity from the address, counts what is left, and clears every narrowing in one go", async () => {
+    setup("/projects/p1/reviews/s1?severity=low", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, twoFindings),
+    });
+
+    const table = await screen.findByRole("table", { name: "Findings" });
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(2));
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 2 shown");
+    expect(screen.getByLabelText("Severity")).toHaveValue("low");
+    expect(within(table).getByRole("row", { selected: true })).toHaveTextContent("src/app.js");
+
+    // Clearing them puts every finding back and empties the controls that carried them.
+    await userEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
+    expect(screen.queryByText(/shown/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Severity")).toHaveValue("");
+  });
+
+  it("narrows by check from the address, and by file from the box beside it", async () => {
+    setup("/projects/p1/reviews/s1?check=WK-002", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, twoFindings),
+    });
+
+    const table = await screen.findByRole("table", { name: "Findings" });
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(2));
+    expect(screen.getByLabelText("Check")).toHaveValue("WK-002");
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 2 shown");
+
+    // The file box narrows what is left, and a path that matches nothing says so instead of showing a stale row.
+    await userEvent.type(screen.getByLabelText("File"), "nothing-here");
+    await waitFor(() => expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument());
   });
 
   it("shows every finding by default, and narrows only when the reader asks", async () => {

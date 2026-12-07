@@ -125,13 +125,32 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
   const [params, setParams] = useSearchParams();
   const chosen = params.get("show");
   const filter: Filter = FILTERS.some((f) => f.value === chosen) ? (chosen as Filter) : "all";
-  const setFilter = (next: Filter) => {
+  // Every narrowing lives in the address under its own name, so a link can carry the three of them and a reload lands on
+  // the same rows.
+  const severity = params.get("severity") ?? "";
+  const check = params.get("check") ?? "";
+  const file = params.get("file") ?? "";
+  const setParam = (key: string, next: string) => {
     const search = new URLSearchParams(params);
-    if (next === "all") search.delete("show");
-    else search.set("show", next);
+    if (next === "") search.delete(key);
+    else search.set(key, next);
     setParams(search, { replace: true });
   };
-  const rows = filter === "all" ? findings : findings.filter((f) => f.validation_state === filter);
+  const setFilter = (next: Filter) => setParam("show", next === "all" ? "" : next);
+  const resetFilters = () => {
+    const search = new URLSearchParams(params);
+    for (const key of ["show", "severity", "check", "file"]) search.delete(key);
+    setParams(search, { replace: true });
+  };
+  // The choices offered are the ones this review actually has, so a filter cannot be set to something with no rows.
+  const severities = [...new Set(findings.map((f) => f.severity))].sort();
+  const checks = [...new Set(findings.map((f) => f.weakness_id))].sort();
+  const rows = findings.filter((f) =>
+    (filter === "all" || f.validation_state === filter)
+    && (severity === "" || f.severity === severity)
+    && (check === "" || f.weakness_id === check)
+    && (file === "" || locatorText(f.locator).toLowerCase().includes(file.toLowerCase())));
+  const narrowed = rows.length !== findings.length;
   // The row a reader picked, and the finding its detail pane shows. The first row stands in until one is picked, so the
   // pane is never empty while the review has findings.
   const [picked, setPicked] = useState<string | null>(null);
@@ -144,16 +163,62 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-2">
         <h2 id="findings-h" className="text-base font-semibold">Findings</h2>
         {findings.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Label htmlFor="findings-filter" className="mb-0">Show</Label>
-            <select
-              id="findings-filter"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value as Filter)}
-              className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
-            >
-              {FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <Label htmlFor="findings-filter" className="mb-0">Show</Label>
+              <select
+                id="findings-filter"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as Filter)}
+                className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+              >
+                {FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="findings-severity" className="mb-0">Severity</Label>
+              <select
+                id="findings-severity"
+                value={severity}
+                onChange={(e) => setParam("severity", e.target.value)}
+                className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+              >
+                <option value="">Any severity</option>
+                {severities.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="findings-check" className="mb-0">Check</Label>
+              <select
+                id="findings-check"
+                value={check}
+                onChange={(e) => setParam("check", e.target.value)}
+                className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+              >
+                <option value="">Any check</option>
+                {checks.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="findings-file" className="mb-0">File</Label>
+              <input
+                id="findings-file"
+                type="search"
+                value={file}
+                onChange={(e) => setParam("file", e.target.value)}
+                placeholder="path"
+                className="h-8 w-36 rounded-md border border-border-control bg-surface px-2 font-mono text-xs text-fg"
+              />
+            </div>
+            {narrowed && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex h-8 items-center rounded-md px-2 text-xs text-fg-muted underline hover:text-fg"
+              >
+                Reset filters
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -168,8 +233,8 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
       ) : (
         <>
           {/* The count is stated once, in the summary above; this line adds only what a filter changed. */}
-          {rows.length !== findings.length && (
-            <p className="mt-1 text-xs text-fg-subtle">
+          {narrowed && (
+            <p role="status" className="mt-1 text-xs text-fg-subtle">
               {rows.length} of {findings.length} shown
             </p>
           )}
