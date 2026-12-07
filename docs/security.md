@@ -782,7 +782,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
       "/work/checks/internal_checks.py"
     ]
   ],
-  "rule_pack": "internal-checks",
   "builtin_rules": {
     "ic.npm.lifecycle-script": "WK-003",
     "ic.npm.unpinned-dependency-range": "WK-003",
@@ -832,7 +831,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
       "/work/db"
     ]
   ],
-  "rule_pack": "dependency",
   "builtin_rules": {
     "osv.npm.advisory-match": "WK-002"
   },
