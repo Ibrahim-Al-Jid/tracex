@@ -88,6 +88,8 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("DELETE", "/v1/model-connections/{connection_id}", ACCOUNT, ACCOUNT_SCOPE, "Revoke a connection"),
     RoutePolicy("GET", "/v1/github/install/start", ACCOUNT, NO_SCOPE,
                 "Send the browser to GitHub to install the App, with a state bound to this session"),
+    RoutePolicy("GET", "/v1/github/install/callback", ACCOUNT, NO_SCOPE,
+                "Take the browser back from GitHub, check the state, and register the installation"),
     RoutePolicy("POST", "/v1/github/installations", ACCOUNT, NO_SCOPE, "Register a GitHub App installation (read-only)"),
     RoutePolicy("GET", "/v1/github/installations", ACCOUNT, NO_SCOPE, "List the caller's GitHub installations"),
     RoutePolicy("GET", "/v1/github/installations/{github_connection_id}/repositories", ACCOUNT, ACCOUNT_SCOPE,

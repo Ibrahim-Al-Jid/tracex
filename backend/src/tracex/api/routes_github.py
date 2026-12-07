@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hmac
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, Path, Query
 from fastapi.responses import RedirectResponse
@@ -12,7 +14,7 @@ from sqlalchemy import Connection, text
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
-from tracex.core.errors import Unavailable
+from tracex.core.errors import DomainError, Forbidden, Unavailable, Unprocessable
 from tracex.core.ids import new_token
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.modules.assets import service as assets
@@ -25,6 +27,27 @@ from tracex.security.session_policy import hash_token
 #: this API rather than to a page that has to be maintained by hand.
 GITHUB_INSTALL_URL = "https://github.com/apps/{slug}/installations/new"
 INSTALL_CALLBACK_PATH = "/v1/github/install/callback"
+#: How long a started install stays usable. A browser left open for longer comes back to an expired state, not to a
+#: connection nobody is watching for.
+INSTALL_STATE_TTL_SECONDS = 10 * 60
+
+
+def web_base(settings: Any) -> str:
+    """The origin the browser is sent back to: the app's own, which is the first allowed origin."""
+    origins = settings.allowed_origins
+    if not origins:
+        raise Unavailable("No web origin is configured, so there is nowhere to send the browser back to.")
+    return origins[0].rstrip("/")
+
+
+def intake_url(base: str, project_id: Any, *, connection_id: str | None = None, error: str | None = None) -> str:
+    """The intake screen the flow came from, saying either which connection was made or why none was."""
+    path = f"/projects/{project_id}/intake" if project_id is not None else "/projects"
+    if connection_id is not None:
+        return f"{base}{path}?" + urlencode({"github_connection": connection_id})
+    if error is not None:
+        return f"{base}{path}?" + urlencode({"github_error": error})
+    return f"{base}{path}"
 
 
 class InstallationIn(BaseModel):
@@ -125,6 +148,45 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
                  "github_install_started_at=:n WHERE id=:s"),
             {"h": hash_token(state), "p": project_id, "n": d.now(), "s": p.session_id})
         return RedirectResponse(GITHUB_INSTALL_URL.format(slug=slug) + f"?state={state}", status_code=302)
+
+    @app.get(INSTALL_CALLBACK_PATH, status_code=302)
+    def install_callback(state: str = Query(min_length=1, max_length=200),
+                         setup_action: str = Query(default="install", max_length=20),
+                         installation_id: str | None = Query(default=None, max_length=20),
+                         p: Principal = Depends(principal_dep),
+                         conn: Connection = Depends(conn_dep)) -> RedirectResponse:
+        """Register the installation GitHub just made and put the browser back on the intake screen.
+
+        The state GitHub returns is compared against the one this session was issued, and it has to be young enough to
+        still be the flow the user is in. The three columns are cleared first, so a replayed callback finds nothing to
+        match and registers nothing twice. A refusal from the read-only rule is sent back to the screen as a reason
+        rather than shown as an API error, because a browser arrives here and a person is looking at it.
+        """
+        row = conn.execute(
+            text("SELECT github_install_state_hash, github_install_project_id, github_install_started_at "
+                 "FROM sessions WHERE id=:s FOR UPDATE"), {"s": p.session_id}).one()
+        stored, project_id, started = (row.github_install_state_hash, row.github_install_project_id,
+                                       row.github_install_started_at)
+        conn.execute(
+            text("UPDATE sessions SET github_install_state_hash=NULL, github_install_project_id=NULL, "
+                 "github_install_started_at=NULL WHERE id=:s"), {"s": p.session_id})
+        if (not stored or started is None or not hmac.compare_digest(stored, hash_token(state))
+                or (d.now() - started).total_seconds() > INSTALL_STATE_TTL_SECONDS):
+            raise Forbidden("The install request is not one this session started, or it has expired.",
+                            code="github_install_state_invalid")
+        base = web_base(d.settings)
+        if setup_action == "request":
+            # An organisation that approves installs by request answers before the installation exists: there is
+            # nothing to register yet, and the screen says the request is waiting rather than showing a connection.
+            return RedirectResponse(intake_url(base, project_id, error="github_install_requested"), status_code=302)
+        if setup_action not in {"install", "update"} or not installation_id or not installation_id.isdigit():
+            raise Unprocessable("GitHub did not say which installation to register.",
+                                code="github_install_incomplete")
+        try:
+            connection = service.register_installation(conn, client, p.account_id, installation_id)
+        except DomainError as exc:
+            return RedirectResponse(intake_url(base, project_id, error=exc.code), status_code=302)
+        return RedirectResponse(intake_url(base, project_id, connection_id=str(connection.id)), status_code=302)
 
     @app.post("/v1/github/installations", status_code=201, response_model=InstallationOut)
     def register_installation(body: InstallationIn, idempotency_key: idempotency.IdempotencyKey,
