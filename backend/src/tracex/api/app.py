@@ -27,7 +27,7 @@ from tracex.api import (
     routes_scans,
     routes_uploads,
 )
-from tracex.api.deps import Deps
+from tracex.api.deps import COMMITTED_EARLY, Deps
 from tracex.api.errors import status_for
 from tracex.core.errors import (
     CommitOnError,
@@ -156,7 +156,10 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
                         raise
                 committed = True
             finally:
-                routes_extra.finish_secret_changes(c, secrets, committed=committed)
+                # A route that committed inside itself (commit_before_answering) has committed too, even if it then
+                # failed: the secret cleanup must keep the reference the stored row names, not the one it replaced.
+                routes_extra.finish_secret_changes(
+                    c, secrets, committed=committed or bool(c.info.pop(COMMITTED_EARLY, False)))
 
     def check_principal(request: Request, conn: Connection) -> Principal:
         p = sessions.resolve(conn, request.cookies.get(COOKIE_NAME), now())

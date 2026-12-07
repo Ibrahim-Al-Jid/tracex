@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection
 
 from tracex.api import idempotency
-from tracex.api.deps import Deps
+from tracex.api.deps import Deps, commit_before_answering
 from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
 from tracex.modules.reviews import service
@@ -153,6 +153,9 @@ def register(app: FastAPI, d: Deps) -> None:
                              model_connection_id=body.model_connection_id)
         view = ScanCreatedOut(scan_id=str(rid))
         done.record(status_code=202, body=view.model_dump())
+        # The caller may read this scan as soon as it has the id, so the row has to be committed before this answer
+        # leaves: the teardown that would otherwise commit it runs after the response has been sent.
+        commit_before_answering(conn)
         return view
 
     @app.get("/v1/projects/{project_id}/scans", response_model=ScanListOut)

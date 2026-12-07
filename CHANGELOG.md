@@ -1,6 +1,20 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: a scan is readable the moment the API names it (owner 1)
+`POST /v1/projects/{project_id}/scans` answered 202 with the new scan id, but the row was committed in the request
+dependency's teardown, which runs after the response has been sent, so a caller that read
+`GET .../scans/{scan_id}/status` straight away could get 404 for a scan that already existed. The docker smoke on main
+did exactly that, 15 ms after the 202, and passed on a rerun. The create route now commits before it answers
+(`commit_before_answering`), and `conn_dep` counts that commit as the request's, so the secret cleanup after a route
+that fails later still keeps the reference the stored row names. No route, response shape or schema changed, and the
+smoke script is untouched: the same request sequence now finds the scan. Covered by a test that reads the tables on a
+second connection at the moment the response starts, and that fails without the commit.
+
+The other create routes (`POST /v1/projects`, upload intents, `artifacts/finalize`) still commit at teardown and have
+the same window; this change is the route whose id the smoke reads back immediately, and each of the others is one call
+at its own commit point when it is next touched.
+
 ## Unreleased: an unhandled error keeps its stack in the log (owner 1)
 The JSON log line of a record that carried an exception said `exc_type` and nothing else, so a failure inside a running
 container named the exception's type and not one frame of where it was raised. The line now also carries
