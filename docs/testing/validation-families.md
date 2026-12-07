@@ -35,3 +35,12 @@ behind its observation is only `implemented`, whatever its family says. That is 
 | WK-017 | `rule` | a dependency taken from a git, URL or path source | no: its capability is `implemented` |
 | WK-018 | `rule` | a lockfile entry resolved over http:// or git:// | no: its capability is `implemented` |
 | WK-019 | `rule` | an .npmrc that turns TLS checking off or points at http:// | no: its capability is `implemented` |
+
+## What this page does not say
+
+It does not say a weakness is well detected. A family decides the last step of validation, not whether the check
+behind a candidate is any good: that is the capability record's `support_state`, its fixtures and its limitations, and
+the [coverage matrix](../security-analysis/coverage-matrix.md) is where the two are read together. It also does not
+say a family is complete. `rule` and `advisory` are the two families with predicates today; a weakness that needs a
+third kind of evidence is recorded as `none` and waits for its predicates and tests, which is the Blueprint's rule and
+not a gap in this table.
