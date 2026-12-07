@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04T21:41:44Z
 - Commit: 20d3914
-- Command: `sh -c 'cd apps/web && TRACEX_REAL_MODEL_KEY="$(cat "$KEY_FILE")" TRACEX_REAL_MODEL_PROVIDER=openrouter npm run test:e2e:real -- model-journey'`
+- Command: `sh -c 'cd frontend && TRACEX_REAL_MODEL_KEY="$(cat "$KEY_FILE")" TRACEX_REAL_MODEL_PROVIDER=openrouter npm run test:e2e:real -- model-journey'`
 - Exit code: 0
 - Duration: 13.7 s
 

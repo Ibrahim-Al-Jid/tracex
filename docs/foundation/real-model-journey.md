@@ -4,7 +4,7 @@ Status: **prepared, not run.** The spec exists and is skipped without a key. Nob
 
 ## What it is
 
-`apps/web/e2e/real/model-journey.real-model.spec.ts` is the twin of `model-scan.real.spec.ts` with a real provider in place of the offline `fake` one. In one browser session, on a throwaway account, it:
+`frontend/e2e/real/model-journey.real-model.spec.ts` is the twin of `model-scan.real.spec.ts` with a real provider in place of the offline `fake` one. In one browser session, on a throwaway account, it:
 
 1. adds a connection for the provider named in the environment, typing the key only into the API key field, and checks the field is empty afterwards;
 2. verifies the connection and waits for `ready`;
@@ -18,7 +18,7 @@ It skips itself when `TRACEX_REAL_MODEL_KEY` is not set, so the `web-e2e-real` C
 
 ## How to run it
 
-Bring up the same stack the `web-e2e-real` job uses (PostgreSQL, migrations, the API on 127.0.0.1:8000, one worker with the pinned Semgrep and OSV-Scanner). Then, from `apps/web`:
+Bring up the same stack the `web-e2e-real` job uses (PostgreSQL, migrations, the API on 127.0.0.1:8000, one worker with the pinned Semgrep and OSV-Scanner). Then, from `frontend`:
 
 ```
 TRACEX_REAL_MODEL_KEY=<key> TRACEX_REAL_MODEL_PROVIDER=openrouter npm run test:e2e:real -- model-journey

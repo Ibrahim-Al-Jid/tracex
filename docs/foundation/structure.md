@@ -43,7 +43,7 @@ findings (what counts as one instance, when a finding is reopened) can be implem
 other. Extraction is the single biggest structural improvement available.
 
 **c. The generated contract files are committed, and CI checks them.** `contracts/openapi/tracex.openapi.json` is
-checked in CI by `backend/scripts/export_openapi.py --check`, and `apps/web/src/generated/schema.d.ts` by
+checked in CI by `backend/scripts/export_openapi.py --check`, and `frontend/src/generated/schema.d.ts` by
 `npm run check:types`. Both stay committed (decided 3 Dec 2026): a checkout typechecks and a reviewer sees the contract
 change in the diff without running the generator first, and CI fails when a committed file no longer matches the app.
 The cost is that every pull request touching the API regenerates both and conflicts with every other such pull request,

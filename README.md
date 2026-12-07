@@ -45,14 +45,14 @@ python -m venv .venv && . .venv/bin/activate          # Windows PowerShell: .ven
 pip install --require-hashes -r backend/requirements.lock
 pip install --no-deps -e "backend[dev]"
 cd backend && python -m pytest tests -q               # backend tests
-cd ../apps/web && npm ci && npm test && npm run build # web tests and build
+cd ../frontend && npm ci && npm test && npm run build # web tests and build
 ```
 Two test modules run the real analyser in the sandbox (`tests/test_pipeline_e2e.py` and the worker tests in `tests/test_api_flow.py`). They need bubblewrap and Semgrep 1.187.0 at `/tmp/sg`; without them those tests are skipped, not failed, so a fresh clone is green without the tool. To run them:
 ```bash
 sudo apt-get install -y bubblewrap                     # Linux only; the sandbox needs namespaces, so use WSL on Windows
 python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0   # exactly what CI does
 ```
-Run the API by hand: set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32+ characters) and `TRACEX_COOKIE_SECURE=false` for plain http, run `alembic upgrade head` in `backend/`, then `uvicorn --factory tracex.api.main:create`. `npm run dev` in `apps/web` proxies `/v1` and `/auth` to port 8000.
+Run the API by hand: set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32+ characters) and `TRACEX_COOKIE_SECURE=false` for plain http, run `alembic upgrade head` in `backend/`, then `uvicorn --factory tracex.api.main:create`. `npm run dev` in `frontend` proxies `/v1` and `/auth` to port 8000.
 
 ## Configuration
 Copy `.env.example` to `.env` and fill what you need; it lists every setting the code reads. Password reset sends mail over SMTP (ADR-021): set `TRACEX_SMTP_HOST`
@@ -78,7 +78,7 @@ its users the corresponding source.
 ## Where things are
 - `TraceX_Blueprint/`: product and engineering design.
 - `docs/`: [documentation index](docs/README.md), [roadmap](docs/roadmap.md), [status](docs/project-status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
-- `backend/`, `apps/web/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
+- `backend/`, `frontend/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
 - `engine/`, `capabilities/`, `rules/`: detection knowledge. The weakness records, the tool definitions and the pinned
   advisory data are in `engine/`; the checks and their rules are still in `capabilities/` and `rules/` until they move.
 - `contracts/`, `configs/`: API contracts and configuration.
