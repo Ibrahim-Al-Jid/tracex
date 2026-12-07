@@ -213,7 +213,12 @@ def evaluate(subject: Subject) -> Decision:
     family = FAMILY_PREDICATES.get(subject.weakness_id)
     predicates = [_resolves(subject), _in_scope(subject), _deterministic(subject), _supported(subject)]
     if not family:  # absent, or recorded as a family with no predicates: both are "nothing to check against"
-        predicates.append(Predicate("family_predicates_defined", "unknown", f"{subject.weakness_id} has no validation predicates yet"))
+        # "none" is an answer, not a gap: a weakness recorded that way is not waiting for predicates to be written.
+        recorded_none = FAMILIES.mapping.get(subject.weakness_id) == "none"
+        predicates.append(Predicate(
+            "family_predicates_defined", "unknown",
+            f"{subject.weakness_id} is recorded with no validation predicates" if recorded_none
+            else f"{subject.weakness_id} has no validation predicates yet"))
     else:
         predicates += [p(subject) for p in family]
     by = {p.name: p for p in predicates}

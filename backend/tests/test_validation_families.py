@@ -269,6 +269,19 @@ def test_a_weakness_recorded_as_a_family_with_no_predicates_cannot_reach_validat
     assert "family_predicates_defined" in [p.name for p in decision.predicates if p.state != "pass"]
 
 
+def test_a_weakness_recorded_as_none_does_not_read_as_waiting_for_predicates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``none`` is deliberate, so its sentence is not "yet": nothing is coming for it."""
+    monkeypatch.setitem(policy.FAMILIES.mapping, "WK-997", "none")
+    subject = WK_001.subject("supported")
+    recorded_none = policy.Subject(weakness_id="WK-997", observations=subject.observations, line_counts=subject.line_counts,
+                                   eligible_paths=subject.eligible_paths, rule_refs=subject.rule_refs)
+    rationale = " ".join(p.detail for p in policy.evaluate(recorded_none).predicates)
+    assert "recorded with no validation predicates" in rationale, rationale
+    assert "yet" not in rationale, rationale
+
+
 def test_a_weakness_the_policy_has_never_heard_of_cannot_reach_validated() -> None:
     subject = WK_001.subject("supported")
     unknown = policy.Subject(weakness_id="WK-998", observations=subject.observations, line_counts=subject.line_counts,
