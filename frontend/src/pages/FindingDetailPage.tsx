@@ -44,11 +44,11 @@ export function FindingDetailPage() {
     <section aria-labelledby="finding-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <Link to={backTo} className="inline-flex min-h-6 items-center hover:text-fg-muted">Review results</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         {/* The finding names itself, the way the heading does; its id is in provenance. */}
         <span aria-current="page" className="text-fg-muted">
           {ruleTitle(finding.data?.weakness_id ?? "") ?? "Finding"}
@@ -107,7 +107,7 @@ export function FindingDetailPage() {
             {/* Where the check looked, in the words the rest of the app uses. A locator alone is not proof of exploitability. */}
             {where !== null && (
               <p className="mt-3 flex items-center gap-2 font-mono text-xs text-fg-muted">
-                <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+                <FileCode2 size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
                 <span className="break-all">{where}</span>
               </p>
             )}
@@ -162,7 +162,7 @@ export function FindingDetailPage() {
                 {groups.map((group) => (
                   <li key={group.location} className="tx-panel p-4">
                     <p className="flex flex-wrap items-center gap-2">
-                      <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+                      <FileCode2 size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
                       <span className="min-w-0 break-all font-mono text-xs text-fg-muted">{group.location}</span>
                       <span className="ml-auto text-xs text-fg-subtle">
                         {group.rows.length} {group.rows.length === 1 ? "observation" : "observations"} at this location

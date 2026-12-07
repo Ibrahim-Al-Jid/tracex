@@ -103,7 +103,7 @@ export function ProjectOverviewPage() {
     <section aria-labelledby="overview-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">{p.name}</span>
       </nav>
 
@@ -118,17 +118,17 @@ export function ProjectOverviewPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setRenaming(true)}>
-            <Pencil size={13} aria-hidden="true" /> Rename
+            <Pencil size={14} aria-hidden="true" /> Rename
           </Button>
           <Button variant="outline" size="sm" asChild>
             <Link to={`/projects/${projectId}/intake`}>
-              <FolderGit2 size={13} aria-hidden="true" /> Import from GitHub
+              <FolderGit2 size={14} aria-hidden="true" /> Import from GitHub
             </Link>
           </Button>
           {latest && (
             <Button variant="outline" size="sm" asChild>
               <Link to={`/projects/${projectId}/scans/${latest.scan_id}`}>
-                Latest scan <ArrowRight size={13} aria-hidden="true" />
+                Latest scan <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </Button>
           )}
@@ -143,7 +143,7 @@ export function ProjectOverviewPage() {
         <section aria-labelledby="start-h" className="tx-panel">
           <div className="border-b border-border px-5 py-4">
             <h2 id="start-h" className="flex items-center gap-2 text-base font-semibold">
-              <PlayCircle size={17} aria-hidden="true" className="text-accent" /> Start a review
+              <PlayCircle size={16} aria-hidden="true" className="text-accent" /> Start a review
             </h2>
             <p className="mt-1 text-xs text-fg-muted">The review uses the latest upload for the selected source when analysis starts.</p>
           </div>
@@ -226,7 +226,7 @@ export function ProjectOverviewPage() {
               {scans.data.items.map((s) => (
                 <li key={s.scan_id}>
                   <Link to={`/projects/${projectId}/scans/${s.scan_id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-hover">
-                    <ScrollText size={15} aria-hidden="true" className="text-fg-subtle" />
+                    <ScrollText size={16} aria-hidden="true" className="text-fg-subtle" />
                     <span className="min-w-0 flex-1">
                       {/* A review is named by when it ran, not by its id: the id is in the address this row opens. */}
                       <span className="block text-xs text-fg">

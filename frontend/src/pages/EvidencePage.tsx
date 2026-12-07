@@ -62,9 +62,9 @@ export function EvidencePage() {
     <section aria-labelledby="evidence-explorer-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">Evidence</span>
       </nav>
 
@@ -86,7 +86,7 @@ export function EvidencePage() {
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
         <div className="mt-6 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-          <Fingerprint size={22} aria-hidden="true" className="mx-auto text-fg-subtle" />
+          <Fingerprint size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
           <p className="mt-3 text-sm font-medium">This project has no reviews yet</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">Evidence is stored with the review that produced it.</p>
           <Button variant="outline" size="sm" className="mt-3" asChild>
@@ -100,7 +100,7 @@ export function EvidencePage() {
           <section id="selected-evidence" aria-labelledby="selected-evidence-h" className="tx-panel tx-evidence-detail p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h2 id="selected-evidence-h" ref={panelRef} tabIndex={-1} className="flex items-center gap-2 text-base font-semibold">
-                <Fingerprint size={17} aria-hidden="true" className="text-accent" /> Selected evidence
+                <Fingerprint size={16} aria-hidden="true" className="text-accent" /> Selected evidence
               </h2>
               <Button variant="ghost" size="sm" onClick={() => select("")}>Close</Button>
             </div>
@@ -153,7 +153,7 @@ export function EvidencePage() {
               <ul aria-label="Evidence records" className="tx-panel p-1">
                 {loaded.map((e) => (
                   <li key={e.id} className="tx-project-row flex flex-wrap items-center gap-3 rounded-lg px-3 py-3" data-selected={selected === e.id}>
-                    <span aria-hidden="true" className="tx-icon-tile size-8"><FileCode2 size={15} /></span>
+                    <span aria-hidden="true" className="tx-icon-tile size-8"><FileCode2 size={16} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="font-mono text-xs break-all text-fg">{locatorText(e.locator)}</p>
                       <p className="mt-1 text-xs text-fg-subtle">

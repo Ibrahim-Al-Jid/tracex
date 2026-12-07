@@ -19,7 +19,7 @@ const stateTone: Record<string, BadgeTone> = {
 function ProjectCard({ id, name, state, createdAt }: { id: string; name: string; state: string; createdAt: string }) {
   return (
     <li className="tx-project-row relative flex items-center gap-3 rounded-lg px-4 py-3 transition-colors sm:gap-4">
-      <span aria-hidden="true" className="tx-icon-tile size-10"><Folder size={18} /></span>
+      <span aria-hidden="true" className="tx-icon-tile size-10"><Folder size={16} /></span>
       <div className="min-w-0 flex-1">
         <Link
           to={`/projects/${id}/overview`}
@@ -30,7 +30,7 @@ function ProjectCard({ id, name, state, createdAt }: { id: string; name: string;
         <p className="mt-1 font-mono text-xs text-fg-subtle">Created {formatDate(createdAt)}</p>
       </div>
       <Badge tone={stateTone[state] ?? "neutral"}>{state}</Badge>
-      <ArrowUpRight size={15} aria-hidden="true" className="shrink-0 text-accent" />
+      <ArrowUpRight size={16} aria-hidden="true" className="shrink-0 text-accent" />
     </li>
   );
 }
@@ -104,7 +104,7 @@ export function ProjectsPage() {
 
           {q.isSuccess && items.length === 0 && (
             <div className="rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-              <ShieldQuestion size={22} aria-hidden="true" className="mx-auto text-fg-subtle" />
+              <ShieldQuestion size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
               <p className="mt-3 text-sm font-medium">No projects yet</p>
               <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">
                 Create a project to upload a codebase, run a review, and keep its evidence and reports together.
@@ -123,7 +123,7 @@ export function ProjectsPage() {
 
         <aside className="tx-panel p-5" aria-labelledby="create-project-h">
           <h2 id="create-project-h" className="flex items-center gap-3 text-sm font-semibold">
-            <span aria-hidden="true" className="tx-icon-tile size-9"><FolderPlus size={17} /></span> New project
+            <span aria-hidden="true" className="tx-icon-tile size-9"><FolderPlus size={16} /></span> New project
           </h2>
           {showForm ? (
             <>

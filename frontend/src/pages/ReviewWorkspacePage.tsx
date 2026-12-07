@@ -28,9 +28,9 @@ export function ReviewWorkspacePage() {
   const breadcrumb = (
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
       <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-      <ChevronRight size={12} aria-hidden="true" />
+      <ChevronRight size={14} aria-hidden="true" />
       <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
-      <ChevronRight size={12} aria-hidden="true" />
+      <ChevronRight size={14} aria-hidden="true" />
       <span aria-current="page" className="text-fg-muted">Review results</span>
     </nav>
   );
@@ -99,7 +99,7 @@ export function ReviewWorkspacePage() {
                 .finally(() => setExporting(false));
             }}
           >
-            <Download size={13} aria-hidden="true" /> {exporting ? "Exporting..." : "Export JSON"}
+            <Download size={14} aria-hidden="true" /> {exporting ? "Exporting..." : "Export JSON"}
           </Button>
         </div>
       </div>

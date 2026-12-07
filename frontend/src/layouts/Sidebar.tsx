@@ -17,7 +17,7 @@ function NavRow({ to, icon: Icon, children, onNavigate }: { to: string; icon: ty
         )
       }
     >
-      <Icon size={15} aria-hidden="true" className="shrink-0" />
+      <Icon size={16} aria-hidden="true" className="shrink-0" />
       {children}
     </NavLink>
   );
@@ -63,7 +63,7 @@ export function SidebarContent({
           onClick={onNavigate}
           className="tx-rail-link flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm"
         >
-          <FolderPlus size={15} aria-hidden="true" className="shrink-0" />
+          <FolderPlus size={16} aria-hidden="true" className="shrink-0" />
           New Project
         </Link>
         <NavRow to="/settings" icon={Settings2} onNavigate={onNavigate}>Settings</NavRow>
@@ -93,7 +93,7 @@ export function SidebarContent({
 
       <div className="mt-3 border-t border-border pt-3">
         <Button variant="ghost" className="tx-rail-link w-full justify-start" onClick={onSignOut}>
-          <LogOut size={15} aria-hidden="true" /> Sign out
+          <LogOut size={16} aria-hidden="true" /> Sign out
         </Button>
       </div>
     </div>
