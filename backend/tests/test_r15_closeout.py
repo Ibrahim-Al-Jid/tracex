@@ -27,9 +27,14 @@ CANARY = "TXCANARY-model-echo-9271"
 
 
 def _positive_with(extra_line: str = "") -> bytes:
-    """The positive fixture with one extra trailing line, so line numbers the fixture's finding sits on do not move."""
-    d = Path(__file__).resolve().parents[2] / "rules" / "configuration" / "fixtures" / "positive"
-    files = {f.relative_to(d).as_posix(): f.read_bytes() for f in d.rglob("*") if f.is_file()}
+    """The positive fixture with one extra trailing line, so line numbers the fixture's finding sits on do not move.
+
+    One file, read by path: the express-session check's own app.js, which is what the old rules/configuration copy held.
+    Its fixture folder also carries variable.js, and a second file would add a finding these tests do not count.
+    """
+    f = (Path(__file__).resolve().parents[2] / "engine" / "checks" / "CAP-WK-001-express-session"
+         / "fixtures" / "positive" / "app.js")
+    files = {f.name: f.read_bytes()}
     if extra_line:
         files["app.js"] += (extra_line + "\n").encode()
     return zip_bytes(files)

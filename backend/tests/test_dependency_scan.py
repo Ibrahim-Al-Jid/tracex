@@ -68,7 +68,7 @@ def test_registry_knows_both_new_tools_and_is_valid():
 
 
 def test_dangling_builtin_rule_is_detected(tmp_path):
-    for d in ("engine", "capabilities", "rules"):
+    for d in ("engine", "capabilities"):  # rules/ is gone: a check owns its rules
         if (REPO / d).is_dir():  # capabilities/ goes away when the last check has moved
             shutil.copytree(REPO / d, tmp_path / d)
     shutil.rmtree(tmp_path / "engine" / "checks" / "CAP-WK-002-npm-lockfile")

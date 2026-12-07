@@ -49,9 +49,11 @@ CASES = [(cap["id"], kind, cap["fixtures"][kind]) for cap in sorted(REGISTRY.cap
 def _zip_dir(d: Path) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        for f in sorted(d.rglob("*")):
-            if f.is_file():
-                z.write(f, f.relative_to(d).as_posix())
+        files = [f for f in sorted(d.rglob("*")) if f.is_file()]
+        # A fixture folder that moved used to zip to an empty archive and the check then ran over nothing.
+        assert files, f"nothing to zip under {d}"
+        for f in files:
+            z.write(f, f.relative_to(d).as_posix())
     return buf.getvalue()
 
 
