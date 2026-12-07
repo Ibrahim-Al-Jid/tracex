@@ -26,3 +26,4 @@ behind its observation is only `implemented`, whatever its family says. That is 
 
 | Weakness | Family | The observation the family's predicate needs | Can it reach `validated` today |
 |---|---|---|---|
+| WK-001 | `rule` | a session cookie setting that turns Secure off | yes: `CAP-WK-001-express-session` is `supported` |
