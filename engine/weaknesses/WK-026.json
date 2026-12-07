@@ -1,0 +1,26 @@
+{
+  "id": "WK-026",
+  "name": "Container image runs as root",
+  "cwe": [
+    "CWE-250"
+  ],
+  "family": "misconfiguration",
+  "description": "A Dockerfile leaves the image running as root, either by setting USER root or by never setting USER at all, so a process that escapes its application runs with the image's own privileges.",
+  "evidence_predicates": [
+    "a Dockerfile in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing USER line with the line it was read from"
+  ],
+  "rule_refs": [
+    "trivy.dockerfile-root-user"
+  ],
+  "capability_refs": [
+    "CAP-WK-026-dockerfile-root-user"
+  ],
+  "remediation": "Create a user in the image and switch to it with USER before the entrypoint, so the process does not run with the image's root privileges.",
+  "limitations": [
+    "Only the Dockerfile itself is read. A user set by the runtime, by a compose file or by a Kubernetes securityContext is not seen.",
+    "Trivy's other bundled checks are not published until a capability ships them, so a failing check outside DS-0002 is reported by the tool and dropped at the registry boundary.",
+    "A finding says the image as written runs as root. It does not say the container is exploitable."
+  ],
+  "source_version": "trivy-0.77.0"
+}
