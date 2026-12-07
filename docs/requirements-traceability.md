@@ -27,7 +27,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-019 | TRX-19/22 | M1 | TEST-011 | partial | The advisory refresh is built and scheduled: `scripts/advisory_snapshot.py`, `.github/workflows/advisory-refresh.yml`, `backend/tests/test_dependency_scan.py`. Scheduled reviews are Phase 6 and not built (`docs/foundation/known-gaps.md`). |
 | REQ-020 | TRX-17 | TM1 | TEST-011 | unproven | Phase 6 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
 | REQ-021 | TRX-16/20 | P3/X1 | TEST-005/013 | partial | The registry, four provider adapters and the fixture suite are built: `backend/src/tracex/intelligence/tools/registry.py`, `backend/src/tracex/intelligence/models/providers.py`, `backend/tests/test_registry_manifests.py`, `backend/tests/test_scanner_expansion.py`, `backend/tests/test_validation_ceiling.py`. Expansion continues one check at a time (`docs/foundation/known-gaps.md`). |
-| REQ-022 | TRX-23 | P1/Q1/O1/O3 and every phase | TEST-012/014 |
+| REQ-022 | TRX-23 | P1/Q1/O1/O3 and every phase | TEST-012/014 | proved | `backend/src/tracex/security/authorization.py`, `backend/src/tracex/security/authz_matrix.py`, `backend/src/tracex/security/audit.py`; tests `backend/tests/test_authorization_matrix.py`, `backend/tests/test_audit_partitions.py`, `backend/tests/test_multi_tenant_concurrency.py`, `backend/tests/test_project_purge.py` |
 | REQ-023 | TRX-08 | Q1 and every phase | TEST-004/015 |
 | REQ-024 | TRX-24 | P3 | TEST-005 |
 | REQ-025 | TRX-25 | P3 | TEST-005 |
