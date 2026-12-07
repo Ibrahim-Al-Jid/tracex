@@ -1,5 +1,6 @@
 """Regressions for a mixed project, Python inventory, and the new framework rules."""
 
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -57,7 +58,10 @@ def test_registered_framework_fixtures_through_semgrep(tmp_path, state):
             files.append(SnapshotFile(path.as_posix(), "", len(data), language))
     plan = plan_scan(reg, files, tmp_path, {"django", "flask", "flask_cors"})
     assert all(plan.capabilities[cap["id"]].state == "applicable" for cap in caps)
-    scan = run_registered_tool(reg, "semgrep", tmp_path, "configuration", TOOL_ROOT, load_limits(), targets=plan.targets)
+    with tempfile.TemporaryDirectory() as d:  # the rules of exactly these checks, as the pipeline assembles them
+        scan = run_registered_tool(reg, "semgrep", tmp_path, "configuration", TOOL_ROOT, load_limits(),
+                                   targets=plan.targets,
+                                   rules_dir=pipeline.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
     assert not scan.notes
     assert {obs["rule_id"] for obs in scan.observations} == ({cap["rule_id"] for cap in caps} if state == "positive" else set())
 
