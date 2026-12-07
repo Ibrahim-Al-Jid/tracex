@@ -70,7 +70,7 @@ committed). Not run in CI.
 
 So the App JWT, the installation token exchange, the real zipball fetch and the two refusals are now verified. Not
 verified at that time: a private repository, a revoked or suspended installation, and the
-rate-limit paths. All three were run later on 5 Dec 2026: see `docs/foundation/live-runs/2026-12-05-r1-never-run-checks.md`.
+rate-limit paths. All three were run later on 5 Dec 2026: see `docs/records/live-runs/2026-12-05-r1-never-run-checks.md`.
 
 ## What was checked with the key (2026-12-06)
 

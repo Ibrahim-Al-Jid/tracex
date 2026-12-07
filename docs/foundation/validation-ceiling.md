@@ -22,7 +22,7 @@ It has the strongest evidence in the tree, which is what `supported` claims:
   worker image in CI, where the positive fixture yields WK-001;
 - a positive and a clean fixture, both referenced from the capability record and both exercised;
 - the full pipeline end to end (`test_pipeline_e2e.py`), the coverage record, and a live run against a real provider
-  (see [the 2026-12-06 live-run record](live-runs/2026-12-06-live-run-free-model.md));
+  (see [the 2026-12-06 live-run record](../records/live-runs/2026-12-06-live-run-free-model.md));
 - more test references than any other capability (49 across the backend suite).
 
 `supported` does not mean complete. The record keeps its limitation: only the literal `secure: false` setting is

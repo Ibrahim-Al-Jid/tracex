@@ -32,7 +32,7 @@ WK-001 (Express session cookie `secure: false`, `app.js` line 4), `validation_st
 confidence `high`, priority P2, with all five predicates passing: `locator_resolves`, `in_checked_scope`,
 `deterministic_observation`, `capability_supported`, `reviewed_rule_matched`. This is the first finding in this project
 to reach E3 in a live run, and it is what promoting `CAP-WK-001-express-session` to `supported` makes possible; see
-[validation-ceiling.md](../validation-ceiling.md).
+[validation-ceiling.md](../../foundation/validation-ceiling.md).
 
 ## What did not happen, and why the run is partial
 

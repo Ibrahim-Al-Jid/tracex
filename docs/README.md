@@ -6,4 +6,4 @@ Start with [Blueprint](../TraceX_Blueprint/README.md), then [roadmap](status.md)
 - [Agents and orchestration](architecture.md), [hybrid integration](security.md), [tool and capability inventory](security.md).
 - [Functional testing](quality.md), [authorization matrix](security.md), [security invariant test map](quality.md).
 
-Phase-specific plans are in `phases/`. Existing dated engineering records are preserved where relevant; they describe their original execution scope and may not reflect later changes. The live runs of 6 December 2026, with the reports they produced, are under [foundation/live-runs](foundation/live-runs/); beyond those, no fresh test execution is claimed for the dated pages.
+Phase-specific plans are in `phases/`. Existing dated engineering records are preserved where relevant; they describe their original execution scope and may not reflect later changes. The live runs of 6 December 2026, with the reports they produced, are under [foundation/live-runs](records/live-runs/); beyond those, no fresh test execution is claimed for the dated pages.
