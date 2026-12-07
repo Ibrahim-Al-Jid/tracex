@@ -141,7 +141,7 @@ export function ProjectsPage() {
             </>
           ) : (
             <>
-              <p className="mt-1 text-xs text-fg-muted">One project per codebase you review. Its uploads, reviews and evidence live under it.</p>
+              <p className="mt-1 text-xs text-fg-muted">One project per codebase.</p>
               <Button className="mt-3 w-full" onClick={openForm}>
                 <FolderPlus size={14} aria-hidden="true" /> Create a project
               </Button>
