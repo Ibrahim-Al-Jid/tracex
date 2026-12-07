@@ -37,6 +37,11 @@ test("moves between the project's sections and into a review from the reviews pa
   await expect(sections.getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
 
   // A finished review opens its results, which is the one place its report and its findings live.
+  // A row of the table opens the review's results, not only the link at its end.
+  await page.getByRole("row", { name: /completed/ }).click();
+  await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s2$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Reviews" })).toBeVisible();
   await page.getByRole("link", { name: "Results of review s2" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s2$/);
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
