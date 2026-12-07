@@ -36,7 +36,7 @@ def test_the_definition_is_what_the_registry_reads() -> None:
 
 
 def test_a_finding_carries_a_path_a_rule_and_a_line_and_never_the_secret() -> None:
-    observations, scanned = NORMALIZERS["gitleaks"](RAW)
+    observations, scanned = NORMALIZERS["gitleaks"](RAW, load_registry(ROOT).tools["gitleaks"])
     assert len(observations) == 1
     found = observations[0]
     assert found["kind"] == "secret_match" and found["rule_id"] == "aws-access-token"
@@ -51,9 +51,9 @@ def test_a_finding_carries_a_path_a_rule_and_a_line_and_never_the_secret() -> No
 
 def test_output_that_is_not_a_list_of_findings_is_a_tool_failure() -> None:
     with pytest.raises(ToolFailure):
-        NORMALIZERS["gitleaks"]({"Results": []})
+        NORMALIZERS["gitleaks"]({"Results": []}, load_registry(ROOT).tools["gitleaks"])
     with pytest.raises(ToolFailure):
-        NORMALIZERS["gitleaks"]([{"File": "a.py", "StartLine": 1}])
+        NORMALIZERS["gitleaks"]([{"File": "a.py", "StartLine": 1}], load_registry(ROOT).tools["gitleaks"])
 
 
 def test_a_source_tree_tool_is_not_started_on_an_empty_snapshot(tmp_path: Path, monkeypatch) -> None:

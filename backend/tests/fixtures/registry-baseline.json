@@ -913,9 +913,13 @@
       ],
       "fixtures": {
         "clean": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
         },
         "positive": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "6271616918c7502c6563cfaefab78383e5693d4590cb9b032f7763bca74ceccf"
         }
       },
@@ -947,9 +951,13 @@
       ],
       "fixtures": {
         "clean": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
         },
         "positive": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "6271616918c7502c6563cfaefab78383e5693d4590cb9b032f7763bca74ceccf"
         }
       },
