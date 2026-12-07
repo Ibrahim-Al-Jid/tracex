@@ -1,0 +1,25 @@
+# TEMPORARY: generates the screenshot baselines on the runner, so the committed PNGs are the ones CI would draw.
+# Deleted in the commit that follows the baseline commit; nothing here is meant to stay in the tree.
+name: screenshots-regen
+on:
+  push:
+    branches: [fix/red-ci]
+jobs:
+  regen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/screenshots.spec.ts --update-snapshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: frontend/e2e/screenshots.spec.ts-snapshots
+          if-no-files-found: error
