@@ -79,18 +79,18 @@ export function ProjectOverviewPage() {
   const sourceId = chosenAssetId !== null && sources.has(chosenAssetId) ? chosenAssetId : (sources.keys().next().value ?? null);
   const assetsById = new Map((assets.data?.items ?? []).map((asset) => [asset.id, asset]));
   const declared = sourceId !== null ? assetsById.get(sourceId) : undefined;
-  // What the review will do, in the words the review itself uses, before anything is started.
-  const modeLine =
-    modelConnectionId === null
-      ? "Deterministic checks only: no source goes to a model."
-      : "Deterministic checks, then model tasks on the connection you picked.";
-  const sharingLine = sharing.isPending
+  // One sentence for what this review will do. The picker above already names the connection, so this line names the
+  // outcome, and the account's sharing setting shows up only where it changes that outcome: the three statements of it
+  // that stood here read as three separate facts.
+  const modelLine = sharing.isPending
     ? "Reading this account's code sharing setting…"
     : sharing.isError
-      ? "This account's code sharing setting could not be read."
-      : sharing.data.share_code_with_models
-        ? "Code sharing is on for this account."
-        : "Code sharing is off for this account, so no source goes to a model.";
+      ? "This account's code sharing setting could not be read, so this review runs the deterministic checks only."
+      : !sharing.data.share_code_with_models
+        ? "Deterministic checks only: code sharing is off for this account."
+        : modelConnectionId === null
+          ? "Deterministic checks only: no model connection is picked."
+          : "Deterministic checks, then model tasks on the connection you picked.";
   const rankingLine = `Ranking context: exposure ${contextWord(declared?.exposure)}, criticality ${contextWord(declared?.criticality)}.`;
 
   return (
@@ -204,10 +204,9 @@ export function ProjectOverviewPage() {
                 disabled={startScan.isPending || sourceId === null}
               />
 
-              {/* One statement of what this review will do, so nothing about it is a surprise after it starts. */}
+              {/* What this review will do, said once, so nothing about it is a surprise after it starts. */}
               <ul className="space-y-1 rounded-lg bg-surface-raised p-3 text-xs text-fg-muted">
-                <li>{modeLine}</li>
-                <li>{sharingLine}</li>
+                <li>{modelLine}</li>
                 <li>{rankingLine}</li>
               </ul>
 
