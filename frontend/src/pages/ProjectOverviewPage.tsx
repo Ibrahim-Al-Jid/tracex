@@ -1,7 +1,7 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
 import { ArrowRight, ChevronRight, FolderGit2, Pencil, PlayCircle } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -36,6 +36,7 @@ const contextWord = (value: string | undefined) => {
 export function ProjectOverviewPage() {
   const { projectId = "" } = useParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const project = useProject(projectId);
   const artifacts = useArtifacts(projectId);
   const scans = useScans(projectId);
@@ -51,6 +52,16 @@ export function ProjectOverviewPage() {
   // A restore that was refused has no window left to read, but the refusal is what this screen has to say, so it keeps
   // the reader here instead of dropping them on the 404 below.
   const refusal = refusalFor(projectId);
+  // The empty state's action is a router link, so the fragment arrives as router state and not as a browser jump: the
+  // heading it names is brought into view and takes focus, which keeps a keyboard reader in the same place a mouse
+  // reader lands.
+  useEffect(() => {
+    if (hash !== "#start-h") return;
+    const heading = document.getElementById("start-h");
+    if (heading === null) return;
+    heading.scrollIntoView({ block: "start" });
+    heading.focus();
+  }, [hash]);
 
   if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
   // Only a delete made in this tab opens this screen: a project that was never readable is not one being deleted.
@@ -152,7 +163,7 @@ export function ProjectOverviewPage() {
               line="Start a review from this page; each one is listed here with what it found."
               action={
                 <Button variant="outline" size="sm" asChild>
-                  <a href="#start-h">Start a review</a>
+                  <Link to="#start-h">Start a review</Link>
                 </Button>
               }
             />
@@ -168,7 +179,7 @@ export function ProjectOverviewPage() {
           the reader choose between them. */}
       <section aria-labelledby="start-h" className="tx-panel">
         <div className="border-b border-border px-5 py-4">
-          <h2 id="start-h" className="flex items-center gap-2 text-base font-semibold">
+          <h2 id="start-h" tabIndex={-1} className="flex items-center gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             <PlayCircle size={16} aria-hidden="true" className="text-accent" /> Upload and start a review
           </h2>
           <p className="mt-1 text-xs text-fg-muted">The review uses the latest upload for the selected source when analysis starts.</p>
