@@ -169,6 +169,7 @@ def test_the_paper_carries_no_coverage_table_and_no_technical_identifiers() -> N
 
 def test_the_verdict_does_not_say_anything_twice() -> None:
     body = _body()
+    body["status"] = "completed"
     body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
     verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
     texts = [line.text for line in verdict.lines]
@@ -179,9 +180,61 @@ def test_the_verdict_does_not_say_anything_twice() -> None:
     assert not any(text.startswith("Coverage:") for text in texts)
 
 
+def test_a_partial_run_with_no_findings_leads_with_the_warning() -> None:
+    """The boldest line on the page must not read clean when checks never ran. The test checks the order, not the words:
+    a sentence that mentions the incompleteness at the end would pass a contains-test and still reassure."""
+    body = _body()
+    body["findings"] = []
+    body["status"] = "partial"
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    texts = [line.text for line in verdict.lines]
+    assert texts[0].startswith("Incomplete:"), texts
+    assert texts[0] == "Incomplete: no findings, but 2 checks failed and 1 was skipped."
+    # Failed and skipped are different facts and both are named, and the line below does not repeat them.
+    assert "failed" in texts[0] and "skipped" in texts[0]
+    assert texts[1] == "Checks: 19 not applicable"
+
+
+def test_a_partial_run_with_a_finding_leads_with_the_warning_then_the_finding() -> None:
+    body = _body()
+    body["status"] = "partial"
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    texts = [line.text for line in verdict.lines]
+    assert texts[0].startswith("Incomplete: 1 finding, worst severity"), texts
+    assert texts[0] == ("Incomplete: 1 finding, worst severity medium, first in app.js:4, and 2 checks failed "
+                        "and 1 was skipped.")
+    assert texts[1] == "Findings: 1 (medium 1); validation: validated 1"
+    assert texts[2] == "Checks: 19 not applicable"
+
+
+def test_a_completed_run_with_no_findings_reads_as_clean_and_says_nothing_about_incompleteness() -> None:
+    body = _body()
+    body["findings"] = []
+    body["status"] = "completed"
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 0, "failed": 0}
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    texts = [line.text for line in verdict.lines]
+    assert texts[0] == "No findings."
+    assert not any("Incomplete" in text for text in texts), texts
+
+
+def test_a_partial_run_that_names_no_failed_or_skipped_check_still_says_it_did_not_finish() -> None:
+    body = _body()
+    body["findings"] = []
+    body["status"] = "partial"
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 0, "failed": 0}
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    texts = [line.text for line in verdict.lines]
+    assert texts[0] == "Incomplete: no findings, but the scan did not finish."
+    assert texts[1] == "Checks: 0 failed, 0 skipped, 19 not applicable"
+
+
 def test_a_report_with_no_findings_does_not_count_them_twice() -> None:
     body = _body()
     body["findings"] = []
+    body["status"] = "completed"
     body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
     verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
     texts = [line.text for line in verdict.lines]
