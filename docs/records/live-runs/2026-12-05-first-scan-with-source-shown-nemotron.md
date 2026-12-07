@@ -1,3 +1,5 @@
+<!-- docs-paths: historical — a dated record of what happened; the paths it names are the ones that existed when it was written. -->
+
 # Live check: first scan with source shown to a real model (2026-12-05)
 
 - Commit: `637b6d7` plus the test edits in this branch. Run by the agent, not in CI.

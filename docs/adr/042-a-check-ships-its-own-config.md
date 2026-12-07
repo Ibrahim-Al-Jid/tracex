@@ -24,8 +24,8 @@ exactly gitleaks and trivy - so their config never reached the sandbox at all.
 3. **The check declares its config, the run resolves it.** Chosen.
 
 ## Decision
-- A check folder is its own pack. Its `rules/` directory holds everything it ships, config included, and `check.json`
-  lists every one of those files with its digest. A file in a check's `rules/` directory that the digest set cannot
+- A check folder is its own pack. The rules directory inside it holds everything it ships, config included, and `check.json`
+  lists every one of those files with its digest. A file in a check's rules directory that the digest set cannot
   cover is an error, so a dotfile cannot be invisible again.
 - A tool that reads a config names it: `"config_file": "gitleaks.toml"` in its definition, and `{config}` in its argv.
   The placeholder set is closed. A definition asking for a placeholder the runner does not supply fails when the

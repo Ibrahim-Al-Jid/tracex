@@ -331,7 +331,7 @@ def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None
 
 
 def run_registered_tool(
-    reg: Registry, tool_id: str, snapshot_root: Path, rule_pack: str, tool_root: Path, limits: Limits,
+    reg: Registry, tool_id: str, snapshot_root: Path, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
     should_stop: Callable[[], bool] | None = None, rules_dir: Path | None = None,
     checks: list[str] | None = None,
@@ -377,7 +377,11 @@ def run_registered_tool(
         json.dump(
             {
                 "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(source_dir),
-                "rules_dir": str(rules_dir or repo / "rules" / tool.get("rule_pack", rule_pack)), "output_dir": out_dir,
+                # No fallback to a folder in the repository: the pipeline assembles the rule directory from the checks
+                # the run covers and hands it in. A tool that reads /work/rules and is given none fails in the sandbox
+                # instead of scanning a directory that no longer exists, so a run cannot come back clean having read
+                # nothing.
+                "rules_dir": str(rules_dir) if rules_dir is not None else "", "output_dir": out_dir,
                 "tool_root": str(tool_root), "targets": targets,
                 # The one config this run hands the tool, resolved from the checks it covers. The runner substitutes it
                 # into argv; a definition asking for a placeholder the runner does not know fails when it is loaded.

@@ -1232,7 +1232,7 @@
       "cwe": [
         "CWE-798"
       ],
-      "rule_pack": "secrets",
+      "rule_pack": "builtin:gitleaks",
       "rule_version": "8.30.1",
       "weakness_id": "WK-025"
     },
@@ -1241,7 +1241,7 @@
       "cwe": [
         "CWE-798"
       ],
-      "rule_pack": "secrets",
+      "rule_pack": "builtin:gitleaks",
       "rule_version": "8.30.1",
       "weakness_id": "WK-025"
     },
@@ -1251,7 +1251,7 @@
         "CWE-319",
         "CWE-494"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-018"
     },
@@ -1261,7 +1261,7 @@
         "CWE-295",
         "CWE-319"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-019"
     },
@@ -1271,7 +1271,7 @@
         "CWE-1104",
         "CWE-829"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-003"
     },
@@ -1281,7 +1281,7 @@
         "CWE-494",
         "CWE-829"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-017"
     },
@@ -1291,7 +1291,7 @@
         "CWE-1104",
         "CWE-829"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-003"
     },
@@ -1301,7 +1301,7 @@
         "CWE-295",
         "CWE-319"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-020"
     },
@@ -1311,7 +1311,7 @@
         "CWE-319",
         "CWE-494"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-018"
     },
@@ -1320,7 +1320,7 @@
       "cwe": [
         "CWE-829"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-021"
     },
@@ -1330,7 +1330,7 @@
         "CWE-494",
         "CWE-829"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-023"
     },
@@ -1339,7 +1339,7 @@
       "cwe": [
         "CWE-1104"
       ],
-      "rule_pack": "internal-checks",
+      "rule_pack": "builtin:internal-checks",
       "rule_version": "3",
       "weakness_id": "WK-022"
     },
@@ -1348,7 +1348,7 @@
       "cwe": [
         "CWE-1395"
       ],
-      "rule_pack": "dependency",
+      "rule_pack": "builtin:osv-scanner",
       "rule_version": "2.7.1",
       "weakness_id": "WK-002"
     },
@@ -1357,7 +1357,7 @@
       "cwe": [
         "CWE-1395"
       ],
-      "rule_pack": "dependency",
+      "rule_pack": "builtin:osv-scanner",
       "rule_version": "2.7.1",
       "weakness_id": "WK-002"
     },
@@ -1501,7 +1501,7 @@
       "cwe": [
         "CWE-250"
       ],
-      "rule_pack": "misconfiguration",
+      "rule_pack": "builtin:trivy",
       "rule_version": "0.77.0",
       "weakness_id": "WK-026"
     }
@@ -1546,7 +1546,6 @@
       ],
       "output_file": "gitleaks.json",
       "profile": "static-offline",
-      "rule_pack": "secrets",
       "target_mode": "source_tree",
       "version": "8.30.1"
     },
@@ -1578,7 +1577,6 @@
       ],
       "output_file": "internal-checks.json",
       "profile": "static-offline",
-      "rule_pack": "internal-checks",
       "version": "3"
     },
     "osv-scanner": {
@@ -1626,7 +1624,6 @@
       ],
       "output_file": "osv.json",
       "profile": "static-offline",
-      "rule_pack": "dependency",
       "target_mode": "lockfiles",
       "version": "2.7.1"
     },
@@ -1705,7 +1702,6 @@
       ],
       "output_file": "trivy.json",
       "profile": "static-offline",
-      "rule_pack": "misconfiguration",
       "target_mode": "source_tree",
       "version": "0.77.0"
     }

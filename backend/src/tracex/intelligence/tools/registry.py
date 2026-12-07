@@ -136,10 +136,12 @@ def load_registry(root: Path | None = None) -> Registry:
         _load_check_folders(reg, checks, root)
     for tool in reg.tools.values():  # rules built into a reviewed tool (no rule file), e.g. advisory matching
         for rid, wid in tool.get("builtin_rules", {}).items():
-            # A builtin rule has no rule file of its own: the tool definition is its declaration, so its pack is the
-            # tool's pack, its version is the tool version, and its CWE is the one the weakness record owns.
-            reg.rules[rid] = {"pack": tool.get("rule_pack", f"builtin:{tool['id']}"), "builtin": True,
-                              "metadata": {"weakness_id": wid, "rule_pack": tool.get("rule_pack"),
+            # A builtin rule has no rule file of its own: the tool definition is its declaration, so it belongs to no
+            # folder of rules, its version is the tool version, and its CWE is the one the weakness record owns. A tool
+            # no longer names a rule pack: the checks that run it own their rules, and the folder it used to name is gone.
+            builtin_pack = f"builtin:{tool['id']}"
+            reg.rules[rid] = {"pack": builtin_pack, "builtin": True,
+                              "metadata": {"weakness_id": wid, "rule_pack": builtin_pack,
                                            "rule_version": tool.get("version"),
                                            "cwe": list(reg.weaknesses.get(wid, {}).get("cwe", []))},
                               "file": str(tools_dir.relative_to(root) / f"{tool['id']}.json")}

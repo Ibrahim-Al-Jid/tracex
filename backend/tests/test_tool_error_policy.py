@@ -31,7 +31,7 @@ def _run(tmp_path: Path, errors: list, outcome: dict):
     (runner / "runner.py").write_text(RUNNER.replace("ERRORS", repr(errors)).replace("STATUS", repr(outcome)))
     reg = SimpleNamespace(tools={"semgrep": {"profile": "semgrep-json", "rule_pack": "configuration",
                                              "output_file": "out.json"}})
-    return dispatcher.run_registered_tool(reg, "semgrep", tmp_path, "configuration", tmp_path, load_limits(), repo=tmp_path,
+    return dispatcher.run_registered_tool(reg, "semgrep", tmp_path, tmp_path, load_limits(), repo=tmp_path,
                                           targets=["a.js"], should_stop=lambda: False)
 
 

@@ -59,7 +59,7 @@ def test_registered_framework_fixtures_through_semgrep(tmp_path, state):
     plan = plan_scan(reg, files, tmp_path, {"django", "flask", "flask_cors"})
     assert all(plan.capabilities[cap["id"]].state == "applicable" for cap in caps)
     with tempfile.TemporaryDirectory() as d:  # the rules of exactly these checks, as the pipeline assembles them
-        scan = run_registered_tool(reg, "semgrep", tmp_path, "configuration", TOOL_ROOT, load_limits(),
+        scan = run_registered_tool(reg, "semgrep", tmp_path, TOOL_ROOT, load_limits(),
                                    targets=plan.targets,
                                    rules_dir=pipeline.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
     assert not scan.notes
@@ -78,7 +78,7 @@ def test_explicit_pypi_targets_and_offline_matches(tmp_path):
     for name, content in entries.items():
         (tmp_path / name).write_text(content)
     targets = ["requirements.txt", "poetry.lock", "Pipfile.lock"]
-    scan = run_registered_tool(load_registry(), "osv-scanner", tmp_path, "dependency", TOOL_ROOT, load_limits(), targets=targets)
+    scan = run_registered_tool(load_registry(), "osv-scanner", tmp_path, TOOL_ROOT, load_limits(), targets=targets)
     assert set(scan.scanned_paths) == set(targets)
     assert {o["locator"]["path"] for o in scan.observations if o["rule_id"] == "osv.pypi.advisory-match"} == set(targets)
 
@@ -87,7 +87,7 @@ def test_explicit_pypi_targets_and_offline_matches(tmp_path):
 def test_malformed_dependency_file_has_a_specific_failure_reason(tmp_path):
     (tmp_path / "Pipfile.lock").write_text("this is not JSON")
     with pytest.raises(ToolFailure) as error:
-        run_registered_tool(load_registry(), "osv-scanner", tmp_path, "dependency", TOOL_ROOT, load_limits())
+        run_registered_tool(load_registry(), "osv-scanner", tmp_path, TOOL_ROOT, load_limits())
     assert error.value.status == "dependency_file_unreadable"
 
 

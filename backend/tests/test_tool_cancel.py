@@ -49,7 +49,7 @@ def test_a_cancel_stops_the_running_tool(tmp_path: Path) -> None:
     repo = _repo_with_runner(tmp_path, SLEEPING_RUNNER)
     started = time.monotonic()
     with pytest.raises(dispatcher.ToolCancelled):
-        dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, "configuration", tmp_path, load_limits(), repo=repo,
+        dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(), repo=repo,
                             targets=["a.js"], should_stop=lambda: time.monotonic() - started > 1.0)
     elapsed = time.monotonic() - started
     assert elapsed < 20, f"the tool was not stopped: {elapsed:.1f}s after a cancel at 1s"
@@ -58,7 +58,7 @@ def test_a_cancel_stops_the_running_tool(tmp_path: Path) -> None:
 def test_a_tool_that_finishes_still_answers_its_outcome(tmp_path: Path) -> None:
     """The polling loop must not change what a normal run returns."""
     repo = _repo_with_runner(tmp_path, ANSWER_RUNNER)
-    result = dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, "configuration", tmp_path, load_limits(),
+    result = dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                  repo=repo, targets=["a.js"], should_stop=lambda: False)
     assert (result.status, result.tool_version, result.observations) == ("ok", "1.0", [])
 
@@ -141,7 +141,7 @@ time.sleep(60)
     repo = _repo_with_runner(tmp_path, runner)
     started = time.monotonic()
     with pytest.raises(dispatcher.ToolCancelled):
-        dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, "configuration", tmp_path, load_limits(),
+        dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                        repo=repo, targets=["a.js"],
                                        should_stop=lambda: time.monotonic() - started > 1.0)
     parent, child = (int(p) for p in pids.read_text().split())

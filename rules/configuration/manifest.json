@@ -1,7 +1,0 @@
-{
-  "pack": "configuration",
-  "version": "1",
-  "tool_id": "semgrep",
-  "files": {},
-  "rules": []
-}

@@ -100,7 +100,7 @@ def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkey
         dispatcher.run_registered_tool(reg, "semgrep",
                                        repo_root() / "engine" / "checks" / "CAP-WK-014-express-session-httponly"
                                        / "fixtures" / "positive",
-                                       "configuration", repo_root(), load_limits(), targets=["app.js"])
+                                       repo_root(), load_limits(), targets=["app.js"])
     line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("tool failed:"))
     assert "'exit_code': 2" in line and "'core_exit_arg': 9" in line and "core_exit_word': 'signal'" in line
     assert "secret" not in line and "/work/" not in line

@@ -1,10 +1,12 @@
-"""Every path a tool definition hands the sandbox must exist inside the pack it names.
+"""No tool definition names a rule pack, and none names a path inside one.
 
-The sandbox binds `<repo>/rules/<pack>` at `/work/rules`, so a definition that says `/work/rules/<pack>/file` is one
-segment wrong: inside the sandbox the file is `/work/rules/file`. That mistake is invisible to every unit test and fails
-only when the real binary runs, which is how it survived until a real run. This test is the guard for it.
+A definition used to name the pack its rules came from, and the sandbox bound `<repo>/rules/<pack>` at `/work/rules`, so
+a definition could name `/work/rules/<pack>/file` - one segment wrong inside the sandbox, invisible to every unit test
+and failing only when the real binary ran. The packs are gone: the checks own their rules, the pipeline assembles the
+directory, and the sandbox binds it at `/work/rules`. This test is the guard that the definitions say exactly that and
+never a folder in the repository.
+
 """
-
 from __future__ import annotations
 
 import json
@@ -15,20 +17,17 @@ from tracex.intelligence.tools.registry import load_registry
 REPO = repo_root()
 
 
-def test_every_rules_path_a_tool_names_exists_inside_its_pack() -> None:
+def test_no_tool_definition_names_a_rule_pack_or_a_path_inside_one() -> None:
     reg = load_registry(REPO)
     assert not reg.errors
-    checked: list[tuple[str, str]] = []
     for tool in reg.tools.values():
-        pack = tool.get("rule_pack")
+        assert "rule_pack" not in tool, f"{tool['id']} still names a rule pack"
         for arg in tool.get("argv", []):
-            if not isinstance(arg, str) or not arg.startswith("/work/rules/"):
+            if not isinstance(arg, str) or not arg.startswith("/work/rules"):
                 continue
-            assert pack, f"{tool['id']} names {arg} but declares no rule pack"
-            inside = arg[len("/work/rules/"):]
-            target = REPO / "rules" / pack / inside
-            assert target.is_file(), f"{tool['id']} names {arg}, which is {target}, and it is not there"
-            checked.append((tool["id"], arg))
+            # The one thing a definition may name is the mount itself: the pipeline assembles the directory from the
+            # checks the run covers and the dispatcher hands it to the sandbox.
+            assert arg == "/work/rules", f"{tool['id']} names {arg}, a path inside a pack that does not exist"
     # The secrets config is the one every branch of this work names. It is no longer a path inside a pack: the tool
     # names the file and each check that runs it ships its own copy, so what the sandbox binds is the check's file.
     assert reg.tools["gitleaks"]["config_file"] == "gitleaks.toml"
@@ -43,7 +42,6 @@ def test_every_rules_path_a_tool_names_exists_inside_its_pack() -> None:
     assert misconfiguration, "trivy declares a config and no check covers it"
     for cap in misconfiguration:
         assert ".trivyignore" in cap.get("rules", {}), f"{cap['id']} does not ship the config it runs with"
-    assert not [c for c in checked if c[0] == "trivy"], checked
 
 
 def test_the_secrets_config_the_sandbox_binds_is_the_checks_and_not_the_repositorys() -> None:

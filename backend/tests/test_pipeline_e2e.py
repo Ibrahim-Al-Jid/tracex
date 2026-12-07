@@ -39,7 +39,9 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     w = make_world(eng, with_job=True)
-    data = _zip_dir(Path(fixture) if "/" in str(fixture) else repo_root() / "rules" / "configuration" / "fixtures" / fixture)
+    # A bare fixture name means the configuration fixture the express-session check owns; a path is used as given.
+    data = _zip_dir(Path(fixture) if "/" in str(fixture)
+                    else repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / fixture)
     store = LocalObjectStore(tmp_path / "obj")
     key = f"projects/{w['project_id']}/artifacts/a.zip"
     so = store.put(key, data)

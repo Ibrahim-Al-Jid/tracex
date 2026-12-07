@@ -20,7 +20,6 @@
       "/work/checks/internal_checks.py"
     ]
   ],
-  "rule_pack": "internal-checks",
   "builtin_rules": {
     "ic.npm.lifecycle-script": "WK-003",
     "ic.npm.unpinned-dependency-range": "WK-003",
