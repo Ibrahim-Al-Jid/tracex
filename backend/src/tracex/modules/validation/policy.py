@@ -207,7 +207,7 @@ def evaluate(subject: Subject) -> Decision:
     """The deterministic decision for one candidate."""
     family = FAMILY_PREDICATES.get(subject.weakness_id)
     predicates = [_resolves(subject), _in_scope(subject), _deterministic(subject), _supported(subject)]
-    if family is None:
+    if not family:  # absent, or recorded as a family with no predicates: both are "nothing to check against"
         predicates.append(Predicate("family_predicates_defined", "unknown", f"{subject.weakness_id} has no validation predicates yet"))
     else:
         predicates += [p(subject) for p in family]
