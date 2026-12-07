@@ -291,7 +291,9 @@ def process_job(
                         targets = sorted({path for cap_id, check in plan.capabilities.items()
                                           if reg.capabilities[cap_id]["tool_id"] == tool_id for path in check.eligible})
                     doc = (tool_cache_mod.inputs(reg, tool_id, project_id=job.project_id, artifact_digest=ctx.digest,
-                                                 limits=limits, targets=targets) if tool_cache else None)
+                                                 limits=limits, targets=targets,
+                                                 checks=_rule_checks(reg, plan, tool_id))
+                           if tool_cache else None)
                     if doc is not None:
                         hit = tool_cache_mod.lookup(engine, store, job.project_id, doc, clock())
                         if hit is not None:

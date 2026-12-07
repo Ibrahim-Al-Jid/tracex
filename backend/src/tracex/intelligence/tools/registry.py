@@ -304,15 +304,20 @@ def capability_digest(reg: Registry, capability_id: str, root: Path | None = Non
     file and the weakness definition version. A change in any of them changes the digest, so a comparison across runs
     can tell whether the check itself changed (Blueprint 05, 'Evidence and comparison procedure').
 
-    The rule is digested by its own file, not by the pack it used to sit in: a check owns its rule now, and the digest
-    has to say the same thing before and after the move.
+    The rules are digested by their own files, not by the pack they used to sit in: a check owns its rules now, and a
+    moved check's record already lists them by digest, validated when the registry loads, so the digest needs no disk.
     """
     root = root or repo_root()
     cap = reg.capabilities[capability_id]
     tool = reg.tools[cap["tool_id"]]
     wk = reg.weaknesses[cap["weakness_id"]]
     rule = reg.rules.get(cap.get("rule_id") or "")
-    rule_digest = None if rule is None or rule.get("builtin") else file_sha256(root / rule["file"])
+    if cap.get("rules"):
+        rule_digests = dict(cap["rules"])  # a moved check: its record lists its rule files by digest
+    elif rule is None or rule.get("builtin"):
+        rule_digests = {}
+    else:  # a check still in the older layout: the one rule file its record names
+        rule_digests = {Path(rule["file"]).name: file_sha256(root / rule["file"])}
     doc = {"capability": cap, "tool_id": tool["id"], "tool_version": tool.get("version"),
-           "rule_digest": rule_digest, "weakness_source_version": wk.get("source_version")}
+           "rule_digests": rule_digests, "weakness_source_version": wk.get("source_version")}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
