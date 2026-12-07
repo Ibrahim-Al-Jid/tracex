@@ -11,6 +11,7 @@ import json
 
 from sqlalchemy import text
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401
+
 from tracex.modules.inventory import service as inventory_service
 
 DIGEST = "c" * 64
