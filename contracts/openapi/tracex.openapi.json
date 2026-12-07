@@ -4690,6 +4690,52 @@
         "summary": "Get Report"
       }
     },
+    "/v1/projects/{project_id}/scans/{scan_id}/report.pdf": {
+      "get": {
+        "operationId": "export_pdf_v1_projects__project_id__scans__scan_id__report_pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Pdf"
+      }
+    },
     "/v1/projects/{project_id}/scans/{scan_id}/status": {
       "get": {
         "operationId": "get_scan_status_v1_projects__project_id__scans__scan_id__status_get",

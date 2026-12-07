@@ -192,7 +192,12 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings/{f['finding_id']}").json() == f
     exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     assert exp.status_code == 200 and "attachment" in exp.headers["content-disposition"]
-    assert exp.json()["format"] == "tracex-export-2"
+    assert exp.json()["format"] == "tracex-export-3"
+    pdf = a.get(f"/v1/projects/{pid}/scans/{sid}/report.pdf")
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    assert "attachment" in pdf.headers["content-disposition"] and pdf.content.startswith(b"%PDF-1.4")
+    # The paper and the JSON come from one stored body, so the finding on the page is the finding in the export.
+    assert f['finding_id'][:8].encode() in pdf.content and b"Page 1 of" in pdf.content
     rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert exp.json()["report"] == rep and exp.json()["report"]["coverage"]["records"]
     assert [x["finding_id"] for x in rep["findings"]] == [x["finding_id"] for x in items]

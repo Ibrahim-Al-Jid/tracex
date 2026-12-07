@@ -152,7 +152,7 @@ def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
     assert by["specialist_analysis"]["state"] == "skipped" and by["specialist_analysis"]["reason_code"] == "model_not_configured"
     assert st["agents"] == [] and st["report_available"] and st["partial"] is False
     report = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
-    assert report["schema_version"] == "report-1" and report["status"] == "completed"
+    assert report["schema_version"] == "report-2" and report["status"] == "completed"
     assert st["coverage"] == report["coverage"] and report["coverage"]["records"]
     f = report["findings"][0]
     assert f["evidence"] and f["suggested_resolution"] and f["needs_review"] == (f["validation_state"] == "needs_review")
@@ -166,7 +166,7 @@ def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
         exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     finally:
         event.remove(eng, "before_cursor_execute", listener)
-    assert exp.status_code == 200 and exp.json()["format"] == "tracex-export-2" and exp.json()["report"] == report
+    assert exp.status_code == 200 and exp.json()["format"] == "tracex-export-3" and exp.json()["report"] == report
     live = ("finding_occurrences", "coverage_records", "evidence", "findings", "risk_assessments")
     assert not [s for s in seen if any(f" {t} " in s.lower() or f" {t}\n" in s.lower() for t in live)]
     # Changing live rows afterwards does not change the export.
@@ -188,7 +188,7 @@ def test_clean_run_skips_static_analysis_with_a_reason_or_completes(env):  # noq
 
 def test_export_is_a_pure_function_of_the_stored_report():
     body = '{"a":1}'
-    assert build_export(body, "d" * 64) == {"format": "tracex-export-2", "report_digest": "d" * 64, "report": {"a": 1}}
+    assert build_export(body, "d" * 64) == {"format": "tracex-export-3", "report_digest": "d" * 64, "report": {"a": 1}}
 
 
 def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811

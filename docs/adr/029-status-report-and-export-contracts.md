@@ -31,9 +31,22 @@ index summary. It also carries `artifact_version_id`, the source version the run
 work): the normalized digest is not a substitute, because inventory rows are keyed by artifact version and two uploads can
 normalize to the same digest. The named inapplicable checks are carried over from `report-0` as `not_applicable` (`check_id`, `reason`), derived
 from the same coverage records, so a consumer that only wants to know what was not checked does not have to filter the full
-coverage list. `GET .../export` returns `{format: "tracex-export-2", report_digest, report}` where `report` is that stored body
+coverage list. `GET .../export` returns `{format: "tracex-export-3", report_digest, report}` where `report` is that stored body
 as it is. `build_export` is a pure function with no database access, and a test records the SQL of an export request and
 asserts no findings, evidence, risk or coverage table is read. Changing live rows afterwards does not change the export.
+
+**The paper is a rendering of the same body.** `GET .../report.pdf` returns the stored report as a PDF, built by
+`modules/reviews/report_pdf.py` from the body and nothing else: no finding, coverage or project row is read, so the paper
+cannot disagree with the JSON export of the same scan. The layout is plain (A4, header with the scan on every page, page
+numbers, tables for findings, coverage, exclusions and degraded steps) and no section is invented: a part of the body with
+nothing in it is left out.
+
+**Names are recorded at scan time, not looked up.** `report-2` adds `project` (`id`, `name`), `asset` (`id`, `identifier`)
+and, on each finding, `weakness_name`, all written in the publish transaction from the rows as they stood then. A report is
+a record: a project renamed next month must not change what last month's report says it was, and a weakness name changed in
+the registry must not rewrite an old finding. A body written before this change carries none of them, and the renderer
+prints the identifier it has and says the name was not recorded at scan time. It never falls back to a lookup, which would
+put today's database on a page that is supposed to be a record of its own scan.
 
 **Integrity is checked, not assumed.** Report and export recompute the sha256 of the stored body and compare it with
 `projection_digest`. On a mismatch they answer a safe 500 `report_integrity`, write a `report.integrity` audit entry (separate
@@ -47,8 +60,11 @@ transaction) and serve nothing. They never fall back to recomputing.
 insert would have failed the whole run the first time an eligible file was not read. It now produces `skipped`.
 
 ## Consequences
-- The export shape changed from `tracex-export-1` (flat `findings`, `coverage`) to `tracex-export-2` (wrapper with the report).
-  Nothing outside the repository consumed it.
+- The export shape changed from `tracex-export-1` (flat `findings`, `coverage`) to `tracex-export-2` (wrapper with the report),
+  and then to `tracex-export-3` when the body gained the recorded names and the PDF route was added. Nothing outside the
+  repository consumed it.
+- Reports published before the names were recorded keep `schema_version` `report-1` and no name fields; they render on paper
+  with their identifiers and the line that says the name was not recorded. Nothing is backfilled.
 - Runs published before this change hold a `report-0` body (schema_version 0). They still serve through report and export if
   their digest matches; they have no coverage records or evidence entries.
 - Not done: a purge or project delete cancels the run in SQL but does not touch its stage rows. The project is already
