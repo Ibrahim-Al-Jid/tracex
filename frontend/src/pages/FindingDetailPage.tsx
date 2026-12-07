@@ -1,5 +1,6 @@
 // Owner 2, B3: one finding of one review, with the evidence the review stored for it (REQ-010). The evidence is a
-// locator and a content digest, never a source snippet, so nothing here can show code the review did not keep.
+// locator and a content digest. The code around the line is in the report body, which the PDF prints, so this page
+// points at it rather than pretending it does not exist.
 import { ChevronRight, FileCode2 } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
@@ -147,8 +148,8 @@ export function FindingDetailPage() {
           <section aria-labelledby="evidence-h" className="mt-6">
             <h2 id="evidence-h" className="text-base font-semibold">Evidence</h2>
             <p className="mt-0.5 max-w-prose text-xs text-fg-subtle">
-              Where the check looked, and a digest of exactly what it read. The review kept the location and the digest,
-              not the source text, so no snippet is shown here.
+              Where the check looked, and a digest of exactly what it read. This page carries the location and the
+              digest; the code around the line is in the report you can download, and its PDF prints it.
             </p>
 
             {groups.length === 0 ? (

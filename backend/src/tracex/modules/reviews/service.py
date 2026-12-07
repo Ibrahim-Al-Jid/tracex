@@ -70,7 +70,11 @@ class ScanStatus:
 
 @dataclass(frozen=True)
 class Evidence:
-    """Locators and digests only: a source snippet is never stored and never returned."""
+    """Locators and digests only: this is what the findings API returns.
+
+    The report body is where the snippet lives - it is stored at publish and the PDF prints it - so nothing here carries
+    one, and nothing here says one does not exist.
+    """
 
     evidence_id: str
     locator: dict[str, Any]
