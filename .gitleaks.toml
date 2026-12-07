@@ -8,9 +8,12 @@ useDefault = true
 [allowlist]
 description = "Synthetic test fixtures, one synthetic key value and content digests (checked by hand: none is a live credential)"
 regexes = [
-  # The made-up AWS key shape the secrets fixtures hold, written as a literal in the tests that assert it never
-  # reaches a report. Allowing the value, not the test file, keeps a real credential in that file a failure.
-  '''AKIAQZ7X4LMN2PQRSTUV''',
+  # The one made-up AWS key shape the secrets fixtures hold and the tests quote (a synthetic key in the well-known
+  # AKIA... format; AWS's own documented example key is allowlisted by gitleaks itself, which is why this fixture uses
+  # a value of its own). Anchored, so this entry is for that exact value only and nothing that merely contains it.
+  # It is a test-fixture value and never a pattern for secrets tests in general: a later synthetic credential gets its
+  # own entry here, and this one is not widened.
+  '''^AKIAQZ7X4LMN2PQRSTUV$''',
 ]
 paths = [
   # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.
