@@ -39,9 +39,10 @@ def _write(root: Path, doc: dict | str) -> Path:
 
 # --- the data path
 
-def test_a_tree_without_the_vocabulary_keeps_the_built_in_set(tmp_path: Path) -> None:
-    answer = load_model_languages(tmp_path)
-    assert answer.allowed == MODEL_LANGUAGES
+def test_a_tree_without_the_vocabulary_refuses_to_start(tmp_path: Path) -> None:
+    """The scope is data: a tree that cannot say which languages a model may read does not start on a guess."""
+    with pytest.raises(scope.ModelLanguagesUnavailable, match=scope.LANGUAGES_FILE.name):
+        load_model_languages(tmp_path)
 
 
 def test_the_flag_on_each_language_is_the_answer(tmp_path: Path) -> None:
