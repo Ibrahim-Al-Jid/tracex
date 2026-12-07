@@ -51,17 +51,22 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
         raise _Started
 
     monkeypatch.setattr(dispatcher, "_start_runner", fake_start)
-    empty = run_registered_tool(reg, "gitleaks", tmp_path, "configuration", tmp_path / "tools", load_limits())
+    # The config comes from the checks that run the tool, so they are named: without them the dispatcher refuses
+    # rather than binding a file nobody declared.
+    covered = ["CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"]
+    empty = run_registered_tool(reg, "gitleaks", tmp_path, "configuration", tmp_path / "tools", load_limits(),
+                                checks=covered)
     assert empty.status == "no_targets" and seen == {}
     (tmp_path / "app.py").write_text("print('hi')\n", encoding="utf-8")
     with pytest.raises(_Started):
-        run_registered_tool(reg, "gitleaks", tmp_path, "configuration", tmp_path / "tools", load_limits())
+        run_registered_tool(reg, "gitleaks", tmp_path, "configuration", tmp_path / "tools", load_limits(),
+                            checks=covered)
     assert seen["targets"] is None and seen["tool_id"] == "gitleaks"
 
 
 @needs_tools
 def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "rules/secrets/fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "engine/checks/CAP-WK-025-aws-access-token/fixtures/positive")
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-025"]
     assert findings and findings[0]["locator"]["path"] == "settings.py"
@@ -73,7 +78,7 @@ def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_d
 
 @needs_tools
 def test_the_clean_fixture_finds_nothing(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "clean", REPO / "rules/secrets/fixtures/clean")
+    eng, state = _run(fresh_db_url, tmp_path / "clean", REPO / "engine/checks/CAP-WK-025-aws-access-token/fixtures/clean")
     assert state == "completed"
     assert [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-025"] == []
     assert _coverage(eng)["CAP-WK-025-aws-access-token"][0] == "executed"
@@ -82,7 +87,7 @@ def test_the_clean_fixture_finds_nothing(fresh_db_url, tmp_path) -> None:
 @needs_tools
 def test_a_finding_in_a_tree_whose_lockfile_the_tool_cannot_parse_is_reported_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
     """The partial path, on its own fixture: a check that genuinely fails and a real finding in the same run."""
-    eng, state = _run(fresh_db_url, tmp_path / "partial", REPO / "rules/secrets/fixtures/partial")
+    eng, state = _run(fresh_db_url, tmp_path / "partial", REPO / "engine/checks/CAP-WK-025-aws-access-token/fixtures/partial")
     assert state == "partial"
     report = _report(eng)
     findings = [f for f in report["findings"] if f["weakness_id"] == "WK-025"]

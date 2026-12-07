@@ -917,6 +917,10 @@
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
         },
+        "partial": {
+          "package-lock.json": "11a6fa7561a9d42e883842eb82ff6626dab4e87dde9a4be2305534891c1b51ef",
+          "settings.py": "5f4f9bffd4bfc68ebdd76afcc6ac8844af7cf7fe6853c9b4f784b1cdb2dfb04d"
+        },
         "positive": {
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
@@ -1209,7 +1213,7 @@
         "--source",
         "/work/src",
         "--config",
-        "/work/rules/gitleaks.toml",
+        "{config}",
         "--report-format",
         "json",
         "--report-path",
@@ -1230,6 +1234,7 @@
         "gitleaks.aws-access-token": "WK-025",
         "gitleaks.generic-api-key": "WK-025"
       },
+      "config_file": "gitleaks.toml",
       "id": "gitleaks",
       "license": "MIT",
       "name": "Gitleaks",

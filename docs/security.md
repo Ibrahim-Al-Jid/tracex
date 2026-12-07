@@ -159,10 +159,10 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 22 checks over 9 weaknesses, using 3 tools.
-- Support states: implemented 21, supported 1.
-- Languages: javascript 7, json 7, python 8, text 1, toml 1, typescript 7.
-- Tools: internal-checks 5, osv-scanner 2, semgrep 15.
+- 24 checks over 10 weaknesses, using 4 tools.
+- Support states: implemented 23, supported 1.
+- Languages: any 2, javascript 7, json 7, python 8, text 1, toml 1, typescript 7.
+- Tools: gitleaks 2, internal-checks 5, osv-scanner 2, semgrep 15.
 
 ### Checks
 
@@ -190,6 +190,8 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-017-npm-non-registry-dependency | WK-017 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
 | CAP-WK-018-npm-insecure-lockfile-source | WK-018 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
 | CAP-WK-019-npm-insecure-npmrc | WK-019 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
+| CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
+| CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
 
 ### Limitations
 
@@ -286,6 +288,15 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-019-npm-insecure-npmrc
 
 - Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025).
+
+#### CAP-WK-025-aws-access-token
+
+- No limitation is recorded for this check.
+
+#### CAP-WK-025-generic-api-key
+
+- No limitation is recorded for this check.
+
 <!-- /generated: coverage-matrix -->
 
 ## Tool and capability coverage
