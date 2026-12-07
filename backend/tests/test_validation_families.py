@@ -218,3 +218,16 @@ WK_017 = Case(
 
 def test_wk_017_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_017.check()
+
+# --- WK-018: a lockfile entry resolved over http:// or git://
+
+WK_018 = Case(
+    "WK-018",
+    "rule",
+    "CAP-WK-018-npm-insecure-lockfile-source",
+    rule_id="ic.npm.insecure-lockfile-source",
+)
+
+
+def test_wk_018_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_018.check()

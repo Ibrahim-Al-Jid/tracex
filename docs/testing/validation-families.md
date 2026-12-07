@@ -33,3 +33,4 @@ behind its observation is only `implemented`, whatever its family says. That is 
 | WK-015 | `rule` | a development error handler or debug mode enabled | no: all three capabilities behind it are `implemented` |
 | WK-016 | `rule` | a CORS policy that allows any origin with credentials | no: all six capabilities behind it are `implemented` |
 | WK-017 | `rule` | a dependency taken from a git, URL or path source | no: its capability is `implemented` |
+| WK-018 | `rule` | a lockfile entry resolved over http:// or git:// | no: its capability is `implemented` |
