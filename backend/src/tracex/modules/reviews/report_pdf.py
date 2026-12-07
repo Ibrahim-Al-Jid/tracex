@@ -183,19 +183,21 @@ def _exclusion_line(body: dict[str, Any]) -> Line | None:
 def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple[Line, ...]:
     """The counts a reader needs and nothing they already read in the sentence above.
 
-    Findings and validation share one line; the check states share the next, in the words a person reads rather than
-    the record's state names. A state with no checks still says zero, so two runs can be compared line for line.
+    Findings and validation share one line, and only when there are findings: with none, the sentence above has already
+    said so and a count of zero would repeat it. The check states share the last line, in the words a person reads rather
+    than the record's state names, and a state with no checks still says zero so two runs compare line for line.
     """
     counts = (body.get("coverage") or {}).get("counts") or {}
-    severity_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "severity").items()) or "none"
-    validation_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "validation_state").items()) or "none"
     states = [("failed", int(counts.get("failed", 0) or 0)),
               ("skipped", int(counts.get("skipped", 0) or 0)),
               ("not applicable", int(counts.get("not_applicable", 0) or 0))]
-    return (
-        Line(f"Findings: {len(findings)} ({severity_words}); validation: {validation_words}"),
-        Line("Checks: " + ", ".join(f"{count} {word}" for word, count in states)),
-    )
+    checks = Line("Checks: " + ", ".join(f"{count} {word}" for word, count in states))
+    if not findings:
+        # "No findings." is the whole answer above: a count of zero here would say it a second time.
+        return (checks,)
+    severity_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "severity").items()) or "none"
+    validation_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "validation_state").items()) or "none"
+    return (Line(f"Findings: {len(findings)} ({severity_words}); validation: {validation_words}"), checks)
 
 
 def _slug(text: str) -> str:

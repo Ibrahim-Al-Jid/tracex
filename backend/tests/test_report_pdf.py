@@ -179,6 +179,17 @@ def test_the_verdict_does_not_say_anything_twice() -> None:
     assert not any(text.startswith("Coverage:") for text in texts)
 
 
+def test_a_report_with_no_findings_does_not_count_them_twice() -> None:
+    body = _body()
+    body["findings"] = []
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    texts = [line.text for line in verdict.lines]
+    assert texts[0] == "No findings."
+    assert texts[1] == "Checks: 2 failed, 1 skipped, 19 not applicable"
+    assert not any(text.startswith("Findings:") for text in texts), texts
+
+
 def test_the_page_never_shows_a_state_name_with_an_underscore() -> None:
     body = _body()
     body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
