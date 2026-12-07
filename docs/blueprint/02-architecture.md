@@ -66,7 +66,13 @@ Gateway serves SPA route fallback only for non-API paths. `/v1` and auth paths r
 ```text
 tracex/
   README.md
-  docs/                         # eight canonical specifications
+  docs/
+    blueprint/                  # these chapters: the design baseline
+    adr/                        # numbered, append-only decisions
+    records/                    # dated records of live runs and CI failures
+    gaps.md  status.md  requirements-traceability.md
+    architecture.md  operations.md  quality.md  security.md
+    foundation/                 # subsystem pages not yet folded into the four above
   frontend/
     public/
     src/
@@ -77,7 +83,7 @@ tracex/
       layouts/  hooks/  api/  generated/  stores/  lib/  styles/
       main.tsx
     index.html  vite.config.ts  tsconfig.json  package.json  Dockerfile
-    tests/
+    e2e/  tests/
   backend/
     src/tracex/
       main.py  api/  core/  contracts/
@@ -92,14 +98,21 @@ tracex/
         database/  storage/  jobs/  integrations/  secrets/  observability/
       security/  worker/
     migrations/  tests/  pyproject.toml
-  knowledge/{taxonomy,weaknesses,mappings,advisories,sources,remediation,manifests}/
-  rules/{static,configuration,dependencies,api-contracts,api-observations,access-policies}/
-  engine/tools/  capabilities/  policies/{access,tools,models,validation,risk,retention,sandbox}/
-  analyzer-runtime/{images,runner,profiles,tests}/
-  infrastructure/  configs/  scripts/  tests/  examples/  .github/workflows/
+  engine/
+    weaknesses/                 # one canonical record per weakness
+    tools/                      # tool definitions: id, version, licence, capabilities, limits
+    advisories/                 # pinned advisory snapshots and the exploit-signal file
+    families.json               # which validation family each weakness uses
+    languages.json              # the language vocabulary, and whether a model request may contain each one
+    ecosystems.json             # the ecosystems, their lockfile names and formats, and the directories to skip
+    checks/<check-id>/          # one folder per check: check.json, its rules/ and its fixtures/
+  analyzer-runtime/{checks,profiles,runner,tests}/
+  contracts/openapi/  configs/  scripts/  loadtest/  .github/workflows/
   compose.yaml  .env.example  .gitignore  Makefile
 ```
 Braces indicate directories, not literal paths. This is a planned layout, not scaffolding. Create modules when first needed. Feature modules own domain types, services, repository ports and policies; shared contracts hold cross-module transport only. Persistence implementations live under infrastructure. API routes delegate to services; workers call the same application interfaces. Domain logic MUST NOT import HTTP, vendor SDKs or worker code. Cross-module calls go through public service/port interfaces; no circular imports or direct manipulation of another module's tables. Composition root wires adapters. Unit tests mirror modules; root tests are cross-component integration and E2E. 
+
+`engine/` is the one folder the detection knowledge lives in: the weakness records, the tool definitions and the pinned advisory data, and one folder per check holding that check's record (`check.json`), its rules and its fixtures. The folder is the manifest: the rule files and any config file beside them that the record lists by digest are the files the folder holds, its fixtures resolve relative to the folder, and the folder name is the check id, so a record and its folder cannot disagree. A config file counts because it changes what a tool reports, so a rule set is read and digested as one set and a file cannot be loaded and left out of the digest, or digested and never loaded. ADR-042 records that decision, and why a shared pack directory for configs was rejected: it hides the case where two checks ship different configs for one tool run. There is one layout. The loader reads `engine/` and nothing else: the folders the move left behind (`capabilities/`, `rules/`, `knowledge/weaknesses/`, `tool-definitions/`) are gone from the tree, nothing is read through a fallback, and a check the engine does not hold is not a check. Which of the modules below exist today, and where the tree differs from this table, is recorded in `docs/foundation/` and the gap ledger; the table is the target, not a claim about the tree.
 
 ## Frontend architecture
 Route groups: public `/`, `/auth/*`; private `/projects`, `/projects/:id/{overview,assets,inputs,reviews,findings,evidence,coverage,reports,remediation,assistant}`; `/settings`. Feature availability follows implementation and authorization. Route wrappers are UX only; API enforces authorization. TanStack Query owns remote cache keyed by account/project/review; clear on logout or identity switch. Forms use client validation only for feedback; server is authoritative. Poll status with bounded backoff while active and stop at terminal state/unmount. Respect cancellation, network errors and session expiry. Render evidence as text, never executable HTML. Read-only source viewer and redacted copy controls. Model selector on New Review; connection secrets entered in Settings only. Generate TypeScript API types from backend OpenAPI in CI; do not maintain duplicate transport models. Use loading skeletons, empty states, error recovery and accessible labels; no fabricated progress or fake dashboard metrics.
@@ -129,7 +142,7 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 
 | Module | Internal files/directories | Responsibility and boundary |
 |---|---|---|
-| api | router.py, dependencies.py, errors.py, routes/{session,projects,artifacts,reviews,findings,integrations}.py | HTTP parsing, session dependency, response projection; no analyzer invocation |
+| api | app.py, routes_auth.py, routes_projects.py, routes_uploads.py, routes_scans.py, routes_extra.py, routes_github.py, routes_inventory.py, deps.py, errors.py, idempotency.py | HTTP parsing, session dependency, response projection; no analyzer invocation |
 | core | settings.py, errors.py, clock.py, ids.py | validated settings and small dependency-free utilities |
 | contracts | review.py, evidence.py, finding.py, execution.py, events.py | shared typed boundary payloads; no persistence logic |
 | modules/identity | service.py, sessions.py, repository.py | identity lifecycle and session state; enforcement delegates to security |
@@ -147,7 +160,7 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | intelligence/orchestration | workflow.py, state_machine.py, scheduler.py, recovery.py | task DAG, transitions, retries and fenced publication |
 | intelligence/planning | planner.py, applicability.py, task_graph.py, capability_registry.py, budget.py | deterministic selection and explicit exclusions |
 | intelligence/agents | registry.py, runtime.py, context_builder.py, response_parser.py, communication.py, profiles/, specialists/, reviewers/, assistants/ | bounded inference, typed handoffs, profile ownership |
-| intelligence/tools | registry.py, dispatcher.py, normalizer.py, adapters/{semgrep,osv,configuration,gitleaks,openapi,zap}/, read_tools/ | approved application analyzer adapters and separate read-only agent tools |
+| intelligence/tools | registry.py, dispatcher.py, applicability.py | approved-adapter selection and the registry validation; the adapters themselves run inside the analyzer runtime, which is the boundary that keeps them off the worker's network and credentials |
 | intelligence/models | gateway.py, registry.py, capabilities.py, usage.py, retry.py, providers/ | provider I/O and cost accounting |
 | intelligence/memory | working.py, checkpoints.py, retrieval.py, project_context.py, cache.py, retention.py | scoped context and recovery; no duplicate finding history |
 | intelligence/correlation | fingerprint.py, grouping.py, cross_artifact.py, conflicts.py | candidate grouping; never mutates historical report |
@@ -167,22 +180,25 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 ### Runtime and definition directories
 | Directory | Contents | Ownership |
 |---|---|---|
-| knowledge/taxonomy | domains, families and canonical mapping | security analysis |
-| knowledge/weaknesses | one canonical record per specific weakness | security analysis |
-| knowledge/mappings, sources, remediation, manifests | versioned mapping provenance and reviewed guidance | security analysis |
-| engine/advisories | source definitions and snapshot manifests, not private inventories | security analysis |
-| rules/static, configuration, dependencies, api-contracts, api-observations, access-policies | reviewed rule packs and positive/negative fixtures | AppSec |
-| engine/tools | registry entries referencing approved adapter and image versions | intelligence |
-| capabilities | machine-readable applicability and evidence requirements references | intelligence |
-| policies | access, tools, models, validation, risk, retention, sandbox and remediation policies | relevant owning specification |
-| analyzer-runtime/images | pinned per-tool image builds | platform |
+| engine/weaknesses | one canonical record per specific weakness | security analysis |
+| engine/tools | registry entries referencing an approved adapter and its version | intelligence |
+| engine/advisories | source definitions and pinned snapshots, not private inventories | security analysis |
+| engine/families.json | which validation family each weakness uses; the predicates themselves stay in code | security analysis |
+| engine/languages.json | the language vocabulary: the extensions each language owns, `model_visible` for the model side and `analysed` for the scanner side; a tree without a readable file does not start, so no built-in list can stand in for it | intelligence |
+| engine/checks/<check-id> | one folder per check: `check.json` is its manifest, beside its `rules/` and `fixtures/` | AppSec |
+| engine/ecosystems.json | the ecosystems, the lockfile names each writes and the format each is read as, and the directories the reader skips | security analysis |
+| configs | limits, licence policy and model profiles | relevant owning specification |
+| analyzer-runtime/checks | the internal checks, run inside the sandbox rather than in the worker | platform |
 | analyzer-runtime/runner | bounded execution, resource enforcement, output collection | platform |
 | analyzer-runtime/profiles | distinct static-offline and authorized live profiles | platform/security |
-| infrastructure | gateway, deployment manifests and environment configuration templates | operations |
-| scripts | reviewed developer setup, generation and validation commands | engineering |
-| tests | cross-module integration, contracts, end-to-end and security regressions | QA |
-| examples | synthetic authorized samples only | QA |
-| .github/workflows | CI engineering checks | platform |
+| contracts/openapi | the committed OpenAPI document that CI verifies against the app | backend |
+| compose.yaml | the local stack: web, API, worker, PostgreSQL, object store and the maintenance service | operations |
+| scripts | reviewed generation and validation commands, including the checks CI runs | engineering |
+| backend/tests, frontend/e2e | cross-module integration, contracts, end-to-end and security regressions | QA |
+| .github/workflows | CI engineering checks and the advisory refresh | platform |
+
+### Documentation layout
+This folder is the design and changes only when the design changes. `docs/` is the engineering record and moves with the code: `docs/README.md` is its map; `docs/adr/` holds one numbered decision per file; `docs/records/` holds the dated record of what ran, one file per live run or CI failure; `docs/architecture.md`, `docs/operations.md`, `docs/quality.md` and `docs/security.md` hold the backend layout, the operational notes, what the tests prove and the authorization and coverage matrices; `docs/gaps.md` is the gap ledger; `docs/status.md` is the dated snapshot and the roadmap; and `docs/requirements-traceability.md` is the requirement-to-proof map. `docs/foundation/` holds the subsystem pages that are not yet folded into the four pages above. A dated record describes what happened when it was written and is not corrected afterwards.
 
 ### Dependency and integration rules
 | Caller | Allowed dependency | Prohibited shortcut |

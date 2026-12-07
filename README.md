@@ -1,90 +1,166 @@
 # TraceX
 
-TraceX is an evidence-first security review tool for source code. You upload a project, TraceX runs registered analysers inside a sandbox, and every finding in the report points to evidence (file, line, digest) and a coverage record that says what was and was not checked.
+TraceX is an evidence-first security review tool for source code. You give it a project, it runs registered analysers
+inside a sandbox, and every finding points at evidence (file, line, digest) and at a coverage record that says what was
+checked, what was not, and why.
 
-**Who it is for:** developers and small teams who want a reviewable security report for covered JavaScript,
-TypeScript and Python configurations and their npm or PyPI dependencies.
+It is built for developers and small teams who want a reviewable report for covered JavaScript, TypeScript and Python
+packaging and their npm or PyPI dependencies, instead of a list of alerts.
 
-## Current development status
-Foundation 0 is recorded as complete within its original engineering scope. Phase 1 (Hybrid Source Security) is implemented, and both of its proofs are closed by live runs on 6 December: a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub. The dependency specialist and the conditional reviewer have not run in a live run. Phases 2–6 are planned. See [project status](docs/status.md), [roadmap](docs/status.md) and [known gaps](docs/gaps.md).
+This file describes the repository as it is. Where the work stands is [docs/status.md](docs/status.md), and what has
+never run or is known to be wrong is [docs/gaps.md](docs/gaps.md).
 
-Static coverage includes Express, Flask and Django configuration, plus one credentialed CORS rule each for Fastify,
-NestJS and Koa. OSV checks explicit npm and PyPI dependency files against pinned offline snapshots. Tool failures
-produce a partial report with a reason for each applicable check that failed. See the [coverage inventory](docs/security.md)
-and [advisory update workflow](docs/foundation/dependency-scan.md). A review may optionally use a ready model connection
-for OpenAI, Anthropic, Gemini or OpenRouter. Source sharing is off by default and requires explicit account opt-in.
-See the [model gateway](docs/foundation/model-gateway.md) and [hybrid integration](docs/security.md).
+## What a review does
 
-GitHub intake supports read-only installations, repository listing and pinned-commit snapshots. See [GitHub intake](docs/foundation/github-intake.md) and its [live-check record](docs/foundation/github-live-check.md). The web app provides sign-in, projects, ZIP and GitHub intake, scan activity, model selection, reports and model settings. Password reset requests are implemented; the completion screen remains outstanding. Docker includes the review worker.
-
-## Development phases
-
-| Phase | Scope |
+| Step | What happens |
 |---|---|
-| Foundation 0 | System foundation |
-| Phase 1 | Hybrid source security |
-| Phase 2 | API security |
-| Phase 3 | Contextual intelligence |
-| Phase 4 | Vulnerability lifecycle |
-| Phase 5 | Authorized dynamic security |
-| Phase 6 | Integrated security platform |
+| 1. Source | A ZIP upload or a GitHub App installation gives the project a source version. The version is pinned by digest, and a review reads that version, not whatever the branch holds now. |
+| 2. Plan | The planner reads the inventory and the registry and decides which checks apply to which files. A check that cannot apply is recorded as coverage, not as a clean result. |
+| 3. Run | Each applicable tool runs in the analyzer sandbox with no network, against the tool version and the rules its check record names. |
+| 4. Evidence | A candidate becomes a finding only with a locator that resolves in the snapshot it was found in. Validation records what supports it and what contradicts it. |
+| 5. Coverage | The run publishes what executed, what was excluded, what failed and why. A partial run says so instead of reporting a clean result. |
+| 6. Report | The app shows findings, evidence and coverage. The saved report also renders as a PDF. |
 
-Development consists of implementation, integration, functional and security testing, and documentation. The [Blueprint](docs/blueprint/README.md) defines the target architecture; the roadmap and status document describe engineering work. Foundation reference-spike files are historical starting points, not proof of completed features; see [phase boundary](docs/foundation/phase-boundary.md).
+## Run it from nothing
 
-## What it does not do
-It does not run your code dynamically, does not claim to find every weakness, does not send code to a model provider unless the account has a verified connection and has turned code sharing on (a scan with a ready connection sends only the JavaScript or TypeScript files its specialists asked for, with known secret shapes redacted; a connection can also be verified with a no-content request), and does not replace a human review.
-"Express" in the docs is the framework TraceX *analyses*, not the framework TraceX is built with.
+### Docker
 
-## Architecture in one paragraph
-A modular monolith (ADR-001): a FastAPI backend with PostgreSQL (durable jobs, immutable evidence and audit tables), a React single-page app served on the same origin, and a separate worker that runs Semgrep inside a bubblewrap sandbox with no network. Sign-in is email and password with argon2id (ADR-015), an opaque session cookie, CSRF and Origin checks. Artifacts live in a private object store. The OpenAPI file in `contracts/` generates the web client types.
+Prerequisite: Docker with Compose v2, which is Docker Desktop on Windows and macOS.
 
-## Run locally
-Prerequisites: Python 3.12, Node 22, PostgreSQL 16 (tests use an embedded one).
+| Command | What it does |
+|---|---|
+| `./start.sh` or `.\start.ps1` | Creates `.env` with a random session secret the first time, builds the stack, waits until every service is healthy, and prints the URL. |
+| `./stop.sh` or `.\stop.ps1` | Stops the stack and keeps the database and the uploads. |
+| `./stop.sh --delete-data` or `.\stop.ps1 -DeleteData` | Also deletes the database and the uploads, after you type `DELETE`. |
+
+Then open http://localhost:8080. The stack is PostgreSQL, a one-shot migration, the API, the review worker, a
+maintenance pass, the alert watcher and the web container; [compose.yaml](compose.yaml) is the list and
+[docs/operations.md](docs/operations.md) says what has been verified. It has been run end to end on a Linux CI runner
+and not on Windows or macOS. The review worker needs a sandbox the host must allow, so a host that refuses it shows the
+worker as unhealthy rather than failing silently.
+
+### From source
+
+| Need | Version |
+|---|---|
+| Python | 3.12 |
+| Node | 22 |
+| PostgreSQL | 16, or the embedded server the tests start (`pgserver`, installed with the dev extras) |
+
 ```bash
-python -m venv .venv && . .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\Activate.ps1
 pip install --require-hashes -r backend/requirements.lock
 pip install --no-deps -e "backend[dev]"
-cd backend && python -m pytest tests -q               # backend tests
-cd ../frontend && npm ci && npm test && npm run build # web tests and build
+cd frontend && npm ci && cd ..
+
+cd backend && python -m pytest tests -q           # backend suite
+cd ../frontend && npm test && npm run build       # web suite and build
 ```
-Two test modules run the real analyser in the sandbox (`tests/test_pipeline_e2e.py` and the worker tests in `tests/test_api_flow.py`). They need bubblewrap and Semgrep 1.187.0 at `/tmp/sg`; without them those tests are skipped, not failed, so a fresh clone is green without the tool. To run them:
+
+Some test modules run the real analyser in the sandbox. They need bubblewrap and Semgrep 1.187.0 and are skipped, not
+failed, without them, so a fresh clone is green on a machine that has neither:
+
 ```bash
-sudo apt-get install -y bubblewrap                     # Linux only; the sandbox needs namespaces, so use WSL on Windows
-python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0   # exactly what CI does
+sudo apt-get install -y bubblewrap                # Linux; on Windows use WSL
+python3 -m venv /tmp/sg && /tmp/sg/bin/pip install semgrep==1.187.0
 ```
-Run the API by hand: set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32+ characters) and `TRACEX_COOKIE_SECURE=false` for plain http, run `alembic upgrade head` in `backend/`, then `uvicorn --factory tracex.api.main:create`. `npm run dev` in `frontend` proxies `/v1` and `/auth` to port 8000.
 
-## Configuration
-Copy `.env.example` to `.env` and fill what you need; it lists every setting the code reads. Password reset sends mail over SMTP (ADR-021): set `TRACEX_SMTP_HOST`
-outside development, where the app refuses to start without it. In development without a relay the token is not logged. Set `TRACEX_DEV_LOG_RESET_TOKEN=true` (off by default) to write it to the
-server log so a reset can be finished locally.
+To run the API by hand, set `TRACEX_DATABASE_URL`, `TRACEX_SESSION_SECRET` (32 characters or more) and
+`TRACEX_COOKIE_SECURE=false` for plain http, run `alembic upgrade head` in `backend/`, then
+`uvicorn --factory tracex.api.main:create`. `npm run dev` in `frontend` serves the app and proxies `/v1` and `/auth` to
+port 8000.
 
-## Run on Docker (Windows PowerShell)
-Prerequisite: Docker Desktop running.
-```powershell
-.\start.ps1                # then open http://localhost:8080
-.\stop.ps1                 # keeps your data
-.\stop.ps1 -DeleteData     # deletes the database and uploads after you type DELETE
-```
-CI builds and runs this compose stack on every pull request; the scripts themselves have not been run on Windows. See `docs/operations.md` for exactly what is verified. The stack includes the review worker (bubblewrap inside the container, so the worker service relaxes seccomp, AppArmor and the masked `/proc` paths, see the Docker doc), and the CI job runs a real scan through it; that has been run in CI on a Linux runner only, not on Windows or any other Docker host. `start.sh` and `stop.sh` are the shell equivalents.
+## Your first report
 
-## Licence
+1. Open http://localhost:8080, register on the sign-in screen, and sign in.
+2. Create a project.
+3. Add source: upload a ZIP, or connect the GitHub App and pick a repository and commit.
+4. Start a review. A model connection is optional: without one the deterministic checks still run, and with one the
+   account has to have turned code sharing on.
+5. Watch it run. A review moves from queued through preparing, running, validating and publishing to completed or
+   partial, and a partial run names what failed.
+6. Read the result at `/projects/<id>/findings`, `/evidence` and `/coverage`, then the report page at
+   `/projects/<id>/scans/<scan id>/report`, which exports the PDF that
+   `GET /v1/projects/<project id>/scans/<scan id>/report.pdf` returns.
 
-AGPL-3.0-or-later. The full text is `LICENSE` in this repository. Copyright Ibrahim Hamdy and contributors.
+## What it checks for
 
-The AGPL's network clause applies to this project: if you run a modified version as a network service, you must offer
-its users the corresponding source.
+| Tool | What it reads | Checks |
+|---|---|---|
+| Semgrep | Express, Flask, Django, Fastify, NestJS and Koa source | 15 |
+| internal-checks | npm and PyPI packaging: `package.json`, lockfiles, `.npmrc`, `pip.conf`, `setup.py`, `pyproject.toml` and requirements files | 10 |
+| OSV-Scanner | npm and PyPI lockfiles, against pinned offline advisory snapshots | 2 |
+| Gitleaks | credential shapes in the source tree | 2 |
+| Trivy | Dockerfile configuration | 1 |
+
+Thirty checks in all. Two are promoted to `supported`, an Express session cookie rule and the PyPI lockfile check; the
+other 28 are `implemented`, which means they run and are tested but are not advertised as supported coverage. The
+counts and the state of each check come from the registry: [docs/security.md](docs/security.md) is generated from it,
+and a committed page that disagrees with the registry fails the coverage-matrix check.
+
+## The checks in this repository
+
+`make no-key-checks` runs the ones that need no provider key, after the editable install and `npm ci`. CI runs the same
+commands and more:
+
+| Check | What it refuses |
+|---|---|
+| generated OpenAPI and TypeScript types | a committed contract, or generated types, that no longer match the app |
+| documentation paths | a document naming a repository path that does not exist |
+| requirements traceability | a Blueprint requirement with no row, or a row naming a file that does not exist |
+| coverage matrix | a committed coverage page that disagrees with the registry |
+| change size | a change far larger than a normal one, unless it carries the `large-change` label |
+| secret scan | a credential in the working tree or in the history |
+| migration rollback | a migration that cannot be rolled back on the previous schema |
+| isolation suite | a sandbox that lets a tool out of its limits on the selected runtime |
+| image scan | nothing yet: it reports the HIGH and CRITICAL findings that have a fix, and fails only when its gate is switched on |
+
+`ci-required` is the one required check: a job that ran and failed blocks a merge, a job skipped because the change did
+not touch its area does not, and a run where every job was skipped fails. [docs/quality.md](docs/quality.md) says what
+the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the pipeline itself.
 
 ## Where things are
-- [docs/blueprint/](docs/blueprint/README.md): product and engineering design.
-- `docs/`: [documentation index](docs/README.md), [roadmap](docs/status.md), [status](docs/status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
-- `backend/`, `frontend/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
-- `engine/`: detection knowledge. One folder per check (`engine/checks/<check-id>/`) holding the check's record, its
-  rules and its fixtures, plus the weakness records, the tool definitions and the pinned advisory data.
-- `contracts/`, `configs/`: API contracts and configuration.
-- `scripts/`, `loadtest/`, `.github/`: engineering checks, operational utilities, load testing and CI.
-- `CHANGELOG.md`: engineering change history.
-- `SECURITY.md`: responsible disclosure policy.
 
-## Functional verification
-Run `make no-key-checks` after installing backend and web dependencies. See [testing strategy](docs/quality.md) and [live checks](docs/operations.md) for environment-specific checks. A skipped sandbox or provider test does not establish that the corresponding functionality works. The previous recorded checks predate the current repository cleanup; rerun the checks on the assembled tree.
+| Path | What it is |
+|---|---|
+| `backend/` | FastAPI API, review worker, persistence and the deterministic pipeline |
+| `frontend/` | React single-page app, served same-origin behind nginx in the Docker stack |
+| `analyzer-runtime/` | the runner and the check adapters that execute inside the sandbox |
+| `engine/` | the detection knowledge: `checks/<check id>/` with a record, rules and fixtures per check, then `tools/`, `weaknesses/`, `advisories/`, and the vocabulary files `languages.json`, `families.json` and `ecosystems.json` |
+| `contracts/`, `configs/` | the OpenAPI contract the web types are generated from; limits, licence policy and model profiles |
+| `scripts/`, `loadtest/` | repository checks and operational utilities; load tests |
+| `docs/` | the engineering record, mapped in [docs/README.md](docs/README.md) |
+| `.github/` | the CI pipeline and the weekly advisory refresh |
+
+The engine is one layout. A check is a folder holding its record, its rules and its fixtures, and the folder is its
+manifest, so there is no second place a check can be declared: there is no separate rule-pack directory, and the loader
+reads `engine/` and nothing else.
+
+## Documentation
+
+| Page | What it is for |
+|---|---|
+| [docs/blueprint/README.md](docs/blueprint/README.md) | the design baseline, eight chapters |
+| [docs/architecture.md](docs/architecture.md) | how the system is built, module by module |
+| [docs/status.md](docs/status.md) | the dated snapshot and the roadmap |
+| [docs/gaps.md](docs/gaps.md) | what has never run, and what is known to be wrong |
+| [docs/requirements-traceability.md](docs/requirements-traceability.md) | one row per requirement, naming the module or the test that proves it |
+| [docs/security.md](docs/security.md) | the authorization matrix and the generated coverage table |
+| [docs/quality.md](docs/quality.md) | what the tests prove and what they do not |
+| [docs/operations.md](docs/operations.md) | running it: probes, alerts, and the checks that need a key or a deployment |
+| [docs/adr/README.md](docs/adr/README.md) | the decision records |
+| [docs/records/](docs/records/) | dated records of live runs and CI failures |
+| [docs/foundation/](docs/foundation/) | subsystem pages not yet folded into the four living pages |
+
+## Configuration
+
+[.env.example](.env.example) lists the settings by name, with no values. Copy it to `.env`, which is git-ignored, or set
+the same names in your secret store. Password reset sends mail over SMTP. Outside development a reset is refused without
+`TRACEX_SMTP_HOST`, because there would be no delivery channel and the link would be discarded. In development, `TRACEX_DEV_LOG_RESET_TOKEN=true` writes the reset token to the server
+log so a reset can be finished locally; it is off by default.
+
+## Licence and security
+
+AGPL-3.0-or-later; the full text is [LICENSE](LICENSE). The network clause applies: if you run a modified version as a
+service, you must offer its users the corresponding source. [SECURITY.md](SECURITY.md) says how to report a problem
+privately, and [CHANGELOG.md](CHANGELOG.md) records engineering changes.

@@ -13,5 +13,7 @@ no-key-checks:
 	cd backend && TRACEX_ENVIRONMENT=development python scripts/export_authorization_matrix.py --check
 	python scripts/lint_ci_files.py
 	python scripts/check_docs_paths.py
+	python scripts/check_traceability.py
+	python scripts/generate_coverage_matrix.py --check
 	cd frontend && npm run check:types
 	@echo "No key needed for any of the above. Key-gated checks: docs/operations.md"
