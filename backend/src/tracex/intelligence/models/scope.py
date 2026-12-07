@@ -14,7 +14,7 @@ A refusal is a ``ScopeViolation`` carrying a fixed code. It never carries a path
 message is the code, so nothing a file contained can reach a log or a report through it.
 
 The code-sharing setting is an input here (``share_code``). No account setting stores it yet (see
-``docs/foundation/known-gaps.md``), so the caller supplies it, and ``False`` excludes every file.
+``docs/gaps.md``), so the caller supplies it, and ``False`` excludes every file.
 
 Secret-shaped values inside an allowed file are replaced before the text leaves this module. That is a
 safety net for known shapes, not a promise that no secret can be present in source the model reads.

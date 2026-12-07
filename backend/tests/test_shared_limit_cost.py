@@ -2,7 +2,7 @@
 
 Both live in PostgreSQL, so every API process sees the same buckets and the same keys (ADR-016; migration 0006 moved
 the buckets out of process memory, and idempotency records were never in memory). This module measures what that costs
-a request, because the pool budget in docs/foundation/scale-budget.md is built on these two numbers:
+a request, because the pool budget in docs/operations.md is built on these two numbers:
 
 * one rate-limit check is one statement in its own transaction, and it takes a second pooled connection while the
   request's own connection is open;

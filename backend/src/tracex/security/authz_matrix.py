@@ -3,7 +3,7 @@
 Enforcement lives where requests are handled: ``tracex.api.app.principal_dep`` resolves the session and applies
 the CSRF and Origin checks, ``tracex.security.authorization`` scopes every object to the calling account. This
 module is the written record of what that enforcement has to produce, route by route, and the single source the
-generated document (``docs/security/authorization-matrix.md``) and ``tests/test_authorization_matrix.py`` read.
+generated section of ``docs/security.md``) and ``tests/test_authorization_matrix.py`` read.
 A route registered without a row here fails the drift check, and so does a row without a route.
 """
 
