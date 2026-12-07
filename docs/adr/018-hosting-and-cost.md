@@ -1,7 +1,7 @@
 # ADR-018: Hosting and running cost
 
 Status: **placed in Phase 6** by the product owner on 2026-12-02, as work items O2 (the dedicated analyzer host), O3 (the
-backup and restore drill) and O4 (the production object store) in the [roadmap](../roadmap.md). Hosting is the last phase
+backup and restore drill) and O4 (the production object store) in the [roadmap](../status.md). Hosting is the last phase
 of the work and costs money, so no option here is decided or assumed.
 
 Placed in Phase 6 by the product owner on 2026-12-02, as the last phase of the work. Reason: nothing needs a hosting decision before
