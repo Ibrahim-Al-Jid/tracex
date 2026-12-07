@@ -19,6 +19,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import shutil
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -297,8 +298,11 @@ def process_job(
                             provenance[tool_id] = "hit"
                             return hit
                     try:
-                        result = run_registered_tool(reg, tool_id, snap.root, "configuration", tool_root, limits,
-                                                     targets=targets, should_stop=stop)
+                        with tempfile.TemporaryDirectory(prefix="tx-rules-") as rules:
+                            result = run_registered_tool(
+                                reg, tool_id, snap.root, "configuration", tool_root, limits, targets=targets,
+                                should_stop=stop,
+                                rules_dir=assemble_rule_dir(reg, _rule_checks(reg, plan, tool_id), Path(rules)))
                     except ToolFailure as exc:
                         code = failure_reason(exc)
                         message = pub.reason_message(code) if code != "internal_error" else pub.reason_message("tool_failed")
@@ -436,6 +440,41 @@ def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str,
             continue
         out.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap, "tool_id": res.tool_id})
     return out
+
+
+def assemble_rule_dir(reg: Registry, check_ids: Sequence[str], dest: Path, repo: Path | None = None) -> Path:
+    """The rule directory one tool run receives: one folder per check, holding the rules that check owns.
+
+    A check owns its rule files now (``engine/checks/<id>/rules/``), so a run gets exactly the rules it can use
+    instead of a whole pack. The set comes from the plan, so the same applicable checks always produce the same
+    directory, and a rule that changes is the only file that changes in it.
+    """
+    repo = repo or repo_root()
+    dest.mkdir(parents=True, exist_ok=True)
+    for check_id in sorted(set(check_ids)):
+        cap = reg.capabilities.get(check_id)
+        if cap is None:
+            continue
+        target = dest / check_id
+        owned = [rule for rule in reg.rules.values() if rule.get("check") == check_id and not rule.get("builtin")]
+        if not owned:  # a check that has not moved yet: the one rule file its record names
+            rule = reg.rules.get(cap.get("rule_id") or "")
+            owned = [] if rule is None or rule.get("builtin") else [rule]
+        for rule in owned:
+            target.mkdir(exist_ok=True)
+            shutil.copyfile(repo / rule["file"], target / Path(rule["file"]).name)
+    return dest
+
+
+def _rule_checks(reg: Registry, plan: ScanPlan, tool_id: str) -> list[str]:
+    """The checks whose rules this tool run needs: those the plan calls applicable, all of the tool's when none is."""
+    applicable = [cid for cid, check in plan.capabilities.items()
+                  if check.state == "applicable" and reg.capabilities[cid]["tool_id"] == tool_id]
+    if applicable:
+        return sorted(applicable)
+    # Nothing applied, but the tool still runs (its other checks, or the source scan itself): give it the rules of
+    # every check it runs, so a rule is never dropped from a run because the plan had nothing eligible for it.
+    return sorted(cid for cid, cap in reg.capabilities.items() if cap["tool_id"] == tool_id)
 
 
 def _tools_to_run(reg: Registry, files: list[SnapshotFile]) -> list[str]:

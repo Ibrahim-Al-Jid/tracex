@@ -305,7 +305,7 @@ def _start_runner(runner: Path, request_name: str) -> subprocess.Popen[str]:
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, rule_pack: str, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
-    should_stop: Callable[[], bool] | None = None,
+    should_stop: Callable[[], bool] | None = None, rules_dir: Path | None = None,
 ) -> ToolResult:
     repo = repo or repo_root()
     if tool_id not in reg.tools:
@@ -339,7 +339,7 @@ def run_registered_tool(
         json.dump(
             {
                 "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(source_dir),
-                "rules_dir": str(repo / "rules" / tool.get("rule_pack", rule_pack)), "output_dir": out_dir,
+                "rules_dir": str(rules_dir or repo / "rules" / tool.get("rule_pack", rule_pack)), "output_dir": out_dir,
                 "tool_root": str(tool_root), "targets": targets,
                 "limits": {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
                            "max_processes": limits.analyzer_max_processes},
