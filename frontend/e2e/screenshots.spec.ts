@@ -52,6 +52,7 @@ const screens: [string, string][] = [
   ["evidence", "/projects/p1/evidence"],
   ["coverage", "/projects/p1/coverage"],
   ["settings", "/settings/models"],
+  ["settings-code-sharing", "/settings/code-sharing"],
   ["profile", "/profile"],
 ];
 
