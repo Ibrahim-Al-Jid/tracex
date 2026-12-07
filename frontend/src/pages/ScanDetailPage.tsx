@@ -8,6 +8,7 @@ import { PageHeader } from "../components/ui/page-header";
 import { useProject } from "../features/projects/hooks";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useCancelScan, useScanStatus } from "../features/scans/hooks";
+import { formatDuration, stageDurationMs } from "../features/scans/stage-timeline";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 
@@ -65,6 +66,10 @@ export function ScanDetailPage() {
     s.stages.find((stage) => stage.state === "running") ??
     s.stages.find((stage) => stage.state === "queued") ??
     [...s.stages].reverse().find((stage) => stage.state !== "skipped");
+  // The moment this render speaks for. The status poll replaces the payload every two seconds while the review runs, so
+  // a running stage's length moves with the poll and a finished one keeps the length the review recorded.
+  const asOf = new Date().toISOString();
+  const currentMs = current ? stageDurationMs(current, asOf) : null;
 
   return (
     <section aria-labelledby="scan-h">
@@ -121,7 +126,7 @@ export function ScanDetailPage() {
           </div>
         )}
         <p role="status" className="mt-3 max-w-prose text-sm text-fg-muted">
-          {current ? `${current.label}: ${current.message ?? current.state}` : s.message}
+          {current ? `${current.label}: ${current.message ?? current.state}${currentMs === null ? "" : ` · ${formatDuration(currentMs)}`}` : s.message}
         </p>
         {cancel.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(cancel.error)}</p>}
       </section>
@@ -140,7 +145,13 @@ export function ScanDetailPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{stage.label}</span>
                     <span className="font-mono text-xs text-fg-subtle">{stage.stage}</span>
-                    <span className="ml-auto text-xs text-fg-muted">{stage.state}</span>
+                    <span className="ml-auto text-xs text-fg-muted">
+                      {stage.state}
+                      {(() => {
+                        const ms = stageDurationMs(stage, asOf);
+                        return ms === null ? null : <span className="ml-2 font-mono text-fg-subtle">{formatDuration(ms)}</span>;
+                      })()}
+                    </span>
                   </div>
                   {stage.message && <p className="mt-1 text-xs text-fg-muted">{stage.message}</p>}
                   {stage.reason_code && <p className="mt-1 font-mono text-xs text-fg-subtle">reason: {stage.reason_code}</p>}

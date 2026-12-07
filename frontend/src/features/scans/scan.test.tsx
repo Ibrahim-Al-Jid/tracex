@@ -60,6 +60,32 @@ describe("scan detail (B2)", () => {
     await waitFor(() => expect(calls).toContain("POST /v1/projects/p1/scans/s1/cancel"));
   });
 
+  it("gives every stage its length, and the running one the time since it started", async () => {
+    const startedFourSecondsAgo = new Date(Date.now() - 4_000).toISOString();
+    setup("/projects/p1/scans/s1", {
+      "GET /v1/projects/p1/scans/s1/status": json(200, {
+        ...running,
+        stages: [
+          { stage: "ingest", label: "Prepare source", state: "completed", message: null, reason_code: null, started_at: "2026-12-03T09:59:00Z", ended_at: "2026-12-03T09:59:03Z" },
+          { stage: "static_analysis", label: "Static analysis", state: "running", message: null, reason_code: null, started_at: startedFourSecondsAgo, ended_at: null },
+          { stage: "report", label: "Publish report", state: "queued", message: null, reason_code: null, started_at: null, ended_at: null },
+        ],
+      }),
+    });
+
+    expect(await screen.findByRole("heading", { name: /^Review in progress$/ })).toBeInTheDocument();
+    // The line that speaks for the review carries how long the running stage has been going.
+    expect(screen.getByRole("status").textContent).toMatch(/Static analysis.*· 4\.\ds/);
+
+    await userEvent.click(screen.getByText("Stage history (3)"));
+    // A finished stage keeps the length the review recorded.
+    const finished = screen.getByText("Prepare source").closest("li") as HTMLElement;
+    expect(within(finished).getByText("3.0s")).toBeInTheDocument();
+    // A stage that has not started has no length, so the row does not invent one.
+    const waiting = screen.getByText("Publish report").closest("li") as HTMLElement;
+    expect(within(waiting).queryByText(/\d+ms|\d+(\.\d+)?s$/)).toBeNull();
+  });
+
   it("ends on one action: a finished review opens its results", async () => {
     setup("/projects/p1/scans/s1", {
       "GET /v1/projects/p1": json(200, project),
