@@ -40,5 +40,6 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | NFR-005 | n/a | n/a | TEST-005/006 | proved | `scripts/rules_manifest.py`, `scripts/version_manifest.py`, `tool-definitions/semgrep.json`; tests `backend/tests/test_fixture_suite.py`, `backend/tests/test_static_parallel_parity.py`, `backend/tests/test_version_manifest.py` |
 | NFR-006 | n/a | n/a | TEST-004/014 | proved | `backend/src/tracex/intelligence/models/providers.py`, `backend/src/tracex/intelligence/tools/dispatcher.py`; tests `backend/tests/test_d2_verification.py`, `backend/tests/test_migrations.py`, `backend/tests/test_openapi_contract.py` |
 | NFR-007 | n/a | n/a | TEST-012 | proved | `backend/src/tracex/intelligence/agents/redaction.py`, `backend/src/tracex/infrastructure/observability/redaction.py`; tests `backend/tests/test_d7_redaction.py`, `backend/tests/test_r16_redaction_shapes.py`, `backend/tests/test_d7_model_scope.py` |
+| NFR-008 | n/a | n/a | TEST-014 | partial | The runbook and the backup/restore smoke script exist: `docs/foundation/ops-runbook.md`, `scripts/backup_restore_smoke.sh`. Tested recovery targets are O3 in Phase 6 (`docs/foundation/known-gaps.md`). |
 
-NFR-008 → TEST-014. Story IDs TRX-01 through TRX-23 are retained; TRX-24–26 cover added capabilities. Requirements own acceptance behavior; tests own test families; tasks own implementation timing.
+Story IDs TRX-01 through TRX-23 are retained; TRX-24–26 cover added capabilities. Requirements own acceptance behavior; tests own test families; tasks own implementation timing.
