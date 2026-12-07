@@ -38,7 +38,7 @@ then verify both.
 
 Measured, not assumed: OSV-Scanner 2.7.1, the binary and checksum CI pins
 (`fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8`), run offline against the old snapshot and then the
-new one, with the tool's own arguments from `tool-definitions/osv-scanner.json` (`scan source --offline --no-resolve
+new one, with the tool's own arguments from `engine/tools/osv-scanner.json` (`scan source --offline --no-resolve
 --all-packages`).
 
 | Fixture | Advisories, old snapshot | Advisories, new snapshot | Added | Removed |
