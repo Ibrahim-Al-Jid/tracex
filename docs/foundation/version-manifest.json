@@ -1440,6 +1440,11 @@
       "rules": "Only rules written by TraceX in rules/ are used (TraceX-authored). Rules from the Semgrep Registry or the semgrep-rules repository are NOT used or bundled: they are under Semgrep Rules License v1.0, which allows internal business use only and forbids use in competing products or SaaS offerings.",
       "source": "https://docs.semgrep.dev/licensing",
       "used_as": "unmodified command-line tool run in the sandbox, installed from PyPI with a pinned version"
+    },
+    "gitleaks": {
+      "licence": "MIT",
+      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
+      "source": "https://github.com/gitleaks/gitleaks/blob/master/LICENSE"
     }
   },
   "tools": {
