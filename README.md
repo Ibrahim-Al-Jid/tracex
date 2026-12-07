@@ -6,14 +6,14 @@ TraceX is an evidence-first security review tool for source code. You upload a p
 TypeScript and Python configurations and their npm or PyPI dependencies.
 
 ## Current development status
-Foundation 0 is recorded as complete within its original engineering scope. Phase 1 (Hybrid Source Security) is implemented, and both of its proofs are closed by live runs on 6 December: a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub. The dependency specialist and the conditional reviewer have not run in a live run. Phases 2–6 are planned. See [project status](docs/project-status.md), [roadmap](docs/roadmap.md) and [known gaps](docs/foundation/known-gaps.md).
+Foundation 0 is recorded as complete within its original engineering scope. Phase 1 (Hybrid Source Security) is implemented, and both of its proofs are closed by live runs on 6 December: a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub. The dependency specialist and the conditional reviewer have not run in a live run. Phases 2–6 are planned. See [project status](docs/status.md), [roadmap](docs/status.md) and [known gaps](docs/foundation/known-gaps.md).
 
 Static coverage includes Express, Flask and Django configuration, plus one credentialed CORS rule each for Fastify,
 NestJS and Koa. OSV checks explicit npm and PyPI dependency files against pinned offline snapshots. Tool failures
-produce a partial report with a reason for each applicable check that failed. See the [coverage inventory](docs/security-analysis/coverage-matrix.md)
+produce a partial report with a reason for each applicable check that failed. See the [coverage inventory](docs/security.md)
 and [advisory update workflow](docs/foundation/dependency-scan.md). A review may optionally use a ready model connection
 for OpenAI, Anthropic, Gemini or OpenRouter. Source sharing is off by default and requires explicit account opt-in.
-See the [model gateway](docs/foundation/model-gateway.md) and [hybrid integration](docs/security-analysis/hybrid-integration.md).
+See the [model gateway](docs/foundation/model-gateway.md) and [hybrid integration](docs/security.md).
 
 GitHub intake supports read-only installations, repository listing and pinned-commit snapshots. See [GitHub intake](docs/foundation/github-intake.md) and its [live-check record](docs/foundation/github-live-check.md). The web app provides sign-in, projects, ZIP and GitHub intake, scan activity, model selection, reports and model settings. Password reset requests are implemented; the completion screen remains outstanding. Docker includes the review worker.
 
@@ -66,7 +66,7 @@ Prerequisite: Docker Desktop running.
 .\stop.ps1                 # keeps your data
 .\stop.ps1 -DeleteData     # deletes the database and uploads after you type DELETE
 ```
-CI builds and runs this compose stack on every pull request; the scripts themselves have not been run on Windows. See `docs/foundation/docker.md` for exactly what is verified. The stack includes the review worker (bubblewrap inside the container, so the worker service relaxes seccomp, AppArmor and the masked `/proc` paths, see the Docker doc), and the CI job runs a real scan through it; that has been run in CI on a Linux runner only, not on Windows or any other Docker host. `start.sh` and `stop.sh` are the shell equivalents.
+CI builds and runs this compose stack on every pull request; the scripts themselves have not been run on Windows. See `docs/operations.md` for exactly what is verified. The stack includes the review worker (bubblewrap inside the container, so the worker service relaxes seccomp, AppArmor and the masked `/proc` paths, see the Docker doc), and the CI job runs a real scan through it; that has been run in CI on a Linux runner only, not on Windows or any other Docker host. `start.sh` and `stop.sh` are the shell equivalents.
 
 ## Licence
 
@@ -77,7 +77,7 @@ its users the corresponding source.
 
 ## Where things are
 - `TraceX_Blueprint/`: product and engineering design.
-- `docs/`: [documentation index](docs/README.md), [roadmap](docs/roadmap.md), [status](docs/project-status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
+- `docs/`: [documentation index](docs/README.md), [roadmap](docs/status.md), [status](docs/status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
 - `backend/`, `frontend/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
 - `engine/`, `capabilities/`, `rules/`: detection knowledge. The weakness records, the tool definitions and the pinned
   advisory data are in `engine/`; the checks and their rules are still in `capabilities/` and `rules/` until they move.
@@ -87,4 +87,4 @@ its users the corresponding source.
 - `SECURITY.md`: responsible disclosure policy.
 
 ## Functional verification
-Run `make no-key-checks` after installing backend and web dependencies. See [testing strategy](docs/testing/testing-strategy.md) and [live checks](docs/foundation/live-checks.md) for environment-specific checks. A skipped sandbox or provider test does not establish that the corresponding functionality works. The previous recorded checks predate the current repository cleanup; rerun the checks on the assembled tree.
+Run `make no-key-checks` after installing backend and web dependencies. See [testing strategy](docs/quality.md) and [live checks](docs/operations.md) for environment-specific checks. A skipped sandbox or provider test does not establish that the corresponding functionality works. The previous recorded checks predate the current repository cleanup; rerun the checks on the assembled tree.
