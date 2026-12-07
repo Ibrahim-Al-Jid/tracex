@@ -324,6 +324,40 @@ def test_a_shorter_check_id_inside_a_longer_one_is_not_a_match() -> None:
     assert lines == ["Standing limitations", "check CAP-WK-0010-express-session did not run"]
 
 
+def test_a_qualified_coverage_id_matches_the_bare_name_in_the_limitation() -> None:
+    """The coverage id is agent:AGT-002 and the limitation says AGT-002; that is the same check, so it is this-scan."""
+    stored = ["risk is a rule-based policy",
+              "check agent:AGT-002 was not reviewed: no_supported_input"]
+    body = _body(limitations=stored)
+    body["coverage"]["records"] = [{"check_id": "agent:AGT-002", "state": "skipped"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert lines[0].startswith("2. check agent:AGT-002 was not reviewed")
+    assert "no_supported_input" in " ".join(lines[:lines.index("Standing limitations")])
+    assert lines[-1] == "risk is a rule-based policy"
+
+
+def test_the_bare_name_matches_regardless_of_case() -> None:
+    body = _body(limitations=["risk is a rule-based policy", "check agt-002 was not reviewed"])
+    body["coverage"]["records"] = [{"check_id": "agent:AGT-002", "state": "executed"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert lines[0] == "2. check agt-002 was not reviewed"
+    assert lines[-1] == "risk is a rule-based policy"
+
+
+def test_a_coverage_id_ending_in_a_number_does_not_match_a_number_in_the_text() -> None:
+    """A tail too short or too numeric to be an identifier is not a token: "(exit 1)" must not promote a standing line."""
+    stored = ["risk is a rule-based policy", "a tool that exits non-zero is left unread (exit 1)"]
+    body = _body(limitations=stored)
+    body["coverage"]["records"] = [{"check_id": "agent:1", "state": "executed"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert lines[0] == "Standing limitations"
+    assert not any(text[:1].isdigit() for text in lines), lines
+    assert "a tool that exits non-zero is left unread (exit 1)" in " ".join(lines)
+
+
 def test_the_split_loses_nothing_and_keeps_each_limitation_number() -> None:
     """Both groups together are the stored list, and the number on a line is that text's position in the body."""
     stored = ["risk is a rule-based policy",

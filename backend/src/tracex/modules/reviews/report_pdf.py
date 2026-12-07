@@ -361,15 +361,26 @@ def _limitation_lines(number: int | None, text: str) -> tuple[Line, ...]:
 
 
 def _run_check_tokens(body: dict[str, Any]) -> tuple[str, ...]:
-    """Every check id and check name this run recorded, so a limitation can be matched without a judgement call."""
+    """Every check id and check name this run recorded, so a limitation can be matched without a judgement call.
+
+    A coverage id is qualified, ``agent:AGT-002``, while the limitation text names the bare form, ``AGT-002``, so both
+    forms are tokens: the full id and the name after the last colon.
+    """
     tokens: list[str] = []
     for record in (body.get("coverage") or {}).get("records") or []:
         if not isinstance(record, dict):
             continue
         for key in ("check_id", "name", "check_name"):
             value = record.get(key)
-            if isinstance(value, str) and value.strip():
-                tokens.append(value.strip())
+            if not isinstance(value, str) or not value.strip():
+                continue
+            tokens.append(value.strip())
+            bare = value.strip().rsplit(":", 1)[-1]
+            # A bare name shorter than three characters or with no letter is not an identifier, and matching it would
+            # let text like "(exit 1)" promote a standing limitation into this-scan on the strength of a number. No
+            # real check id is excluded by this, because every one carries letters.
+            if bare != value.strip() and len(bare) >= 3 and any(char.isalpha() for char in bare):
+                tokens.append(bare)
     return tuple(dict.fromkeys(tokens))
 
 
@@ -378,9 +389,11 @@ def _names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
 
     A substring is not a name: ``CAP-WK-001`` inside ``CAP-WK-0010`` is a different check, and matching it would put a
     standing limitation in the run's group. The boundary excludes the characters an id or a name is made of, so the
-    match is the whole token and nothing shorter.
+    match is the whole token and nothing shorter. Case is not a distinction here: an id is written in one case by the
+    coverage record and may be cited in another by the sentence about it.
     """
-    return any(re.search(r"(?<![A-Za-z0-9_\-:])" + re.escape(token) + r"(?![A-Za-z0-9_\-:])", text) for token in tokens)
+    return any(re.search(r"(?<![A-Za-z0-9_\-:])" + re.escape(token) + r"(?![A-Za-z0-9_\-:])", text, re.IGNORECASE)
+               for token in tokens)
 
 
 def _limitations_section(body: dict[str, Any], limitations: list[str]) -> Section:
