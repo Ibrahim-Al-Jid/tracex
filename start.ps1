@@ -17,6 +17,7 @@ if (-not (Test-Path .env)) {
   Set-Content -Path .env -Value "TRACEX_SESSION_SECRET=$secret" -Encoding ascii
   Write-Host "Created .env with a new session secret."
 }
+Write-Host "Building and starting TraceX. The first start builds images and can take a few minutes."
 docker compose up --build --detach --wait
 if ($LASTEXITCODE -ne 0) { docker compose ps; throw "Start failed. See: docker compose logs" }
 Write-Host "TraceX is up: http://localhost:8080  (API health: http://localhost:8080/v1/health)"
