@@ -19,6 +19,7 @@ import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { ReviewTable } from "../features/reviews/ReviewTable";
 import { LoadingBlock } from "../components/ui/loading-block";
+import { EmptyState } from "../components/ui/empty-state";
 import { Workspace } from "../layouts/Workspace";
 import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
 import { refusalFor, restoreWindowFor } from "../features/projects/restore-window";
@@ -145,7 +146,16 @@ export function ProjectOverviewPage() {
           {scans.isPending && <LoadingBlock label="Loading the scans…" rows={3} className="px-4 py-3" />}
           {scans.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(scans.error)}</p>}
           {scans.isSuccess && scans.data.items.length === 0 && (
-            <p className="px-4 py-4 text-sm text-fg-muted">No scans yet.</p>
+            <EmptyState
+              icon={<PlayCircle size={20} />}
+              title="No reviews yet"
+              line="Start a review from this page; each one is listed here with what it found."
+              action={
+                <Button variant="outline" size="sm" asChild>
+                  <a href="#start-h">Start a review</a>
+                </Button>
+              }
+            />
           )}
           {scans.isSuccess && scans.data.items.length > 0 && (
             <div className="overflow-x-auto">

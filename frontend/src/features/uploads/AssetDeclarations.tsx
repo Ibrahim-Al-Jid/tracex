@@ -1,7 +1,10 @@
 // Owner 2, M5: the owner says how each asset is reached and how important it is (ADR-036). Both answers feed the
 // scoring of every finding on that asset, so the screen says what the choice does rather than only storing it.
+import { Package } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
+import { EmptyState } from "../../components/ui/empty-state";
 import { describeError } from "../../lib/errors";
 import { useAssets, useDeclareAsset } from "./hooks";
 
@@ -77,7 +80,16 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
       {assets.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading assets…</p>}
       {assets.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(assets.error)}</p>}
       {assets.isSuccess && items.length === 0 && (
-        <p className="px-4 py-4 text-sm text-fg-muted">No assets yet. Upload an archive or import a repository first.</p>
+        <EmptyState
+          icon={<Package size={20} />}
+          title="No assets yet"
+          line="Upload an archive or import a repository on the project overview, and its assets are listed here with the declaration you give each one."
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
+            </Button>
+          }
+        />
       )}
 
       {items.length > 0 && (
