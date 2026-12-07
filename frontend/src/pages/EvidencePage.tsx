@@ -1,5 +1,6 @@
 // Owner 2, B3: the evidence explorer of one review (REQ-010). Every row is a locator and a content digest the review
 // stored; opening one reads it back from its own route, so what is shown is what was stored, not a re-render of it.
+import { LoadingBlock } from "../components/ui/loading-block";
 import { ChevronRight, FileCode2, Fingerprint } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -173,7 +174,7 @@ export function EvidencePage() {
 
         {scanId !== "" && (
           <div className="min-w-0">
-            {rows.isPending && <p role="status" className="text-sm text-fg-muted">Loading evidence…</p>}
+            {rows.isPending && <LoadingBlock label="Loading the evidence…" rows={5} />}
 
             {rows.isError && (
               <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">

@@ -17,6 +17,7 @@ import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
+import { LoadingBlock } from "../components/ui/loading-block";
 import { Workspace } from "../layouts/Workspace";
 import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
 import { refusalFor, restoreWindowFor } from "../features/projects/restore-window";
@@ -58,7 +59,7 @@ export function ProjectOverviewPage() {
   // the reader here instead of dropping them on the 404 below.
   const refusal = refusalFor(projectId);
 
-  if (project.isPending) return <p role="status">Loading…</p>;
+  if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
   // Only a delete made in this tab opens this screen: a project that was never readable is not one being deleted.
   if (project.error instanceof ApiError && project.error.status === 404 && (deletion !== null || refusal !== null)) {
     const name = deletion === null || deletion.name === "" ? "This project" : deletion.name;
@@ -147,7 +148,7 @@ export function ProjectOverviewPage() {
       <Workspace rail={
         <section aria-labelledby="scans-h" className="tx-panel">
           <h2 id="scans-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Scans</h2>
-          {scans.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
+          {scans.isPending && <LoadingBlock label="Loading the scans…" rows={3} className="px-4 py-3" />}
           {scans.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(scans.error)}</p>}
           {scans.isSuccess && scans.data.items.length === 0 && (
             <p className="px-4 py-4 text-sm text-fg-muted">No scans yet.</p>
@@ -190,7 +191,7 @@ export function ProjectOverviewPage() {
         <div className="border-t border-border px-5 py-4">
           <h3 className="text-sm font-semibold">2. Start the review</h3>
 
-          {artifacts.isPending && <p role="status" className="py-3 text-sm text-fg-muted">Loading…</p>}
+          {artifacts.isPending && <LoadingBlock label="Loading the uploads…" rows={2} className="py-3" />}
           {artifacts.isError && <p role="alert" className="py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
           {artifacts.isSuccess && sources.size === 0 && (
             <p className="pt-3 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive above to start a review.</p>

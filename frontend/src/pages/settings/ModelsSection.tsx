@@ -1,4 +1,5 @@
 // Owner 2, B4 (TRX-04): model connections. A saved key is never rendered, only its status and readiness.
+import { LoadingBlock } from "../../components/ui/loading-block";
 import { KeyRound, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
@@ -51,7 +52,7 @@ export function ModelsSection() {
           <ShieldCheck size={16} aria-hidden="true" className="text-accent" /> Model connections
         </h2>
 
-        {q.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
+        {q.isPending && <LoadingBlock label="Loading the model connections…" rows={3} className="px-4 py-3" />}
         {q.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(q.error)}</p>}
         {q.isSuccess && q.data.items.length === 0 && <p className="px-4 py-4 text-sm text-fg-muted">No model connections.</p>}
 

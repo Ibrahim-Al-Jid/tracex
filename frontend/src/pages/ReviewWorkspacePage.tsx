@@ -1,5 +1,6 @@
 // One review, one place to read it: what it found, what it covered and what it did not, at an address that names the
 // review. The old report address redirects here, so a link someone saved still lands on the same run.
+import { LoadingBlock } from "../components/ui/loading-block";
 import { ChevronRight, Download } from "lucide-react";
 import { useState } from "react";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
@@ -36,7 +37,7 @@ export function ReviewWorkspacePage() {
     </nav>
   );
 
-  if (q.isPending) return <><p role="status">Loading…</p></>;
+  if (q.isPending) return <LoadingBlock label="Loading the review…" rows={4} className="mt-4" />;
   if (q.error instanceof ApiError && q.error.status === 409) {
     return (
       <section aria-labelledby="review-h">
