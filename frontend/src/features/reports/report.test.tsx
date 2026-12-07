@@ -61,7 +61,14 @@ describe("report screen (B3)", () => {
     expect(screen.getByText("1 finding, 1 need review")).toBeInTheDocument();
     // The coverage sentence comes from the recorded outcomes, not from a count of files or of findings.
     expect(screen.getByText("1 check executed, 1 check skipped. Completion is not a coverage guarantee.")).toBeInTheDocument();
-    expect(screen.getByText("high")).toBeInTheDocument();
+    // The severity reads in the row and again in the pane beside it, which is where the detail of the picked row lives.
+    expect(screen.getAllByText("high").length).toBeGreaterThan(0);
+    const rows = screen.getByRole("table", { name: "Findings" });
+    expect(within(rows).getAllByRole("columnheader").map((h) => h.textContent?.trim()))
+      .toEqual(["Severity", "Finding", "File and line", "State", "Priority"]);
+    expect(within(rows).getByRole("row", { selected: true })).toHaveTextContent("Session cookie without the Secure attribute");
+    const pane = screen.getByRole("complementary", { name: "Finding detail" });
+    expect(within(pane).getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
     // The confidence band, the digests and the record ids sit behind the provenance disclosure, not on the card.
     const provenance = screen.getByText("Technical provenance").closest("details") as HTMLElement;
     expect(within(provenance).getByText("medium")).toBeInTheDocument();

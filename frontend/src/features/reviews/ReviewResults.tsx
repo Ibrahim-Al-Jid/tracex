@@ -1,6 +1,7 @@
 // What a finished review found and what it covered, from the stored report and nothing recomputed. The results live in
 // one place, the review workspace, so a reader is never asked to choose between a report and a findings list.
 import { AlertTriangle, ArrowUpRight, FileCode2, ScrollText, ShieldAlert } from "lucide-react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
@@ -20,30 +21,28 @@ const coverageTone: Record<string, BadgeTone> = {
   executed: "ok", skipped: "warn", not_applicable: "neutral", unsupported: "warn", failed: "danger", budget_limited: "warn",
 };
 
-function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; projectId: string; scanId: string }) {
+function FindingDetail({ finding, projectId, scanId }: { finding: ReportFinding; projectId: string; scanId: string }) {
   return (
-    <li className="tx-panel p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2">
-            <Badge tone={severityTone[finding.severity] ?? "neutral"}>{finding.severity}</Badge>
-            {/* The issue itself is the way in to its own screen, on this review. */}
-            <Link
-              to={`/projects/${projectId}/findings/${finding.finding_id}?review=${encodeURIComponent(scanId)}`}
-              className="inline-flex min-h-6 items-center text-sm font-medium text-accent underline hover:opacity-80"
-            >
-              <FindingTitle weaknessId={finding.weakness_id} />
-            </Link>
-            {finding.needs_review && <Badge tone="warn">Needs review</Badge>}
-            <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
-          </p>
-          <p className="mt-2 flex items-center gap-2 font-mono text-xs text-fg-muted">
-            <FileCode2 size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
-            <span className="break-all">{locatorText(finding.locator)}</span>
-          </p>
-        </div>
-        <span className="text-xs tracking-wide text-fg-subtle uppercase">{finding.lifecycle}</span>
-      </div>
+    <div className="tx-panel p-4">
+      <p className="flex flex-wrap items-center gap-2">
+        <Badge tone={severityTone[finding.severity] ?? "neutral"}>{finding.severity}</Badge>
+        <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
+        {finding.needs_review && <Badge tone="warn">Needs review</Badge>}
+      </p>
+      <p className="mt-2 text-sm font-medium">
+        {/* The issue itself is the way in to its own screen, on this review. */}
+        <Link
+          to={`/projects/${projectId}/findings/${finding.finding_id}?review=${encodeURIComponent(scanId)}`}
+          className="inline-flex min-h-6 items-center text-accent underline hover:opacity-80"
+        >
+          <FindingTitle weaknessId={finding.weakness_id} />
+        </Link>
+      </p>
+      <p className="mt-2 flex items-center gap-2 font-mono text-xs text-fg-muted">
+        <FileCode2 size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+        <span className="break-all">{locatorText(finding.locator)}</span>
+      </p>
+      <p className="mt-1 text-xs tracking-wide text-fg-subtle uppercase">{finding.lifecycle}</p>
 
       {finding.suggested_resolution && (
         <div className="mt-3 rounded-lg bg-surface-raised p-3">
@@ -71,10 +70,10 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
       )}
 
       {/* Technical provenance: the registry key, the band, the merge count, the digests and the record ids. All of it
-          stays one action away rather than on the card a reader is scanning. */}
+          stays one action away rather than in the row a reader is scanning. */}
       <details className="mt-3 text-xs text-fg-subtle">
         <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Technical provenance</summary>
-        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1">
           <div className="flex gap-2">
             <dt>Check</dt>
             <dd className="font-mono">{finding.weakness_id}</dd>
@@ -91,19 +90,19 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
             <dt>Finding</dt>
             <dd className="font-mono break-all">{finding.finding_id}</dd>
           </div>
-          <div className="flex gap-2 sm:col-span-2">
+          <div className="flex gap-2">
             <dt>Evidence digest</dt>
             <dd className="font-mono break-all">{finding.evidence_digest}</dd>
           </div>
           {finding.evidence.map((e) => (
-            <div key={e.id} className="flex gap-2 sm:col-span-2">
+            <div key={e.id} className="flex gap-2">
               <dt>Evidence {e.id}</dt>
               <dd className="font-mono break-all">{e.content_digest}</dd>
             </div>
           ))}
         </dl>
       </details>
-    </li>
+    </div>
   );
 }
 
@@ -133,6 +132,10 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
     setParams(search, { replace: true });
   };
   const rows = filter === "all" ? findings : findings.filter((f) => f.validation_state === filter);
+  // The row a reader picked, and the finding its detail pane shows. The first row stands in until one is picked, so the
+  // pane is never empty while the review has findings.
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = rows.find((f) => f.finding_id === picked) ?? rows[0] ?? null;
   // The empty state needs the run's coverage, which the section is handed by the results it sits in.
   const outcome = noFindingsOutcome(partial, records);
 
@@ -175,9 +178,57 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
               No finding in this review is in that state. Choose All findings to see them all.
             </p>
           ) : (
-            <ul aria-labelledby="findings-h" className="mt-2 space-y-3">
-              {rows.map((f) => <EvidenceCard key={f.finding_id} finding={f} projectId={projectId} scanId={scanId} />)}
-            </ul>
+            <div className="mt-2 grid grid-cols-1 gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_22rem]">
+              <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+                <table aria-labelledby="findings-h" className="tx-data-table w-full text-left text-sm">
+                  <thead>
+                    <tr>
+                      <th scope="col">Severity</th>
+                      <th scope="col">Finding</th>
+                      <th scope="col">File and line</th>
+                      <th scope="col">State</th>
+                      <th scope="col">Priority</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((f) => {
+                      const isPicked = selected?.finding_id === f.finding_id;
+                      return (
+                        <tr
+                          key={f.finding_id}
+                          aria-selected={isPicked}
+                          className={`cursor-pointer border-t border-border ${isPicked ? "bg-surface-2" : "hover:bg-surface-2"}`}
+                          onClick={() => setPicked(f.finding_id)}
+                        >
+                          <td className="px-3 py-2"><Badge tone={severityTone[f.severity] ?? "neutral"}>{f.severity}</Badge></td>
+                          <td className="px-3 py-2">
+                            {/* The title picks the row for the pane; the pane carries the way to the finding's own screen. */}
+                            <button
+                              type="button"
+                              onClick={(event) => { event.stopPropagation(); setPicked(f.finding_id); }}
+                              className="text-left font-medium text-fg hover:text-accent"
+                            >
+                              <FindingTitle weaknessId={f.weakness_id} />
+                            </button>
+                            {f.needs_review && <span className="ml-2 align-middle"><Badge tone="warn">Needs review</Badge></span>}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-xs text-fg-muted">
+                            <span className="break-all">{locatorText(f.locator)}</span>
+                          </td>
+                          <td className="px-3 py-2 text-xs tracking-wide text-fg-subtle uppercase">{f.lifecycle}</td>
+                          <td className="px-3 py-2"><Badge tone={priorityTone[f.priority] ?? "neutral"}>{f.priority}</Badge></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {/* The detail of the row being read, beside the rows from 1200px where there is room for both. Below that
+                  the rows are the whole page and the pane is one click away on the finding's own screen. */}
+              <aside aria-label="Finding detail" className="hidden min-[1200px]:block">
+                {selected !== null && <FindingDetail finding={selected} projectId={projectId} scanId={scanId} />}
+              </aside>
+            </div>
           )}
         </>
       )}
