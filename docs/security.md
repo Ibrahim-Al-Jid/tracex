@@ -935,7 +935,9 @@ the matched line and the commit author never leave the sandbox.
 The misconfiguration check reads Dockerfiles in the uploaded source with the same Trivy binary the image scan
 job uses. It is scoped to misconfiguration: the vulnerability scanner needs a database the sandbox cannot
 fetch, and the image scan job owns that. Trivy's bundled checks are its own, so only the check a capability
-ships becomes a finding; the rest are reported by the tool and dropped at the registry boundary.
+ships becomes a finding. The rest are not published, and they are not silent either: the run's limitations say
+how many findings fell outside registered capabilities and which check ids they were, count and ids only, and
+the run is reported as partial rather than complete.
 
 ### CAP-WK-026-dockerfile-root-user
 
