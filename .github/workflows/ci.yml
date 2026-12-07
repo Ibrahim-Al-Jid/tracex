@@ -392,9 +392,50 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run check:types
+      # The generated types are checked by the `contract` job, which runs for a frontend change too, so the pair
+      # (contract, types) is proved in one place instead of one half here and one half there.
       - run: npm test
       - run: npm run build
+  # The contract and the types generated from it are one chain: the app produces contracts/openapi/tracex.openapi.json,
+  # and openapi-typescript produces frontend/src/generated/schema.d.ts from that file. `backend-static` checks the first
+  # half with export_openapi.py --check, where the Python environment already is. This job checks the second half, and
+  # exists because the area filter splits the two: contracts/ counts as backend and frontend/ as frontend, so a pull
+  # request that changed only the contract ran backend-static, skipped `web`, and left schema.d.ts stale on a green run.
+  # Node only, and it verifies rather than writes: check:types generates into /tmp and diffs, so a stale file fails and
+  # the file it is checking is never rewritten.
+  # It has no `if`, on purpose. A job that skips leaves the gate guessing whether it was not needed or did not happen,
+  # and a gate that counts `skipped` as success cannot tell those apart. This one always runs, says which case it is in
+  # its own output, and does the check only when a change can have moved either artifact.
+  contract:
+    needs: [changes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Say whether the contract or its types can have moved
+        id: scope
+        env:
+          BACKEND: ${{ needs.changes.outputs.backend }}
+          FRONTEND: ${{ needs.changes.outputs.frontend }}
+        run: |
+          if [ "$BACKEND" = "true" ] || [ "$FRONTEND" = "true" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            echo "checked: backend=$BACKEND frontend=$FRONTEND, so the contract and the types generated from it are read"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "not needed: neither backend/ nor frontend/ changed, so neither artifact can have moved"
+          fi
+      - if: steps.scope.outputs.needed == 'true'
+        uses: actions/checkout@v7
+      - if: steps.scope.outputs.needed == 'true'
+        uses: actions/setup-node@v7
+        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - if: steps.scope.outputs.needed == 'true'
+        run: npm ci
+      - if: steps.scope.outputs.needed == 'true'
+        run: npm run check:types
   web-e2e:
     needs: [changes]
     if: needs.changes.outputs.frontend == 'true'
@@ -799,8 +840,8 @@ jobs:
   # check that can leave a pull request waiting forever for a report that will never come.
   ci-required:
     if: always()
-    needs: [changes, backend, tool-e2e, tool-e2e-cover, web, web-e2e, web-e2e-real, isolation, docker, secret-scan,
-            coverage-matrix, change-size, docs-paths, migration-rollback, traceability]
+    needs: [changes, backend, contract, tool-e2e, tool-e2e-cover, web, web-e2e, web-e2e-real, isolation, docker,
+            secret-scan, coverage-matrix, change-size, docs-paths, migration-rollback, traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -825,6 +866,13 @@ jobs:
               sys.exit(1)
           if not ran:
               print("::error title=ci-required::every job was skipped, so nothing ran: that is not a pass")
+              sys.exit(1)
+          # The contract job has no `if`, so it never skips: it runs, says in its own output whether the check was
+          # needed, and succeeds either way. A skip here therefore means the job did not happen rather than that it was
+          # not needed, and the generic rule above would accept it, so it is refused by name.
+          if needs.get("contract", {}).get("result") == "skipped":
+              print("::error title=ci-required::the contract job was skipped: it has no condition, so a skip means it "
+                    "did not happen, not that the check was unnecessary")
               sys.exit(1)
           print(f"{len(ran)} job(s) ran and succeeded, {len(skipped)} skipped as not needed for this change")
           PYGATE
