@@ -1,10 +1,11 @@
 """The validation ceiling: which capabilities can reach `validated` today (docs/foundation/validation-ceiling.md).
 
-`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Three have
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Four have
 been promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed WK-001 candidate now reaches E3 and is
-published `validated`, CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot, and
-CAP-WK-025-aws-access-token on 7 December 2026, on its own rule. Every other capability is still `implemented`, so its
-candidates stay at E2/`needs_review`. This test pins the exact promoted set so a further promotion cannot happen
+published `validated`, CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot,
+CAP-WK-025-aws-access-token on 7 December 2026, on its own rule, and CAP-WK-017-npm-non-registry-dependency on
+7 December 2026, on its own check. Every other capability is still `implemented`, so its candidates stay at
+E2/`needs_review`. This test pins the exact promoted set so a further promotion cannot happen
 silently: it fails, and whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ def _states() -> dict[str, str]:
 
 
 PROMOTED = {"CAP-WK-001-express-session": "supported", "CAP-WK-002-pypi-lockfile": "supported",
-            "CAP-WK-025-aws-access-token": "supported"}
+            "CAP-WK-025-aws-access-token": "supported", "CAP-WK-017-npm-non-registry-dependency": "supported"}
 
 
 def test_the_promoted_set_is_exactly_this() -> None:

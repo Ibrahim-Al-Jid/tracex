@@ -39,6 +39,14 @@ with a resolvable, in-scope, deterministic observation now reaches E3. The recor
 that rule's findings are published, because gitleaks runs its whole default ruleset and a secret another rule finds is
 counted in the report's limitations instead, and the scan reads the uploaded tree rather than its history.
 
+On 7 December 2026, `CAP-WK-017-npm-non-registry-dependency` was promoted from `implemented` to `supported`
+(`engine/checks/CAP-WK-017-npm-non-registry-dependency/check.json`). Its evidence is a positive and a clean fixture
+pair: the positive `package.json` takes one dependency from `git+https://` and one from `file:`, and the check reports
+both lines, while the clean fixture reports nothing, and `test_npm_checks.py` runs it through the pipeline at the pinned
+tool version, `internal-checks` 3. A WK-017 candidate from that rule with a resolvable, in-scope, deterministic
+observation now reaches E3. The record keeps its limitation: only the dependency specs in `package.json` are read, so a
+lockfile that resolves a registry name to a git source is not.
+
 ## Why WK-001
 
 It has the strongest evidence in the tree, which is what `supported` claims:
