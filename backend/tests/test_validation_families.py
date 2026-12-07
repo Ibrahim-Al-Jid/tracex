@@ -9,11 +9,13 @@ test fails when one is missing.
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
+from tracex.modules.findings.service import record_candidate
 from tracex.modules.validation import policy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -266,3 +268,42 @@ def test_a_weakness_the_policy_has_never_heard_of_cannot_reach_validated() -> No
     unknown = policy.Subject(weakness_id="WK-998", observations=subject.observations, line_counts=subject.line_counts,
                              eligible_paths=subject.eligible_paths, rule_refs=subject.rule_refs)
     assert (policy.evaluate(unknown).state, policy.evaluate(unknown).level) == ("needs_review", "E2")
+
+
+# --- the version a decision was decided under
+
+class _RecordingConn:
+    """Stands in for a connection: keeps the parameters of every validation decision it is asked to write."""
+
+    def __init__(self) -> None:
+        self.decisions: list[dict[str, object]] = []
+
+    def execute(self, statement: object, params: dict[str, object]) -> _RecordingConn:
+        if "INSERT INTO validation_decisions" in str(statement):
+            self.decisions.append(params)
+        return self
+
+    def scalar_one(self) -> uuid.UUID:
+        return uuid.uuid4()
+
+
+def test_a_decision_stored_under_the_old_version_still_reads_back_with_it() -> None:
+    """The version is stored with the decision and not recomputed on the way out.
+
+    Bumping the policy must not relabel decisions already recorded: a report has to be able to say which policy decided
+    each finding, and a row written under ``validation-policy-1`` has to keep saying so after the bump. This walks the
+    row parameters the way the pipeline writes them, so a recomputed version would fail here.
+    """
+    stored = policy.Decision("needs_review", "E2", "deterministic_rule", (), (), "decided then",
+                             policy_version="validation-policy-1")
+    conn = _RecordingConn()
+    record_candidate(  # type: ignore[arg-type]
+        conn, project_id=uuid.uuid4(), run_id=uuid.uuid4(), scope_id=uuid.uuid4(), weakness_id="WK-001",
+        evidence_ids=[], status=stored.state, candidate_rationale="the check saw it", decision_rationale=stored.rationale,
+        policy_version=stored.policy_version, decisions=[stored])
+    assert policy.POLICY_VERSION == "validation-policy-2"
+    assert policy.Decision("needs_review", "E2", "m", (), (), "r").policy_version == policy.POLICY_VERSION
+    assert [row["v"] for row in conn.decisions] == ["validation-policy-1"]
+    assert conn.decisions[0]["s"] == "needs_review"
+    assert conn.decisions[0]["l"] == "E2"
+    assert conn.decisions[0]["ra"] == "decided then"
