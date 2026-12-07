@@ -1,0 +1,125 @@
+"""The block a finding shows is the code that was scanned, or there is no block.
+
+The digest is the whole of it: a block read from a file that no longer hashes to what the scan recorded is not shown,
+because the report would then be describing code nobody scanned. The rest is shape (two lines of context, clamped to the
+file), masking (a secret is never stored), and the report's budget (worst findings first).
+"""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+from tracex.modules.reviews.snippets import (
+    SNIPPET_CHARS_PER_REPORT,
+    attach_snippets,
+    read_snippet,
+)
+
+SOURCE = """const express = require('express');
+const session = require('express-session');
+const app = express();
+const sessionConfig = {
+  secret: 'k',
+  cookie: { secure: false, httpOnly: true },
+};
+app.use(session(sessionConfig));
+module.exports = app;
+"""
+
+
+def _write(root: Path, name: str, text: str) -> str:
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_the_block_is_the_offending_line_and_two_each_side(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 6, 6, digest)
+    assert status == "shown"
+    assert snippet is not None
+    assert (snippet.start_line, snippet.end_line) == (4, 8)
+    assert [line.number for line in snippet.lines] == [4, 5, 6, 7, 8]
+    assert [line.offending for line in snippet.lines] == [False, False, True, False, False]
+    assert snippet.lines[2].text == "  cookie: { secure: false, httpOnly: true },"
+    assert snippet.digest == digest
+
+
+def test_a_block_never_reaches_past_the_file(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 1, 1, digest)
+    assert status == "shown" and snippet is not None
+    assert (snippet.start_line, snippet.end_line) == (1, 3)
+    snippet, status = read_snippet(tmp_path, "app.js", 9, 9, digest)
+    assert status == "shown" and snippet is not None
+    assert (snippet.start_line, snippet.end_line) == (7, 9)
+
+
+def test_a_file_that_changed_after_the_scan_gets_no_block(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    _write(tmp_path, "app.js", SOURCE.replace("secure: false", "secure: true"))
+    snippet, status = read_snippet(tmp_path, "app.js", 6, 6, digest)
+    assert snippet is None
+    assert status == "digest_mismatch"
+
+
+def test_a_file_the_scan_never_read_gets_no_block(tmp_path: Path) -> None:
+    snippet, status = read_snippet(tmp_path, "missing.js", 3, 3, "0" * 64)
+    assert snippet is None
+    assert status == "file_missing"
+
+
+def test_a_secret_in_the_block_is_masked_before_it_is_stored(tmp_path: Path) -> None:
+    # The synthetic canary the redaction tests use, composed here so no scanner sees a value shaped like a key in the
+    # test file itself: the masker still sees the canary shape at run time.
+    canary = "TXCANARY-" + "abcdef123456"
+    source = SOURCE.replace("secret: 'k'", "secret: '" + canary + "'")
+    digest = _write(tmp_path, "app.js", source)
+    snippet, status = read_snippet(tmp_path, "app.js", 6, 6, digest)
+    assert status == "shown" and snippet is not None
+    stored = " ".join(line.text for line in snippet.lines)
+    assert canary not in stored
+    assert snippet.masked_lines == 1
+
+
+def _finding(fid: str, severity: str, start: int = 6, digest: str = "", path: str = "app.js") -> dict:
+    return {"finding_id": fid, "severity": severity,
+            "locator": {"path": path, "start_line": start, "end_line": start}, "evidence_digest": digest}
+
+
+def test_the_budget_is_spent_worst_first_and_says_what_it_left_out(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    findings = [_finding("low-1", "low", digest=digest), _finding("crit-1", "critical", digest=digest),
+                _finding("high-1", "high", digest=digest)]
+    # Room for one block only (the block is 116 characters): the critical finding gets it, the other two say why not.
+    counts = attach_snippets(tmp_path, findings, limit=150)
+    by_id = {f["finding_id"]: f for f in findings}
+    assert by_id["crit-1"]["snippet_status"] == "shown"
+    assert by_id["crit-1"]["snippet"]["lines"][2]["offending"] is True
+    assert by_id["high-1"]["snippet_status"] == "size_cap"
+    assert by_id["low-1"]["snippet_status"] == "size_cap"
+    assert counts == {"shown": 1, "size_cap": 2}
+
+
+def test_a_finding_without_a_line_is_not_given_a_block(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    dependency = {"finding_id": "dep-1", "severity": "high", "locator": {"package": "lodash", "version": "4.17.0"},
+                  "evidence_digest": digest}
+    counts = attach_snippets(tmp_path, [dependency])
+    assert dependency["snippet"] is None
+    assert dependency["snippet_status"] == "no_line_locator"
+    assert counts == {"no_line_locator": 1}
+
+
+def test_a_finding_whose_file_cannot_be_proved_says_so_rather_than_showing_it(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    _write(tmp_path, "app.js", SOURCE + "// edited\n")
+    finding = _finding("f-1", "high", digest=digest)
+    attach_snippets(tmp_path, [finding])
+    assert finding["snippet"] is None
+    assert finding["snippet_status"] == "digest_mismatch"
+
+
+def test_the_default_budget_is_the_report_size_and_not_a_finding_size() -> None:
+    assert SNIPPET_CHARS_PER_REPORT == 20_000
