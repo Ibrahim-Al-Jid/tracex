@@ -54,7 +54,7 @@ trust.
 
 Advisories published after the export, malware reports (`MAL-`), advisories GitHub has not reviewed, and withdrawn
 advisories. A clean result means no match in this snapshot, not that the dependency is safe. The ledger entry in
-`docs/foundation/known-gaps.md` carries the same statement with these counts.
+`docs/gaps.md` carries the same statement with these counts.
 
 ## Cadence
 

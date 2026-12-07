@@ -3,14 +3,14 @@
 
 - Date: 2026-12-07T02:17:00Z
 - Branch: `feat/tracex-coverage-and-records`
-- Commit: `e928108` (the generator), `59fe5d9` (the page), `342b789` (its tests), `d39c5fa` (the CI job)
+- Commit: `c1f4461` (the generator), `552a47c` (its tests), `59ae384` (the CI job)
 - Command: `python scripts/generate_coverage_matrix.py --check`
 - Exit code: 0
-- Result: `docs/security-analysis/coverage-matrix.md matches the registry (22 checks)`
+- Result: `docs/security.md matches the registry (22 checks)`
 
-## What the page says
+## What the matrix says
 
-The page is generated from `load_registry()`, the call the pipeline makes, and it says only what the records carry:
+The matrix is generated from `load_registry()`, the call the pipeline makes, and it says only what the records carry:
 
 - 22 checks over 9 weaknesses, using 3 tools.
 - Support states: 21 `implemented`, 1 `supported`.
@@ -21,13 +21,20 @@ It replaces 554 lines of capability JSON copied out of `capabilities/` by hand w
 check (languages, frameworks, tool and version, support state, evidence required), and one entry per check with every
 limitation sentence its record states. The JSON itself stays where it is edited.
 
+The matrix is a marked section of `docs/security.md`, between `<!-- generated: coverage-matrix -->` and
+`<!-- /generated: coverage-matrix -->`, which is how the authorization matrix is kept in that file too. The generator
+rewrites what is between the markers and leaves every other line of the page alone, so the prose, the authorization
+matrix and the capability inventory around it stay whoever wrote them.
+
 ## What ran
 
 - `python scripts/generate_coverage_matrix.py`: wrote the page, 22 checks.
 - `python scripts/generate_coverage_matrix.py --check`: matches the registry, exit 0.
 - `python -m ruff check scripts/generate_coverage_matrix.py backend/tests/test_generate_coverage_matrix.py`: clean.
-- `python -m pytest --noconftest tests/test_generate_coverage_matrix.py -q`: 5 passed (row order, summary counts, a row
-  carrying its record, determinism, and the committed page being the one the registry renders).
+- `python -m pytest --noconftest tests/test_generate_coverage_matrix.py -q`: 8 passed (row order, summary counts, a row
+  carrying its record, determinism, splicing replacing the section and leaving the rest of the page alone, a run leaving
+  everything outside the section byte-identical, a page without the marker pair refused rather than appended to, and the
+  committed section being the one the registry renders).
 
 ## What did not run
 
@@ -37,3 +44,9 @@ limitation sentence its record states. The JSON itself stays where it is edited.
   landed. `load_registry()` is the same call after the move reads `engine/checks/<id>/check.json`, so the script does not
   change, but the page has not been regenerated against `engine/` because there is nothing there yet.
 - No model call: no provider key exists here.
+
+## After the record was written
+
+The branch was rebased onto the docs layout (Rana's #247) on 7 December 2026. The commit ids above are the rebased ones.
+The matrix moved from a page of its own into the section of `docs/security.md` described above, because that layout puts
+the authorization matrix and the coverage matrix in one file.
