@@ -6,16 +6,25 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import Depends, FastAPI, Path, Query
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
+from tracex.core.errors import Unavailable
+from tracex.core.ids import new_token
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.modules.assets import service as assets
 from tracex.modules.github_intake import service
 from tracex.modules.github_intake.client import AccessRevoked, GitHubClient
 from tracex.security.authorization import Principal
+from tracex.security.session_policy import hash_token
+
+#: Where GitHub takes an install. The App's Setup URL is set to the callback path below, so the browser comes back to
+#: this API rather than to a page that has to be maintained by hand.
+GITHUB_INSTALL_URL = "https://github.com/apps/{slug}/installations/new"
+INSTALL_CALLBACK_PATH = "/v1/github/install/callback"
 
 
 class InstallationIn(BaseModel):
@@ -94,6 +103,28 @@ class IntakeOut(BaseModel):
 
 def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: Callable[..., Principal]) -> None:
     principal_dep, conn_dep = d.principal_dep, d.conn_dep
+
+    @app.get("/v1/github/install/start", status_code=302)
+    def install_start(project_id: str | None = Query(default=None, min_length=1, max_length=64),
+                      p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> RedirectResponse:
+        """Send the browser to GitHub to install the App, carrying a state only this session can answer for.
+
+        The state is random and only its hash is kept, on the session row that started the flow, so the callback can
+        tell a return that belongs to this session from one that does not, and a state is spent when it is used. The
+        project id is kept with it only to send the browser back to the screen it came from, and it is checked to be the
+        caller's before it is kept.
+        """
+        slug = d.settings.github_app_slug.strip()
+        if not d.settings.github_enabled or not slug:
+            raise Unavailable("GitHub is not configured.")
+        if project_id is not None:
+            d.project_for(conn, p, project_id)
+        state = new_token(32)
+        conn.execute(
+            text("UPDATE sessions SET github_install_state_hash=:h, github_install_project_id=CAST(:p AS uuid), "
+                 "github_install_started_at=:n WHERE id=:s"),
+            {"h": hash_token(state), "p": project_id, "n": d.now(), "s": p.session_id})
+        return RedirectResponse(GITHUB_INSTALL_URL.format(slug=slug) + f"?state={state}", status_code=302)
 
     @app.post("/v1/github/installations", status_code=201, response_model=InstallationOut)
     def register_installation(body: InstallationIn, idempotency_key: idempotency.IdempotencyKey,

@@ -59,7 +59,12 @@ SECRET = "m" * 40
 ACCOUNT_ROWS = [p for p in POLICY if p.access == ACCOUNT]
 SCOPED_ROWS = [p for p in POLICY if p.scope != NO_SCOPE]
 MUTATIONS = [p for p in ACCOUNT_ROWS if p.mutating]
-READS = [p for p in POLICY if not p.mutating]
+
+#: Reads whose answer is meant to differ between two calls. Starting an install issues a fresh state every time and
+#: the callback spends it, so neither can answer the same body twice; every other read must. They are still checked as
+#: account reads (401 without a session), just not for a stable body.
+VOLATILE_READS = {("GET", "/v1/github/install/start"), ("GET", "/v1/github/install/callback")}
+READS = [p for p in POLICY if not p.mutating and (p.method, p.path) not in VOLATILE_READS]
 PRE_SESSION_ROWS = [p for p in POLICY if p.access == PRE_SESSION]
 PUBLIC_ROWS = [p for p in POLICY if p.access == PUBLIC]
 
