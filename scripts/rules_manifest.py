@@ -24,7 +24,8 @@ def build(pack: Path) -> dict:
     # manifest digests it too: a config change has to change the digest the tool cache keys on. Only YAML defines rules.
     digested = sorted(f for f in pack.glob("*") if f.is_file() and f.suffix in (".yml", ".yaml", ".toml"))
     rules_files = [f for f in digested if f.suffix in (".yml", ".yaml")]
-    files = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in digested}
+    # The label says what the value is, so a secret scanner reads it as a digest and not as a key it should report.
+    files = {f.name: "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest() for f in digested}
     rules = [r["id"] for f in rules_files for r in (yaml.safe_load(f.read_text()) or {}).get("rules", [])]
     # A pack can also hold rules built into its tool (no rule file): the tool definition declares them, so they are
     # part of the manifest and change with it.
