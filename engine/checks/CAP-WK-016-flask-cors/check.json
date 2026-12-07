@@ -1,0 +1,33 @@
+{
+  "id": "CAP-WK-016-flask-cors",
+  "version": "1",
+  "weakness_id": "WK-016",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "flask"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-016-flask-cors.yml": "sha256:f6db04dc87ec7a7ba22ca17631bfe7d4f34dd0ac0d4e1880e66ab80090264698"
+  },
+  "rule_id": "tracex.wk-016.flask-cors",
+  "applicability": {
+    "requires_any_dependency": [
+      "flask_cors"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Flask-CORS allows all origins with credentialed requests in a direct CORS configuration. Dynamic options are outside this check."
+  ]
+}

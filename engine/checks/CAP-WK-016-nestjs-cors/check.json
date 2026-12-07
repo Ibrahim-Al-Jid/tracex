@@ -1,0 +1,34 @@
+{
+  "id": "CAP-WK-016-nestjs-cors",
+  "version": "1",
+  "weakness_id": "WK-016",
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "frameworks": [
+    "nestjs"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-016-nestjs-cors.yml": "sha256:2a1a860445c129361b60ac5d7c81ba8f71d0a37d806f42b0eee2e6b5a2bef880"
+  },
+  "rule_id": "tracex.wk-016.nestjs-cors",
+  "applicability": {
+    "requires_any_dependency": [
+      "@nestjs/core"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "A NestJS application reflects any origin with credentials in a direct enableCors call. Adapter overrides and dynamic options are outside this check."
+  ]
+}

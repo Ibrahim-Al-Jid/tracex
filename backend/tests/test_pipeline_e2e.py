@@ -135,7 +135,7 @@ def test_semgrep_memory_starvation_is_reported_with_its_cause(tmp_path) -> None:
     out.mkdir()
     req = tmp_path / "req.json"
     req.write_text(json.dumps({
-        "profile": "static-offline", "tool_id": "semgrep", "source_dir": str(repo / "rules/configuration/fixtures/positive"),
+        "profile": "static-offline", "tool_id": "semgrep", "source_dir": str(repo / "engine/checks/CAP-WK-001-express-session/fixtures/positive"),
         "rules_dir": str(repo / "rules/configuration"), "output_dir": str(out), "tool_root": str(TOOL_ROOT),
         "targets": ["app.js"], "limits": {"memory_bytes": 1_073_741_824}}))
     proc = subprocess.run([sys.executable, str(repo / "analyzer-runtime/runner/runner.py"), "--request", str(req)],

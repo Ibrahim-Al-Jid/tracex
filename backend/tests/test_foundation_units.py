@@ -49,7 +49,8 @@ def test_registry_valid_and_dangling_detected(tmp_path):
 
     from tracex.core.limits import repo_root
     for d in ("engine", "capabilities", "rules"):
-        shutil.copytree(repo_root() / d, tmp_path / d)
+        if (repo_root() / d).is_dir():  # capabilities/ goes away when the last check has moved
+            shutil.copytree(repo_root() / d, tmp_path / d)
     shutil.rmtree(tmp_path / "engine" / "checks" / "CAP-WK-001-express-session")
     errs = load_registry(tmp_path).errors
     assert any("dangling capability" in e for e in errs)

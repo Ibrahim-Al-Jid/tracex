@@ -1,0 +1,33 @@
+{
+  "id": "CAP-WK-001-flask-cookie-secure",
+  "version": "1",
+  "weakness_id": "WK-001",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "flask"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-001-flask-cookie-secure.yml": "sha256:446f90612745c45fcadfe70b5135352cd0931411941df786be2abab999ecd43c"
+  },
+  "rule_id": "tracex.wk-001.flask-cookie-secure",
+  "applicability": {
+    "requires_any_dependency": [
+      "flask"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Flask SESSION_COOKIE_SECURE is explicitly False on an app constructed in the same file. Computed settings are outside this check."
+  ]
+}

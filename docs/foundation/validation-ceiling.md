@@ -10,7 +10,7 @@ This page records which one moved, why that one, and what is still outstanding.
 
 ## What moved
 
-`CAP-WK-001-express-session` went from `implemented` to `supported` (`capabilities/CAP-WK-001-express-session.json`).
+`CAP-WK-001-express-session` went from `implemented` to `supported` (`engine/checks/CAP-WK-001-express-session/check.json`).
 A rule-backed WK-001 candidate with a resolvable, in-scope, deterministic observation now reaches E3 and is published
 `validated`. Every other capability record is still `implemented`, so its candidates stay at E2/`needs_review`.
 

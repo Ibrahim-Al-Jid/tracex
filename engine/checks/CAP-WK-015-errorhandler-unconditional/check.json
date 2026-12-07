@@ -1,0 +1,46 @@
+{
+  "id": "CAP-WK-015-errorhandler-unconditional",
+  "version": "1",
+  "weakness_id": "WK-015",
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "frameworks": [
+    "express"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-015-errorhandler-unconditional.yml": "sha256:07245243bb5e0576171a06e9447e0191868978645117d31ae5973a9b0cb1b65b"
+  },
+  "rule_id": "tracex.wk-015.errorhandler-unconditional",
+  "applicability": {
+    "requires_languages": [
+      "javascript",
+      "typescript"
+    ],
+    "requires_any_file_matching": [
+      "*.js",
+      "*.mjs",
+      "*.cjs",
+      "*.jsx",
+      "*.ts",
+      "*.tsx"
+    ],
+    "requires_any_dependency": [
+      "errorhandler"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Detection needs errorhandler imported in the same file as the app.use call, with require, a default import or a namespace import (import * as name)."
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "CAP-WK-016-fastify-cors",
+  "version": "1",
+  "weakness_id": "WK-016",
+  "languages": [
+    "javascript",
+    "typescript"
+  ],
+  "frameworks": [
+    "fastify"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-016-fastify-cors.yml": "sha256:32517fb0a66aa67daa5fd7ab4d22696daea6cc5d632ed7b926354d3f03a3178e"
+  },
+  "rule_id": "tracex.wk-016.fastify-cors",
+  "applicability": {
+    "requires_any_dependency": [
+      "@fastify/cors"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "The Fastify CORS plugin reflects any origin with credentials in a direct registration. Imported or computed options are outside this check."
+  ]
+}

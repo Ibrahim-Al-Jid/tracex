@@ -1,0 +1,35 @@
+{
+  "id": "CAP-WK-018-npm-insecure-lockfile-source",
+  "version": "1",
+  "weakness_id": "WK-018",
+  "languages": [
+    "json"
+  ],
+  "frameworks": [
+    "npm"
+  ],
+  "tool_id": "internal-checks",
+  "tool_version": "2",
+  "rules": {},
+  "rule_id": "ic.npm.insecure-lockfile-source",
+  "applicability": {
+    "requires_any_file_named": [
+      "package-lock.json",
+      "npm-shrinkwrap.json",
+      "yarn.lock",
+      "pnpm-lock.yaml"
+    ],
+    "not_applicable_reason": "no lockfile in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Reads resolved and tarball fields line by line; it does not parse the lockfile, so a source URL built another way is not seen."
+  ]
+}
