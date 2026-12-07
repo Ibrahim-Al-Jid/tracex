@@ -19,8 +19,6 @@ async function answered(page: Page) {
   await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: false })));
 }
 
-type Style = { color: string; background: string; opacity: string; borderBottomWidth: string; borderBottomColor: string };
-
 /** What the page actually painted for one element, with every colour resolved to red, green, blue and alpha. */
 async function painted(target: Locator) {
   return target.evaluate((el) => {
