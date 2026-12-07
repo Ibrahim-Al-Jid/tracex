@@ -105,7 +105,7 @@ export class ApiClient {
 }
 
 // Request bodies come from the generated OpenAPI types. Response bodies are not yet declared in the OpenAPI
-// document (docs/foundation/known-gaps.md), so their shapes are written here until they are.
+// document (docs/gaps.md), so their shapes are written here until they are.
 export type ProjectBody = components["schemas"]["ProjectIn"];
 export type LoginBody = components["schemas"]["LoginIn"];
 export type ResetRequestBody = components["schemas"]["ResetRequestIn"];
