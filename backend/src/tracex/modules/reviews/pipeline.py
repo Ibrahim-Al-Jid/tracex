@@ -60,7 +60,7 @@ from tracex.modules.risk.policy import assess
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
-REPORT_SCHEMA = "report-1"
+REPORT_SCHEMA = "report-2"
 
 
 class WallClockExceeded(Exception):
@@ -723,10 +723,14 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         rejected_claims = 0
         # The asset declaration the risk policy reads (ADR-036). It is read once, in this transaction, so every finding of
         # the run is assessed against the same declaration, and it is written onto each assessment beside the result.
-        declared = c.execute(text("SELECT exposure,criticality FROM assets WHERE id=:a AND project_id=:p"),
+        declared = c.execute(text("SELECT exposure,criticality,identifier FROM assets WHERE id=:a AND project_id=:p"),
                              {"a": ctx.asset_id, "p": p}).first()
         exposure = declared.exposure if declared is not None else "unknown"
         criticality = declared.criticality if declared is not None else "unknown"
+        # The names the paper shows are recorded here, at scan time, and never read back from these tables: a project
+        # renamed next month must not change what last month's report says it was.
+        asset_name = declared.identifier if declared is not None else None
+        project_name = c.execute(text("SELECT name FROM projects WHERE id=:p"), {"p": p}).scalar_one_or_none()
         history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
         # One finding row per fingerprint, as the unique key says. A rejected model-only claim is not a finding (L1), so
         # it gets no finding row either.
@@ -799,7 +803,8 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             first = cluster.observations[0]["locator"]
             loc0 = ({"path": cluster.path, "start_line": cluster.start_line, "end_line": cluster.end_line}
                     if "start_line" in first else dict(first))  # dependency findings have no line, only a package version
-            occurrences.append({"finding_id": str(fid), "fingerprint": fp, "weakness_id": wk, "validation_state": status,
+            occurrences.append({"finding_id": str(fid), "fingerprint": fp, "weakness_id": wk,
+                                "weakness_name": (reg.weaknesses.get(wk) or {}).get("name"), "validation_state": status,
                                 "locator": loc0, "evidence_digest": files[cluster.path].digest,
                                 "merged_observations": len(cluster.observations), "severity": risk.severity,
                                 "confidence": risk.confidence, "priority": risk.priority,
@@ -935,6 +940,9 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             "classifier_version": manifest_row["classifier_version"], "versions": manifest_row["versions"],
             "budgets": manifest_row["budgets"], "config_digest": manifest_row["config_digest"]}
         payload = {"schema_version": REPORT_SCHEMA, "run_id": str(r), "scan_id": str(scan_id),
+                   # Recorded now, so a report renders the names it was scanned under even after a rename.
+                   "project": {"id": str(p), "name": project_name},
+                   "asset": {"id": str(ctx.asset_id), "identifier": asset_name},
                    "status": "partial" if partial else "completed", "generated_at": now.isoformat(),
                    "snapshot_digest": snap.normalized_digest,
                    # The artifact version this run read, so a scan can be tied to the exact source version it reviewed.

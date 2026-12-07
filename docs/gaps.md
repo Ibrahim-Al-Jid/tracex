@@ -120,6 +120,7 @@ Fixed 2026-12-05: the report now carries the run's manifest (`manifest`: its id,
 - The live run that exercises the conditional reviewer and the dependency specialist is E2 in Phase 2: it needs a fixture with a lockfile and a `needs_review` candidate, and it is proven by one recorded run in which both execute.
 - The gateway-to-`generate_for` helper with per-agent usage rows is not written (D6 persisted activity).
 - Cancellation is observed between specialist tasks and between reviewer candidates, not mid-call.
+- The report has no severity justification. A finding carries `severity`, `confidence` and `priority` as values, and the policy that produced them is explained once in the limitations; nothing records why this finding got this severity. The PDF report prints the values and the policy sentence, and cannot do better without a report field. Adding one is a backend change to the risk assessment and the report body, and it is not hers.
 - `_known_observations` in `reviews/pipeline.py` is retained but not called: tool observations are committed once by the static unit (D6) and `analyse()` reads the committed rows. It is dead code kept for D5 test parity, not a live path.
 
 ## Requirements with no proof yet (7 December 2026)

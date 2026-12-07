@@ -400,20 +400,27 @@ def test_pre_session_route_requires_origin(world: World, policy: RoutePolicy) ->
     assert _request(world, policy).status_code != 403
 
 
+def _repeated(response: Any) -> Any:
+    """The answer a read repeats. A JSON body is compared as JSON; a document route (the report PDF) as bytes."""
+    if response.headers.get("content-type", "").startswith("application/json"):
+        return response.json()
+    return response.content
+
+
 @pytest.mark.parametrize("policy", READS, ids=_id)
 def test_reads_are_stable_on_reload(world: World, policy: RoutePolicy) -> None:
     who = "a" if policy.access == ACCOUNT else None
     first = _request(world, policy, who)
     second = _request(world, policy, who)
     assert first.status_code == second.status_code
-    assert first.json() == second.json()
+    assert _repeated(first) == _repeated(second)
     if who is None:
         return
     # A reload keeps the cookie and sends neither Origin nor a CSRF token; a read must not need them.
     url, kwargs = call(world, policy)
     reloaded = world.client(who).request(policy.method, url, **kwargs)
     assert reloaded.status_code == first.status_code
-    assert reloaded.json() == first.json()
+    assert _repeated(reloaded) == _repeated(first)
 
 
 def test_listings_only_show_the_callers_own_rows(world: World) -> None:

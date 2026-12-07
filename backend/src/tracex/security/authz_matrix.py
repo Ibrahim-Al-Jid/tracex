@@ -131,6 +131,8 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/status", ACCOUNT, PROJECT_SCOPE, "Scan state and stages"),
     RoutePolicy("POST", "/v1/projects/{project_id}/scans/{scan_id}/cancel", ACCOUNT, PROJECT_SCOPE, "Cancel a scan"),
     RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/report", ACCOUNT, PROJECT_SCOPE, "Stored report"),
+    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/report.pdf", ACCOUNT, PROJECT_SCOPE,
+                "Stored report as a PDF"),
     RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/export", ACCOUNT, PROJECT_SCOPE, "JSON export of the stored report"),
     RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence", ACCOUNT, PROJECT_SCOPE, "Evidence for a run (cursor page)"),
     RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}", ACCOUNT, PROJECT_SCOPE,

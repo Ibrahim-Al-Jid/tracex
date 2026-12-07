@@ -17,9 +17,10 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from tracex.core.errors import Conflict, DomainError
+from tracex.modules.reviews import report_pdf
 from tracex.security import audit
 
-EXPORT_FORMAT = "tracex-export-2"
+EXPORT_FORMAT = "tracex-export-3"
 _PREFIX = "inline:"
 
 
@@ -68,6 +69,28 @@ def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str,
     audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(review_id))
     return ExportDocument(content=build_export(body, digest), filename=f"tracex-{review_id}.json")
+
+
+@dataclass(frozen=True)
+class PdfDocument:
+    """The report as paper: the bytes, and the name a client saves them under."""
+
+    content: bytes
+    filename: str
+
+
+def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, review_id: Any,
+        actor_id: uuid.UUID | None, audit_denied: Callable[..., None]) -> PdfDocument:
+    """The stored report as a PDF, from the same body the JSON export wraps, with its own audit entry.
+
+    One body, two renderings: the paper cannot disagree with the JSON, and an older body without the recorded names
+    renders with its identifiers and says so, because the renderer reads the body and never the live tables.
+    """
+    body, _digest = load_report(conn, project_id, run_id, public_state, audit_denied=audit_denied,
+                                actor_id=actor_id, target=str(review_id))
+    audit.record(conn, event_type="scan.export_pdf", outcome="allowed", actor_id=actor_id, project_id=project_id,
+                 target_id=str(review_id))
+    return PdfDocument(content=report_pdf.render_body(body), filename=f"tracex-{review_id}.pdf")
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:
