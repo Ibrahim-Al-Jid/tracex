@@ -59,7 +59,7 @@ describe("reviews list", () => {
     const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent?.trim());
     expect(headers).toEqual(["When", "State", "Review", "Actions"]);
     // When is the finish time the list carries; a review that has not ended says so rather than showing a blank.
-    expect(within(table).getByText("Not finished")).toBeInTheDocument();
+    expect(within(table).getByText("In progress")).toBeInTheDocument();
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(main.getByText("completed")).toBeInTheDocument();
     expect(main.getByText("failed")).toBeInTheDocument();

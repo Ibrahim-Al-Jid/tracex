@@ -42,10 +42,11 @@ describe("the workspace (B1)", () => {
     setup();
 
     const rail = await screen.findByRole("complementary", { name: "Project context" });
-    expect(within(rail).getByRole("heading", { name: "Reviews" })).toBeInTheDocument();
-    // The rail lists the review with the same row the reviews page draws: when it ran, its state and its actions.
-    expect(within(rail).getByRole("table", { name: "Reviews of this project, newest first" })).toBeInTheDocument();
-    expect(within(rail).getByText("02 Dec 2026")).toBeInTheDocument();
+    expect(within(rail).getByRole("heading", { name: "Latest review" })).toBeInTheDocument();
+    // The rail names the latest review and its state once; the history is the Reviews section's job, so the rail does
+    // not repeat the table here.
+    expect(within(rail).queryByRole("table")).toBeNull();
+    expect(within(rail).getByText(/Finished 02 Dec 2026/)).toBeInTheDocument();
     expect(within(rail).getByRole("link", { name: "Open review s2" })).toBeInTheDocument();
 
     const main = document.querySelector(".tx-workspace-main");
@@ -56,7 +57,7 @@ describe("the workspace (B1)", () => {
     expect(within(panel).getByRole("heading", { name: "1. Upload source" })).toBeInTheDocument();
     expect(within(panel).getByRole("heading", { name: "2. Start the review" })).toBeInTheDocument();
     expect(within(panel).getByLabelText("Source archive")).toBeInTheDocument();
-    expect(within(main as HTMLElement).queryByRole("heading", { name: "Reviews" })).toBeNull();
+    expect(within(main as HTMLElement).queryByRole("heading", { name: "Latest review" })).toBeNull();
     expect((main as HTMLElement).compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Declarations rank findings; they do not start a review, so they sit under it, closed.

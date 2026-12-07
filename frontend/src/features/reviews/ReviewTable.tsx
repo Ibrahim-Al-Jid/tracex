@@ -43,7 +43,7 @@ export function ReviewTable({ projectId, scans, label }: { projectId: string; sc
           return (
             <tr key={scan.scan_id} className="cursor-pointer border-t border-border hover:bg-surface-2" onClick={() => navigate(opens)}>
               {/* A review is named by when it ran, not by its id: the id is in the address the row opens. */}
-              <td className="whitespace-nowrap px-4 py-3 text-fg-muted">{scan.ended_at !== null ? formatDate(scan.ended_at) : "Not finished"}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-fg-muted">{scan.ended_at !== null ? formatDate(scan.ended_at) : "In progress"}</td>
               <td className="px-4 py-3">
                 <Badge tone={runTone[scan.state] ?? "neutral"}>{scan.state}</Badge>
               </td>
