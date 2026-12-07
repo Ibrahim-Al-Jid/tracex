@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { ApiError, createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { describeError } from "../../lib/errors";
@@ -21,6 +22,26 @@ export function useProject(id: string) {
   const client = useApiClient();
   const { account_id } = useSession();
   return useQuery({ queryKey: projectKeys.one(account_id, id), queryFn: () => getProject(client, id) });
+}
+
+/**
+ * Warms one project's own data when the reader points at it, so opening it is a render rather than a wait. Intent is a
+ * hover or a focus, not a page load: a list of twenty projects should fetch nothing until someone reaches for one.
+ */
+export function usePrefetchProject() {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useCallback(
+    (id: string) => {
+      void qc.prefetchQuery({
+        queryKey: projectKeys.one(account_id, id),
+        queryFn: () => getProject(client, id),
+        staleTime: 30_000,
+      });
+    },
+    [account_id, client, qc],
+  );
 }
 
 export function useCreateProject() {
