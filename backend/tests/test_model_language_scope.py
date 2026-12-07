@@ -62,6 +62,14 @@ def test_a_vocabulary_without_the_flag_yet_keeps_the_built_in_set(tmp_path: Path
     assert answer.allowed == MODEL_LANGUAGES
 
 
+def test_a_language_with_no_flag_is_refused_when_others_record_one(tmp_path: Path) -> None:
+    """The file cannot widen the scope by leaving a flag out: no flag is not a yes."""
+    _write(tmp_path, {"languages": {"javascript": {"model_visible": True},
+                                    "python": {"extensions": [".py"]}}})
+    answer = load_model_languages(tmp_path)
+    assert answer.allowed == frozenset({"javascript"})
+
+
 def test_a_flag_that_is_not_a_boolean_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"languages": {"javascript": {"model_visible": True}, "python": {"model_visible": "yes"}}})
     with pytest.raises(scope.ModelLanguagesUnavailable, match="python"):
@@ -86,9 +94,9 @@ def test_a_record_that_is_not_an_object_is_an_error_not_a_silent_skip(tmp_path: 
         load_model_languages(tmp_path)
 
 
-def test_the_shipped_tree_answers_with_its_built_in_set_until_the_vocabulary_lands() -> None:
-    # When engine/languages.json lands with the flag, this is the test that says so and has to change with it.
-    assert scope.MODEL_SCOPE.allowed == MODEL_LANGUAGES
+def test_the_shipped_vocabulary_is_what_the_model_scope_reads() -> None:
+    # This is the test that says which languages the tree actually ships as readable by a model.
+    assert scope.MODEL_SCOPE.allowed == frozenset({"javascript", "typescript", "python"})
 
 
 # --- one answer per language
@@ -101,8 +109,17 @@ def test_typescript_is_visible_to_a_model() -> None:
     assert _excluded(_file("app.ts", "typescript")) == {}
 
 
-def test_python_is_not_visible_to_a_model_yet() -> None:
-    assert _excluded(_file("app.py", "python")) == {"app.py": UNSUPPORTED_LANGUAGE}
+def test_python_is_visible_to_a_model() -> None:
+    assert _excluded(_file("app.py", "python")) == {}
+
+
+@pytest.mark.parametrize("language,visible", [
+    ("javascript", True), ("typescript", True), ("python", True), ("json", False),
+])
+def test_each_language_in_the_vocabulary_answers_by_its_flag(language: str, visible: bool) -> None:
+    """One answer per language in the shipped file, so a flag changed by accident shows up here."""
+    expected = {} if visible else {"file.data": UNSUPPORTED_LANGUAGE}
+    assert _excluded(_file("file.data", language)) == expected
 
 
 def test_go_is_not_visible_to_a_model() -> None:
