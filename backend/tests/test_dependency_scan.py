@@ -163,6 +163,25 @@ def test_vulnerable_lockfile_gives_one_dependency_finding_with_evidence(fresh_db
 
 
 @needs_tools
+def test_an_advisory_observation_keeps_its_own_kind_through_the_commit(fresh_db_url, tmp_path):
+    """The advisory family's predicate reads `kind`, so the kind has to survive the commit.
+
+    Every observation used to be written as `rule_match`, which made `package_version_in_pinned_advisory` fail on
+    every finding however good the match was, so a PyPI advisory candidate could not reach E3. This reads the rows
+    back rather than the finding: whether the finding validates is the fixture suite's job, and this is the step
+    between them.
+    """
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/positive")
+    assert state == "completed"
+    with eng.connect() as c:
+        rows = c.execute(text("SELECT rule_id, kind FROM observations")).all()
+    assert rows
+    assert any(r.kind == "dependency_advisory" for r in rows)
+    assert {(r.rule_id.startswith("osv."), r.kind) for r in rows} <= {(True, "dependency_advisory"),
+                                                                     (False, "rule_match")}
+
+
+@needs_tools
 def test_patched_lockfile_is_clean_but_still_covered(fresh_db_url, tmp_path):
     eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/clean")
     assert state == "completed" and _report(eng)["findings"] == []

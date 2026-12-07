@@ -129,6 +129,10 @@ def test_every_capability_has_both_fixtures():
 #: nothing for the advisory check to resolve, osv-scanner says so by exiting 128, and the run reports that as a failed
 #: check rather than a skip: a security scanner does not call an unchecked dependency scan completed. The run stays
 #: partial, and the reason has to be named in the report, not just the state.
+#: The capabilities whose `supported` state this suite proves end to end: their positive fixture has to publish a
+#: `validated` finding at E3. A promotion adds its id here in the same change, which is what makes the claim testable.
+E3_PROVEN = {"CAP-WK-001-express-session", "CAP-WK-002-pypi-lockfile"}
+
 PARTIAL_BY_DESIGN = {
     ("CAP-WK-023-pypi-non-registry-dependency", "positive"): (
         "CAP-WK-002-pypi-lockfile",
@@ -155,6 +159,13 @@ def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, f
             # a dependency finding is located by lockfile, package and version; the others by line
             assert f["locator"].get("start_line", 1) >= 1 and ("start_line" in f["locator"] or f["locator"]["package"])
             assert (repo_root() / fixture / f["locator"]["path"]).is_file()
+        if cap_id in E3_PROVEN:
+            # A promotion claims E3, so the fixture has to prove it: a state that changed while the finding stayed at E2
+            # fails here rather than in a report nobody read. The set is explicit because the state is the claim, not
+            # the proof, and a capability promoted elsewhere cannot make this suite red for a reason of its own.
+            assert any(f["validation_state"] == "validated" for f in mine), (
+                f"{cap_id} is listed as proving E3, so its positive fixture has to publish a `validated` finding: "
+                + repr([(f["weakness_id"], f["validation_state"]) for f in mine]))
     else:
         assert not mine, f"{cap_id}: clean fixture produced {len(mine)} finding(s)"
     assert payload["code_index"]["files"] >= 1  # an empty result always comes with an inventory
