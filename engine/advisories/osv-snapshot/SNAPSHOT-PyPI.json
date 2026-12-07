@@ -1,8 +1,8 @@
 {
   "ecosystem": "PyPI",
-  "export_last_modified": "Sun, 06 Dec 2026 16:48:30 GMT",
+  "export_last_modified": "Mon, 07 Dec 2026 00:18:23 GMT",
   "format": 2,
-  "latest_record_modified": "2026-12-06T02:11:21.593629428Z",
+  "latest_record_modified": "2026-12-07T00:15:02.421280521Z",
   "licence": "CC-BY-4.0; see configs/licence-policy.json and OSV data source attribution",
   "package_count": 1727,
   "packages_sha256": "21a20101298ab18c29fab4bc524d3460035e5bfe8f55b6a574cccbdcccb60116",
@@ -14430,7 +14430,7 @@
   ],
   "scope": "Reviewed GHSA and PYSEC advisories, withdrawn excluded",
   "source": "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip",
-  "version": "pypi-2026-12-06",
+  "version": "pypi-2026-12-07",
   "zip_path": "osv-scalibr/PyPI/all.zip",
-  "zip_sha256": "fb4bf2da9b0153955f21df756c85665272cae8746c34f8b455b54bb106b93dd5"
+  "zip_sha256": "10f95ac8b540da9aa933c07874f54d5da08f4dfee604950c983d58a34e5084ef"
 }
