@@ -10,12 +10,16 @@ import { useScans } from "../scans/hooks";
  *
  * With no choice in the URL the newest finished review is used: a review that is still running has nothing to read yet.
  */
+export function newestReview<T extends Pick<Scan, "state">>(items: T[]): T | undefined {
+  return items.find((s) => s.state === "completed" || s.state === "partial") ?? items[0];
+}
+
 export function useSelectedReview(projectId: string) {
   const scans = useScans(projectId);
   const [params, setParams] = useSearchParams();
   const chosen = params.get("review");
   const items = scans.data?.items ?? [];
-  const fallback = items.find((s) => s.state === "completed" || s.state === "partial") ?? items[0];
+  const fallback = newestReview(items);
   const scanId = chosen ?? fallback?.scan_id ?? "";
 
   const choose = (id: string) => {
