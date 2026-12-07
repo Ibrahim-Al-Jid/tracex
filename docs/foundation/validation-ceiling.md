@@ -29,6 +29,15 @@ observation was written as `rule_match` (`backend/src/tracex/modules/reviews/pip
 tool declared never reached the predicate and no advisory candidate could pass it. The pipeline now writes the kind the
 tool declared, and the committed rows are read back with it, so the claim above is true and `test_fixture_suite.py`
 proves it: `CAP-WK-002-pypi-lockfile` is in `E3_PROVEN` and its positive fixture publishes a `validated` finding.
+On 7 December 2026, `CAP-WK-025-aws-access-token` was promoted from `implemented` to `supported`
+(`engine/checks/CAP-WK-025-aws-access-token/check.json`). Its evidence is a positive and a clean fixture pair, the
+recorded gitleaks run of 7 December (`records/live-runs/2026-12-07-gitleaks-secrets-check.md`), where the positive
+fixture yields one finding with both the secret and the match redacted and the clean fixture yields nothing, and the
+tests that carry it through the pipeline (`test_secrets_checks.py`, `test_pipeline_e2e.py`, and the fixture suite, which
+now asserts that a `supported` capability's positive finding publishes `validated`). A WK-025 candidate from that rule
+with a resolvable, in-scope, deterministic observation now reaches E3. The record keeps both of its limitations: only
+that rule's findings are published, because gitleaks runs its whole default ruleset and a secret another rule finds is
+counted in the report's limitations instead, and the scan reads the uploaded tree rather than its history.
 
 ## Why WK-001
 
@@ -63,9 +72,10 @@ options are built elsewhere or the middleware is imported under another name.
    skips on that fixture, because the only candidate validates and `needs_reviewer` is false for it, and the
    dependency specialist skips because the fixture has no lockfile. E2 needs a fixture with a lockfile and a
    `needs_review` candidate, and is proven by one recorded live run in which AGT-002 executes and AGT-003 reviews.
-2. **E3: the other nine capabilities, promoted one at a time.** Each needs a stated limitation, a positive fixture that
-   yields the weakness in CI, a clean fixture that yields nothing, and its test references; WK-002, WK-003 lifecycle and
-   WK-003 unpinned range have no `limitations` block yet. Each promotion updates this page and
+2. **E3: the capabilities still recorded `implemented`, promoted one at a time.** The registry is the list and
+   `docs/security.md` shows each one's state. Each needs a stated limitation, a positive fixture that yields the weakness
+   in CI, a clean fixture that yields nothing, and its test references; a record with no `limitations` block is not ready
+   to be promoted, whatever its fixtures do. Each promotion updates this page and
    `backend/tests/test_validation_ceiling.py` in the same change.
 3. **E3, the family predicates.** Only the WK-001, WK-003, WK-014, WK-015, WK-016, WK-017, WK-018 and WK-019 rule
    families and WK-002's advisory family have predicates defined; a weakness with no predicates cannot reach E3 whatever

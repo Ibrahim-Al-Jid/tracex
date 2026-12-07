@@ -20,7 +20,7 @@
       "reason": "the uploaded source has no files to scan"
     }
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "secret_path_rule_and_line_never_the_value"
   ],
