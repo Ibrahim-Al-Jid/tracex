@@ -22,7 +22,7 @@ change gets its queued rows when the worker picks it up.
 **Safe messages are an allowlist.** Messages are keyed by run state, stage state and reason code. A reason that is not in the
 list is stored and shown as `internal_error`. Exception text, tool output and paths are logged on the server and never stored
 in `stage_runs.reason` or returned. Codes: `no_applicable_files`, `upstream_failed`, `artifact_digest_mismatch`,
-`archive_rejected`, `tool_timeout`, `tool_resource_limit`, `tool_unavailable`, `tool_failed`, `internal_error`.
+`archive_rejected`, `tool_timeout`, `tool_resource_limit`, `tool_unavailable`, `tool_failed`, `ordinal_conflict`, `internal_error`.
 
 **The stored report is the only source.** Report `report-2` (stored `schema_version` 2) is written once in the publish
 transaction and holds everything: status, scopes, coverage (counts and records), findings with their evidence entries (locator,
