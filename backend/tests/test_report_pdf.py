@@ -40,6 +40,21 @@ def _finding(**overrides: Any) -> dict[str, Any]:
     return finding
 
 
+def _snippet(**overrides: Any) -> dict[str, Any]:
+    """A stored block as `snippets.as_body()` writes it: the window's lines, numbered, with their proof."""
+    snippet = {
+        "path": "src/app.js", "start_line": 40, "end_line": 44, "digest": "a" * 64, "masked_lines": 0,
+        "verification": "digest_verified",
+        "lines": [{"number": 40, "text": "const express = require('express')", "offending": False},
+                  {"number": 41, "text": "const app = express()", "offending": False},
+                  {"number": 42, "text": "app.use(session({ secret: 'x' }))", "offending": True},
+                  {"number": 43, "text": "app.listen(3000)", "offending": False},
+                  {"number": 44, "text": "module.exports = app", "offending": False}],
+    }
+    snippet.update(overrides)
+    return snippet
+
+
 def _body(**overrides: Any) -> dict[str, Any]:
     body = {
         "schema_version": "report-2", "run_id": "run-1", "scan_id": "11111111-2222-3333-4444-555555555555",
@@ -85,6 +100,24 @@ def _pdf_text(pdf: bytes) -> str:
         raw = re.sub(rb"\\([()\\])", rb"\1", raw)
         pieces.append(raw.decode("latin-1"))
     return " ".join(pieces)
+
+
+def _pdf_pages(pdf: bytes) -> list[str]:
+    """Each page's drawn text, in order, so a test can say which page something landed on.
+
+    The writer emits one content stream per page, uncompressed, so the streams are the pages.
+    """
+    return [_pdf_text(chunk) for chunk in re.findall(rb"stream\n(.*?)\nendstream", pdf, re.DOTALL)]
+
+
+def _mono_ops(pdf: bytes) -> list[tuple[float, float, str]]:
+    """Every string drawn in the monospace face: its x, its y and its text, in drawing order."""
+    pattern = re.compile(rb"/F3 ([0-9.]+) Tf 1 0 0 1 ([0-9.]+) ([0-9.]+) Tm \(((?:[^()\\]|\\.)*)\) Tj")
+    ops: list[tuple[float, float, str]] = []
+    for _size, x, y, raw in pattern.findall(pdf):
+        text = re.sub(rb"\\([()\\])", rb"\1", raw).decode("latin-1")
+        ops.append((float(x), float(y), text))
+    return ops
 
 
 def _text(document: report_pdf.Document) -> str:
@@ -304,7 +337,7 @@ def test_a_completed_run_with_no_findings_reads_as_clean_and_says_nothing_about_
     body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 0, "failed": 0}
     verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
     texts = [line.text for line in verdict.lines]
-    assert texts[0] == "No findings."
+    assert texts[0] == "No findings in 3 checks."
     assert not any("Incomplete" in text for text in texts), texts
 
 
@@ -326,7 +359,7 @@ def test_a_report_with_no_findings_does_not_count_them_twice() -> None:
     body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
     verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
     texts = [line.text for line in verdict.lines]
-    assert texts[0] == "No findings."
+    assert texts[0] == "No findings in 3 checks."
     assert texts[1] == "Checks: 2 failed, 1 skipped, 19 not applicable"
     assert not any(text.startswith("Findings:") for text in texts), texts
 
@@ -632,3 +665,200 @@ def test_a_long_body_breaks_into_pages_without_losing_a_limitation() -> None:
     assert "Page 2 of" in drawn or "Page 3 of" in drawn
     for n in range(1, 61):
         assert f"limitation {n}:" in drawn
+
+
+# --- a clean scan says what was looked at
+
+
+def _verdict(body: dict[str, Any]) -> list[str]:
+    return [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Verdict").lines]
+
+
+def test_a_clean_scan_says_how_many_checks_ran() -> None:
+    """A forwarded clean report has to be able to tell twelve checks that passed from nothing having run at all."""
+    body = _body()
+    body["findings"] = []
+    body["status"] = "completed"
+    body["coverage"]["counts"] = {"executed": 12, "not_applicable": 7}
+    assert _verdict(body)[0] == "No findings in 12 checks."
+
+
+def test_a_clean_scan_with_one_check_does_not_say_checks() -> None:
+    body = _body()
+    body["findings"] = []
+    body["status"] = "completed"
+    body["coverage"]["counts"] = {"executed": 1, "not_applicable": 18}
+    assert _verdict(body)[0] == "No findings in 1 check."
+
+
+def test_a_clean_scan_with_no_executed_count_claims_only_what_the_body_says() -> None:
+    """The count is data from the body. A body that carries none gets the plain line rather than a number the renderer
+    worked out for itself from something else on the page."""
+    body = _body()
+    body["findings"] = []
+    body["status"] = "completed"
+    body["coverage"]["counts"] = {"not_applicable": 19}
+    assert _verdict(body)[0] == "No findings."
+
+
+def test_a_partial_clean_run_still_leads_with_incomplete() -> None:
+    """The incompleteness is the headline, not the count: a reader must not read a run that did not finish as clean."""
+    body = _body()
+    body["findings"] = []
+    body["status"] = "partial"
+    body["coverage"]["counts"] = {"executed": 11, "skipped": 1}
+    texts = _verdict(body)
+    assert texts[0] == "Incomplete: no findings, but 1 check was skipped."
+    assert not any("No findings in" in text for text in texts), texts
+
+
+# --- the code block a finding carries
+
+CODE_LIMITATION = ("code blocks: 1 finding(s) show no block (size_cap); a block is shown only when the code still "
+                   "matches the digest recorded for that file at scan time")
+
+
+def _detail(body: dict[str, Any]) -> list[report_pdf.Line]:
+    return list(next(s for s in report_pdf.build_document(body).sections if s.title == "Finding detail").lines)
+
+
+def _with_block(**snippet_overrides: Any) -> dict[str, Any]:
+    body = _body(schema_version="report-3")
+    body["findings"] = [_finding(snippet=_snippet(**snippet_overrides), snippet_status="shown")]
+    return body
+
+
+def test_a_report_3_body_with_a_block_renders_numbered_lines_and_the_offending_marker() -> None:
+    body = _with_block()
+    lines = _detail(body)
+    lead = next(line.text for line in lines if line.text.startswith("Code:"))
+    assert lead == "Code: src/app.js lines 40-44 digest-verified against the scan"
+    code = [line for line in lines if line.mono]
+    # One stored line per line of the page, in the order the body holds them, each carrying its number in the file.
+    assert [line.text for line in code] == [stored["text"] for stored in _snippet()["lines"]]
+    assert [line.gutter for line in code] == ["  40", "  41", "> 42", "  43", "  44"]
+    # The block ends the finding's detail: it comes after the resolution, not before it.
+    texts = [line.text for line in lines]
+    assert texts.index(lead) > next(n for n, text in enumerate(texts) if text.startswith("Resolution:"))
+    # And it is drawn in the monospace face: the gutter and the code, nothing else.
+    drawn = _mono_ops(report_pdf.render_body(json.dumps(body)))
+    assert [text for _x, _y, text in drawn] == [
+        "  40", "const express = require('express')",
+        "  41", "const app = express()",
+        "> 42", "app.use(session({ secret: 'x' }))",
+        "  43", "app.listen(3000)",
+        "  44", "module.exports = app",
+    ]
+    # Every number sits at the left margin and every line of code starts at one x, which is what lines the block up.
+    assert {x for x, _y, _text in drawn[0::2]} == {report_pdf.MARGIN}
+    assert len({x for x, _y, _text in drawn[1::2]}) == 1
+    assert drawn[1][0] > report_pdf.MARGIN
+
+
+@pytest.mark.parametrize("status", ["size_cap", "digest_mismatch", "file_missing", "not_text", "outside_snapshot",
+                                    "no_line_locator"])
+def test_a_finding_with_no_block_prints_no_code_section(status: str) -> None:
+    body = _body(schema_version="report-3", limitations=[LIMITATION, CODE_LIMITATION])
+    body["findings"] = [_finding(snippet=None, snippet_status=status)]
+    lines = _detail(body)
+    assert not any(line.text.startswith("Code:") for line in lines)
+    assert not any(line.mono for line in lines)
+    # The reason is counted in the Limitations, once, and never spelled under the finding as well.
+    drawn = _pdf_text(report_pdf.render_body(json.dumps(body)))
+    assert drawn.count(status) == (1 if status in CODE_LIMITATION else 0)
+
+
+def test_a_block_with_no_stored_lines_prints_no_code_section() -> None:
+    body = _with_block(lines=[])
+    lines = _detail(body)
+    assert not any(line.text.startswith("Code:") for line in lines)
+
+
+def test_a_block_the_body_does_not_call_verified_is_not_printed() -> None:
+    """The page's words for a block are "digest-verified against the scan". A block carrying any other state cannot be
+    printed under those words, and nothing is marked as unverified instead: such a block is dropped before the body is
+    stored, so there is nothing on the page to mark."""
+    body = _with_block(verification="digest_mismatch")
+    lines = _detail(body)
+    assert not any(line.text.startswith("Code:") for line in lines)
+    assert not any(line.mono for line in lines)
+    assert "digest-verified" not in _pdf_text(report_pdf.render_body(json.dumps(body)))
+
+
+def test_the_block_does_not_repeat_the_digest_the_evidence_line_already_prints() -> None:
+    body = _with_block()
+    drawn = _pdf_text(report_pdf.render_body(json.dumps(body)))
+    # The Evidence line prints the first twelve characters of the digest once; the block prints none of it.
+    assert drawn.count("a" * 12) == 1
+    assert "a" * 64 not in drawn
+
+
+def test_a_masked_line_is_stated_once_below_the_block() -> None:
+    body = _with_block(masked_lines=1)
+    lines = _detail(body)
+    note = next(line for line in lines if line.text == "1 line masked")
+    # A note, not code: it is set in the prose face so it cannot be read as a line of the file.
+    assert note.mono is False
+    assert note.indent > 0
+
+
+def test_more_than_one_masked_line_says_lines() -> None:
+    assert "3 lines masked" in [line.text for line in _detail(_with_block(masked_lines=3))]
+
+
+def test_the_code_block_accounting_limitation_prints_verbatim() -> None:
+    body = _body(schema_version="report-3", limitations=[LIMITATION, CODE_LIMITATION])
+    drawn = _pdf_text(report_pdf.render_body(json.dumps(body)))
+    assert CODE_LIMITATION in drawn
+
+
+def test_a_report_2_body_with_no_snippet_key_renders_with_no_code_section() -> None:
+    body = _body()
+    assert "snippet" not in body["findings"][0]
+    lines = _detail(body)
+    assert not any(line.text.startswith("Code:") for line in lines)
+    assert "Code:" not in _pdf_text(report_pdf.render_body(json.dumps(body)))
+
+
+def test_a_long_code_line_wraps_under_its_own_text_and_keeps_its_number_once() -> None:
+    """Mono wrapping is measured in Courier's 0.6 em, and the continuation starts where the code starts, not at the
+    margin: a wrapped line has to read as one line of the file, not as two."""
+    long_line = "const configuration = {" + "x" * 300 + "}"
+    body = _with_block(start_line=7, end_line=7,
+                       lines=[{"number": 7, "text": long_line, "offending": True}])
+    drawn = _mono_ops(report_pdf.render_body(json.dumps(body)))
+    gutters = [text for x, _y, text in drawn if x == report_pdf.MARGIN]
+    assert gutters == ["> 7"]
+    pieces = [text for x, _y, text in drawn if x != report_pdf.MARGIN]
+    assert len(pieces) > 1
+    assert "".join(pieces) == long_line
+    # The limit is the content width less the gutter, divided by 0.6 em, and every piece is inside it.
+    gutter_width = 4 * report_pdf.CODE_SIZE * report_pdf.MONO_CHAR_WIDTH
+    limit = int((report_pdf.CONTENT_WIDTH - gutter_width) / (report_pdf.CODE_SIZE * report_pdf.MONO_CHAR_WIDTH))
+    assert all(len(piece) <= limit for piece in pieces)
+    # Every piece, the first one included, starts at the same x: the gutter holds the number, the code holds the column.
+    assert {x for x, _y, _text in drawn} == {report_pdf.MARGIN, report_pdf.MARGIN + gutter_width}
+
+
+def test_a_tab_in_a_code_line_is_drawn_as_spaces_and_not_a_question_mark() -> None:
+    body = _with_block(start_line=1, end_line=1,
+                       lines=[{"number": 1, "text": "if (ready) {\n\treturn 1", "offending": True}])
+    assert [line.text for line in _detail(body) if line.mono] == ["if (ready) {\n    return 1"]
+
+
+def test_a_code_block_moves_to_the_next_page_whole() -> None:
+    """A block is one element. Its lead line on one page and the code it names on the next is worse than a gap."""
+    findings = [_finding(finding_id=f"{n:08d}-1111-2222-3333-444455556666", weakness_id=f"WK-{n:03d}",
+                         weakness_name=f"Weakness {n}", snippet=_snippet(path=f"src/app{n}.js"),
+                         snippet_status="shown") for n in range(1, 31)]
+    body = _body(findings=findings, schema_version="report-3")
+    body["coverage"] = {"counts": {"executed": 1}, "records": []}
+    pages = _pdf_pages(report_pdf.render_body(json.dumps(body)))
+    assert len(pages) >= 3
+    for n in range(1, 31):
+        holding = [number for number, text in enumerate(pages) if f"Code: src/app{n}.js" in text]
+        assert len(holding) == 1, (n, holding)
+        page = pages[holding[0]]
+        for stored in _snippet()["lines"]:
+            assert stored["text"] in page, (n, stored["number"])
