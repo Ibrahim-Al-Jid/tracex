@@ -136,10 +136,9 @@ FAMILY_PREDICATES_BY_FAMILY: dict[str, tuple[Callable[[Subject], Predicate], ...
     "none": (),
 }
 
-#: The mapping as it stood before it moved into data: the fallback for a tree that does not carry
-#: ``engine/families.json``. It does not grow with the data on purpose. A weakness added after the move lives only in
-#: the file, and a tree without the file treats it as having no family, which cannot validate: the safe direction. A
-#: test holds the two together for every weakness named here, so the fallback cannot disagree with the shipped file.
+#: The mapping as it stood before it moved into data. Nothing reads it at runtime: it is the record a test compares the
+#: shipped file against, so the move into data cannot have changed which family a weakness uses without someone seeing
+#: it. It does not grow with the data; the file is the only place a family is declared.
 BUILTIN_FAMILIES: dict[str, str] = {
     "WK-001": "rule", "WK-002": "advisory", "WK-003": "rule", "WK-014": "rule", "WK-015": "rule",
     "WK-016": "rule", "WK-017": "rule", "WK-018": "rule", "WK-019": "rule",
@@ -150,28 +149,32 @@ FAMILIES_FILE = Path("engine/families.json")
 
 @dataclass(frozen=True)
 class Families:
-    """Which family each weakness uses, and what was wrong with the file that said so."""
+    """Which family each weakness uses, read from the file that declares them."""
 
     mapping: dict[str, str]
-    errors: tuple[str, ...]
+
+
+class FamiliesUnavailable(RuntimeError):
+    """``engine/families.json`` is missing or wrong. The service does not start on a table it did not read."""
 
 
 def load_families(root: Path | None = None) -> Families:
-    """Read ``engine/families.json``, falling back to the built-in mapping when the file is not in this tree.
+    """Read ``engine/families.json``, and refuse to go on without a readable one.
 
-    Absent means the data has not landed in this tree yet, and gives the built-in mapping: a checkout from before the
-    move does not have the file, and the API image does not copy the engine folder. Present but wrong is an error and
-    never a fallback, because a typo in a family name must not quietly restore the old table. Errors are returned
-    instead of raised, the way the registry reports a bad catalogue, so one bad entry does not stop a run; the test
-    suite asserts the shipped file has none.
+    The file ships in both images: ``backend/Dockerfile`` and ``backend/Dockerfile.worker`` both copy the ``engine``
+    folder to ``/app/engine``, so a missing file is a broken tree, not a mode. Missing and invalid are the same class of
+    accident and get the same answer: raise, so the service does not start on a table nobody read. There is no fallback
+    at runtime, because a typo in a family name would otherwise restore the mapping as it stood before it moved into
+    data and quietly change what validates. ``BUILTIN_FAMILIES`` is kept only as the record of that earlier table, so a
+    test can prove the file did not change meaning when it moved.
     """
     path = (root or repo_root()) / FAMILIES_FILE
     if not path.is_file():
-        return Families(dict(BUILTIN_FAMILIES), ())
+        raise FamiliesUnavailable(f"{FAMILIES_FILE} is missing from {path.parent}")
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        return Families(dict(BUILTIN_FAMILIES), (f"{FAMILIES_FILE}: {exc}",))
+        raise FamiliesUnavailable(f"{FAMILIES_FILE}: {exc}") from exc
     errors: list[str] = []
     declared = doc.get("families") if isinstance(doc, dict) else None
     entries = doc.get("weaknesses") if isinstance(doc, dict) else None
@@ -193,8 +196,8 @@ def load_families(root: Path | None = None) -> Families:
         else:
             mapping[weakness_id] = family
     if errors:
-        return Families(dict(BUILTIN_FAMILIES), tuple(errors))
-    return Families(mapping, ())
+        raise FamiliesUnavailable("; ".join(errors))
+    return Families(mapping)
 
 
 FAMILIES = load_families()
