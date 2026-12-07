@@ -100,6 +100,8 @@ describe("projects", () => {
   it("validates the name before any request is sent", async () => {
     const { calls } = setup("/projects", { "GET /v1/projects": json(200, { items: [], next_cursor: null }) });
     await (await inMain()).findByText(/No projects yet/);
+    // An empty list offers the one action that fills it, rather than naming the state and stopping.
+    expect((await inMain()).getByRole("link", { name: "New project" })).toHaveAttribute("href", "/projects?new=1");
     await userEvent.click(screen.getByRole("button", { name: "New Project" }));
     expect(await screen.findByText("Enter a project name.")).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
