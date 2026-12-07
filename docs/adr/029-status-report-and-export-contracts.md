@@ -78,10 +78,12 @@ next is worse than a gap. Courier's advance is 0.6 em, so a block and the prose 
 wrapped code line continues under the code rather than under the gutter. The 20,000-character budget is the report's and
 is spent at publish, worst finding first; the renderer prints what the body carries and never re-allocates it.
 
-The limitations are printed verbatim. The ones that name a check from that run come first, numbered with the position
-they hold in the stored body; the standing policy ones follow under a small heading and carry no number, because the
-same sentences appear on every report and nobody cites them. No limitation is reworded and none is renumbered, so a
-number keeps pointing at the same sentence, which is what lets one report be cited from another.
+The limitations are printed verbatim. The ones that name a check from that run come first, numbered 1, 2, 3 in the
+order the section prints them; the standing policy ones follow under a small heading and carry no number, because the
+same sentences appear on every report and nobody cites them. The numbers belong to the section, not to the stored list:
+numbering by position in the body made a report whose only run limitation was the fourth sentence open the section with
+`4.`, a number with no 1, 2 or 3 above it for a reader to resolve. No limitation is reworded, and the order of the
+body's list is the order the section prints.
 
 **Names are recorded at scan time, not looked up.** `report-2` adds `project` (`id`, `name`), `asset` (`id`, `identifier`)
 and, on each finding, `weakness_name`, all written in the publish transaction from the rows as they stood then. A report is
