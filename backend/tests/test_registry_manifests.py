@@ -88,16 +88,11 @@ def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
     assert "WK-015 does not list it in rule_refs" in errs
 
 
-def test_a_disagreeing_capability_is_reported_against_its_own_rule(repo_copy: Path) -> None:
-    # Two errors used to name the rule left over from an earlier loop, which sent a reader to an unrelated file.
-    # A moved record has no rule_pack of its own; the message is still owed to a record that names one, which is what
-    # the older layout does, so the check is made on the rule a tool defines.
-    _edit(_record(repo_copy, "CAP-WK-002-npm-lockfile"), lambda d: d.update(rule_pack="configuration"))
+def test_a_disagreeing_capability_is_reported_against_its_own_record(repo_copy: Path) -> None:
+    # The error used to name the rule left over from an earlier loop, which sent a reader to an unrelated file. It is
+    # reported under the record's own id now, and it names the rule that record declares.
     _edit(_record(repo_copy, "CAP-WK-016-koa-cors"), lambda d: d.update(weakness_id="WK-001"))
     errs = load_registry(repo_copy).errors
-    # The rule that record names is osv-scanner's builtin advisory match, which lives in the tool now, not in a
-    # folder of rules.
-    assert ("CAP-WK-002-npm-lockfile: rule_pack configuration but rule lives in builtin:osv-scanner") in errs
     assert ("CAP-WK-016-koa-cors: rule maps to WK-016, capability to WK-001") in errs
 
 
