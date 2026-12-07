@@ -173,25 +173,31 @@ export function ProjectOverviewPage() {
           )}
         </section>
       }>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-        <UploadPanel projectId={projectId} />
+      {/* One panel, because it is one job: the file and the review of it. Two panels said the same thing twice and made
+          the reader choose between them. */}
+      <section aria-labelledby="start-h" className="tx-panel">
+        <div className="border-b border-border px-5 py-4">
+          <h2 id="start-h" className="flex items-center gap-2 text-base font-semibold">
+            <PlayCircle size={16} aria-hidden="true" className="text-accent" /> Upload and start a review
+          </h2>
+          <p className="mt-1 text-xs text-fg-muted">The review uses the latest upload for the selected source when analysis starts.</p>
+        </div>
 
-        <section aria-labelledby="start-h" className="tx-panel">
-          <div className="border-b border-border px-5 py-4">
-            <h2 id="start-h" className="flex items-center gap-2 text-base font-semibold">
-              <PlayCircle size={16} aria-hidden="true" className="text-accent" /> Start a review
-            </h2>
-            <p className="mt-1 text-xs text-fg-muted">The review uses the latest upload for the selected source when analysis starts.</p>
-          </div>
+        <div className="px-5 py-4">
+          <UploadPanel projectId={projectId} embedded />
+        </div>
 
-          {artifacts.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
-          {artifacts.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
+        <div className="border-t border-border px-5 py-4">
+          <h3 className="text-sm font-semibold">2. Start the review</h3>
+
+          {artifacts.isPending && <p role="status" className="py-3 text-sm text-fg-muted">Loading…</p>}
+          {artifacts.isError && <p role="alert" className="py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
           {artifacts.isSuccess && sources.size === 0 && (
-            <p className="px-4 pt-4 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive to start a review.</p>
+            <p className="pt-3 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive above to start a review.</p>
           )}
 
           {artifacts.isSuccess && (
-            <div className="space-y-3 px-5 py-4">
+            <div className="mt-3 space-y-3">
               {sourceId !== null && (
                 <div className="max-w-md">
                   <Label htmlFor="start-snapshot">Source</Label>
@@ -244,13 +250,19 @@ export function ProjectOverviewPage() {
               {startScan.isError && <p role="alert" className="text-xs text-danger">{describeError(startScan.error)}</p>}
             </div>
           )}
+        </div>
+      </section>
 
-        </section>
-      </div>
-
-      <div className="mt-4">
-        <AssetDeclarations projectId={projectId} />
-      </div>
+      {/* The declarations matter to ranking, not to starting a review, so they sit under it, closed, with the count
+          on the summary line: a reader who has never declared anything is not asked about it twice. */}
+      <details className="tx-panel mt-4">
+        <summary className="cursor-pointer px-5 py-3 text-sm font-semibold">
+          Asset exposure and criticality{assets.isSuccess && assets.data.items.length > 0 ? ` (${assets.data.items.length})` : ""}
+        </summary>
+        <div className="border-t border-border">
+          <AssetDeclarations projectId={projectId} embedded />
+        </div>
+      </details>
       </Workspace>
 
       <div className="mt-6">

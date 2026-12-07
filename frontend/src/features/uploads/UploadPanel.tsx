@@ -13,7 +13,11 @@ const stageLabel: Record<UploadStage, string> = {
 };
 
 /** B2 (TRX-03): upload with real progress, per-step failure messages, and no raw server text on screen. */
-export function UploadPanel({ projectId }: { projectId: string }) {
+/**
+ * Upload, or the upload half of a panel. Embedded, it drops its own panel chrome and takes a step number, because the
+ * overview now asks for the file and the review in one place rather than two panels side by side.
+ */
+export function UploadPanel({ projectId, embedded = false }: { projectId: string; embedded?: boolean }) {
   const upload = useUploadArchive(projectId);
   const [file, setFile] = useState<File | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
@@ -68,8 +72,12 @@ export function UploadPanel({ projectId }: { projectId: string }) {
   };
 
   return (
-    <section aria-labelledby="upload-h" className="tx-panel p-5">
-      <h2 id="upload-h" className="text-base font-semibold">Upload source</h2>
+    <section aria-labelledby="upload-h" className={embedded ? "" : "tx-panel p-5"}>
+      {embedded ? (
+        <h3 id="upload-h" className="text-sm font-semibold">1. Upload source</h3>
+      ) : (
+        <h2 id="upload-h" className="text-base font-semibold">Upload source</h2>
+      )}
 
       <div
         className="tx-dropzone mt-3 rounded-xl border border-dashed p-4 text-center sm:p-5"
