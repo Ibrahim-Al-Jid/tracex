@@ -34,7 +34,7 @@ NOT_RECORDED: Final = "not recorded at scan time"
 REPORT_SCHEMA_WITH_REASONS: Final = "report-2"
 
 #: Where the per-check detail lives, said once at the end: the paper carries the verdict, not the reference table.
-CLOSING_LINE: Final = "Every check, and why it failed, was skipped or did not apply, is in the app."
+CLOSING_LINE: Final = "Every check is listed in the app, with why it failed, was skipped or did not apply."
 
 
 
