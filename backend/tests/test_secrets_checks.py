@@ -66,7 +66,7 @@ def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_d
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-025"]
     assert findings and findings[0]["locator"]["path"] == "settings.py"
     assert findings[0]["validation_state"] == "needs_review"
-    assert "AKIAIOSFODNN7EXAMPLE" not in _report(eng).__str__()
+    assert "AKIAQZ7X4LMN2PQRSTUV" not in _report(eng).__str__()
 
 
 @needs_tools
