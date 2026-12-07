@@ -191,6 +191,11 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def digest_value(digest: str) -> str:
+    """The hash a record carries, which is written ``sha256:<hex>`` so a secret scanner does not read it as a key."""
+    return digest.split(":", 1)[1] if digest.startswith("sha256:") else digest
+
+
 def _validate_rule_packs(reg: Registry, root: Path) -> None:
     """Pack manifests (file digests and rule lists) of the older layout: the same guarantee a check folder gives."""
     for pack in sorted(p for p in (root / "rules").glob("*") if p.is_dir()):
@@ -226,7 +231,7 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
     for name, digest in sorted(listed.items()):
         if name not in on_disk:
             reg.errors.append(f"{cap['id']}: check.json lists missing rule file {name}")
-        elif file_sha256(folder / "rules" / name) != digest:
+        elif file_sha256(folder / "rules" / name) != digest_value(digest):
             reg.errors.append(f"{cap['id']}: {name} changed since check.json was written (digest mismatch)")
     for rid, rule in reg.rules.items():
         if rule.get("check") != cap["id"]:

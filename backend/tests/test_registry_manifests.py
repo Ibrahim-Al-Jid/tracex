@@ -129,7 +129,7 @@ def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo
     rule = _record(repo_copy, cap).parent / "rules" / "wk-014-session-cookie-httponly.yml"
     rule.write_text(rule.read_text(encoding="utf-8") + "\n", encoding="utf-8")
     assert any("digest mismatch" in e for e in load_registry(repo_copy).errors)
-    _edit(_record(repo_copy, cap), lambda d: d["rules"].update({rule.name: file_sha256(rule)}))
+    _edit(_record(repo_copy, cap), lambda d: d["rules"].update({rule.name: "sha256:" + file_sha256(rule)}))
     assert digest() != before
     assert digest(other) == other_before
     # so does a changed weakness definition
