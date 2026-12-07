@@ -10,7 +10,9 @@ result, and the inputs are also stored in ``cache_entries.versions`` so an entry
 
 * the project, so one project never reads another's entry (and the entry is purged with the project);
 * the digest of the uploaded archive (source and lockfiles);
-* the tool's registered definition (version, argv, profile, binds) and the rule pack's digest (rule files by digest);
+* the tool's registered definition (version, argv, profile, binds) and the digest of every check the run can report on:
+  the check's record, its rule files by digest and the weakness definition version, so editing one check's rule misses
+  only the runs that include that check;
 * the knowledge the tool reads: every file under the tool's read-only binds, by digest (the advisory snapshot);
 * the code that runs and reads the tool: the runner and the dispatcher with its normalizers;
 * the analyzer limits that decide whether a run succeeds;
@@ -38,11 +40,11 @@ from sqlalchemy.exc import IntegrityError
 from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 from tracex.intelligence.tools.dispatcher import ToolResult
-from tracex.intelligence.tools.registry import Registry, pack_digest
+from tracex.intelligence.tools.registry import Registry, capability_digest
 
 log = logging.getLogger("tracex.tool_cache")
 
-CACHE_FORMAT = 1
+CACHE_FORMAT = 2
 TTL_SECONDS = 7 * 24 * 3600
 _LIMIT_FIELDS = ("analyzer_timeout_seconds", "analyzer_memory_bytes", "analyzer_max_processes", "analyzer_max_output_bytes")
 
@@ -83,15 +85,17 @@ def _code_digest(repo: Path) -> str:
 
 
 def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str, limits: Limits,
-           targets: list[str] | None, repo: Path | None = None) -> dict[str, Any] | None:
+           targets: list[str] | None, checks: list[str] | None = None,
+           repo: Path | None = None) -> dict[str, Any] | None:
     """Every input that can change this tool's result on this archive, or None when one cannot be established."""
     repo = repo or repo_root()
     tool = reg.tools.get(tool_id)
     if tool is None:
         return None
-    pack = tool.get("rule_pack", "configuration")
-    if pack not in reg.packs:
-        return None
+    # The checks this run can report on: the caller passes the ones its plan selected, and a caller with no plan gets
+    # every check that runs on this tool.
+    check_ids = sorted(checks) if checks is not None else sorted(
+        cid for cid, cap in reg.capabilities.items() if cap["tool_id"] == tool_id)
     knowledge: dict[str, str | None] = {}
     for bind in tool.get("extra_ro_binds", []):
         knowledge[str(bind[0])] = _tree_digest(repo / bind[0])
@@ -99,7 +103,8 @@ def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str
         return None
     return {
         "format": CACHE_FORMAT, "project_id": str(project_id), "artifact_digest": artifact_digest, "tool_id": tool_id,
-        "tool_definition": _sha(_canon(tool)), "rule_pack": pack, "rule_pack_digest": pack_digest(reg, pack),
+        "tool_definition": _sha(_canon(tool)),
+        "checks": {cid: capability_digest(reg, cid, repo) for cid in check_ids},
         "knowledge": knowledge, "code": _code_digest(repo),
         "limits": {name: getattr(limits, name) for name in _LIMIT_FIELDS},
         "targets": None if targets is None else _sha(_canon(sorted(targets))),

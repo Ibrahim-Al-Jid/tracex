@@ -62,13 +62,22 @@ def test_a_changed_rule_digest_misses(fake_repo):
     reg = load_registry()
     base = _key(reg, fake_repo, tool="semgrep")
     changed = copy.deepcopy(reg)
-    pack = changed.tools["semgrep"].get("rule_pack", "configuration")
-    first = sorted(changed.packs[pack]["files"])[0] if isinstance(changed.packs[pack].get("files"), dict) else None
-    if first is not None:
-        changed.packs[pack]["files"][first] = "f" * 64
-    else:
-        changed.packs[pack]["_changed"] = "x"
+    check = "CAP-WK-001-express-session"
+    rule = next(iter(changed.capabilities[check]["rules"]))
+    changed.capabilities[check]["rules"][rule] = "f" * 64
     assert _key(changed, fake_repo, tool="semgrep") != base
+
+
+def test_editing_one_rule_misses_only_the_runs_that_include_its_check(fake_repo):
+    reg = load_registry()
+    changed = copy.deepcopy(reg)
+    check = "CAP-WK-001-express-session"
+    rule = next(iter(changed.capabilities[check]["rules"]))
+    changed.capabilities[check]["rules"][rule] = "f" * 64
+    without = [cid for cid in sorted(changed.capabilities) if cid != check
+               and changed.capabilities[cid]["tool_id"] == "semgrep"]
+    # the same edit, but in a run whose plan does not include that check: the key is the one it was
+    assert _key(changed, fake_repo, tool="semgrep", checks=without) == _key(reg, fake_repo, tool="semgrep", checks=without)
 
 
 def test_a_changed_advisory_snapshot_misses(fake_repo):

@@ -9,7 +9,7 @@ import pytest
 
 from tracex.core.limits import repo_root
 from tracex.intelligence.tools.applicability import plan_scan
-from tracex.intelligence.tools.registry import capability_digest, load_registry
+from tracex.intelligence.tools.registry import capability_digest, file_sha256, load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
 
@@ -122,10 +122,14 @@ def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo
     # a new tool version changes the digest of every capability that runs on it
     _edit(repo_copy / "engine/tools/semgrep.json", lambda d: d.update(version="9.9.9"))
     assert digest() != d0
-    # a rule edit changes the digest of the check that owns the rule, and of no other check
+    # a rule edit changes the digest of the check that owns the rule, and of no other check. The record has to follow
+    # the file: a record whose digest no longer matches its rule is an invalid registry, and the digest says nothing
+    # about a registry that cannot load.
     before, other_before = digest(), digest(other)
     rule = _record(repo_copy, cap).parent / "rules" / "wk-014-session-cookie-httponly.yml"
     rule.write_text(rule.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    assert any("digest mismatch" in e for e in load_registry(repo_copy).errors)
+    _edit(_record(repo_copy, cap), lambda d: d["rules"].update({rule.name: file_sha256(rule)}))
     assert digest() != before
     assert digest(other) == other_before
     # so does a changed weakness definition
