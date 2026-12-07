@@ -224,8 +224,8 @@ export function GitHubIntakePage() {
                   aria-invalid={installationError ? true : undefined}
                 />
                 <p id={installationHintId} className="mt-1 text-xs text-fg-subtle">
-                  The number GitHub shows for the App installation, for when the account list above cannot be read. The
-                  installation must grant contents and metadata read only.
+                  The number GitHub shows for the installation, when the account list above cannot be read. It must
+                  grant contents and metadata, read only.
                 </p>
               </div>
               <Button type="submit" size="sm" variant="outline" disabled={register.isPending}>
