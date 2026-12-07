@@ -20,8 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def build(pack: Path) -> dict:
     old = json.loads((pack / "manifest.json").read_text()) if (pack / "manifest.json").is_file() else {}
-    files = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(pack.glob("*.yml"))}
-    rules = [r["id"] for f in sorted(pack.glob("*.yml")) for r in (yaml.safe_load(f.read_text()) or {}).get("rules", [])]
+    # A tool whose behaviour a config file changes keeps that file beside its rules (gitleaks reads TOML), so the
+    # manifest digests it too: a config change has to change the digest the tool cache keys on. Only YAML defines rules.
+    digested = sorted(f for f in pack.glob("*") if f.is_file() and f.suffix in (".yml", ".yaml", ".toml"))
+    rules_files = [f for f in digested if f.suffix in (".yml", ".yaml")]
+    files = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in digested}
+    rules = [r["id"] for f in rules_files for r in (yaml.safe_load(f.read_text()) or {}).get("rules", [])]
     # A pack can also hold rules built into its tool (no rule file): the tool definition declares them, so they are
     # part of the manifest and change with it.
     tool_id = old.get("tool_id")
