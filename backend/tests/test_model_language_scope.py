@@ -41,7 +41,6 @@ def _write(root: Path, doc: dict | str) -> Path:
 
 def test_a_tree_without_the_vocabulary_keeps_the_built_in_set(tmp_path: Path) -> None:
     answer = load_model_languages(tmp_path)
-    assert answer.errors == ()
     assert answer.allowed == MODEL_LANGUAGES
 
 
@@ -53,7 +52,6 @@ def test_the_flag_on_each_language_is_the_answer(tmp_path: Path) -> None:
         "go": {"model_visible": False},
     }})
     answer = load_model_languages(tmp_path)
-    assert answer.errors == ()
     assert answer.allowed == frozenset({"javascript", "typescript"})
 
 
@@ -61,33 +59,35 @@ def test_a_vocabulary_without_the_flag_yet_keeps_the_built_in_set(tmp_path: Path
     _write(tmp_path, {"languages": {"javascript": {"extensions": [".js"], "parser": "tree-sitter"},
                                     "go": {"extensions": [".go"], "parser": "tree-sitter"}}})
     answer = load_model_languages(tmp_path)
-    assert answer.errors == ()
     assert answer.allowed == MODEL_LANGUAGES
 
 
-def test_a_flag_that_is_not_a_boolean_is_an_error_not_a_language(tmp_path: Path) -> None:
+def test_a_flag_that_is_not_a_boolean_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"languages": {"javascript": {"model_visible": True}, "python": {"model_visible": "yes"}}})
-    answer = load_model_languages(tmp_path)
-    assert any("python" in e for e in answer.errors), answer.errors
-    assert answer.allowed == MODEL_LANGUAGES
+    with pytest.raises(scope.ModelLanguagesUnavailable, match="python"):
+        load_model_languages(tmp_path)
 
 
-def test_a_broken_vocabulary_file_is_an_error_not_a_silent_default(tmp_path: Path) -> None:
+def test_a_broken_vocabulary_file_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, "{not json")
-    answer = load_model_languages(tmp_path)
-    assert answer.errors and scope.LANGUAGES_FILE.name in answer.errors[0]
-    assert answer.allowed == MODEL_LANGUAGES
+    with pytest.raises(scope.ModelLanguagesUnavailable, match=scope.LANGUAGES_FILE.name):
+        load_model_languages(tmp_path)
 
 
-def test_a_vocabulary_with_no_languages_block_is_an_error(tmp_path: Path) -> None:
+def test_a_vocabulary_with_no_languages_block_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"version": 1})
-    answer = load_model_languages(tmp_path)
-    assert any("no languages block" in e for e in answer.errors), answer.errors
+    with pytest.raises(scope.ModelLanguagesUnavailable, match="no languages block"):
+        load_model_languages(tmp_path)
+
+
+def test_a_record_that_is_not_an_object_is_an_error_not_a_silent_skip(tmp_path: Path) -> None:
+    _write(tmp_path, {"languages": {"javascript": {"model_visible": True}, "go": "tree-sitter"}})
+    with pytest.raises(scope.ModelLanguagesUnavailable, match="go is not a record"):
+        load_model_languages(tmp_path)
 
 
 def test_the_shipped_tree_answers_with_its_built_in_set_until_the_vocabulary_lands() -> None:
     # When engine/languages.json lands with the flag, this is the test that says so and has to change with it.
-    assert scope.MODEL_SCOPE.errors == ()
     assert scope.MODEL_SCOPE.allowed == MODEL_LANGUAGES
 
 
@@ -116,6 +116,6 @@ def test_a_language_nobody_vetted_is_not_visible(language: str) -> None:
 
 def test_nothing_in_the_request_path_can_widen_the_set(monkeypatch: pytest.MonkeyPatch) -> None:
     """The data decides, not a caller: nothing in the request path can widen the set."""
-    monkeypatch.setattr(scope, "MODEL_SCOPE", scope.ModelLanguages(frozenset({"python"}), ()))
+    monkeypatch.setattr(scope, "MODEL_SCOPE", scope.ModelLanguages(frozenset({"python"})))
     assert _excluded(_file("app.py", "python"), _file("app.js", "javascript")) == {
         "app.js": UNSUPPORTED_LANGUAGE}

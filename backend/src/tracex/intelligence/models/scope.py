@@ -53,38 +53,52 @@ LANGUAGES_FILE = Path("engine/languages.json")
 
 @dataclass(frozen=True)
 class ModelLanguages:
-    """The languages a model may read, and what was wrong with the file that said so."""
+    """The languages a model may read, read from the vocabulary that says which."""
 
     allowed: frozenset[str]
-    errors: tuple[str, ...]
+
+
+class ModelLanguagesUnavailable(RuntimeError):
+    """``engine/languages.json`` is present and wrong. The service does not start on a scope it could not read."""
 
 
 def load_model_languages(root: Path | None = None) -> ModelLanguages:
     """Read which languages a model may see from ``engine/languages.json``.
 
-    Three answers keep the built-in set: no file (the vocabulary has not landed in this tree), a file that records no
-    ``model_visible`` flag yet (the vocabulary landed first, the flag follows), and a file that is wrong, which reports
-    its errors the way the families file does instead of half-applying. Anything else is the data's answer, so this is
-    the one place a language becomes visible to a model or stops being visible.
+    A file that is present and wrong raises, the way the families file does: a broken catalogue must stop the service
+    rather than leave the built-in set in place and say nothing. A record that is not an object is an error for the same
+    reason, instead of being skipped into a file that looks like it has no flags at all.
+
+    A file that records no ``model_visible`` flag yet keeps the built-in set: that is the vocabulary having landed
+    before the flag, which is a legitimate state and the safe direction, because it narrows rather than widens what a
+    model may read. A tree with no file keeps the built-in set too, until ``engine/languages.json`` ships: it is added by
+    the change that carries the flag, and until then every tree is in that state. Once the file ships in both images, a
+    missing one becomes an error like a missing families file, and this paragraph goes.
     """
     path = (root or repo_root()) / LANGUAGES_FILE
     if not path.is_file():
-        return ModelLanguages(MODEL_LANGUAGES, ())
+        # TEMPORARY, and closed by #248. ``engine/languages.json`` does not exist on this tree yet, so there is nothing
+        # that can be missing: #248 adds the file and turns this branch into the same raise the families loader makes,
+        # in the commit that makes the absence impossible. Until then this is the one absence path in the loaders that
+        # does not fail closed, it is deliberate, and it is not to be read as what the loader intends.
+        return ModelLanguages(MODEL_LANGUAGES)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        return ModelLanguages(MODEL_LANGUAGES, (f"{LANGUAGES_FILE}: {exc}",))
+        raise ModelLanguagesUnavailable(f"{LANGUAGES_FILE}: {exc}") from exc
     languages = doc.get("languages") if isinstance(doc, dict) else None
     if not isinstance(languages, dict) or not languages:
-        return ModelLanguages(MODEL_LANGUAGES, (f"{LANGUAGES_FILE}: no languages block",))
+        raise ModelLanguagesUnavailable(f"{LANGUAGES_FILE}: no languages block")
+    errors: list[str] = [f"{LANGUAGES_FILE}: {name} is not a record, so its model_visible flag cannot be read"
+                         for name, record in sorted(languages.items()) if not isinstance(record, dict)]
     flags = {name: record.get("model_visible") for name, record in languages.items() if isinstance(record, dict)}
-    if not any(isinstance(value, bool) for value in flags.values()):
-        return ModelLanguages(MODEL_LANGUAGES, ())
-    errors = tuple(f"{LANGUAGES_FILE}: {name} records model_visible as {value!r}, which is not a boolean"
-                   for name, value in sorted(flags.items()) if value is not None and not isinstance(value, bool))
+    if not any(isinstance(value, bool) for value in flags.values()) and not errors:
+        return ModelLanguages(MODEL_LANGUAGES)
+    errors += [f"{LANGUAGES_FILE}: {name} records model_visible as {value!r}, which is not a boolean"
+               for name, value in sorted(flags.items()) if value is not None and not isinstance(value, bool)]
     if errors:
-        return ModelLanguages(MODEL_LANGUAGES, errors)
-    return ModelLanguages(frozenset(name for name, value in flags.items() if value is True), ())
+        raise ModelLanguagesUnavailable("; ".join(errors))
+    return ModelLanguages(frozenset(name for name, value in flags.items() if value is True))
 
 
 MODEL_SCOPE = load_model_languages()
