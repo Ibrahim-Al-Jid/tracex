@@ -107,7 +107,9 @@ test("uploads an archive, runs the review and reads the report it produced", asy
 
 test("sends an expired session back to sign-in", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  // Sign out moved into the account menu, so it is opened the way a person opens it.
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await page.goto("/projects");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
