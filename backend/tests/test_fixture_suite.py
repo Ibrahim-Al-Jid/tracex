@@ -92,15 +92,25 @@ def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict
     return state, payload
 
 
+PER_RUN_ID = "<generated per run>"
+
+
 def parity_projection(payload: dict) -> dict:
     """The report without the ids that are generated per run.
 
     ``artifact_version_id`` is one of them: the two runs here are two databases and two uploads, so they name different
-    artifact version rows by design. What has to match is the review of the files.
+    artifact version rows by design. ``project.id`` and ``asset.id`` are the same kind of value: each run is a new
+    database with a freshly inserted project row and asset row, so the two bodies name different rows by construction.
+    Those two ids are replaced with a placeholder rather than dropped, so the block still has to be there and a body
+    that is missing it still fails: what is normalised is the value, not the structure. What has to match is the review
+    of the files.
     """
     out = dict(payload)
     for k in ("run_id", "scan_id", "scopes", "generated_at", "artifact_version_id"):
         out.pop(k, None)
+    for block in ("project", "asset"):
+        if isinstance(out.get(block), dict):
+            out[block] = {**out[block], "id": PER_RUN_ID}
     out["findings"] = [{k: v for k, v in f.items() if k != "finding_id"} for f in payload["findings"]]
     for f in out["findings"]:
         f.pop("occurrence_id", None)
