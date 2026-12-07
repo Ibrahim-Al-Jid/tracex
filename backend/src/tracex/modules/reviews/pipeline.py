@@ -61,6 +61,9 @@ from tracex.modules.risk.policy import assess
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
 REPORT_SCHEMA = "report-2"
+#: The stored row's numeric form of REPORT_SCHEMA. It moves with the string: the reports table says 2 when the body says
+#: report-2, so a reader can tell a body written before the names were recorded from one written after.
+REPORT_SCHEMA_VERSION = 2
 
 
 class WallClockExceeded(Exception):
@@ -977,8 +980,9 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing
-            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) VALUES (:p,:r,1,:d,:ref)"),
-            {"p": p, "r": r, "d": digest, "ref": "inline:" + body})
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
+                 "VALUES (:p,:r,:v,:d,:ref)"),
+            {"p": p, "r": r, "v": REPORT_SCHEMA_VERSION, "d": digest, "ref": "inline:" + body})
         # manifest_id is left as it is: it is the record of the pinned limits and versions this run used.
         _set_run(c, job, "partial" if partial else "completed", now, terminal=True)
         leases.finish(c, job, "succeeded")

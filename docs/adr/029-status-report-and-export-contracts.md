@@ -24,7 +24,7 @@ list is stored and shown as `internal_error`. Exception text, tool output and pa
 in `stage_runs.reason` or returned. Codes: `no_applicable_files`, `upstream_failed`, `artifact_digest_mismatch`,
 `archive_rejected`, `tool_timeout`, `tool_resource_limit`, `tool_unavailable`, `tool_failed`, `internal_error`.
 
-**The stored report is the only source.** Report `report-1` (stored `schema_version` 1) is written once in the publish
+**The stored report is the only source.** Report `report-2` (stored `schema_version` 2) is written once in the publish
 transaction and holds everything: status, scopes, coverage (counts and records), findings with their evidence entries (locator,
 digest, source kind), risk fields, `needs_review`, `suggested_resolution` from the weakness record, limitations and the code
 index summary. It also carries `artifact_version_id`, the source version the run read (added with the web UX contract
