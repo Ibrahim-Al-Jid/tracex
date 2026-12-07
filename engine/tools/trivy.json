@@ -21,11 +21,13 @@
     "--severity",
     "HIGH,CRITICAL",
     "--ignorefile",
-    "/work/rules/misconfiguration/.trivyignore",
+    "/work/rules/.trivyignore",
     "--exit-code",
     "0"
   ],
-  "ok_exit_codes": [0],
+  "ok_exit_codes": [
+    0
+  ],
   "output_file": "trivy.json",
   "target_mode": "source_tree",
   "rule_pack": "misconfiguration",
@@ -37,5 +39,8 @@
     "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
     "installed_by": "backend/Dockerfile.worker"
   },
-  "notes": "Misconfiguration only: the vulnerabilities scanner needs a database the sandbox has no network to fetch, and the image scan job owns that job. The checks are bundled with the binary, and --skip-check-update plus --offline-scan keep the run from reaching for a registry. The checks are trivy's own, so the normaliser maps the one check a capability ships (DS-0002, the image user is root) and reports the rest under an unregistered id, which the pipeline drops at the registry boundary: a check becomes a finding when a capability ships it, never before. The version and digest are the ones scripts/image_scan.sh pins, so the scan in CI and the scan in the product are the same binary."
+  "notes": "Misconfiguration only: the vulnerabilities scanner needs a database the sandbox has no network to fetch, and the image scan job owns that job. The checks are bundled with the binary, and --skip-check-update plus --offline-scan keep the run from reaching for a registry. The checks are trivy's own, so the normaliser maps the one check a capability ships (DS-0002, the image user is root) and reports the rest under an unregistered id, which the pipeline drops at the registry boundary: a check becomes a finding when a capability ships it, never before. The version and digest are the ones scripts/image_scan.sh pins, so the scan in CI and the scan in the product are the same binary.",
+  "check_ids": {
+    "DS-0002": "trivy.dockerfile-root-user"
+  }
 }

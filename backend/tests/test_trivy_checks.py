@@ -19,6 +19,7 @@ from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.pipeline import _unmapped_findings
 
 REPO = repo_root()
+TOOL = load_registry(REPO).tools["trivy"]
 
 RAW = {"Results": [{
     "Target": "Dockerfile", "Class": "config", "Type": "dockerfile",
@@ -62,7 +63,7 @@ def test_registry_declares_the_misconfiguration_check_consistently() -> None:
 
 
 def test_a_failing_check_is_a_finding_and_a_passing_one_is_not() -> None:
-    observations, scanned = NORMALIZERS["trivy"](RAW)
+    observations, scanned = NORMALIZERS["trivy"](RAW, TOOL)
     assert len(observations) == 1
     found = observations[0]
     assert found["rule_id"] == "trivy.dockerfile-root-user" and found["kind"] == "misconfiguration"
@@ -72,7 +73,7 @@ def test_a_failing_check_is_a_finding_and_a_passing_one_is_not() -> None:
 
 
 def test_the_lines_the_check_read_never_reach_the_observation() -> None:
-    observations, _ = NORMALIZERS["trivy"](RAW)
+    observations, _ = NORMALIZERS["trivy"](RAW, TOOL)
     blob = json.dumps(observations)
     assert "USER root" not in blob and "Specify at least 1 USER" not in blob
 
@@ -81,7 +82,7 @@ def test_a_check_with_no_capability_keeps_its_own_id_and_is_not_published() -> N
     raw = {"Results": [{"Target": "Dockerfile", "Misconfigurations": [
         {"ID": "DS-0001", "Title": "Image tag is not pinned", "Severity": "HIGH", "Status": "FAIL",
          "CauseMetadata": {"StartLine": 2}}]}]}
-    observations, _ = NORMALIZERS["trivy"](raw)
+    observations, _ = NORMALIZERS["trivy"](raw, TOOL)
     assert observations[0]["rule_id"] == "trivy.ds-0001"  # unregistered: the pipeline drops it, never a finding
     reg = load_registry(REPO)
     assert "trivy.ds-0001" not in reg.rules
@@ -89,9 +90,9 @@ def test_a_check_with_no_capability_keeps_its_own_id_and_is_not_published() -> N
 
 def test_output_that_is_not_a_report_is_a_tool_failure() -> None:
     with pytest.raises(ToolFailure):
-        NORMALIZERS["trivy"]([])
+        NORMALIZERS["trivy"]([], TOOL)
     with pytest.raises(ToolFailure):
-        NORMALIZERS["trivy"]({"Results": [{"Misconfigurations": [{"ID": "DS-0002", "Status": "FAIL"}]}]})
+        NORMALIZERS["trivy"]({"Results": [{"Misconfigurations": [{"ID": "DS-0002", "Status": "FAIL"}]}]}, TOOL)
 
 
 def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, monkeypatch) -> None:
@@ -135,7 +136,7 @@ def test_findings_outside_registered_capabilities_are_disclosed_by_count_and_che
         {"ID": "DS-0031", "Title": "Secrets passed via envs", "Severity": "CRITICAL", "Status": "FAIL",
          "CauseMetadata": {"StartLine": 4}},
     ]}]}
-    observations, _ = NORMALIZERS["trivy"](raw)
+    observations, _ = NORMALIZERS["trivy"](raw, TOOL)
     lines = _unmapped_findings([_result(observations)], reg)
     assert lines == ["trivy reported 2 finding(s) outside registered capabilities (DS-0029, DS-0031); "
                      "they are not published, and nothing about them is reviewed"]
@@ -145,14 +146,14 @@ def test_findings_outside_registered_capabilities_are_disclosed_by_count_and_che
 
 def test_a_run_where_every_finding_is_registered_says_nothing_extra() -> None:
     reg = load_registry(REPO)
-    observations, _ = NORMALIZERS["trivy"](RAW)  # DS-0002 only, which a capability ships
+    observations, _ = NORMALIZERS["trivy"](RAW, TOOL)  # DS-0002 only, which a capability ships
     assert _unmapped_findings([_result(observations)], reg) == []
 
 
 @needs_tools
 def test_an_unmapped_check_is_disclosed_in_the_report_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
     eng, state = _run(fresh_db_url, tmp_path / "unmapped", REPO / "rules/misconfiguration/fixtures/unmapped")
-    assert state == "completed"
+    assert state == "partial"  # no lockfile in that fixture: a declared skip, plus the unmapped line
     report = _report(eng)
     assert [f for f in report["findings"] if f["weakness_id"] == "WK-026"]  # the shipped check still reports
     line = next(text for text in report["limitations"] if "outside registered capabilities" in text)
