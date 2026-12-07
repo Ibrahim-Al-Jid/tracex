@@ -123,3 +123,34 @@ def test_a_finding_whose_file_cannot_be_proved_says_so_rather_than_showing_it(tm
 
 def test_the_default_budget_is_the_report_size_and_not_a_finding_size() -> None:
     assert SNIPPET_CHARS_PER_REPORT == 20_000
+
+
+def test_a_path_outside_the_snapshot_gets_no_block(tmp_path: Path) -> None:
+    """A locator that points out of the snapshot is not the scan's code, however it got there."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "app.js").write_text(SOURCE, encoding="utf-8")
+    digest = hashlib.sha256((outside / "app.js").read_bytes()).hexdigest()
+    root = tmp_path / "root"
+    root.mkdir()
+    snippet, status = read_snippet(root, "../outside/app.js", 6, 6, digest)
+    assert snippet is None
+    assert status == "outside_snapshot"
+
+
+def test_a_file_that_cannot_be_read_gets_no_block(tmp_path: Path) -> None:
+    """Fail closed: a directory where the locator says a file is, is not a block."""
+    (tmp_path / "app.js").mkdir()
+    snippet, status = read_snippet(tmp_path, "app.js", 1, 1, "0" * 64)
+    assert snippet is None
+    assert status in ("file_missing", "unreadable")
+
+
+def test_a_block_says_it_was_digest_verified(tmp_path: Path) -> None:
+    """A renderer must never show a block without saying what proved it."""
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 6, 6, digest)
+    assert status == "shown" and snippet is not None
+    body = snippet.as_body()
+    assert body["verification"] == "digest_verified"
+    assert body["digest"] == digest
