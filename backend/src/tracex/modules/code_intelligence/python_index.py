@@ -6,8 +6,8 @@ import ast
 from io import StringIO
 from pathlib import PurePosixPath
 
+from tracex.intelligence.tools.vocabulary import ecosystems
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedEdge, IndexedFile, IndexedSymbol
-from tracex.modules.dependencies.lockfiles import DEPENDENCY_DIRS
 from tracex.modules.ingestion.snapshot import Snapshot
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -52,7 +52,7 @@ def add_python_index(index: CodeIndex, snapshot: Snapshot, max_file_bytes: int) 
         if file.language != "python":
             continue
         path = file.path
-        if DEPENDENCY_DIRS.intersection(PurePosixPath(path).parts[:-1]):
+        if ecosystems().dependency_dirs.intersection(PurePosixPath(path).parts[:-1]):
             index.files.append(IndexedFile(path, file.digest, "python", "unsupported", "generated_or_vendored"))
             continue
         if file.size > max_file_bytes:
