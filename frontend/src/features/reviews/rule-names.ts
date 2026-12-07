@@ -56,6 +56,10 @@ const RULES: Record<string, RuleName> = {
     title: "npm configuration weakens transport security",
     meaning: "An .npmrc turns TLS certificate checking off or points the registry at an http:// URL.",
   },
+  "WK-025": {
+    title: "Secret committed in source",
+    meaning: "A file in the uploaded source contains a value that looks like a credential: a cloud access key, an API key or a token.",
+  },
 };
 
 /** Each capability checks for one weakness; the id alone says nothing a reader can use. */
@@ -82,6 +86,8 @@ const CAPABILITY_TO_WEAKNESS: Record<string, string> = {
   "CAP-WK-017-npm-non-registry-dependency": "WK-017",
   "CAP-WK-018-npm-insecure-lockfile-source": "WK-018",
   "CAP-WK-019-npm-insecure-npmrc": "WK-019",
+  "CAP-WK-025-aws-access-token": "WK-025",
+  "CAP-WK-025-generic-api-key": "WK-025",
 };
 
 const CHECK_CONTEXT: Record<string, string> = {
