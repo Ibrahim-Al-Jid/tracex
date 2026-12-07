@@ -1,10 +1,12 @@
 """A6: run and stage states, safe messages, coverage, and the export built only from the stored report."""
 from __future__ import annotations
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from sqlalchemy import event, text
+from sqlalchemy import create_engine, event, text
 from tests.helpers import seed_report
 from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
@@ -257,3 +259,70 @@ def test_status_does_not_serve_coverage_from_a_report_that_failed_its_digest(env
     assert st["report_available"] is True, "the report exists; only its coverage cannot be served"
     r = a.get(f"/v1/projects/{pid}/scans/{sid}/report")
     assert r.status_code == 500 and r.json()["code"] == "report_integrity"
+
+
+def _a_backend_is_waiting_on_a_lock(eng) -> bool:  # type: ignore[no-untyped-def]
+    """Whether any other backend of this database is blocked on a lock, which is the publish stuck on the index."""
+    with eng.connect() as c:
+        return bool(c.execute(text(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+            "AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()")).scalar_one())
+
+
+def test_a_publish_that_loses_the_ordinal_race_fails_with_its_own_code(env):  # noqa: F811
+    """A 23505 on ``uq_reports_project_date_ordinal`` is its own reason code, not ``internal_error``.
+
+    The ordinal is ``max+1`` under a project row lock, so two publishes that both take that lock cannot collide: the
+    second waits, and by the time it reads the highest number the first one's row is committed. The collision is
+    reachable only when a publish's snapshot predates another writer's commit, so this test runs the publish on a
+    REPEATABLE READ engine - the one thing it changes - and holds a competing row uncommitted in a second transaction.
+    The publish reads max=0 from its own snapshot, computes 1, and its INSERT hits the index the moment the holder
+    commits. Everything else is production: ``process_job`` and ``_publish`` as they ship, the real constraint, and the
+    real failure handler.
+    """
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"README.md": b"# nothing to analyse\n"}), "key-ord-0001")
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    racer = eng.connect()
+    tx = racer.begin()
+    try:
+        # the competing writer is a separate review of the same project, so the scan under test keeps its own run
+        account = racer.execute(text("SELECT account_id FROM projects WHERE id=:p"), {"p": pid}).scalar_one()
+        rival = racer.execute(
+            text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) "
+                 "VALUES (:p,'d','idem-ord-0001',:a) RETURNING id"), {"p": pid, "a": account}).scalar_one()
+        other = racer.execute(
+            text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"), {"p": pid, "r": rival},
+        ).scalar_one()
+        racer.execute(
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+                 "VALUES (:p,:r,2,:d,'inline:{}',:day,1)"),
+            {"p": pid, "r": other, "d": "a" * 64, "day": NOW.date()},
+        )
+        stale = create_engine(eng.url, isolation_level="REPEATABLE READ")
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pending = pool.submit(process_job, stale, job, store, load_registry(), load_limits(),
+                                      Path("/tmp/sg"), NOW)
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline and not _a_backend_is_waiting_on_a_lock(eng):
+                    time.sleep(0.05)
+                assert _a_backend_is_waiting_on_a_lock(eng), "the publish never reached the reports insert"
+                tx.commit()
+                assert pending.result(timeout=60) == "failed:ordinal_conflict"
+        finally:
+            stale.dispose()
+    finally:
+        if tx.is_active:
+            tx.rollback()
+        racer.close()
+    st = _status(a, pid, sid)
+    assert st["state"] == "failed" and a.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "failed"
+    assert st["failure"]["code"] == "ordinal_conflict" and st["failure"]["stage"] == "validation"
+    # the words the user reads stay the generic ones: the collision is our fault and there is nothing for them to act on
+    assert st["failure"]["message"] == pub.REASON_MESSAGES["internal_error"]
+    # and nothing was published: no report, no findings, no report to download
+    assert st["report_available"] is False
+    assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"] == []
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM reports WHERE run_id=:r"), {"r": job.run_id}).scalar_one() == 0

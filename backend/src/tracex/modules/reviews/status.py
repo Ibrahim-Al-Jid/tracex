@@ -65,6 +65,9 @@ REASON_MESSAGES = {
     "partial_review": "The reviewer judged only some of the unresolved findings before it stopped.",
     "cancelled": "The review was cancelled before this step finished.",
     "internal_error": "Something went wrong on our side. The review was stopped and nothing was published.",
+    # Two publishes raced for one number. The words stay generic on purpose: the collision is our fault, and a reader
+    # of the scan has nothing to act on beyond "nothing was published".
+    "ordinal_conflict": "Something went wrong on our side. The review was stopped and nothing was published.",
 }
 
 # Raw failure statuses and error codes raised by the pipeline, mapped to a public reason code.
