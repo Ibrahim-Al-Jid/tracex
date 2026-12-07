@@ -5,6 +5,12 @@ name: Refresh screenshot baselines
 # the pull request is final; nothing temporary gets merged.
 on:
   workflow_dispatch:
+  # A workflow_dispatch run needs the file on the default branch, and this one
+  # lives only here. A push to this branch runs it instead, and the path filter
+  # keeps it to the commit that adds or changes this file.
+  push:
+    branches: [feat/frontend-visual-system]
+    paths: ['.github/workflows/refresh-baselines.yml']
 
 permissions:
   contents: read
