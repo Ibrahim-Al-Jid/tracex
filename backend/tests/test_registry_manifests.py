@@ -38,14 +38,42 @@ def test_shipped_registry_is_valid_and_covers_every_rule() -> None:
     reg = load_registry()
     assert reg.errors == []
     assert {"WK-001", "WK-014", "WK-015", "WK-016"} <= set(reg.weaknesses)
-    # A rule is listed by the pack it still runs from, or held by the check folder that owns it, and every rule is
-    # listed by exactly one of the two.
-    in_folders = {rid for rid, r in reg.rules.items() if r.get("check")}
-    in_packs = {rid for pack in reg.packs for rid in reg.packs[pack]["rules"]}
-    assert set(reg.rules) == in_folders | in_packs and not (in_folders & in_packs)
+    # A rule that lives in a file has exactly one file home: the check folder that owns it, or the pack it still runs
+    # from. A rule built into a reviewed tool is the third case and has no file of its own - the tool definition is its
+    # declaration, and a pack manifest may list it too, which is the same rule seen twice rather than two homes. So the
+    # count is taken over the file homes only, and a builtin rule has to be named by a tool to be in the registry at all.
+    declared_by_tools = {rid for tool in reg.tools.values() for rid in tool.get("builtin_rules", {})}
+    assert declared_by_tools <= set(reg.rules)
+    homes: dict[str, list[str]] = {}
+    for rid, r in reg.rules.items():
+        if r.get("check"):
+            homes.setdefault(rid, []).append(f"check {r['check']}")
+        elif rid in declared_by_tools:
+            continue
+        for pack in reg.packs:
+            if rid in reg.packs[pack]["rules"]:
+                homes.setdefault(rid, []).append(f"pack {pack}")
+    assert set(reg.rules) == set(homes) | declared_by_tools
+    assert {rid: h for rid, h in homes.items() if len(h) != 1} == {}
     for cap in reg.capabilities.values():  # every check ships a positive and a clean fixture that exist and are not empty
         for kind in ("positive", "clean"):
             assert any(p.is_file() for p in (repo_root() / cap["fixtures"][kind]).rglob("*")), (cap["id"], kind)
+
+
+def test_a_language_list_that_names_nothing_is_rejected(repo_copy: Path) -> None:
+    # "any" means every file, so a list that names nothing - or names nothing readable - must not reach the resolver:
+    # a capability that matches no file is a check that never runs, recorded as inapplicable on every project.
+    _edit(_record(repo_copy, "CAP-WK-025-generic-api-key"), lambda d: d.update(languages=[]))
+    errs = " | ".join(load_registry(repo_copy).errors)
+    assert "languages must be a non-empty list of names" in errs, errs
+
+
+def test_the_any_sentinel_may_not_be_mixed_with_language_names(repo_copy: Path) -> None:
+    # ["any", "python"] reads as two answers and is one: the token already covers every file. Refusing it keeps the
+    # record saying what it means, which is the whole point of the token being declared rather than matched loosely.
+    _edit(_record(repo_copy, "CAP-WK-025-generic-api-key"), lambda d: d.update(languages=["any", "python"]))
+    errs = " | ".join(load_registry(repo_copy).errors)
+    assert "languages names any beside ['python']" in errs, errs
 
 
 def test_rule_change_without_manifest_update_is_rejected(repo_copy: Path) -> None:

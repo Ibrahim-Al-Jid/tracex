@@ -229,6 +229,14 @@ SUPPORT_STATES = ("planned", "implemented", "integrated", "functionally_verified
 CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "tool_version", "rule_id",
                      "applicability", "support_state", "evidence_requirements", "fixtures")
 
+#: The language list of a check that reads every file: a secrets or misconfiguration scanner. It is a sentinel, not a
+#: language name, so it is declared here - where a capability record's shape is defined - and resolved in exactly one
+#: place (``applicability.file_matches``). A vocabulary of real language names lands with ``engine/languages.json``
+#: (#248), and the token has to appear there as a named entry with its meaning (#272); until then the checks below are
+#: what keep it from being a free string that happens to match everything: it cannot be empty, it cannot be mixed with
+#: names, and it cannot be anything but a string.
+ANY_LANGUAGE = "any"
+
 
 def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -370,6 +378,14 @@ def validate_catalog(reg: Registry, root: Path) -> None:
         for key in CAPABILITY_FIELDS:
             if key not in cap:
                 reg.errors.append(f"{cap['id']}: missing field {key}")
+        languages = cap.get("languages")
+        if (not isinstance(languages, list) or not languages
+                or not all(isinstance(name, str) and name for name in languages)):
+            reg.errors.append(f"{cap['id']}: languages must be a non-empty list of names")
+        elif ANY_LANGUAGE in languages and len(languages) > 1:
+            reg.errors.append(
+                f"{cap['id']}: languages names {ANY_LANGUAGE} beside {sorted(set(languages) - {ANY_LANGUAGE})}, which "
+                f"says nothing a reader can act on: {ANY_LANGUAGE} already means every file")
         if cap.get("support_state") not in SUPPORT_STATES:
             reg.errors.append(f"{cap['id']}: unknown support_state {cap.get('support_state')}")
         ctool = reg.tools.get(cap.get("tool_id", ""))
