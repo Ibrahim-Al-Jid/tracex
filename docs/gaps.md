@@ -132,7 +132,14 @@ Appended with the traceability rows in `docs/requirements-traceability.md`. Each
 
 - REQ-001: the pages and tests the row names exist, but one criterion the Blueprint states for the landing page is not tested - that the animation is off under `prefers-reduced-motion`. `frontend/src/pages/landing.css` carries the media query and `frontend/src/pages/LandingChase.tsx` reads `matchMedia`; no test emulates the setting and asserts the animation is off. The e2e case that would prove it is Malak's, in her second pull request in the frontend area: it emulates the setting and asserts the animation is off. The row returns to `proved` when that case is on main, and the flip is the status column alone.
 - REQ-002: there is no archive state for a project or an asset. Delete with a 48-hour restore window is what exists (ADR-019); an asset can be created and listed, not edited or archived.
-- REQ-010: the report has no guidance field, and the evidence explorer shows a locator and a content digest rather than the code around them. Export, cursor pagination and the explorer exist. A code snippet is stored: at publish the report body keeps the lines around the offending line, their file line numbers, the offending line marked, the size cap and the masking of secrets, and the PDF prints them. What is missing is a route: no API route returns those lines, so a reader gets them from the report and its PDF and not from the findings or evidence endpoints.
+- REQ-010: the report has no guidance field. Export, cursor pagination and the evidence explorer exist, and the explorer
+  shows a locator and a content digest rather than the code around them, because the findings API returns no source text.
+  The report body does carry the code: `report-3` stores the five-line block each finding shows (the offending line with
+  two lines each side, numbered, the offending line marked, secrets masked before storing, a 20,000-character budget for
+  the whole report's blocks spent worst severity first), and a block is kept only when the file still hashes to the digest
+  the scan recorded, with the limitations saying how many findings show no block and why. The PDF prints the block; the
+  web pages do not render it, so the finding page shows a locator and a digest and points at the report you can download
+  for the code.
 - REQ-011: OpenAPI import and sanitized observation intake do not exist. An asset URL registers an asset and nothing else, which is what the Blueprint requires before Phase 5.
 - REQ-012, REQ-013, REQ-015, REQ-016, REQ-017, REQ-018, REQ-020: the Phase 3 to Phase 6 features (internal policy, Ask TraceX, notifications, patch preview, draft pull requests, live review, team roles) are planned and not built. Phase 2 to Phase 6 remain planned (`docs/status.md`).
 - REQ-014: the missing-finding state across runs and the priority override exist; the comparison export and the PDF do not.
