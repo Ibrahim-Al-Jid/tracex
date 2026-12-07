@@ -1,6 +1,7 @@
 """R1.2 registry checks: pack manifests, catalogue consistency, capability digests, applicability and exclusions."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 from pathlib import Path
@@ -107,6 +108,26 @@ def test_capability_without_a_clean_fixture_or_with_bad_state_is_rejected(repo_c
 def test_duplicate_ids_are_rejected(repo_copy: Path) -> None:
     shutil.copy(repo_copy / "engine/weaknesses/WK-014.json", repo_copy / "engine/weaknesses/WK-014-copy.json")
     assert any("duplicate id WK-014" in e for e in load_registry(repo_copy).errors)
+
+
+def _rules_manifest():
+    """The manifest generator, loaded by path: it lives in scripts/, which is not an importable package."""
+    spec = importlib.util.spec_from_file_location("rules_manifest", repo_root() / "scripts" / "rules_manifest.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_generated_manifest_labels_the_digests_it_writes(tmp_path: Path) -> None:
+    """A pack manifest is scanned like the rest of the tree, so its digests carry the same label as a record's."""
+    pack = tmp_path / "configuration"
+    pack.mkdir()
+    (pack / "gitleaks.toml").write_text("title = 'gitleaks'\n")
+    (pack / "rules.yml").write_text("rules:\n  - id: R1\n")
+    manifest = _rules_manifest().build(pack)
+    assert set(manifest["files"]) == {"gitleaks.toml", "rules.yml"}
+    assert all(value.startswith("sha256:") for value in manifest["files"].values())
+    assert manifest["rules"] == ["R1"]
 
 
 def test_a_bare_hex_record_and_a_labelled_one_validate_side_by_side(repo_copy: Path) -> None:
