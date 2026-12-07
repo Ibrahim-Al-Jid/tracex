@@ -1732,7 +1732,7 @@
       "id": "WK-026",
       "limitations": [
         "Only the Dockerfile itself is read. A user set by the runtime, by a compose file or by a Kubernetes securityContext is not seen.",
-        "Trivy's other bundled checks are not published until a capability ships them, so a failing check outside DS-0002 is reported by the tool and dropped at the registry boundary.",
+        "Trivy's other bundled checks are not published until a capability ships them. A failing check outside DS-0002 is named in the run's limitations by count and check id, so the report says the tool saw it even though it is not a finding.",
         "A finding says the image as written runs as root. It does not say the container is exploitable."
       ],
       "name": "Container image runs as root",
