@@ -1,6 +1,6 @@
 # TraceX — Security analysis and vulnerability management
 
-**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Security analysis and vulnerability management. [Index](README.md).
+**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Security analysis and vulnerability management. [Index](../docs/blueprint/README.md).
 
 ## Four authoritative stores
 | Store | Content |

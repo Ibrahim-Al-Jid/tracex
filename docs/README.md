@@ -1,5 +1,5 @@
 # TraceX engineering documentation
-Start with [Blueprint](../TraceX_Blueprint/README.md), then [roadmap](status.md), [project status](status.md), and [requirements traceability](requirements-traceability.md).
+Start with [Blueprint](blueprint/README.md), then [roadmap](status.md), [project status](status.md), and [requirements traceability](requirements-traceability.md).
 
 - [Architecture decisions](adr/README.md): stable decision IDs; gaps in numbering are intentional.
 - [Foundation boundary](foundation/phase-boundary.md), [local Docker](operations.md), [known gaps](gaps.md), [operations](operations.md).

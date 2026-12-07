@@ -1,6 +1,6 @@
 # TraceX — Platform security
 
-**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Platform security. [Index](README.md).
+**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Platform security. [Index](../docs/blueprint/README.md).
 
 ## Trust model
 Assets: accounts, source, credentials, findings, authorization grants, model context, job state and audit records. Actors: owner, authorized member (Phase 6), operator, untrusted artifact author, external provider and compromised dependency. Boundaries: browser/gateway/API, account/project, object store, worker/analyzer, gateway/provider, GitHub read/write, test and Phase 5 live runner. Treat uploaded content, tool results, model outputs and external observations as untrusted data. Authorization is enforced in code, never delegated to model judgment.

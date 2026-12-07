@@ -38,7 +38,7 @@ Phase 2–6 remain planned. Phase 2 carries the four Phase 1 follow-ons above an
 
 ## Roadmap
 
-The [Blueprint](../TraceX_Blueprint/README.md) owns product scope. This tracker records engineering implementation and integration. Status is based on the repository at `1fa6621d` (6 December 2026), with the live runs of that date recorded under [foundation/live-runs](records/live-runs): a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route read end to end against the real API. Runtime checks outside those two are not performed for this page.
+The [Blueprint](blueprint/README.md) owns product scope. This tracker records engineering implementation and integration. Status is based on the repository at `1fa6621d` (6 December 2026), with the live runs of that date recorded under [foundation/live-runs](records/live-runs): a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route read end to end against the real API. Runtime checks outside those two are not performed for this page.
 
 | Phase | Status | Scope |
 |---|---|---|

@@ -1,6 +1,6 @@
 # TraceX — System architecture
 
-**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** System architecture. [Index](README.md).
+**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** System architecture. [Index](../docs/blueprint/README.md).
 
 ## Architectural decisions
 | ID | Decision | Rationale / rejected alternative |

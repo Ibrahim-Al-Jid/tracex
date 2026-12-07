@@ -29,7 +29,7 @@ GitHub intake supports read-only installations, repository listing and pinned-co
 | Phase 5 | Authorized dynamic security |
 | Phase 6 | Integrated security platform |
 
-Development consists of implementation, integration, functional and security testing, and documentation. The [Blueprint](TraceX_Blueprint/README.md) defines the target architecture; the roadmap and status document describe engineering work. Foundation reference-spike files are historical starting points, not proof of completed features; see [phase boundary](docs/foundation/phase-boundary.md).
+Development consists of implementation, integration, functional and security testing, and documentation. The [Blueprint](docs/blueprint/README.md) defines the target architecture; the roadmap and status document describe engineering work. Foundation reference-spike files are historical starting points, not proof of completed features; see [phase boundary](docs/foundation/phase-boundary.md).
 
 ## What it does not do
 It does not run your code dynamically, does not claim to find every weakness, does not send code to a model provider unless the account has a verified connection and has turned code sharing on (a scan with a ready connection sends only the JavaScript or TypeScript files its specialists asked for, with known secret shapes redacted; a connection can also be verified with a no-content request), and does not replace a human review.
