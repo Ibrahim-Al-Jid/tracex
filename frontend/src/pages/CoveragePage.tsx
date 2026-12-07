@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronRight, FileSearch } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { EmptyState } from "../components/ui/empty-state";
 import { PageHeader } from "../components/ui/page-header";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useProject } from "../features/projects/hooks";
@@ -62,14 +63,16 @@ export function CoveragePage() {
         <p role="alert" className="tx-panel mt-5 p-4 text-sm text-danger">{describeError(scans.error)}</p>
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
-        <div className="mt-6 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-          <FileSearch size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
-          <p className="mt-3 text-sm font-medium">This project has no reviews yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">Coverage is recorded by the review that ran the checks.</p>
-          <Button variant="outline" size="sm" className="mt-3" asChild>
-            <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
-          </Button>
-        </div>
+        <EmptyState
+          icon={<FileSearch size={20} />}
+          title="This project has no reviews yet"
+          line="Coverage is recorded by the review that ran the checks."
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
+            </Button>
+          }
+        />
       )}
 
       {scanId !== "" && report.isPending && <p role="status" className="mt-6 text-sm text-fg-muted">Loading this review's coverage…</p>}

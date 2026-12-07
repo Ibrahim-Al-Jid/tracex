@@ -4,6 +4,7 @@ import { ChevronRight, PlayCircle } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { EmptyState } from "../components/ui/empty-state";
 import { PageHeader } from "../components/ui/page-header";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useProject } from "../features/projects/hooks";
@@ -66,14 +67,16 @@ export function ReviewsPage() {
       )}
 
       {scans.isSuccess && reviews.length === 0 && (
-        <div className="mt-4 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-          <PlayCircle size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
-          <p className="mt-3 text-sm font-medium">No reviews yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">Upload a codebase on the project overview and start a review; it will be listed here.</p>
-          <Button variant="outline" size="sm" className="mt-3" asChild>
-            <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
-          </Button>
-        </div>
+        <EmptyState
+          icon={<PlayCircle size={20} />}
+          title="No reviews yet"
+          line="Upload a codebase on the project overview and start a review; it will be listed here."
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
+            </Button>
+          }
+        />
       )}
 
       {reviews.length > 0 && (

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Button } from "../components/ui/button";
+import { EmptyState } from "../components/ui/empty-state";
 import { useToast } from "../components/ui/toast";
 import { PageHeader } from "../components/ui/page-header";
 import { ReviewSelector, reviewLabel, useSelectedReview } from "../features/findings/ReviewSelector";
@@ -102,14 +103,16 @@ export function EvidencePage() {
         <p role="alert" className="tx-panel mt-5 p-4 text-sm text-danger">{describeError(scans.error)}</p>
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
-        <div className="mt-6 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-          <Fingerprint size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
-          <p className="mt-3 text-sm font-medium">This project has no reviews yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">Evidence is stored with the review that produced it.</p>
-          <Button variant="outline" size="sm" className="mt-3" asChild>
-            <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
-          </Button>
-        </div>
+        <EmptyState
+          icon={<Fingerprint size={20} />}
+          title="This project has no reviews yet"
+          line="Evidence is stored with the review that produced it."
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
+            </Button>
+          }
+        />
       )}
 
       <div className="tx-evidence-grid" data-detail={showingDetail}>

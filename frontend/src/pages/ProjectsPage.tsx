@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { EmptyState } from "../components/ui/empty-state";
 import { PageHeader } from "../components/ui/page-header";
 import { GitHubReturnNotice } from "../features/github/GitHubReturnNotice";
 import { ProjectForm } from "../features/projects/ProjectForm";
@@ -105,13 +106,16 @@ export function ProjectsPage() {
           )}
 
           {q.isSuccess && items.length === 0 && (
-            <div className="rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-              <ShieldQuestion size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
-              <p className="mt-3 text-sm font-medium">No projects yet</p>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">
-                Create a project to upload a codebase, run a review, and keep its evidence and reports together.
-              </p>
-            </div>
+            <EmptyState
+              icon={<ShieldQuestion size={20} />}
+              title="No projects yet"
+              line="Create a project to upload a codebase, run a review, and keep its evidence and reports together."
+              action={
+                <Button size="sm" asChild>
+                  <Link to="/projects?new=1">New project</Link>
+                </Button>
+              }
+            />
           )}
 
           {q.isSuccess && items.length > 0 && (
