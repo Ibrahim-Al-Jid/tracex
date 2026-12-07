@@ -61,15 +61,15 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
     <section aria-labelledby="assets-h" className={embedded ? "" : "tx-panel"}>
       {embedded ? (
         <p className="px-4 pt-3 text-xs text-fg-muted">
-          How an asset is reached and how much it matters both weigh on how its findings are ranked. Leaving either
-          unknown is allowed; the review then ranks without that weight.
+          Exposure and criticality both weigh on how findings on this asset are ranked. Either can stay unknown, and
+          the review then ranks without it.
         </p>
       ) : (
         <div className="border-b border-border px-4 py-3">
           <h2 id="assets-h" className="text-sm font-semibold">Asset exposure and criticality</h2>
           <p className="mt-1 text-xs text-fg-muted">
-            How an asset is reached and how much it matters both weigh on how its findings are ranked. Leaving either
-            unknown is allowed; the review then ranks without that weight.
+            Exposure and criticality both weigh on how findings on this asset are ranked. Either can stay unknown, and
+            the review then ranks without it.
           </p>
         </div>
       )}
