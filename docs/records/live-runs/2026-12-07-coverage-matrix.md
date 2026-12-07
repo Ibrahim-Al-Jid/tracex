@@ -6,20 +6,18 @@
 - Commit: `c1f4461` (the generator), `552a47c` (its tests), `59ae384` (the CI job)
 - Command: `python scripts/generate_coverage_matrix.py --check`
 - Exit code: 0
-- Result: `docs/security.md matches the registry (22 checks)`
+- Result: `docs/security.md matches the registry`
 
 ## What the matrix says
 
-The matrix is generated from `load_registry()`, the call the pipeline makes, and it says only what the records carry:
+The matrix is generated from `load_registry()`, the call the pipeline makes, and it says only what the records carry: a
+summary, one row per check (languages, frameworks, tool and version, support state, evidence required), and one entry per
+check with every limitation sentence its record states. The JSON itself stays where it is edited.
 
-- 22 checks over 9 weaknesses, using 3 tools.
-- Support states: 21 `implemented`, 1 `supported`.
-- Languages: javascript 7, json 7, python 8, text 1, toml 1, typescript 7.
-- Tools: semgrep 15, internal-checks 5, osv-scanner 2.
-
-It replaces 554 lines of capability JSON copied out of `capabilities/` by hand with 146 lines: a summary, one row per
-check (languages, frameworks, tool and version, support state, evidence required), and one entry per check with every
-limitation sentence its record states. The JSON itself stays where it is edited.
+No count is written into the page by hand. The summary's numbers are computed from the registry on every run, so the page
+states whatever the records hold when it is generated, and the `coverage-matrix` job fails when the committed section and
+the registry disagree. This record does not repeat those numbers: a second copy would be out of date the first time a
+check moved, and the set of capability ids is what the page is held to, not a total.
 
 The matrix is a marked section of `docs/security.md`, between `<!-- generated: coverage-matrix -->` and
 `<!-- /generated: coverage-matrix -->`, which is how the authorization matrix is kept in that file too. The generator
@@ -28,13 +26,14 @@ matrix and the capability inventory around it stay whoever wrote them.
 
 ## What ran
 
-- `python scripts/generate_coverage_matrix.py`: wrote the page, 22 checks.
+- `python scripts/generate_coverage_matrix.py`: wrote the page, exit 0.
 - `python scripts/generate_coverage_matrix.py --check`: matches the registry, exit 0.
 - `python -m ruff check scripts/generate_coverage_matrix.py backend/tests/test_generate_coverage_matrix.py`: clean.
-- `python -m pytest --noconftest tests/test_generate_coverage_matrix.py -q`: 8 passed (row order, summary counts, a row
+- `python -m pytest --noconftest tests/test_generate_coverage_matrix.py -q`: 10 passed (row order, summary counts, a row
   carrying its record, determinism, splicing replacing the section and leaving the rest of the page alone, a run leaving
-  everything outside the section byte-identical, a page without the marker pair refused rather than appended to, and the
-  committed section being the one the registry renders).
+  everything outside the section byte-identical, a page without the marker pair refused rather than appended to, the
+  committed section being the one the registry renders, and set equality between the committed section's capability ids
+  and the registry's, which is also shown to fail on a swap that keeps the total the same).
 
 ## What did not run
 
