@@ -8,7 +8,7 @@ The web application moved to `frontend/` on 7 December 2026. The ADRs that name 
 
 **Vacant numbers: 006, 020 and 039.** All three were written and then deleted; none of them was skipped. `006-independent-evaluation-repository.md` and `020-benchmark-dataset-and-licences.md` came in with stage zero (`6c64f7c`), `039-r1-4-corpus-feasibility-decision.md` in `de467c5`, and the phase restructure removed all three on 5 December 2026 (`e32bdff2`) together with the evaluation and release work they governed: an independent evaluation repository, the benchmark dataset and its licences, and the R1.4 corpus feasibility decision.
 
-The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 041.
+The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 042.
 
 - [001 Modular monolith with isolated workers](001-modular-monolith.md)
 - [002 React SPA + Vite, FastAPI same-origin API](002-react-spa--vite.md)
@@ -47,4 +47,5 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [037 Which model connection a scan runs with (named per scan), and the review seam](037-model-connection-selection-and-the-review-seam.md)
 - [038 Tool-result cache (proposed 2026-12-04, Phase 1.6; default off)](038-tool-result-cache.md)
 - [040 A rootless Podman backend for the analyzer runner](040-rootless-podman-analyzer-backend.md)
+- [041 Secrets scanning ships in the worker image](041-secrets-scanning-in-the-worker-image.md)
 - [042 A check ships its own config, and the run says which one it used](042-a-check-ships-its-own-config.md)
