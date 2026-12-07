@@ -147,7 +147,7 @@ describe("report screen (B3)", () => {
 
     // The file box narrows what is left, and a path that matches nothing says so instead of showing a stale row.
     await userEvent.type(screen.getByLabelText("File"), "nothing-here");
-    await waitFor(() => expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/No finding in this review matches the state, severity, check and file chosen above/)).toBeInTheDocument());
   });
 
   it("shows every finding by default, and narrows only when the reader asks", async () => {
@@ -174,7 +174,7 @@ describe("report screen (B3)", () => {
 
     // A state with nothing in it says so instead of showing an empty page.
     await userEvent.selectOptions(screen.getByLabelText("Show"), "rejected");
-    expect(screen.getByText(/No finding in this review is in that state/)).toBeInTheDocument();
+    expect(screen.getByText(/No finding in this review matches the state, severity, check and file chosen above/)).toBeInTheDocument();
   });
 
   it("keeps the run, the source version and the digest in provenance, and says when a report recorded none", async () => {

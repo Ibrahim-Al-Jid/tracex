@@ -93,7 +93,7 @@ describe("finding detail", () => {
     // The full digest is one hover away, and the source text is stated as not kept rather than invented.
     expect(within(evidence as HTMLElement).getByText("cccccccccccc…")).toHaveAttribute("title", "c".repeat(64));
     expect(within(evidence as HTMLElement).getByText("dddddddddddd…")).toHaveAttribute("title", "d".repeat(64));
-    expect(within(evidence as HTMLElement).getByText(/the code around the line is in the report you can download/i))
+    expect(within(evidence as HTMLElement).getByText(/the code around the line is in the Code section above/i))
       .toBeInTheDocument();
     // Each row reaches its own record on this review.
     const links = within(evidence as HTMLElement).getAllByRole("link", { name: "Open this evidence record" });
