@@ -127,6 +127,7 @@ Fixed 2026-12-05: the report now carries the run's manifest (`manifest`: its id,
 Appended with the traceability rows in `docs/requirements-traceability.md`. Each line is a requirement whose row there is
 `partial` or `unproven`, and exactly what the repository does not do today. Nothing here is a plan.
 
+- REQ-001: the pages and tests the row names exist, but one criterion the Blueprint states for the landing page is not tested - that the animation is off under `prefers-reduced-motion`. `frontend/src/pages/landing.css` carries the media query and `frontend/src/pages/LandingChase.tsx` reads `matchMedia`; no test emulates the setting and asserts the animation is off. The e2e case that would prove it is Malak's, in her second pull request in the frontend area: it emulates the setting and asserts the animation is off. The row returns to `proved` when that case is on main, and the flip is the status column alone.
 - REQ-002: there is no archive state for a project or an asset. Delete with a 48-hour restore window is what exists (ADR-019); an asset can be created and listed, not edited or archived.
 - REQ-010: the report has no guidance field. Export, cursor pagination and the evidence explorer exist.
 - REQ-011: OpenAPI import and sanitized observation intake do not exist. An asset URL registers an asset and nothing else, which is what the Blueprint requires before Phase 5.
