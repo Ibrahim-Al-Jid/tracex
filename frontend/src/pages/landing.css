@@ -1,23 +1,6 @@
 .landing {
-  --color-canvas: #0b0817;
-  --color-surface: #151022;
-  --color-surface-raised: #1d1530;
-  --color-surface-hover: #271b3e;
-  --color-border: #34264a;
-  --color-border-control: #746482;
-  --color-fg: #fbf5ff;
-  --color-fg-muted: #c6bad7;
-  --color-fg-subtle: #ad9dbc;
-  --color-accent: #efa9ff;
-  --color-accent-strong: #b946d0;
-  --color-accent-fg: #fff;
-  --color-accent-soft: #351b47;
-  --color-danger: #ff9aa8;
-  --landing-cta: linear-gradient(108deg, #8a2ab2, #a8258c);
-  min-height: 100dvh;
-  color-scheme: dark;
-  color: var(--color-fg);
-  background: var(--color-canvas);
+  /* The landing reads the same tokens as the app; this is the one gradient it owns. */
+  --landing-cta: linear-gradient(108deg, var(--color-accent-strong), var(--color-accent));
 }
 
 .landing-wrap { width: min(100% - clamp(3rem, 6.4vw, 7rem), 83rem); margin-inline: auto; }
@@ -43,7 +26,7 @@
   line-height: 1;
   white-space: nowrap;
 }
-.landing-logo > span > span { color: #dc69ed; }
+.landing-logo > span > span { color: var(--color-accent); }
 .landing-nav, .landing-account, .landing-actions { display: flex; align-items: center; gap: 1.5rem; }
 .landing-nav a, .landing-sign-in, .landing-footer > a:last-child {
   display: inline-flex;
@@ -63,11 +46,11 @@
   gap: .65rem;
   min-height: 3rem;
   padding-inline: 1.15rem;
-  border: 1px solid #d374ec66;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   border-radius: .65rem;
   color: white;
   background: var(--landing-cta);
-  box-shadow: 0 .25rem 1.5rem #a8279a24, inset 0 1px #ffffff25;
+  box-shadow: 0 .25rem 1.5rem color-mix(in srgb, var(--color-accent) 14%, transparent), inset 0 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
   font-size: .9rem;
   font-weight: 650;
   white-space: nowrap;
@@ -76,11 +59,11 @@
 .landing-button:hover, .landing-auth button[type="submit"]:hover { filter: brightness(1.17); }
 .landing-button svg { width: 1rem; height: 1rem; }
 .landing-button--compact { min-height: 2.65rem; padding-inline: .85rem; font-size: .8rem; }
-.landing-button--outline { border-color: #997aaf; background: #1b1029c7; box-shadow: none; }
-.landing-button--outline:hover { border-color: #df9ff5; background: #2c163f; }
+.landing-button--outline { border-color: var(--color-border-strong); background: color-mix(in srgb, var(--color-surface) 78%, transparent); color: var(--color-fg); box-shadow: none; }
+.landing-button--outline:hover { border-color: var(--color-accent); background: var(--color-surface-hover); }
 
 .landing-hero {
-  background: radial-gradient(ellipse at 73% 48%, #1a1030 0%, transparent 48%);
+  background: radial-gradient(ellipse at 73% 48%, color-mix(in srgb, var(--color-surface-raised) 80%, transparent) 0%, transparent 48%);
 }
 .landing-hero-content {
   display: grid;
@@ -100,15 +83,15 @@
 .landing-hero h1 span {
   display: inline-block;
   margin-top: .15em;
-  color: #ee8af6;
-  background: linear-gradient(105deg, #f39cff 1%, #e56de8 50%, #d7a6ff 98%);
+  color: var(--color-accent);
+  background: linear-gradient(105deg, var(--color-accent) 1%, var(--color-accent-strong) 50%, var(--color-info) 98%);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .landing-hero-copy p {
   max-width: 23rem;
   margin: 1.2rem 0 0;
-  color: #dfcfe9;
+  color: var(--color-fg-muted);
   font-size: clamp(1rem, 1.32vw, 1.2rem);
   line-height: 1.62;
 }
@@ -120,15 +103,15 @@
   place-items: center;
   min-width: 0;
   height: var(--scene-height);
-  background: radial-gradient(ellipse at 53% 54%, #5f2cb22b, #29236a12 44%, transparent 70%);
+  background: radial-gradient(ellipse at 53% 54%, color-mix(in srgb, var(--color-accent) 17%, transparent), color-mix(in srgb, var(--color-info) 7%, transparent) 44%, transparent 70%);
 }
 .landing-chase {
   display: block;
   width: min(100%, calc(var(--scene-height) * 1.55));
   height: auto;
   aspect-ratio: 760 / 490;
-  mask-image: linear-gradient(90deg, transparent, #000 8% 93%, transparent),
-    linear-gradient(180deg, transparent, #000 9% 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 8% 93%, transparent),
+    linear-gradient(180deg, transparent, black 9% 88%, transparent);
   mask-composite: intersect;
 }
 
@@ -148,27 +131,27 @@
   padding: 1.15rem;
   border: 1px solid var(--color-border);
   border-radius: .9rem;
-  background: radial-gradient(ellipse at 6% 0%, #35204c, transparent 70%), #151021;
-  box-shadow: 0 14px 34px #05030f50;
+  background: radial-gradient(ellipse at 6% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%), var(--color-surface);
+  box-shadow: 0 14px 34px color-mix(in srgb, black 31%, transparent);
   transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 .landing-capability:hover, .landing-capability:focus-visible {
   transform: translateY(-3px);
-  border-color: #a477c7;
-  box-shadow: 0 15px 36px #3a176958;
+  border-color: var(--color-border-strong);
+  box-shadow: 0 15px 36px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 .landing-capability-arrow { margin-top: .2rem; color: var(--color-accent); }
-.landing-capability:nth-child(2) { background: radial-gradient(ellipse at 12% 0%, #302047, transparent 74%), #151021; }
-.landing-capability:nth-child(3) { background: radial-gradient(ellipse at 8% 0%, #362042, transparent 74%), #151021; }
+.landing-capability:nth-child(2) { background: radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 74%), var(--color-surface); }
+.landing-capability:nth-child(3) { background: radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 74%), var(--color-surface); }
 .landing-symbol {
   display: grid;
   place-items: center;
   width: 2.85rem;
   height: 2.85rem;
-  border: 1px solid #8260a16e;
+  border: 1px solid color-mix(in srgb, var(--color-border-strong) 60%, transparent);
   border-radius: .7rem;
-  color: #ebb7ff;
-  background: linear-gradient(145deg, #633b7c, #322141);
+  color: var(--color-accent);
+  background: linear-gradient(145deg, var(--color-accent-soft), var(--color-surface-raised));
 }
 .landing-capability h2 { margin: 0; font-size: 1rem; font-weight: 680; line-height: 1.35; }
 .landing-capability p, .landing-detail p {
@@ -189,7 +172,7 @@
 .landing-detail:first-child { padding-inline-start: 0; }
 .landing-detail:last-child { padding-inline-end: 0; }
 .landing-detail + .landing-detail { border-inline-start: 1px solid var(--color-border); }
-.landing-detail-icon { color: #dfa0f7; }
+.landing-detail-icon { color: var(--color-accent); }
 .landing-detail h2 { margin: .65rem 0 .5rem; font-size: 1.2rem; font-weight: 690; letter-spacing: -.028em; }
 .landing-detail p + p { margin-top: .65rem; }
 .landing-detail :target {
@@ -239,29 +222,29 @@
   width: min(100%, 51rem);
   margin-inline: auto;
   overflow: clip;
-  border: 1px solid #654577;
+  border: 1px solid var(--color-border);
   border-radius: 1.1rem;
-  background: radial-gradient(ellipse at 110% -18%, #52204b, transparent 49%), #141024;
-  box-shadow: 0 1.3rem 4rem #0302077d;
+  background: radial-gradient(ellipse at 110% -18%, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 49%), var(--color-surface);
+  box-shadow: 0 1.3rem 4rem color-mix(in srgb, black 49%, transparent);
 }
 .landing-auth-intro {
   display: grid;
   place-items: center;
   min-height: 26rem;
   background:
-    radial-gradient(ellipse at 50% 48%, #261549, transparent 66%),
-    linear-gradient(146deg, #13122f, #0c0a1b 76%);
+    radial-gradient(ellipse at 50% 48%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 66%),
+    linear-gradient(146deg, var(--color-surface-raised), var(--color-canvas) 76%);
 }
 .login-art {
   width: 80%;
   height: auto;
   mask-image: radial-gradient(ellipse, black 51%, transparent 75%);
 }
-.landing-auth-form { display: grid; align-items: center; padding: clamp(1.4rem, 3.8vw, 3.2rem); border-inline-start: 1px solid #654577; }
+.landing-auth-form { display: grid; align-items: center; padding: clamp(1.4rem, 3.8vw, 3.2rem); border-inline-start: 1px solid var(--color-border); }
 .landing-auth form { max-width: none; margin: 0; }
 .landing-auth form h1 { margin-bottom: 1.2rem; font-size: 2.05rem; font-weight: 740; letter-spacing: -.045em; }
 .landing-auth label { display: block; margin: .65rem 0 .35rem; }
-.landing-auth input { min-height: 2.75rem; background-color: #110d1c; }
+.landing-auth input { min-height: 2.75rem; background-color: var(--color-canvas); }
 .landing-auth button[type="submit"] { width: 100%; }
 .landing-auth button[type="button"] { min-height: 2.75rem; color: var(--color-fg-muted); text-underline-offset: .2em; }
 .landing-auth button[type="button"]:hover { color: var(--color-accent); }
@@ -277,9 +260,9 @@
   align-items: center;
   min-height: min(32rem, 67svh);
   overflow: clip;
-  border: 1px solid #654577;
+  border: 1px solid var(--color-border);
   border-radius: 1.15rem;
-  background: radial-gradient(ellipse at 88% 20%, #351547, transparent 68%), #100c20;
+  background: radial-gradient(ellipse at 88% 20%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 68%), var(--color-canvas);
 }
 
 .not-found-art {
@@ -290,7 +273,7 @@
   height: 100%;
   object-fit: cover;
   object-position: right center;
-  mask-image: linear-gradient(90deg, transparent, #000 44%);
+  mask-image: linear-gradient(90deg, transparent, black 44%);
 }
 
 .not-found-content {
@@ -300,8 +283,8 @@
 .not-found-code {
   width: fit-content;
   margin-bottom: .25rem;
-  color: #e49afa;
-  background: linear-gradient(112deg, #ff8ac5, #ae8dff);
+  color: var(--color-accent);
+  background: linear-gradient(112deg, var(--color-danger), var(--color-accent));
   background-clip: text;
   -webkit-text-fill-color: transparent;
   font-size: clamp(4.5rem, 10vw, 8rem);
