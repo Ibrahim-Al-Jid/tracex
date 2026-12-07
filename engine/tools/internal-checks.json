@@ -1,7 +1,7 @@
 {
   "id": "internal-checks",
   "name": "TraceX internal reviewed checks (TOOL-003)",
-  "version": "2",
+  "version": "3",
   "license": "TraceX-authored",
   "profile": "static-offline",
   "argv": [
@@ -26,7 +26,12 @@
     "ic.npm.unpinned-dependency-range": "WK-003",
     "ic.npm.non-registry-dependency": "WK-017",
     "ic.npm.insecure-lockfile-source": "WK-018",
-    "ic.npm.insecure-npmrc": "WK-019"
+    "ic.npm.insecure-npmrc": "WK-019",
+    "ic.pypi.install-hook": "WK-021",
+    "ic.pypi.unpinned-dependency-range": "WK-022",
+    "ic.pypi.non-registry-dependency": "WK-023",
+    "ic.pypi.insecure-index-url": "WK-020",
+    "ic.pypi.insecure-lockfile-source": "WK-018"
   },
-  "notes": "Deterministic, standard-library-only reads of package.json, lockfiles and .npmrc. Never executes anything from the scanned source. Version 2 adds three checks (WK-017, WK-018, WK-019)."
+  "notes": "Deterministic, standard-library-only reads of package.json, lockfiles, .npmrc, requirements files, pyproject.toml, setup.py and pip config. Never executes anything from the scanned source. Version 3 adds the five Python checks (WK-018, WK-020 to WK-023)."
 }

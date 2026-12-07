@@ -107,11 +107,12 @@ def test_registry_declares_the_new_checks_consistently():
     for wk, cap, rule in [("WK-017", "CAP-WK-017-npm-non-registry-dependency", "ic.npm.non-registry-dependency"),
                           ("WK-018", "CAP-WK-018-npm-insecure-lockfile-source", "ic.npm.insecure-lockfile-source"),
                           ("WK-019", "CAP-WK-019-npm-insecure-npmrc", "ic.npm.insecure-npmrc")]:
-        assert reg.weaknesses[wk]["capability_refs"] == [cap] and reg.weaknesses[wk]["rule_refs"] == [rule]
+        # WK-018 is shared with the Python lockfile check, so the refs are checked as members rather than as the whole list
+        assert cap in reg.weaknesses[wk]["capability_refs"] and rule in reg.weaknesses[wk]["rule_refs"]
         c = reg.capabilities[cap]
-        assert c["tool_id"] == "internal-checks" and c["support_state"] == "implemented" and c["tool_version"] == "2"
+        assert c["tool_id"] == "internal-checks" and c["support_state"] == "implemented" and c["tool_version"] == "3"
         assert reg.tools["internal-checks"]["builtin_rules"][rule] == wk
-    assert reg.tools["internal-checks"]["version"] == "2"
+    assert reg.tools["internal-checks"]["version"] == "3"
     assert not reg.errors
 
 

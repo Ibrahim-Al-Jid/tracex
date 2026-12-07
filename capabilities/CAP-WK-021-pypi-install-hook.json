@@ -1,0 +1,33 @@
+{
+  "id": "CAP-WK-021-pypi-install-hook",
+  "version": "1",
+  "weakness_id": "WK-021",
+  "languages": [
+    "text"
+  ],
+  "frameworks": [
+    "pypi"
+  ],
+  "tool_id": "internal-checks",
+  "tool_version": "3",
+  "rule_pack": "internal-checks",
+  "rule_id": "ic.pypi.install-hook",
+  "applicability": {
+    "requires_any_file_named": [
+      "setup.py",
+      "pyproject.toml"
+    ],
+    "not_applicable_reason": "no setup.py or pyproject.toml in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/internal-checks/fixtures/wk-021/positive",
+    "clean": "rules/internal-checks/fixtures/wk-021/clean"
+  },
+  "limitations": [
+    "Only a cmdclass hook is reported. A build backend named in pyproject.toml is not read as a hook."
+  ]
+}

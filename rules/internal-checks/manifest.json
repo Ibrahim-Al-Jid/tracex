@@ -8,6 +8,11 @@
     "ic.npm.insecure-npmrc",
     "ic.npm.lifecycle-script",
     "ic.npm.non-registry-dependency",
-    "ic.npm.unpinned-dependency-range"
+    "ic.npm.unpinned-dependency-range",
+    "ic.pypi.insecure-index-url",
+    "ic.pypi.insecure-lockfile-source",
+    "ic.pypi.install-hook",
+    "ic.pypi.non-registry-dependency",
+    "ic.pypi.unpinned-dependency-range"
   ]
 }

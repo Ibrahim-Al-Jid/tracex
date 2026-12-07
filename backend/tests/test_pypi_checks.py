@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import repo_root
+from tracex.intelligence.tools.registry import load_registry
 
 REPO = repo_root()
 spec = importlib.util.spec_from_file_location("internal_checks_pypi", REPO / "analyzer-runtime/checks/internal_checks.py")
@@ -146,3 +147,19 @@ def test_a_virtualenv_or_a_build_directory_is_not_read(tmp_path: Path) -> None:
     out = tmp_path / "out.json"
     assert ic.main(src, out) == 0
     assert json.loads(out.read_text())["results"] == []
+
+
+def test_the_registry_declares_the_python_checks_consistently() -> None:
+    reg = load_registry()
+    assert not reg.errors
+    for wk, cap, rule in [("WK-018", "CAP-WK-018-pypi-insecure-lockfile-source", "ic.pypi.insecure-lockfile-source"),
+                          ("WK-020", "CAP-WK-020-pypi-insecure-index-url", "ic.pypi.insecure-index-url"),
+                          ("WK-021", "CAP-WK-021-pypi-install-hook", "ic.pypi.install-hook"),
+                          ("WK-022", "CAP-WK-022-pypi-unpinned-range", "ic.pypi.unpinned-dependency-range"),
+                          ("WK-023", "CAP-WK-023-pypi-non-registry-dependency", "ic.pypi.non-registry-dependency")]:
+        assert cap in reg.weaknesses[wk]["capability_refs"] and rule in reg.weaknesses[wk]["rule_refs"]
+        record = reg.capabilities[cap]
+        assert record["tool_id"] == "internal-checks" and record["tool_version"] == "3"
+        assert record["support_state"] == "implemented"
+        assert reg.tools["internal-checks"]["builtin_rules"][rule] == wk
+    assert reg.tools["internal-checks"]["version"] == "3"

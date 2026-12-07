@@ -1,0 +1,24 @@
+{
+  "id": "WK-020",
+  "name": "Python index configuration weakens transport security",
+  "cwe": [
+    "CWE-295",
+    "CWE-319"
+  ],
+  "family": "configuration",
+  "description": "A pip configuration file or a requirements option names an http:// package index or trusts a host, so a download can be read or replaced on the network path.",
+  "evidence_predicates": [
+    "exact setting present at a resolvable file and line in a pip config or a requirements file"
+  ],
+  "rule_refs": [
+    "ic.pypi.insecure-index-url"
+  ],
+  "capability_refs": [
+    "CAP-WK-020-pypi-insecure-index-url"
+  ],
+  "remediation": "Use an https:// index and fix the certificate problem instead of trusting the host.",
+  "limitations": [
+    "Only a repository's own pip.conf, pip.ini and requirements files are read, not a developer's or CI's global pip configuration."
+  ],
+  "source_version": "internal-checks-3"
+}

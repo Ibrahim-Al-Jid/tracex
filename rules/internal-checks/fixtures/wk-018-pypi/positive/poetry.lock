@@ -1,0 +1,3 @@
+[[package]]
+name = "a"
+url = "http://files.example.com/a-1.0.tar.gz"

@@ -1,0 +1,24 @@
+{
+  "id": "WK-022",
+  "name": "Unpinned Python requirement",
+  "cwe": [
+    "CWE-1104"
+  ],
+  "family": "configuration",
+  "description": "A requirement declares no version at all, so what is installed is whatever the index serves that day.",
+  "evidence_predicates": [
+    "exact requirement at a resolvable file and line with no version specifier"
+  ],
+  "rule_refs": [
+    "ic.pypi.unpinned-dependency-range"
+  ],
+  "capability_refs": [
+    "CAP-WK-022-pypi-unpinned-range"
+  ],
+  "remediation": "Pin the requirement to a reviewed version, or take it from a lockfile with hashes.",
+  "limitations": [
+    "Only a requirement with no version specifier at all is flagged; a range such as '>=2' or '~=2.0' is not.",
+    "setup.py install_requires is not read."
+  ],
+  "source_version": "internal-checks-3"
+}
