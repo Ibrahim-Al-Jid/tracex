@@ -188,3 +188,34 @@
 .tx-data-table tbody tr:hover {
   background: var(--color-surface-hover);
 }
+
+/*
+ * The page that just arrived: 120ms, 8px, ease-out. One scale for the whole app, and the reduced-motion block in
+ * styles/index.css turns it off, so nothing here has to ask twice.
+ */
+@keyframes tx-route-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes tx-route-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.tx-route-enter {
+  animation: tx-route-in 120ms ease-out both;
+}
+
+.tx-route-exit {
+  animation: tx-route-out 120ms ease-out both;
+}
+
+/* Where the browser animates the change itself, the same two classes name its snapshots. */
+::view-transition-old(.tx-route-exit) {
+  animation: tx-route-out 120ms ease-out both;
+}
+
+::view-transition-new(.tx-route-enter) {
+  animation: tx-route-in 120ms ease-out both;
+}
