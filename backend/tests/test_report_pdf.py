@@ -239,6 +239,21 @@ def test_a_long_limitation_is_broken_for_display_without_changing_the_string() -
     assert text in _pdf_text(report_pdf.render_body(json.dumps(body)))
 
 
+def test_a_clause_break_inside_a_parenthesis_is_not_taken() -> None:
+    text = ("exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
+            "no formal licence text exists as of 2026-12-02) from pinned snapshots")
+    section = next(s for s in report_pdf.build_document(_body(limitations=[text])).sections
+                   if s.title == "Limitations")
+    drawn = [line.text for line in section.lines]
+    pieces = [drawn[0].split(". ", 1)[1], *drawn[1:]]
+    # Still verbatim.
+    assert " ".join(pieces) == text
+    # The semicolon inside the parenthesis is not a break point, and no piece opens a bracket it does not close.
+    assert all(not piece.endswith("requested;") for piece in pieces)
+    assert all(piece.count("(") == piece.count(")") for piece in pieces)
+    assert text in _pdf_text(report_pdf.render_body(json.dumps(_body(limitations=[text]))))
+
+
 def test_a_long_body_breaks_into_pages_without_losing_a_limitation() -> None:
     body = _body(limitations=[f"limitation {n}: " + "detail " * 12 for n in range(1, 61)])
     pdf = report_pdf.render_body(json.dumps(body))

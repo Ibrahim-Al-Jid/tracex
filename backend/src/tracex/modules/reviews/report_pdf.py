@@ -14,7 +14,6 @@ nothing in it is left out rather than printed as an empty table.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -255,14 +254,38 @@ def _footer_text(project_block: Any) -> str:
     return text if len(text) <= 90 else "TraceX scan report"
 
 
+def _clause_breaks(text: str) -> list[int]:
+    """Where a limitation may be broken: just after a colon or semicolon that is not inside a bracket.
+
+    A break inside an unclosed parenthesis leaves a line ending on the semicolon and the next one opening with the
+    closing bracket, which reads as a mistake. So a bracket at depth closes before a colon or semicolon counts.
+    """
+    breaks: list[int] = []
+    depth = 0
+    for index, char in enumerate(text):
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        elif char in ";:" and depth == 0 and text[index + 1:index + 2] == " ":
+            breaks.append(index + 1)
+    return breaks
+
+
 def _limitation_lines(number: int, text: str) -> tuple[Line, ...]:
     """A numbered limitation, broken at its own clause marks so a long one is not one wall of text.
 
-    The break is display only. The pieces are cut after a colon or a semicolon, so joined by single spaces they read
-    exactly as the stored string, which the JSON keeps verbatim. If that reconstruction does not hold, the limitation
-    stays on one line rather than being altered.
+    The break is display only. The pieces are cut after a colon or a semicolon outside any bracket, so joined by
+    single spaces they read exactly as the stored string, which the JSON keeps verbatim. If that reconstruction does
+    not hold, the limitation stays on one line rather than being altered.
     """
-    pieces = [piece for piece in re.split(r"(?<=[;:]) ", text) if piece]
+    pieces: list[str] = []
+    start = 0
+    for index in _clause_breaks(text):
+        pieces.append(text[start:index].rstrip())
+        start = index + 1
+    pieces.append(text[start:])
+    pieces = [piece for piece in pieces if piece]
     if len(pieces) < 2 or " ".join(pieces) != text:
         return (Line(f"{number}. {text}", keep_together=True),)
     head, *rest = pieces
