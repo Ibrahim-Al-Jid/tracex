@@ -1,0 +1,25 @@
+{
+  "id": "WK-023",
+  "name": "Python dependency from a non-registry source",
+  "cwe": [
+    "CWE-829",
+    "CWE-494"
+  ],
+  "family": "configuration",
+  "description": "A requirement points at a URL, a VCS, a local path or an editable install instead of a registry version, so what is installed is not covered by registry integrity data or advisory matching.",
+  "evidence_predicates": [
+    "exact requirement at a resolvable file and line naming a URL, VCS, path or editable source"
+  ],
+  "rule_refs": [
+    "ic.pypi.non-registry-dependency"
+  ],
+  "capability_refs": [
+    "CAP-WK-023-pypi-non-registry-dependency"
+  ],
+  "remediation": "Depend on a published registry version, or vendor the code and review it. If a VCS source is needed, pin an exact commit.",
+  "limitations": [
+    "A VCS or path source is sometimes intended (internal packages, monorepos). It is a prompt for review, not proof of a problem.",
+    "setup.py install_requires is not read."
+  ],
+  "source_version": "internal-checks-3"
+}

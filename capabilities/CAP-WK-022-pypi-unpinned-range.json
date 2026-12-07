@@ -1,0 +1,34 @@
+{
+  "id": "CAP-WK-022-pypi-unpinned-range",
+  "version": "1",
+  "weakness_id": "WK-022",
+  "languages": [
+    "text"
+  ],
+  "frameworks": [
+    "pypi"
+  ],
+  "tool_id": "internal-checks",
+  "tool_version": "3",
+  "rule_pack": "internal-checks",
+  "rule_id": "ic.pypi.unpinned-dependency-range",
+  "applicability": {
+    "requires_any_file_named": [
+      "requirements.txt",
+      "pyproject.toml"
+    ],
+    "not_applicable_reason": "no requirements file or pyproject.toml in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/internal-checks/fixtures/wk-022/positive",
+    "clean": "rules/internal-checks/fixtures/wk-022/clean"
+  },
+  "limitations": [
+    "A range such as '>=2' or '~=2.0' is not flagged; only a requirement with no version specifier at all.",
+    "setup.py install_requires is not read."
+  ]
+}

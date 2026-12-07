@@ -11,10 +11,12 @@
     "exact http:// or git:// source present at a resolvable file and line in a lockfile"
   ],
   "rule_refs": [
-    "ic.npm.insecure-lockfile-source"
+    "ic.npm.insecure-lockfile-source",
+    "ic.pypi.insecure-lockfile-source"
   ],
   "capability_refs": [
-    "CAP-WK-018-npm-insecure-lockfile-source"
+    "CAP-WK-018-npm-insecure-lockfile-source",
+    "CAP-WK-018-pypi-insecure-lockfile-source"
   ],
   "remediation": "Re-resolve the package from an https:// registry and regenerate the lockfile.",
   "limitations": [

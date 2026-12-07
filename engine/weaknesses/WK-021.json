@@ -1,0 +1,24 @@
+{
+  "id": "WK-021",
+  "name": "Python install-time hook",
+  "cwe": [
+    "CWE-829"
+  ],
+  "family": "configuration",
+  "description": "setup.py defines a cmdclass hook, or pyproject.toml declares one, so code of the package's choosing runs at install time.",
+  "evidence_predicates": [
+    "exact cmdclass hook at a resolvable file and line"
+  ],
+  "rule_refs": [
+    "ic.pypi.install-hook"
+  ],
+  "capability_refs": [
+    "CAP-WK-021-pypi-install-hook"
+  ],
+  "remediation": "Remove the install-time hook, or build the artefact from a reviewed source and pin it.",
+  "limitations": [
+    "A cmdclass hook is a prompt for review, not proof of malicious behaviour.",
+    "A build backend named in pyproject.toml is not itself reported; only a cmdclass hook is."
+  ],
+  "source_version": "internal-checks-3"
+}

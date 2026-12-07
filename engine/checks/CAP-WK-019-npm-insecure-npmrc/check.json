@@ -9,7 +9,7 @@
     "npm"
   ],
   "tool_id": "internal-checks",
-  "tool_version": "2",
+  "tool_version": "3",
   "rules": {},
   "rule_id": "ic.npm.insecure-npmrc",
   "applicability": {
