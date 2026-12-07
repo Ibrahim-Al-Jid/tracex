@@ -126,6 +126,35 @@ def test_exception_text_never_reaches_the_line_only_its_type() -> None:
     assert KEY not in out and json.loads(out)["exc_type"] == "ValueError"
 
 
+def test_the_line_says_where_an_unhandled_error_was_raised_and_not_what_it_said() -> None:
+    """A container log said `exc_type RuntimeError` and nothing about where: the stack is what a reader needs."""
+    def failing_step() -> None:
+        raise ValueError(f"provider said {KEY}")
+
+    try:
+        failing_step()
+    except ValueError:
+        record = logging.LogRecord("t", logging.ERROR, "f", 1, "failed", None, sys.exc_info())
+    line = json.loads(JsonFormatter().format(record))
+    assert line["exc_type"] == "ValueError" and KEY not in json.dumps(line) and "provider said" not in json.dumps(line)
+    assert any("test_d7_redaction.py" in frame and "failing_step" in frame for frame in line["exc_traceback"])
+
+
+def test_the_stack_carries_the_cause_of_a_wrapper_and_still_no_text() -> None:
+    """The exception a server logs is often a wrapper: without its cause the stack points at the wrong frame."""
+    try:
+        try:
+            raise KeyError(f"body carried {KEY}")
+        except KeyError as inner:
+            raise RuntimeError("the request failed") from inner
+    except RuntimeError:
+        record = logging.LogRecord("t", logging.ERROR, "f", 1, "failed", None, sys.exc_info())
+    line = json.loads(JsonFormatter().format(record))
+    kinds = {frame.split(" at ")[0] for frame in line["exc_traceback"]}
+    assert line["exc_type"] == "RuntimeError" and kinds == {"RuntimeError", "KeyError"}
+    assert KEY not in json.dumps(line) and "body carried" not in json.dumps(line)
+
+
 @pytest.mark.parametrize("secret", [
     "sk-proj-abcdefghijklmnop1234", "sk-ant-api03-abcdefghijklmnopqrstu", "sk-or-v1-0123456789abcdef0123",
     "AIzaSyA-abcdefghijklmnopqrstuvwxyz0123", "ghp_abcdefghijklmnopqrstuvwxyz0123456789", "AKIAABCDEFGHIJKLMNOP",

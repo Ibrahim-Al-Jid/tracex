@@ -1,6 +1,15 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: an unhandled error keeps its stack in the log (owner 1)
+The JSON log line of a record that carried an exception said `exc_type` and nothing else, so a failure inside a running
+container named the exception's type and not one frame of where it was raised. The line now also carries
+`exc_traceback`: the frames of the exception and of its causes, as `Type at file:line in function`. The exception's own
+text is still not written, because a message can quote a request body, a provider's answer or a key, and every frame
+goes through the same scrubbing as the rest of the line. A third-party handler that formats `exc_info` itself still
+prints the exception type only. Additive: one field on a log line, no route, no response shape and no schema change.
+Covered by tests for the frames, for the cause of a wrapper, and for the message staying out of the line.
+
 ## Unreleased: a failing real-browser journey keeps its evidence (owner 2)
 `web-e2e-real` uploaded nothing when a journey failed, so a timeout left one assertion and no page state, and the API log
 arrived only as its last hundred lines. The job already produces a retry trace and then discarded it. On failure it now

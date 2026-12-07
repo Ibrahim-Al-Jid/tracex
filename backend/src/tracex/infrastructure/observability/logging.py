@@ -16,6 +16,7 @@ import json
 import logging
 import sys
 import threading
+import traceback
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -91,6 +92,25 @@ def scrub(text: str, extra: Iterable[str] = ()) -> str:
     return redact_shapes(out)[0]
 
 
+def _stack(exc: BaseException) -> list[str]:
+    """Where an exception was raised: the frames of it and of its causes, and never its text.
+
+    A message can quote a request body, a provider's answer or a key, so it is not written; the frames name the
+    file, the line and the function, which is what a reader needs to find the failure. The chain is followed so a
+    wrapper's cause is not lost. Every frame still goes through ``scrub`` with the rest of the line.
+    """
+    out: list[str] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        kind = type(current).__name__
+        out.extend(f"{kind} at {f.filename}:{f.lineno} in {f.name}"
+                   for f in traceback.extract_tb(current.__traceback__))
+        current = current.__cause__ or current.__context__
+    return out
+
+
 def redact_value(value: Any) -> Any:
     if isinstance(value, str):
         return scrub(value)
@@ -114,8 +134,9 @@ class JsonFormatter(logging.Formatter):
         if isinstance(extra, dict):
             payload.update(redact_value(extra))
         if record.exc_info and record.exc_info[0] is not None:
-            # type only: exception messages may carry data
+            # The type and the stack, never the message: a message may carry data, a frame is where it happened.
             payload["exc_type"] = record.exc_info[0].__name__
+            payload["exc_traceback"] = _stack(record.exc_info[1])
         # Last layer: an object that was stringified here (default=str) never went through redact_value.
         return scrub(json.dumps(payload, default=str, separators=(",", ":")))
 
@@ -131,8 +152,9 @@ def _scrubbing_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:  # noqa:
     """Build every record with its message scrubbed, whatever handler later formats it.
 
     A library that keeps its own handler and does not propagate never reaches the root handler, so the
-    redaction has to travel with the record. The traceback is replaced by the exception type for the same
-    reason: an exception's text can quote data, and a default formatter would print it.
+    redaction has to travel with the record. For a handler that formats ``exc_info`` itself the traceback is
+    replaced by the exception type for the same reason: an exception's text can quote data, and a default
+    formatter would print it. ``JsonFormatter`` writes the frames instead, which carry no message.
     """
     record = _base_factory(*args, **kwargs)
     try:
