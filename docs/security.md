@@ -160,7 +160,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 ### Summary
 
 - 30 checks over 15 weaknesses, using 5 tools.
-- Support states: implemented 28, supported 2.
+- Support states: implemented 27, supported 3.
 - Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
 - Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
 
@@ -195,7 +195,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-021-pypi-install-hook | WK-021 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
 | CAP-WK-022-pypi-unpinned-range | WK-022 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
 | CAP-WK-023-pypi-non-registry-dependency | WK-023 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
+| CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | supported | secret_path_rule_and_line_never_the_value |
 | CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | file_and_line_locator |
 
@@ -913,7 +913,7 @@ the matched line and the commit author never leave the sandbox.
       "reason": "the uploaded source has no files to scan"
     }
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "secret_path_rule_and_line_never_the_value"
   ],

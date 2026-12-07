@@ -37,7 +37,8 @@ def test_registry_declares_the_secrets_checks_consistently() -> None:
                          ("CAP-WK-025-generic-api-key", "gitleaks.generic-api-key")):
         cap = reg.capabilities[cap_id]
         assert cap["weakness_id"] == "WK-025" and cap["tool_id"] == "gitleaks"
-        assert cap["rule_id"] == rule and cap["support_state"] == "implemented"
+        # the support state is pinned where the promoted set is pinned, in test_validation_ceiling.py
+        assert cap["rule_id"] == rule
         assert cap["tool_version"] == reg.tools["gitleaks"]["version"] == "8.30.1"
         assert reg.tools["gitleaks"]["builtin_rules"][rule] == "WK-025"
         for kind in ("positive", "clean"):
@@ -80,7 +81,8 @@ def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_d
     assert findings and findings[0]["locator"]["path"] == "settings.py"
     # The line the tool read, not zero: a reader opens the file at the line the finding names.
     assert findings[0]["locator"]["start_line"] == 5 and findings[0]["locator"]["end_line"] == 5
-    assert findings[0]["validation_state"] == "needs_review"
+    # The capability is supported and every predicate passes, so the finding publishes at the E3 ceiling.
+    assert findings[0]["validation_state"] == "validated"
     assert "AKIAQZ7X4LMN2PQRSTUV" not in _report(eng).__str__()
     # The config the sandbox bound is the check's own file, and the run's coverage says which one: resolved from
     # the record that ships it, not from a shared path, and written on the record rather than only hashed into a

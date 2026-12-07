@@ -1,10 +1,11 @@
 """The validation ceiling: which capabilities can reach `validated` today (docs/foundation/validation-ceiling.md).
 
-`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Two have been
-promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed WK-001 candidate now reaches E3 and is
-published `validated`, and CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot. Every other
-capability is still `implemented`, so its candidates stay at E2/`needs_review`. This test pins the exact promoted set so
-a further promotion cannot happen silently: it fails, and whoever promotes a capability updates the record with it.
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Three have
+been promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed WK-001 candidate now reaches E3 and is
+published `validated`, CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot, and
+CAP-WK-025-aws-access-token on 7 December 2026, on its own rule. Every other capability is still `implemented`, so its
+candidates stay at E2/`needs_review`. This test pins the exact promoted set so a further promotion cannot happen
+silently: it fails, and whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
 
@@ -22,7 +23,8 @@ def _states() -> dict[str, str]:
     return {cid: rec["support_state"] for cid, rec in load_registry().capabilities.items()}
 
 
-PROMOTED = {"CAP-WK-001-express-session": "supported", "CAP-WK-002-pypi-lockfile": "supported"}
+PROMOTED = {"CAP-WK-001-express-session": "supported", "CAP-WK-002-pypi-lockfile": "supported",
+            "CAP-WK-025-aws-access-token": "supported"}
 
 
 def test_the_promoted_set_is_exactly_this() -> None:
