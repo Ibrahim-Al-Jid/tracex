@@ -15,15 +15,19 @@ from pathlib import Path
 
 import pytest
 
+from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.findings.service import record_candidate
 from tracex.modules.validation import policy
 
-ROOT = Path(__file__).resolve().parents[2]
-WEAKNESSES = ROOT / "knowledge" / "weaknesses"
-
 
 def _records() -> dict[str, dict]:
-    return {json.loads(p.read_text())["id"]: json.loads(p.read_text()) for p in sorted(WEAKNESSES.glob("*.json"))}
+    """Every weakness record the engine loads, read the way the engine reads it.
+
+    The records moved into the engine folder with the rest of the detection knowledge, so this asks the registry for
+    them instead of naming a directory: the test then follows the product, and a later move cannot leave it reading an
+    empty folder and passing.
+    """
+    return dict(load_registry().weaknesses)
 
 
 def _write(root: Path, doc: dict | str) -> Path:
