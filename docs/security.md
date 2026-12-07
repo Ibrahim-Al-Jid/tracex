@@ -3,9 +3,8 @@
 How a request is authorized, what the tools and capabilities cover, and the hybrid path that reads source and
 dependencies through a model.
 
-<!-- docs-paths: historical -->
-This page folds two folders that described one subject: `docs/security/` held the authorization matrix and the invariant
-map, and `docs/security-analysis/` held the coverage matrix and the hybrid integration page.
+This page replaces two folders that described one subject: the security folder held the authorization matrix and the
+invariant map, and the security-analysis folder held the coverage matrix and the hybrid integration page.
 
 The coverage matrix is generated from the engine and belongs to the evidence work; the authorization matrix is checked by
 `backend/scripts/export_authorization_matrix.py`.
@@ -110,7 +109,7 @@ refused with `503 rate_limit_unavailable` instead of being let through. The deci
 rejected and the cost are recorded in ADR-016 ("Rate limiter").
 
 The pre-session buckets key on the caller's address. `X-Forwarded-For` is believed only when the socket peer is one of
-`TRACEX_TRUSTED_PROXIES`, which is empty by default and then ignores the header; `apps/web/nginx.conf` writes `$remote_addr`
+`TRACEX_TRUSTED_PROXIES`, which is empty by default and then ignores the header; `frontend/nginx.conf` writes `$remote_addr`
 into that header, and `compose.yaml` names the edge network it puts nginx on so the local stack keys each client on its own
 address. A deployment outside that file has to set the variable itself, and until it does, every client behind its proxy
 shares one bucket.
