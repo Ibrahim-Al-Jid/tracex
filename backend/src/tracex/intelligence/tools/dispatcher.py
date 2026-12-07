@@ -419,10 +419,17 @@ def run_registered_tool(
             raise ToolFailure("no_normalizer")  # a registered tool without a normalizer must fail loudly, never publish nothing
         try:
             data = json.loads(output.read_text(encoding="utf-8"))
-            notes = _tool_error_notes(tool_id, data.get("errors"))
-            observations, scanned = normalizer(data)
+            # The normaliser reads the report first: not every tool writes an object (gitleaks writes a list), and
+            # asking a list for "errors" before the normaliser saw it turned every gitleaks run into invalid_output.
+            observations, scanned = normalizer(data, tool)
+            notes = _tool_error_notes(tool_id, data.get("errors")) if isinstance(data, dict) else []
         except (ValueError, OSError, AttributeError, KeyError, TypeError):
             raise ToolFailure("invalid_output", tool=tool_id) from None
+        if mode == "source_tree":
+            # A tree scanner is handed the whole snapshot, so the tree it was handed is what it read: coverage says
+            # executed with every eligible file reviewed, never skipped, for a tool that actually ran.
+            scanned = sorted(path.relative_to(snapshot_root).as_posix()
+                             for path in snapshot_root.rglob("*") if path.is_file())
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes,
                       config_path=(f"engine/checks/{config_check}/rules/{tool['config_file']}"
@@ -467,12 +474,12 @@ def _strip_src(path: str) -> str:
     return path[len("/work/src/"):] if path.startswith("/work/src/") else path
 
 
-def _semgrep(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+def _semgrep(data: dict[str, Any], tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     return ([_normalize_semgrep(r) for r in data.get("results", [])],
             [_strip_src(p) for p in data.get("paths", {}).get("scanned", [])])
 
 
-def _osv(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+def _osv(data: dict[str, Any], tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     """One observation per (lockfile, package version, advisory group). Aliases of one advisory are one group."""
     observations: list[dict[str, Any]] = []
     scanned: list[str] = []
@@ -504,14 +511,14 @@ def _osv(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     return observations, sorted(set(scanned))
 
 
-def _internal(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+def _internal(data: dict[str, Any], tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     observations = [{"kind": "rule_match", "rule_id": r["check_id"], "weakness_id": None,
                      "locator": {"path": r["path"], "start_line": r["start"], "end_line": r["end"]}}
                     for r in data.get("results", [])]
     return observations, list(data.get("scanned", []))
 
 
-def _gitleaks(data: Any) -> tuple[list[dict[str, Any]], list[str]]:
+def _gitleaks(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     """One observation per reported secret, carrying where it is and which rule found it, and never the secret.
 
     Gitleaks reports a list rather than an object, and each entry carries the matched text, the secret and often the
@@ -542,7 +549,7 @@ def _gitleaks(data: Any) -> tuple[list[dict[str, Any]], list[str]]:
 
 
 # One normalizer per registered tool: raw tool output -> (observations, scanned paths). The pipeline never sees raw output.
-NORMALIZERS: dict[str, Callable[[Any], tuple[list[dict[str, Any]], list[str]]]] = {
+NORMALIZERS: dict[str, Callable[[Any, dict[str, Any]], tuple[list[dict[str, Any]], list[str]]]] = {
     "semgrep": _semgrep, "osv-scanner": _osv, "internal-checks": _internal, "gitleaks": _gitleaks,
 }
 
