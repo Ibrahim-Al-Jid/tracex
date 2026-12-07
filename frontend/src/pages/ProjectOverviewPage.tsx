@@ -1,9 +1,9 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
-import { ArrowRight, ChevronRight, FolderGit2, Pencil, PlayCircle, ScrollText } from "lucide-react";
+import { ArrowRight, ChevronRight, FolderGit2, Pencil, PlayCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
-import { Badge, type BadgeTone } from "../components/ui/badge";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { useProject } from "../features/projects/hooks";
 import { ModelConnectionPicker } from "../features/scans/ModelConnectionPicker";
@@ -17,6 +17,7 @@ import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
+import { ReviewTable } from "../features/reviews/ReviewTable";
 import { LoadingBlock } from "../components/ui/loading-block";
 import { Workspace } from "../layouts/Workspace";
 import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
@@ -29,15 +30,6 @@ const selectClass =
 const contextWord = (value: string | undefined) => {
   const word = value ?? "unknown";
   return word === "unknown" ? "Unknown" : word.charAt(0).toUpperCase() + word.slice(1);
-};
-
-const runTone: Record<string, BadgeTone> = {
-  completed: "ok",
-  partial: "warn",
-  failed: "danger",
-  cancelled: "neutral",
-  running: "info",
-  queued: "neutral",
 };
 
 export function ProjectOverviewPage() {
@@ -154,23 +146,9 @@ export function ProjectOverviewPage() {
             <p className="px-4 py-4 text-sm text-fg-muted">No scans yet.</p>
           )}
           {scans.isSuccess && scans.data.items.length > 0 && (
-            <ul className="divide-y divide-border">
-              {scans.data.items.map((s) => (
-                <li key={s.scan_id}>
-                  <Link to={`/projects/${projectId}/scans/${s.scan_id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-hover">
-                    <ScrollText size={16} aria-hidden="true" className="text-fg-subtle" />
-                    <span className="min-w-0 flex-1">
-                      {/* A review is named by when it ran, not by its id: the id is in the address this row opens. */}
-                      <span className="block text-xs text-fg">
-                        {s.ended_at !== null ? `Review of ${formatDate(s.ended_at)}` : "Review in progress"}
-                      </span>
-                      <span className="mt-0.5 block truncate text-xs text-fg-subtle">{s.message}</span>
-                    </span>
-                    <Badge tone={runTone[s.state] ?? "neutral"}>{s.state}</Badge>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <ReviewTable projectId={projectId} scans={scans.data.items} label="Reviews of this project, newest first" />
+            </div>
           )}
         </section>
       }>

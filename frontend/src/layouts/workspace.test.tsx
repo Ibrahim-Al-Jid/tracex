@@ -43,7 +43,10 @@ describe("the workspace (B1)", () => {
 
     const rail = await screen.findByRole("complementary", { name: "Project context" });
     expect(within(rail).getByRole("heading", { name: "Scans" })).toBeInTheDocument();
-    expect(within(rail).getByRole("link", { name: /Review of/ })).toBeInTheDocument();
+    // The rail lists the review with the same row the reviews page draws: when it ran, its state and its actions.
+    expect(within(rail).getByRole("table", { name: "Reviews of this project, newest first" })).toBeInTheDocument();
+    expect(within(rail).getByText("02 Dec 2026")).toBeInTheDocument();
+    expect(within(rail).getByRole("link", { name: "Open review s2" })).toBeInTheDocument();
 
     const main = document.querySelector(".tx-workspace-main");
     expect(main).not.toBeNull();
