@@ -32,7 +32,7 @@ from tracex.core.limits import repo_root
 from tracex.infrastructure.observability.logging import scrub
 from tracex.intelligence.agents.contracts import ReviewerOutput
 
-POLICY_VERSION = "validation-policy-1"
+POLICY_VERSION = "validation-policy-2"
 PredicateState = Literal["pass", "fail", "unknown"]
 Level = Literal["E0", "E1", "E2", "E3"]
 State = Literal["validated", "needs_review", "rejected"]
