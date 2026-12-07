@@ -1,9 +1,11 @@
 # Requirements traceability
 
-Canonical source: [Blueprint delivery](blueprint/08-delivery.md). These are design mappings, not test execution results.
+Canonical source: the requirements register in [Blueprint 01-product](blueprint/01-product.md) and the traceability table in [Blueprint 08-delivery](blueprint/08-delivery.md). A row states what in the repository proves the requirement today; it is not a record of a test execution, which lives in the dated records under `docs/records/live-runs/`. `scripts/check_traceability.py` fails when a requirement has no row, when a row names a file that does not exist, and when a row claims more proof than it has.
 
-| Requirement | Story | Task(s) | Test(s) |
-|---|---|---|---|
+Status, one per row: `proved` (a module and at least one test file prove it), `partial` (the part that exists is named, and what is missing is named with where it is recorded), `unproven` (no module or test file proves it yet, and the row points at the gap ledger). `n/a` in Story or Task(s) means the Blueprint assigns none to that requirement.
+
+| Requirement | Story | Task(s) | Test(s) | Status | Proved by |
+|---|---|---|---|---|---|
 | REQ-001 | TRX-01 | P2 | TEST-001/015 |
 | REQ-002 | TRX-02 | P2 | TEST-001 |
 | REQ-003 | TRX-03 | P2/P3 | TEST-002 |
@@ -31,4 +33,5 @@ Canonical source: [Blueprint delivery](blueprint/08-delivery.md). These are desi
 | REQ-025 | TRX-25 | P3 | TEST-005 |
 | REQ-026 | TRX-26 | P2 | TEST-015 |
 | REQ-027 | TRX-23 | O1/O3 | TEST-014 |
+
 NFR-001/007 → TEST-012; NFR-002 → TEST-004; NFR-003 → TEST-013; NFR-005 → TEST-005/006; NFR-004 → TEST-015; NFR-006 → TEST-004/014; NFR-008 → TEST-014. Story IDs TRX-01 through TRX-23 are retained; TRX-24–26 cover added capabilities. Requirements own acceptance behavior; tests own test families; tasks own implementation timing.
