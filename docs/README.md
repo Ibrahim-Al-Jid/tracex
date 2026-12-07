@@ -36,6 +36,8 @@ Dated, and meant to grow. Each file is named with the day it was written and say
 - [records/live-runs/](records/live-runs/): one record per live run, with the reports it produced where a run produced
   one.
 - [records/ci-failures/](records/ci-failures/): what a red CI run was, what was measured, and what was done about it.
+- [records/reviews/](records/reviews/): what a green check, a run, or a claim about a branch proved when it was read,
+  and what it did not.
 
 ## Subsystem pages
 
