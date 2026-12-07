@@ -206,9 +206,10 @@ describe("model connection picker (B7)", () => {
 
     // One action, and above it the three things a person would otherwise only find out after starting.
     expect(await screen.findByRole("button", { name: "Start review" })).toBeInTheDocument();
-    expect(screen.getByText("Deterministic checks only: code sharing is off for this account.")).toBeInTheDocument();
-    // Said once: the model line and the sharing setting are one fact here, not a second sentence repeating the first.
-    expect(screen.getAllByText(/code sharing|no source/i)).toHaveLength(1);
+    // No connection picked, so there is no seam: the sharing setting cannot change what this review does, and the line
+    // does not pretend otherwise.
+    expect(screen.getByText("Deterministic checks only: no model connection is picked.")).toBeInTheDocument();
+    expect(screen.queryByText(/code sharing/i)).not.toBeInTheDocument();
     expect(screen.getByText("Ranking context: exposure Unknown, criticality Unknown.")).toBeInTheDocument();
   });
 
@@ -243,6 +244,51 @@ describe("model connection picker (B7)", () => {
     expect(await screen.findByLabelText("Model connection")).toHaveValue("");
     await userEvent.click(screen.getByRole("button", { name: "Start review" }));
     await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: null }));
+  });
+
+  it("says model analysis still runs on findings and metadata when code sharing is off", async () => {
+    setup("/projects/p1/overview", workspaceHandlers({ items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" }] }));
+    const picker = await screen.findByLabelText("Model connection");
+    await within(picker).findByRole("option", { name: /openrouter/ });
+    await userEvent.selectOptions(picker, "conn-ready");
+
+    expect(await screen.findByText("Code sharing is off: model analysis runs on findings and metadata, and your source files are never sent.")).toBeInTheDocument();
+  });
+
+  it("says the model reads the source when code sharing is on", async () => {
+    setup("/projects/p1/overview", {
+      ...workspaceHandlers({ items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" }] }),
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: true }),
+    });
+    const picker = await screen.findByLabelText("Model connection");
+    await within(picker).findByRole("option", { name: /openrouter/ });
+    await userEvent.selectOptions(picker, "conn-ready");
+
+    expect(await screen.findByText("Deterministic checks, then model analysis on the connection you picked, with the source it reads.")).toBeInTheDocument();
+  });
+
+  it("says it is still reading the setting rather than guessing it", async () => {
+    setup("/projects/p1/overview", {
+      ...workspaceHandlers({ items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" }] }),
+      "GET /v1/account/code-sharing": (() => new Promise<Response>(() => {})) as never,
+    });
+    const picker = await screen.findByLabelText("Model connection");
+    await within(picker).findByRole("option", { name: /openrouter/ });
+    await userEvent.selectOptions(picker, "conn-ready");
+
+    expect(await screen.findByText("Reading this account's code sharing setting…")).toBeInTheDocument();
+  });
+
+  it("says it cannot tell whether source is sent when the setting cannot be read", async () => {
+    setup("/projects/p1/overview", {
+      ...workspaceHandlers({ items: [{ id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" }] }),
+      "GET /v1/account/code-sharing": json(500, { code: "internal_error", message: "boom" }),
+    });
+    const picker = await screen.findByLabelText("Model connection");
+    await within(picker).findByRole("option", { name: /openrouter/ });
+    await userEvent.selectOptions(picker, "conn-ready");
+
+    expect(await screen.findByText("This account's code sharing setting could not be read, so this page cannot say whether your source files are sent.", {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("says where a connection comes from when none is ready", async () => {

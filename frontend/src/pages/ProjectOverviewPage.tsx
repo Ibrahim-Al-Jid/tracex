@@ -79,18 +79,20 @@ export function ProjectOverviewPage() {
   const sourceId = chosenAssetId !== null && sources.has(chosenAssetId) ? chosenAssetId : (sources.keys().next().value ?? null);
   const assetsById = new Map((assets.data?.items ?? []).map((asset) => [asset.id, asset]));
   const declared = sourceId !== null ? assetsById.get(sourceId) : undefined;
-  // One sentence for what this review will do. The picker above already names the connection, so this line names the
-  // outcome, and the account's sharing setting shows up only where it changes that outcome: the three statements of it
-  // that stood here read as three separate facts.
-  const modelLine = sharing.isPending
-    ? "Reading this account's code sharing setting…"
-    : sharing.isError
-      ? "This account's code sharing setting could not be read, so this review runs the deterministic checks only."
-      : !sharing.data.share_code_with_models
-        ? "Deterministic checks only: code sharing is off for this account."
-        : modelConnectionId === null
-          ? "Deterministic checks only: no model connection is picked."
-          : "Deterministic checks, then model tasks on the connection you picked.";
+  // One sentence for what this review will do, true for the state it is in. With no connection picked there is no seam,
+  // so the review is the deterministic-only scan whatever the sharing setting says. With one picked, the account's
+  // sharing setting decides whether source files go into the requests, not whether the requests happen: the flag
+  // excludes files (scope.py) and the model call still dispatches with findings and metadata (analysis.py).
+  const modelLine =
+    modelConnectionId === null
+      ? "Deterministic checks only: no model connection is picked."
+      : sharing.isPending
+        ? "Reading this account's code sharing setting…"
+        : sharing.isError
+          ? "This account's code sharing setting could not be read, so this page cannot say whether your source files are sent."
+          : sharing.data.share_code_with_models
+            ? "Deterministic checks, then model analysis on the connection you picked, with the source it reads."
+            : "Code sharing is off: model analysis runs on findings and metadata, and your source files are never sent.";
   const rankingLine = `Ranking context: exposure ${contextWord(declared?.exposure)}, criticality ${contextWord(declared?.criticality)}.`;
 
   return (
