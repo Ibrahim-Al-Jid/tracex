@@ -10,7 +10,7 @@ CHECK has no `not_executed` state). A capability may declare `applicability.when
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from tracex.intelligence.tools.applicability import file_matches
@@ -25,6 +25,10 @@ class CoverageRecord:
     eligible: int
     reviewed: int
     declared: bool = False  # a documented skip (nothing to run on), not a failure to read eligible files
+    # Which config file shaped this check's verdict, as a repository-relative path, when its tool runs with one. A
+    # check whose tool reads no config carries None: the column is evidence, so an empty value has to mean "no file",
+    # never "not recorded".
+    config_path: str | None = None
 
 
 def eligible_files(cap: dict[str, Any], files: list[SnapshotFile]) -> list[SnapshotFile]:
@@ -71,7 +75,8 @@ def framework_records(capabilities: dict[str, dict[str, Any]], modules: set[str]
 def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile], scanned: set[str],
                      plan: Any = None, modules: set[str] | None = None, *,
                      tool_scanned: dict[str, list[str]] | None = None,
-                     tool_failures: dict[str, str] | None = None) -> list[CoverageRecord]:
+                     tool_failures: dict[str, str] | None = None,
+                     tool_configs: dict[str, str] | None = None) -> list[CoverageRecord]:
     """One record per capability, plus one `unsupported` record per other framework found in `modules` (ADR-017).
     With a scan plan (R1.2 C6), eligibility and the not_applicable reason come from the plan, so framework applicability,
     excluded dependency directories and minified bundles are honoured; without one, language alone decides, as in the
@@ -119,5 +124,11 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
             gap = ("the analyser did not report reading every eligible file"
                    if tool_scanned is not None and len(reviewed) < len(eligible) else None)
             records.append(CoverageRecord(cap["id"], "executed", gap, len(eligible), len(reviewed)))
+    if tool_configs:
+        # The config is the tool's, not the check's: one tool run resolves one file for every check it covers, so the
+        # record says which file that was rather than repeating it per check.
+        records = [replace(rec, config_path=tool_configs[capabilities[rec.check_id]["tool_id"]])
+                   if rec.check_id in capabilities and capabilities[rec.check_id].get("tool_id") in tool_configs
+                   else rec for rec in records]
     records.extend(framework_records(capabilities, modules or set()))
     return records

@@ -531,6 +531,7 @@ risk_assessments.append_constraint(sa.UniqueConstraint("occurrence_id", "policy_
 
 coverage_records = table(
     "coverage_records", c("run_id", UUID), c("scope_id", UUID), c("check_id", sa.Text), c("state", sa.Text),
+    c("config_path", sa.Text, nullable=True),
     c("reason", sa.Text, nullable=True), c("eligible_count", sa.Integer, default="0"), c("reviewed_count", sa.Integer, default="0"),
 )
 project_fk(coverage_records, "run_id", "review_runs")

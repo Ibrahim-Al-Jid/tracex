@@ -279,6 +279,7 @@ def process_job(
                 return str(state) == "cancelled"
 
             tool_scanned: dict[str, list[str]] | None
+            tool_configs: dict[str, str] | None
             if checkpoint is None:
                 _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
                 provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
@@ -329,6 +330,8 @@ def process_job(
                 scanned = {pth for res in results for pth in res.scanned_paths}
                 tool_scanned = {res.tool_id: res.scanned_paths for res in results}
                 tool_failures = {res.tool_id: res.failure_reason for res in results if res.failure_reason is not None}
+                # Which config file each tool resolved, so the coverage record can say what shaped a verdict.
+                tool_configs = {res.tool_id: res.config_path for res in results if res.config_path}
                 tool_notes = sorted({n for res in results for n in res.notes})
                 advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
                 _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
@@ -336,7 +339,8 @@ def process_job(
             else:
                 # A committed unit is never re-executed: reload what the committed attempt stored, verified
                 # against the checkpoint's digest. The tools do not run again on this attempt.
-                scanned, tool_notes, tool_scanned, tool_failures, advisory_notes = _resume_tool_results(engine, job, checkpoint)
+                (scanned, tool_notes, tool_scanned, tool_failures, tool_configs,
+                 advisory_notes) = _resume_tool_results(engine, job, checkpoint)
             inventory_note = _inventory_note(snap)
             files = {f.path: f for f in snap.files}
             # The specialist stage consumes the committed static-analysis rows, whether this attempt committed
@@ -375,7 +379,8 @@ def process_job(
             outcomes = _run_model_units(engine, job, ctx.scope_id, model_units, budget, now)
         return _publish(engine, job, ctx, snap, reg, now, index, plan, analysis, inventory_note, scanned,
                         outcomes, model_enabled=specialists is not None, tool_notes=tool_notes,
-                        tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes)
+                        tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
+                        tool_configs=tool_configs)
     except RunCancelled:
         with engine.begin() as c:
             _finish_cancelled(c, job, now)
@@ -668,18 +673,21 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
                        {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
                         "advisory_notes": list(advisory_notes or []),
                         "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
+                        "tool_configs": {res.tool_id: res.config_path for res in results if res.config_path},
                         "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
 
 
 def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Checkpoint
-                         ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str], list[str]]:
+                         ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
+                                    dict[str, str], list[str]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
     with engine.begin() as c:
         leases.require_current(c, job)
         recovery.verify(checkpoint, _results_digest_rows(c, job))
     payload = checkpoint.payload or {}
     return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
-            payload.get("tool_scanned"), payload.get("tool_failures", {}), list(payload.get("advisory_notes", [])))
+            payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
+            list(payload.get("advisory_notes", [])))
 
 
 def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> SharedReviewBudget:
@@ -779,7 +787,7 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
              plan: ScanPlan, analysis: Analysis, inventory_note: str | None, scanned: set[str],
              outcomes: list[UnitOutcome], model_enabled: bool = False, tool_notes: list[str] | None = None,
              tool_scanned: dict[str, list[str]] | None = None, tool_failures: dict[str, str] | None = None,
-             advisory_notes: list[str] | None = None) -> str:
+             advisory_notes: list[str] | None = None, tool_configs: dict[str, str] | None = None) -> str:
     tool_notes = tool_notes or []
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
@@ -899,10 +907,12 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         coverage_states: list[tuple[str, str | None]] = []
         records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
                                    {str(m["specifier"]) for m in index.external_modules},
-                                   tool_scanned=tool_scanned, tool_failures=tool_failures)
+                                   tool_scanned=tool_scanned, tool_failures=tool_failures,
+                                   tool_configs=tool_configs)
         coverage_records: list[dict[str, Any]] = [
             {"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
-             "eligible_count": rec.eligible, "reviewed_count": rec.reviewed} for rec in records]
+             "eligible_count": rec.eligible, "reviewed_count": rec.reviewed,
+             "config_path": rec.config_path} for rec in records]
         for rec in records:
             # not_applicable and declared skips (no lockfile) carry their reason but do not make a run partial; a
             # check whose eligible files were not read does, and so does a framework that is not supported (ADR-017),
@@ -910,10 +920,10 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             coverage_states.append((rec.check_id, rec.reason if rec.state in ("failed", "skipped", "unsupported")
                                     and not rec.declared else None))
             c.execute(
-                text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,eligible_count,reviewed_count) "
-                     "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
+                text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,"
+                     "eligible_count,reviewed_count,config_path) VALUES (:p,:r,:s,:k,:st,:re,:e,:rv,:cp)"),
                 {"p": p, "r": r, "s": scope, "k": rec.check_id, "st": rec.state, "re": rec.reason,
-                 "e": rec.eligible, "rv": rec.reviewed})
+                 "e": rec.eligible, "rv": rec.reviewed, "cp": rec.config_path})
         # The model units' own coverage rows were committed with their activity (D6); the report merges
         # them with the capability records so its coverage says exactly what ran, model work included.
         for ag in analysis.agents:  # (D5) specialists and the reviewer appear in coverage like any check (TRX-05)
