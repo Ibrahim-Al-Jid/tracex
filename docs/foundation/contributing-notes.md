@@ -11,6 +11,9 @@ the ADRs and [structure.md](structure.md).
   any new capability.
 - Evidence stores locators and digests, never source snippets. Never log secrets.
 - Limits come from `configs/limits.json` only.
+- A document that names a repository path must name one that exists: `scripts/check_docs_paths.py` reads every
+  Markdown file and fails the `docs-paths` CI job on a stale one. Moving a path means updating every reference to
+  it in the same change.
 - The generated contract files (`contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts`)
   are committed and checked by CI. Regenerate them in the same commit as the change that moves them; never resolve a
   conflict in them by hand.
