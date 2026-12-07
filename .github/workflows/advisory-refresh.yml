@@ -1,3 +1,7 @@
+# Cadence: weekly, Mondays at 03:35 UTC, plus a manual run. Each run rebuilds both snapshots from the OSV export,
+# verifies them and opens one pull request with the changed data. The pull request carries the counts and the export
+# dates; the dated record of a refresh is written by hand under docs/foundation/live-runs/, because this workflow can
+# verify the archive against its manifest but cannot say what the refresh changed.
 name: Refresh advisory snapshots
 
 on:
