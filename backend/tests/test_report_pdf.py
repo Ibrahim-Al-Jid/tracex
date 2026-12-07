@@ -209,6 +209,16 @@ def test_a_partial_run_with_a_finding_leads_with_the_warning_then_the_finding() 
     assert texts[2] == "The other 19 checks did not apply to this source."
 
 
+def test_a_finding_is_the_subject_and_the_skipped_checks_keep_their_own_noun() -> None:
+    """With a finding as the subject, "and 3 were skipped" has nothing to attach to: the noun has to be there."""
+    body = _body()
+    body["status"] = "partial"
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 7, "skipped": 3, "failed": 0}
+    texts = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Verdict").lines]
+    assert texts[0] == ("Incomplete: 1 finding, worst severity medium, first in app.js:4, and 3 checks were skipped.")
+
+
 def test_a_completed_run_with_no_findings_reads_as_clean_and_says_nothing_about_incompleteness() -> None:
     body = _body()
     body["findings"] = []

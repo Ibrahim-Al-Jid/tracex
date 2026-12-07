@@ -166,7 +166,10 @@ def _did_not_run(counts: dict[str, Any]) -> tuple[str, tuple[str, ...]]:
         parts.append(f"{failed} check{'s' if failed != 1 else ''} failed")
         named.append("failed")
     if skipped:
-        parts.append(f"{skipped} {'was' if skipped == 1 else 'were'} skipped")
+        # The noun is spelled out only when no failed clause came first: "2 checks failed and 1 was skipped" carries its
+        # subject from the clause before it, and "and 3 were skipped" after a finding has nothing to attach to.
+        subject = f"{skipped} check{'s' if skipped != 1 else ''}" if not failed else str(skipped)
+        parts.append(f"{subject} {'was' if skipped == 1 else 'were'} skipped")
         named.append("skipped")
     return " and ".join(parts), tuple(named)
 
