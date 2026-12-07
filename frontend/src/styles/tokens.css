@@ -1,0 +1,92 @@
+/*
+ * TraceX design tokens. One accent ramp, one neutral ramp, one status ramp, light and dark.
+ *
+ * Every surface, text and status colour is a token here. A screen that needs a shade that does not exist adds it
+ * here first, and nothing outside this file carries a colour of its own. The workspace's decorative tints are
+ * derived from the same ramp with color-mix, so the shell cannot drift into a second palette.
+ */
+@theme {
+  --font-sans: "Inter var", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* surfaces */
+  --color-canvas: #0b0c0f;
+  --color-surface: #111318;
+  --color-surface-raised: #171a21;
+  --color-surface-hover: #1d2129;
+  --color-border: #262a33;
+  --color-border-strong: #3a404c;
+  /* form controls need 3:1 against their surface to be identifiable (WCAG 1.4.11) */
+  --color-border-control: #5c6474;
+
+  /* text */
+  --color-fg: #e8eaf0;
+  --color-fg-muted: #a2a9b8;
+  --color-fg-subtle: #7c8494;
+
+  /* accent */
+  --color-accent: #8b95ff;
+  --color-accent-strong: #6e7bff;
+  --color-accent-fg: #0b0c0f;
+  --color-accent-soft: #1c2038;
+
+  /* status */
+  --color-ok: #4ade9b;
+  --color-ok-soft: #10261d;
+  --color-warn: #f7b955;
+  --color-warn-soft: #2a2011;
+  --color-danger: #ff7b7b;
+  --color-danger-soft: #2b1416;
+  --color-info: #6cc0ff;
+  --color-info-soft: #10222f;
+
+  /* legacy names used by the stage-zero screens */
+  --color-brand: var(--color-accent-strong);
+  --color-brand-foreground: var(--color-accent-fg);
+  --color-muted: var(--color-surface-raised);
+
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+/*
+ * The shell's own tints. They read the ramp above rather than naming a colour, so the workspace is the same
+ * product as the public pages in both themes.
+ */
+:root {
+  --workspace-glow: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --workspace-rose: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  --workspace-edge: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  --rail-active-start: var(--color-accent-soft);
+  --rail-active-end: var(--color-surface-raised);
+  --rail-active-text: var(--color-fg);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --color-canvas: #f6f7f9;
+    --color-surface: #ffffff;
+    --color-surface-raised: #f1f3f7;
+    --color-surface-hover: #e9ecf2;
+    --color-border: #dde1e9;
+    --color-border-strong: #c3c9d6;
+    --color-border-control: #828b9e;
+    --color-fg: #12151c;
+    --color-fg-muted: #4d5668;
+    --color-fg-subtle: #5f6879;
+    --color-accent: #4b57d6;
+    --color-accent-strong: #3f4bc7;
+    --color-accent-fg: #ffffff;
+    --color-accent-soft: #e8eaff;
+    --color-ok: #10704f;
+    --color-ok-soft: #e2f6ee;
+    --color-warn: #8a5a00;
+    --color-warn-soft: #fdf1da;
+    --color-danger: #b3202b;
+    --color-danger-soft: #fdecec;
+    --color-info: #0f5f96;
+    --color-info-soft: #e4f2fb;
+  }
+}
