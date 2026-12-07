@@ -53,6 +53,14 @@ describe("reviews list", () => {
 
     const main = within(await screen.findByRole("main"));
     expect(await main.findByText("2 reviews of this project")).toBeInTheDocument();
+
+    // The reviews are a table, so a column can be read down: when, what state, and which review it is.
+    const table = main.getByRole("table", { name: "Reviews of this project, newest first" });
+    const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent?.trim());
+    expect(headers).toEqual(["When", "State", "Review", "Actions"]);
+    // When is the finish time the list carries; a review that has not ended says so rather than showing a blank.
+    expect(within(table).getByText("Not finished")).toBeInTheDocument();
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(main.getByText("completed")).toBeInTheDocument();
     expect(main.getByText("failed")).toBeInTheDocument();
     expect(main.getByText("The review stopped early.")).toBeInTheDocument();

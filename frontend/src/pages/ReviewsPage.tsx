@@ -1,7 +1,7 @@
 // Owner 2, M2: the reviews of one project, in one place, so a review can be found without going through the overview
 // or remembering a scan id (REQ-004).
-import { ArrowRight, ChevronRight, PlayCircle, ScrollText } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { ChevronRight, PlayCircle } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { PageHeader } from "../components/ui/page-header";
@@ -23,6 +23,7 @@ const runTone: Record<string, BadgeTone> = {
 export function ReviewsPage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
+  const navigate = useNavigate();
   const scans = useScans(projectId);
   const reviews = scans.data?.items ?? [];
 
@@ -76,35 +77,51 @@ export function ReviewsPage() {
       )}
 
       {reviews.length > 0 && (
-        <ul className="tx-panel mt-5 p-1">
-          {reviews.map((r) => (
-            <li key={r.scan_id} className="tx-project-row flex flex-wrap items-center gap-3 rounded-lg px-4 py-3">
-              <span aria-hidden="true" className="tx-icon-tile size-9"><ScrollText size={16} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm text-fg">{r.message}</span>
-                <span className="mt-0.5 block font-mono text-xs text-fg-subtle">
-                  {r.ended_at !== null ? `Ended ${formatDate(r.ended_at)}` : `Review ${r.scan_id}`}
-                </span>
-              </span>
-              <Badge tone={runTone[r.state] ?? "neutral"}>{r.state}</Badge>
-              <span className="flex flex-wrap items-center gap-2">
-                <Button variant="ghost" size="sm" asChild>
-                  <Link to={`/projects/${projectId}/scans/${r.scan_id}`} aria-label={`Open review ${r.scan_id}`}>
-                    <ScrollText size={14} aria-hidden="true" /> Open
-                  </Link>
-                </Button>
-                {/* One action for a finished review: its results, which are the report and the findings in one place. */}
-                {(r.state === "completed" || r.state === "partial") && (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link to={`/projects/${projectId}/reviews/${r.scan_id}`} aria-label={`Results of review ${r.scan_id}`}>
-                      Results <ArrowRight size={14} aria-hidden="true" />
-                    </Link>
-                  </Button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-5 overflow-x-auto rounded-lg border border-border bg-surface">
+          <table className="tx-data-table w-full text-left text-sm">
+            <caption className="sr-only">Reviews of this project, newest first</caption>
+            <thead>
+              <tr>
+                <th scope="col">When</th>
+                <th scope="col">State</th>
+                <th scope="col">Review</th>
+                <th scope="col"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {reviews.map((r) => {
+                const finished = r.state === "completed" || r.state === "partial";
+                // A finished review opens its results; one that is still going or stopped opens its own screen.
+                const opens = finished
+                  ? `/projects/${projectId}/reviews/${r.scan_id}`
+                  : `/projects/${projectId}/scans/${r.scan_id}`;
+                return (
+                  <tr key={r.scan_id} className="cursor-pointer border-t border-border hover:bg-surface-2" onClick={() => navigate(opens)}>
+                    <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
+                      {r.ended_at !== null ? formatDate(r.ended_at) : "Not finished"}
+                    </td>
+                    <td className="px-4 py-3"><Badge tone={runTone[r.state] ?? "neutral"}>{r.state}</Badge></td>
+                    <td className="px-4 py-3 text-fg">{r.message}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      {/* The row opens on a click; these are the controls a keyboard reaches, so they stop the row's own
+                          handler from firing a second navigation. */}
+                      <span className="inline-flex items-center gap-3" onClick={(event) => event.stopPropagation()}>
+                        <Link to={`/projects/${projectId}/scans/${r.scan_id}`} aria-label={`Open review ${r.scan_id}`} className="text-fg-muted hover:text-fg">
+                          Open
+                        </Link>
+                        {finished && (
+                          <Link to={opens} aria-label={`Results of review ${r.scan_id}`} className="text-accent hover:underline">
+                            Results
+                          </Link>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
