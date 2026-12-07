@@ -74,7 +74,7 @@ export function UploadPanel({ projectId, embedded = false }: { projectId: string
   return (
     <section aria-labelledby="upload-h" className={embedded ? "" : "tx-panel p-5"}>
       {embedded ? (
-        <h3 id="upload-h" className="text-sm font-semibold">1. Upload source</h3>
+        <h3 id="upload-h" className="text-sm font-semibold">Upload source</h3>
       ) : (
         <h2 id="upload-h" className="text-base font-semibold">Upload source</h2>
       )}
