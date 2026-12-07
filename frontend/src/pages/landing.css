@@ -98,7 +98,7 @@
 .landing-actions { flex-wrap: wrap; gap: .75rem; margin-top: 1.4rem; }
 
 .landing-scene {
-  --scene-height: clamp(22rem, calc(100svh - 15.5rem), 37rem);
+  --scene-height: clamp(17rem, calc(100svh - 24rem), 30rem);
   display: grid;
   place-items: center;
   min-width: 0;
@@ -175,15 +175,18 @@
 .landing-detail-icon { color: var(--color-accent); }
 .landing-detail h2 { margin: .65rem 0 .5rem; font-size: var(--text-lg); font-weight: 690; letter-spacing: -.028em; }
 .landing-detail p + p { margin-top: .65rem; }
-.landing-detail :target {
+/* The anchor lands on the block itself, so the rule has to name it rather than something inside it. */
+.landing-detail:target {
   outline: 1px solid var(--color-accent);
   outline-offset: .3rem;
   border-radius: .15rem;
 }
 
+/* The entrance moves the block and nothing else. An opacity ramp leaves the text unreadable for the first frames, and
+   a screenshot, a print or a slow first paint then shows an empty band where the explanation should be. */
 @keyframes landing-enter {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(12px); }
+  to { transform: translateY(0); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .landing-hero-copy { animation: landing-enter 540ms ease-out both; }
@@ -194,13 +197,6 @@
   .landing-capability:nth-child(3) { animation-delay: 250ms; }
   html:has(.landing-home) { scroll-behavior: smooth; }
 
-  @supports (animation-timeline: view()) {
-    .landing-details {
-      animation: landing-enter linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 65%;
-    }
-  }
 }
 
 .login-header {

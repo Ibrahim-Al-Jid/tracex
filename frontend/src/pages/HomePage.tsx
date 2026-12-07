@@ -45,16 +45,6 @@ export function HomePage() {
           </div>
         </section>
 
-        <section className="landing-capabilities landing-wrap" id="capabilities" aria-label="Capabilities">
-          {capabilities.map(({ icon: Icon, title, description, href }) => (
-            <a className="landing-capability" href={href} key={title}>
-              <span className="landing-symbol"><Icon size={20} strokeWidth={1.65} aria-hidden="true" /></span>
-              <div><h2>{title}</h2><p>{description}</p></div>
-              <ArrowDownRight size={16} aria-hidden="true" className="landing-capability-arrow" />
-            </a>
-          ))}
-        </section>
-
         <div className="landing-details landing-wrap" id="how-it-works">
           <section className="landing-detail" aria-labelledby="inputs-h">
             <GitBranch className="landing-detail-icon" size={20} aria-hidden="true" />
@@ -74,6 +64,16 @@ export function HomePage() {
             <p>Projects are private. Code sharing is off by default and requires your opt-in and a model connection for the review.</p>
           </section>
         </div>
+        <section className="landing-capabilities landing-wrap" id="capabilities" aria-label="Capabilities">
+          {capabilities.map(({ icon: Icon, title, description, href }) => (
+            <a className="landing-capability" href={href} key={title}>
+              <span className="landing-symbol"><Icon size={20} strokeWidth={1.65} aria-hidden="true" /></span>
+              <div><h2>{title}</h2><p>{description}</p></div>
+              <ArrowDownRight size={16} aria-hidden="true" className="landing-capability-arrow" />
+            </a>
+          ))}
+        </section>
+
       </main>
 
       <footer className="landing-footer landing-wrap">
