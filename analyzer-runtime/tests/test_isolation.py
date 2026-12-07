@@ -284,7 +284,7 @@ def test_advisory_snapshot_is_read_only_and_network_stays_closed(dirs) -> None:
 
 def test_request_cannot_redirect_the_advisory_database(dirs) -> None:
     """A request may not set the OSV database location: only variables a tool definition allows are accepted."""
-    res = run_runner(base(dirs, tool_id="osv-scanner", tool_root="/nonexistent", tool_dir=str(REPO / "tool-definitions"),
+    res = run_runner(base(dirs, tool_id="osv-scanner", tool_root="/nonexistent", tool_dir=str(REPO / "engine" / "tools"),
                           env={"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/tmp/attacker-db"}))
     assert res["status"] == "rejected" and "not allowed" in res["error"]
 

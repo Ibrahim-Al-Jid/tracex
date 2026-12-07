@@ -15,7 +15,7 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 
 @pytest.fixture()
 def repo_copy(tmp_path: Path) -> Path:
-    for d in ("engine", "capabilities", "tool-definitions", "rules"):
+    for d in ("engine", "capabilities", "rules"):
         shutil.copytree(repo_root() / d, tmp_path / d)
     return tmp_path
 
@@ -104,7 +104,7 @@ def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo
     assert d0 == capability_digest(load_registry(repo_copy), cap)  # deterministic
     assert d0 != capability_digest(base, "CAP-WK-016-cors-any-origin-credentials")
     # a new tool version changes the digest of every capability that runs on it
-    _edit(repo_copy / "tool-definitions/semgrep.json", lambda d: d.update(version="9.9.9"))
+    _edit(repo_copy / "engine/tools/semgrep.json", lambda d: d.update(version="9.9.9"))
     bumped = load_registry(repo_copy)
     assert capability_digest(bumped, cap) != d0 and pack_digest(bumped, "configuration") != pack_digest(base, "configuration")
     # so does a changed weakness definition

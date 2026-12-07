@@ -25,7 +25,7 @@ def build(pack: Path) -> dict:
     # A pack can also hold rules built into its tool (no rule file): the tool definition declares them, so they are
     # part of the manifest and change with it.
     tool_id = old.get("tool_id")
-    for tool_file in sorted((ROOT / "tool-definitions").glob("*.json")):
+    for tool_file in sorted((ROOT / "engine" / "tools").glob("*.json")):
         tool = json.loads(tool_file.read_text())
         if tool.get("rule_pack") == pack.name:
             tool_id = tool["id"]
