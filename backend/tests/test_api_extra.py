@@ -254,32 +254,39 @@ def test_model_connection_states_match_blueprint(env):  # noqa: F811
     assert "ck_model_connections_status" in str(rejected.value)
 
 
-def test_two_publishes_on_one_day_are_numbered_and_a_failed_one_consumes_none(env):  # noqa: F811
-    """The number that names a downloaded file is stamped at publish, so two reports cannot share it and a publish
-    that fails leaves the next one where it was."""
-    eng, store, login = env
-    cl, h = login("a")
+def _publish_and_ordinal(env, cl, h, project_id: str, asset_id: str, key: str) -> int:  # noqa: F811
+    """Publish the positive fixture through the real path, and return the number that publish was stamped with."""
+    eng, store = env[0], env[1]
     reg, limits = load_registry(), load_limits()
+    upload = cl.post(f"/v1/projects/{project_id}/upload-intents", headers=h,
+                     json={"asset_id": asset_id, "expected_size": len(fixture_zip("positive")),
+                           "expected_digest": hashlib.sha256(fixture_zip("positive")).hexdigest()})
+    assert upload.status_code == 201, upload.text
+    assert cl.put(upload.json()["upload_url"], headers=h, content=fixture_zip("positive")).status_code == 204
+    assert cl.post(f"/v1/projects/{project_id}/artifacts/finalize", headers=h,
+                   json={"intent_id": upload.json()["id"]}).status_code in (200, 201)
+    cl.post(f"/v1/projects/{project_id}/scans", json={"asset_id": asset_id}, headers={**h, "Idempotency-Key": key})
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW)
+    with eng.connect() as c:
+        return c.execute(text("SELECT ordinal FROM reports WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
+
+
+def test_two_publishes_on_one_day_are_numbered(env):  # noqa: F811
+    """The number that names a downloaded file is stamped at publish, so two reports cannot share it."""
+    cl, h = env[2]("a")
     pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
+    assert _publish_and_ordinal(env, cl, h, pid, aid, "key-ord-0001") == 1
+    assert _publish_and_ordinal(env, cl, h, pid, aid, "key-ord-0002") == 2
 
-    def publish(key: str) -> int:
-        upload = cl.post(f"/v1/projects/{pid}/upload-intents", headers=h,
-                         json={"asset_id": aid, "expected_size": len(fixture_zip("positive")),
-                               "expected_digest": hashlib.sha256(fixture_zip("positive")).hexdigest()})
-        assert upload.status_code == 201, upload.text
-        assert cl.put(upload.json()["upload_url"], headers=h, content=fixture_zip("positive")).status_code == 204
-        assert cl.post(f"/v1/projects/{pid}/artifacts/finalize", headers=h,
-                       json={"intent_id": upload.json()["id"]}).status_code in (200, 201)
-        cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": key})
-        with eng.begin() as c:
-            job = leases.claim_next(c, "w1", NOW, 60)
-        process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW)
-        with eng.connect() as c:
-            return c.execute(text("SELECT ordinal FROM reports WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
 
-    assert publish("key-ord-0001") == 1
-    assert publish("key-ord-0002") == 2
-    # A publish that fails rolls back: the row it would have written is gone, so the next one takes the next number.
+def test_a_failed_publish_leaves_the_next_number_free(env):  # noqa: F811
+    """A publish that fails rolls back and leaves no row, so the next one takes the number it would have taken."""
+    eng = env[0]
+    cl, h = env[2]("a")
+    pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
+    assert _publish_and_ordinal(env, cl, h, pid, aid, "key-ord-0001") == 1
     with eng.begin() as c:
         before = c.execute(text("SELECT count(*) FROM reports WHERE project_id=:p"), {"p": pid}).scalar_one()
     with pytest.raises(IntegrityError), eng.begin() as c:
