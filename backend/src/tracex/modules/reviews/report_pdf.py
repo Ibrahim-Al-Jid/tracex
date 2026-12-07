@@ -181,27 +181,21 @@ def _exclusion_line(body: dict[str, Any]) -> Line | None:
 
 
 def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple[Line, ...]:
+    """The counts a reader needs and nothing they already read in the sentence above.
+
+    Findings and validation share one line; the check states share the next, in the words a person reads rather than
+    the record's state names. A state with no checks still says zero, so two runs can be compared line for line.
+    """
     counts = (body.get("coverage") or {}).get("counts") or {}
     severity_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "severity").items()) or "none"
     validation_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "validation_state").items()) or "none"
-    checks_words = ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "none"
-    lines = [
-        Line(f"Findings: {len(findings)} ({severity_words})", size=10.0, bold=True),
-        Line(f"Validation: {validation_words}"),
-        Line(f"Checks: {checks_words}"),
-    ]
-    not_applicable = int(counts.get("not_applicable", 0) or 0)
-    not_run = {k: int(v) for k, v in counts.items() if k not in ("executed", "not_applicable") and v}
-    if not_run:
-        words = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(not_run.items()))
-        sentence = f"{words} and {not_applicable} not applicable to this source"
-    elif not_applicable:
-        sentence = f"every registered check ran, and {not_applicable} did not apply to this source"
-    else:
-        sentence = "every registered check ran on this source"
-    # No pointer to a Coverage section: the paper does not carry one, and the closing line says where it is.
-    lines.append(Line(f"Coverage: {sentence}."))
-    return tuple(lines)
+    states = [("failed", int(counts.get("failed", 0) or 0)),
+              ("skipped", int(counts.get("skipped", 0) or 0)),
+              ("not applicable", int(counts.get("not_applicable", 0) or 0))]
+    return (
+        Line(f"Findings: {len(findings)} ({severity_words}); validation: {validation_words}"),
+        Line("Checks: " + ", ".join(f"{count} {word}" for word, count in states)),
+    )
 
 
 def _slug(text: str) -> str:
@@ -237,10 +231,10 @@ def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
     """Refuse to draw a verdict count whose reason is nowhere on the paper.
 
     Since report-2 the publish path guarantees a limitation line for every check that did not execute and did not
-    simply not apply (the backstop in the pipeline names any the specific lines missed). The paper no longer carries the
-    coverage table, so that guarantee is the only place the reason can appear. If a body breaks it, the render fails
-    and names the check, rather than printing a count a reader cannot explain. Bodies from before report-2 predate the
-    guarantee and are rendered as they are.
+    simply not apply (the backstop in the pipeline names any the specific lines missed). The paper no longer carries
+    the coverage table, so that guarantee is the only place the reason can appear. If a body breaks it, the render
+    fails and names the check rather than printing a count a reader cannot explain. Bodies from before report-2
+    predate the guarantee and render as they are.
     """
     if str(body.get("schema_version") or "") != REPORT_SCHEMA_WITH_REASONS:
         return
