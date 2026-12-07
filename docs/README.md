@@ -1,9 +1,83 @@
-# TraceX engineering documentation
-Start with [Blueprint](blueprint/README.md), then [roadmap](status.md), [project status](status.md), and [requirements traceability](requirements-traceability.md).
+# TraceX documentation
 
-- [Architecture decisions](adr/README.md): stable decision IDs; gaps in numbering are intentional.
-- [Foundation boundary](foundation/phase-boundary.md), [local Docker](operations.md), [known gaps](gaps.md), [operations](operations.md).
-- [Agents and orchestration](architecture.md), [hybrid integration](security.md), [tool and capability inventory](security.md).
-- [Functional testing](quality.md), [authorization matrix](security.md), [security invariant test map](quality.md).
+The map. Every document in this folder, one line each, so a reader can tell what exists without listing the tree.
 
-Phase-specific plans are in `phases/`. Existing dated engineering records are preserved where relevant; they describe their original execution scope and may not reflect later changes. The live runs of 6 December 2026, with the reports they produced, are under [foundation/live-runs](records/live-runs/); beyond those, no fresh test execution is claimed for the dated pages.
+## Start here
+
+- [Blueprint](blueprint/README.md): the design baseline, eight chapters. What the product is meant to be. Every chapter
+  opens by saying that implementation status must be verified in the product repository, and that is the point: design
+  lives here, what is true of the code lives in [gaps.md](gaps.md) and [requirements-traceability.md](requirements-traceability.md).
+- [architecture.md](architecture.md): how the system is built. The backend layout and what each module owns, then the
+  agent layer that reads what the deterministic pipeline finds.
+- [status.md](status.md): where the work stands. A dated snapshot, the roadmap, and what each of the six phases carries.
+- [gaps.md](gaps.md): the honest ledger. What has never run, what is known to be wrong, and what a claim elsewhere does
+  not cover.
+- [requirements-traceability.md](requirements-traceability.md): one row per requirement, naming the module or test that
+  proves it.
+
+## The living pages
+
+- [operations.md](operations.md): running it. Probes and alerts, the Docker stack, the checks that need a key or a
+  deployment, the connection and cost budgets, the image scan.
+- [quality.md](quality.md): what is tested and what the tests do not prove. Test families and journeys, the security
+  invariant map, the web regression checklist, the accessibility audit.
+- [security.md](security.md): the authorization matrix, the tool and capability coverage, and the hybrid integration
+  path that reads source and dependencies through a model.
+
+## Decisions
+
+- [adr/README.md](adr/README.md): the architecture decision records, 40 of them, numbered and append-only. The index says
+  which numbers are vacant and why.
+
+## Records
+
+Dated, and meant to grow. Each file is named with the day it was written and says what ran and what did not.
+
+- [records/live-runs/](records/live-runs/): one record per live run, with the reports it produced where a run produced
+  one.
+- [records/ci-failures/](records/ci-failures/): what a red CI run was, what was measured, and what was done about it.
+
+## Subsystem pages
+
+The merges that made the seven living pages above did not cover these, and each one is still the only home for what it
+holds: a subsystem's rules, a decision log, or a review of one part of the code. Folding them into the pages above is
+open work, and the plan that describes it says to do it opportunistically, in the pull request that already touches the
+file.
+
+- [foundation/contributing-notes.md](foundation/contributing-notes.md): the rules for changing this repository. Read it
+  before a first commit.
+- [foundation/phase-boundary.md](foundation/phase-boundary.md): what is Foundation 0 reference spike and what Phase 1
+  replaces.
+- [foundation/dependency-scan.md](foundation/dependency-scan.md): the OSV-Scanner path, the pinned advisory snapshot and
+  the second tool (Phase 1.2).
+- [foundation/model-gateway.md](foundation/model-gateway.md): the provider adapters, the secret store, verification,
+  pricing and the budget (Phase 1.3).
+- [foundation/exposure-rule-check.md](foundation/exposure-rule-check.md): exposure escalation from a declaration, what is
+  checked and what cannot be (ADR-036).
+- [foundation/github-intake.md](foundation/github-intake.md): the read-only GitHub App intake, and the one-click install
+  flow that replaced typing an installation id (Phase 1.5).
+- [foundation/github-live-check.md](foundation/github-live-check.md): the GitHub intake live check, stage B.
+- [foundation/idempotency.md](foundation/idempotency.md): the behaviour of `Idempotency-Key` on every side-effect
+  mutation.
+- [foundation/parallel-analysis.md](foundation/parallel-analysis.md): bounded parallel static analysis and what it
+  measured (Phase 1.6).
+- [foundation/review-activity.md](foundation/review-activity.md): persisted review activity, checkpoints and partial
+  recovery.
+- [foundation/validation-ceiling.md](foundation/validation-ceiling.md): what the validation ceiling was, and what lifted
+  it.
+- [foundation/real-model-journey.md](foundation/real-model-journey.md): how to run the real-model journey, and what it
+  needs.
+- [foundation/r16-review-passes.md](foundation/r16-review-passes.md): the review passes over the R1.6 work, one row per
+  pass.
+- [foundation/security-regression.md](foundation/security-regression.md): the security regression review.
+- [foundation/licence-decisions.md](foundation/licence-decisions.md): dependency and licence decisions in the order they
+  were made, with the date and the re-review trigger for each.
+- [foundation/version-manifest.json](foundation/version-manifest.json): every dependency's version and licence, generated
+  and checked by `scripts/version_manifest.py`.
+- [foundation/dead-files.md](foundation/dead-files.md): the report that had to exist before anything was deleted.
+
+## How this stays true
+
+`scripts/check_docs_paths.py` reads every Markdown file in the repository and fails the `docs-paths` CI job when one
+names a repository path that does not exist. Moving a path means updating every reference to it in the same change, and
+adding a document here in the same change too.
