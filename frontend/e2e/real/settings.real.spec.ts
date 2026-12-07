@@ -14,6 +14,8 @@ test.beforeAll(async ({ request }) => {
 test("keeps the code-sharing choice the server stored", async ({ page }) => {
   await signInAs(page, email);
   await page.getByRole("link", { name: "Settings" }).click();
+  // Code sharing has its own address now; settings opens on the model connections.
+  await page.getByRole("link", { name: "Code sharing" }).click();
   const toggle = page.getByLabel("Send source code to the model");
   await expect(toggle).not.toBeChecked();
   await expect(page.getByRole("heading", { name: /Code sharing/ })).toContainText("off");
