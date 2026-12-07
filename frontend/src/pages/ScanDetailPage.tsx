@@ -29,7 +29,29 @@ export function ScanDetailPage() {
   const q = useScanStatus(projectId, scanId);
   const cancel = useCancelScan(projectId, scanId);
 
-  if (q.isPending) return <p role="status">Loading…</p>;
+  // The page's own shape while it loads: a header line, the tabs, and the activity panel with its rows. A bare
+  // "Loading…" jumped the layout on every arrival, so the review appeared to move when it had not.
+  if (q.isPending) {
+    return (
+      <section aria-busy="true">
+        <p role="status" className="sr-only">Loading this review…</p>
+        <div aria-hidden="true" className="animate-pulse">
+          <div className="h-3 w-40 rounded-sm bg-surface-raised" />
+          <div className="mt-4 h-7 w-64 rounded-sm bg-surface-raised" />
+          <div className="mt-3 h-3 w-52 rounded-sm bg-surface-raised" />
+          <div className="mt-6 flex gap-2">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-4 w-20 rounded-sm bg-surface-raised" />)}
+          </div>
+          <div className="tx-panel mt-5 px-5 py-4">
+            <div className="h-3 w-32 rounded-sm bg-surface-raised" />
+            <div className="mt-4 space-y-3">
+              {[0, 1, 2].map((i) => <div key={i} className="h-4 w-full rounded-sm bg-surface-raised" />)}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
   if (q.error instanceof ApiError && q.error.status === 404) {
     return <p role="alert">This scan does not exist or you do not have access.</p>;
   }
