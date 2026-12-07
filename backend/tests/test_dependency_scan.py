@@ -69,8 +69,9 @@ def test_registry_knows_both_new_tools_and_is_valid():
 
 def test_dangling_builtin_rule_is_detected(tmp_path):
     for d in ("engine", "capabilities", "rules"):
-        shutil.copytree(REPO / d, tmp_path / d)
-    (tmp_path / "capabilities" / "CAP-WK-002-npm-lockfile.json").unlink()
+        if (REPO / d).is_dir():  # capabilities/ goes away when the last check has moved
+            shutil.copytree(REPO / d, tmp_path / d)
+    shutil.rmtree(tmp_path / "engine" / "checks" / "CAP-WK-002-npm-lockfile")
     assert any("not referenced by any capability" in e for e in load_registry(tmp_path).errors)
 
 
