@@ -8,9 +8,6 @@ useDefault = true
 [allowlist]
 description = "Synthetic test fixtures and content digests (checked by hand: none is a live credential)"
 paths = [
-  # Generated check records: the record lists its rule files by SHA-256 digest, which the generic-api-key rule reads as
-  # a credential. Nothing else lives in a check.json, so a real credential there would fail the rest of the registry.
-  '''^engine/checks/[^/]+/check\.json$''',
   # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.
   '''^backend/tests/test_d5_units\.py$''',
   '''^backend/tests/test_d7_model_scope\.py$''',
