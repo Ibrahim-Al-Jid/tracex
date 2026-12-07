@@ -26,4 +26,4 @@ by the ADR-036 amendment of 2026-12-04. The matrix test now takes the evidence c
 
 ## Not covered
 
-That the owner's declaration is true. Exposure is never derived from a port, a framework or a configuration (known-gaps, ADR-036).
+That the owner's declaration is true. Exposure is never derived from a port, a framework or a configuration (docs/gaps.md, ADR-036).
