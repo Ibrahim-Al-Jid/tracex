@@ -84,7 +84,7 @@ real toolchain, so it runs only where Semgrep and bubblewrap are available).
 ## Seams recorded, not invented
 
   Phase 1.4 do not exist in this repository; the `ModelUnit` seam is where they plug in, and
-  `known-gaps.md` records it.
+  `docs/gaps.md` records it.
 - `ModelUnit.execute` receives the shared budget, the stable request id and the attempt's usage
   sink; the gateway wiring behind it (adapters, connection selection) is D5's.
 - The budget restore assumes `model_usage` rows reconcile with what the budget charged (one row per
