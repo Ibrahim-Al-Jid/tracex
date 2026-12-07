@@ -15,6 +15,7 @@ says which state it is in, in bold, so the table is the record of why the layout
 what is still to come; section 4 lists what is actually left. It is kept as it was written, one heading level down,
 because the reasoning per move is what makes a later change to the same module arguable.
 
+<!-- docs-paths: historical -->
 The engine move changes one thing this proposal assumed: the detection knowledge moves out of `capabilities/`, `rules/`,
 `tool-definitions/` and `knowledge/` into one `engine` folder at the top of the tree, so the paths in the rows below that name those four are
 where the modules were, not where they are going.
