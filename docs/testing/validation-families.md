@@ -28,3 +28,4 @@ behind its observation is only `implemented`, whatever its family says. That is 
 |---|---|---|---|
 | WK-001 | `rule` | a session cookie setting that turns Secure off | yes: `CAP-WK-001-express-session` is `supported` |
 | WK-002 | `advisory` | a resolved version that matches a pinned advisory | no: both capabilities behind it are `implemented` |
+| WK-003 | `rule` | an install-time lifecycle script or an unpinned range in package.json | no: both capabilities behind it are `implemented` |

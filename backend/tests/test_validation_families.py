@@ -153,3 +153,16 @@ WK_002 = Case(
 
 def test_wk_002_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_002.check()
+
+# --- WK-003: an install-time lifecycle script or an unpinned range in package.json
+
+WK_003 = Case(
+    "WK-003",
+    "rule",
+    "CAP-WK-003-npm-lifecycle-script",
+    rule_id="ic.npm.lifecycle-script",
+)
+
+
+def test_wk_003_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_003.check()
