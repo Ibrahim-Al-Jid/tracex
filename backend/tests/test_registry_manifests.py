@@ -109,6 +109,29 @@ def test_duplicate_ids_are_rejected(repo_copy: Path) -> None:
     assert any("duplicate id WK-014" in e for e in load_registry(repo_copy).errors)
 
 
+def test_a_toml_config_changes_the_digest_a_cache_keys_on(repo_copy: Path) -> None:
+    """A tool whose behaviour a config file changes keeps that file beside its rules, and the digest covers it.
+
+    gitleaks reads TOML, so a pack or check folder that globbed only *.yml would let a config edit reuse results
+    computed under the old config.
+    """
+    cap = "CAP-WK-001-express-session"
+    folder = _record(repo_copy, cap).parent / "rules"
+    before = capability_digest(load_registry(repo_copy), cap, repo_copy)
+    (folder / "gitleaks.toml").write_text("[allowlist]\ndescription = 'x'\n", encoding="utf-8")
+    _edit(_record(repo_copy, cap), lambda d: d["rules"].update({"gitleaks.toml": "sha256:" + file_sha256(folder / "gitleaks.toml")}))
+    assert load_registry(repo_copy).errors == []
+    after = capability_digest(load_registry(repo_copy), cap, repo_copy)
+    assert after != before
+    (folder / "gitleaks.toml").write_text("[allowlist]\ndescription = 'y'\n", encoding="utf-8")
+    errs = load_registry(repo_copy).errors
+    assert any("gitleaks.toml changed since check.json was written" in e for e in errs)
+    # and a pack manifest digests a config file the same way
+    pack = repo_copy / "rules" / "internal-checks"
+    (pack / "gitleaks.toml").write_text("[allowlist]\n", encoding="utf-8")
+    assert any("gitleaks.toml is not listed in the manifest" in e for e in load_registry(repo_copy).errors)
+
+
 def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo_copy: Path) -> None:
     cap = "CAP-WK-014-express-session-httponly"
     other = "CAP-WK-016-cors-any-origin-credentials"
