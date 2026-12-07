@@ -114,7 +114,7 @@ def test_a_language_nobody_vetted_is_not_visible(language: str) -> None:
     assert _excluded(_file("file.data", language)) == {"file.data": UNSUPPORTED_LANGUAGE}
 
 
-def test_the_plan_reads_the_answer_once_per_call(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_nothing_in_the_request_path_can_widen_the_set(monkeypatch: pytest.MonkeyPatch) -> None:
     """The data decides, not a caller: nothing in the request path can widen the set."""
     monkeypatch.setattr(scope, "MODEL_SCOPE", scope.ModelLanguages(frozenset({"python"}), ()))
     assert _excluded(_file("app.py", "python"), _file("app.js", "javascript")) == {
