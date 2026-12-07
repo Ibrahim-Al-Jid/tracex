@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "The languages TraceX reads, the extensions each one owns, and whether a model request may contain it. The extensions are the ones the code already maps to a language, so a language with no entry here does not exist for the scanner or for the model. The parser a language is read with is part of the language step and is not named in this file yet. model_visible is the whole of the model scope: true means a model request may contain that language, false means it may not, and a language that records no flag while other languages record one is refused as well, so the file cannot widen the scope by leaving a flag out.",
+  "note": "The languages TraceX reads, the extensions each one owns, and whether a model request may contain it. The extensions are the ones the code already maps to a language, so a language with no entry here does not exist for the scanner or for the model. The parser a language is read with is part of the language step and is not named in this file yet. model_visible is the whole of the model scope: true means a model request may contain that language, false means it may not, and a language that records no flag while other languages record one is refused as well, so the file cannot widen the scope by leaving a flag out. analysed is the scanner side: true means the language is analysed as source and its files are planned into a scan, false means it is inventoried and handed to the deterministic tools but not analysed as source. A language that records no analysed flag while other languages record one is refused as well.",
   "languages": {
     "javascript": {
       "extensions": [
@@ -9,26 +9,30 @@
         ".mjs",
         ".cjs"
       ],
-      "model_visible": true
+      "model_visible": true,
+      "analysed": true
     },
     "typescript": {
       "extensions": [
         ".ts",
         ".tsx"
       ],
-      "model_visible": true
+      "model_visible": true,
+      "analysed": true
     },
     "python": {
       "extensions": [
         ".py"
       ],
-      "model_visible": true
+      "model_visible": true,
+      "analysed": true
     },
     "json": {
       "extensions": [
         ".json"
       ],
-      "model_visible": false
+      "model_visible": false,
+      "analysed": false
     }
   }
 }

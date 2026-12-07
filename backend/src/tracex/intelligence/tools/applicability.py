@@ -20,6 +20,7 @@ from typing import Any
 
 from tracex.intelligence.tools.registry import ANY_LANGUAGE, Registry
 from tracex.intelligence.tools.vocabulary import ecosystems
+from tracex.modules.ingestion.languages import languages
 
 MAX_READ_BYTES = 2 * 1024 * 1024  # a larger source file is still analysed; it is just not read for import detection
 MINIFIED = re.compile(r"\.min\.(js|mjs|cjs)$", re.IGNORECASE)
@@ -110,7 +111,7 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
     plan = ScanPlan()
     analysable: list[Any] = []
     for f in sorted(files, key=lambda x: x.path):
-        if f.language not in ("javascript", "typescript", "python"):
+        if f.language not in languages().analysed:
             continue  # not a source language TraceX analyses: out of scope, not an exclusion
         why = exclusion_reason(f.path)
         if why:
