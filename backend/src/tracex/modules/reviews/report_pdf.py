@@ -43,16 +43,25 @@ def _schema_version(body: dict[str, Any]) -> int | None:
         return None
 
 
-def _reason_guarantee_applies(body: dict[str, Any]) -> bool:
-    """Whether this body is held to "every check that did not run has its reason on the page".
+#: What the renderer does with the reason guarantee for one body.
+ENFORCE: Final = "enforce"   # report-2 and later: a body that breaks it does not render
+DEGRADE: Final = "degrade"   # schema unreadable: render, and say on the page that it cannot be confirmed
+SKIP: Final = "skip"         # report-0 or report-1: predates the guarantee, renders as it is
 
-    It holds for report-2 and later. A body that says it is report-0 or report-1 predates the guarantee and renders as
-    it is. A body that does not say which schema it is does not get to claim it predates anything: it is held to the
-    guarantee, because the alternative is a body nobody can place slipping past a guarantee this renderer advertises.
+
+def _reason_guarantee(body: dict[str, Any]) -> str:
+    """How the reason guarantee applies to this body: enforced, degraded to a visible statement, or skipped.
+
+    It is enforced for report-2 and later. A body that says it is report-0 or report-1 predates the guarantee and
+    renders as it is. A body that does not say which schema it is does not get to claim it predates anything, so the
+    guarantee still applies to it; but it degrades to a statement on the page rather than an exception, because a
+    historical report nobody can open is worse than one that says what it cannot confirm.
     """
     version = _schema_version(body)
     minimum = _schema_version({"schema_version": REPORT_SCHEMA_WITH_REASONS}) or 0
-    return version is None or version >= minimum
+    if version is None:
+        return DEGRADE
+    return ENFORCE if version >= minimum else SKIP
 
 #: Where the per-check detail lives, said once at the end: the paper carries the verdict, not the reference table.
 CLOSING_LINE: Final = "Every check is listed in the app, with why it failed, was skipped or did not apply."
@@ -313,15 +322,29 @@ def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
     the coverage table, so that guarantee is the only place the reason can appear. If a body breaks it, the render
     fails and names the check rather than printing a count a reader cannot explain. Bodies from before report-2
     predate the guarantee and render as they are.
+
+    A body whose schema cannot be read is held to the guarantee but degrades instead of failing: it renders with a
+    statement on the page saying the guarantee cannot be confirmed for it, and naming any check that has no reason.
+    A report a reader cannot open is worse than one that says what it cannot confirm, and a body that cannot say which
+    schema it is has not earned the benefit of the doubt a report-0 body gets.
     """
     # DEFECT FIX, not a side effect of report-3: this compared the schema for equality, so any version above report-2
-    # skipped the guarantee silently - a fail-open in a guarantee the paper advertises. It is a minimum now, and a body
-    # whose schema cannot be read is held to it rather than let through.
-    if not _reason_guarantee_applies(body):
+    # skipped the guarantee silently - a fail-open in a guarantee the paper advertises. It is a minimum now.
+    mode = _reason_guarantee(body)
+    if mode == SKIP:
         return
     named = "\n".join(limitations)
     missing = [str(rec.get("check_id")) for rec in (body.get("coverage") or {}).get("records") or []
                if rec.get("state") not in ("executed", "not_applicable") and str(rec.get("check_id")) not in named]
+    if mode == DEGRADE:
+        # Held to the guarantee, but the failure is visible instead of fatal: a body that cannot say which schema it is
+        # cannot claim to predate the guarantee, and it cannot be allowed to print a count with no reason either.
+        line = ("this report does not record the schema it was written with, so the guarantee that every check which "
+                "did not run has its reason on the page cannot be confirmed for it")
+        if missing:
+            line += f"; no reason is named for: {', '.join(sorted(missing))}"
+        limitations.append(line)
+        return
     if missing:
         raise ValueError(f"no limitation line names why these checks did not run: {', '.join(sorted(missing))}")
 
