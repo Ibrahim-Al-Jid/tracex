@@ -146,3 +146,39 @@ def test_this_tree_passes(capsys: pytest.CaptureFixture[str]) -> None:
     """Done means: the check fails on a deliberately broken path and passes on main."""
     assert docs.main([]) == 0
     assert "every repository path they name exists" in capsys.readouterr().out
+
+
+def _repo(root: Path) -> Path:
+    """A real git repository: the guard asks git what is tracked, so a test of that answer needs one."""
+    import subprocess
+
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.email", "t@example.test"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.name", "t"], cwd=root, check=True)
+    return root
+
+
+def _track(root: Path, *names: str) -> None:
+    import subprocess
+
+    subprocess.run(["git", "add", "--", *names], cwd=root, check=True)
+
+
+def test_a_git_ignored_file_does_not_count_as_a_document(tmp_path: Path) -> None:
+    """A cache the suite writes is not in the repository, so it cannot move the count."""
+    root = _repo(tmp_path)
+    write(root, ".gitignore", ".pytest_cache/\n")
+    write(root, "docs/readme.md", "# docs\n")
+    write(root, ".pytest_cache/README.md", "# pytest cache\n")
+    _track(root, ".gitignore", "docs/readme.md")
+    assert [p.relative_to(root).as_posix() for p in docs.markdown_files(root)] == ["docs/readme.md"]
+
+
+def test_a_tracked_file_under_github_counts_as_a_document(tmp_path: Path) -> None:
+    """Skipping dot-directories would have hidden these, and a contributor follows them."""
+    root = _repo(tmp_path)
+    write(root, ".github/ISSUE_TEMPLATE/bug.md", "# bug\n")
+    write(root, ".github/pull_request_template.md", "# pr\n")
+    _track(root, ".github")
+    names = [p.relative_to(root).as_posix() for p in docs.markdown_files(root)]
+    assert names == [".github/ISSUE_TEMPLATE/bug.md", ".github/pull_request_template.md"]

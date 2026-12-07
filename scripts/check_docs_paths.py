@@ -31,7 +31,8 @@ Three things are read differently, and the run prints how many files each one co
 
     python scripts/check_docs_paths.py [--root PATH] [file ...]
 
-The default is every Markdown file in the tree, minus the ones a checkout does not have (``node_modules``). ``--root``
+The default is every Markdown file in the tree, minus the ones a checkout does not have (``node_modules``) and
+minus every dot-directory, so a local cache cannot change the count. ``--root``
 points the check at another tree, which is how the test proves it fails on a broken path. Exit 0 when every reference
 resolves, 1 otherwise. Standard library only, and it reads nothing it checks.
 """
@@ -39,6 +40,7 @@ resolves, 1 otherwise. Standard library only, and it reads nothing it checks.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -64,6 +66,8 @@ MARKER_SEARCH_LINES = 40
 PARAGRAPH_MARKER = re.compile(r"^\s*<!--\s*docs-paths:\s*historical\s*-->\s*$")
 
 #: Directories a checkout of this repository never carries, so a document may mention them without one existing.
+#: Directories a checkout does not carry, plus every dot-directory: a local cache (.pytest_cache, .ruff_cache) can
+#: hold a README.md, and counting it made the document count depend on whether the suite had run in that tree.
 NOT_IN_A_CHECKOUT = frozenset({"node_modules", ".venv", "venv", "__pycache__", ".local-objects", ".local-secrets"})
 
 #: A token carrying one of these is a pattern, a placeholder or a template, not a path.
@@ -84,7 +88,19 @@ class Problem:
 
 
 def markdown_files(root: Path) -> list[Path]:
-    return sorted(p for p in root.rglob("*.md") if not (NOT_IN_A_CHECKOUT & set(p.relative_to(root).parts)))
+    """Every Markdown file in the repository, as git knows it.
+
+    The walk read the filesystem, so a local cache counted: once the suite had run, `.pytest_cache/README.md` was a
+    "document" and the count moved without a commit. Enumerating the repository's tracked files is git's own answer, so
+    no cache from any tool can move the number, and a fresh checkout and a tree that has just run the suite print the
+    same count. Outside a git repository (a test tree, or `--root` at another folder) it falls back to the walk.
+    """
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*.md"],
+                                capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.CalledProcessError):
+        return sorted(p for p in root.rglob("*.md") if not (NOT_IN_A_CHECKOUT & set(p.relative_to(root).parts)))
+    return sorted(path for path in (root / name for name in listed.split("\0") if name) if path.is_file())
 
 
 def prose_lines(text: str) -> list[tuple[int, str]]:
