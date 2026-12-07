@@ -378,10 +378,13 @@ def process_job(
             if analysis.cancelled:
                 raise RunCancelled()
             outcomes = _run_model_units(engine, job, ctx.scope_id, model_units, budget, now)
-        return _publish(engine, job, ctx, snap, reg, now, index, plan, analysis, inventory_note, scanned,
-                        outcomes, model_enabled=specialists is not None, tool_notes=tool_notes,
-                        tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
-                        tool_configs=tool_configs)
+            # Publication reads the snapshot: a finding's code block is proved against the bytes the scan ran on, so
+            # the extracted directory has to outlive _publish. Returning from inside the context keeps that true and
+            # changes nothing else about publication - the directory is removed when this call returns, as before.
+            return _publish(engine, job, ctx, snap, reg, now, index, plan, analysis, inventory_note, scanned,
+                            outcomes, model_enabled=specialists is not None, tool_notes=tool_notes,
+                            tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
+                            tool_configs=tool_configs)
     except RunCancelled:
         with engine.begin() as c:
             _finish_cancelled(c, job, now)
