@@ -16,6 +16,7 @@ import json
 import logging
 import sys
 import threading
+import traceback
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -114,8 +115,10 @@ class JsonFormatter(logging.Formatter):
         if isinstance(extra, dict):
             payload.update(redact_value(extra))
         if record.exc_info and record.exc_info[0] is not None:
-            # type only: exception messages may carry data
             payload["exc_type"] = record.exc_info[0].__name__
+            # The stack is what makes a failure diagnosable; the exception's own text inside it has been through the
+            # same scrubber as every other line, so a key or a declared value is gone from it.
+            payload["traceback"] = record.exc_text or formatted_traceback(record.exc_info)
         # Last layer: an object that was stringified here (default=str) never went through redact_value.
         return scrub(json.dumps(payload, default=str, separators=(",", ":")))
 
@@ -127,19 +130,33 @@ _base_factory = logging.getLogRecordFactory()
 _installed = False
 
 
+def formatted_traceback(exc_info: Any) -> str:  # noqa: ANN401
+    """The traceback as text with the same scrubbing every other line gets.
+
+    The frames, their files, line numbers and the exception's type are kept: without them a 500 cannot be
+    diagnosed at all. The exception's text is kept too, scrubbed, because a driver's message ("connection refused")
+    is usually the whole answer; a key or a value the caller declared with ``protect`` is removed from it exactly as
+    it would be from a message line. Nothing else is added: no request body, no headers, no cookie.
+    """
+    try:
+        return scrub("".join(traceback.format_exception(*exc_info)))
+    except Exception:  # noqa: BLE001 - a logging fault must never break the caller
+        return f"traceback unavailable: {exc_info[0].__name__}"
+
+
 def _scrubbing_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:  # noqa: ANN401
-    """Build every record with its message scrubbed, whatever handler later formats it.
+    """Build every record with its message and traceback scrubbed, whatever handler later formats it.
 
     A library that keeps its own handler and does not propagate never reaches the root handler, so the
-    redaction has to travel with the record. The traceback is replaced by the exception type for the same
-    reason: an exception's text can quote data, and a default formatter would print it.
+    redaction has to travel with the record. The traceback is formatted here, once, and stored scrubbed on the
+    record, so a handler with a plain formatter prints the scrubbed stack instead of the raw one.
     """
     record = _base_factory(*args, **kwargs)
     try:
         record.msg = scrub(record.getMessage())
         record.args = None
         if record.exc_info and record.exc_info[0] is not None:
-            record.exc_text = f"Traceback suppressed: {record.exc_info[0].__name__}"
+            record.exc_text = formatted_traceback(record.exc_info)
     except Exception:  # noqa: BLE001 - a logging fault must never break the caller
         record.msg, record.args = "log message could not be scrubbed and was dropped", None
     return record

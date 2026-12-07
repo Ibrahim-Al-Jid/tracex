@@ -117,13 +117,22 @@ def test_an_object_stringified_at_serialisation_cannot_carry_a_secret_out() -> N
     assert "TXCANARY-object-77aa77" not in line("event", thing=SimpleNamespace(v="TXCANARY-object-77aa77"))
 
 
-def test_exception_text_never_reaches_the_line_only_its_type() -> None:
-    try:
-        raise ValueError(f"provider said {KEY}")
-    except ValueError:
-        record = logging.LogRecord("t", logging.ERROR, "f", 1, "failed", None, sys.exc_info())
-    out = JsonFormatter().format(record)
-    assert KEY not in out and json.loads(out)["exc_type"] == "ValueError"
+def test_the_traceback_is_kept_with_its_frames_and_the_type_and_a_protected_value_in_it_is_scrubbed() -> None:
+    """The stack is what a 500 needs to be diagnosable; the exception's text inside it is scrubbed like any message.
+
+    The limit is the scrubber's own: a value that matches no known shape and that no caller declared with
+    ``protect`` is not caught, exactly as it would not be caught in a message line.
+    """
+    with protect(KEY):
+        try:
+            raise ValueError(f"provider said {KEY}")
+        except ValueError:
+            record = logging.LogRecord("t", logging.ERROR, "f", 1, "failed", None, sys.exc_info())
+        out = JsonFormatter().format(record)
+    payload = json.loads(out)
+    assert payload["exc_type"] == "ValueError"
+    assert "Traceback (most recent call last)" in payload["traceback"] and "test_d7_redaction.py" in payload["traceback"]
+    assert KEY not in out
 
 
 @pytest.mark.parametrize("secret", [

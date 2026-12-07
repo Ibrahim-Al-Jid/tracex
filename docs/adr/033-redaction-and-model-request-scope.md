@@ -32,3 +32,23 @@ Blueprint 06 and 08 say that no key, raw prompt or source text may reach a log o
 - **One redactor.** `infrastructure/observability/redaction.py` holds the sensitive keys, the secret shapes and the multi-line PEM block pattern. Logging, scope and the context builder all use it. A private key block is replaced as a block (line count kept); an unterminated one stops at a quote or the end of the text. The key `code` is no longer sensitive (it hid `reason_code` and `error_code`).
 - **Log paths added:** a `LogRecord` factory scrubs message, arguments and traceback text of every record, including a third-party logger whose handler does not propagate; `sys.excepthook` and `threading.excepthook` print the exception type only.
 - `share_code` is still an argument; `SpecialistSeam.share_code` defaults to False, so a seam sends no source unless its builder says so. No account setting stores the choice yet.
+
+## Amendment 2026-12-07: the traceback is kept, scrubbed
+
+Decided by Ibrahim Hamdy on 2026-12-07, delegated (owner 1, from a run that could not be diagnosed).
+
+The correction above left the log with the exception type and no stack. That cost two failures in one CI run: a
+RuntimeError on a scan POST and a RuntimeError on a login were logged identically, nothing could be reproduced from
+either artifact, and a security product cannot answer an unexplainable 500 on a login with "something went wrong".
+The stack is now kept.
+
+The record factory formats the traceback once, on the record, through the same scrubber every message line goes
+through: known secret shapes, sensitive field names, and the exact values `protect` declares are removed from it, in
+their plain, JSON-escaped and repr forms, and the whole serialised line is scrubbed again at the end. The frames, their
+files and line numbers, the exception type and the exception's own text are kept. Nothing else is added to a line: no
+request body, no headers, no cookie, no prompt, no source. `sys.excepthook` and `threading.excepthook` still print the
+type only, so a crash before logging is configured adds nothing.
+
+The limit is the scrubber's own and it is unchanged by this: a value that matches no known shape and that no caller
+declared with `protect` is not caught, in a traceback any more than in a message line. What keeps a key out is the
+gateway protecting it and the shapes knowing it, not the absence of a stack.
