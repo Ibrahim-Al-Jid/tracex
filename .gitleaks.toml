@@ -19,6 +19,9 @@ paths = [
   '''^backend/tests/test_api_extra\.py$''',
   '''^backend/tests/test_idempotency\.py$''',
   '''^backend/tests/test_risk_exposure\.py$''',
+  # The old path stays: the history scan reads commits as they were, and the commit that added this fixture
+  # has it at apps/web/. Renaming a path in this list without keeping the old one fails the history scan.
+  '''^apps/web/src/app/app\.test\.tsx$''',
   '''^frontend/src/app/app\.test\.tsx$''',
   # SHA-256 digests, not credentials.
   '''^rules/configuration/manifest\.json$''',
