@@ -244,3 +244,25 @@ WK_019 = Case(
 
 def test_wk_019_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_019.check()
+
+
+def test_a_weakness_recorded_as_a_family_with_no_predicates_cannot_reach_validated(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``none`` is a recorded answer, not a hole: it has to fail the way a missing entry does.
+
+    Without this, a weakness written down as ``none`` would pass every predicate it was given (there are none) and
+    validate on a supported capability alone, which is the opposite of what recording it as ``none`` means.
+    """
+    monkeypatch.setitem(policy.FAMILY_PREDICATES, "WK-999", ())
+    subject = WK_001.subject("supported")
+    recorded_none = policy.Subject(weakness_id="WK-999", observations=subject.observations, line_counts=subject.line_counts,
+                                   eligible_paths=subject.eligible_paths, rule_refs=subject.rule_refs)
+    decision = policy.evaluate(recorded_none)
+    assert (decision.state, decision.level) == ("needs_review", "E2"), decision.rationale
+    assert "family_predicates_defined" in [p.name for p in decision.predicates if p.state != "pass"]
+
+
+def test_a_weakness_the_policy_has_never_heard_of_cannot_reach_validated() -> None:
+    subject = WK_001.subject("supported")
+    unknown = policy.Subject(weakness_id="WK-998", observations=subject.observations, line_counts=subject.line_counts,
+                             eligible_paths=subject.eligible_paths, rule_refs=subject.rule_refs)
+    assert (policy.evaluate(unknown).state, policy.evaluate(unknown).level) == ("needs_review", "E2")
