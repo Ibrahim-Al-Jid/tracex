@@ -71,6 +71,7 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("POST", "/auth/password-reset/confirm", PRE_SESSION, NO_SCOPE, "Set a new password from a reset token"),
     # Session and account
     RoutePolicy("GET", "/v1/session", ACCOUNT, NO_SCOPE, "Caller's account id and CSRF token"),
+    RoutePolicy("GET", "/v1/account", ACCOUNT, NO_SCOPE, "The caller's own name, email and avatar"),
     RoutePolicy("GET", "/v1/account/code-sharing", ACCOUNT, NO_SCOPE, "Whether scans may send source code to a model"),
     RoutePolicy("PUT", "/v1/account/code-sharing", ACCOUNT, NO_SCOPE, "Choose whether scans may send source code to a model"),
     RoutePolicy("POST", "/v1/logout", ACCOUNT, NO_SCOPE, "Revoke the presented session"),
