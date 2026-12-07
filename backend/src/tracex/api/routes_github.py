@@ -17,6 +17,7 @@ from tracex.api.deps import Deps
 from tracex.core.errors import DomainError, Unavailable
 from tracex.core.ids import new_token
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
+from tracex.core.settings import Settings
 from tracex.modules.assets import service as assets
 from tracex.modules.github_intake import service
 from tracex.modules.github_intake.client import AccessRevoked, GitHubClient
@@ -32,7 +33,7 @@ INSTALL_CALLBACK_PATH = "/v1/github/install/callback"
 INSTALL_STATE_TTL_SECONDS = 10 * 60
 
 
-def web_base(settings: Any) -> str:
+def web_base(settings: Settings) -> str:
     """The origin the browser is sent back to: the app's own, which is the first allowed origin."""
     origins = settings.allowed_origins
     if not origins:
