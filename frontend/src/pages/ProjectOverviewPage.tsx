@@ -90,6 +90,12 @@ export function ProjectOverviewPage() {
   }
   const sourceId = chosenAssetId !== null && sources.has(chosenAssetId) ? chosenAssetId : (sources.keys().next().value ?? null);
   const assetsById = new Map((assets.data?.items ?? []).map((asset) => [asset.id, asset]));
+  // The facts a reader wants before the panel below explains how to start one: how much source is here, when it last
+  // arrived, and how much of it has been declared. Nothing here is said twice anywhere else on the screen.
+  const uploads = artifacts.data?.items ?? [];
+  const newestUpload = uploads.reduce<string | null>((newest, artifact) => (newest === null || artifact.created_at > newest ? artifact.created_at : newest), null);
+  const latestUpload = newestUpload === null ? "None yet" : formatDate(newestUpload);
+  const declaredCount = (assets.data?.items ?? []).filter((asset) => sources.has(asset.id) && (asset.exposure !== "unknown" || asset.criticality !== "unknown")).length;
   const declared = sourceId !== null ? assetsById.get(sourceId) : undefined;
   // One sentence for what this review will do, true for the state it is in. With no connection picked there is no seam,
   // so the review is the deterministic-only scan whatever the sharing setting says. With one picked, the account's
@@ -145,6 +151,7 @@ export function ProjectOverviewPage() {
       <ProjectTabs projectId={projectId} />
 
       <Workspace rail={
+        <>
         <section aria-labelledby="reviews-h" className="tx-panel">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 id="reviews-h" className="text-sm font-semibold">Latest review</h2>
@@ -193,6 +200,26 @@ export function ProjectOverviewPage() {
             </div>
           )}
         </section>
+        <section aria-labelledby="glance-h" className="tx-panel mt-4">
+          <h2 id="glance-h" className="border-b border-border px-4 py-3 text-sm font-semibold">At a glance</h2>
+          <dl className="divide-y divide-border text-sm">
+            <div className="flex items-baseline justify-between gap-3 px-4 py-2">
+              <dt className="text-fg-muted">Sources</dt>
+              <dd className="text-fg">{sources.size === 0 ? "None yet" : `${sources.size} uploaded`}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 px-4 py-2">
+              <dt className="text-fg-muted">Latest upload</dt>
+              <dd className="text-fg">{latestUpload}</dd>
+            </div>
+            {sources.size > 0 && (
+              <div className="flex items-baseline justify-between gap-3 px-4 py-2">
+                <dt className="text-fg-muted">Declared</dt>
+                <dd className="text-fg">{declaredCount} of {sources.size}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+        </>
       }>
       {/* One panel, because it is one job: the file and the review of it. Two panels said the same thing twice and made
           the reader choose between them. */}
@@ -255,7 +282,7 @@ export function ProjectOverviewPage() {
               {sourceId !== null && (
                 <div>
                   <Button
-                    variant="outline"
+                    variant="strong"
                     disabled={startScan.isPending}
                     onClick={() => {
                       startScan.mutate(
