@@ -56,6 +56,21 @@ const RULES: Record<string, RuleName> = {
     title: "npm configuration weakens transport security",
     meaning: "An .npmrc turns TLS certificate checking off or points the registry at an http:// URL.",
   },
+  "WK-020": {
+    title: "Python index configuration weakens transport security",
+    meaning: "A pip config or a requirements option names an http:// index or trusts a host, so a download can be read or replaced on the network path.",
+  },
+  "WK-021": {
+    title: "Python install-time hook",
+    meaning: "setup.py defines a cmdclass hook, or pyproject.toml declares one, so code of the package's choosing runs at install time.",
+  },
+  "WK-022": {
+    title: "Unpinned Python requirement",
+    meaning: "A requirement declares no version at all, so what is installed is whatever the index serves that day.",
+  },
+  "WK-023": {
+    title: "Python dependency from a non-registry source",
+    meaning: "A requirement points at a URL, a VCS, a local path or an editable install, so it is not covered by registry integrity data or advisory matching.",
   "WK-025": {
     title: "Secret committed in source",
     meaning: "A file in the uploaded source contains a value that looks like a credential: a cloud access key, an API key or a token.",
@@ -89,7 +104,12 @@ const CAPABILITY_TO_WEAKNESS: Record<string, string> = {
   "CAP-WK-016-cors-any-origin-credentials": "WK-016",
   "CAP-WK-017-npm-non-registry-dependency": "WK-017",
   "CAP-WK-018-npm-insecure-lockfile-source": "WK-018",
+  "CAP-WK-018-pypi-insecure-lockfile-source": "WK-018",
   "CAP-WK-019-npm-insecure-npmrc": "WK-019",
+  "CAP-WK-020-pypi-insecure-index-url": "WK-020",
+  "CAP-WK-021-pypi-install-hook": "WK-021",
+  "CAP-WK-022-pypi-unpinned-range": "WK-022",
+  "CAP-WK-023-pypi-non-registry-dependency": "WK-023",
   "CAP-WK-025-aws-access-token": "WK-025",
   "CAP-WK-025-generic-api-key": "WK-025",
   "CAP-WK-026-dockerfile-root-user": "WK-026",
