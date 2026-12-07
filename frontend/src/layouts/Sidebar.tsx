@@ -1,7 +1,7 @@
-import { FolderKanban, FolderPlus, LogOut, Search, Settings2 } from "lucide-react";
+import { FolderKanban, FolderPlus, Search, Settings2 } from "lucide-react";
 import { Link, NavLink, useMatch } from "react-router";
 import { BrandMark } from "../components/BrandMark";
-import { Button } from "../components/ui/button";
+import { AccountMenu } from "../features/account/AccountMenu";
 import { useProjects } from "../features/projects/hooks";
 import { cn } from "../lib/utils";
 
@@ -92,9 +92,7 @@ export function SidebarContent({
       </div>
 
       <div className="mt-3 border-t border-border pt-3">
-        <Button variant="ghost" className="tx-rail-link w-full justify-start" onClick={onSignOut}>
-          <LogOut size={16} aria-hidden="true" /> Sign out
-        </Button>
+        <AccountMenu onSignOut={onSignOut} />
       </div>
     </div>
   );
