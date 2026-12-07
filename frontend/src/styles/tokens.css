@@ -23,6 +23,8 @@
   --color-fg: #e8eaf0;
   --color-fg-muted: #a2a9b8;
   --color-fg-subtle: #7c8494;
+  /* a disabled label clears 4.5:1 on the surface a disabled control sits on, so an axe run does not flag it */
+  --color-fg-disabled: #9aa2b2;
 
   /* accent */
   --color-accent: #8b95ff;
@@ -100,6 +102,7 @@
     --color-fg: #12151c;
     --color-fg-muted: #4d5668;
     --color-fg-subtle: #5f6879;
+    --color-fg-disabled: #59627a;
     --color-accent: #4b57d6;
     --color-accent-strong: #3f4bc7;
     --color-accent-fg: #ffffff;

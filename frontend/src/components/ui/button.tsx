@@ -12,10 +12,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent-strong text-accent-fg hover:opacity-90 disabled:bg-surface-hover disabled:text-fg-subtle",
-        outline: "border border-border bg-surface text-fg hover:bg-surface-hover disabled:text-fg-subtle",
-        ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg disabled:text-fg-subtle",
-        danger: "bg-danger text-canvas hover:opacity-90 disabled:bg-surface-hover disabled:text-fg-subtle",
+        default: "bg-accent-strong text-accent-fg hover:opacity-90 disabled:bg-surface-hover disabled:text-fg-disabled",
+        outline: "border border-border bg-surface text-fg hover:bg-surface-hover disabled:text-fg-disabled",
+        ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg disabled:text-fg-disabled",
+        danger: "bg-danger text-canvas hover:opacity-90 disabled:bg-surface-hover disabled:text-fg-disabled",
       },
       size: {
         sm: "h-8 px-2.5 text-xs",
