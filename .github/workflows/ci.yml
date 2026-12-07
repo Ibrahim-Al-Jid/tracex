@@ -416,6 +416,9 @@ jobs:
     steps:
       - name: Say whether the contract or its types can have moved
         id: scope
+        # The job's default working directory is `frontend`, and this is the one step that runs before checkout - so it
+        # has to run at the root, or it fails in exactly the case it exists to report: nothing changed, nothing checked.
+        working-directory: .
         env:
           BACKEND: ${{ needs.changes.outputs.backend }}
           FRONTEND: ${{ needs.changes.outputs.frontend }}
