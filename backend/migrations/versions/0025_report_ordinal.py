@@ -6,9 +6,16 @@ exist at download time would let a file's name change later, when an earlier rep
 number is written once, inside the publish transaction, and never recomputed.
 
 ``report_date`` is the date the body says it was generated, taken from the stored body for the rows that predate this
-migration and from ``created_at`` when a body is not inline. Existing rows are backfilled in that order and numbered
-per project and day by ``created_at`` then ``id``, which is the order they were published in. Both columns become NOT
-NULL and ``(project_id, report_date, ordinal)`` becomes unique, so two publishes cannot take the same number.
+migration and from ``created_at`` when the body is not inline or carries no ``generated_at``. Existing rows are
+backfilled in that order and numbered per project and day by ``created_at`` then ``id``, which is the order they were
+published in. Both columns become NOT NULL and ``(project_id, report_date, ordinal)`` becomes unique, so two publishes
+cannot take the same number.
+
+``report_date`` is UTC by definition. The publish path dates a report from a UTC instant (``now.date()``, on the
+worker's UTC clock), so both branches of the backfill cast ``AT TIME ZONE 'UTC'``: a migrated row and a new row then
+share one day boundary whatever session time zone the server is set to. Without that cast a body saying
+``2026-12-05T23:30:00+00:00`` dates as 2026-12-05 under ``UTC`` and 2026-12-06 under ``Africa/Cairo``, and the
+downloaded file name, which reads the day off the body, would follow the wrong one.
 
 Adding the columns is cheap on a populated table: both are added nullable, backfilled, then set NOT NULL, which
 rewrites nothing because every row already has a value. ``reports`` is immutable, so the backfill runs with
@@ -32,8 +39,8 @@ UPDATE reports
    SET report_date = CASE
        WHEN payload_ref LIKE 'inline:%'
         AND substring(payload_ref from 8)::jsonb ? 'generated_at'
-       THEN (substring(payload_ref from 8)::jsonb ->> 'generated_at')::timestamptz::date
-       ELSE created_at::date
+       THEN ((substring(payload_ref from 8)::jsonb ->> 'generated_at')::timestamptz AT TIME ZONE 'UTC')::date
+       ELSE (created_at AT TIME ZONE 'UTC')::date
    END
 """
 
