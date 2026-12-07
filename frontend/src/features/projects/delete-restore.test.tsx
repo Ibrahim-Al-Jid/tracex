@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router";
+import { createTestRouter } from "../../app/router.eager";
 import { restoreWindowFor } from "./restore-window";
 
 type Handler = (init: RequestInit) => Response;

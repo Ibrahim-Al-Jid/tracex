@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router";
+import { createTestRouter } from "../../app/router.eager";
 
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const signedOut = json(401, { code: "unauthenticated", message: "Sign in required." });

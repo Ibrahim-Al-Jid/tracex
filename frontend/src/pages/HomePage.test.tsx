@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../api/client";
 import { AppProviders, createQueryClient } from "../app/providers";
-import { createTestRouter } from "../app/router";
+import { createTestRouter } from "../app/router.eager";
 
 /** The landing page is public and requests nothing until the visitor signs in or registers. */
 function setup(path = "/") {
