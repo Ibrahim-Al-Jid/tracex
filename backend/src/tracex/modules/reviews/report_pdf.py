@@ -33,6 +33,15 @@ NOT_RECORDED: Final = "not recorded at scan time"
 #: The first report schema in which publish guarantees a limitation line for every check that did not run.
 REPORT_SCHEMA_WITH_REASONS: Final = "report-2"
 
+
+def _schema_version(body: dict[str, Any]) -> int:
+    """The number a body's schema carries, or 0 when it names none this renderer can order."""
+    schema = str(body.get("schema_version") or "")
+    try:
+        return int(schema.rsplit("-", 1)[1])
+    except (IndexError, ValueError):
+        return 0
+
 #: Where the per-check detail lives, said once at the end: the paper carries the verdict, not the reference table.
 CLOSING_LINE: Final = "Every check is listed in the app, with why it failed, was skipped or did not apply."
 
@@ -293,7 +302,9 @@ def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
     fails and names the check rather than printing a count a reader cannot explain. Bodies from before report-2
     predate the guarantee and render as they are.
     """
-    if str(body.get("schema_version") or "") != REPORT_SCHEMA_WITH_REASONS:
+    # At least report-2, not exactly it: a later schema keeps the guarantee, and a body from before it predates the
+    # guarantee and renders as it is.
+    if _schema_version(body) < _schema_version({"schema_version": REPORT_SCHEMA_WITH_REASONS}):
         return
     named = "\n".join(limitations)
     missing = [str(rec.get("check_id")) for rec in (body.get("coverage") or {}).get("records") or []
