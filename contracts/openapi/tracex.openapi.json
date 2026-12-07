@@ -729,6 +729,17 @@
             "title": "Check Id",
             "type": "string"
           },
+          "config_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Path"
+          },
           "eligible_count": {
             "title": "Eligible Count",
             "type": "integer"
