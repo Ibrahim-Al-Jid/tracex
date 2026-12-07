@@ -388,8 +388,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/wk-001/positive",
-    "clean": "rules/configuration/fixtures/wk-001/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "Only the literal secure: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."
@@ -429,9 +429,9 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "lockfile_path_package_version_advisory_id"
   ],
   "fixtures": {
-    "positive": "rules/dependency/fixtures/positive",
-    "clean": "rules/dependency/fixtures/clean",
-    "no_lockfile": "rules/dependency/fixtures/no-lockfile"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "no_lockfile": "fixtures/no_lockfile"
   },
   "version": "1",
   "tool_version": "2.7.1"
@@ -464,8 +464,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/internal-checks/fixtures/lifecycle-positive",
-    "clean": "rules/internal-checks/fixtures/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "version": "1",
   "tool_version": "2"
@@ -498,8 +498,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/internal-checks/fixtures/unpinned-positive",
-    "clean": "rules/internal-checks/fixtures/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "version": "1",
   "tool_version": "2"
@@ -546,8 +546,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/wk-014/positive",
-    "clean": "rules/configuration/fixtures/wk-014/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "Only the literal httpOnly: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."
@@ -595,8 +595,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/wk-015/positive",
-    "clean": "rules/configuration/fixtures/wk-015/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "Detection needs errorhandler imported in the same file as the app.use call, with require, a default import or a namespace import (import * as name)."
@@ -644,8 +644,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/wk-016/positive",
-    "clean": "rules/configuration/fixtures/wk-016/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "Only the literal origin: true with credentials: true is detected, inside one cors(...) call or in an options object declared in the same file and passed to cors(options). Options built elsewhere, in another file or by a function, and compiled output such as (0, cors_1.default)(...) are not detected."
@@ -679,8 +679,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/internal-checks/fixtures/wk-017/positive",
-    "clean": "rules/internal-checks/fixtures/wk-017/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "version": "1",
   "tool_version": "2",
@@ -719,8 +719,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/internal-checks/fixtures/wk-018/positive",
-    "clean": "rules/internal-checks/fixtures/wk-018/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "version": "1",
   "tool_version": "2",
@@ -756,8 +756,8 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/internal-checks/fixtures/wk-019/positive",
-    "clean": "rules/internal-checks/fixtures/wk-019/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "version": "1",
   "tool_version": "2",

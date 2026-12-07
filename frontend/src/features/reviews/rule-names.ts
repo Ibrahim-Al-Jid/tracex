@@ -6,7 +6,7 @@
  *   - the `title` of each weakness is copied exactly from `engine/weaknesses/*.json`;
  *   - the `meaning` is a shortened paraphrase of that record's `description`, not a quotation - the registry's own
  *     sentences are longer and name evidence predicates and limitations this screen does not show;
- *   - each capability is mapped to the weakness named by its `weakness_id` in `capabilities/*.json`.
+ *   - each capability is mapped to the weakness named by its `weakness_id` in `engine/checks/<check-id>/check.json`.
  * `rule-names.drift.test.ts` reads both directories and fails if a copied name or mapping stops matching the registry,
  * because a hand-copied list goes stale silently otherwise. A code this build does not know is not named here, and the
  * screens show it as itself, labeled - a missing name is stated, never invented.
