@@ -123,12 +123,28 @@ def test_every_capability_has_both_fixtures():
         assert {"positive", "clean"} <= set(cap.get("fixtures", {})), f"{cap['id']} needs a positive and a clean fixture"
 
 
+#: The one fixture whose run cannot complete, and why. A Python project whose requirements file pins no version has
+#: nothing for the advisory check to resolve, osv-scanner says so by exiting 128, and the run reports that as a failed
+#: check rather than a skip: a security scanner does not call an unchecked dependency scan completed. The run stays
+#: partial, and the reason has to be named in the report, not just the state.
+PARTIAL_BY_DESIGN = {
+    ("CAP-WK-023-pypi-non-registry-dependency", "positive"): (
+        "CAP-WK-002-pypi-lockfile",
+        "OSV found no package versions in the selected dependency files.",
+    ),
+}
+
+
 @pytest.mark.parametrize(("cap_id", "kind", "fixture"), CASES, ids=[f"{c}:{k}" for c, k, _ in CASES])
 def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, fixture):
     cap = REGISTRY.capabilities[cap_id]
     with _database(pg_admin_url) as url:
         state, payload = run_fixture(url, tmp_path, fixture)
-    assert state == "completed", payload.get("limitations")
+    expected = "partial" if (cap_id, kind) in PARTIAL_BY_DESIGN else "completed"
+    assert state == expected, payload.get("limitations")
+    if expected == "partial":
+        check_id, words = PARTIAL_BY_DESIGN[(cap_id, kind)]
+        assert any(check_id in line and words in line for line in payload["limitations"]), payload["limitations"]
     mine = [f for f in payload["findings"] if f["weakness_id"] == cap["weakness_id"]]
     if kind == "positive":
         assert mine, f"{cap_id}: positive fixture produced no finding"
