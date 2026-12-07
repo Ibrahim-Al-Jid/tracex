@@ -1,7 +1,6 @@
 // What a finished review found and what it covered, from the stored report and nothing recomputed. The results live in
 // one place, the review workspace, so a reader is never asked to choose between a report and a findings list.
 import { AlertTriangle, ArrowUpRight, FileCode2, ScrollText, ShieldAlert } from "lucide-react";
-import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
@@ -153,10 +152,12 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
     && (check === "" || f.weakness_id === check)
     && (file === "" || locatorText(f.locator).toLowerCase().includes(file.toLowerCase())));
   const narrowed = rows.length !== findings.length;
-  // The row a reader picked, and the finding its detail pane shows. The first row stands in until one is picked, so the
-  // pane is never empty while the review has findings.
-  const [picked, setPicked] = useState<string | null>(null);
+  // The row a reader picked lives in the address like the filters beside it, so a link that carries the filters also
+  // lands on the row that was picked under them. Until one is picked, the first row of the current filters stands in, so
+  // the pane is never empty while the review has findings.
+  const picked = params.get("finding") ?? "";
   const selected = rows.find((f) => f.finding_id === picked) ?? rows[0] ?? null;
+  const pick = (findingId: string) => setParam("finding", findingId);
   // The empty state needs the run's coverage, which the section is handed by the results it sits in.
   const outcome = noFindingsOutcome(partial, records);
 
@@ -270,14 +271,14 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
                           key={f.finding_id}
                           aria-selected={isPicked}
                           className={`cursor-pointer border-t border-border ${isPicked ? "bg-surface-2" : "hover:bg-surface-2"}`}
-                          onClick={() => setPicked(f.finding_id)}
+                          onClick={() => pick(f.finding_id)}
                         >
                           <td className="px-3 py-2"><Badge tone={severityTone[f.severity] ?? "neutral"}>{f.severity}</Badge></td>
                           <td className="px-3 py-2">
                             {/* The title picks the row for the pane; the pane carries the way to the finding's own screen. */}
                             <button
                               type="button"
-                              onClick={(event) => { event.stopPropagation(); setPicked(f.finding_id); }}
+                              onClick={(event) => { event.stopPropagation(); pick(f.finding_id); }}
                               className="text-left font-medium text-fg hover:text-accent"
                             >
                               <FindingTitle weaknessId={f.weakness_id} />
