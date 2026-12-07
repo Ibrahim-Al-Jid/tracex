@@ -11,6 +11,7 @@ import { LoginPage } from "../pages/LoginPage";
 import { CoveragePage } from "../pages/CoveragePage";
 import { CoverageRedirectPage } from "../pages/CoverageRedirectPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { ProfilePage } from "../pages/ProfilePage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { ResetConfirmPage } from "../pages/ResetConfirmPage";
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
           { path: "/projects/:projectId/inventory", element: <CoverageRedirectPage /> },
           { path: "/projects/:projectId/scans/:scanId", element: <ScanDetailPage /> },
           { path: "/projects/:projectId/scans/:scanId/report", element: <ReportPage /> },
+          { path: "/profile", element: <ProfilePage /> },
           { path: "/settings", element: <SettingsPage /> },
         ],
       },

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
 import { Link } from "react-router";
-import { LogOut, Settings2 } from "lucide-react";
+import { LogOut, Settings2, UserRound } from "lucide-react";
 import { useSession } from "../auth/session";
-import { applyTheme, readTheme, type Theme } from "./theme";
+import { AppearanceToggle } from "./AppearanceToggle";
 import { cn } from "../../lib/utils";
 
 /**
@@ -14,7 +13,6 @@ export function AccountMenu({ onSignOut }: { onSignOut: () => void }) {
   const { account_id } = useSession();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const [theme, setTheme] = useState<Theme>(() => readTheme());
 
   useEffect(() => {
     if (!open) return;
@@ -52,32 +50,18 @@ export function AccountMenu({ onSignOut }: { onSignOut: () => void }) {
           <p className="border-b border-border px-3 py-2 text-xs text-fg-subtle">
             Signed in as <span className="font-mono text-fg-muted">{account_id}</span>
           </p>
-          <div className="flex items-center gap-1 border-b border-border px-3 py-2" role="group" aria-label="Appearance">
+          <div className="flex items-center gap-1 border-b border-border px-3 py-2">
             <span className="mr-auto text-xs text-fg-subtle">Appearance</span>
-            {([
-              ["system", "System", Monitor],
-              ["light", "Light", Sun],
-              ["dark", "Dark", Moon],
-            ] as const).map(([value, label, Icon]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={theme === value}
-                title={label}
-                onClick={() => {
-                  setTheme(value);
-                  applyTheme(value);
-                }}
-                className={cn(
-                  "grid size-7 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg",
-                  theme === value && "bg-surface-hover text-fg",
-                )}
-              >
-                <Icon size={14} aria-hidden="true" />
-                <span className="sr-only">{label}</span>
-              </button>
-            ))}
+            <AppearanceToggle compact />
           </div>
+          <Link
+            role="menuitem"
+            to="/profile"
+            onClick={() => setOpen(false)}
+            className={cn("tx-rail-link flex min-h-9 items-center gap-2 rounded-md px-3 text-sm")}
+          >
+            <UserRound size={16} aria-hidden="true" /> Profile
+          </Link>
           <Link
             role="menuitem"
             to="/settings"

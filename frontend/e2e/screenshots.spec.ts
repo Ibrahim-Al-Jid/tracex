@@ -47,6 +47,7 @@ const screens: [string, string][] = [
   ["evidence", "/projects/p1/evidence"],
   ["coverage", "/projects/p1/coverage"],
   ["settings", "/settings"],
+  ["profile", "/profile"],
 ];
 
 for (const width of [1366, 1440]) {
