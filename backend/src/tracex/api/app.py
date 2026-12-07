@@ -18,6 +18,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from tracex import __version__
 from tracex.api import (
+    routes_account,
     routes_auth,
     routes_extra,
     routes_github,
@@ -194,6 +195,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
 
 
     d = Deps(engine, settings, limits, now, limiter, secret, store, audit_denied, project_for, principal_dep, conn_dep)
+    routes_account.register(app, d)
     routes_auth.register(app, d, reset_delivery or delivery_from_settings(settings))
     routes_projects.register(app, d)
     routes_uploads.register(app, d)
