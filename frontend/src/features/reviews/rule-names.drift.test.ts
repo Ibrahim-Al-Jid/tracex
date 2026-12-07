@@ -6,9 +6,9 @@ import { checkTitle, ruleTitle } from "./rule-names";
  * This test reads the real files and fails when a copy drifts, so a renamed weakness cannot quietly leave the screens
  * showing an old title.
  */
-// The suite runs from apps/web, and both directories sit at the repository root.
-const weaknesses = `${process.cwd()}/../../knowledge/weaknesses`;
-const capabilities = `${process.cwd()}/../../capabilities`;
+// The suite runs from frontend, and both directories sit at the repository root.
+const weaknesses = `${process.cwd()}/../knowledge/weaknesses`;
+const capabilities = `${process.cwd()}/../capabilities`;
 
 const readDir = (dir: string) =>
   readdirSync(dir)
