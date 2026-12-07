@@ -219,3 +219,34 @@
 ::view-transition-new(.tx-route-enter) {
   animation: tx-route-in 120ms ease-out both;
 }
+
+/*
+ * The workspace: the thing you are reading, and the facts that are not the page. From 1200px the context rail is 380px
+ * beside the main column; below that it is a strip above the content, so the reading column keeps its width.
+ */
+.tx-workspace[data-rail="yes"] {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.tx-workspace-main,
+.tx-context-rail {
+  min-width: 0;
+}
+
+@media (min-width: 75rem) {
+  .tx-workspace[data-rail="yes"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  /* The rail follows the reader down the page, stopping short of the sticky page header. */
+  .tx-context-rail {
+    position: sticky;
+    top: 4.5rem;
+  }
+}
