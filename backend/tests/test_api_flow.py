@@ -21,7 +21,7 @@ from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import load_registry, pack_digest
+from tracex.intelligence.tools.registry import config_digest, load_registry
 from tracex.modules.identity import sessions
 from tracex.modules.reviews.pipeline import process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
@@ -184,7 +184,8 @@ def test_a_scan_records_the_config_it_ran_with(env):
     assert manifest == hashlib.sha256(limits.model_dump_json().encode()).hexdigest()
     assert runs, "the fixture runs at least one tool"
     for run in runs:
-        assert run.config_digest == pack_digest(reg, reg.tools[run.tool_id].get("rule_pack", "configuration"))
+        checks_here = [cid for cid, cap in reg.capabilities.items() if cap["tool_id"] == run.tool_id]
+        assert run.config_digest == config_digest(reg, run.tool_id, checks_here)
 
 
 def test_the_report_names_the_artifact_version_the_scan_read(env):

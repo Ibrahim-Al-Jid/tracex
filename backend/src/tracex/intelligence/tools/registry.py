@@ -5,9 +5,9 @@ Uploaded content can never add registry entries: the registry is read from the r
 
 The detection knowledge lives in ``engine/``: the weakness records in ``engine/weaknesses/``, the tool definitions in
 ``engine/tools/``, the advisory data in ``engine/advisories/`` and one folder per check in ``engine/checks/`` holding
-that check's record (``check.json``), its rules and its fixtures. A tree that still carries the older layout
-(``capabilities/``, ``rules/``, ``knowledge/weaknesses``, ``tool-definitions/``) is read the same way, so the move can
-land one folder at a time and a test can prove that both layouts produce the same registry.
+that check's record (``check.json``), its rules and its fixtures. There is one layout: the folders the move left behind
+(``capabilities/``, ``rules/``, ``knowledge/weaknesses``, ``tool-definitions/``) are no longer in the tree, and a tree that
+carries one of them is not read through a fallback. A check the engine does not hold is not a check.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -65,8 +66,7 @@ class Registry:
     weaknesses: dict[str, dict[str, Any]] = field(default_factory=dict)
     capabilities: dict[str, dict[str, Any]] = field(default_factory=dict)
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)
-    rules: dict[str, dict[str, Any]] = field(default_factory=dict)  # rule id -> {pack|check, metadata, file}
-    packs: dict[str, dict[str, Any]] = field(default_factory=dict)  # pack name -> manifest.json (older layout only)
+    rules: dict[str, dict[str, Any]] = field(default_factory=dict)  # rule id -> {check|pack, metadata, file}
     errors: list[str] = field(default_factory=list)
 
 
@@ -75,20 +75,9 @@ def engine_root(root: Path) -> Path:
     return root / ENGINE_DIR
 
 
-def _layout_dir(root: Path, engine_sub: str, legacy: str) -> Path:
-    """The engine folder when the tree has one, otherwise the path it replaces.
-
-    Read per folder rather than once for the whole tree, so a tree half-way through the move (weaknesses moved, checks
-    not yet) still resolves every part of the registry.
-    """
-    engine = engine_root(root) / engine_sub
-    return engine if engine.is_dir() else root / legacy
-
-
 def record_path(root: Path, check_id: str) -> Path:
-    """Where a check's record lives: its own folder once it has moved, otherwise the older capabilities folder."""
-    folder = engine_root(root) / "checks" / check_id / CHECK_RECORD
-    return folder if folder.is_file() else root / "capabilities" / f"{check_id}.json"
+    """Where a check's record lives: its own folder in the engine."""
+    return engine_root(root) / "checks" / check_id / CHECK_RECORD
 
 
 def _json_dir(path: Path, errors: list[str] | None = None) -> dict[str, dict[str, Any]]:
@@ -109,18 +98,6 @@ def _load_rules(reg: Registry, path: Path, root: Path, **where: str) -> None:
             reg.errors.append(f"rule {rule['id']}: defined twice ({reg.rules[rule['id']]['file']} and {path.name})")
         reg.rules[rule["id"]] = {**where, "metadata": rule.get("metadata", {}),
                                  "file": str(path.relative_to(root))}
-
-
-def _load_rule_packs(reg: Registry, root: Path) -> None:
-    """The older layout: one folder per rule pack, its rules beside its manifest, its fixtures inside it."""
-    for pack in sorted((root / "rules").glob("*")):
-        if not pack.is_dir():
-            continue
-        if (pack / "manifest.json").is_file():
-            reg.packs[pack.name] = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
-        for f in _digested_files(pack):
-            if f.suffix in RULE_SUFFIXES:  # a config file is digested, not parsed for rules
-                _load_rules(reg, f, root, pack=pack.name)
 
 
 def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
@@ -151,18 +128,12 @@ def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
 def load_registry(root: Path | None = None) -> Registry:
     root = root or repo_root()
     reg = Registry()
-    reg.weaknesses = _json_dir(_layout_dir(root, "weaknesses", "knowledge/weaknesses"), reg.errors)
-    tools_dir = _layout_dir(root, "tools", "tool-definitions")
+    reg.weaknesses = _json_dir(engine_root(root) / "weaknesses", reg.errors)
+    tools_dir = engine_root(root) / "tools"
     reg.tools = _json_dir(tools_dir, reg.errors)
     checks = engine_root(root) / "checks"
     if checks.is_dir():
         _load_check_folders(reg, checks, root)
-    # A check that has not moved yet is still in the older folders, so both are read while the move is in flight.
-    for cid, doc in _json_dir(root / "capabilities", reg.errors).items():
-        if cid in reg.capabilities:
-            reg.errors.append(f"capability {cid}: defined twice (engine/checks and capabilities/)")
-        reg.capabilities[cid] = doc
-    _load_rule_packs(reg, root)
     for tool in reg.tools.values():  # rules built into a reviewed tool (no rule file), e.g. advisory matching
         for rid, wid in tool.get("builtin_rules", {}).items():
             # A builtin rule has no rule file of its own: the tool definition is its declaration, so its pack is the
@@ -256,31 +227,6 @@ def digest_value(digest: str) -> str:
     return digest.split(":", 1)[1] if digest.startswith("sha256:") else digest
 
 
-def _validate_rule_packs(reg: Registry, root: Path) -> None:
-    """Pack manifests (file digests and rule lists) of the older layout: the same guarantee a check folder gives."""
-    for pack in sorted(p for p in (root / "rules").glob("*") if p.is_dir()):
-        man = reg.packs.get(pack.name)
-        if man is None:
-            reg.errors.append(f"pack {pack.name}: manifest.json is missing")
-            continue
-        if man.get("pack") != pack.name:
-            reg.errors.append(f"pack {pack.name}: manifest names pack {man.get('pack')}")
-        if man.get("tool_id") not in reg.tools:
-            reg.errors.append(f"pack {pack.name}: dangling tool reference {man.get('tool_id')}")
-        listed = man.get("files", {})
-        on_disk = [f.name for f in _digested_files(pack)]
-        for name in sorted(set(on_disk) - set(listed)):
-            reg.errors.append(f"pack {pack.name}: rule file {name} is not listed in the manifest")
-        for name, digest in sorted(listed.items()):
-            if name not in on_disk:
-                reg.errors.append(f"pack {pack.name}: manifest lists missing file {name}")
-            elif file_sha256(pack / name) != digest_value(digest):
-                reg.errors.append(f"pack {pack.name}: {name} changed since the manifest was generated (digest mismatch)")
-        in_pack = sorted(rid for rid, r in reg.rules.items() if r.get("pack") == pack.name)
-        if sorted(man.get("rules", [])) != in_pack:
-            reg.errors.append(f"pack {pack.name}: manifest rule list differs from the rules in the pack")
-
-
 def _validate_check_folder_files(reg: Registry, folder: Path, cap: dict[str, Any]) -> None:
     """Every file in a check's rules directory is digested, or it is an error.
 
@@ -359,8 +305,7 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
 
 
 def validate_catalog(reg: Registry, root: Path) -> None:
-    """Pack manifests (file digests and rule lists), capability shape, and cross-references that the older checks miss."""
-    _validate_rule_packs(reg, root)
+    """Check-folder integrity, capability shape, and the cross-references the per-record checks cannot see."""
     for cid, cap in reg.capabilities.items():
         if (engine_root(root) / "checks" / cid / CHECK_RECORD).is_file():
             _validate_check_folder(reg, root, cap)
@@ -396,8 +341,8 @@ def validate_catalog(reg: Registry, root: Path) -> None:
             reg.errors.append(
                 f"{cap['id']}: pinned tool_version {cap.get('tool_version')} differs from {ctool['id']} {ctool.get('version')}")
         crule = reg.rules.get(cap.get("rule_id", ""))
-        # A moved check's record has no rule_pack: the folder it sits in is its pack, and _validate_check_folder holds
-        # the rule to it. An older record still names its pack, and that has to be the pack the rule is in.
+        # A check folder's record has no rule_pack: the folder is the check, and _validate_check_folder holds the rule to
+        # it. Only a rule built into a tool carries a pack name, and a record that names one has to agree with it.
         if (crule is not None and crule.get("pack") is not None and cap.get("rule_pack") is not None
                 and cap["rule_pack"] != crule["pack"]):
             reg.errors.append(f"{cap['id']}: rule_pack {cap.get('rule_pack')} but rule lives in {crule['pack']}")
@@ -415,22 +360,16 @@ def validate_catalog(reg: Registry, root: Path) -> None:
                     reg.errors.append(f"{cap['id']}: {kind} fixture is empty")
 
 
-def pack_digest(reg: Registry, pack: str) -> str:
-    """Digest of one rule pack: its manifest (rule files by digest, rule ids, tool) plus the pinned tool version.
+def config_digest(reg: Registry, tool_id: str, checks: Iterable[str], root: Path | None = None) -> str:
+    """The digest a tool run is recorded with: the tool and every check the run can report on, by check digest.
 
-    A tool whose rules are built in and whose checks own their config has no pack folder to read: what it runs with is
-    its own definition and the rule ids it declares, so that is what is digested rather than a pack that is not there.
+    A pack used to be the unit: one folder of rules a tool read as a whole, and its manifest was the identity. A check
+    owns its rules now, so a run's identity is the identity of the checks in it, taken one by one. A run with no checks
+    planned still gets a digest, of the tool alone, so the column is never empty and never borrows another run's.
     """
-    man = reg.packs.get(pack)
-    if man is None:
-        tool = next((t for t in reg.tools.values() if t.get("rule_pack") == pack), None)
-        if tool is None:
-            raise KeyError(pack)
-        doc = {"pack": {"pack": pack, "rules": sorted(tool.get("builtin_rules", {}))},
-               "tool": {"id": tool["id"], "version": tool.get("version"), "argv": tool.get("argv")}}
-        return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    tool = reg.tools[man["tool_id"]]
-    doc = {"pack": man, "tool": {"id": tool["id"], "version": tool.get("version"), "argv": tool.get("argv")}}
+    root = root or repo_root()
+    doc = {"tool": {"id": tool_id, "version": reg.tools[tool_id].get("version")},
+           "checks": {cid: capability_digest(reg, cid, root) for cid in sorted(checks)}}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -439,20 +378,16 @@ def capability_digest(reg: Registry, capability_id: str, root: Path | None = Non
     file and the weakness definition version. A change in any of them changes the digest, so a comparison across runs
     can tell whether the check itself changed (Blueprint 05, 'Evidence and comparison procedure').
 
-    The rules are digested by their own files, not by the pack they used to sit in: a check owns its rules now, and a
-    moved check's record already lists them by digest, validated when the registry loads, so the digest needs no disk.
+    The rules are digested from the check's own record, which lists them by digest, and the registry validates those
+    digests when it loads, so this needs no disk.
     """
     root = root or repo_root()
     cap = reg.capabilities[capability_id]
     tool = reg.tools[cap["tool_id"]]
     wk = reg.weaknesses[cap["weakness_id"]]
-    rule = reg.rules.get(cap.get("rule_id") or "")
-    if cap.get("rules"):
-        rule_digests = dict(cap["rules"])  # a moved check: its record lists its rule files by digest
-    elif rule is None or rule.get("builtin"):
-        rule_digests = {}
-    else:  # a check still in the older layout: the one rule file its record names
-        rule_digests = {Path(rule["file"]).name: file_sha256(root / rule["file"])}
+    # The record lists the check's rule files by digest. A rule built into a reviewed tool has no rule file, and its
+    # record carries no rule list, so there is nothing to digest.
+    rule_digests = dict(cap["rules"]) if cap.get("rules") else {}
     doc = {"capability": cap, "tool_id": tool["id"], "tool_version": tool.get("version"),
            "rule_digests": rule_digests, "weakness_source_version": wk.get("source_version")}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

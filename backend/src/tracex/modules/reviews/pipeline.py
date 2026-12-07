@@ -40,7 +40,7 @@ from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
 from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
 from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, run_registered_tool
-from tracex.intelligence.tools.registry import Registry, pack_digest, require_valid
+from tracex.intelligence.tools.registry import Registry, config_digest, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
@@ -637,15 +637,17 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
         scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
                           {"p": job.project_id, "r": job.run_id}).scalar_one()
         for res in results:
-            pack = reg.tools[res.tool_id].get("rule_pack", "configuration")
-            # The config digest is the pack's own digest: rule files, rule ids and the pinned tool version (C2). It is
-            # written for provenance and no endpoint reads it back yet; the run manifest read that will (blueprint 03,
-            # "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
+            # The config digest is the tool plus every check this run can report on, each by its own digest (C2): a
+            # check owns its rules, so a run is identified by its checks rather than by the folder they used to share.
+            # It is written for provenance and no endpoint reads it back yet; the run manifest read that will
+            # (blueprint 03, "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
+            checks_here = [cid for cid, plan_entry in plan.capabilities.items()
+                           if reg.capabilities.get(cid, {}).get("tool_id") == res.tool_id]
             tool_run_id = c.execute(
                 text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
                      "VALUES (:p,:r,:s,:t,:v,:cd,:state) RETURNING id"),
                 {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
-                 "cd": pack_digest(reg, pack), "state": "failed" if res.failure_reason else "completed"}).scalar_one()
+                 "cd": config_digest(reg, res.tool_id, checks_here), "state": "failed" if res.failure_reason else "completed"}).scalar_one()
             # What the tool cost, for the operating stats (F2). Same transaction as the tool run, so a unit that is
             # committed has its figures and a unit that is not has none.
             # A cache hit did no analysis on this run, so it is counted as a hit and its stored figures are not
