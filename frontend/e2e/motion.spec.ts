@@ -61,3 +61,24 @@ test("with motion on, the same control carries its transition", async ({ page })
   expect(rename.transitionProperty, "the button transitions its colours when motion is welcome").toContain("color");
   expect(rename.transitionDuration).not.toBe("0s");
 });
+
+test("a surface that opens something looks clickable, and a panel that does nothing does not", async ({ page }) => {
+  await answered(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/projects/p1/overview");
+
+  // The dropzone is a label around the file input, so the whole panel is the target.
+  const dropzone = page.locator(".tx-dropzone").first();
+  await expect(dropzone).toHaveCSS("cursor", "pointer");
+  const durations = await dropzone.evaluate((el) => getComputedStyle(el).transitionDuration.split(", "));
+  expect(durations.length).toBeGreaterThan(0);
+  expect(durations.every((d) => d === "0.12s"), `the pointer answer uses the fast token, got ${durations.join(" ")}`).toBe(true);
+
+  const idle = await dropzone.evaluate((el) => getComputedStyle(el).borderTopColor);
+  await dropzone.hover();
+  await expect.poll(() => dropzone.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(idle);
+
+  // A panel that holds nothing to press keeps the ordinary pointer and does not lift.
+  const panel = page.locator(".tx-panel").first();
+  await expect(panel).toHaveCSS("cursor", "auto");
+});
