@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { ApiError, type StageState } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/ui/page-header";
 import { useProject } from "../features/projects/hooks";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useCancelScan, useScanStatus } from "../features/scans/hooks";
@@ -53,33 +54,34 @@ export function ScanDetailPage() {
         <span aria-current="page" className="text-fg-muted">Review</span>
       </nav>
 
-      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 id="scan-h" className="text-2xl font-semibold tracking-tight">
-            {live ? "Review in progress" : "Review"}
-          </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+      <PageHeader
+        title={live ? "Review in progress" : "Review"}
+        titleId="scan-h"
+        meta={
+          <>
             <Badge tone={runTone[s.state] ?? "neutral"}>{s.state}</Badge>
             {s.partial && s.state !== "partial" && <Badge tone="warn">partial</Badge>}
             {s.started_at && <span>Started {formatDate(s.started_at)}</span>}
             {s.ended_at && <span>· Ended {formatDate(s.ended_at)}</span>}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {live && (
-            <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-              {cancel.isPending ? "Cancelling..." : "Cancel scan"}
-            </Button>
-          )}
-          {s.report_available && (
-            <Button asChild size="sm">
-              <Link to={`/projects/${projectId}/reviews/${scanId}`}>
-                <CheckCircle2 size={14} aria-hidden="true" /> Open results
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            {live && (
+              <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+                {cancel.isPending ? "Cancelling..." : "Cancel scan"}
+              </Button>
+            )}
+            {s.report_available && (
+              <Button asChild size="sm">
+                <Link to={`/projects/${projectId}/reviews/${scanId}`}>
+                  <CheckCircle2 size={14} aria-hidden="true" /> Open results
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
       <ProjectTabs projectId={projectId} />
 
       <section className="tx-panel mt-5 px-5 py-4" aria-labelledby="scan-progress-h">

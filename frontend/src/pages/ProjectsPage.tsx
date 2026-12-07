@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/ui/page-header";
 import { GitHubReturnNotice } from "../features/github/GitHubReturnNotice";
 import { ProjectForm } from "../features/projects/ProjectForm";
 import { useProjects } from "../features/projects/hooks";
@@ -78,14 +79,15 @@ export function ProjectsPage() {
 
   return (
     <section aria-labelledby="projects-h">
-      <div className="tx-page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 id="projects-h" className="font-semibold tracking-tight">Projects</h1>
-          <p className="mt-2 text-sm text-fg-muted">
-            {q.isSuccess ? `${items.length} project${items.length === 1 ? "" : "s"} · ${active} active` : "One project per codebase you review."}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Projects"
+        titleId="projects-h"
+        meta={
+          q.isSuccess
+            ? `${items.length} project${items.length === 1 ? "" : "s"} · ${active} active`
+            : "One project per codebase you review."
+        }
+      />
 
       {returned !== null && (
         <GitHubReturnNotice installationId={returned} projects={items} onDismiss={() => setReturned(null)} />

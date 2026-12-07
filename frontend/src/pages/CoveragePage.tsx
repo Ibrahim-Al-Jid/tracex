@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronRight, FileSearch } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/ui/page-header";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useProject } from "../features/projects/hooks";
 import { useInventory } from "../features/uploads/hooks";
@@ -48,15 +49,12 @@ export function CoveragePage() {
         <span aria-current="page" className="text-fg-muted">Coverage and files</span>
       </nav>
 
-      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 id="coverage-page-h" className="font-semibold tracking-tight">Coverage and files</h1>
-          <p className="mt-2 text-sm text-fg-muted">
-            What one review checked, what it did not, and the files it read from the source it named.
-          </p>
-        </div>
-        {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
-      </div>
+      <PageHeader
+        title="Coverage and files"
+        titleId="coverage-page-h"
+        meta="What one review checked, what it did not, and the files it read from the source it named."
+        actions={items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
+      />
 
       <ProjectTabs projectId={projectId} />
 

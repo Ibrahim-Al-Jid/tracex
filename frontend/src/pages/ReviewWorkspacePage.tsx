@@ -7,6 +7,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/ui/page-header";
 import { useProject } from "../features/projects/hooks";
 import { useReport } from "../features/reports/hooks";
 import { ReviewResults } from "../features/reviews/ReviewResults";
@@ -40,7 +41,7 @@ export function ReviewWorkspacePage() {
     return (
       <section aria-labelledby="review-h">
         {breadcrumb}
-        <div className="tx-page-header"><h1 id="review-h" className="font-semibold tracking-tight">Review results</h1></div>
+        <PageHeader title="Review results" titleId="review-h" />
         <ProjectTabs projectId={projectId} />
         <p role="alert" className="tx-panel mt-4 p-4 text-sm text-fg-muted">
           {q.error.code === "report_not_ready"
@@ -59,7 +60,7 @@ export function ReviewWorkspacePage() {
     return (
       <section aria-labelledby="review-h">
         {breadcrumb}
-        <div className="tx-page-header"><h1 id="review-h" className="font-semibold tracking-tight">Review results</h1></div>
+        <PageHeader title="Review results" titleId="review-h" />
         <ProjectTabs projectId={projectId} />
         <p role="alert" className="tx-panel mt-4 p-4 text-sm text-danger">{describeError(q.error)}</p>
       </section>
@@ -72,18 +73,20 @@ export function ReviewWorkspacePage() {
     <section aria-labelledby="review-h">
       {breadcrumb}
 
-      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 id="review-h" className="text-2xl font-semibold tracking-tight">Review results</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+      <PageHeader
+        title="Review results"
+        titleId="review-h"
+        meta={
+          <>
             <Badge tone={statusTone[r.status] ?? "neutral"}>{r.status}</Badge>
             <span>Reviewed {formatDate(r.generated_at)}</span>
             {/* What this result is tied to, said in words a reader can act on. The exact values are one step away. */}
             <span aria-hidden="true">·</span>
             <span>{r.artifact_version_id ? "One source version" : "Source version not recorded"}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+          </>
+        }
+        actions={
+          <>
           <Button variant="outline" size="sm" asChild>
             <Link to={`/projects/${projectId}/scans/${scanId}`}>What this review did</Link>
           </Button>
@@ -101,8 +104,9 @@ export function ReviewWorkspacePage() {
           >
             <Download size={14} aria-hidden="true" /> {exporting ? "Exporting..." : "Export JSON"}
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
       <ProjectTabs projectId={projectId} />
       {exportError && <p role="alert" className="mt-2 text-xs text-danger">{exportError}</p>}
 

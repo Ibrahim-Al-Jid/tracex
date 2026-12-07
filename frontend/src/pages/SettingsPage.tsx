@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { PageHeader } from "../components/ui/page-header";
 import { CodeSharingToggle } from "../features/account/CodeSharingToggle";
 import { ConnectionForm } from "../features/models/ConnectionForm";
 import { useConnectionMutations, useConnections } from "../features/models/hooks";
@@ -47,10 +48,11 @@ export function SettingsPage() {
 
   return (
     <section aria-labelledby="settings-h">
-      <div className="tx-page-header">
-        <h1 id="settings-h" className="font-semibold tracking-tight">Settings</h1>
-        <p className="mt-2 text-sm text-fg-muted">Manage your model connections and account-wide code sharing.</p>
-      </div>
+      <PageHeader
+        title="Settings"
+        titleId="settings-h"
+        meta="Manage your model connections and account-wide code sharing."
+      />
 
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:items-start">
         <section aria-labelledby="connections-h" className="tx-panel">

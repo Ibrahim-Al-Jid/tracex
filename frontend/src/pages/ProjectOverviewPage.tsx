@@ -11,6 +11,7 @@ import { useCreateScan, useScans } from "../features/scans/hooks";
 import { useArtifacts, useAssets } from "../features/uploads/hooks";
 import { useCodeSharing } from "../features/account/hooks";
 import { Label } from "../components/ui/label";
+import { PageHeader } from "../components/ui/page-header";
 import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
 import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
@@ -107,33 +108,38 @@ export function ProjectOverviewPage() {
         <span aria-current="page" className="text-fg-muted">{p.name}</span>
       </nav>
 
-      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 id="overview-h" ref={headingRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">{p.name}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+      <PageHeader
+        title={p.name}
+        titleId="overview-h"
+        titleRef={headingRef}
+        titleTabIndex={-1}
+        meta={
+          <>
             {/* An active project is the normal case, so it says nothing; a project on its way out has to say so. */}
             {p.state !== "active" && <Badge tone="warn">{p.state}</Badge>}
             <span>Created {formatDate(p.created_at)}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setRenaming(true)}>
-            <Pencil size={14} aria-hidden="true" /> Rename
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/projects/${projectId}/intake`}>
-              <FolderGit2 size={14} aria-hidden="true" /> Import from GitHub
-            </Link>
-          </Button>
-          {latest && (
+          </>
+        }
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setRenaming(true)}>
+              <Pencil size={14} aria-hidden="true" /> Rename
+            </Button>
             <Button variant="outline" size="sm" asChild>
-              <Link to={`/projects/${projectId}/scans/${latest.scan_id}`}>
-                Latest scan <ArrowRight size={14} aria-hidden="true" />
+              <Link to={`/projects/${projectId}/intake`}>
+                <FolderGit2 size={14} aria-hidden="true" /> Import from GitHub
               </Link>
             </Button>
-          )}
-        </div>
-      </div>
+            {latest && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/projects/${projectId}/scans/${latest.scan_id}`}>
+                  Latest scan <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <ProjectTabs projectId={projectId} />
 

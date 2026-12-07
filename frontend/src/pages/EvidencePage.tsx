@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/ui/page-header";
 import { ReviewSelector, reviewLabel, useSelectedReview } from "../features/findings/ReviewSelector";
 import { useEvidenceRow, useEvidenceRows } from "../features/findings/hooks";
 import { locatorText } from "../features/reviews/locator";
@@ -68,15 +69,18 @@ export function EvidencePage() {
         <span aria-current="page" className="text-fg-muted">Evidence</span>
       </nav>
 
-      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 id="evidence-explorer-h" ref={explorerRef} tabIndex={-1} className="font-semibold tracking-tight">Evidence</h1>
-          <p className="mt-2 text-sm text-fg-muted">
-            {reviewName ? `${reviewName} · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded` : "Inspect the locations and digests recorded by a review."}
-          </p>
-        </div>
-        {items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
-      </div>
+      <PageHeader
+        title="Evidence"
+        titleId="evidence-explorer-h"
+        titleRef={explorerRef}
+        titleTabIndex={-1}
+        meta={
+          reviewName
+            ? `${reviewName} · ${loaded.length} ${loaded.length === 1 ? "row" : "rows"} loaded`
+            : "Inspect the locations and digests recorded by a review."
+        }
+        actions={items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
+      />
 
       <ProjectTabs projectId={projectId} />
 
