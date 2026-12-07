@@ -364,7 +364,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   ],
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
-  "rule_pack": "configuration",
   "rule_id": "tracex.wk-001.session-cookie-secure-false",
   "applicability": {
     "requires_languages": [
@@ -410,7 +409,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "npm"
   ],
   "tool_id": "osv-scanner",
-  "rule_pack": "dependency",
   "rule_id": "osv.npm.advisory-match",
   "applicability": {
     "requires_any_file_named": [
@@ -451,7 +449,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "npm"
   ],
   "tool_id": "internal-checks",
-  "rule_pack": "internal-checks",
   "rule_id": "ic.npm.lifecycle-script",
   "applicability": {
     "requires_any_file_named": [
@@ -485,7 +482,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "npm"
   ],
   "tool_id": "internal-checks",
-  "rule_pack": "internal-checks",
   "rule_id": "ic.npm.unpinned-dependency-range",
   "applicability": {
     "requires_any_file_named": [
@@ -522,7 +518,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   ],
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
-  "rule_pack": "configuration",
   "rule_id": "tracex.wk-014.session-cookie-httponly-false",
   "applicability": {
     "requires_languages": [
@@ -571,7 +566,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   ],
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
-  "rule_pack": "configuration",
   "rule_id": "tracex.wk-015.errorhandler-unconditional",
   "applicability": {
     "requires_languages": [
@@ -620,7 +614,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   ],
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
-  "rule_pack": "configuration",
   "rule_id": "tracex.wk-016.cors-any-origin-with-credentials",
   "applicability": {
     "requires_languages": [
@@ -666,7 +659,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "npm"
   ],
   "tool_id": "internal-checks",
-  "rule_pack": "internal-checks",
   "rule_id": "ic.npm.non-registry-dependency",
   "applicability": {
     "requires_any_file_named": [
@@ -703,7 +695,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "npm"
   ],
   "tool_id": "internal-checks",
-  "rule_pack": "internal-checks",
   "rule_id": "ic.npm.insecure-lockfile-source",
   "applicability": {
     "requires_any_file_named": [
@@ -743,7 +734,6 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     "npm"
   ],
   "tool_id": "internal-checks",
-  "rule_pack": "internal-checks",
   "rule_id": "ic.npm.insecure-npmrc",
   "applicability": {
     "requires_any_file_named": [
