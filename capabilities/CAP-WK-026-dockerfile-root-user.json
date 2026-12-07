@@ -1,0 +1,29 @@
+{
+  "id": "CAP-WK-026-dockerfile-root-user",
+  "weakness_id": "WK-026",
+  "languages": [
+    "dockerfile"
+  ],
+  "frameworks": [
+    "docker"
+  ],
+  "tool_id": "trivy",
+  "rule_pack": "misconfiguration",
+  "rule_id": "trivy.dockerfile-root-user",
+  "applicability": {
+    "requires_any_file_named": [
+      "Dockerfile"
+    ],
+    "not_applicable_reason": "no Dockerfile in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/misconfiguration/fixtures/positive",
+    "clean": "rules/misconfiguration/fixtures/clean"
+  },
+  "version": "1",
+  "tool_version": "0.77.0"
+}
