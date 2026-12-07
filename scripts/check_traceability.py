@@ -10,7 +10,7 @@ no row, a row left behind by a rename, or a row that claims a proof it does not 
 The rules, one per failure:
 
   R1  every requirement in the Blueprint has exactly one row. The requirements are read from the register in
-      TraceX_Blueprint/01-product.md and the traceability table in TraceX_Blueprint/08-delivery.md, plus the NFR line
+      docs/blueprint/01-product.md and the traceability table in docs/blueprint/08-delivery.md, plus the NFR line
       under that table, which is where NFR-007 is recorded.
   R2  no row names a requirement the Blueprint does not have.
   R3  every repository path a row names exists (a path is a backticked token that contains a "/").
@@ -31,8 +31,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = Path("docs/requirements-traceability.md")
-PRODUCT = Path("TraceX_Blueprint/01-product.md")
-DELIVERY = Path("TraceX_Blueprint/08-delivery.md")
+PRODUCT = Path("docs/blueprint/01-product.md")
+DELIVERY = Path("docs/blueprint/08-delivery.md")
 
 STATUSES = ("proved", "partial", "unproven")
 COLUMNS = ("Requirement", "Story", "Task(s)", "Test(s)", "Status", "Proved by")
