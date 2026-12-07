@@ -22,6 +22,7 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
   const client = new ApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={createTestRouter(path)} /></AppProviders>);
+  return f;
 }
 
 describe("project list", () => {
@@ -73,5 +74,23 @@ describe("project list", () => {
 
     await screen.findAllByRole("link", { name: "Alpha" });
     expect(screen.queryByText(/Phase 1/)).toBeNull();
+  });
+});
+
+describe("pointing at a project", () => {
+  it("fetches that project's own data on intent, and fetches nothing while the list just sits there", async () => {
+    const f = setup("/projects", {
+      "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
+      "GET /v1/projects/p1": json(200, project),
+    });
+    const asked = () => f.mock.calls.some(([url]) => String(url).includes("/v1/projects/p1"));
+
+    // The rail names the same project, so the row is picked out by its own list item.
+    const link = (await screen.findAllByRole("link", { name: "Alpha" })).find((el) => el.closest("li.tx-project-row") !== null);
+    expect(link).toBeDefined();
+    expect(asked()).toBe(false);
+
+    await userEvent.hover(link!);
+    await waitFor(() => expect(asked()).toBe(true));
   });
 });

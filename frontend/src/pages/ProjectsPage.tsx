@@ -8,7 +8,7 @@ import { EmptyState } from "../components/ui/empty-state";
 import { PageHeader } from "../components/ui/page-header";
 import { GitHubReturnNotice } from "../features/github/GitHubReturnNotice";
 import { ProjectForm } from "../features/projects/ProjectForm";
-import { useProjects } from "../features/projects/hooks";
+import { usePrefetchProject, useProjects } from "../features/projects/hooks";
 import { describeError } from "../lib/errors";
 import { formatDate } from "../lib/date";
 
@@ -19,12 +19,15 @@ const stateTone: Record<string, BadgeTone> = {
 };
 
 function ProjectCard({ id, name, state, createdAt }: { id: string; name: string; state: string; createdAt: string }) {
+  const prefetch = usePrefetchProject();
   return (
     <li className="tx-project-row relative flex items-center gap-3 rounded-lg px-4 py-3 transition-colors sm:gap-4">
       <span aria-hidden="true" className="tx-icon-tile size-10"><Folder size={16} /></span>
       <div className="min-w-0 flex-1">
         <Link
           to={`/projects/${id}/overview`}
+          onMouseEnter={() => prefetch(id)}
+          onFocus={() => prefetch(id)}
           className="block truncate text-sm font-semibold text-fg after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
         >
           {name}
