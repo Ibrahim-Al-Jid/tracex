@@ -146,7 +146,11 @@ def test_a_line_number_or_a_pytest_id_does_not_hide_a_stale_path(tree: Path) -> 
 def test_this_tree_passes(capsys: pytest.CaptureFixture[str]) -> None:
     """Done means: the check fails on a deliberately broken path and passes on main."""
     assert docs.main([]) == 0
-    assert "every repository path they name exists" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "every repository path they name exists" in out
+    # A deleted region takes its blocks with it and the check goes quiet rather than failing, so a tree that compares
+    # nothing is caught here: the region closing and holding a block is checked in the tree, not only in a fixture.
+    assert "record blocks compared: 0" not in out
 
 
 def _repo(root: Path) -> Path:
