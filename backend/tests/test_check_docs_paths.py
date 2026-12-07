@@ -51,6 +51,9 @@ def test_a_named_path_that_exists_passes(tree: Path) -> None:
 
 
 def test_a_named_path_that_does_not_exist_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # `rules/configuration` is a made-up path, not one this repository ever had: it starts at a root the check reads
+    # (`rules` is one of them), and the rule-pack folder it names went with the pack layout. It stays on the document's
+    # third line, one line of prose above it, because the assertion below reports that line number.
     write(tree, "docs/README.md", "The decisions are in `docs/adr/README.md`.\n\nThe rules live in `rules/configuration`.\n")
     assert run(tree) == 1
     out = capsys.readouterr().out
