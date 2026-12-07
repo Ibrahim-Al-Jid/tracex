@@ -576,7 +576,7 @@ def _trivy(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[
                 raise ToolFailure("tool_reported_unexpected_output", "trivy finding has no check or target", tool="trivy")
             cause = found.get("CauseMetadata") or {}
             observations.append({
-                "kind": "misconfiguration", "rule_id": _TRIVY_RULES.get(check, f"trivy.{check.lower()}"),
+                "kind": "misconfiguration", "rule_id": (tool.get("check_ids") or {}).get(check, f"trivy.{check.lower()}"),
                 "weakness_id": None,
                 "locator": {"path": target, "start_line": cause.get("StartLine"), "end_line": cause.get("EndLine")},
                 "identity": f"{target}|{check}|{cause.get('StartLine')}",
@@ -585,10 +585,6 @@ def _trivy(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
     # Trivy lists the files it found something in, not the files it read, so the scanned list stays empty.
     return observations, []
-
-
-# The bundled checks a capability ships, by the id trivy reports. A check is a finding when one of these names it.
-_TRIVY_RULES = {"DS-0002": "trivy.dockerfile-root-user"}
 
 
 # One normalizer per registered tool: raw tool output -> (observations, scanned paths). The pipeline never sees raw output.
