@@ -179,3 +179,16 @@ WK_014 = Case(
 
 def test_wk_014_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_014.check()
+
+# --- WK-015: a development error handler or debug mode enabled
+
+WK_015 = Case(
+    "WK-015",
+    "rule",
+    "CAP-WK-015-errorhandler-unconditional",
+    rule_id="tracex.wk-015.errorhandler-unconditional",
+)
+
+
+def test_wk_015_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_015.check()
