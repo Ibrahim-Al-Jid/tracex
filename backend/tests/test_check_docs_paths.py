@@ -111,6 +111,26 @@ def test_a_historical_record_keeps_its_paths_but_not_its_links(tree: Path, capsy
     assert "docs/missing.md" in capsys.readouterr().out
 
 
+def test_a_marked_paragraph_keeps_its_paths_but_not_its_links(tree: Path,
+                                                             capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "docs/page.md",
+          "# A living page\n\nIt does a thing.\n\n<!-- docs-paths: historical -->\n"
+          "This page folds `docs/gone/` into one document.\n")
+    assert run(tree) == 0
+    write(tree, "docs/page.md",
+          "# A living page\n\nIt does a thing.\n\n<!-- docs-paths: historical -->\n"
+          "This page folds `docs/gone/` into [the map](docs/missing.md).\n")
+    assert run(tree) == 1
+    assert "docs/missing.md" in capsys.readouterr().out
+
+
+def test_a_marked_paragraph_does_not_exempt_the_next_one(tree: Path) -> None:
+    write(tree, "docs/page.md",
+          "# A living page\n\nIt does a thing.\n\n<!-- docs-paths: historical -->\n"
+          "This page folds `docs/gone/`.\n\nWhat it holds now is `docs/also-gone/`.\n")
+    assert run(tree) == 1
+
+
 def test_a_design_chapter_names_the_intended_layout(tree: Path) -> None:
     write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `analyzer-runtime/images/` and `engine/checks/`.\n")
     assert run(tree) == 0

@@ -25,6 +25,9 @@ Three things are read differently, and the run prints how many files each one co
   meant to have, not the one it has: what is true of the code lives in ``gaps.md``. Their links are still checked.
 * A document that opens with the marker ``<!-- docs-paths: historical -->`` is a record of what happened (a changelog,
   a report of deletions) and its code spans name paths that existed when it was written. Its links are still checked.
+* The same marker on a line of its own marks the paragraph under it the same way, and only that paragraph: a living page
+  can say which folders it folded without claiming they still exist. Its links are still checked, and the exemption ends
+  at the next blank line.
 
     python scripts/check_docs_paths.py [--root PATH] [file ...]
 
@@ -57,6 +60,8 @@ DESIGN_DIRS = ("TraceX_Blueprint", "docs/blueprint")
 #: A file that opens with this is a record of what happened, not a claim about the tree.
 HISTORICAL_MARKER = "docs-paths: historical"
 MARKER_SEARCH_LINES = 40
+#: The same marker on a line of its own, marking the paragraph under it rather than the whole document.
+PARAGRAPH_MARKER = re.compile(r"^\s*<!--\s*docs-paths:\s*historical\s*-->\s*$")
 
 #: Directories a checkout of this repository never carries, so a document may mention them without one existing.
 NOT_IN_A_CHECKOUT = frozenset({"node_modules", ".venv", "venv", "__pycache__", ".local-objects", ".local-secrets"})
@@ -135,7 +140,17 @@ def is_design(path: Path, root: Path) -> bool:
 
 
 def is_historical(text: str) -> bool:
-    return HISTORICAL_MARKER in "\n".join(text.splitlines()[:MARKER_SEARCH_LINES])
+    """A document that opens with the marker is a record of what happened, before any prose of its own.
+
+    The same marker after the document has started talking marks the paragraph under it instead, and only that
+    paragraph: a living page is allowed to say which folders it folded without giving up its own code spans.
+    """
+    for line in text.splitlines()[:MARKER_SEARCH_LINES]:
+        if HISTORICAL_MARKER in line:
+            return True
+        if line.strip() and not line.lstrip().startswith("#"):
+            return False
+    return False
 
 
 def check_file(root: Path, path: Path) -> list[Problem]:
@@ -147,7 +162,13 @@ def check_file(root: Path, path: Path) -> list[Problem]:
 
     problems: list[Problem] = []
     spans_are_claims = not is_design(path, root) and not is_historical(text)
+    marked_paragraph = False
     for number, line in prose_lines(text):
+        if PARAGRAPH_MARKER.match(line):
+            marked_paragraph = True
+            continue
+        if not line.strip():
+            marked_paragraph = False
         # A relative Markdown link is a claim about this tree, so it is always resolved, against this file's folder.
         for target in LINK.findall(line) + LINK_DEFINITION.findall(line):
             cleaned = strip_decorations(target)
@@ -155,7 +176,7 @@ def check_file(root: Path, path: Path) -> list[Problem]:
                 continue
             if not (path.parent / cleaned).exists():
                 problems.append(Problem(rel, number, target, "link target does not exist"))
-        if not spans_are_claims:
+        if not spans_are_claims or marked_paragraph:
             continue
         for span in INLINE_CODE.findall(line):
             for token in re.split(r"[\s,()\[\]]+", span):
