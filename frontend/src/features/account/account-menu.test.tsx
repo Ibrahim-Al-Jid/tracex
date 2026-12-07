@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router";
+import { createTestRouter } from "../../app/router.eager";
 
 /**
  * The account menu in the rail: who you are signed in as, the way to the two screens that belong to the account, and

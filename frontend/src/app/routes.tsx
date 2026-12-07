@@ -3,6 +3,7 @@ import { Navigate, type RouteObject } from "react-router";
 import { RequireSession } from "../features/auth/session";
 import { AppLayout } from "../layouts/AppLayout";
 import { SettingsLayout } from "../pages/SettingsLayout";
+import { RouteTransition } from "../layouts/RouteTransition";
 
 /**
  * The route tree, defined once. It is built from a map of pages rather than from imports, so the same tree can be
@@ -36,11 +37,21 @@ export type PageName =
 
 export type Pages = Record<PageName, ComponentType>;
 
-/** A page waits behind its own boundary, so the rail and the header stay put while a screen arrives. */
-function page(Component: ComponentType) {
+/**
+ * A page waits behind its own boundary, so the rail and the header stay put while a screen arrives. Inside that
+ * boundary sits the route transition: the page moves when the page arrives, not when the address changes, so a screen
+ * that has to be fetched first does not animate a placeholder and then sit still.
+ */
+function page(Component: ComponentType, { transition = false }: { transition?: boolean } = {}) {
   return (
     <Suspense fallback={<div className="p-6" aria-busy="true" />}>
-      <Component />
+      {transition ? (
+        <RouteTransition>
+          <Component />
+        </RouteTransition>
+      ) : (
+        <Component />
+      )}
     </Suspense>
   );
 }
@@ -56,31 +67,31 @@ export function buildRoutes(pages: Pages): RouteObject[] {
         {
           element: <AppLayout />,
           children: [
-            { path: "/projects", element: page(pages.projects) },
+            { path: "/projects", element: page(pages.projects, { transition: true }) },
             { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
-            { path: "/projects/:projectId/overview", element: page(pages.projectOverview) },
-            { path: "/projects/:projectId/settings", element: page(pages.projectSettings) },
-            { path: "/projects/:projectId/intake", element: page(pages.intake) },
-            { path: "/projects/:projectId/reviews", element: page(pages.reviews) },
-            { path: "/projects/:projectId/reviews/:scanId", element: page(pages.reviewWorkspace) },
-            { path: "/projects/:projectId/findings", element: page(pages.findingsRedirect) },
-            { path: "/projects/:projectId/results", element: page(pages.resultsRedirect) },
-            { path: "/projects/:projectId/findings/:findingId", element: page(pages.findingDetail) },
-            { path: "/projects/:projectId/evidence", element: page(pages.evidence) },
-            { path: "/projects/:projectId/coverage", element: page(pages.coverage) },
+            { path: "/projects/:projectId/overview", element: page(pages.projectOverview, { transition: true }) },
+            { path: "/projects/:projectId/settings", element: page(pages.projectSettings, { transition: true }) },
+            { path: "/projects/:projectId/intake", element: page(pages.intake, { transition: true }) },
+            { path: "/projects/:projectId/reviews", element: page(pages.reviews, { transition: true }) },
+            { path: "/projects/:projectId/reviews/:scanId", element: page(pages.reviewWorkspace, { transition: true }) },
+            { path: "/projects/:projectId/findings", element: page(pages.findingsRedirect, { transition: true }) },
+            { path: "/projects/:projectId/results", element: page(pages.resultsRedirect, { transition: true }) },
+            { path: "/projects/:projectId/findings/:findingId", element: page(pages.findingDetail, { transition: true }) },
+            { path: "/projects/:projectId/evidence", element: page(pages.evidence, { transition: true }) },
+            { path: "/projects/:projectId/coverage", element: page(pages.coverage, { transition: true }) },
             // The old name, kept so a link or a bookmark still lands somewhere true.
-            { path: "/projects/:projectId/inventory", element: page(pages.coverageRedirect) },
-            { path: "/projects/:projectId/scans/:scanId", element: page(pages.scanDetail) },
-            { path: "/projects/:projectId/scans/:scanId/report", element: page(pages.report) },
-            { path: "/profile", element: page(pages.profile) },
+            { path: "/projects/:projectId/inventory", element: page(pages.coverageRedirect, { transition: true }) },
+            { path: "/projects/:projectId/scans/:scanId", element: page(pages.scanDetail, { transition: true }) },
+            { path: "/projects/:projectId/scans/:scanId/report", element: page(pages.report, { transition: true }) },
+            { path: "/profile", element: page(pages.profile, { transition: true }) },
             {
               path: "/settings",
               element: <SettingsLayout />,
               children: [
                 { index: true, element: <Navigate to="models" replace /> },
-                { path: "models", element: page(pages.settingsModels) },
-                { path: "code-sharing", element: page(pages.settingsCodeSharing) },
-                { path: "appearance", element: page(pages.settingsAppearance) },
+                { path: "models", element: page(pages.settingsModels, { transition: true }) },
+                { path: "code-sharing", element: page(pages.settingsCodeSharing, { transition: true }) },
+                { path: "appearance", element: page(pages.settingsAppearance, { transition: true }) },
               ],
             },
           ],
