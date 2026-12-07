@@ -166,3 +166,16 @@ WK_003 = Case(
 
 def test_wk_003_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_003.check()
+
+# --- WK-014: a session cookie setting that turns HttpOnly off
+
+WK_014 = Case(
+    "WK-014",
+    "rule",
+    "CAP-WK-014-express-session-httponly",
+    rule_id="tracex.wk-014.session-cookie-httponly-false",
+)
+
+
+def test_wk_014_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_014.check()
