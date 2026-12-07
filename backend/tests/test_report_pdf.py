@@ -193,7 +193,7 @@ def test_a_partial_run_with_no_findings_leads_with_the_warning() -> None:
     assert texts[0] == "Incomplete: no findings, but 2 checks failed and 1 was skipped."
     # Failed and skipped are different facts and both are named, and the line below does not repeat them.
     assert "failed" in texts[0] and "skipped" in texts[0]
-    assert texts[1] == "Checks: 19 not applicable"
+    assert texts[1] == "The other 19 checks did not apply to this source."
 
 
 def test_a_partial_run_with_a_finding_leads_with_the_warning_then_the_finding() -> None:
@@ -206,7 +206,7 @@ def test_a_partial_run_with_a_finding_leads_with_the_warning_then_the_finding() 
     assert texts[0] == ("Incomplete: 1 finding, worst severity medium, first in app.js:4, and 2 checks failed "
                         "and 1 was skipped.")
     assert texts[1] == "Findings: 1 (medium 1); validation: validated 1"
-    assert texts[2] == "Checks: 19 not applicable"
+    assert texts[2] == "The other 19 checks did not apply to this source."
 
 
 def test_a_completed_run_with_no_findings_reads_as_clean_and_says_nothing_about_incompleteness() -> None:
@@ -228,7 +228,7 @@ def test_a_partial_run_that_names_no_failed_or_skipped_check_still_says_it_did_n
     verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
     texts = [line.text for line in verdict.lines]
     assert texts[0] == "Incomplete: no findings, but the scan did not finish."
-    assert texts[1] == "Checks: 0 failed, 0 skipped, 19 not applicable"
+    assert texts[1] == "19 checks did not apply to this source."
 
 
 def test_a_report_with_no_findings_does_not_count_them_twice() -> None:
@@ -241,6 +241,34 @@ def test_a_report_with_no_findings_does_not_count_them_twice() -> None:
     assert texts[0] == "No findings."
     assert texts[1] == "Checks: 2 failed, 1 skipped, 19 not applicable"
     assert not any(text.startswith("Findings:") for text in texts), texts
+
+
+def test_one_state_left_becomes_a_sentence_and_two_stay_a_label() -> None:
+    one = _body()
+    one["findings"] = []
+    one["status"] = "completed"
+    one["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 0, "failed": 0}
+    texts = [line.text for line in next(s for s in report_pdf.build_document(one).sections
+                                        if s.title == "Verdict").lines]
+    assert texts[1] == "19 checks did not apply to this source."
+
+    two = _body()
+    two["findings"] = []
+    two["status"] = "completed"
+    two["coverage"]["counts"] = {"executed": 3, "not_applicable": 0, "skipped": 1, "failed": 2}
+    texts = [line.text for line in next(s for s in report_pdf.build_document(two).sections
+                                        if s.title == "Verdict").lines]
+    assert texts[1] == "Checks: 2 failed, 1 skipped"
+
+
+def test_a_single_check_does_not_say_checks() -> None:
+    body = _body()
+    body["findings"] = []
+    body["status"] = "completed"
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 1, "skipped": 0, "failed": 0}
+    texts = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                        if s.title == "Verdict").lines]
+    assert texts[1] == "1 check did not apply to this source."
 
 
 def test_a_limitation_that_names_a_check_from_this_run_comes_before_the_standing_ones() -> None:
@@ -324,7 +352,7 @@ def test_the_page_never_shows_a_state_name_with_an_underscore() -> None:
                                     "reason": "no lockfile", "eligible_count": 1, "reviewed_count": 0}]
     drawn = _pdf_text(report_pdf.render_body(json.dumps(body)))
     assert "not_applicable" not in drawn
-    assert "not applicable" in drawn
+    assert "did not apply to this source" in drawn
 
 
 # --- the body an older run published, which has no names

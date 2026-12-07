@@ -209,25 +209,47 @@ def _exclusion_line(body: dict[str, Any]) -> Line | None:
     return Line(f"{len(paths)} {noun} excluded from this run: {shown}{more}.")
 
 
+def _checks_line(counts: dict[str, Any], named: tuple[str, ...]) -> Line | None:
+    """What the checks line says, or nothing when the sentence above already said all of it.
+
+    A state the sentence named is not repeated, and a state with no checks is not printed. When exactly one state is
+    left it becomes a sentence rather than a label, and it says "the other" only when there is something above it to be
+    other than: a label with a single count reads like a fragment, and "the other" with nothing named reads like a
+    mistake. Two or more states keep the label, because a list of counts is what a reader compares between runs.
+    """
+    states = [(word, int(counts.get(key, 0) or 0))
+              for word, key in (("failed", "failed"), ("skipped", "skipped"), ("not applicable", "not_applicable"))
+              if word not in named and int(counts.get(key, 0) or 0)]
+    if not states:
+        return None
+    if len(states) > 1:
+        return Line("Checks: " + ", ".join(f"{count} {word}" for word, count in states))
+    word, count = states[0]
+    noun = "check" if count == 1 else "checks"
+    lead = "The other " if named else ""
+    if word == "not applicable":
+        return Line(f"{lead}{count} {noun} did not apply to this source.")
+    if word == "failed":
+        return Line(f"{lead}{count} {noun} failed.")
+    return Line(f"{lead}{count} {noun} {'was' if count == 1 else 'were'} skipped.")
+
+
 def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]],
                    named: tuple[str, ...] = ()) -> tuple[Line, ...]:
     """The counts a reader needs and nothing they already read in the sentence above.
 
     Findings and validation share one line, and only when there are findings: with none, the sentence above has already
-    said so and a count of zero would repeat it. The check states share the last line, in the words a person reads rather
-    than the record's state names, minus any state the sentence above already named, and a state with no checks still
-    says zero so two runs compare line for line.
+    said so and a count of zero would repeat it. The check states follow, minus any state the sentence above named, and
+    a single state becomes a sentence of its own.
     """
     counts = (body.get("coverage") or {}).get("counts") or {}
-    states = [(word, int(counts.get(key, 0) or 0))
-              for word, key in (("failed", "failed"), ("skipped", "skipped"), ("not applicable", "not_applicable"))
-              if word not in named]
-    checks = Line("Checks: " + ", ".join(f"{count} {word}" for word, count in states))
+    checks = _checks_line(counts, named)
+    tail: tuple[Line, ...] = (checks,) if checks is not None else ()
     if not findings:
-        return (checks,)
+        return tail
     severity_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "severity").items()) or "none"
     validation_words = ", ".join(f"{k} {v}" for k, v in _counts(findings, "validation_state").items()) or "none"
-    return (Line(f"Findings: {len(findings)} ({severity_words}); validation: {validation_words}"), checks)
+    return (Line(f"Findings: {len(findings)} ({severity_words}); validation: {validation_words}"), *tail)
 
 
 def _slug(text: str) -> str:
