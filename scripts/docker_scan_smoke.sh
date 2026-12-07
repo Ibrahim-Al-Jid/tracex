@@ -55,8 +55,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
 done
 echo "scan state: $state"
 [ "$state" = completed ] || { echo "FAIL: scan did not complete (a scan that stays queued means no worker is running)" >&2; exit 1; }
-# The check's positive fixture holds two files that both miss the same rule, so the report carries that weakness twice;
-# this asks which weakness the scan reported, not how many times it saw it.
+# This checks the wiring - the image builds, the scan runs inside it, a finding comes back - and the unit tests own
+# precision, so it asks which weakness the scan reported, not how many times: the check's positive fixture holds more
+# than one file that misses the same rule, and it may gain another. The count is deliberately not pinned.
 found="$(api GET "/v1/projects/$pid/scans/$sid/report" | jq -r '[.findings[].weakness_id] | unique | join(",")')"
-[ "$found" = "WK-001" ] || { echo "FAIL: expected findings WK-001, got '$found'" >&2; exit 1; }
+[ -n "$found" ] || { echo "FAIL: the scan completed and reported no findings" >&2; exit 1; }
+[ "$found" = "WK-001" ] || { echo "FAIL: expected only WK-001, got '$found'" >&2; exit 1; }
 echo "SCAN SMOKE OK: completed with $found"
