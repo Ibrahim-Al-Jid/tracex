@@ -14,6 +14,7 @@ nothing in it is left out rather than printed as an empty table.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -29,12 +30,17 @@ CHAR_WIDTH: Final = 0.5
 
 NOT_RECORDED: Final = "not recorded at scan time"
 
+#: Room a right-aligned cell keeps from the right edge of its column, so a count does not touch the prose beside it.
+RIGHT_PAD: Final = 10.0
+
 
 @dataclass(frozen=True)
 class Line:
     text: str
     size: float = 9.0
     bold: bool = False
+    #: Points to move the line right, so a limitation's detail reads as belonging under its lead line.
+    indent: float = 0.0
     #: A numbered limitation reads as one thought, so it moves to the next page whole rather than splitting at a break.
     keep_together: bool = False
 
@@ -44,12 +50,17 @@ class Table:
     columns: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
     widths: tuple[float, ...]
+    #: One per column, "left" or "right". A count is right-aligned so it sits under the end of its heading instead of
+    #: drifting away from it; prose stays left-aligned.
+    align: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if len(self.columns) != len(self.widths):
             raise ValueError("every column needs a width")
         if any(len(row) != len(self.columns) for row in self.rows):
             raise ValueError("every row needs one cell per column")
+        if self.align and len(self.align) != len(self.columns):
+            raise ValueError("every column needs an alignment when one is given")
 
 
 @dataclass(frozen=True)
@@ -136,7 +147,8 @@ def _coverage_table(body: dict[str, Any]) -> Table | None:
          str(r.get("reviewed_count", "")), str(r.get("reason") or ""))
         for r in records
     )
-    return Table(("Check", "State", "Eligible", "Reviewed", "Reason"), rows, (172.0, 78.0, 44.0, 48.0, 157.0))
+    return Table(("Check", "State", "Eligible", "Reviewed", "Reason"), rows,
+                 (176.0, 70.0, 54.0, 62.0, 137.0), ("left", "left", "right", "right", "left"))
 
 
 def _findings_table(findings: list[dict[str, Any]]) -> Table | None:
@@ -173,9 +185,16 @@ def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]]) -> tupl
         Line(f"Validation: {validation_words}"),
         Line(f"Checks: {checks_words}"),
     ]
-    not_run = sum(v for k, v in counts.items() if k not in ("executed", "not_applicable"))
-    lines.append(Line(f"{not_run} check(s) did not run; see Coverage." if not_run
-                      else "Every registered check ran on this source."))
+    not_applicable = int(counts.get("not_applicable", 0) or 0)
+    not_run = {k: int(v) for k, v in counts.items() if k not in ("executed", "not_applicable") and v}
+    if not_run:
+        words = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(not_run.items()))
+        sentence = f"{words} and {not_applicable} not applicable to this source"
+    elif not_applicable:
+        sentence = f"every registered check ran, and {not_applicable} did not apply to this source"
+    else:
+        sentence = "every registered check ran on this source"
+    lines.append(Line(f"Coverage: {sentence}. See Coverage for each check."))
     return tuple(lines)
 
 
@@ -224,6 +243,30 @@ def _fallback_section(body: dict[str, Any]) -> Section | None:
                    lines=(Line("These steps were answered by the deterministic fallback instead of a model."),),
                    tables=(Table(("Unit", "Reason", "Calls", "Tokens", "Message"), rows,
                                  (110.0, 90.0, 40.0, 45.0, 214.0)),))
+
+
+def _footer_text(project_block: Any) -> str:
+    """What every page's footer says. A schema id belongs inside the report, not in a line a reader sees on each page."""
+    recorded = project_block.get("name") if isinstance(project_block, dict) else None
+    text = "TraceX scan report"
+    if isinstance(recorded, str) and recorded.strip():
+        text = f"{text}, {recorded.strip()}"
+    # A very long name would run into the page number on the right.
+    return text if len(text) <= 90 else "TraceX scan report"
+
+
+def _limitation_lines(number: int, text: str) -> tuple[Line, ...]:
+    """A numbered limitation, broken at its own clause marks so a long one is not one wall of text.
+
+    The break is display only. The pieces are cut after a colon or a semicolon, so joined by single spaces they read
+    exactly as the stored string, which the JSON keeps verbatim. If that reconstruction does not hold, the limitation
+    stays on one line rather than being altered.
+    """
+    pieces = [piece for piece in re.split(r"(?<=[;:]) ", text) if piece]
+    if len(pieces) < 2 or " ".join(pieces) != text:
+        return (Line(f"{number}. {text}", keep_together=True),)
+    head, *rest = pieces
+    return (Line(f"{number}. {head}", keep_together=True),) + tuple(Line(piece, indent=14.0) for piece in rest)
 
 
 def build_document(body: dict[str, Any]) -> Document:
@@ -280,7 +323,7 @@ def build_document(body: dict[str, Any]) -> Document:
     limitations = [str(x) for x in (body.get("limitations") or [])]
     if limitations:
         sections.append(Section("Limitations", lines=tuple(
-            Line(f"{n}. {text}", keep_together=True) for n, text in enumerate(limitations, start=1))))
+            line for n, text in enumerate(limitations, start=1) for line in _limitation_lines(n, text))))
 
     exclusions_table, exclusion_lines = _exclusions_table(body)
     if exclusions_table is not None:
@@ -295,7 +338,7 @@ def build_document(body: dict[str, Any]) -> Document:
 
     return Document(title=f"TraceX scan report {str(body.get('scan_id') or '')[:8]}".strip(),
                     header=header, sections=tuple(sections),
-                    footer_left=f"TraceX report {body.get('schema_version') or ''}".strip())
+                    footer_left=_footer_text(project_block))
 
 
 # --- the page layout and the file
@@ -369,33 +412,39 @@ class _Layout:
             if not line.text:
                 self.y -= 6.0
                 continue
-            pieces = _wrap(line.text, CONTENT_WIDTH, line.size, line.bold)
+            left = MARGIN + line.indent
+            pieces = _wrap(line.text, CONTENT_WIDTH - line.indent, line.size, line.bold)
             if line.keep_together:
                 self._room(len(pieces) * (line.size + 3.5))
             for piece in pieces:
                 self._room(line.size + 4.0)
-                self.page.ops.append((MARGIN, self.y, piece, line.size, line.bold))
+                self.page.ops.append((left, self.y, piece, line.size, line.bold))
                 self.y -= line.size + 3.5
         for table in section.tables:
             self.table(table)
 
     def table(self, table: Table) -> None:
         self._room(40.0)
-        self._row(table.columns, table.widths, 9.0, True)
+        self._row(table.columns, table.widths, 9.0, True, table.align)
         self.page.rules.append((self.y + 9.0, MARGIN, MARGIN + sum(table.widths)))
         for row in table.rows:
-            self._row(row, table.widths, 8.5, False)
+            self._row(row, table.widths, 8.5, False, table.align)
 
-    def _row(self, cells: tuple[str, ...], widths: tuple[float, ...], size: float, bold: bool) -> None:
+    def _row(self, cells: tuple[str, ...], widths: tuple[float, ...], size: float, bold: bool,
+             align: tuple[str, ...] = ()) -> None:
         wrapped = [_wrap(cell, width - 6.0, size, bold) for cell, width in zip(cells, widths, strict=True)]
         height = max(len(w) for w in wrapped) * (size + 3.0) + 4.0
         self._room(height)
         top = self.y
         x = MARGIN
-        for lines, width in zip(wrapped, widths, strict=True):
+        for index, (lines, width) in enumerate(zip(wrapped, widths, strict=True)):
             yy = top
             for piece in lines:
-                self.page.ops.append((x, yy, piece, size, bold))
+                left = x
+                if align and align[index] == "right":
+                    # The count ends inside its column, under the end of its heading, with room before the next one.
+                    left = x + width - RIGHT_PAD - len(piece) * size * CHAR_WIDTH
+                self.page.ops.append((left, yy, piece, size, bold))
                 yy -= size + 3.0
             x += width
         self.y = top - height
