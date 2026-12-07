@@ -167,25 +167,27 @@ def test_the_paper_carries_no_coverage_table_and_no_technical_identifiers() -> N
     assert exported["report"]["coverage"]["records"] == body["coverage"]["records"]
 
 
-def test_the_verdict_names_skipped_and_not_applicable_separately() -> None:
+def test_the_verdict_does_not_say_anything_twice() -> None:
     body = _body()
-    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 7, "skipped": 3}
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
     verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
-    sentence = next(line.text for line in verdict.lines if line.text.startswith("Coverage:"))
-    assert "3 skipped" in sentence
-    assert "7 not applicable" in sentence
-    assert "See Coverage" not in sentence
-    # The old wording counted only the skipped checks, so a reader saw 3 next to "not_applicable 7" and had to guess.
-    assert "did not run" not in sentence
+    texts = [line.text for line in verdict.lines]
+    assert texts[0].startswith("1 finding, worst severity")
+    assert texts[1] == "Findings: 1 (medium 1); validation: validated 1"
+    assert texts[2] == "Checks: 2 failed, 1 skipped, 19 not applicable"
+    # The separate coverage sentence is gone: the checks line already carries those numbers.
+    assert not any(text.startswith("Coverage:") for text in texts)
 
 
-def test_every_registered_check_ran_says_so_when_they_all_did() -> None:
-    body = _body(status="completed", partial=False)
-    body["coverage"] = {"counts": {"executed": 1},
-                        "records": [{"check_id": "CAP-WK-001-express-session", "state": "executed", "reason": None,
-                                     "eligible_count": 1, "reviewed_count": 1}]}
-    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
-    assert any("every registered check ran on this source" in line.text for line in verdict.lines)
+def test_the_page_never_shows_a_state_name_with_an_underscore() -> None:
+    body = _body()
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
+    body["limitations"] = ["check CAP-WK-002-pypi-lockfile skipped: no lockfile"]
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-002-pypi-lockfile", "state": "skipped",
+                                    "reason": "no lockfile", "eligible_count": 1, "reviewed_count": 0}]
+    drawn = _pdf_text(report_pdf.render_body(json.dumps(body)))
+    assert "not_applicable" not in drawn
+    assert "not applicable" in drawn
 
 
 # --- the body an older run published, which has no names
