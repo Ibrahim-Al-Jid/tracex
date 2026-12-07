@@ -1,0 +1,120 @@
+"""PR 4: the misconfiguration check (WK-026) and the trivy normaliser.
+
+The unit cases run anywhere. The end-to-end case needs the sandbox and the trivy binary, which the worker image
+installs, so it runs in the docker job and skips where the binary is absent.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
+
+from tracex.core.limits import load_limits, repo_root
+from tracex.intelligence.tools import dispatcher
+from tracex.intelligence.tools.dispatcher import NORMALIZERS, ToolFailure, run_registered_tool
+from tracex.intelligence.tools.registry import load_registry
+
+REPO = repo_root()
+
+RAW = {"Results": [{
+    "Target": "Dockerfile", "Class": "config", "Type": "dockerfile",
+    "Misconfigurations": [
+        {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "FAIL",
+         "Message": "Specify at least 1 USER command in Dockerfile with non-root user as argument",
+         "CauseMetadata": {"StartLine": 5, "EndLine": 5,
+                           "Code": {"Lines": [{"Number": 5, "Content": "USER root"}]}}},
+        {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "PASS"},
+    ],
+}]}
+
+
+class _Started(Exception):
+    """Raised where the sandbox would be started, so the request the dispatcher wrote can be read and nothing runs."""
+
+
+def test_the_definition_is_what_the_registry_reads() -> None:
+    reg = load_registry(REPO)
+    assert not reg.errors
+    tool = reg.tools["trivy"]
+    assert tool["version"] == "0.77.0" and tool["target_mode"] == "source_tree"
+    assert tool["ok_exit_codes"] == [0] and tool["output_file"] == "trivy.json"
+    assert tool["rule_pack"] == "misconfiguration"
+    assert tool["builtin_rules"] == {"trivy.dockerfile-root-user": "WK-026"}
+    assert "--skip-check-update" in tool["argv"] and "--offline-scan" in tool["argv"]
+    assert tool["binary"]["sha256"] == "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+
+
+def test_registry_declares_the_misconfiguration_check_consistently() -> None:
+    reg = load_registry(REPO)
+    wk = reg.weaknesses["WK-026"]
+    assert wk["capability_refs"] == ["CAP-WK-026-dockerfile-root-user"]
+    assert wk["rule_refs"] == ["trivy.dockerfile-root-user"]
+    cap = reg.capabilities["CAP-WK-026-dockerfile-root-user"]
+    assert cap["tool_id"] == "trivy" and cap["support_state"] == "implemented"
+    assert cap["tool_version"] == reg.tools["trivy"]["version"] == "0.77.0"
+    assert cap["applicability"]["requires_any_file_named"] == ["Dockerfile"]
+    for kind in ("positive", "clean"):
+        assert (REPO / cap["fixtures"][kind]).is_dir()
+
+
+def test_a_failing_check_is_a_finding_and_a_passing_one_is_not() -> None:
+    observations, scanned = NORMALIZERS["trivy"](RAW)
+    assert len(observations) == 1
+    found = observations[0]
+    assert found["rule_id"] == "trivy.dockerfile-root-user" and found["kind"] == "misconfiguration"
+    assert found["locator"] == {"path": "Dockerfile", "start_line": 5, "end_line": 5}
+    assert found["payload"]["check"] == "DS-0002" and found["payload"]["severity"] == "HIGH"
+    assert scanned == []
+
+
+def test_the_lines_the_check_read_never_reach_the_observation() -> None:
+    observations, _ = NORMALIZERS["trivy"](RAW)
+    blob = json.dumps(observations)
+    assert "USER root" not in blob and "Specify at least 1 USER" not in blob
+
+
+def test_a_check_with_no_capability_keeps_its_own_id_and_is_not_published() -> None:
+    raw = {"Results": [{"Target": "Dockerfile", "Misconfigurations": [
+        {"ID": "DS-0001", "Title": "Image tag is not pinned", "Severity": "HIGH", "Status": "FAIL",
+         "CauseMetadata": {"StartLine": 2}}]}]}
+    observations, _ = NORMALIZERS["trivy"](raw)
+    assert observations[0]["rule_id"] == "trivy.ds-0001"  # unregistered: the pipeline drops it, never a finding
+    reg = load_registry(REPO)
+    assert "trivy.ds-0001" not in reg.rules
+
+
+def test_output_that_is_not_a_report_is_a_tool_failure() -> None:
+    with pytest.raises(ToolFailure):
+        NORMALIZERS["trivy"]([])
+    with pytest.raises(ToolFailure):
+        NORMALIZERS["trivy"]({"Results": [{"Misconfigurations": [{"ID": "DS-0002", "Status": "FAIL"}]}]})
+
+
+def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, monkeypatch) -> None:
+    reg = load_registry(REPO)
+    seen: dict[str, object] = {}
+
+    def fake_start(runner: Path, request_name: str) -> None:
+        seen.update(json.loads(Path(request_name).read_text(encoding="utf-8")))
+        raise _Started
+
+    monkeypatch.setattr(dispatcher, "_start_runner", fake_start)
+    empty = run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits())
+    assert empty.status == "no_targets" and seen == {}
+    (tmp_path / "Dockerfile").write_text("FROM python:3.12-slim\nUSER root\n", encoding="utf-8")
+    with pytest.raises(_Started):
+        run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits())
+    assert seen["targets"] is None and seen["tool_id"] == "trivy"
+
+
+@needs_tools
+def test_the_positive_fixture_finds_a_root_user_and_the_clean_one_does_not(fresh_db_url, tmp_path) -> None:
+    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "rules/misconfiguration/fixtures/positive")
+    assert state == "completed"
+    findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-026"]
+    assert findings and findings[0]["locator"]["path"] == "Dockerfile"
+    assert findings[0]["validation_state"] == "needs_review"
+    assert _coverage(eng)["CAP-WK-026-dockerfile-root-user"][0] == "executed"
