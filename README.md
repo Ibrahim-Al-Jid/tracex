@@ -79,7 +79,8 @@ its users the corresponding source.
 - `TraceX_Blueprint/`: product and engineering design.
 - `docs/`: [documentation index](docs/README.md), [roadmap](docs/roadmap.md), [status](docs/project-status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
 - `backend/`, `apps/web/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
-- `capabilities/`, `tool-definitions/`, `rules/`, `knowledge/`: capability registry, tools, detection rules and security knowledge.
+- `engine/`, `capabilities/`, `rules/`: detection knowledge. The weakness records, the tool definitions and the pinned
+  advisory data are in `engine/`; the checks and their rules are still in `capabilities/` and `rules/` until they move.
 - `contracts/`, `configs/`: API contracts and configuration.
 - `scripts/`, `loadtest/`, `.github/`: engineering checks, operational utilities, load testing and CI.
 - `CHANGELOG.md`: engineering change history.

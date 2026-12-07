@@ -22,13 +22,13 @@ The rows below describe the original npm integration.
 
 | Part | Where | State |
 |---|---|---|
-| OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `tool-definitions/osv-scanner.json` | written and tested with the real binary in the sandbox |
-| Pinned advisory snapshot | `knowledge/advisories/osv-snapshot/` | every reviewed npm advisory in the OSV export: 7,844 GHSA records covering 3,778 packages (built 2026-12-04), SHA-256 pinned, verified in CI |
+| OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `engine/tools/osv-scanner.json` | written and tested with the real binary in the sandbox |
+| Pinned advisory snapshot | `engine/advisories/osv-snapshot/` | every reviewed npm advisory in the OSV export: 7,844 GHSA records covering 3,778 packages (built 2026-12-04), SHA-256 pinned, verified in CI |
 | Snapshot build and verify | `scripts/advisory_snapshot.py` | `build` needs network and is run by a person; `verify` is offline |
 | Lockfile inventory: package-lock v1-v3, yarn.lock classic and Berry, pnpm-lock v5-v9 | `backend/src/tracex/modules/dependencies/lockfiles.py` | written and unit-tested |
 | Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | tested with the real binary: yarn classic, yarn Berry and pnpm v9 vulnerable cases, and a patched yarn clean case |
 | Per-tool normalizer map | `NORMALIZERS` in `intelligence/tools/dispatcher.py` | tested; a registered tool without one fails with `no_normalizer` |
-| Second deterministic tool (TOOL-003 internal checks) | `tool-definitions/internal-checks.json`, `analyzer-runtime/checks/internal_checks.py` | two checks, positive and clean fixtures, tested through the sandbox |
+| Second deterministic tool (TOOL-003 internal checks) | `engine/tools/internal-checks.json`, `analyzer-runtime/checks/internal_checks.py` | two checks, positive and clean fixtures, tested through the sandbox |
 | Weaknesses and capabilities | WK-002, WK-003, three `CAP-*` files | implemented |
 
 ## Offline support check (Blueprint 04: "verify the chosen scanner version supports that mode or block the integration")
@@ -67,7 +67,7 @@ network-less namespace and inside the analysis sandbox. The integration is not b
 ## Exploit signals (ADR-030)
 
 Each dependency finding can carry a CISA KEV flag and a FIRST EPSS score, taken from the pinned file
-`knowledge/advisories/exploit-signals/SIGNALS.json`. The file is keyed by CVE. `python scripts/exploit_signals.py verify` runs offline and fails when the file no longer
+`engine/advisories/exploit-signals/SIGNALS.json`. The file is keyed by CVE. `python scripts/exploit_signals.py verify` runs offline and fails when the file no longer
 covers exactly the CVEs of the committed advisory snapshot or its own digest line does not match. Nothing is
 fetched at scan time. Under `risk-policy-3` a signal only raises the risk of a finding that already matched an advisory.
 It never creates one.

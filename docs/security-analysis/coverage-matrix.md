@@ -500,7 +500,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   },
   "extra_ro_binds": [
     [
-      "knowledge/advisories/osv-snapshot",
+      "engine/advisories/osv-snapshot",
       "/work/db"
     ]
   ],

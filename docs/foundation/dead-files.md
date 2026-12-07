@@ -11,7 +11,7 @@ pull requests, one per group, each quoting the evidence here.
   For each file, its name, and for Python and TypeScript its module stem, was searched across every text file in the
   repository. A candidate is a file whose name no other file mentions.
 - The loaders that read files without naming them, so a file reached that way is not dead: the registry reads
-  `knowledge/weaknesses/`, `capabilities/` and `tool-definitions/` by directory and every `rules/*/manifest.json`; the
+  `engine/weaknesses/`, `capabilities/` and `engine/tools/` by directory and every `rules/*/manifest.json`; the
   analyzer runner reads `profiles/<name>.json` by the profile a tool definition names; pytest and vitest collect test
   files by pattern; alembic reads `script.py.mako`.
 - The plan, to tell "unused today" from "needed later": `TraceX_Blueprint/02-architecture.md` (the backend layout and
@@ -59,9 +59,9 @@ that is used through a loader stays, and is written down here so the next scan d
 
 | File | Why it is not dead |
 | --- | --- |
-| `capabilities/*.json`, `knowledge/weaknesses/*.json`, `tool-definitions/*.json` | `load_registry` reads each directory and loads every file in it. A capability or weakness that nothing names by filename is still loaded, validated and used. |
+| `capabilities/*.json`, `engine/weaknesses/*.json`, `engine/tools/*.json` | `load_registry` reads each directory and loads every file in it. A capability or weakness that nothing names by filename is still loaded, validated and used. |
 | `analyzer-runtime/profiles/live-gated.json`, `static-offline.json` | The runner reads `profiles/<name>.json` from the profile a tool definition names, not by a literal path. |
-| `analyzer-runtime/tests/tool-definitions/isolation-probe.json`, `isolation-probe-db.json` | Loaded by `analyzer-runtime/tests/test_isolation.py` from its `TEST_TOOLS` directory. |
+| `analyzer-runtime/tests/engine/tools/isolation-probe.json`, `isolation-probe-db.json` | Loaded by `analyzer-runtime/tests/test_isolation.py` from its `TEST_TOOLS` directory. |
 | `apps/web/src/api/client.test.ts`, `apps/web/src/app/app.test.tsx` | vitest collects them by pattern; nothing imports a test file. |
 | `backend/migrations/script.py.mako` | Alembic's template for `alembic revision`; referenced by configuration, not by code. |
 | `start.ps1`, `stop.ps1` | Windows equivalents of `start.sh` and `stop.sh`; unused on this machine, not unused in the project. |
