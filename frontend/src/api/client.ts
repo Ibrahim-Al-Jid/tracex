@@ -244,6 +244,21 @@ export const createScan = (c: ApiClient, projectId: string, body: ScanBody) =>
 export const getScanStatus = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<ScanStatus>("GET", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/status`);
 export interface EvidenceEntry { id: string; locator: Record<string, unknown>; content_digest: string; source_kind: string }
+/**
+ * The code block the report stored for a finding. This stands in for a contract the OpenAPI document does not yet
+ * declare: the report body carries these fields, the document declares no report schema at all, so the shape is written
+ * here by hand and moves into the generated types when the schema is declared.
+ */
+export interface ReportSnippet {
+  path: string;
+  start_line: number;
+  end_line: number;
+  digest: string;
+  masked_lines: number;
+  /** The proof the block carries: `digest_verified` when its bytes hashed to what the scan recorded. */
+  verification: string;
+  lines: { number: number; text: string; offending: boolean }[];
+}
 export interface ReportFinding {
   finding_id: string;
   fingerprint: string;
@@ -260,6 +275,9 @@ export interface ReportFinding {
   lifecycle: string;
   evidence: EvidenceEntry[];
   suggested_resolution: string | null;
+  /** The block the report kept for this finding, or null, with `snippet_status` saying why there is none. */
+  snippet?: ReportSnippet | null;
+  snippet_status?: string;
 }
 /** The findings and evidence routes' bodies are declared in the OpenAPI, so these come from the generated types. */
 /** The override's request and answer are in the OpenAPI document, so both come from the generated types. */

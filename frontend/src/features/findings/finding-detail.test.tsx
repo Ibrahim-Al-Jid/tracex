@@ -229,4 +229,37 @@ describe("finding detail", () => {
     });
     expect(await screen.findByText("This project has no review to read a finding from.")).toBeInTheDocument();
   });
+
+  it("shows the code block the report kept, and repeats the report's own note about blocks it could not keep", async () => {
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
+      "GET /v1/projects/p1/scans/s1/report": json(200, {
+        ...report,
+        limitations: ["code blocks: 1 finding(s) show no block (size_cap)"],
+        findings: [
+          {
+            ...report.findings[0],
+            snippet_status: "shown",
+            snippet: {
+              path: "server.js", start_line: 6, end_line: 6, digest: "c".repeat(64), masked_lines: 0,
+              verification: "digest_verified",
+              lines: [
+                { number: 5, text: "app.use(session({", offending: false },
+                { number: 6, text: "  cookie: { httpOnly: false },", offending: true },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    const code = (await main.findByRole("heading", { name: "Code" })).parentElement as HTMLElement;
+    expect(within(code).getByText("lines 6-6")).toBeInTheDocument();
+    expect(within(code).getByText("digest-verified against the scan")).toBeInTheDocument();
+    expect(within(code).getByText("cookie: { httpOnly: false },")).toBeInTheDocument();
+    // The report's own sentence about a block it could not keep, as written, not a count derived from it.
+    expect(within(code).getByText("code blocks: 1 finding(s) show no block (size_cap)")).toBeInTheDocument();
+  });
 });
