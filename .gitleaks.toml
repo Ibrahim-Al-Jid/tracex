@@ -6,7 +6,7 @@ title = "TraceX gitleaks config"
 useDefault = true
 
 [allowlist]
-description = "Synthetic test fixtures, one synthetic key value and content digests (checked by hand: none is a live credential)"
+description = "One synthetic key value and content digests (checked by hand: none is a live credential)"
 regexes = [
   # The one made-up AWS key shape the secrets fixtures hold and the tests quote (a synthetic key in the well-known
   # AKIA... format; AWS's own documented example key is allowlisted by gitleaks itself, which is why this fixture uses
@@ -34,10 +34,5 @@ paths = [
   # SHA-256 digests, not credentials.
   '''^rules/configuration/manifest\.json$''',
   '''^backend/tests/fixtures/registry-baseline\.json$''',
-  # Capability fixture: a made-up AWS key shape the secrets tool must report without ever carrying the value.
-  '''^rules/secrets/fixtures/positive/.*$''',
-  # The same synthetic key shape again in the partial fixture, and written out in the test that asserts the value
-  # never reaches a report; the string itself is allowed wherever it appears, so any other credential still fails.
-  '''^rules/secrets/fixtures/partial/.*$''',
   '''^evaluation/datasets/express-config-corpus/sources\.digests\.json$''',
 ]
