@@ -34,13 +34,25 @@ NOT_RECORDED: Final = "not recorded at scan time"
 REPORT_SCHEMA_WITH_REASONS: Final = "report-2"
 
 
-def _schema_version(body: dict[str, Any]) -> int:
-    """The number a body's schema carries, or 0 when it names none this renderer can order."""
+def _schema_version(body: dict[str, Any]) -> int | None:
+    """The number a body's schema carries, or None when it names none this renderer can order."""
     schema = str(body.get("schema_version") or "")
     try:
         return int(schema.rsplit("-", 1)[1])
     except (IndexError, ValueError):
-        return 0
+        return None
+
+
+def _reason_guarantee_applies(body: dict[str, Any]) -> bool:
+    """Whether this body is held to "every check that did not run has its reason on the page".
+
+    It holds for report-2 and later. A body that says it is report-0 or report-1 predates the guarantee and renders as
+    it is. A body that does not say which schema it is does not get to claim it predates anything: it is held to the
+    guarantee, because the alternative is a body nobody can place slipping past a guarantee this renderer advertises.
+    """
+    version = _schema_version(body)
+    minimum = _schema_version({"schema_version": REPORT_SCHEMA_WITH_REASONS}) or 0
+    return version is None or version >= minimum
 
 #: Where the per-check detail lives, said once at the end: the paper carries the verdict, not the reference table.
 CLOSING_LINE: Final = "Every check is listed in the app, with why it failed, was skipped or did not apply."
@@ -302,9 +314,10 @@ def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
     fails and names the check rather than printing a count a reader cannot explain. Bodies from before report-2
     predate the guarantee and render as they are.
     """
-    # At least report-2, not exactly it: a later schema keeps the guarantee, and a body from before it predates the
-    # guarantee and renders as it is.
-    if _schema_version(body) < _schema_version({"schema_version": REPORT_SCHEMA_WITH_REASONS}):
+    # DEFECT FIX, not a side effect of report-3: this compared the schema for equality, so any version above report-2
+    # skipped the guarantee silently - a fail-open in a guarantee the paper advertises. It is a minimum now, and a body
+    # whose schema cannot be read is held to it rather than let through.
+    if not _reason_guarantee_applies(body):
         return
     named = "\n".join(limitations)
     missing = [str(rec.get("check_id")) for rec in (body.get("coverage") or {}).get("records") or []
