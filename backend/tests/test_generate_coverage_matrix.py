@@ -108,3 +108,26 @@ def test_the_committed_section_is_the_one_the_registry_renders() -> None:
     committed = matrix.section_of((ROOT / "docs" / "security.md").read_text(encoding="utf-8"))
     assert committed == matrix.render(load_registry(ROOT))
     assert matrix.main(["--check"]) == 0
+
+
+def _capability_keys(page: str) -> set[str]:
+    """The capability ids the page's Checks table lists, read back out of the rendered text."""
+    table = page.partition("### Checks")[2].partition("### Limitations")[0]
+    return {line.split("|")[1].strip() for line in table.splitlines() if line.startswith("| CAP-")}
+
+
+def test_the_committed_block_lists_exactly_the_registry_capabilities() -> None:
+    """Set equality in both directions: a capability the page is missing fails, and so does a row the registry dropped."""
+    committed = matrix.section_of((ROOT / "docs" / "security.md").read_text(encoding="utf-8"))
+    assert _capability_keys(committed) == set(load_registry(ROOT).capabilities)
+
+
+def test_the_comparison_is_a_set_and_not_a_count() -> None:
+    """The guard catches a swap as well as a change in size, so it never needs a number kept in step by hand."""
+    registry = _registry()
+    page = matrix.render(registry)
+    assert _capability_keys(page) == set(registry.capabilities)
+    registry.capabilities["CAP-WK-002-c"] = _check("CAP-WK-002-c", "WK-002", languages=["json"])
+    del registry.capabilities["CAP-WK-002-b"]
+    assert len(registry.capabilities) == len(_capability_keys(page))  # the same total, and still not the same set
+    assert _capability_keys(page) != set(registry.capabilities)
