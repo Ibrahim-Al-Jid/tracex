@@ -172,14 +172,13 @@ export function FindingDetailPage() {
           <section aria-labelledby="evidence-h" className="mt-6">
             <h2 id="evidence-h" className="text-base font-semibold">Evidence</h2>
             <p className="mt-0.5 max-w-prose text-xs text-fg-subtle">
-              Where the check looked, and a digest of exactly what it read. This page carries the location and the
-              digest; the code around the line is in the report you can download, and its PDF prints it.
+              Where the check looked, and a digest of exactly what it read. The code around the line is in the report
+              you can download, and its PDF prints it.
             </p>
 
             {groups.length === 0 ? (
               <p className="mt-3 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
-                This finding carries no evidence rows, so there is no location to check. Treat it as unproven rather than
-                as something you can verify.
+                This finding carries no evidence rows, so there is no location to check. Treat it as unproven.
               </p>
             ) : (
               <ul className="mt-3 space-y-2">
