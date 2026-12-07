@@ -37,9 +37,19 @@ asserts no findings, evidence, risk or coverage table is read. Changing live row
 
 **The paper is a rendering of the same body.** `GET .../report.pdf` returns the stored report as a PDF, built by
 `modules/reviews/report_pdf.py` from the body and nothing else: no finding, coverage or project row is read, so the paper
-cannot disagree with the JSON export of the same scan. The layout is plain (A4, header with the scan on every page, page
-numbers, tables for findings, coverage, exclusions and degraded steps) and no section is invented: a part of the body with
-nothing in it is left out.
+cannot disagree with the JSON export of the same scan. The layout is plain (A4, a title block on the first page and a
+running header of project, scan and page number after it, page numbers in the footer, a findings table and one block per
+finding) and no section is invented: a part of the body with nothing in it is left out.
+
+**The paper is short on purpose.** The PDF carries the title block, one summary line, the verdict counts, the findings and
+their detail, the limitations and one closing line saying per-check detail lives in the app. It does not carry the
+coverage table, the snapshot digest, the artifact version, the code index, the model, the manifest or the report schema:
+the app is the reference for those, and a two-page record that claimed to print coverage in full would be claiming
+something it cannot carry. The JSON export still holds every one of them, and the same body produces both, so nothing is
+lost, only left where a reader can page through it. Exclusions stay on the paper as one line, printed only when the run
+had any, because a reader must know the review did not cover everything. A body from before `report-2` is rendered as it
+is: the guarantee that every check which did not run has its reason in the limitations only holds from `report-2`, and the
+renderer refuses a `report-2` body that breaks it rather than print a count with no reason anywhere.
 
 **Names are recorded at scan time, not looked up.** `report-2` adds `project` (`id`, `name`), `asset` (`id`, `identifier`)
 and, on each finding, `weakness_name`, all written in the publish transaction from the rows as they stood then. A report is
