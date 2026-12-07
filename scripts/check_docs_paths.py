@@ -9,6 +9,12 @@ Two kinds of reference are read, and only the ones that make a checkable claim:
 * a Markdown link with a relative target (``[text](foundation/known-gaps.md)``), resolved against the file it is in;
 * an inline code span that starts at a repository root (``docs/adr/README.md``, ``apps/web``, ``engine/tools``).
 
+A third claim is read: a JSON block under a ``### CAP-<id>`` heading inside the ``<!-- record-blocks: current -->``
+region is that check's record as it stands, so it is parsed and compared with ``engine/checks/<id>/check.json``. A block
+that omits a field, carries one the record does not, or disagrees on a value fails, named field by field. Blocks outside
+the region are the original capability inventory the same page keeps as it was written, so they are not read as claims
+about today's records.
+
 A bare ``modules/reviews/pipeline.py`` is relative to the package the document is describing, a route like
 ``/auth/login`` and a model id like ``openai/gpt-5.4-mini`` are not paths in this repository at all, so none of them is
 read: a check that failed on those would be switched off within a week. What is checked is the repository's own layout,
@@ -39,6 +45,7 @@ resolves, 1 otherwise. Standard library only, and it reads nothing it checks.
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -64,6 +71,12 @@ HISTORICAL_MARKER = "docs-paths: historical"
 MARKER_SEARCH_LINES = 40
 #: The same marker on a line of its own, marking the paragraph under it rather than the whole document.
 PARAGRAPH_MARKER = re.compile(r"^\s*<!--\s*docs-paths:\s*historical\s*-->\s*$")
+
+#: The current record examples: a block between these markers is the record itself, not a copy kept by hand.
+RECORD_REGION = "record-blocks: current"
+RECORD_REGION_START = re.compile(r"^\s*<!--\s*record-blocks:\s*current\s*-->\s*$")
+RECORD_REGION_END = re.compile(r"^\s*<!--\s*/record-blocks:\s*current\s*-->\s*$")
+RECORD_HEADING = re.compile(r"^###\s+(CAP-[A-Za-z0-9.-]+)\s*$")
 
 #: Directories a checkout of this repository never carries, so a document may mention them without one existing.
 #: Directories a checkout does not carry, plus every dot-directory: a local cache (.pytest_cache, .ruff_cache) can
@@ -169,6 +182,87 @@ def is_historical(text: str) -> bool:
     return False
 
 
+def _walk_records(text: str) -> tuple[list[tuple[int, str, int, str]], list[str]]:
+    """The record blocks in the current-record region, and what is wrong with the region itself.
+
+    A block is a ``### CAP-<id>`` heading followed by a fenced block; its body is the fenced text. The region must open,
+    close and hold at least one block: an empty or unclosed region is a check that has quietly stopped checking.
+    """
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if RECORD_REGION_START.match(line)), None)
+    if start is None:
+        return [], []
+    end = next((i for i, line in enumerate(lines[start + 1:], start + 1) if RECORD_REGION_END.match(line)), None)
+    if end is None:
+        return [], [f"the {RECORD_REGION} region is never closed"]
+    blocks: list[tuple[int, str, int, str]] = []
+    index = start + 1
+    while index < end:
+        heading = RECORD_HEADING.match(lines[index])
+        if not heading:
+            index += 1
+            continue
+        fence = index + 1
+        while fence < end and not FENCE.match(lines[fence]):
+            fence += 1
+        if fence >= end:
+            blocks.append((index + 1, heading.group(1), 0, ""))
+            index += 1
+            continue
+        close = fence + 1
+        while close < end and not FENCE.match(lines[close]):
+            close += 1
+        blocks.append((index + 1, heading.group(1), fence + 1, "\n".join(lines[fence + 1:close])))
+        index = close + 1
+    if not blocks:
+        return [], [f"the {RECORD_REGION} region holds no record block"]
+    return blocks, []
+
+
+def record_block_count(text: str) -> int:
+    """How many record blocks this document puts up to be compared."""
+    return len(_walk_records(text)[0])
+
+
+def record_problems(root: Path, rel: Path, text: str) -> list[Problem]:
+    """Every block in the current-record region, compared with the record it shows, field by field.
+
+    The block is a copy of the record for a reader who does not open the folder, so a copy that has drifted is worse
+    than no copy: it states a record the registry does not hold, and the page still reads as authoritative.
+    """
+    blocks, problems = _walk_records(text)
+    out = [Problem(rel, 0, RECORD_REGION, reason) for reason in problems]
+    for line, check_id, fence_line, body in blocks:
+        if not fence_line:
+            out.append(Problem(rel, line, check_id, "the heading is not followed by a fenced block"))
+            continue
+        record_path = root / "engine" / "checks" / check_id / "check.json"
+        if not record_path.is_file():
+            out.append(Problem(rel, line, check_id, "no record at engine/checks/<id>/check.json"))
+            continue
+        try:
+            shown = json.loads(body)
+        except ValueError as exc:
+            out.append(Problem(rel, fence_line, check_id, f"the block is not JSON: {exc}"))
+            continue
+        if not isinstance(shown, dict):
+            out.append(Problem(rel, fence_line, check_id, "the block is not a JSON object"))
+            continue
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            out.append(Problem(rel, line, check_id, f"the record is unreadable: {exc}"))
+            continue
+        for key in sorted(set(record) | set(shown)):
+            if key not in shown:
+                out.append(Problem(rel, line, check_id, f"the block omits {key!r}, which the record has"))
+            elif key not in record:
+                out.append(Problem(rel, line, check_id, f"the block shows {key!r}, which the record does not have"))
+            elif shown[key] != record[key]:
+                out.append(Problem(rel, line, check_id, f"{key!r} differs from the record"))
+    return out
+
+
 def check_file(root: Path, path: Path) -> list[Problem]:
     rel = path.relative_to(root)
     try:
@@ -177,6 +271,7 @@ def check_file(root: Path, path: Path) -> list[Problem]:
         return [Problem(rel, 0, "", f"unreadable: {exc}")]
 
     problems: list[Problem] = []
+    problems.extend(record_problems(root, rel, text))
     spans_are_claims = not is_design(path, root) and not is_historical(text)
     marked_paragraph = False
     for number, line in prose_lines(text):
@@ -230,9 +325,10 @@ def main(argv: list[str]) -> int:
     if problems:
         print(f"{len(problems)} stale reference(s) in {len({p.path for p in problems})} file(s)")
         return 1
+    records = sum(record_block_count(as_path(f).read_text(encoding="utf-8", errors="replace")) for f in targets)
     print(f"ok: {len(targets)} document(s), every repository path they name exists "
           f"(code spans not read as claims: {design} design chapter(s), {historical} historical record(s); "
-          f"links read in all {len(targets)})")
+          f"links read in all {len(targets)}; record blocks compared: {records})")
     return 0
 
 

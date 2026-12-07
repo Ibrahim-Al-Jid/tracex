@@ -9,6 +9,7 @@ and a document that records what happened.
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -182,3 +183,68 @@ def test_a_tracked_file_under_github_counts_as_a_document(tmp_path: Path) -> Non
     _track(root, ".github")
     names = [p.relative_to(root).as_posix() for p in docs.markdown_files(root)]
     assert names == [".github/ISSUE_TEMPLATE/bug.md", ".github/pull_request_template.md"]
+
+
+RECORD = {"id": "CAP-WK-999-example", "version": "1", "limitations": ["one"]}
+
+
+def record_doc(tree: Path, shown: str, record: dict | None = None) -> Path:
+    """A document whose current-record region shows one check, and the record it claims to show."""
+    write(tree, "engine/checks/CAP-WK-999-example/check.json",
+          json.dumps(record if record is not None else RECORD, indent=2) + "\n")
+    return write(tree, "docs/security.md",
+                 "<!-- record-blocks: current -->\n\n### CAP-WK-999-example\n\n```json\n" + shown + "\n```\n\n"
+                 "<!-- /record-blocks: current -->\n")
+
+
+def test_a_record_block_that_matches_the_record_passes(tree: Path) -> None:
+    record_doc(tree, json.dumps(RECORD, indent=2))
+    assert run(tree) == 0
+
+
+def test_a_record_block_missing_a_field_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    record_doc(tree, json.dumps({"id": "CAP-WK-999-example", "version": "1"}, indent=2))
+    assert run(tree) == 1
+    assert "omits 'limitations'" in capsys.readouterr().out
+
+
+def test_a_record_block_with_a_different_value_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    record_doc(tree, json.dumps({"id": "CAP-WK-999-example", "version": "2", "limitations": ["one"]}, indent=2))
+    assert run(tree) == 1
+    assert "'version' differs from the record" in capsys.readouterr().out
+
+
+def test_a_record_block_with_a_field_the_record_does_not_have_fails(tree: Path,
+                                                                    capsys: pytest.CaptureFixture[str]) -> None:
+    shown = dict(RECORD, rule_pack="secrets")
+    record_doc(tree, json.dumps(shown, indent=2))
+    assert run(tree) == 1
+    assert "shows 'rule_pack', which the record does not have" in capsys.readouterr().out
+
+
+def test_a_block_outside_the_region_is_not_read_as_the_record(tree: Path) -> None:
+    write(tree, "engine/checks/CAP-WK-999-example/check.json", json.dumps(RECORD, indent=2) + "\n")
+    write(tree, "docs/security.md",
+          "### CAP-WK-999-example\n\n```json\n{\"id\": \"CAP-WK-999-example\", \"rule_pack\": \"old\"}\n```\n")
+    assert run(tree) == 0
+
+
+def test_a_record_block_with_no_record_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "docs/security.md",
+          "<!-- record-blocks: current -->\n\n### CAP-WK-999-example\n\n```json\n{}\n```\n\n"
+          "<!-- /record-blocks: current -->\n")
+    assert run(tree) == 1
+    assert "no record at engine/checks/<id>/check.json" in capsys.readouterr().out
+
+
+def test_a_region_that_never_closes_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "docs/security.md", "<!-- record-blocks: current -->\n\n### CAP-WK-999-example\n")
+    assert run(tree) == 1
+    assert "never closed" in capsys.readouterr().out
+
+
+def test_an_empty_region_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "docs/security.md",
+          "<!-- record-blocks: current -->\n\n<!-- /record-blocks: current -->\n")
+    assert run(tree) == 1
+    assert "holds no record block" in capsys.readouterr().out

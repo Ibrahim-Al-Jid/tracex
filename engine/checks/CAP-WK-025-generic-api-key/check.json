@@ -27,5 +27,9 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean"
-  }
+  },
+  "limitations": [
+    "Only the generic-api-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+    "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen."
+  ]
 }
