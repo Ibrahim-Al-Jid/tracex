@@ -42,7 +42,11 @@ running header of project, scan and page number after it, page numbers in the fo
 finding) and no section is invented: a part of the body with nothing in it is left out.
 
 **The paper is short on purpose.** The PDF carries the title block, one summary line, the verdict counts, the findings and
-their detail, the limitations and one closing line saying per-check detail lives in the app. It does not carry the
+their detail, the limitations and one closing line saying per-check detail lives in the app. The limitations are printed
+verbatim. The ones that name a check from that run come first, numbered with the position they hold in the stored body;
+the standing policy ones follow under a small heading and carry no number, because the same sentences appear on every
+report and nobody cites them. No limitation is reworded and none is renumbered, so a number keeps pointing at the same
+sentence, which is what lets one report be cited from another. It does not carry the
 coverage table, the snapshot digest, the artifact version, the code index, the model, the manifest or the report schema:
 the app is the reference for those, and a two-page record that claimed to print coverage in full would be claiming
 something it cannot carry. The JSON export still holds every one of them, and the same body produces both, so nothing is
