@@ -10,7 +10,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-002 | TRX-02 | P2 | TEST-001 | partial | Create, list, rename and delete with the 48-hour restore window: `backend/src/tracex/modules/projects/service.py`, `backend/src/tracex/api/routes_projects.py`, `backend/tests/test_project_delete.py`, `backend/tests/test_project_restore.py`. No archive state exists for a project or an asset (`docs/foundation/known-gaps.md`). |
 | REQ-003 | TRX-03 | P2/P3 | TEST-002 | proved | `backend/src/tracex/modules/ingestion/service.py`, `backend/src/tracex/modules/ingestion/validators/archive.py`, `backend/src/tracex/api/routes_uploads.py`; tests `backend/tests/test_upload_hardening.py`, `backend/tests/test_upload_order.py`, `backend/tests/test_archive_stream.py`, `backend/tests/test_inventory.py` |
 | REQ-004 | TRX-07 | G1 | TEST-002 | proved | `backend/src/tracex/modules/github_intake/client.py`, `backend/src/tracex/modules/github_intake/service.py`, `backend/src/tracex/api/routes_github.py`; tests `backend/tests/test_github_installations.py`, `backend/tests/test_github_intake.py`, `backend/tests/test_github_zip_parity.py` |
-| REQ-005 | TRX-04 | P4 | TEST-003 |
+| REQ-005 | TRX-04 | P4 | TEST-003 | proved | `backend/src/tracex/modules/model_connections/verification.py`, `backend/src/tracex/modules/model_connections/selection.py`, `backend/src/tracex/api/routes_extra.py`, `apps/web/src/features/scans/ModelConnectionPicker.tsx`; tests `backend/tests/test_d2_verification.py`, `backend/tests/test_api_extra.py`, `apps/web/src/features/models/connection-form.test.tsx` |
 | REQ-006 | TRX-03/18 | P3/P5 | TEST-005 |
 | REQ-007 | TRX-05 | P5/Q1 | TEST-004 |
 | REQ-008 | TRX-18 | P3/P5 | TEST-006/012 |
