@@ -96,5 +96,5 @@ test("keeps the page header in place while a long page scrolls", async ({ page }
   expect(Math.abs(after!.y)).toBeLessThan(2);
   // The title and the page's own actions stay readable, not just the strip they sit on.
   await expect(page.getByRole("heading", { name: "Alpha", level: 1 })).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Rename" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Project settings" })).toBeInViewport();
 });

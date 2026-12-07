@@ -45,6 +45,7 @@ async function store(page: Page) {
       found.state = "active";
       return r.fulfill(json(200, found));
     }
+    if (url.pathname.endsWith("/assets")) return r.fulfill(json(200, { items: [], next_cursor: null }));
     if (url.pathname.endsWith("/artifacts")) return r.fulfill(json(200, { items: [], next_cursor: null }));
     if (url.pathname.endsWith("/scans")) return r.fulfill(json(200, { items: [], next_cursor: null }));
     return r.fulfill(json(200, found));
@@ -63,6 +64,9 @@ test("creates a project, renames it, deletes it and brings it back", async ({ pa
   await expect(page).toHaveURL(/\/projects\/p1\/overview$/);
   await expect(page.getByRole("heading", { level: 1, name: "acme-api" })).toBeVisible();
 
+  // Renaming and deleting are the project's own settings, not the workspace's, so the journey goes where they live.
+  await page.getByRole("link", { name: "Project settings" }).click();
+  await expect(page).toHaveURL(/\/projects\/p1\/settings$/);
   await page.getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("Project name").fill("acme-api-v2");
   await page.getByRole("button", { name: "Save name" }).click();

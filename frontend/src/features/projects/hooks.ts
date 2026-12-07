@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
+import { describeError } from "../../lib/errors";
 import { useSession } from "../auth/session";
-import { forgetDelete, rememberDelete } from "./restore-window";
+import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
 
 /** Query keys carry the account so a switched identity can never read another account's cache. */
 export const projectKeys = {
@@ -74,13 +75,16 @@ export function useRestoreProject(id: string) {
     mutationFn: () => restoreProject(client, id),
     onSuccess: (project) => {
       forgetDelete(id);
+      forgetRefusal(id);
       qc.setQueryData(projectKeys.one(account_id, id), project);
       return qc.invalidateQueries({ queryKey: projectKeys.all(account_id) });
     },
     // A closed window (410) or a project that is no longer there (404) is the end of the window, so the note that opened
     // this screen is dropped: nothing is left to restore, and the next visit says the project is not there.
     onError: (error) => {
-      if (error instanceof ApiError && (error.status === 410 || error.status === 404)) forgetDelete(id);
+      if (!(error instanceof ApiError) || (error.status !== 410 && error.status !== 404)) return;
+      forgetDelete(id);
+      rememberRefusal(id, describeError(error));
     },
   });
 }

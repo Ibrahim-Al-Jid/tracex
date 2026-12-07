@@ -49,7 +49,7 @@ function setup(overrides: Record<string, Handler | Response> = {}) {
   const queryClient: QueryClient = createQueryClient();
   render(
     <AppProviders client={client} queryClient={queryClient}>
-      <RouterProvider router={createTestRouter("/projects/p1/overview")} />
+      <RouterProvider router={createTestRouter("/projects/p1/settings")} />
     </AppProviders>,
   );
   return { calls };
@@ -86,10 +86,12 @@ describe("deleting and restoring a project", () => {
     fireEvent.click(await screen.findByText("Yes, delete"));
     fireEvent.click(await screen.findByText("Restore project"));
 
-    expect(await screen.findByText("Delete project")).toBeInTheDocument();
-    expect(calls).toContain("POST /v1/projects/p1/restore");
+    await waitFor(() => expect(calls).toContain("POST /v1/projects/p1/restore"));
     expect(screen.queryByText("This project is being deleted")).not.toBeInTheDocument();
+    // Restoring lands on the workspace, which is the page that is readable again; deleting lives on the settings screen.
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: "Project settings" }));
+    expect(await screen.findByText("Delete project")).toBeInTheDocument();
   });
 
   it("keeps the project when the reader backs out of the confirmation", async () => {

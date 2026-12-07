@@ -8,15 +8,29 @@ import { Dialog } from "../../components/ui/dialog";
 import { describeError } from "../../lib/errors";
 import { useDeleteProject, useRestoreProject } from "./hooks";
 
-export function ProjectLifecycle({ projectId, state, name }: { projectId: string; state: string; name: string }) {
+export function ProjectLifecycle({
+  projectId,
+  state,
+  name,
+  refusal,
+  onDeleted,
+}: {
+  projectId: string;
+  state: string;
+  name: string;
+  /** What the API said when a restore was refused for good: the window is over, so the offer goes and this is why. */
+  refusal?: string | null;
+  /** Called once the API has accepted the delete: the screen that offered it is no longer readable. */
+  onDeleted?: () => void;
+}) {
   const remove = useDeleteProject(projectId);
   const restore = useRestoreProject(projectId);
   const [confirming, setConfirming] = useState(false);
   const outcome = useRef<HTMLParagraphElement>(null);
   const deleting = state === "deleting";
   // A restore refused because the window closed, or because the project is gone, ends the offer.
-  const gone = restore.isError && restore.error instanceof ApiError
-    && (restore.error.status === 410 || restore.error.status === 404);
+  const gone = Boolean(refusal) || (restore.isError && restore.error instanceof ApiError
+    && (restore.error.status === 410 || restore.error.status === 404));
   const deletingHeading = useRef<HTMLHeadingElement>(null);
 
   // The screen changes shape when the deletion starts, so focus moves to the heading that says so.
@@ -35,7 +49,9 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
           {name} and everything under it are out of reach while it is deleted: every page under it answers 404.
           Restoring it while the window is open brings it back unchanged.
         </p>
-        {restore.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(restore.error)}</p>}
+        {(refusal ?? (restore.isError ? describeError(restore.error) : null)) !== null && (
+          <p role="alert" className="mt-2 text-sm text-danger">{refusal ?? (restore.isError ? describeError(restore.error) : "")}</p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {gone ? (
             // The window has closed or the project has been purged: there is nothing left to offer a restore for.
@@ -85,7 +101,7 @@ export function ProjectLifecycle({ projectId, state, name }: { projectId: string
             variant="danger"
             size="sm"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(undefined, { onSuccess: () => { setConfirming(false); announce(); } })}
+            onClick={() => remove.mutate(undefined, { onSuccess: () => { setConfirming(false); announce(); onDeleted?.(); } })}
           >
             {remove.isPending ? "Deleting…" : "Yes, delete"}
           </Button>

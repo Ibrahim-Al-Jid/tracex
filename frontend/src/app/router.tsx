@@ -17,6 +17,7 @@ import { AppearanceSection } from "../pages/settings/AppearanceSection";
 import { CodeSharingSection } from "../pages/settings/CodeSharingSection";
 import { ModelsSection } from "../pages/settings/ModelsSection";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
+import { ProjectSettingsPage } from "../pages/ProjectSettingsPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { ResetConfirmPage } from "../pages/ResetConfirmPage";
 import { ReviewWorkspacePage } from "../pages/ReviewWorkspacePage";
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
           { path: "/projects", element: <ProjectsPage /> },
           { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
           { path: "/projects/:projectId/overview", element: <ProjectOverviewPage /> },
+          { path: "/projects/:projectId/settings", element: <ProjectSettingsPage /> },
           { path: "/projects/:projectId/intake", element: <GitHubIntakePage /> },
           { path: "/projects/:projectId/reviews", element: <ReviewsPage /> },
           { path: "/projects/:projectId/reviews/:scanId", element: <ReviewWorkspacePage /> },
