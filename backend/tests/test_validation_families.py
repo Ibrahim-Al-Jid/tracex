@@ -38,15 +38,13 @@ def _write(root: Path, doc: dict | str) -> Path:
 
 
 def test_the_shipped_file_parses_and_reports_no_errors() -> None:
-    assert policy.FAMILIES.errors == ()
     assert policy.FAMILIES.mapping
 
 
 def test_the_shipped_file_agrees_with_the_built_in_table_wherever_they_overlap() -> None:
-    # The fallback exists for a tree without the file, and it does not grow with the data: a weakness added after the
-    # move lives only in the file, and a tree without the file treats it as having no family, which cannot validate.
-    # Wherever both name a weakness they have to agree, or a tree without the file would decide differently from one
-    # with it.
+    # BUILTIN_FAMILIES is the record of the table as it stood before the move and nothing reads it at runtime. Wherever
+    # both name a weakness they have to agree, so the move into data cannot have changed what validates without a test
+    # saying so.
     assert set(policy.BUILTIN_FAMILIES) <= set(policy.FAMILIES.mapping)
     for weakness_id, family in policy.BUILTIN_FAMILIES.items():
         assert policy.FAMILIES.mapping[weakness_id] == family, weakness_id
@@ -61,41 +59,41 @@ def test_every_weakness_record_has_a_family_or_an_explicit_none() -> None:
     assert not stale, "engine/families.json names a weakness with no record: " + repr(stale)
 
 
-def test_a_tree_without_the_file_gets_the_built_in_table(tmp_path: Path) -> None:
-    families = policy.load_families(tmp_path)
-    assert families.errors == ()
-    assert families.mapping == policy.BUILTIN_FAMILIES
+def test_a_tree_without_the_file_refuses_to_start(tmp_path: Path) -> None:
+    # Both images copy engine/, so a missing file is a broken tree, not a mode: no table is substituted for it.
+    with pytest.raises(policy.FamiliesUnavailable, match="missing"):
+        policy.load_families(tmp_path)
 
 
-def test_a_file_that_is_not_json_is_an_error_not_a_silent_fallback(tmp_path: Path) -> None:
+def test_a_file_that_is_not_json_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, "{not json")
-    families = policy.load_families(tmp_path)
-    assert families.errors and policy.FAMILIES_FILE.name in families.errors[0]
+    with pytest.raises(policy.FamiliesUnavailable, match=policy.FAMILIES_FILE.name):
+        policy.load_families(tmp_path)
 
 
-def test_a_family_with_no_predicates_in_code_is_an_error(tmp_path: Path) -> None:
+def test_a_family_with_no_predicates_in_code_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r", "vibes": "v"}, "weaknesses": {"WK-001": "rule"}})
-    families = policy.load_families(tmp_path)
-    assert any("vibes" in e for e in families.errors), families.errors
+    with pytest.raises(policy.FamiliesUnavailable, match="vibes"):
+        policy.load_families(tmp_path)
 
 
-def test_a_weakness_naming_a_family_the_file_does_not_declare_is_an_error(tmp_path: Path) -> None:
+def test_a_weakness_naming_a_family_the_file_does_not_declare_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r"}, "weaknesses": {"WK-001": "advisory"}})
-    families = policy.load_families(tmp_path)
-    assert any("WK-001" in e and "advisory" in e for e in families.errors), families.errors
+    with pytest.raises(policy.FamiliesUnavailable, match="WK-001"):
+        policy.load_families(tmp_path)
 
 
-def test_a_file_with_no_weaknesses_block_is_an_error(tmp_path: Path) -> None:
+def test_a_file_with_no_weaknesses_block_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r"}})
-    families = policy.load_families(tmp_path)
-    assert any("no weaknesses block" in e for e in families.errors), families.errors
+    with pytest.raises(policy.FamiliesUnavailable, match="no weaknesses block"):
+        policy.load_families(tmp_path)
 
 
-def test_an_error_keeps_the_built_in_table_rather_than_half_the_file(tmp_path: Path) -> None:
+def test_one_bad_entry_refuses_the_whole_file_rather_than_applying_half_of_it(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r"}, "weaknesses": {"WK-001": "rule", "WK-002": "nonsense"}})
-    families = policy.load_families(tmp_path)
-    assert families.errors
-    assert families.mapping == policy.BUILTIN_FAMILIES
+    with pytest.raises(policy.FamiliesUnavailable) as raised:
+        policy.load_families(tmp_path)
+    assert "WK-002" in str(raised.value)
 
 
 @pytest.mark.parametrize("family", ["rule", "advisory", "none"])
