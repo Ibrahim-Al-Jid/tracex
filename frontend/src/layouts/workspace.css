@@ -185,7 +185,17 @@
 }
 
 .tx-scan-segment[data-state="completed"] { background: var(--color-ok); }
-.tx-scan-segment[data-state="running"] { background: var(--color-accent); }
+.tx-scan-segment[data-state="running"] {
+  background: var(--color-accent);
+  /* The stage that is running breathes, so the strip shows where the review is without a second spinner. Reduced
+     motion switches this off with every other animation. */
+  animation: tx-scan-pulse 1.6s var(--motion-ease) infinite;
+}
+
+@keyframes tx-scan-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
 .tx-scan-segment[data-state="failed"] { background: var(--color-danger); }
 .tx-scan-segment[data-state="skipped"],
 .tx-scan-segment[data-state="cancelled"] { background: var(--color-fg-subtle); }
