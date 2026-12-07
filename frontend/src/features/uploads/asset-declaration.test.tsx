@@ -98,6 +98,10 @@ describe("asset exposure and criticality", () => {
   it("says there is nothing to declare yet", async () => {
     setup(shell([]));
 
-    expect(await screen.findByText("No assets yet. Upload an archive or import a repository first.")).toBeInTheDocument();
+    expect(await screen.findByText("No assets yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Upload an archive or import a repository on the project overview, and its assets are listed here with the declaration you give each one."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the project overview" })).toBeInTheDocument();
   });
 });
