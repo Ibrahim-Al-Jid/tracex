@@ -29,16 +29,24 @@ def test_every_rules_path_a_tool_names_exists_inside_its_pack() -> None:
             target = REPO / "rules" / pack / inside
             assert target.is_file(), f"{tool['id']} names {arg}, which is {target}, and it is not there"
             checked.append((tool["id"], arg))
-    # The secrets config is the one every branch of this work names; a tree tool's ignore file joins it where that
-    # tool exists. Semgrep's rules dir is built from its rule_pack, so it never appears as an argv path.
-    assert ("gitleaks", "/work/rules/gitleaks.toml") in checked
+    # The secrets config is the one every branch of this work names. It is no longer a path inside a pack: the tool
+    # names the file and each check that runs it ships its own copy, so what the sandbox binds is the check's file.
+    assert reg.tools["gitleaks"]["config_file"] == "gitleaks.toml"
+    covering = [cap for cap in reg.capabilities.values() if cap["tool_id"] == "gitleaks"]
+    assert covering, "gitleaks declares a config and no check covers it"
+    for cap in covering:
+        assert "gitleaks.toml" in cap.get("rules", {}), f"{cap['id']} does not ship the config it runs with"
+    # A tree tool's ignore file still names a path inside its pack, and that path has to exist.
+    assert ("trivy", "/work/rules/.trivyignore") in checked or all(t != "trivy" for t in reg.tools)
 
 
-def test_the_secrets_config_the_sandbox_binds_is_the_packs_and_not_the_repositorys() -> None:
+def test_the_secrets_config_the_sandbox_binds_is_the_checks_and_not_the_repositorys() -> None:
     reg = load_registry(REPO)
     argv = reg.tools["gitleaks"]["argv"]
-    assert argv[argv.index("--config") + 1] == "/work/rules/gitleaks.toml"
-    pack_config = REPO / "rules/secrets/gitleaks.toml"
+    # The tool names the file; the covered checks supply it, one copy each, and the dispatcher resolves it.
+    assert argv[argv.index("--config") + 1] == "{config}"
+    assert reg.tools["gitleaks"]["config_file"] == "gitleaks.toml"
+    pack_config = REPO / "engine/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml"
     assert pack_config.is_file()
     # The repository's own scan keeps its allowlist; the pack's config has none, so the fixtures are scanned like any
     # other file in the sandbox. Two files, two jobs, and this asserts the split rather than trusting it.
@@ -46,6 +54,8 @@ def test_the_secrets_config_the_sandbox_binds_is_the_packs_and_not_the_repositor
     assert "[allowlist]" not in pack_config.read_text(encoding="utf-8")
 
 
-def test_a_pack_config_is_inside_the_manifest_digest() -> None:
-    man = json.loads((REPO / "rules/secrets/manifest.json").read_text(encoding="utf-8"))
-    assert "gitleaks.toml" in man["files"], "the config the sandbox binds is outside the pack's digest discipline"
+def test_a_check_config_is_inside_the_records_digest() -> None:
+    """The config the sandbox binds is digested by the record that ships it, in both folders that declare it."""
+    for cid in ("CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"):
+        record = json.loads((REPO / "engine/checks" / cid / "check.json").read_text(encoding="utf-8"))
+        assert "gitleaks.toml" in record["rules"], f"{cid} ships a config outside its digest discipline"
