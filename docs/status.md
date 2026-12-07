@@ -93,7 +93,7 @@ Every task has planned/in_progress/blocked/reviewed/done state. Done records imp
 Phase 2 carries the Phase 1 follow-ons that belong there, as work: E2 the reviewer and dependency-specialist live run, E3 capability promotion, E4 the Semgrep exit-2 measurement, and E5 the advisory refresh. Each names what it needs and what proves it in the work packages above and in [phase 2](status.md).
 Phase 6 carries the three checks that need a real deployment, as work: O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket. Each names what it needs and what proves it in the work packages above and in [phase 6](status.md).
 
-See [project status](status.md) for evidence and [known gaps](foundation/known-gaps.md) for detailed engineering defects. Phase completion means implemented behavior, integration, relevant functional tests and updated documentation. No dates or owners are assumed.
+See [project status](status.md) for evidence and [known gaps](gaps.md) for detailed engineering defects. Phase completion means implemented behavior, integration, relevant functional tests and updated documentation. No dates or owners are assumed.
 
 ## Phase 1
 

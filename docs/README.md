@@ -2,7 +2,7 @@
 Start with [Blueprint](../TraceX_Blueprint/README.md), then [roadmap](status.md), [project status](status.md), and [requirements traceability](requirements-traceability.md).
 
 - [Architecture decisions](adr/README.md): stable decision IDs; gaps in numbering are intentional.
-- [Foundation boundary](foundation/phase-boundary.md), [local Docker](operations.md), [known gaps](foundation/known-gaps.md), [operations](operations.md).
+- [Foundation boundary](foundation/phase-boundary.md), [local Docker](operations.md), [known gaps](gaps.md), [operations](operations.md).
 - [Agents and orchestration](architecture.md), [hybrid integration](security.md), [tool and capability inventory](security.md).
 - [Functional testing](quality.md), [authorization matrix](security.md), [security invariant test map](quality.md).
 

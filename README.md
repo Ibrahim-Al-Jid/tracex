@@ -6,7 +6,7 @@ TraceX is an evidence-first security review tool for source code. You upload a p
 TypeScript and Python configurations and their npm or PyPI dependencies.
 
 ## Current development status
-Foundation 0 is recorded as complete within its original engineering scope. Phase 1 (Hybrid Source Security) is implemented, and both of its proofs are closed by live runs on 6 December: a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub. The dependency specialist and the conditional reviewer have not run in a live run. Phases 2–6 are planned. See [project status](docs/status.md), [roadmap](docs/status.md) and [known gaps](docs/foundation/known-gaps.md).
+Foundation 0 is recorded as complete within its original engineering scope. Phase 1 (Hybrid Source Security) is implemented, and both of its proofs are closed by live runs on 6 December: a scan in which the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub. The dependency specialist and the conditional reviewer have not run in a live run. Phases 2–6 are planned. See [project status](docs/status.md), [roadmap](docs/status.md) and [known gaps](docs/gaps.md).
 
 Static coverage includes Express, Flask and Django configuration, plus one credentialed CORS rule each for Fastify,
 NestJS and Koa. OSV checks explicit npm and PyPI dependency files against pinned offline snapshots. Tool failures
