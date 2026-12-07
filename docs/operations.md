@@ -111,7 +111,7 @@ the key is, and what comes back is recorded here rather than pasted into a conve
 python scripts/record_live_check.py --name <slug> -- <command>
 ```
 
-It writes `docs/foundation/live-runs/<date>-<slug>.md` with the date, the commit the check ran against, the command,
+It writes `docs/records/live-runs/<date>-<slug>.md` with the date, the commit the check ran against, the command,
 the exit code, how long it took and the output, and it replaces anything shaped like a credential before writing. It
 returns the check's own exit code, so a failing run is recorded and still fails. The backend's tests are run from
 `backend`, so a recorded run looks like this:
@@ -148,29 +148,29 @@ The application has a separate development-only path for the real-model journey,
 
 ### Recorded runs
 
-- [2026-12-04, OpenRouter gateway](foundation/live-runs/2026-12-04-openrouter.md): run by Ibrahim's side with their own key. An
+- [2026-12-04, OpenRouter gateway](records/live-runs/2026-12-04-openrouter.md): run by Ibrahim's side with their own key. An
   inference key verifies with the committed code, and generation, the bounded budget and the duplicate guard work
   against a real endpoint; free endpoints needed the zero-data-retention requirement off, which is why the record says
   what it took to run.
-- [2026-12-04, OpenRouter gateway, on PR #155](foundation/live-runs/2026-12-04-openrouter-gateway.md): the same checks rerun by
+- [2026-12-04, OpenRouter gateway, on PR #155](records/live-runs/2026-12-04-openrouter-gateway.md): the same checks rerun by
   Ibrahim's side against `e56320d`, all three passing on `nvidia/nemotron-3-ultra-550b-a55b:free` with the test-only
   opt-out above: key verification, a bounded generation with usage recorded, and the duplicate refusal making one call.
-- [2026-12-04, OpenRouter live retry, three runs](foundation/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run0.md):
+- [2026-12-04, OpenRouter live retry, three runs](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run0.md):
   the same four cases three times on PR #160 with `nvidia/nemotron-3-ultra-550b-a55b:free` and the test-only opt-out;
-  [run 1](foundation/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run1.md) and
-  [run 2](foundation/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run2.md) are the other two. No 429 arrived, so the
+  [run 1](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run1.md) and
+  [run 2](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run2.md) are the other two. No 429 arrived, so the
   wait was never exercised live and its rule is tested with a fake clock instead. Two of the three runs failed one
   case with `malformed_response`: the model reasons before it writes, and a 16-token ceiling left empty content with
   `finish_reason=length`, which is the test's ceiling and not the adapter's answer. The live prompt now asks for 256
   tokens.
-- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](foundation/live-runs/2026-12-04-pr160-70d9c10-nemotron-run1.md): all
+- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run1.md): all
   four cases passed in each of three consecutive runs (5.20 s, 4.69 s, 7.61 s) on
   `nvidia/nemotron-3-ultra-550b-a55b:free`, which is what the 256-token prompt above was changed for;
-  [run 2](foundation/live-runs/2026-12-04-pr160-70d9c10-nemotron-run2.md) and
-  [run 3](foundation/live-runs/2026-12-04-pr160-70d9c10-nemotron-run3.md) are the other two. The test-only no-ZDR opt-out was on
+  [run 2](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run2.md) and
+  [run 3](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run3.md) are the other two. The test-only no-ZDR opt-out was on
   in all three, as a free endpoint requires, so they prove the adapter and the cases against a real endpoint and say
   nothing about the policy the product ships with.
-- [2026-12-04, PR #160 on `036b7c1`, gemma run](foundation/live-runs/2026-12-04-pr160-gemma-run1.md): the one run that met real
+- [2026-12-04, PR #160 on `036b7c1`, gemma run](records/live-runs/2026-12-04-pr160-gemma-run1.md): the one run that met real
   429s, on `google/gemma-4-31b-it:free`. Verification and the wait passed; generation and the duplicate refusal ended
   `rate_limited` after the wait spent about 43 s per case and reached its one-minute deadline without the pool
   freeing. So the wait was exercised against a real 429 and did not hang, but it was not observed recovering: the
