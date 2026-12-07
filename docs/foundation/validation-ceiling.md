@@ -29,9 +29,10 @@ observation was written as `rule_match` (`backend/src/tracex/modules/reviews/pip
 tool declared never reached the predicate and no advisory candidate could pass it. The pipeline now writes the kind the
 tool declared, and the committed rows are read back with it, so the claim above is true and `test_fixture_suite.py`
 proves it: `CAP-WK-002-pypi-lockfile` is in `E3_PROVEN` and its positive fixture publishes a `validated` finding.
+
 On 7 December 2026, `CAP-WK-025-aws-access-token` was promoted from `implemented` to `supported`
 (`engine/checks/CAP-WK-025-aws-access-token/check.json`). Its evidence is a positive and a clean fixture pair, the
-recorded gitleaks run of 7 December (`records/live-runs/2026-12-07-gitleaks-secrets-check.md`), where the positive
+recorded gitleaks run of 7 December (`docs/records/live-runs/2026-12-07-gitleaks-secrets-check.md`), where the positive
 fixture yields one finding with both the secret and the match redacted and the clean fixture yields nothing, and the
 tests that carry it through the pipeline (`test_secrets_checks.py`, `test_pipeline_e2e.py`, and the fixture suite, which
 now asserts that a `supported` capability's positive finding publishes `validated`). A WK-025 candidate from that rule
