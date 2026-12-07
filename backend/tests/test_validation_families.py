@@ -9,6 +9,7 @@ test fails when one is missing.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -90,3 +91,52 @@ def test_an_error_keeps_the_built_in_table_rather_than_half_the_file(tmp_path: P
 @pytest.mark.parametrize("family", ["rule", "advisory", "none"])
 def test_every_declared_family_has_a_predicate_entry(family: str) -> None:
     assert family in policy.FAMILY_PREDICATES_BY_FAMILY
+
+# --- one weakness at a time, from here down
+
+@dataclass(frozen=True)
+class Case:
+    """One weakness, the capability behind it, and the observation a reviewed check would produce for it."""
+
+    weakness_id: str
+    family: str
+    capability: str
+    rule_id: str | None = None
+    advisory: dict[str, str] | None = None
+
+    def subject(self, support_state: str) -> policy.Subject:
+        capability = {"id": self.capability, "support_state": support_state}
+        if self.advisory is not None:
+            observation = {"kind": "dependency_advisory", "capability": capability,
+                           "locator": {"path": "requirements.txt", "start_line": 1, "end_line": 1, **self.advisory}}
+        else:
+            observation = {"kind": "rule_match", "capability": capability, "rule_id": self.rule_id,
+                           "locator": {"path": "app.js", "start_line": 3, "end_line": 3}}
+        return policy.Subject(
+            weakness_id=self.weakness_id,
+            observations=(observation,),
+            line_counts={"app.js": 10, "requirements.txt": 10},
+            eligible_paths=frozenset({"app.js", "requirements.txt"}),
+            rule_refs=frozenset({self.rule_id} if self.rule_id else ()),
+        )
+
+    def check(self) -> None:
+        """The family the data names is the family the policy applies, and the ceiling still holds.
+
+        With the capability ``implemented`` the candidate stops at E2 and needs review; with it ``supported`` the same
+        candidate reaches E3. That is the whole job of a family: it decides the last step, and it can only take it when
+        the capability behind the observation is supported.
+        """
+        assert policy.FAMILIES.mapping[self.weakness_id] == self.family, policy.FAMILIES.mapping[self.weakness_id]
+        held = policy.evaluate(self.subject("implemented"))
+        assert (held.state, held.level) == ("needs_review", "E2"), (held.state, held.level, held.rationale)
+        promoted = policy.evaluate(self.subject("supported"))
+        assert (promoted.state, promoted.level) == ("validated", "E3"), (promoted.state, promoted.level, promoted.rationale)
+
+# --- WK-001: a session cookie setting that turns Secure off
+
+WK_001 = Case("WK-001", "rule", "CAP-WK-001-express-session", rule_id="tracex.wk-001.session-cookie-secure-false")
+
+
+def test_wk_001_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_001.check()
