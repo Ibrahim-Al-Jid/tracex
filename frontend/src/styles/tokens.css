@@ -23,34 +23,36 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* surfaces */
-  --color-canvas: #0b0c0f;
-  --color-surface: #111318;
-  --color-surface-raised: #171a21;
-  --color-surface-hover: #1d2129;
-  --color-border: #262a33;
-  --color-border-strong: #3a404c;
+  --color-canvas: #0a0b0e;
+  --color-surface: #101319;
+  --color-surface-raised: #161a22;
+  /* the 30% of the split: the surface a panel, a card or a rail sits on, so a screen reads as two tones rather than one */
+  --color-surface-secondary: #1b2230;
+  --color-surface-secondary-hover: #222b3b;
+  --color-border: #2b3242;
+  --color-border-strong: #46506a;
   /* form controls need 3:1 against their surface to be identifiable (WCAG 1.4.11) */
-  --color-border-control: #5c6474;
+  --color-border-control: #646d80;
 
   /* text */
-  --color-fg: #e8eaf0;
-  --color-fg-muted: #a2a9b8;
-  --color-fg-subtle: #7c8494;
+  --color-fg: #eceff5;
+  --color-fg-muted: #a7b0c0;
+  --color-fg-subtle: #818b9e;
   /* a disabled label clears 4.5:1 on the surface a disabled control sits on, so an axe run does not flag it */
-  --color-fg-disabled: #9aa2b2;
+  --color-fg-disabled: #9aa4b8;
 
-  /* accent */
-  --color-accent: #8b95ff;
-  --color-accent-strong: #6e7bff;
-  --color-accent-fg: #0b0c0f;
-  --color-accent-soft: #1c2038;
+  /* accent: the 10% of the split, the one thing that acts */
+  --color-accent: #8b9bff;
+  --color-accent-strong: #7182ff;
+  --color-accent-fg: #0a0b0e;
+  --color-accent-soft: #1a2138;
 
   /* status */
   --color-ok: #4ade9b;
   --color-ok-soft: #10261d;
   --color-warn: #f7b955;
   --color-warn-soft: #2a2011;
-  --color-danger: #ff7b7b;
+  --color-danger: #ff8080;
   --color-danger-soft: #2b1416;
   --color-info: #6cc0ff;
   --color-info-soft: #10222f;
@@ -114,28 +116,29 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
 
-  --color-canvas: #f6f7f9;
+  --color-canvas: #f7f8fa;
   --color-surface: #ffffff;
-  --color-surface-raised: #f1f3f7;
-  --color-surface-hover: #e9ecf2;
-  --color-border: #dde1e9;
-  --color-border-strong: #c3c9d6;
-  --color-border-control: #828b9e;
-  --color-fg: #12151c;
-  --color-fg-muted: #4d5668;
-  --color-fg-subtle: #5f6879;
+  --color-surface-raised: #eef1f6;
+  --color-surface-secondary: #e7ecf4;
+  --color-surface-secondary-hover: #dde4ef;
+  --color-border: #d3dae6;
+  --color-border-strong: #c1c9d8;
+  --color-border-control: #78839a;
+  --color-fg: #111621;
+  --color-fg-muted: #4a5468;
+  --color-fg-subtle: #5b6577;
   --color-fg-disabled: #59627a;
-  --color-accent: #4b57d6;
-  --color-accent-strong: #3f4bc7;
+  --color-accent: #4351cc;
+  --color-accent-strong: #3a47b8;
   --color-accent-fg: #ffffff;
-  --color-accent-soft: #e8eaff;
-  --color-ok: #10704f;
+  --color-accent-soft: #e6e9ff;
+  --color-ok: #0f6b4c;
   --color-ok-soft: #e2f6ee;
-  --color-warn: #8a5a00;
+  --color-warn: #83560a;
   --color-warn-soft: #fdf1da;
-  --color-danger: #b3202b;
+  --color-danger: #b0202b;
   --color-danger-soft: #fdecec;
-  --color-info: #0f5f96;
+  --color-info: #0e5c91;
   --color-info-soft: #e4f2fb;
   --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.07), 0 10px 24px -14px rgb(15 23 42 / 0.2);
   }
@@ -143,28 +146,29 @@
 
 :root[data-theme="light"] {
 
-  --color-canvas: #f6f7f9;
+  --color-canvas: #f7f8fa;
   --color-surface: #ffffff;
-  --color-surface-raised: #f1f3f7;
-  --color-surface-hover: #e9ecf2;
-  --color-border: #dde1e9;
-  --color-border-strong: #c3c9d6;
-  --color-border-control: #828b9e;
-  --color-fg: #12151c;
-  --color-fg-muted: #4d5668;
-  --color-fg-subtle: #5f6879;
+  --color-surface-raised: #eef1f6;
+  --color-surface-secondary: #e7ecf4;
+  --color-surface-secondary-hover: #dde4ef;
+  --color-border: #d3dae6;
+  --color-border-strong: #c1c9d8;
+  --color-border-control: #78839a;
+  --color-fg: #111621;
+  --color-fg-muted: #4a5468;
+  --color-fg-subtle: #5b6577;
   --color-fg-disabled: #59627a;
-  --color-accent: #4b57d6;
-  --color-accent-strong: #3f4bc7;
+  --color-accent: #4351cc;
+  --color-accent-strong: #3a47b8;
   --color-accent-fg: #ffffff;
-  --color-accent-soft: #e8eaff;
-  --color-ok: #10704f;
+  --color-accent-soft: #e6e9ff;
+  --color-ok: #0f6b4c;
   --color-ok-soft: #e2f6ee;
-  --color-warn: #8a5a00;
+  --color-warn: #83560a;
   --color-warn-soft: #fdf1da;
-  --color-danger: #b3202b;
+  --color-danger: #b0202b;
   --color-danger-soft: #fdecec;
-  --color-info: #0f5f96;
+  --color-info: #0e5c91;
   --color-info-soft: #e4f2fb;
   --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.07), 0 10px 24px -14px rgb(15 23 42 / 0.2);
 }
