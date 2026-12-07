@@ -128,6 +128,42 @@ def test_a_failed_check_with_no_reason_on_the_page_fails_the_render() -> None:
     assert report_pdf.build_document(old).sections
 
 
+@pytest.mark.parametrize("schema", ["report-2", "report-3", "report-4", "report-x", "", None])
+def test_a_body_that_breaks_the_reason_guarantee_fails_the_render(schema: object) -> None:
+    """Guarded: report-2 and later, and any body whose schema cannot be read. A version we cannot place does not get to
+    claim it predates the guarantee."""
+    body = _body()
+    if schema is None:
+        body.pop("schema_version", None)
+    else:
+        body["schema_version"] = schema
+    body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
+                                        "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
+    body["limitations"] = ["a limitation that names nothing in particular"]
+    with pytest.raises(ValueError, match="CAP-WK-001-express-session"):
+        report_pdf.build_document(body)
+
+
+@pytest.mark.parametrize("schema", ["report-0", "report-1"])
+def test_a_body_from_before_the_guarantee_renders_as_it_is(schema: str) -> None:
+    """A body that says it predates the guarantee is not held to it, which is the only way an old report still renders."""
+    body = _body()
+    body["schema_version"] = schema
+    body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
+                                        "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
+    body["limitations"] = ["a limitation that names nothing in particular"]
+    assert report_pdf.build_document(body).sections
+
+
+def test_schema_version_reads_a_number_and_says_when_it_cannot() -> None:
+    """The fail-closed pin: an unreadable schema is None, and None is guarded, never a number that skips the guard."""
+    assert report_pdf._schema_version({"schema_version": "report-3"}) == 3
+    assert report_pdf._schema_version({"schema_version": "report-x"}) is None
+    assert report_pdf._schema_version({}) is None
+    assert report_pdf._reason_guarantee_applies({}) is True
+    assert report_pdf._reason_guarantee_applies({"schema_version": "report-1"}) is False
+
+
 @pytest.mark.parametrize("schema", ["report-2", "report-3"])
 def test_the_reason_guarantee_holds_for_every_schema_from_report_2(schema: str) -> None:
     """The guarantee is not one schema's: a body from report-2 or later that breaks it must fail to render."""
