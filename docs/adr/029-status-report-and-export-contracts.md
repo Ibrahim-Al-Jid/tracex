@@ -24,12 +24,18 @@ list is stored and shown as `internal_error`. Exception text, tool output and pa
 in `stage_runs.reason` or returned. Codes: `no_applicable_files`, `upstream_failed`, `artifact_digest_mismatch`,
 `archive_rejected`, `tool_timeout`, `tool_resource_limit`, `tool_unavailable`, `tool_failed`, `ordinal_conflict`, `internal_error`.
 
-**The stored report is the only source.** Report `report-2` (stored `schema_version` 2) is written once in the publish
+**The stored report is the only source.** Report `report-3` (stored `schema_version` 3) is written once in the publish
 transaction and holds everything: status, scopes, coverage (counts and records), findings with their evidence entries (locator,
 digest, source kind), risk fields, `needs_review`, `suggested_resolution` from the weakness record, limitations and the code
 index summary. It also carries `artifact_version_id`, the source version the run read (added with the web UX contract
 work): the normalized digest is not a substitute, because inventory rows are keyed by artifact version and two uploads can
-normalize to the same digest. The named inapplicable checks are carried over from `report-0` as `not_applicable` (`check_id`, `reason`), derived
+normalize to the same digest. `report-3` adds the code block each finding shows: `snippet` (the offending line and two
+each side, numbered, secrets masked, with the file's digest and `verification: "digest_verified"`) and `snippet_status`
+(`shown`, or why not: `digest_mismatch`, `file_missing`, `not_text`, `outside_snapshot`, `unreadable`, `no_line_locator`,
+`size_cap`). A block is stored only when the code still hashes to the digest the scan recorded for that file, so an old
+report shows the code it scanned and never the code the repository holds today; a block that cannot be proved is absent
+and named in the limitations instead. A `report-2` body carries neither key and renders without blocks. The named
+inapplicable checks are carried over from `report-0` as `not_applicable` (`check_id`, `reason`), derived
 from the same coverage records, so a consumer that only wants to know what was not checked does not have to filter the full
 coverage list. `GET .../export` returns `{format: "tracex-export-3", report_digest, report}` where `report` is that stored body
 as it is. `build_export` is a pure function with no database access, and a test records the SQL of an export request and
