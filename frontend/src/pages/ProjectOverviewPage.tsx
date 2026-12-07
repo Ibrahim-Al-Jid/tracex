@@ -1,5 +1,5 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
-import { ArrowRight, ChevronRight, FolderGit2, Pencil, PlayCircle } from "lucide-react";
+import { ChevronRight, FolderGit2, Pencil, PlayCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
@@ -84,6 +84,7 @@ export function ProjectOverviewPage() {
 
   const p = project.data;
   const latest = scans.data?.items[0] ?? null;
+  const live = latest !== null && (latest.state === "running" || latest.state === "queued");
   const sources = new Map<string, string>();
   for (const artifact of artifacts.data?.items ?? []) {
     if (!sources.has(artifact.asset_id)) sources.set(artifact.asset_id, artifact.digest);
@@ -138,13 +139,6 @@ export function ProjectOverviewPage() {
                 <FolderGit2 size={14} aria-hidden="true" /> Import from GitHub
               </Link>
             </Button>
-            {latest && (
-              <Button variant="outline" size="sm" asChild>
-                <Link to={`/projects/${projectId}/scans/${latest.scan_id}`}>
-                  Latest scan <ArrowRight size={14} aria-hidden="true" />
-                </Link>
-              </Button>
-            )}
           </>
         }
       />
@@ -153,7 +147,17 @@ export function ProjectOverviewPage() {
 
       <Workspace rail={
         <section aria-labelledby="scans-h" className="tx-panel">
-          <h2 id="scans-h" className="border-b border-border px-4 py-3 text-sm font-semibold">Scans</h2>
+          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <h2 id="scans-h" className="text-sm font-semibold">Reviews</h2>
+            {latest !== null && (
+              <span className={live
+                ? "inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent"
+                : "inline-flex items-center gap-1.5 rounded-full bg-surface-raised px-2 py-0.5 text-xs font-medium text-fg-muted"}>
+                <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${live ? "bg-accent" : "bg-ok"}`} />
+                {latest.state === "running" ? "Running" : latest.state === "queued" ? "Queued" : latest.state === "failed" ? "Failed" : "Finished"}
+              </span>
+            )}
+          </div>
           {scans.isPending && <LoadingBlock label="Loading the scans…" rows={3} className="px-4 py-3" />}
           {scans.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(scans.error)}</p>}
           {scans.isSuccess && scans.data.items.length === 0 && (
