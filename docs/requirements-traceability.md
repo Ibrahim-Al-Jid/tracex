@@ -20,7 +20,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-012 | TRX-10 | P6 | TEST-008 | unproven | Phase 3 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
 | REQ-013 | TRX-11 | T1 | TEST-008 | unproven | Phase 3 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
 | REQ-014 | TRX-12/13 | C1 | TEST-009/015 | partial | The missing-finding state across runs and the priority override are built: `backend/src/tracex/modules/findings/lifecycle.py`, `backend/src/tracex/modules/risk/overrides.py`, `backend/tests/test_risk_and_lifecycle.py`. The comparison export and the PDF are not (`docs/foundation/known-gaps.md`). |
-| REQ-015 | TRX-13 | C1 | TEST-009 |
+| REQ-015 | TRX-13 | C1 | TEST-009 | unproven | Phase 4 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
 | REQ-016 | TRX-14 | F1 | TEST-009 |
 | REQ-017 | TRX-15 | F2 | TEST-009 |
 | REQ-018 | TRX-21 | D1/D2 | TEST-010/012 |
