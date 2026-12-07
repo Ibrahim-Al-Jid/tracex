@@ -90,30 +90,63 @@
   --rail-active-text: var(--color-fg);
 }
 
+/*
+ * Light. The values are written twice because this file is plain CSS: once for a machine that asks for light,
+ * and once for a person who chose light on a machine that asks for dark. There is no preprocessor here to fold
+ * them, and the alternative is a theme that only half applies.
+ */
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --color-canvas: #f6f7f9;
-    --color-surface: #ffffff;
-    --color-surface-raised: #f1f3f7;
-    --color-surface-hover: #e9ecf2;
-    --color-border: #dde1e9;
-    --color-border-strong: #c3c9d6;
-    --color-border-control: #828b9e;
-    --color-fg: #12151c;
-    --color-fg-muted: #4d5668;
-    --color-fg-subtle: #5f6879;
-    --color-fg-disabled: #59627a;
-    --color-accent: #4b57d6;
-    --color-accent-strong: #3f4bc7;
-    --color-accent-fg: #ffffff;
-    --color-accent-soft: #e8eaff;
-    --color-ok: #10704f;
-    --color-ok-soft: #e2f6ee;
-    --color-warn: #8a5a00;
-    --color-warn-soft: #fdf1da;
-    --color-danger: #b3202b;
-    --color-danger-soft: #fdecec;
-    --color-info: #0f5f96;
-    --color-info-soft: #e4f2fb;
+  :root:not([data-theme]) {
+
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f1f3f7;
+  --color-surface-hover: #e9ecf2;
+  --color-border: #dde1e9;
+  --color-border-strong: #c3c9d6;
+  --color-border-control: #828b9e;
+  --color-fg: #12151c;
+  --color-fg-muted: #4d5668;
+  --color-fg-subtle: #5f6879;
+  --color-fg-disabled: #59627a;
+  --color-accent: #4b57d6;
+  --color-accent-strong: #3f4bc7;
+  --color-accent-fg: #ffffff;
+  --color-accent-soft: #e8eaff;
+  --color-ok: #10704f;
+  --color-ok-soft: #e2f6ee;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf1da;
+  --color-danger: #b3202b;
+  --color-danger-soft: #fdecec;
+  --color-info: #0f5f96;
+  --color-info-soft: #e4f2fb;
   }
+}
+
+:root[data-theme="light"] {
+
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f1f3f7;
+  --color-surface-hover: #e9ecf2;
+  --color-border: #dde1e9;
+  --color-border-strong: #c3c9d6;
+  --color-border-control: #828b9e;
+  --color-fg: #12151c;
+  --color-fg-muted: #4d5668;
+  --color-fg-subtle: #5f6879;
+  --color-fg-disabled: #59627a;
+  --color-accent: #4b57d6;
+  --color-accent-strong: #3f4bc7;
+  --color-accent-fg: #ffffff;
+  --color-accent-soft: #e8eaff;
+  --color-ok: #10704f;
+  --color-ok-soft: #e2f6ee;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf1da;
+  --color-danger: #b3202b;
+  --color-danger-soft: #fdecec;
+  --color-info: #0f5f96;
+  --color-info-soft: #e4f2fb;
 }
