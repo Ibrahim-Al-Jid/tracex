@@ -17,7 +17,6 @@ import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
-import { ReviewTable } from "../features/reviews/ReviewTable";
 import { LoadingBlock } from "../components/ui/loading-block";
 import { EmptyState } from "../components/ui/empty-state";
 import { Workspace } from "../layouts/Workspace";
@@ -146,9 +145,10 @@ export function ProjectOverviewPage() {
       <ProjectTabs projectId={projectId} />
 
       <Workspace rail={
-        <section aria-labelledby="scans-h" className="tx-panel">
+        <section aria-labelledby="reviews-h" className="tx-panel">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <h2 id="scans-h" className="text-sm font-semibold">Reviews</h2>
+            <h2 id="reviews-h" className="text-sm font-semibold">Latest review</h2>
+            {/* The one fact worth having before the reader scrolls: the accent means still moving, a green dot means done. */}
             {latest !== null && (
               <span className={live
                 ? "inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent"
@@ -158,13 +158,13 @@ export function ProjectOverviewPage() {
               </span>
             )}
           </div>
-          {scans.isPending && <LoadingBlock label="Loading the scans…" rows={3} className="px-4 py-3" />}
+          {scans.isPending && <LoadingBlock label="Loading the reviews…" rows={2} className="px-4 py-3" />}
           {scans.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(scans.error)}</p>}
-          {scans.isSuccess && scans.data.items.length === 0 && (
+          {scans.isSuccess && latest === null && (
             <EmptyState
               icon={<PlayCircle size={20} />}
               title="No reviews yet"
-              line="Start a review from this page; each one is listed here with what it found."
+              line="Start a review from this page; the latest one is named here, and the rest are under Reviews."
               action={
                 <Button variant="outline" size="sm" asChild>
                   <Link to="#start-h">Start a review</Link>
@@ -172,9 +172,24 @@ export function ProjectOverviewPage() {
               }
             />
           )}
-          {scans.isSuccess && scans.data.items.length > 0 && (
-            <div className="overflow-x-auto">
-              <ReviewTable projectId={projectId} scans={scans.data.items} label="Reviews of this project, newest first" />
+          {latest !== null && (
+            <div className="space-y-2 px-4 py-3">
+              {latest.ended_at !== null && <p className="text-xs text-fg-subtle">Finished {formatDate(latest.ended_at)}</p>}
+              {latest.message !== "" && <p className="text-sm text-fg-muted">{latest.message}</p>}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <Link
+                  to={`/projects/${projectId}/scans/${latest.scan_id}`}
+                  aria-label={`Open review ${latest.scan_id}`}
+                  className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                >
+                  Open the review <ChevronRight size={14} aria-hidden="true" />
+                </Link>
+                {(scans.data?.items.length ?? 0) > 1 && (
+                  <Link to={`/projects/${projectId}/reviews`} className="text-fg-muted hover:text-fg">
+                    All {scans.data?.items.length} reviews
+                  </Link>
+                )}
+              </div>
             </div>
           )}
         </section>
