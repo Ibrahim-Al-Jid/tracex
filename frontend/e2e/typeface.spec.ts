@@ -7,6 +7,8 @@ import { expect, test } from "@playwright/test";
  */
 test("ships Inter and paints the body with it", async ({ page }) => {
   await page.goto("/login");
+  // The page arrives as its own chunk, and the face is only fetched once there is text on screen to draw with it.
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
   const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   expect(family.split(",")[0].trim().replace(/^["']|["']$/g, "")).toBe("Inter");

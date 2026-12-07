@@ -9,7 +9,6 @@ import { Dialog } from "../components/ui/dialog";
 import { CommandPalette } from "../features/search/CommandPalette";
 import { useApiClient } from "../hooks/useApiClient";
 import { cn } from "../lib/utils";
-import { RouteTransition } from "./RouteTransition";
 import { SidebarContent } from "./Sidebar";
 import { readRailCollapsed, writeRailCollapsed } from "./rail-state";
 import "./workspace.css";
@@ -77,9 +76,7 @@ export function AppLayout() {
         </header>
 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[82rem] px-4 py-7 md:px-8 md:py-8">
-          <RouteTransition>
-            <Outlet />
-          </RouteTransition>
+          <Outlet />
         </main>
       </div>
 
