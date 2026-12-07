@@ -10,7 +10,7 @@
   "ok_exit_codes": [0, 1],
   "output_file": "osv.json",
   "fixed_env": {"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/work/db", "GOMAXPROCS": "2"},
-  "extra_ro_binds": [["knowledge/advisories/osv-snapshot", "/work/db"]],
+  "extra_ro_binds": [["engine/advisories/osv-snapshot", "/work/db"]],
   "rule_pack": "dependency",
   "builtin_rules": {"osv.npm.advisory-match": "WK-002", "osv.pypi.advisory-match": "WK-002"},
   "accepted_lockfiles": ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "requirements.txt", "poetry.lock", "Pipfile.lock"],

@@ -33,9 +33,9 @@ def fake_repo(tmp_path: Path) -> Path:
     """A repository stand-in holding only what the key reads, so a test can change one input at a time."""
     real = repo_root()
     root = tmp_path / "repo"
-    (root / "knowledge" / "advisories" / "osv-snapshot").mkdir(parents=True)
-    (root / "knowledge" / "advisories" / "osv-snapshot" / "SNAPSHOT.json").write_text('{"records":["GHSA-1"]}')
-    (root / "knowledge" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
+    (root / "engine" / "advisories" / "osv-snapshot").mkdir(parents=True)
+    (root / "engine" / "advisories" / "osv-snapshot" / "SNAPSHOT.json").write_text('{"records":["GHSA-1"]}')
+    (root / "engine" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
     (root / "analyzer-runtime" / "runner").mkdir(parents=True)
     (root / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v1\n")
     shutil.copytree(real / "backend" / "src" / "tracex" / "intelligence" / "tools",
@@ -74,7 +74,7 @@ def test_a_changed_rule_digest_misses(fake_repo):
 def test_a_changed_advisory_snapshot_misses(fake_repo):
     reg = load_registry()
     base = _key(reg, fake_repo)
-    snap = fake_repo / "knowledge" / "advisories" / "osv-snapshot"
+    snap = fake_repo / "engine" / "advisories" / "osv-snapshot"
     (snap / "SNAPSHOT.json").write_text('{"records":["GHSA-1","GHSA-2"]}')
     after_manifest = _key(reg, fake_repo)
     assert after_manifest != base
@@ -117,7 +117,7 @@ def test_target_order_does_not_matter_but_the_set_does(fake_repo):
 
 def test_a_key_that_cannot_be_established_means_no_caching(fake_repo):
     reg = load_registry()
-    shutil.rmtree(fake_repo / "knowledge")
+    shutil.rmtree(fake_repo / "engine")
     assert tool_cache.inputs(reg, "osv-scanner", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
                              targets=None, repo=fake_repo) is None
     assert tool_cache.inputs(reg, "no-such-tool", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
