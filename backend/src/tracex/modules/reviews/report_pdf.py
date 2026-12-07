@@ -434,9 +434,9 @@ def _clause_breaks(text: str) -> list[int]:
 def _limitation_lines(number: int | None, text: str) -> tuple[Line, ...]:
     """One limitation, broken at its own clause marks so a long one is not one wall of text.
 
-    A number is printed only when there is one: a limitation that names a check from this run is numbered with the
-    position it has in the stored body, because a reader cites it, and a standing limitation is printed plain, because
-    it is the same sentence on every report and nobody cites it.
+    A number is printed only when there is one: the run's own limitations are numbered from 1 in the order the section
+    prints them, so a reader can follow the list down the page, and a standing limitation is printed plain, because it
+    is the same sentence on every report and nobody cites it.
 
     The break is display only. The pieces are cut after a colon or a semicolon outside any bracket, so joined by
     single spaces they read exactly as the stored string, which the JSON keeps verbatim. If that reconstruction does
@@ -496,21 +496,21 @@ def _names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
 def _limitations_section(body: dict[str, Any], limitations: list[str]) -> Section:
     """The limitations, the ones that name a check from this run first, then the standing ones under a small heading.
 
-    The split only orders the list; it never renumbers it. A limitation that names a check keeps the number it has in
-    the stored body, so every number appears once, sorting by number recovers the stored order, and the same limitation
-    carries the same number in every report. A standing limitation prints no number at all, because the sentence is the
+    The numbers belong to the section, not to the stored list: the run's own limitations are numbered 1, 2, 3 in the
+    order they are printed, so a report whose only one of them is a check reads "1." whatever position that sentence
+    holds in the body. Numbering by body position made the first line of the section read "4.", a number a reader
+    cannot resolve anywhere on the page. A standing limitation prints no number at all, because the sentence is the
     same on every report and nobody cites it.
     """
     tokens = _run_check_tokens(body)
-    numbered = list(enumerate(limitations, start=1))
-    from_run = [(n, text) for n, text in numbered if _names_a_run_check(text, tokens)]
-    standing = [(n, text) for n, text in numbered if not _names_a_run_check(text, tokens)]
-    lines: list[Line] = [line for n, text in from_run for line in _limitation_lines(n, text)]
+    from_run = [text for text in limitations if _names_a_run_check(text, tokens)]
+    standing = [text for text in limitations if not _names_a_run_check(text, tokens)]
+    lines: list[Line] = [line for n, text in enumerate(from_run, start=1) for line in _limitation_lines(n, text)]
     if standing:
         if from_run:
             lines.append(Line(""))
         lines.append(Line("Standing limitations", size=9.0, bold=True))
-        lines.extend(line for _n, text in standing for line in _limitation_lines(None, text))
+        lines.extend(line for text in standing for line in _limitation_lines(None, text))
     return Section("Limitations", lines=tuple(lines))
 
 
