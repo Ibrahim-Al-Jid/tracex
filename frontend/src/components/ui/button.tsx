@@ -6,14 +6,16 @@ import { cn } from "../../lib/utils";
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
-    "disabled:pointer-events-none disabled:opacity-50",
+    // A disabled control fades to a neutral surface with a muted label. Halving the opacity of the enabled
+    // colours put a near-black label on a mid-blue fill in dark, and white on a washed blue in light.
+    "disabled:pointer-events-none",
   {
     variants: {
       variant: {
-        default: "bg-accent-strong text-accent-fg hover:opacity-90",
-        outline: "border border-border bg-surface text-fg hover:bg-surface-hover",
-        ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg",
-        danger: "bg-danger text-canvas hover:opacity-90",
+        default: "bg-accent-strong text-accent-fg hover:opacity-90 disabled:bg-surface-hover disabled:text-fg-subtle",
+        outline: "border border-border bg-surface text-fg hover:bg-surface-hover disabled:text-fg-subtle",
+        ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg disabled:text-fg-subtle",
+        danger: "bg-danger text-canvas hover:opacity-90 disabled:bg-surface-hover disabled:text-fg-subtle",
       },
       size: {
         sm: "h-8 px-2.5 text-xs",

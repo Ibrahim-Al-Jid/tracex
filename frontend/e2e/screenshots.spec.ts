@@ -60,6 +60,11 @@ for (const width of [1366, 1440]) {
           await page.goto(path);
           // The header is on every signed-in screen; if it is missing the picture would be of an error page.
           await expect(page.locator(".tx-page-header")).toBeVisible();
+          // The overview's upload button is disabled until a file is chosen; the picture must show that state,
+          // not an enabled button whose colours we then judge.
+          if (name === "overview") {
+            await expect(page.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+          }
           await expect(page).toHaveScreenshot(`${name}-${width}-${theme}.png`, {
             fullPage: true,
             animations: "disabled",

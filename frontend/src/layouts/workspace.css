@@ -143,7 +143,6 @@
 }
 
 .tx-shell--workspace .tx-project-tabs a[aria-current="page"] {
-  background: var(--color-accent-soft);
   color: var(--color-accent);
 }
 
