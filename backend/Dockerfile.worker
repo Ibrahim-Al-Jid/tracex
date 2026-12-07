@@ -14,6 +14,7 @@ COPY backend/src /app/backend/src
 COPY backend/migrations /app/backend/migrations
 COPY backend/alembic.ini /app/backend/alembic.ini
 COPY configs /app/configs
+COPY engine /app/engine
 COPY rules /app/rules
 COPY capabilities /app/capabilities
 COPY tool-definitions /app/tool-definitions

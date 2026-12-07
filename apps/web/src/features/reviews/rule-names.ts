@@ -3,7 +3,7 @@
  *
  * The API sends weakness ids (`WK-001`) and capability ids (`CAP-WK-001-express-session`), never titles; the titles
  * live in the backend's knowledge registry. This is that registry's public face:
- *   - the `title` of each weakness is copied exactly from `knowledge/weaknesses/*.json`;
+ *   - the `title` of each weakness is copied exactly from `engine/weaknesses/*.json`;
  *   - the `meaning` is a shortened paraphrase of that record's `description`, not a quotation - the registry's own
  *     sentences are longer and name evidence predicates and limitations this screen does not show;
  *   - each capability is mapped to the weakness named by its `weakness_id` in `capabilities/*.json`.
