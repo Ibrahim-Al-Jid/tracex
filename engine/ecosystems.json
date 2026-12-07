@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "comment": "The ecosystems TraceX reads, and for each lockfile it writes, the format the reader parses it as. Names, directories and formats live here, not in the lockfile reader, so adding an ecosystem or a format is an entry rather than a code change in three modules.",
+  "dependency_keys": ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"],
+  "dependency_dirs": ["node_modules", ".git", ".venv", "venv", "__pypackages__", "site-packages"],
+  "ecosystems": [
+    {"id": "npm", "lockfiles": [
+      {"name": "package-lock.json", "format": "npm"},
+      {"name": "npm-shrinkwrap.json", "format": "npm"}]},
+    {"id": "yarn", "lockfiles": [{"name": "yarn.lock", "format": "yarn"}]},
+    {"id": "pnpm", "lockfiles": [{"name": "pnpm-lock.yaml", "format": "pnpm"}]},
+    {"id": "pypi", "lockfiles": [
+      {"name": "requirements.txt", "format": "requirements"},
+      {"name": "poetry.lock", "format": "poetry"},
+      {"name": "Pipfile.lock", "format": "pipfile"}]}
+  ]
+}

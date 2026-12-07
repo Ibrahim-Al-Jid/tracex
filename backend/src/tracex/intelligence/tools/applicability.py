@@ -19,10 +19,9 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tracex.intelligence.tools.registry import ANY_LANGUAGE, Registry
-from tracex.modules.dependencies.lockfiles import DEPENDENCY_DIRS
+from tracex.intelligence.tools.vocabulary import ecosystems
 
 MAX_READ_BYTES = 2 * 1024 * 1024  # a larger source file is still analysed; it is just not read for import detection
-DEP_KEYS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
 MINIFIED = re.compile(r"\.min\.(js|mjs|cjs)$", re.IGNORECASE)
 
 # reason codes: stable, machine-readable, shown in coverage and exclusions
@@ -48,7 +47,7 @@ class ScanPlan:
 
 def exclusion_reason(path: str) -> str | None:
     pure = PurePosixPath(path)
-    if DEPENDENCY_DIRS.intersection(pure.parts[:-1]):
+    if ecosystems().dependency_dirs.intersection(pure.parts[:-1]):
         return EXCL_DEPENDENCY_DIR
     if MINIFIED.search(pure.name):
         return EXCL_MINIFIED
@@ -86,7 +85,7 @@ def _declared_packages(root: Path, paths: list[str]) -> set[str]:
         except (OSError, ValueError):
             continue  # unreadable or malformed package.json declares nothing
         if isinstance(doc, dict):
-            for key in DEP_KEYS:
+            for key in ecosystems().dependency_keys:
                 if isinstance(doc.get(key), dict):
                     found.update(str(k) for k in doc[key])
     return found
