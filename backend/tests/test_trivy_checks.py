@@ -14,8 +14,9 @@ from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.intelligence.tools import dispatcher
-from tracex.intelligence.tools.dispatcher import NORMALIZERS, ToolFailure, run_registered_tool
+from tracex.intelligence.tools.dispatcher import NORMALIZERS, ToolFailure, ToolResult, run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.reviews.pipeline import _unmapped_findings
 
 REPO = repo_root()
 
@@ -118,3 +119,42 @@ def test_the_positive_fixture_finds_a_root_user_and_the_clean_one_does_not(fresh
     assert findings and findings[0]["locator"]["path"] == "Dockerfile"
     assert findings[0]["validation_state"] == "needs_review"
     assert _coverage(eng)["CAP-WK-026-dockerfile-root-user"][0] == "executed"
+
+
+def _result(observations: list[dict]) -> ToolResult:
+    return ToolResult("trivy", "0.77.0", "ok", 1, 1, 1, observations=observations)
+
+
+def test_findings_outside_registered_capabilities_are_disclosed_by_count_and_check_id() -> None:
+    reg = load_registry(REPO)
+    raw = {"Results": [{"Target": "Dockerfile", "Misconfigurations": [
+        {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "FAIL",
+         "CauseMetadata": {"StartLine": 5}},
+        {"ID": "DS-0029", "Title": "apt-get missing --no-install-recommends", "Severity": "HIGH", "Status": "FAIL",
+         "CauseMetadata": {"StartLine": 3}},
+        {"ID": "DS-0031", "Title": "Secrets passed via envs", "Severity": "CRITICAL", "Status": "FAIL",
+         "CauseMetadata": {"StartLine": 4}},
+    ]}]}
+    observations, _ = NORMALIZERS["trivy"](raw)
+    lines = _unmapped_findings([_result(observations)], reg)
+    assert lines == ["trivy reported 2 finding(s) outside registered capabilities (DS-0029, DS-0031); "
+                     "they are not published, and nothing about them is reviewed"]
+    # Count and check ids only: no path, no line, no title, no severity.
+    assert "Dockerfile" not in lines[0] and "3" not in lines[0].split("(")[0]
+
+
+def test_a_run_where_every_finding_is_registered_says_nothing_extra() -> None:
+    reg = load_registry(REPO)
+    observations, _ = NORMALIZERS["trivy"](RAW)  # DS-0002 only, which a capability ships
+    assert _unmapped_findings([_result(observations)], reg) == []
+
+
+@needs_tools
+def test_an_unmapped_check_is_disclosed_in_the_report_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
+    eng, state = _run(fresh_db_url, tmp_path / "unmapped", REPO / "rules/misconfiguration/fixtures/unmapped")
+    assert state == "completed"
+    report = _report(eng)
+    assert [f for f in report["findings"] if f["weakness_id"] == "WK-026"]  # the shipped check still reports
+    line = next(text for text in report["limitations"] if "outside registered capabilities" in text)
+    assert "DS-0029" in line and "DS-0031" in line and "2 finding(s)" in line
+    assert report["partial"] is True

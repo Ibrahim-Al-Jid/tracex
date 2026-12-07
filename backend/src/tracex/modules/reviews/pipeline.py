@@ -333,6 +333,7 @@ def process_job(
                 # Which config file each tool resolved, so the coverage record can say what shaped a verdict.
                 tool_configs = {res.tool_id: res.config_path for res in results if res.config_path}
                 tool_notes = sorted({n for res in results for n in res.notes})
+                tool_notes += _unmapped_findings(results, reg)
                 advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
                 _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
                                      advisory_notes)
@@ -746,6 +747,26 @@ def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, mode
     if not model_units or budget is None:
         return []
     return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now) for unit in model_units]
+
+
+def _unmapped_findings(results: list[Any], reg: Registry) -> list[str]:
+    """One line per tool that reported findings no registered capability owns: the count and the check ids.
+
+    A tool with bundled checks finds things we have no capability for, and the registry boundary drops those
+    observations. Dropping them silently would leave the run reading complete while the tool saw something the report
+    does not print, so the run says so: how many, and which checks. Nothing else about them is disclosed, because an
+    unregistered check has no reviewed weakness record, no severity policy and no remediation behind it.
+    """
+    lines: list[str] = []
+    for res in results:
+        registered = {cap["rule_id"] for cap in reg.capabilities.values() if cap.get("tool_id") == res.tool_id}
+        stray = [o for o in res.observations if o.get("rule_id") not in registered]
+        if not stray:
+            continue
+        ids = sorted({str((o.get("payload") or {}).get("check") or o.get("rule_id")) for o in stray})
+        lines.append(f"{res.tool_id} reported {len(stray)} finding(s) outside registered capabilities "
+                     f"({', '.join(ids)}); they are not published, and nothing about them is reviewed")
+    return lines
 
 
 def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[str]) -> list[str]:
