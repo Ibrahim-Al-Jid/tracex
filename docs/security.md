@@ -160,7 +160,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 ### Summary
 
 - 30 checks over 15 weaknesses, using 5 tools.
-- Support states: implemented 27, supported 3.
+- Support states: implemented 26, supported 4.
 - Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
 - Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
 
@@ -187,7 +187,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-016-flask-cors | WK-016 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-016-koa-cors | WK-016 | javascript, typescript | koa | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-016-nestjs-cors | WK-016 | javascript, typescript | nestjs | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-017-npm-non-registry-dependency | WK-017 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-017-npm-non-registry-dependency | WK-017 | json | npm | internal-checks 3 | supported | file_and_line_locator |
 | CAP-WK-018-npm-insecure-lockfile-source | WK-018 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
 | CAP-WK-018-pypi-insecure-lockfile-source | WK-018 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
 | CAP-WK-019-npm-insecure-npmrc | WK-019 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
@@ -666,7 +666,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
     ],
     "not_applicable_reason": "no package.json in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],

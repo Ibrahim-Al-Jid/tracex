@@ -821,7 +821,7 @@
       ],
       "rule_files": {},
       "rule_id": "ic.npm.non-registry-dependency",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "internal-checks",
       "tool_version": "3",
       "version": "1",

@@ -18,7 +18,7 @@
     ],
     "not_applicable_reason": "no package.json in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],

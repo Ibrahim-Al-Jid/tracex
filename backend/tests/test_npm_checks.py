@@ -104,29 +104,33 @@ def test_vendored_and_symlinked_files_are_skipped(tmp_path):
 
 def test_registry_declares_the_new_checks_consistently():
     reg = load_registry()
-    for wk, cap, rule in [("WK-017", "CAP-WK-017-npm-non-registry-dependency", "ic.npm.non-registry-dependency"),
-                          ("WK-018", "CAP-WK-018-npm-insecure-lockfile-source", "ic.npm.insecure-lockfile-source"),
-                          ("WK-019", "CAP-WK-019-npm-insecure-npmrc", "ic.npm.insecure-npmrc")]:
+    # the state is named per capability, so a promotion moves one line here and the other two keep saying what they said
+    for wk, cap, rule, state in [
+            ("WK-017", "CAP-WK-017-npm-non-registry-dependency", "ic.npm.non-registry-dependency", "supported"),
+            ("WK-018", "CAP-WK-018-npm-insecure-lockfile-source", "ic.npm.insecure-lockfile-source", "implemented"),
+            ("WK-019", "CAP-WK-019-npm-insecure-npmrc", "ic.npm.insecure-npmrc", "implemented")]:
         # WK-018 is shared with the Python lockfile check, so the refs are checked as members rather than as the whole list
         assert cap in reg.weaknesses[wk]["capability_refs"] and rule in reg.weaknesses[wk]["rule_refs"]
         c = reg.capabilities[cap]
-        assert c["tool_id"] == "internal-checks" and c["support_state"] == "implemented" and c["tool_version"] == "3"
+        assert c["tool_id"] == "internal-checks" and c["support_state"] == state and c["tool_version"] == "3"
         assert reg.tools["internal-checks"]["builtin_rules"][rule] == wk
     assert reg.tools["internal-checks"]["version"] == "3"
     assert not reg.errors
 
 
 @needs_tools
-@pytest.mark.parametrize("fixture,wk,line,path", [("wk-017", "WK-017", 6, "package.json"), ("wk-018", "WK-018", 7, "package-lock.json"),
-                                                   ("wk-019", "WK-019", 2, ".npmrc")])
-def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, tmp_path, fixture, wk, line, path):
+@pytest.mark.parametrize("fixture,wk,line,path,expected_state", [("wk-017", "WK-017", 6, "package.json", "validated"),
+                                                         ("wk-018", "WK-018", 7, "package-lock.json", "needs_review"),
+                                                         ("wk-019", "WK-019", 2, ".npmrc", "needs_review")])
+def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, tmp_path, fixture, wk, line, path,
+                                                                 expected_state):
     check = {"wk-017": "CAP-WK-017-npm-non-registry-dependency", "wk-018": "CAP-WK-018-npm-insecure-lockfile-source",
              "wk-019": "CAP-WK-019-npm-insecure-npmrc"}[fixture]
     eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "engine/checks" / check / "fixtures/positive")
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == wk]
     assert len(findings) >= 1 and findings[0]["locator"]["path"] == path and findings[0]["locator"]["start_line"] == line
-    assert findings[0]["validation_state"] == "needs_review"  # implemented capability: a person still confirms
+    assert findings[0]["validation_state"] == expected_state  # WK-017's capability is supported and reaches E3; the others wait
     # the clean fixture of each capability runs in test_fixture_suite.py, which owns the two-database parity setup
 
 
