@@ -108,7 +108,7 @@ describe("projects", () => {
 
 describe("settings and model connections", () => {
   it("lists connections with the Blueprint state names and revokes one", async () => {
-    const { calls } = setup("/settings", {
+    const { calls } = setup("/settings/models", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": json(200, { items: [{ id: "c1", provider: "fake", status: "ready", created_at: "" }] }),
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
@@ -122,7 +122,7 @@ describe("settings and model connections", () => {
   it("verifies a saved OpenRouter connection in Settings", async () => {
     const connection = { id: "router1", provider: "openrouter", created_at: "" };
     let status = "pending_verification";
-    const { calls } = setup("/settings", {
+    const { calls } = setup("/settings/models", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
@@ -141,7 +141,7 @@ describe("settings and model connections", () => {
     const connection = { id: "router1", provider: "openrouter", created_at: "" };
     let status = "invalid";
     let rotationBody: unknown;
-    const { calls } = setup("/settings", {
+    const { calls } = setup("/settings/models", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": () => json(200, { items: [{ ...connection, status }] }),
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
@@ -167,7 +167,7 @@ describe("settings and model connections", () => {
 
   it("validates the key client-side and never stores it in browser storage", async () => {
     let body = "";
-    setup("/settings", {
+    setup("/settings/models", {
       "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
       "GET /v1/model-connections": json(200, { items: [] }),
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),

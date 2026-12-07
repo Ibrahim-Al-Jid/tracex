@@ -117,7 +117,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
     ["/projects/p1/intake", "Import from GitHub"],
     ["/projects/p1/scans/s1", "Review"],
     ["/projects/p1/reviews/s1", "Review results"],
-    ["/settings", "Settings"],
+    ["/settings/models", "Settings"],
   ];
   for (const [path, heading] of screens) {
     await page.goto(path);
@@ -144,7 +144,7 @@ test("keeps the code-sharing choice the server answered and explains a refused c
     return r.fulfill(json(200, { share_code_with_models: stored }));
   });
 
-  await page.goto("/settings");
+  await page.goto("/settings/code-sharing");
   const toggle = page.getByLabel("Send source code to the model");
   await expect(toggle).not.toBeChecked();
   await toggle.click();

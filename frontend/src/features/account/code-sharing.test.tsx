@@ -18,7 +18,7 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
   });
   render(
     <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
-      <RouterProvider router={createTestRouter("/settings")} />
+      <RouterProvider router={createTestRouter("/settings/code-sharing")} />
     </AppProviders>,
   );
   return { calls };
