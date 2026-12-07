@@ -1,0 +1,57 @@
+# ADR-042: A check ships its own config, and the run says which one it used
+
+Status: **accepted** (7 Dec 2026), decided by the tech lead under Ibrahim Hamdy's delegation. The real-scan proof runs
+where the tools that read a config exist (the secrets and misconfiguration checks); on the tree that carries only
+Semgrep and OSV-Scanner the rule is proved by the registry and dispatcher tests.
+
+## Context
+A scanner's config changes what it reports as much as a rule does. Gitleaks reads a TOML config, trivy reads
+`.trivyignore`, and both of those lived in one shared rule pack that outlived the checks using it. Two
+things followed. A check folder is supposed to be its own pack, with its record, its rules and its fixtures in one
+place, so a shared directory was the old layout surviving under a new name. And a file that no check owns is a file
+whose change nobody reviews against a check.
+
+Two smaller holes sat beside it. `.trivyignore` has no suffix, and the digest set matched on suffix, so a dotfile that
+changes what the scanner reports was invisible to the record and to the tool-result cache key. And `assemble_rule_dir`
+copied only files the registry had parsed as rules, skipping tools whose rules are built into the binary - which is
+exactly gitleaks and trivy - so their config never reached the sandbox at all.
+
+## Options considered
+1. **A shared pack directory for configs.** Rejected: it is the directory this change removes, under another name, and
+   it hides the case where two checks ship different configs for one tool run.
+2. **A run-scoped directory built from the covered checks.** Rejected for the same reason: it is a directory that is no
+   check's, and it makes a conflict invisible instead of loud.
+3. **The check declares its config, the run resolves it.** Chosen.
+
+## Decision
+- A check folder is its own pack. Its `rules/` directory holds everything it ships, config included, and `check.json`
+  lists every one of those files with its digest. A file in a check's `rules/` directory that the digest set cannot
+  cover is an error, so a dotfile cannot be invisible again.
+- A tool that reads a config names it: `"config_file": "gitleaks.toml"` in its definition, and `{config}` in its argv.
+  The placeholder set is closed. A definition asking for a placeholder the runner does not supply fails when the
+  registry loads it, not when the tool runs, so a typo cannot reach argv as a literal.
+- One run gets one config. The dispatcher resolves `{config}` against the checks the run covers: exactly one of them
+  declares it, use that check's copy; several declare byte-identical files, use the first in sorted order; several
+  declare different files, refuse the run with `config_conflict` naming each check and the digest it ships; none
+  declares it, refuse with `config_not_declared`. There is no fallback to a shared path, because that fallback is the
+  old behaviour surviving invisibly.
+- The config a run used is recorded on the result (`config_path`, repository-relative), so a report can name the file
+  that shaped a verdict.
+- `scripts/rules_manifest.py` covers `engine/checks/<id>/rules/` as well as the older `rules/<pack>/`, and refuses a
+  check folder with a rules directory it cannot digest. The registry stays the structural gate in CI; the manifest is
+  the integrity artifact.
+
+## What is not proved yet
+No tool on main reads a config file, so the path this ADR adds is inert there and nothing exercises it end to end. The
+real-scan proof - gitleaks and trivy receiving their config at the per-check path, with a control run where the config is
+removed and the result changes - is tracked in issue #268 and has to be shown in the pull request that brings those
+checks, before it merges. Until then the rule is proved by the registry and dispatcher tests only.
+
+## Consequences
+- A check that needs a different config from its neighbour now needs its own folder, which is the point: the divergence
+  becomes a refusal at run time instead of a silent pick.
+- Two checks sharing one config ship two copies of it, and both digests have to move together. That is the cost of a
+  folder being self-contained, and it is the same shape the Semgrep checks already had.
+- Fixtures are validated with the same strictness: a known kind only (`positive`, `clean`, `no_lockfile`, `partial`), a
+  path that resolves inside the check's own folder, and no fixture directory the record does not name. A path that
+  climbs out with `..` was accepted before and is now an error.

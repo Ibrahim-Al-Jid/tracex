@@ -208,6 +208,9 @@ class ToolResult:
     scanned_paths: list[str] = field(default_factory=list)
     # Coverage limitations the tool reported without failing (see NON_FATAL_TOOL_ERRORS), one sentence each.
     notes: list[str] = field(default_factory=list)
+    #: The config file the run used, repository-relative, when the tool declares one. A scan whose verdict a config
+    #: shaped has to be able to name that config afterwards.
+    config_path: str | None = None
     failure_reason: str | None = None
 
 
@@ -302,10 +305,36 @@ def _start_runner(runner: Path, request_name: str) -> subprocess.Popen[str]:
     raise ToolFailure("sandbox_unavailable", facts=facts)
 
 
+def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None) -> tuple[str, str]:
+    """The config file this run uses: which check's copy, and its path inside the sandbox.
+
+    A tool that reads a config file names it (``config_file``), and every check the run covers holds its own copy in
+    ``engine/checks/<id>/rules/``. One run gets one config, so the copies have to agree: no covered check declaring it
+    is a refusal, and two checks declaring different files is a refusal too, because picking one would run a check
+    under a config it did not ship. A run never falls back to a shared path.
+    """
+    name = tool.get("config_file")
+    declared: list[tuple[str, str]] = []
+    for check_id in sorted(set(checks or [])):
+        rules = (reg.capabilities.get(check_id) or {}).get("rules") or {}
+        if name in rules:
+            declared.append((check_id, str(rules[name])))
+    if not declared:
+        raise ToolFailure("config_not_declared", tool=tool["id"], detail=f"no covered check declares {name}")
+    digests = {digest for _, digest in declared}
+    if len(digests) > 1:
+        detail = ", ".join(f"{check_id}={digest}" for check_id, digest in declared)
+        raise ToolFailure("config_conflict", tool=tool["id"],
+                          detail=f"covered checks ship different {name}: {detail}")
+    check_id, _digest = declared[0]
+    return check_id, f"/work/rules/{check_id}/{name}"
+
+
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, rule_pack: str, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
     should_stop: Callable[[], bool] | None = None, rules_dir: Path | None = None,
+    checks: list[str] | None = None,
 ) -> ToolResult:
     repo = repo or repo_root()
     if tool_id not in reg.tools:
@@ -318,6 +347,9 @@ def run_registered_tool(
     if mode in ("explicit_files", "lockfiles") and not targets:
         # nothing eligible: say so without starting the tool, never scan the whole tree instead
         return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
+    config_check, config_path = "", ""
+    if tool.get("config_file"):
+        config_check, config_path = resolve_config(reg, tool, checks)
     runner = repo / "analyzer-runtime" / "runner" / "runner.py"
     with ExitStack() as stack:
         out_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="tx-out-"))
@@ -341,6 +373,9 @@ def run_registered_tool(
                 "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(source_dir),
                 "rules_dir": str(rules_dir or repo / "rules" / tool.get("rule_pack", rule_pack)), "output_dir": out_dir,
                 "tool_root": str(tool_root), "targets": targets,
+                # The one config this run hands the tool, resolved from the checks it covers. The runner substitutes it
+                # into argv; a definition asking for a placeholder the runner does not know fails when it is loaded.
+                "args": {"{config}": config_path} if config_path else {},
                 "limits": {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
                            "max_processes": limits.analyzer_max_processes},
             },
@@ -383,7 +418,9 @@ def run_registered_tool(
         except (ValueError, OSError, AttributeError, KeyError, TypeError):
             raise ToolFailure("invalid_output", tool=tool_id) from None
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
-                      outcome["output_bytes"], observations, scanned, notes)
+                      outcome["output_bytes"], observations, scanned, notes,
+                      config_path=(f"engine/checks/{config_check}/rules/{tool['config_file']}"
+                                   if config_path else None))
 
 
 # The only entries a tool may list in its "errors" without failing the scan: (tool, entry type, level). Each is a file
