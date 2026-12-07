@@ -116,7 +116,7 @@ services:
       api: {condition: service_healthy}
 
   web:
-    build: {context: ., dockerfile: apps/web/Dockerfile}
+    build: {context: ., dockerfile: frontend/Dockerfile}
     ports: ["127.0.0.1:8080:80"]
     networks: [edge]
     depends_on:
