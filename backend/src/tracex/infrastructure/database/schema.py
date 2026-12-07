@@ -175,7 +175,10 @@ password_reset_tokens.append_constraint(sa.UniqueConstraint("token_hash"))
 
 sessions = table(
     "sessions", account_fk(), c("token_hash", sa.Text), c("expires_at", TS),
-    c("revoked_at", TS, nullable=True), scoped=False,
+    c("revoked_at", TS, nullable=True),
+    # One install attempt in flight: the hash of its state, where to send the browser back to, and when it was issued.
+    c("github_install_state_hash", sa.Text, nullable=True), c("github_install_project_id", UUID, nullable=True),
+    c("github_install_started_at", TS, nullable=True), scoped=False,
 )
 sessions.append_constraint(sa.UniqueConstraint("token_hash"))
 check(sessions, "expiry_after_creation", "expires_at > created_at")
