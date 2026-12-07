@@ -279,7 +279,7 @@ def test_advisory_snapshot_is_read_only_and_network_stays_closed(dirs) -> None:
     assert probe["db_visible"] is True and probe["db_env"] == "/work/db"  # fixed_env came from the tool definition
     assert probe["write_db"] is False and probe["delete_db"] is False
     assert probe["net"] is False
-    assert not (REPO / "knowledge/advisories/osv-snapshot/osv-scalibr/npm/injected").exists()
+    assert not (REPO / "engine/advisories/osv-snapshot/osv-scalibr/npm/injected").exists()
 
 
 def test_request_cannot_redirect_the_advisory_database(dirs) -> None:

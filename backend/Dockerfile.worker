@@ -19,7 +19,6 @@ COPY rules /app/rules
 COPY capabilities /app/capabilities
 # The sandbox runner and the pinned advisory snapshot are read by path from the repository root.
 COPY analyzer-runtime /app/analyzer-runtime
-COPY knowledge /app/knowledge
 RUN pip install --no-cache-dir --require-hashes -r backend/requirements.lock
 RUN pip install --no-cache-dir --no-deps -e ./backend
 RUN useradd --system --uid 10001 --create-home tracex && mkdir -p /data && chown tracex /data
