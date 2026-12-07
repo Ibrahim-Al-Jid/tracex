@@ -1,8 +1,11 @@
 // Owner 2, M5: the owner says how each asset is reached and how important it is (ADR-036). Both answers feed the
 // scoring of every finding on that asset, so the screen says what the choice does rather than only storing it.
+import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { describeError } from "../../lib/errors";
 import { useAssets, useDeclareAsset } from "./hooks";
+
+type Field = "exposure" | "criticality";
 
 const EXPOSURE = [
   { value: "unknown", label: "Unknown" },
@@ -22,6 +25,37 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
   const assets = useAssets(projectId);
   const declare = useDeclareAsset(projectId);
   const items = assets.data?.items ?? [];
+  // What the reader chose, per asset and per field, until the answer arrives. A select bound to the saved value alone
+  // showed the old answer for the whole round trip, which reads as the choice having been ignored.
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  const key = (assetId: string, field: Field) => `${assetId}:${field}`;
+  const shown = (asset: (typeof items)[number], field: Field) => chosen[key(asset.id, field)] ?? asset[field];
+
+  function save(asset: (typeof items)[number], field: Field, value: string) {
+    const k = key(asset.id, field);
+    setChosen((c) => ({ ...c, [k]: value }));
+    setFailed((f) => {
+      const next = { ...f };
+      delete next[k];
+      return next;
+    });
+    declare.mutate(
+      { assetId: asset.id, body: { [field]: value } as Parameters<typeof declare.mutate>[0]["body"] },
+      {
+        // A refused write puts the saved value back and says so on that row, rather than leaving the reader looking at
+        // a choice the server never took.
+        onError: (error) => {
+          setChosen((c) => {
+            const next = { ...c };
+            delete next[k];
+            return next;
+          });
+          setFailed((f) => ({ ...f, [k]: describeError(error) }));
+        },
+      },
+    );
+  }
 
   return (
     <section aria-labelledby="assets-h" className={embedded ? "" : "tx-panel"}>
@@ -59,9 +93,8 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
                 <select
                   id={`asset-${asset.id}-exposure`}
                   className="min-h-6 rounded-md border border-border bg-surface px-2 text-xs text-fg"
-                  value={asset.exposure}
-                  disabled={declare.isPending}
-                  onChange={(e) => declare.mutate({ assetId: asset.id, body: { exposure: e.target.value as "unknown" | "internal" | "internet" } })}
+                  value={shown(asset, "exposure")}
+                  onChange={(e) => save(asset, "exposure", e.target.value)}
                 >
                   {EXPOSURE.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
@@ -71,22 +104,36 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
                 <select
                   id={`asset-${asset.id}-criticality`}
                   className="min-h-6 rounded-md border border-border bg-surface px-2 text-xs text-fg"
-                  value={asset.criticality}
-                  disabled={declare.isPending}
-                  onChange={(e) => declare.mutate({ assetId: asset.id, body: { criticality: e.target.value as "unknown" | "low" | "medium" | "high" | "critical" } })}
+                  value={shown(asset, "criticality")}
+                  onChange={(e) => save(asset, "criticality", e.target.value)}
                 >
                   {CRITICALITY.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
+              {(["exposure", "criticality"] as Field[]).map((field) =>
+                failed[key(asset.id, field)] === undefined ? null : (
+                  <p key={field} role="alert" className="w-full text-xs text-danger">
+                    {failed[key(asset.id, field)]}
+                  </p>
+                ),
+              )}
             </li>
           ))}
         </ul>
       )}
 
-      {declare.isError && (
-        <div role="alert" className="border-t border-border px-4 py-3 text-sm text-danger">
-          <p>{describeError(declare.error)}</p>
-          <Button variant="outline" size="sm" className="mt-2" onClick={() => void assets.refetch()}>Read the saved values again</Button>
+      {Object.keys(failed).length > 0 && (
+        <div className="border-t border-border px-4 py-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setFailed({});
+              void assets.refetch();
+            }}
+          >
+            Read the saved values again
+          </Button>
         </div>
       )}
     </section>
