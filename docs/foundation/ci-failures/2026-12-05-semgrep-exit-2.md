@@ -1,5 +1,7 @@
 # The Semgrep tool-run flake: what is known, what is classified, and what is missing (5 December 2026)
 
+<!-- docs-paths: historical -->
+
 This is the dated record for the open bullet in [known-gaps](../known-gaps.md) about the tool-run flake. It adds a
 classification of the failure and the decision it needs. It does not name a cause: no run has been reproduced, and a
 cause written from this evidence would be a guess.
