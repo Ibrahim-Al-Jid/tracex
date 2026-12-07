@@ -130,7 +130,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
 
     @app.get("/v1/github/install/start", status_code=302)
     def install_start(project_id: str | None = Query(default=None, min_length=1, max_length=64),
-                      p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> RedirectResponse:
+                      p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> RedirectResponse:
         """Send the browser to GitHub to install the App, carrying a state only this session can answer for.
 
         The state is random and only its hash is kept, on the session row that started the flow, so the callback can
@@ -155,7 +155,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
                          setup_action: str = Query(default="install", max_length=20),
                          installation_id: str | None = Query(default=None, max_length=20),
                          p: Principal = Depends(principal_dep),
-                         conn: Connection = Depends(conn_dep)) -> RedirectResponse:
+                         conn: Connection = Depends(conn_dep, scope="function")) -> RedirectResponse:
         """Register the installation GitHub just made and put the browser back on the intake screen.
 
         The state GitHub returns is compared against the one this session was issued, and it has to be young enough to
@@ -203,7 +203,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         return out
 
     @app.get("/v1/github/installations", response_model=InstallationListOut)
-    def list_installations(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+    def list_installations(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function"),
                            limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
         size = page_size(d.limits, limit)
         scope = f"github-installations:{p.account_id}"
@@ -218,7 +218,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
 
     @app.get("/v1/github/available-installations", response_model=AvailableInstallationListOut)
     def available_installations(p: Principal = Depends(principal_dep),
-                                conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+                                conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         """What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id."""
         return {"items": service.available_installations(conn, client, p.account_id)}
 
@@ -234,7 +234,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
     def list_refs(github_connection_id: str,
                   owner: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
                   name: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
-                  p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+                  p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         """The branches and tags of one granted repository, so the screen offers them rather than a blank box."""
         full_name = f"{owner}/{name}"
         listing = service.refs(conn, client, p.account_id, github_connection_id, full_name)
@@ -246,7 +246,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
                     owner: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
                     name: str = Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$"),
                     ref: str = Query(default="HEAD", min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._/-]+$"),
-                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+                    p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         """The immutable commit a branch, tag or commit id names right now: what the screen shows before Start."""
         full_name = f"{owner}/{name}"
         resolved = service.resolve_ref(conn, client, p.account_id, github_connection_id, full_name, ref)

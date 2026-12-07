@@ -237,7 +237,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         return ProviderListOut(items=sorted(gateway.selector.profiles))
 
     @app.get("/v1/model-connections", response_model=ConnectionListOut)
-    def list_connections(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+    def list_connections(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function"),
                          limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> dict[str, Any]:
         size = page_size(limits, limit)
         scope = f"model-connections:{p.account_id}"
@@ -252,14 +252,14 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         return {"items": [_conn(r) for r in page.rows], "next_cursor": page.next_cursor}
 
     @app.get("/v1/model-connections/{connection_id}/models", response_model=ModelListOut)
-    def models(connection_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+    def models(connection_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         row = owned_connection(conn, p.account_id, connection_id)
         profile = gateway.profile(row.provider)
         return {"items": list(profile.models) if profile is not None else []}
 
     @app.get("/v1/model-connections/{connection_id}/history", response_model=VerificationHistoryOut)
     def verification_history(connection_id: str, p: Principal = Depends(principal_dep),
-                             conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+                             conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         row = owned_connection(conn, p.account_id, connection_id)
         rows = conn.execute(
             text(
@@ -308,7 +308,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings", response_model=FindingListOut)
     def list_findings(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
-                      conn: Connection = Depends(conn_dep), limit: int | None = Query(default=None, ge=1),
+                      conn: Connection = Depends(conn_dep, scope="function"), limit: int | None = Query(default=None, ge=1),
                       cursor: str | None = None) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
@@ -318,7 +318,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
 
     @app.put("/v1/projects/{project_id}/findings/{finding_id}/override", response_model=OverrideOut)
     def override_finding(project_id: str, finding_id: str, body: OverrideIn, idempotency_key: idempotency.IdempotencyKey,
-                         p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                         p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         """The project owner sets, changes or removes the priority of one finding, with a reason (risk-policy-3).
 
         It is recorded as a new row and applies to the assessments of later scans. A stored assessment is never edited.
@@ -344,7 +344,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence", response_model=EvidenceListOut)
     def list_evidence(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
-                      conn: Connection = Depends(conn_dep), limit: int | None = Query(default=None, ge=1),
+                      conn: Connection = Depends(conn_dep, scope="function"), limit: int | None = Query(default=None, ge=1),
                       cursor: str | None = None) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
@@ -356,7 +356,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}", response_model=FindingOut)
     def get_finding(project_id: str, scan_id: str, finding_id: str, p: Principal = Depends(principal_dep),
-                    conn: Connection = Depends(conn_dep)) -> dict[str, Any]:
+                    conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         # One finding is one row plus its evidence: the run's other findings are never read for this route.
@@ -365,7 +365,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/export")
     def export_json(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
-                    conn: Connection = Depends(conn_dep)) -> JSONResponse:
+                    conn: Connection = Depends(conn_dep, scope="function")) -> JSONResponse:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         # Built from the stored report only: no findings or coverage table is read here.
@@ -376,7 +376,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/report.pdf")
     def export_pdf(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
-                   conn: Connection = Depends(conn_dep)) -> Response:
+                   conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         # The same stored body the JSON export reads, laid out on paper: no finding, coverage or project row is read.

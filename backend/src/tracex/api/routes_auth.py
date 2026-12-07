@@ -120,13 +120,13 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         return {"account_id": str(p.account_id), "csrf_token": csrf_for(secret, p.token_hash)}
 
     @app.get("/v1/account/code-sharing", response_model=CodeSharingOut)
-    def get_code_sharing(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> dict[str, bool]:
+    def get_code_sharing(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, bool]:
         value = conn.execute(text("SELECT share_code_with_models FROM accounts WHERE id=:a"), {"a": p.account_id}).scalar_one()
         return {"share_code_with_models": bool(value)}
 
     @app.put("/v1/account/code-sharing", response_model=CodeSharingOut)
     def set_code_sharing(body: CodeSharingIn, p: Principal = Depends(principal_dep),
-                         conn: Connection = Depends(conn_dep)) -> dict[str, bool]:
+                         conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, bool]:
         """Choose whether a scan that uses a model may send source code to it. Off by default.
 
         Setting the same value twice changes nothing, so the route needs no Idempotency-Key. The worker asks
@@ -143,7 +143,7 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         return {"share_code_with_models": body.share_code_with_models}
 
     @app.post("/v1/logout", status_code=204)
-    def logout(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> JSONResponse:
+    def logout(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> JSONResponse:
         sessions.revoke(conn, p.token_hash, now())
         r = JSONResponse(status_code=204, content=None)
         r.delete_cookie(COOKIE_NAME)

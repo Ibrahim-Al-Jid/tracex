@@ -144,6 +144,14 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             raise
 
     def conn_dep() -> Any:
+        """One connection and one transaction per request, committed before the response is sent.
+
+        Every ``Depends(conn_dep)`` in the app declares ``scope="function"``, and it has to: FastAPI's default
+        request scope runs a yield dependency's exit *after* the response has gone to the client, so a route that
+        answers 201/202 would answer before its own write was committed and a client reading the new row straight
+        away could be told it does not exist. The scope is also part of the dependency cache key, so a call site
+        left on the default opens a second connection instead of sharing this one.
+        """
         with engine.connect() as c:
             committed = False
             try:
@@ -172,7 +180,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             limiter.check("mutation", str(p.account_id))
         return p
 
-    def principal_dep(request: Request, conn: Connection = Depends(conn_dep)) -> Principal:
+    def principal_dep(request: Request, conn: Connection = Depends(conn_dep, scope="function")) -> Principal:
         return check_principal(request, conn)
 
     def verify_principal_dep(request: Request) -> Principal:

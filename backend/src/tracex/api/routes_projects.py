@@ -53,7 +53,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.post("/v1/projects", status_code=201, response_model=ProjectOut)
     def create_project(body: ProjectIn, idempotency_key: idempotency.IdempotencyKey,
-                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         name = body.name.strip()
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="project.create",
                                  key=idempotency_key, payload={"name": name})
@@ -64,7 +64,7 @@ def register(app: FastAPI, d: Deps) -> None:
         return view
 
     @app.get("/v1/projects", response_model=ProjectListOut)
-    def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep),
+    def list_projects(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function"),
                       limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> ProjectListOut:
         projects, next_cursor = service.page(conn, account_id=p.account_id, size=page_size(limits, limit),
                                              cursor=cursor, secret=secret)
@@ -72,7 +72,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.patch("/v1/projects/{project_id}", response_model=ProjectOut)
     def rename_project(project_id: str, body: ProjectIn, idempotency_key: idempotency.IdempotencyKey,
-                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         name = body.name.strip()
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="project.rename",
@@ -85,12 +85,12 @@ def register(app: FastAPI, d: Deps) -> None:
         return view
 
     @app.get("/v1/projects/{project_id}", response_model=ProjectOut)
-    def get_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> ProjectOut:
+    def get_project(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> ProjectOut:
         return project_view(service.as_project(project_for(conn, p, project_id)))
 
     @app.delete("/v1/projects/{project_id}", status_code=202, response_model=ProjectDeletingOut)
     def delete_project(project_id: str, idempotency_key: idempotency.IdempotencyKey,
-                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         # The replay is answered before the project lookup: a deleted project is no longer active, so a retry
         # of a successful delete returns the first result rather than a 404. Records are per account, so this
         # read reveals nothing about another account's project.
@@ -112,7 +112,7 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.post("/v1/projects/{project_id}/restore", response_model=ProjectOut)
     def restore_deleted_project(project_id: str, idempotency_key: idempotency.IdempotencyKey,
-                                p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep)) -> Any:
+                                p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         """Bring a deleted project back while its restore window is open (ADR-019).
 
         A project that is not the caller's, never existed or is already purged is the same 404 every project
