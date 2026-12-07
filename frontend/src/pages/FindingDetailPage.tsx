@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/ui/page-header";
 import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
 import { useProject } from "../features/projects/hooks";
@@ -55,21 +56,22 @@ export function FindingDetailPage() {
         </span>
       </nav>
 
-      <div className="tx-page-header">
-        <h1 id="finding-h" className="font-semibold tracking-tight">
-          {finding.isSuccess ? <FindingTitle weaknessId={finding.data.weakness_id} /> : "Finding"}
-        </h1>
-        {finding.isSuccess && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
-            <Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge>
-            <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>
-              {finding.data.validation_state === "needs_review" ? "Needs review" : finding.data.validation_state}
-            </Badge>
-            <span className="font-mono text-xs text-fg-subtle">{finding.data.weakness_id}</span>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title={finding.isSuccess ? <FindingTitle weaknessId={finding.data.weakness_id} /> : "Finding"}
+        titleId="finding-h"
+        meta={
+          finding.isSuccess && (
+            <>
+              <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
+              <Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge>
+              <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>
+                {finding.data.validation_state === "needs_review" ? "Needs review" : finding.data.validation_state}
+              </Badge>
+              <span className="font-mono text-xs text-fg-subtle">{finding.data.weakness_id}</span>
+            </>
+          )
+        }
+      />
 
       <ProjectTabs projectId={projectId} />
 

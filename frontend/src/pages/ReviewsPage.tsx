@@ -4,6 +4,7 @@ import { ArrowRight, ChevronRight, PlayCircle, ScrollText } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/ui/page-header";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { useProject } from "../features/projects/hooks";
 import { useScans } from "../features/scans/hooks";
@@ -35,19 +36,22 @@ export function ReviewsPage() {
         <span aria-current="page" className="text-fg-muted">Reviews</span>
       </nav>
 
-      <div className="tx-page-header flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 id="reviews-h" className="font-semibold tracking-tight">Reviews</h1>
-          <p className="mt-2 text-sm text-fg-muted">
-            {scans.isSuccess ? `${reviews.length} ${reviews.length === 1 ? "review" : "reviews"} of this project` : "Review history for this project."}
-          </p>
-        </div>
-        {reviews.length > 0 && (
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/projects/${projectId}/overview`}><PlayCircle size={14} aria-hidden="true" /> Start a review</Link>
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Reviews"
+        titleId="reviews-h"
+        meta={
+          scans.isSuccess
+            ? `${reviews.length} ${reviews.length === 1 ? "review" : "reviews"} of this project`
+            : "Review history for this project."
+        }
+        actions={
+          reviews.length > 0 && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/overview`}><PlayCircle size={14} aria-hidden="true" /> Start a review</Link>
+            </Button>
+          )
+        }
+      />
 
       <ProjectTabs projectId={projectId} />
 

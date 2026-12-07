@@ -8,6 +8,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { PageHeader } from "../components/ui/page-header";
 import {
   isAccessRevoked,
   githubKeys,
@@ -135,13 +136,12 @@ export function GitHubIntakePage() {
         <span aria-current="page" className="text-fg-muted">Import from GitHub</span>
       </nav>
 
-      <div className="tx-page-header flex items-center gap-4">
-        <span aria-hidden="true" className="tx-icon-tile size-11"><FolderGit2 size={20} /></span>
-        <div>
-          <h1 id="intake-h" className="font-semibold tracking-tight">Import from GitHub</h1>
-          <p className="mt-2 text-sm text-fg-muted">Import a snapshot of one commit using read-only access to your repository.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Import from GitHub"
+        titleId="intake-h"
+        icon={<span aria-hidden="true" className="tx-icon-tile size-11"><FolderGit2 size={20} /></span>}
+        meta="Import a snapshot of one commit using read-only access to your repository."
+      />
       <ProjectTabs projectId={projectId} />
 
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-start">
