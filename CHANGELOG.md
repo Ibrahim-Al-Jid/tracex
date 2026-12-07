@@ -1,6 +1,17 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: an unhandled exception keeps its traceback (owner 1)
+Two failures in one CI run could not be diagnosed from the artifact: the API wrote uvicorn's ASGI error as one
+structured line carrying `exc_type` and threw the stack away, so a RuntimeError on a scan POST and one on a login read
+the same and neither could be reproduced. The line now carries `traceback`, formatted once by the record factory and
+scrubbed by the same layers every message line goes through, so a provider key shape, a value a caller declared with
+`protect` and the request's session cookie stay out of it. Frames, files, line numbers and the exception's own text are
+kept, because a driver's message is usually the answer. `docs/adr/033` records the change and its one limit: a value
+that matches no known shape and that no caller declared is not caught, exactly as in any message line. Covered by a test
+that raises through the scan route and asserts the stack is in the line and neither the key it carried nor the cookie
+the request carried is.
+
 ## Unreleased: a failing real-browser journey keeps its evidence (owner 2)
 `web-e2e-real` uploaded nothing when a journey failed, so a timeout left one assertion and no page state, and the API log
 arrived only as its last hundred lines. The job already produces a retry trace and then discarded it. On failure it now

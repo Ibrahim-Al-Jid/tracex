@@ -154,9 +154,9 @@ def test_scrub_output_scrubs_every_reviewer_string_field(field, value):
 
 # --- the log paths --------------------------------------------------------------------------------------------------------
 
-def test_a_non_propagating_third_party_handler_never_prints_exception_text():
-    """Kills removing `record.exc_text = "Traceback suppressed: ..."` from the scrubbing record factory: a handler with the
-    plain Formatter formats exc_info itself, and the exception text (a canary here) would be printed."""
+def test_a_non_propagating_third_party_handler_prints_the_scrubbed_traceback():
+    """The record factory formats the traceback once, scrubbed, so a handler with a plain Formatter prints that stack
+    rather than the raw one. The canary is a value the caller declared, the way the gateway declares the key it read."""
     obslog.configure_logging()
     buf = io.StringIO()
     handler = logging.StreamHandler(buf)
@@ -165,15 +165,16 @@ def test_a_non_propagating_third_party_handler_never_prints_exception_text():
     lg.handlers[:] = [handler]
     lg.propagate = False
     try:
-        try:
-            raise RuntimeError(f"connection failed with {CANARY}")
-        except RuntimeError:
-            lg.error("request failed", exc_info=True)
+        with obslog.protect(CANARY):
+            try:
+                raise RuntimeError(f"connection failed with {CANARY}")
+            except RuntimeError:
+                lg.error("request failed", exc_info=True)
     finally:
         lg.handlers[:] = []
     out = buf.getvalue()
-    assert CANARY not in out and "connection failed" not in out
-    assert "Traceback suppressed: RuntimeError" in out
+    assert CANARY not in out, "the traceback is kept, the declared value inside it is not"
+    assert "Traceback (most recent call last)" in out and "RuntimeError" in out
 
 
 @pytest.mark.parametrize("block", [
