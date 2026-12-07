@@ -24,6 +24,12 @@ candidate with a resolvable, in-scope, deterministic observation now reaches E3.
 `implemented`, so an npm advisory candidate still stops at E2, and the record now states that only the packages in
 the pinned snapshot are covered.
 
+That claim was recorded before it held. The advisory family's predicate reads the observation's kind, and every
+observation was written as `rule_match` (`backend/src/tracex/modules/reviews/pipeline.py`), so the kind the dependency
+tool declared never reached the predicate and no advisory candidate could pass it. The pipeline now writes the kind the
+tool declared, and the committed rows are read back with it, so the claim above is true and `test_fixture_suite.py`
+proves it: `CAP-WK-002-pypi-lockfile` is in `E3_PROVEN` and its positive fixture publishes a `validated` finding.
+
 ## Why WK-001
 
 It has the strongest evidence in the tree, which is what `supported` claims:

@@ -568,6 +568,7 @@ def _publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sn
         known.append({"rule_id": row.rule_id, "locator": locator, "payload": dict(row.payload),
                       "weakness_id": cap["weakness_id"], "capability": cap, "tool_run": row.tool_run_id,
                       "tool_id": row.tool_id, "observation_id": getattr(row, "id", None),
+                      "kind": row.kind or "rule_match",
                       **({"identity": row.identity} if row.identity else {})})
     return known
 
@@ -575,14 +576,14 @@ def _publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sn
 def _tool_result_rows(conn: Connection, job: leases.ClaimedJob) -> list[Any]:
     """Committed observations of the run, with the payload shape the publish filter expects."""
     rows = conn.execute(
-        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, t.tool_id "
+        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, o.kind, t.tool_id "
              "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
              "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
         {"p": job.project_id, "r": job.run_id},
     ).all()
     return [_ObsRow(r.id, r.tool_run_id, r.rule_id, r.locator, r.tool_id,
                     {k: v for k, v in dict(r.normalized_payload).items() if k not in ("weakness_id", "identity")},
-                    dict(r.normalized_payload).get("identity")) for r in rows]
+                    dict(r.normalized_payload).get("identity"), r.kind or "rule_match") for r in rows]
 
 
 @dataclass(frozen=True)
@@ -596,6 +597,9 @@ class _ObsRow:
     tool_id: str
     payload: dict[str, Any]
     identity: str | None = None
+    #: What produced this observation. A dependency advisory is its own kind, and the advisory family's predicate reads
+    #: it: persisting every observation as a rule match made that predicate impossible to pass.
+    kind: str = "rule_match"
 
 
 def _results_digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[Any]]:
@@ -662,14 +666,15 @@ def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, 
                          "VALUES (:p,:r,:t,:cpu,:ms,:b,1)"),
                     {"p": job.project_id, "r": job.run_id, "t": task, "cpu": cpu, "ms": ms, "b": size})
             fresh = [_ObsRow(None, tool_run_id, o["rule_id"], o["locator"], res.tool_id, dict(o.get("payload", {})),
-                             o.get("identity"))
+                             o.get("identity"), o.get("kind") or "rule_match")
                      for o in res.observations]
             for obs in _publishable_observations(reg, plan, files, fresh):
                 c.execute(
                     text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,"
-                         "normalized_payload) VALUES (:p,:r,:s,:t,'rule_match',:rule,CAST(:loc AS jsonb),"
+                         "normalized_payload) VALUES (:p,:r,:s,:t,:k,:rule,CAST(:loc AS jsonb),"
                          "CAST(:pl AS jsonb))"),
-                    {"p": job.project_id, "r": job.run_id, "s": scope, "t": tool_run_id, "rule": obs["rule_id"],
+                    {"p": job.project_id, "r": job.run_id, "s": scope, "t": tool_run_id, "k": obs["kind"],
+                     "rule": obs["rule_id"],
                      "loc": json.dumps(obs["locator"]),
                      # a dependency advisory's identity is persisted so a resumed attempt clusters it the same way
                      "pl": json.dumps({"weakness_id": obs["weakness_id"], **obs["payload"],
