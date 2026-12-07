@@ -12,7 +12,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-004 | TRX-07 | G1 | TEST-002 | proved | `backend/src/tracex/modules/github_intake/client.py`, `backend/src/tracex/modules/github_intake/service.py`, `backend/src/tracex/api/routes_github.py`; tests `backend/tests/test_github_installations.py`, `backend/tests/test_github_intake.py`, `backend/tests/test_github_zip_parity.py` |
 | REQ-005 | TRX-04 | P4 | TEST-003 | proved | `backend/src/tracex/modules/model_connections/verification.py`, `backend/src/tracex/modules/model_connections/selection.py`, `backend/src/tracex/api/routes_extra.py`, `apps/web/src/features/scans/ModelConnectionPicker.tsx`; tests `backend/tests/test_d2_verification.py`, `backend/tests/test_api_extra.py`, `apps/web/src/features/models/connection-form.test.tsx` |
 | REQ-006 | TRX-03/18 | P3/P5 | TEST-005 | proved | `backend/src/tracex/intelligence/tools/applicability.py`, `backend/src/tracex/modules/reviews/pipeline.py`; tests `backend/tests/test_registry_manifests.py`, `backend/tests/test_framework_scope.py`, `backend/tests/test_report_unnamed_coverage.py` |
-| REQ-007 | TRX-05 | P5/Q1 | TEST-004 |
+| REQ-007 | TRX-05 | P5/Q1 | TEST-004 | proved | `backend/src/tracex/infrastructure/jobs/leases.py`, `backend/src/tracex/modules/reviews/service.py`, `backend/src/tracex/modules/reviews/status.py`; tests `backend/tests/test_lease_reclaim.py`, `backend/tests/test_stop_and_job_states.py`, `backend/tests/test_worker_attempts.py`, `backend/tests/test_status_contract.py` |
 | REQ-008 | TRX-18 | P3/P5 | TEST-006/012 |
 | REQ-009 | TRX-06 | P3/P5 | TEST-006 |
 | REQ-010 | TRX-06 | P3 | TEST-015 |
