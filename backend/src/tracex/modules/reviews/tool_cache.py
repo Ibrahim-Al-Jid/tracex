@@ -14,6 +14,8 @@ result, and the inputs are also stored in ``cache_entries.versions`` so an entry
   the check's record, its rule files by digest and the weakness definition version, so editing one check's rule misses
   only the runs that include that check;
 * the knowledge the tool reads: every file under the tool's read-only binds, by digest (the advisory snapshot);
+* the ecosystem vocabulary: the lockfile names, formats and dependency directories the planner reads, by digest, so a
+  vocabulary edit cannot be answered from a run made under the old one;
 * the code that runs and reads the tool: the runner and the dispatcher with its normalizers;
 * the analyzer limits that decide whether a run succeeds;
 * the explicit file targets the run was given;
@@ -41,10 +43,11 @@ from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 from tracex.intelligence.tools.dispatcher import ToolResult
 from tracex.intelligence.tools.registry import Registry, capability_digest
+from tracex.intelligence.tools.vocabulary import VocabularyError, ecosystems
 
 log = logging.getLogger("tracex.tool_cache")
 
-CACHE_FORMAT = 2
+CACHE_FORMAT = 3
 TTL_SECONDS = 7 * 24 * 3600
 _LIMIT_FIELDS = ("analyzer_timeout_seconds", "analyzer_memory_bytes", "analyzer_max_processes", "analyzer_max_output_bytes")
 
@@ -101,11 +104,15 @@ def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str
         knowledge[str(bind[0])] = _tree_digest(repo / bind[0])
     if any(v is None for v in knowledge.values()):
         return None
+    try:
+        vocabulary = ecosystems(repo).digest()
+    except VocabularyError:  # no vocabulary, no key: a run is never cached against a vocabulary that could not be read
+        return None
     return {
         "format": CACHE_FORMAT, "project_id": str(project_id), "artifact_digest": artifact_digest, "tool_id": tool_id,
         "tool_definition": _sha(_canon(tool)),
         "checks": {cid: capability_digest(reg, cid, repo) for cid in check_ids},
-        "knowledge": knowledge, "code": _code_digest(repo),
+        "knowledge": knowledge, "vocabularies": {"ecosystems": vocabulary}, "code": _code_digest(repo),
         "limits": {name: getattr(limits, name) for name in _LIMIT_FIELDS},
         "targets": None if targets is None else _sha(_canon(sorted(targets))),
     }

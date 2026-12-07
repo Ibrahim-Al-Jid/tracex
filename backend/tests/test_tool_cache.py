@@ -38,6 +38,8 @@ def fake_repo(tmp_path: Path) -> Path:
     (root / "engine" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
     (root / "analyzer-runtime" / "runner").mkdir(parents=True)
     (root / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v1\n")
+    # The vocabulary the key digests, and the one input a test can edit to prove an edit misses.
+    shutil.copy(real / "engine" / "ecosystems.json", root / "engine" / "ecosystems.json")
     shutil.copytree(real / "backend" / "src" / "tracex" / "intelligence" / "tools",
                     root / "backend" / "src" / "tracex" / "intelligence" / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     return root
@@ -78,6 +80,15 @@ def test_editing_one_rule_misses_only_the_runs_that_include_its_check(fake_repo)
                and changed.capabilities[cid]["tool_id"] == "semgrep"]
     # the same edit, but in a run whose plan does not include that check: the key is the one it was
     assert _key(changed, fake_repo, tool="semgrep", checks=without) == _key(reg, fake_repo, tool="semgrep", checks=without)
+
+
+def test_a_changed_vocabulary_misses(fake_repo: Path) -> None:
+    """The lockfile names and formats decide which files a run reads, so an edit to them cannot reuse a result."""
+    reg = load_registry()
+    before = _key(reg, fake_repo)
+    path = fake_repo / "engine" / "ecosystems.json"
+    path.write_text(path.read_text().replace('"id": "pypi"', '"id": "pypi", "note": "edited"'))
+    assert _key(reg, fake_repo) != before
 
 
 def test_a_changed_advisory_snapshot_misses(fake_repo):
