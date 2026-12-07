@@ -6,6 +6,7 @@ import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import { useToast } from "../../components/ui/toast";
 import { ConnectionForm } from "../../features/models/ConnectionForm";
 import { useConnectionMutations, useConnections } from "../../features/models/hooks";
 import { formatDate } from "../../lib/date";
@@ -23,6 +24,7 @@ const statusTone: Record<string, BadgeTone> = {
 export function ModelsSection() {
   const q = useConnections();
   const { revoke, rotate, verify } = useConnectionMutations();
+  const toast = useToast();
   const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [rotationError, setRotationError] = useState<string | null>(null);
 
@@ -79,8 +81,13 @@ export function ModelsSection() {
                         onClick={() => { setRotationError(null); setRotatingId(c.id); }}>
                         Rotate key
                       </Button>
+                      {/* Revoking marks the connection revoked and the API offers no route back to ready: undoing it
+                          would mean a new connection with the same key entered again, which is not the same thing. So
+                          this one reports what happened and offers no Undo, rather than a button that cannot work. */}
                       <Button variant="ghost" size="sm" aria-label={`Revoke ${c.provider} connection`} disabled={rotate.isPending}
-                        onClick={() => revoke.mutate(c.id)}>
+                        onClick={() => revoke.mutate(c.id, {
+                          onSuccess: () => toast.show({ message: `The ${c.provider} connection is revoked.` }),
+                        })}>
                         <Trash2 size={14} aria-hidden="true" /> Revoke
                       </Button>
                     </span>
