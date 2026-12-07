@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -29,12 +30,31 @@ CHECK_RECORD = "check.json"
 # only the YAML files define rules.
 RULE_SUFFIXES = (".yml", ".yaml")
 CONFIG_SUFFIXES = (".toml",)
+# A config file can also be a dotfile with no suffix at all: trivy reads .trivyignore, and a dotfile that changes
+# what a scanner reports is as much a part of the record as a TOML file is. Listed by name, because there is no
+# suffix to match on.
+CONFIG_NAMES = (".trivyignore",)
 DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
+
+#: The kinds of fixture a check record may declare. A kind is how the fixture is used, not a free label, and each one
+#: is named here with its meaning so a reader does not have to open a test to learn why it exists:
+#:   positive     - a tree the check must report on.
+#:   clean        - a tree the check must stay quiet on.
+#:   no_lockfile  - a dependency check with nothing to read, so it must skip rather than guess.
+#:   partial      - a tree that must produce some findings and not others.
+FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial")
+
+#: Every placeholder a tool definition's argv may contain. Closed on purpose: a placeholder is a promise that a value
+#: will be supplied at run time, so one the runner does not know is an error when the definition is read, not a literal
+#: that reaches the tool. ``{config}`` is the path of the config file the covered checks declare (see the dispatcher).
+TOOL_ARGV_PLACEHOLDERS = ("{targets}", "{lockfiles}", "{runtime_python}", "{tool_root}", "{config}")
+PLACEHOLDER_RE = re.compile(r"\{[a-z_]+\}")
 
 
 def _digested_files(folder: Path) -> list[Path]:
     """Every file in a pack or check folder whose content can change what the tool reports."""
-    return sorted(p for p in folder.glob("*") if p.is_file() and p.suffix in DIGESTED_SUFFIXES)
+    return sorted(p for p in folder.glob("*")
+                  if p.is_file() and (p.suffix in DIGESTED_SUFFIXES or p.name in CONFIG_NAMES))
 
 
 @dataclass
@@ -240,6 +260,53 @@ def _validate_rule_packs(reg: Registry, root: Path) -> None:
             reg.errors.append(f"pack {pack.name}: manifest rule list differs from the rules in the pack")
 
 
+def _validate_check_folder_files(reg: Registry, folder: Path, cap: dict[str, Any]) -> None:
+    """Every file in a check's rules directory is digested, or it is an error.
+
+    A file the digest does not cover is a file that can change what the tool reports without changing the record or the
+    cache key: the scan would be replayed from a cache entry the change never invalidated. A dotfile is the easy way to
+    be invisible here (``.trivyignore`` was), so the rule is by presence, not by suffix.
+    """
+    rules_dir = folder / "rules"
+    if not rules_dir.is_dir():
+        return
+    for path in sorted(p for p in rules_dir.rglob("*") if p.is_file()):
+        if path.name in CONFIG_NAMES or path.suffix in DIGESTED_SUFFIXES:
+            continue
+        rel = path.relative_to(folder).as_posix()
+        reg.errors.append(f"{cap['id']}: {rel} is in the rules directory and is not digested")
+
+
+def _validate_check_folder_fixtures(reg: Registry, root: Path, folder: Path, cap: dict[str, Any]) -> None:
+    """A check's fixtures: known kinds, inside its own folder, and every fixture directory listed.
+
+    The record is the whole declaration. A fixture the record does not name is a tree nobody proved the check against,
+    and a path that climbs out of the folder is a check reading another check's fixtures - or, worse, a path outside
+    the engine tree that happens to exist.
+    """
+    declared: dict[str, str] = {}
+    folder_abs = folder.resolve()
+    # The loader has already rewritten a check folder's fixture paths to repository-relative ones, so a declared path
+    # arrives in either shape. Both resolve against the folder itself, which is the only place a fixture may live.
+    for kind, rel in sorted(cap.get("fixtures", {}).items()):
+        if kind not in FIXTURE_KINDS:
+            reg.errors.append(f"{cap['id']}: unknown fixture kind {kind} (known: {', '.join(FIXTURE_KINDS)})")
+            continue
+        # A repository-relative path is already written from the tree root; anything else is relative to the folder.
+        resolved = (root / rel).resolve() if str(rel).startswith(f"{ENGINE_DIR}/") else (folder / rel).resolve()
+        inside = resolved if resolved == folder_abs or folder_abs in resolved.parents else None
+        if inside is None:
+            reg.errors.append(f"{cap['id']}: {kind} fixture {rel} is outside the check folder")
+            continue
+        declared[kind] = inside.relative_to(folder_abs).as_posix()
+    fixtures_dir = folder / "fixtures"
+    if fixtures_dir.is_dir():
+        for entry in sorted(p for p in fixtures_dir.iterdir()):
+            rel = entry.relative_to(folder_abs).as_posix()
+            if rel not in declared.values():
+                reg.errors.append(f"{cap['id']}: fixtures/{rel} is not declared in check.json")
+
+
 def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> None:
     """A check folder is its own manifest: the rules it lists are the rules it holds, by digest, and nothing else."""
     folder = engine_root(root) / "checks" / cap["id"]
@@ -259,6 +326,8 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
             reg.errors.append(f"{cap['id']}: rule {rid} is not in its own folder ({rule['file']})")
         if rule["metadata"].get("weakness_id") != cap.get("weakness_id"):
             reg.errors.append(f"{cap['id']}: rule {rid} maps to {rule['metadata'].get('weakness_id')}")
+    _validate_check_folder_files(reg, folder, cap)
+    _validate_check_folder_fixtures(reg, root, folder, cap)
     # A rule built into a reviewed tool has no rule file: the tool definition declares it, so the folder holds none.
     rule_id = cap.get("rule_id")
     builtin = bool(reg.rules.get(rule_id or "", {}).get("builtin"))
