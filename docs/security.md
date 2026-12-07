@@ -131,6 +131,14 @@ shares one bucket.
 
 <!-- /generated: authorization-matrix -->
 
+## Coverage matrix
+
+Generated from the engine and owned by the evidence work: its generator writes between the two markers and nothing
+between them is edited by hand.
+
+<!-- generated: coverage-matrix -->
+<!-- /generated: coverage-matrix -->
+
 ## Tool and capability coverage
 
 The current registry is in `capabilities/`. In addition to Express and npm, it contains a PyPI advisory check
