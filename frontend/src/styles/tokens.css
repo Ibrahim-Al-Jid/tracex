@@ -29,6 +29,7 @@
   /* the 30% of the split: the surface a panel, a card or a rail sits on, so a screen reads as two tones rather than one */
   --color-surface-secondary: #1b2230;
   --color-surface-secondary-hover: #222b3b;
+  --color-surface-hover: #1c222c;
   --color-border: #2b3242;
   --color-border-strong: #46506a;
   /* form controls need 3:1 against their surface to be identifiable (WCAG 1.4.11) */
@@ -121,6 +122,7 @@
   --color-surface-raised: #eef1f6;
   --color-surface-secondary: #e7ecf4;
   --color-surface-secondary-hover: #dde4ef;
+  --color-surface-hover: #f0f3f8;
   --color-border: #d3dae6;
   --color-border-strong: #c1c9d8;
   --color-border-control: #78839a;
@@ -151,6 +153,7 @@
   --color-surface-raised: #eef1f6;
   --color-surface-secondary: #e7ecf4;
   --color-surface-secondary-hover: #dde4ef;
+  --color-surface-hover: #f0f3f8;
   --color-border: #d3dae6;
   --color-border-strong: #c1c9d8;
   --color-border-control: #78839a;
