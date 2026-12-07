@@ -979,10 +979,20 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         payload["model"] = _model_summary(c, p, r)
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(body.encode()).hexdigest()
+        # The name a downloaded report gets is fixed here, not at download time: the day the body says it was
+        # generated, and its number among that project's reports for that day. The project row is locked first so two
+        # publishes for one project serialise instead of reading the same highest number; the unique index on
+        # (project_id, report_date, ordinal) is the backstop. A publish that fails rolls back, so it consumes no number.
+        report_date = now.date()
+        c.execute(text("SELECT id FROM projects WHERE id=:p FOR UPDATE"), {"p": p})
+        ordinal = c.execute(
+            text("SELECT coalesce(max(ordinal), 0) + 1 FROM reports WHERE project_id=:p AND report_date=:d"),
+            {"p": p, "d": report_date}).scalar_one()
         c.execute(  # unique per run: a duplicate publication raises instead of replacing
-            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
-                 "VALUES (:p,:r,:v,:d,:ref)"),
-            {"p": p, "r": r, "v": REPORT_SCHEMA_VERSION, "d": digest, "ref": "inline:" + body})
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+                 "VALUES (:p,:r,:v,:d,:ref,:rd,:o)"),
+            {"p": p, "r": r, "v": REPORT_SCHEMA_VERSION, "d": digest, "ref": "inline:" + body,
+             "rd": report_date, "o": ordinal})
         # manifest_id is left as it is: it is the record of the pinned limits and versions this run used.
         _set_run(c, job, "partial" if partial else "completed", now, terminal=True)
         leases.finish(c, job, "succeeded")

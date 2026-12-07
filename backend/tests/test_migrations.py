@@ -132,8 +132,8 @@ def test_constraints_reject_invalid_rows(engine, sql: str) -> None:  # type: ign
 def test_one_terminal_publication_per_run(engine) -> None:  # type: ignore[no-untyped-def]
     w = make_world(engine)
     ins = text(
-        "INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
-        "VALUES (:p,:r,1,:d,'k')"
+        "INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+        "VALUES (:p,:r,1,:d,'k',current_date,1)"
     )
     args = {"p": w["project_id"], "r": w["run_id"], "d": "a" * 64}
     with engine.begin() as conn:

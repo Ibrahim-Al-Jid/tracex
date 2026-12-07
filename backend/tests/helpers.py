@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from datetime import date, datetime
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -92,6 +93,12 @@ def seed_report(conn: Any, project_id: Any, run_id: Any, payload: dict[str, Any]
     """Insert a stored report the way the publish step does: canonical JSON body and its real sha256."""
     body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(body.encode()).hexdigest()
-    conn.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
-                      "VALUES (:p,:r,1,:d,:ref)"), {"p": project_id, "r": run_id, "d": digest, "ref": "inline:" + body})
+    generated = payload.get("generated_at")
+    report_date = datetime.fromisoformat(str(generated)).date() if generated else date.today()
+    ordinal = conn.execute(text("SELECT coalesce(max(ordinal), 0) + 1 FROM reports WHERE project_id=:p"),
+                           {"p": project_id}).scalar_one()
+    conn.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,"
+                      "report_date,ordinal) VALUES (:p,:r,1,:d,:ref,:rd,:o)"),
+                 {"p": project_id, "r": run_id, "d": digest, "ref": "inline:" + body,
+                  "rd": report_date, "o": ordinal})
     return digest

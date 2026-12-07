@@ -554,9 +554,14 @@ check(project_memory, "trust_state", _in("trust_state", ("untrusted", "verified"
 
 reports = table(
     "reports", c("run_id", UUID), c("schema_version", sa.Integer), c("projection_digest", sa.Text), c("payload_ref", sa.Text),
+    c("report_date", sa.Date), c("ordinal", sa.Integer),
 )
 project_fk(reports, "run_id", "review_runs")
 reports.append_constraint(sa.UniqueConstraint("run_id"))  # one terminal publication per run
+#: The day a report was generated and its number within that day for its project: what its downloaded file is named
+#: after. Stamped once in the publish transaction, never recomputed, so a saved file keeps its name.
+reports.append_constraint(sa.UniqueConstraint("project_id", "report_date", "ordinal",
+                                                name="uq_reports_project_date_ordinal"))
 check(reports, "digest_sha256", "projection_digest ~ '^[0-9a-f]{64}$'")
 
 exports = table("exports", c("report_id", UUID), c("format", sa.Text), c("object_ref", sa.Text), c("digest", sa.Text))

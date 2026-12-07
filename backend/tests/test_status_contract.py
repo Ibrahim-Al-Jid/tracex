@@ -235,8 +235,8 @@ def test_status_does_not_read_a_report_stored_out_of_line(env):  # noqa: F811
     eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"a.js": b"1"}), "key-status-non-inline")
     run = _run_id(eng, pid)
     with eng.begin() as c:
-        c.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref) "
-                       "VALUES (:p,:r,1,:d,:ref)"),
+        c.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,"
+                       "report_date,ordinal) VALUES (:p,:r,1,:d,:ref,current_date,1)"),
                   {"p": pid, "r": run, "d": "0" * 64, "ref": "s3://bucket/report.json"})
     st = _status(a, pid, sid)
     # The row exists, so the report is present; it just cannot be served from here.
