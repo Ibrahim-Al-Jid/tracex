@@ -142,6 +142,19 @@ def test_one_terminal_publication_per_run(engine) -> None:  # type: ignore[no-un
         conn.execute(ins, args)
 
 
+def test_one_report_per_number_per_project_and_day(engine) -> None:  # type: ignore[no-untyped-def]
+    """The number that names a file is frozen at publish, so two reports cannot claim the same one."""
+    w = make_world(engine)
+    ins = text(
+        "INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+        "VALUES (:p,:r,1,:d,'k',current_date,:o)"
+    )
+    with engine.begin() as conn:
+        conn.execute(ins, {"p": w["project_id"], "r": w["run_id"], "d": "a" * 64, "o": 1})
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(ins, {"p": w["project_id"], "r": w["run_id"], "d": "a" * 64, "o": 1})
+
+
 def test_immutable_tables_reject_update_and_delete(engine) -> None:  # type: ignore[no-untyped-def]
     w = make_world(engine, with_artifact_version=True)
     with pytest.raises(DBAPIError), engine.begin() as conn:

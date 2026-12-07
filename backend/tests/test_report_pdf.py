@@ -204,6 +204,23 @@ def test_the_file_is_a_pdf_with_a_header_and_page_numbers() -> None:
     assert b"Page 1 of 1" in pdf
 
 
+def test_the_file_name_is_the_project_the_day_and_a_number_when_needed() -> None:
+    body = _body()
+    assert report_pdf.file_name(body, 1) == "TraceX-payments-service-2026-12-07.pdf"
+    assert report_pdf.file_name(body, 2) == "TraceX-payments-service-2026-12-07-2.pdf"
+    assert report_pdf.file_name(body, 3) == "TraceX-payments-service-2026-12-07-3.pdf"
+
+
+def test_the_file_name_falls_back_without_borrowing_a_name() -> None:
+    body = _body()
+    body.pop("project")
+    assert report_pdf.file_name(body, 1) == "TraceX-acme-payments-2026-12-07.pdf"
+    body.pop("asset")
+    assert report_pdf.file_name(body, 1) == "TraceX-report-2026-12-07.pdf"
+    body.pop("generated_at")
+    assert report_pdf.file_name(body, 1) == "TraceX-report-undated.pdf"
+
+
 def test_the_footer_names_the_project_and_carries_no_format_id() -> None:
     document = report_pdf.build_document(_body())
     assert document.footer_left == "TraceX scan report, Payments service"
