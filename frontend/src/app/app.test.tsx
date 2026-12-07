@@ -229,7 +229,9 @@ describe("sign out", () => {
       "POST /v1/logout": json(204, null),
     });
     await (await inMain()).findByRole("link", { name: "Alpha" });
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    // Sign out lives in the account menu now, so the test opens it the way a person does.
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(calls).toContain("POST /v1/logout");
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
