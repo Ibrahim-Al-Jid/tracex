@@ -43,7 +43,8 @@ test("a saved findings link lands on that review's results, not on a second list
 
   // One destination: the review workspace, showing the same finding the old list would have.
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
-  await expect(page.getByText("Session cookie without the HttpOnly attribute")).toBeVisible();
+  // The finding is a row now, and its title also stands in the pane beside it, so the row is what the reader lands on.
+  await expect(page.getByRole("row", { name: /Session cookie without the HttpOnly attribute/ })).toBeVisible();
   // The link's own query comes with it, by design, so a link that named a filter keeps naming it.
   await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s1\?review=s1$/);
   // The old list screen is gone, so its heading cannot be what the reader lands on.
@@ -56,4 +57,34 @@ test("a findings link that names no review goes to the newest one", async ({ pag
 
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s1$/);
+});
+
+test("the findings are rows, and the picked row's detail sits beside them from 1200px", async ({ page }) => {
+  await review(page);
+  // A second finding, so a pick has somewhere to go.
+  await page.route("**/v1/projects/p1/scans/s1/report", (r) =>
+    r.fulfill(json(200, {
+      ...report,
+      findings: [
+        report.findings[0],
+        { ...report.findings[0], finding_id: "f2", weakness_id: "WK-002", locator: { path: "server.js", start_line: 9, end_line: 9 },
+          suggested_resolution: "Set secure: true on the session cookie." },
+      ],
+    })),
+  );
+
+  // Below 1200px there is no room for a pane, so the rows are the page.
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto("/projects/p1/reviews/s1");
+  const pane = page.getByRole("complementary", { name: "Finding detail" });
+  await expect(pane).toBeHidden();
+
+  // From 1200px the picked row's detail sits beside the rows.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(pane).toBeVisible();
+  await expect(pane).toContainText("Remove httpOnly: false.");
+
+  await page.getByRole("row", { name: /line 9/ }).click();
+  await expect(pane).toContainText("Set secure: true on the session cookie.");
+  await expect(pane).not.toContainText("Remove httpOnly: false.");
 });
