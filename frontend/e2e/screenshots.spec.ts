@@ -40,7 +40,7 @@ async function answered(page: Page) {
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
   await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter"] })));
-  await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: true })));
+  await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: false })));
 }
 
 const screens: [string, string][] = [
