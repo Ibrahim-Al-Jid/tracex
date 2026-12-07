@@ -4,6 +4,11 @@ import { expect, test, type Page } from "@playwright/test";
  * Pixel baselines for the signed-in screens, at the two widths the plan names (1366 and 1440) in both themes.
  * A unit test can prove a class is on an element; only the picture proves the page still looks like a page.
  * The API is answered here, so the baselines do not depend on a backend being up.
+ *
+ * The baselines are generated on the CI runner image, so the machine that checks them is the machine that made them.
+ * When that image changes, regenerate them there. Do not loosen the threshold to make a local run pass: a local run
+ * rasterises the same font about 0.2-0.3% differently, and a tolerance that big would hide real defects (a disabled
+ * label at low contrast measured 0.24%). Defects that need a name are asserted in defects.spec.ts instead.
  */
 const json = (status: number, body: unknown) => ({
   status,
@@ -46,7 +51,7 @@ const screens: [string, string][] = [
   ["scan", "/projects/p1/scans/s2"],
   ["evidence", "/projects/p1/evidence"],
   ["coverage", "/projects/p1/coverage"],
-  ["settings", "/settings"],
+  ["settings", "/settings/models"],
   ["profile", "/profile"],
 ];
 
