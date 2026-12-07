@@ -1,6 +1,15 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: a failing real-browser journey keeps its evidence (owner 2)
+`web-e2e-real` uploaded nothing when a journey failed, so a timeout left one assertion and no page state, and the API log
+arrived only as its last hundred lines. The job already produces a retry trace and then discarded it. On failure it now
+uploads `frontend/test-results` - Playwright's error-context page snapshot of every failed attempt, the screenshots, and
+the trace of any retry - with the whole `/tmp/api.log` and `/tmp/worker.log`, kept 7 days as
+`web-e2e-real-diagnostics`, and warns rather than fails when it finds nothing. The existing tail step is unchanged.
+Nothing in the product, the specs, the assertions, the timeouts or the retries changed: this does not stop a flake, it
+makes the next occurrence readable.
+
 ## Unreleased: the GitHub screen can list, resolve and pin without a typed id (owner 1)
 Additive only: three new read routes and the client calls behind them. No existing route, response shape or client method
 changed, and the import path that has run against real GitHub is untouched.
