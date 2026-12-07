@@ -67,7 +67,7 @@ Observed: run 47762489521 on `7038997` reports exactly those twenty-two names.
 
 ## What a push to main stops running
 
-Before, every one of the sixteen jobs ran on a push to main. After, `changes` decides: on a push to main it sets
+Before, fifteen of the sixteen jobs ran on a push to main; `change-size` was already pull-request-only. Observed: the push run on `2283e9b` (run 47759356549) reports nineteen names, eighteen succeeded and one skipped, and the skipped one is `change-size`. After, `changes` decides: on a push to main it sets
 `infra=true` and `backend=false`, `frontend=false` by design, on the argument that a commit on main has already been
 through the whole pipeline on its pull request and what a merge can still break is the stack the images build into. So
 four jobs run: `changes`, `docker` (which includes the image scan), `secret-scan`, and `ci-required`. The other fourteen
