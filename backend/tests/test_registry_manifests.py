@@ -16,16 +16,13 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 
 @pytest.fixture()
 def repo_copy(tmp_path: Path) -> Path:
-    for d in ("engine", "capabilities", "rules"):
-        if (repo_root() / d).is_dir():  # capabilities/ goes away when the last check has moved
-            shutil.copytree(repo_root() / d, tmp_path / d)
+    shutil.copytree(repo_root() / "engine", tmp_path / "engine")
     return tmp_path
 
 
 def _record(root: Path, check_id: str) -> Path:
-    """Wherever the tree keeps this check: its own folder in the engine, or the older capabilities/ record."""
-    folder = root / "engine" / "checks" / check_id / "check.json"
-    return folder if folder.is_file() else root / "capabilities" / f"{check_id}.json"
+    """Where the tree keeps this check: its own folder in the engine."""
+    return root / "engine" / "checks" / check_id / "check.json"
 
 
 def _edit(path: Path, fn) -> None:  # type: ignore[no-untyped-def]
@@ -38,23 +35,11 @@ def test_shipped_registry_is_valid_and_covers_every_rule() -> None:
     reg = load_registry()
     assert reg.errors == []
     assert {"WK-001", "WK-014", "WK-015", "WK-016"} <= set(reg.weaknesses)
-    # A rule that lives in a file has exactly one file home: the check folder that owns it, or the pack it still runs
-    # from. A rule built into a reviewed tool is the third case and has no file of its own - the tool definition is its
-    # declaration, and a pack manifest may list it too, which is the same rule seen twice rather than two homes. So the
-    # count is taken over the file homes only, and a builtin rule has to be named by a tool to be in the registry at all.
-    declared_by_tools = {rid for tool in reg.tools.values() for rid in tool.get("builtin_rules", {})}
-    assert declared_by_tools <= set(reg.rules)
-    homes: dict[str, list[str]] = {}
-    for rid, r in reg.rules.items():
-        if r.get("check"):
-            homes.setdefault(rid, []).append(f"check {r['check']}")
-        elif rid in declared_by_tools:
-            continue
-        for pack in reg.packs:
-            if rid in reg.packs[pack]["rules"]:
-                homes.setdefault(rid, []).append(f"pack {pack}")
-    assert set(reg.rules) == set(homes) | declared_by_tools
-    assert {rid: h for rid, h in homes.items() if len(h) != 1} == {}
+    # Every rule is held by the check folder that owns it, except a rule built into a reviewed tool, which the tool
+    # definition declares and no folder carries.
+    in_folders = {rid for rid, r in reg.rules.items() if r.get("check")}
+    builtin = {rid for rid, r in reg.rules.items() if r.get("builtin")}
+    assert set(reg.rules) == in_folders | builtin and not (in_folders & builtin)
     for cap in reg.capabilities.values():  # every check ships a positive and a clean fixture that exist and are not empty
         for kind in ("positive", "clean"):
             assert any(p.is_file() for p in (repo_root() / cap["fixtures"][kind]).rglob("*")), (cap["id"], kind)
@@ -91,11 +76,6 @@ def test_unlisted_or_missing_rule_file_is_rejected(repo_copy: Path) -> None:
      / "wk-016-cors-reflect-with-credentials.yml").unlink()
     errs = load_registry(repo_copy).errors
     assert any("lists missing rule file" in e for e in errs) and any("dangling rule reference" in e for e in errs)
-
-
-def test_pack_without_manifest_is_rejected(repo_copy: Path) -> None:
-    (repo_copy / "rules/configuration/manifest.json").unlink()
-    assert any("manifest.json is missing" in e for e in load_registry(repo_copy).errors)
 
 
 def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
@@ -177,8 +157,8 @@ def test_a_bare_hex_record_and_a_labelled_one_validate_side_by_side(repo_copy: P
 def test_a_toml_config_changes_the_digest_a_cache_keys_on(repo_copy: Path) -> None:
     """A tool whose behaviour a config file changes keeps that file beside its rules, and the digest covers it.
 
-    gitleaks reads TOML, so a pack or check folder that globbed only *.yml would let a config edit reuse results
-    computed under the old config.
+    gitleaks reads TOML, so a check folder that globbed only *.yml would let a config edit reuse results computed
+    under the old config.
     """
     cap = "CAP-WK-001-express-session"
     folder = _record(repo_copy, cap).parent / "rules"
@@ -191,10 +171,6 @@ def test_a_toml_config_changes_the_digest_a_cache_keys_on(repo_copy: Path) -> No
     (folder / "gitleaks.toml").write_text("[allowlist]\ndescription = 'y'\n", encoding="utf-8")
     errs = load_registry(repo_copy).errors
     assert any("gitleaks.toml changed since check.json was written" in e for e in errs)
-    # and a pack manifest digests a config file the same way
-    pack = repo_copy / "rules" / "internal-checks"
-    (pack / "gitleaks.toml").write_text("[allowlist]\n", encoding="utf-8")
-    assert any("gitleaks.toml is not listed in the manifest" in e for e in load_registry(repo_copy).errors)
 
 
 def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo_copy: Path) -> None:
