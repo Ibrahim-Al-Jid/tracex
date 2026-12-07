@@ -64,8 +64,7 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
     <section aria-labelledby="assets-h" className={embedded ? "" : "tx-panel"}>
       {embedded ? (
         <p className="px-4 pt-3 text-xs text-fg-muted">
-          Exposure and criticality both weigh on how findings on this asset are ranked. Either can stay unknown, and
-          the review then ranks without it.
+          Exposure and criticality both weigh on how findings here are ranked, and either can stay unknown.
         </p>
       ) : (
         <div className="border-b border-border px-4 py-3">

@@ -24,10 +24,7 @@ export function ProfilePage() {
           <div className="px-5 py-4">
             <p className="text-xs text-fg-subtle">Account id</p>
             <p className="mt-1 font-mono text-sm text-fg">{account_id}</p>
-            <p className="mt-3 text-xs text-fg-muted">
-              Quote this when you report a problem. Names, email addresses and avatars are not part of the account the
-              API serves yet, so they are not shown here.
-            </p>
+            <p className="mt-3 text-xs text-fg-muted">Quote this when you report a problem.</p>
           </div>
         </section>
 
