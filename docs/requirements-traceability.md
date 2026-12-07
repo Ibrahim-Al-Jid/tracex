@@ -1,6 +1,6 @@
 # Requirements traceability
 
-Canonical source: [Blueprint delivery](../TraceX_Blueprint/08-delivery.md). These are design mappings, not test execution results.
+Canonical source: [Blueprint delivery](blueprint/08-delivery.md). These are design mappings, not test execution results.
 
 | Requirement | Story | Task(s) | Test(s) |
 |---|---|---|---|
