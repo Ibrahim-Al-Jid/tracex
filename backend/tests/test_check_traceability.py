@@ -127,8 +127,8 @@ def test_the_status_must_be_one_of_the_three(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(("path", "expected"), [
     ("backend/tests/test_thing.py", True),
-    ("apps/web/src/features/scans/scan.test.tsx", True),
-    ("apps/web/e2e/journeys.spec.ts", True),
+    ("frontend/src/features/scans/scan.test.tsx", True),
+    ("frontend/e2e/journeys.spec.ts", True),
     ("backend/src/thing.py", False),
     ("docs/gaps.md", False),
 ])
