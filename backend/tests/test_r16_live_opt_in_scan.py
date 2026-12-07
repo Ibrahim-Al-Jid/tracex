@@ -28,7 +28,7 @@ The outcome is the assertion, not the journey. A run in which the specialist did
 schema refused, is ``partial`` and fails here: ``partial`` is the honest state for a model that answered badly
 (``invalid_model_output``) or an endpoint that timed out (``model_unavailable``), and it is not a pass. A free
 OpenRouter endpoint is shared and its compliance varies between calls, so a failing run says the endpoint did not do the
-specialist's job that time; ``docs/foundation/live-runs/2026-12-06-live-run-specialist-completed.md`` records a run in
+specialist's job that time; ``docs/records/live-runs/2026-12-06-live-run-specialist-completed.md`` records a run in
 which it did.
 
 The key is used only by this process, is stored in a temporary local secret store, and is never written to the

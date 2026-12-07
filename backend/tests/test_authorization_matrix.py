@@ -307,7 +307,8 @@ def test_matrix_covers_every_registered_route(world: World) -> None:
 
 
 def test_generated_document_is_current() -> None:
-    assert export.TARGET.read_text() == export.render()
+    document = export.DOC.read_text()
+    assert export.splice(document, export.render()) == document
 
 
 @pytest.mark.parametrize("policy", POLICY, ids=_id)

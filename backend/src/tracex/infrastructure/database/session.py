@@ -10,7 +10,7 @@ from sqlalchemy import Connection, Engine, create_engine, text
 #: The connection budget of one process, stated once because every entrypoint uses it. Five connections are held and
 #: ten more are allowed, so a process can reach fifteen; a request that cannot get one waits ``POOL_TIMEOUT_SECONDS``
 #: and is then refused with a retryable 503 (``api/app.py`` maps the pool's timeout). The arithmetic against Postgres's
-#: connection limit, and the alternative for when the process count grows, are in ``docs/foundation/scale-budget.md``.
+#: connection limit, and the alternative for when the process count grows, are in ``docs/operations.md``.
 POOL_SIZE = 5
 MAX_OVERFLOW = 10
 POOL_TIMEOUT_SECONDS = 5.0

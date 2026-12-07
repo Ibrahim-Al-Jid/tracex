@@ -6,7 +6,7 @@ ran, so it belongs in the repository as a file rather than in a conversation::
     python scripts/record_live_check.py --name openrouter-live -- \
         python -m pytest tests/test_model_gateway_live.py -q -rs
 
-The file goes to ``docs/foundation/live-runs/<date>-<name>.md`` and carries the date, the commit the check ran
+The file goes to ``docs/records/live-runs/<date>-<name>.md`` and carries the date, the commit the check ran
 against, the command, the exit code, how long it took and the output, with anything shaped like a credential removed.
 The command's own exit code is returned, so a failing check is recorded and still fails the shell.
 
@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_ROOT = REPO / "docs" / "foundation" / "live-runs"
+DEFAULT_ROOT = REPO / "docs" / "records" / "live-runs"
 
 #: What a credential looks like in output, and what replaces it. The checks themselves are written not to print one;
 #: this is the net under that, because a record is kept for good and a key in it would be a leak with a date on it.

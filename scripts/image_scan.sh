@@ -11,7 +11,7 @@
 # network for the advisory database, for example), which it says loudly. TRACEX_IMAGE_SCAN_GATE=1 turns it into a gate:
 # exit 1 on any finding, exit 2 when a scan could not run. It is report-only in CI today because the base images
 # (python, postgres, node, nginx) are moving tags that carry fixed findings the repository cannot fix by itself; see
-# docs/foundation/image-scan.md for the numbers and the condition for turning the gate on.
+# docs/operations.md for the numbers and the condition for turning the gate on.
 #
 # Trivy is not taken from an action or a package index: this downloads the pinned release tarball and refuses to run it
 # unless its SHA-256 matches the value below (checked against the release's own checksums file). TRIVY_BIN uses a

@@ -1,6 +1,6 @@
 """A pool timeout is a service condition, so it answers a retryable 503 and not a 500.
 
-`docs/foundation/scale-budget.md` option A: the pool is bounded (5 held, 10 more allowed, 5 seconds to wait), and a
+`docs/operations.md` option A: the pool is bounded (5 held, 10 more allowed, 5 seconds to wait), and a
 request that cannot get a connection is told to retry instead of being told something went wrong. Before this, the
 wait ended in the generic handler: a 500 `internal_error` after thirty seconds, which a client has no reason to retry.
 """

@@ -12,7 +12,7 @@ Skipped unless that provider's key is in the environment, exactly as ``test_mode
 
 A run that passes for a provider proves its catalogue entry; ``-rs`` says which provider was skipped and why. The
 listing costs one metadata request per provider and sends no prompt and no source code. What was checked without any
-key is recorded in ``docs/foundation/live-checks.md``.
+key is recorded in ``docs/operations.md``.
 """
 
 from __future__ import annotations
