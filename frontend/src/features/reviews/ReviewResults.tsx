@@ -38,7 +38,7 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
             <Badge tone={priorityTone[finding.priority] ?? "neutral"}>{finding.priority}</Badge>
           </p>
           <p className="mt-2 flex items-center gap-2 font-mono text-xs text-fg-muted">
-            <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+            <FileCode2 size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
             <span className="break-all">{locatorText(finding.locator)}</span>
           </p>
         </div>
@@ -160,7 +160,7 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
           role={outcome.clear ? undefined : "status"}
           className={`mt-2 flex items-center gap-2 rounded-lg border p-4 text-sm ${outcome.clear ? "border-border bg-surface text-fg-muted" : "border-warn/40 bg-warn-soft text-warn"}`}
         >
-          <ShieldAlert size={15} aria-hidden="true" className={outcome.clear ? "text-ok" : "text-warn"} /> {outcome.text}
+          <ShieldAlert size={16} aria-hidden="true" className={outcome.clear ? "text-ok" : "text-warn"} /> {outcome.text}
         </p>
       ) : (
         <>
@@ -198,7 +198,7 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
     <>
       {report.partial && (
         <div className="mt-4 flex gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
-          <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
           <p>This run is partial: at least one registered check did not run. The limitations in the summary say which.</p>
         </div>
       )}
@@ -209,7 +209,7 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-72">
             <h2 id="report-summary-h" className="flex items-center gap-2 text-base font-semibold">
-              <ScrollText size={18} aria-hidden="true" className="text-accent" /> Report summary
+              <ScrollText size={16} aria-hidden="true" className="text-accent" /> Report summary
             </h2>
             <p className="mt-3 text-sm font-medium">{findingsSentence(report.findings.length, needsReview)}</p>
             {severityCounts.size > 0 && (

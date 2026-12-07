@@ -129,14 +129,14 @@ export function GitHubIntakePage() {
     <section aria-labelledby="intake-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data.name}</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">Import from GitHub</span>
       </nav>
 
       <div className="tx-page-header flex items-center gap-4">
-        <span aria-hidden="true" className="tx-icon-tile size-11"><FolderGit2 size={22} /></span>
+        <span aria-hidden="true" className="tx-icon-tile size-11"><FolderGit2 size={20} /></span>
         <div>
           <h1 id="intake-h" className="font-semibold tracking-tight">Import from GitHub</h1>
           <p className="mt-2 text-sm text-fg-muted">Import a snapshot of one commit using read-only access to your repository.</p>
@@ -147,7 +147,7 @@ export function GitHubIntakePage() {
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-start">
         <section aria-labelledby="accounts-h" className="tx-panel">
           <h2 id="accounts-h" className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold">
-            <ShieldCheck size={15} aria-hidden="true" className="text-accent" /> GitHub accounts
+            <ShieldCheck size={16} aria-hidden="true" className="text-accent" /> GitHub accounts
           </h2>
 
           {available.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
@@ -237,7 +237,7 @@ export function GitHubIntakePage() {
 
         <section aria-labelledby="import-h" className="tx-panel p-4">
           <h2 id="import-h" className="flex items-center gap-2 text-sm font-semibold">
-            <GitBranch size={15} aria-hidden="true" className="text-accent" /> Repository and commit
+            <GitBranch size={16} aria-hidden="true" className="text-accent" /> Repository and commit
           </h2>
           <p className="mt-1 text-xs text-fg-muted">Pick a repository the installation can read, and the commit to import. The default branch is used when you name none.</p>
 
@@ -331,7 +331,7 @@ export function GitHubIntakePage() {
                 <PlayCircle size={14} aria-hidden="true" /> {importRepository.isPending ? "Importing…" : "Import repository"}
               </Button>
               {selectedRepository?.private && (
-                <span className="flex items-center gap-1 text-xs text-fg-subtle"><Lock size={12} aria-hidden="true" /> Private repository</span>
+                <span className="flex items-center gap-1 text-xs text-fg-subtle"><Lock size={14} aria-hidden="true" /> Private repository</span>
               )}
             </div>
           </form>

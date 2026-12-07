@@ -47,9 +47,9 @@ export function ScanDetailPage() {
     <section aria-labelledby="scan-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">Review</span>
       </nav>
 

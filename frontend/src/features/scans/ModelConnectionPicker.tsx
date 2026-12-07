@@ -32,7 +32,7 @@ export function ModelConnectionPicker({
   return (
     <div className="w-full sm:w-64">
       <Label htmlFor={selectId} className="flex items-center gap-1.5">
-        <Cpu size={12} aria-hidden="true" /> Model connection
+        <Cpu size={14} aria-hidden="true" /> Model connection
       </Label>
       <select
         id={selectId}

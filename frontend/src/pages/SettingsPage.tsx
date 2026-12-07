@@ -55,7 +55,7 @@ export function SettingsPage() {
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:items-start">
         <section aria-labelledby="connections-h" className="tx-panel">
           <h2 id="connections-h" className="flex items-center gap-2 border-b border-border px-5 py-4 text-base font-semibold">
-            <ShieldCheck size={15} aria-hidden="true" className="text-accent" /> Model connections
+            <ShieldCheck size={16} aria-hidden="true" className="text-accent" /> Model connections
           </h2>
 
           {q.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
@@ -70,7 +70,7 @@ export function SettingsPage() {
                 return (
                   <li key={c.id} className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-3">
-                      <KeyRound size={15} aria-hidden="true" className="text-fg-subtle" />
+                      <KeyRound size={16} aria-hidden="true" className="text-fg-subtle" />
                       <span className="text-sm font-medium">{c.provider}</span>
                       <Badge tone={statusTone[status] ?? "neutral"}>{status}</Badge>
                       <span className="font-mono text-xs text-fg-subtle">{c.id.slice(0, 8)}</span>
@@ -78,7 +78,7 @@ export function SettingsPage() {
                         {c.status !== "ready" && c.status !== "revoked" && (
                           <Button variant="outline" size="sm" aria-label={`Verify ${c.provider} connection`} disabled={verify.isPending}
                             onClick={() => verify.mutate(c.id)}>
-                            <RefreshCw size={12} aria-hidden="true" /> Verify
+                            <RefreshCw size={14} aria-hidden="true" /> Verify
                           </Button>
                         )}
                         <Button variant="outline" size="sm" aria-label={`Rotate key for ${c.provider}`} disabled={rotate.isPending}
@@ -87,7 +87,7 @@ export function SettingsPage() {
                         </Button>
                         <Button variant="ghost" size="sm" aria-label={`Revoke ${c.provider} connection`} disabled={rotate.isPending}
                           onClick={() => revoke.mutate(c.id)}>
-                          <Trash2 size={12} aria-hidden="true" /> Revoke
+                          <Trash2 size={14} aria-hidden="true" /> Revoke
                         </Button>
                       </span>
                     </div>

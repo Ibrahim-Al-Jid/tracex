@@ -29,9 +29,9 @@ export function ReviewsPage() {
     <section aria-labelledby="reviews-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">Reviews</span>
       </nav>
 
@@ -62,7 +62,7 @@ export function ReviewsPage() {
 
       {scans.isSuccess && reviews.length === 0 && (
         <div className="mt-4 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-          <PlayCircle size={22} aria-hidden="true" className="mx-auto text-fg-subtle" />
+          <PlayCircle size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
           <p className="mt-3 text-sm font-medium">No reviews yet</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">Upload a codebase on the project overview and start a review; it will be listed here.</p>
           <Button variant="outline" size="sm" className="mt-3" asChild>
@@ -86,14 +86,14 @@ export function ReviewsPage() {
               <span className="flex flex-wrap items-center gap-2">
                 <Button variant="ghost" size="sm" asChild>
                   <Link to={`/projects/${projectId}/scans/${r.scan_id}`} aria-label={`Open review ${r.scan_id}`}>
-                    <ScrollText size={13} aria-hidden="true" /> Open
+                    <ScrollText size={14} aria-hidden="true" /> Open
                   </Link>
                 </Button>
                 {/* One action for a finished review: its results, which are the report and the findings in one place. */}
                 {(r.state === "completed" || r.state === "partial") && (
                   <Button variant="outline" size="sm" asChild>
                     <Link to={`/projects/${projectId}/reviews/${r.scan_id}`} aria-label={`Results of review ${r.scan_id}`}>
-                      Results <ArrowRight size={13} aria-hidden="true" />
+                      Results <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   </Button>
                 )}

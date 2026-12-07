@@ -99,7 +99,7 @@ export function UploadPanel({ projectId }: { projectId: string }) {
           onChange={(e) => selectArchive(e.target.files?.[0] ?? null)}
           className="sr-only"
         />
-        <span aria-hidden="true" className="tx-icon-tile mx-auto size-11"><UploadCloud size={23} /></span>
+        <span aria-hidden="true" className="tx-icon-tile mx-auto size-11"><UploadCloud size={20} /></span>
         <p className="mt-2 text-sm font-medium">Drop your ZIP archive here</p>
         <p id="archive-hint" className="mt-1 text-xs text-fg-subtle">One ZIP archive, up to 50 MiB.</p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-3">

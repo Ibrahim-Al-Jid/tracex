@@ -42,9 +42,9 @@ export function CoveragePage() {
     <section aria-labelledby="coverage-page-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
-        <ChevronRight size={12} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">Coverage and files</span>
       </nav>
 
@@ -66,7 +66,7 @@ export function CoveragePage() {
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
         <div className="mt-6 rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-          <FileSearch size={22} aria-hidden="true" className="mx-auto text-fg-subtle" />
+          <FileSearch size={20} aria-hidden="true" className="mx-auto text-fg-subtle" />
           <p className="mt-3 text-sm font-medium">This project has no reviews yet</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-fg-muted">Coverage is recorded by the review that ran the checks.</p>
           <Button variant="outline" size="sm" className="mt-3" asChild>
@@ -88,7 +88,7 @@ export function CoveragePage() {
           {/* A partial run says so here in the same words the results screen uses, so the two screens agree. */}
           {report.data.partial && (
             <div className="mt-6 flex gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
-              <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
               <p>This run is partial: at least one registered check did not run. The limitations in the summary say which.</p>
             </div>
           )}

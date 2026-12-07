@@ -20,7 +20,7 @@ export function CodeSharingToggle() {
   return (
     <section aria-labelledby="code-sharing-h" className="tx-panel mt-4 p-5">
       <h2 id="code-sharing-h" className="flex items-center gap-2 text-base font-semibold">
-        <Code2 size={15} aria-hidden="true" className="text-accent" /> Code sharing
+        <Code2 size={16} aria-hidden="true" className="text-accent" /> Code sharing
         {setting.isSuccess && <Badge tone={on ? "warn" : "neutral"} className="ml-auto">{on ? "on" : "off"}</Badge>}
       </h2>
       <p className="mt-1 text-xs text-fg-muted">A scan that uses a model can send it the source it reads. This is your choice for the whole account.</p>

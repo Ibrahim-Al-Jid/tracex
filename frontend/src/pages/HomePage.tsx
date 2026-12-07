@@ -48,28 +48,28 @@ export function HomePage() {
         <section className="landing-capabilities landing-wrap" id="capabilities" aria-label="Capabilities">
           {capabilities.map(({ icon: Icon, title, description, href }) => (
             <a className="landing-capability" href={href} key={title}>
-              <span className="landing-symbol"><Icon size={23} strokeWidth={1.65} aria-hidden="true" /></span>
+              <span className="landing-symbol"><Icon size={20} strokeWidth={1.65} aria-hidden="true" /></span>
               <div><h2>{title}</h2><p>{description}</p></div>
-              <ArrowDownRight size={17} aria-hidden="true" className="landing-capability-arrow" />
+              <ArrowDownRight size={16} aria-hidden="true" className="landing-capability-arrow" />
             </a>
           ))}
         </section>
 
         <div className="landing-details landing-wrap" id="how-it-works">
           <section className="landing-detail" aria-labelledby="inputs-h">
-            <GitBranch className="landing-detail-icon" size={21} aria-hidden="true" />
+            <GitBranch className="landing-detail-icon" size={20} aria-hidden="true" />
             <h2 id="inputs-h">What you can review</h2>
             <p>Upload a ZIP up to 50 MiB, or import a specific commit through a read-only GitHub installation.</p>
             <p id="source-rules">Source checks cover Express, Flask and Django configurations and selected CORS patterns in Fastify, NestJS and Koa.</p>
             <p id="dependencies">Dependency checks use supported npm and PyPI files with pinned versions.</p>
           </section>
           <section className="landing-detail" aria-labelledby="limits-h">
-            <ScanLine className="landing-detail-icon" size={21} aria-hidden="true" />
+            <ScanLine className="landing-detail-icon" size={20} aria-hidden="true" />
             <h2 id="limits-h">Review coverage</h2>
             <p>TraceX reads a snapshot without running your code. Each review shows the checks that ran, the checks that were skipped or failed, and the findings that still need a person to review them.</p>
           </section>
           <section className="landing-detail" id="security" aria-labelledby="privacy-h">
-            <LockKeyhole className="landing-detail-icon" size={21} aria-hidden="true" />
+            <LockKeyhole className="landing-detail-icon" size={20} aria-hidden="true" />
             <h2 id="privacy-h">Your code stays yours</h2>
             <p>Projects are private. Code sharing is off by default and requires your opt-in and a model connection for the review.</p>
           </section>
