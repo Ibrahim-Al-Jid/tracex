@@ -59,29 +59,25 @@ class ModelLanguages:
 
 
 class ModelLanguagesUnavailable(RuntimeError):
-    """``engine/languages.json`` is present and wrong. The service does not start on a scope it could not read."""
+    """``engine/languages.json`` is missing or wrong. The service does not start on a scope it could not read."""
 
 
 def load_model_languages(root: Path | None = None) -> ModelLanguages:
     """Read which languages a model may see from ``engine/languages.json``.
 
-    A file that is present and wrong raises, the way the families file does: a broken catalogue must stop the service
-    rather than leave the built-in set in place and say nothing. A record that is not an object is an error for the same
-    reason, instead of being skipped into a file that looks like it has no flags at all.
+    A file that is missing raises: the scope is data now, so a tree that cannot say which languages a model may read
+    does not start on a guess. A file that is present and wrong raises for the same reason, the way the families file
+    does: a broken catalogue must stop the service rather than leave the built-in set in place and say nothing. A
+    record that is not an object is an error too, instead of being skipped into a file that looks like it has no flags
+    at all.
 
-    A file that records no ``model_visible`` flag yet keeps the built-in set: that is the vocabulary having landed
+    A file that records no ``model_visible`` flag at all keeps the built-in set: that is the vocabulary having landed
     before the flag, which is a legitimate state and the safe direction, because it narrows rather than widens what a
-    model may read. A tree with no file keeps the built-in set too, until ``engine/languages.json`` ships: it is added by
-    the change that carries the flag, and until then every tree is in that state. Once the file ships in both images, a
-    missing one becomes an error like a missing families file, and this paragraph goes.
+    model may read.
     """
     path = (root or repo_root()) / LANGUAGES_FILE
     if not path.is_file():
-        # TEMPORARY, and closed by #248. ``engine/languages.json`` does not exist on this tree yet, so there is nothing
-        # that can be missing: #248 adds the file and turns this branch into the same raise the families loader makes,
-        # in the commit that makes the absence impossible. Until then this is the one absence path in the loaders that
-        # does not fail closed, it is deliberate, and it is not to be read as what the loader intends.
-        return ModelLanguages(MODEL_LANGUAGES)
+        raise ModelLanguagesUnavailable(f"{LANGUAGES_FILE}: no such file, so the languages a model may read cannot be read")
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
