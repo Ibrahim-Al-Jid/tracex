@@ -9,7 +9,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-001 | TRX-01 | P2 | TEST-001/015 | proved | `apps/web/src/pages/HomePage.tsx`, `apps/web/src/layouts/Sidebar.tsx`, `apps/web/src/layouts/AppLayout.tsx`, `apps/web/src/features/auth/AuthPanel.tsx`; tests `apps/web/src/pages/HomePage.test.tsx`, `apps/web/src/features/auth/auth-panel.test.tsx`, `apps/web/e2e/landing.spec.ts`, `apps/web/e2e/navigation.spec.ts`, `backend/tests/test_api_core.py` |
 | REQ-002 | TRX-02 | P2 | TEST-001 | partial | Create, list, rename and delete with the 48-hour restore window: `backend/src/tracex/modules/projects/service.py`, `backend/src/tracex/api/routes_projects.py`, `backend/tests/test_project_delete.py`, `backend/tests/test_project_restore.py`. No archive state exists for a project or an asset (`docs/foundation/known-gaps.md`). |
 | REQ-003 | TRX-03 | P2/P3 | TEST-002 | proved | `backend/src/tracex/modules/ingestion/service.py`, `backend/src/tracex/modules/ingestion/validators/archive.py`, `backend/src/tracex/api/routes_uploads.py`; tests `backend/tests/test_upload_hardening.py`, `backend/tests/test_upload_order.py`, `backend/tests/test_archive_stream.py`, `backend/tests/test_inventory.py` |
-| REQ-004 | TRX-07 | G1 | TEST-002 |
+| REQ-004 | TRX-07 | G1 | TEST-002 | proved | `backend/src/tracex/modules/github_intake/client.py`, `backend/src/tracex/modules/github_intake/service.py`, `backend/src/tracex/api/routes_github.py`; tests `backend/tests/test_github_installations.py`, `backend/tests/test_github_intake.py`, `backend/tests/test_github_zip_parity.py` |
 | REQ-005 | TRX-04 | P4 | TEST-003 |
 | REQ-006 | TRX-03/18 | P3/P5 | TEST-005 |
 | REQ-007 | TRX-05 | P5/Q1 | TEST-004 |
