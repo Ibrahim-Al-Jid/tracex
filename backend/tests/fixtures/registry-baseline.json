@@ -1015,7 +1015,9 @@
       "languages": [
         "dockerfile"
       ],
-      "limitations": null,
+      "limitations": [
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted."
+      ],
       "rule_files": {},
       "rule_id": "trivy.dockerfile-root-user",
       "support_state": "implemented",

@@ -300,7 +300,7 @@ One entry per check, as its record states it. A limitation is what the check can
 
 #### CAP-WK-026-dockerfile-root-user
 
-- No limitation is recorded for this check.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.
 
 <!-- /generated: coverage-matrix -->
 
