@@ -398,10 +398,28 @@ def test_a_limitation_that_names_a_check_from_this_run_comes_before_the_standing
     body["coverage"]["records"] = [{"check_id": "CAP-WK-001-express-session", "state": "failed"}]
     lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
                                        if s.title == "Limitations").lines]
-    assert lines[0] == "2. check CAP-WK-001-express-session did not run"
+    assert lines[0] == "1. check CAP-WK-001-express-session did not run"
     assert lines[1] == ""
     assert lines[2] == "Standing limitations"
     assert lines[3] == "risk is a rule-based policy"
+
+
+def test_a_report_whose_only_run_limitation_is_last_still_opens_the_list_at_one() -> None:
+    """A real scan: three standing lines, then the skipped dependency check, and the section opened with "4.".
+
+    The number a reader sees has to resolve on the page. The stored position of the check line is 4, and there is no
+    1, 2 or 3 above it in the section, so the section numbers its own items instead.
+    """
+    stored = ["no model analysis: deterministic rules only",
+              "risk is a rule-based policy",
+              "exploit signals come from pinned snapshots",
+              "check CAP-WK-002-npm-lockfile skipped: no supported lockfile found"]
+    body = _body(limitations=stored)
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-002-npm-lockfile", "state": "skipped"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert " ".join(lines[:2]) == "1. check CAP-WK-002-npm-lockfile skipped: no supported lockfile found", lines
+    assert lines[2] == "" and lines[3] == "Standing limitations"
 
 
 def test_all_standing_limitations_print_no_numbers_anywhere() -> None:
@@ -443,7 +461,7 @@ def test_a_qualified_coverage_id_matches_the_bare_name_in_the_limitation() -> No
     body["coverage"]["records"] = [{"check_id": "agent:AGT-002", "state": "skipped"}]
     lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
                                        if s.title == "Limitations").lines]
-    assert lines[0].startswith("2. check agent:AGT-002 was not reviewed")
+    assert lines[0].startswith("1. check agent:AGT-002 was not reviewed")
     assert "no_supported_input" in " ".join(lines[:lines.index("Standing limitations")])
     assert lines[-1] == "risk is a rule-based policy"
 
@@ -453,7 +471,7 @@ def test_the_bare_name_matches_regardless_of_case() -> None:
     body["coverage"]["records"] = [{"check_id": "agent:AGT-002", "state": "executed"}]
     lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
                                        if s.title == "Limitations").lines]
-    assert lines[0] == "2. check agt-002 was not reviewed"
+    assert lines[0] == "1. check agt-002 was not reviewed"
     assert lines[-1] == "risk is a rule-based policy"
 
 
@@ -469,8 +487,8 @@ def test_a_coverage_id_ending_in_a_number_does_not_match_a_number_in_the_text() 
     assert "a tool that exits non-zero is left unread (exit 1)" in " ".join(lines)
 
 
-def test_the_split_loses_nothing_and_keeps_each_limitation_number() -> None:
-    """Both groups together are the stored list, and the number on a line is that text's position in the body."""
+def test_the_split_loses_nothing_and_numbers_the_run_limitations_from_one() -> None:
+    """Both groups together are the stored list, and the run's limitations are numbered by where the section prints them."""
     stored = ["risk is a rule-based policy",
               "check CAP-WK-001-express-session did not run",
               "no model analysis, deterministic rules only",
@@ -483,20 +501,19 @@ def test_the_split_loses_nothing_and_keeps_each_limitation_number() -> None:
                                        if s.title == "Limitations").lines]
     numbered = [text for text in lines if text[:1].isdigit()]
     standing = [text for text in lines if text and not text[:1].isdigit() and text != "Standing limitations"]
-    # Every number the page prints is a position in the stored list, exactly the positions of the run's checks, and the
-    # text beside it is the text at that position. A dropped or doubled number fails here.
-    assert [int(text.split(". ", 1)[0]) for text in numbered] == [2, 4]
-    for text in numbered:
-        number, body_text = text.split(". ", 1)
-        assert stored[int(number) - 1] == body_text, text
+    # The first run limitation on the page is 1, whatever position it holds in the body, and the numbers run
+    # consecutively down the section. A section that opens with the body position (2 and 4 here) is the defect this
+    # test is here for: those numbers resolve to nothing a reader can see.
+    assert [int(text.split(". ", 1)[0]) for text in numbered] == [1, 2]
     # The standing lines are matched as a multiset, because they carry no number to place them by.
     assert sorted(standing) == sorted(["risk is a rule-based policy",
                                        "no model analysis, deterministic rules only",
                                        "exploit signals come from pinned snapshots"])
-    # Together the two groups are the stored list: nothing dropped, nothing doubled.
+    # Together the two groups are the stored list: nothing dropped, nothing doubled, and the order is the body's.
+    assert [text.split(". ", 1)[1] for text in numbered] == [stored[1], stored[3]]
     assert sorted([text.split(". ", 1)[1] for text in numbered] + standing) == sorted(stored)
-    assert numbered == ["2. check CAP-WK-001-express-session did not run",
-                        "4. check CAP-WK-002-npm-lockfile was skipped"]
+    assert numbered == ["1. check CAP-WK-001-express-session did not run",
+                        "2. check CAP-WK-002-npm-lockfile was skipped"]
 
 
 def test_the_closing_line_is_its_own_element_and_not_a_limitation() -> None:
