@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router";
+import { createTestRouter } from "../../app/router.eager";
 
 /**
  * Identifiers belong in provenance, not in prose. Real data gives these fields UUIDs, so this suite drives the three

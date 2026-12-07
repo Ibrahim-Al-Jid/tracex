@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../api/client";
 import { AppProviders, createQueryClient } from "../app/providers";
-import { createTestRouter } from "../app/router";
+import { createTestRouter } from "../app/router.eager";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });

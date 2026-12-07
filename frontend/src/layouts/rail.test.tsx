@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../api/client";
 import { AppProviders, createQueryClient } from "../app/providers";
-import { createTestRouter } from "../app/router";
+import { createTestRouter } from "../app/router.eager";
 import { readRailCollapsed, writeRailCollapsed } from "./rail-state";
 
 type Handler = (init: RequestInit) => Response;

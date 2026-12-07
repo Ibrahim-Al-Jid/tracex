@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
 import { AppProviders } from "../../app/providers";
-import { createTestRouter } from "../../app/router";
+import { createTestRouter } from "../../app/router.eager";
 
 type Handler = (init: RequestInit) => Response;
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
