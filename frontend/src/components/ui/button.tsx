@@ -14,6 +14,9 @@ const buttonVariants = cva(
       variant: {
         default: "bg-accent-strong text-accent-fg hover:opacity-90 disabled:border disabled:border-border-strong disabled:bg-surface-raised disabled:text-fg-disabled",
         outline: "border border-border bg-surface text-fg hover:bg-surface-hover disabled:bg-surface-raised disabled:text-fg-disabled",
+        // The primary action on a screen that has spent its accent on something else: weight comes from the ink, not the
+        // hue. A filled control cannot be mistaken for the outline a disabled one draws.
+        strong: "bg-fg text-canvas hover:opacity-90 disabled:border disabled:border-border-strong disabled:bg-surface-raised disabled:text-fg-disabled",
         ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg disabled:text-fg-disabled",
         danger: "bg-danger text-canvas hover:opacity-90 disabled:border disabled:border-border-strong disabled:bg-surface-raised disabled:text-fg-disabled",
       },
