@@ -1,0 +1,9 @@
+{
+  "pack": "misconfiguration",
+  "version": "1",
+  "tool_id": "trivy",
+  "files": {},
+  "rules": [
+    "trivy.dockerfile-root-user"
+  ]
+}
