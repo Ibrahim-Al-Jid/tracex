@@ -122,7 +122,7 @@ Use separate states for `Suggested Fix`, `Proposed Patch`, `Approved`, `Applied 
 | NFR-008 | Documented operational recovery | tested recovery targets in delivery |
 
 ## Success criteria
-Each phase implements and integrates its specified capabilities. Verify functional behavior, security, contract compatibility and end-to-end journeys using [testing](../../TraceX_Blueprint/07-testing.md). Unsupported capabilities remain disabled and documented.
+Each phase implements and integrates its specified capabilities. Verify functional behavior, security, contract compatibility and end-to-end journeys using [testing](07-testing.md). Unsupported capabilities remain disabled and documented.
 
 ## Detailed user journeys and acceptance scenarios
 | Journey | Preconditions | User action and system response | Exceptional outcome |

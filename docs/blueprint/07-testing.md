@@ -1,6 +1,6 @@
 # TraceX — Engineering testing and integration
 
-[Index](../docs/blueprint/README.md). Owner: Engineering QA.
+[Index](README.md). Owner: Engineering QA.
 
 ## Quality assurance register
 | Test ID | Test family | Acceptance |
