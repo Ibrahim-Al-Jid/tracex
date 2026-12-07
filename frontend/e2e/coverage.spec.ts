@@ -60,11 +60,12 @@ test("reads what a review covered and the files it read, from its own source ver
   await expect(checks.getByText("no matching file")).toBeVisible();
 
   // The files the review read, and what it left out.
-  // The path is on the file row and again in the check-to-file list, so the row is matched exactly.
   await expect(page.getByText("server/app.js", { exact: true })).toBeVisible();
   await expect(page.getByText("vendor/min.js")).toBeVisible();
-  // Eligibility is a candidate list, and the row says so rather than implying the check ran on the file.
-  await expect(page.getByText(/Eligibility is not a result/).first()).toBeVisible();
+  // Eligibility is a candidate list, and the page says so once rather than once per file.
+  await expect(page.getByText(/Eligibility is not a result/)).toHaveCount(1);
+  // One checks table and one files table: the derived check-to-file list is gone.
+  await expect(page.getByRole("heading", { name: "Which files each check could read" })).toHaveCount(0);
   // There is no snapshot picker: the source is the review's, not the reader's to change.
   await expect(page.getByLabel("Snapshot")).toHaveCount(0);
 });
