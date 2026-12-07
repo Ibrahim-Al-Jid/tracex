@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.dispatcher import run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import assemble_rule_dir, process_job
 
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason="needs semgrep at /tmp/sg (see docs/foundation) and bubblewrap")
@@ -99,17 +100,24 @@ def test_capability_positive_fixture_fires_only_its_rule_and_clean_fixture_is_si
     cap = reg.capabilities[cap_id]
     repo = repo_root()
     pos, clean = repo / cap["fixtures"]["positive"], repo / cap["fixtures"]["clean"]
-    hit = run_registered_tool(reg, "semgrep", pos, cap["rule_pack"], TOOL_ROOT, load_limits(), targets=_all_files(pos))
-    assert {o["rule_id"] for o in hit.observations} == {cap["rule_id"]}
-    assert {o["locator"]["path"] for o in hit.observations} == {p for p in _all_files(pos) if p.endswith((".js", ".ts", ".py"))}
-    assert {o["weakness_id"] for o in hit.observations} == {cap["weakness_id"]}
-    none = run_registered_tool(reg, "semgrep", clean, cap["rule_pack"], TOOL_ROOT, load_limits(), targets=_all_files(clean))
+    with tempfile.TemporaryDirectory() as d:  # the check's own rules, assembled for this one check only
+        rules = assemble_rule_dir(reg, [cap_id], Path(d))
+        # one folder for this check, holding its rule and nothing else
+        assert _all_files(rules) == [f"{cap_id}/{Path(reg.rules[cap['rule_id']]['file']).name}"]
+        hit = run_registered_tool(reg, "semgrep", pos, "configuration", TOOL_ROOT, load_limits(),
+                                  targets=_all_files(pos), rules_dir=rules)
+        assert {o["rule_id"] for o in hit.observations} == {cap["rule_id"]}
+        assert {o["locator"]["path"] for o in hit.observations} == {p for p in _all_files(pos) if p.endswith((".js", ".ts", ".py"))}
+        assert {o["weakness_id"] for o in hit.observations} == {cap["weakness_id"]}
+        none = run_registered_tool(reg, "semgrep", clean, "configuration", TOOL_ROOT, load_limits(),
+                                   targets=_all_files(clean), rules_dir=rules)
     assert none.observations == [] and set(none.scanned_paths) == set(_all_files(clean))  # read, and found nothing
 
 
 # ---- ignored repository scanner settings ---------------------------------------------------------------------
 
-POSITIVE = (repo_root() / "rules/configuration/fixtures/wk-014/positive/app.js").read_text()  # weak setting on line 4
+_CAP_014 = load_registry().capabilities["CAP-WK-014-express-session-httponly"]["fixtures"]["positive"]
+POSITIVE = (repo_root() / _CAP_014 / "app.js").read_text()  # weak setting on line 4
 HOSTILE = {
     ".semgrepignore": "*\n!.semgrepignore\n",  # tries to hide everything
     ".gitignore": "app.js\nsrc/\n",
