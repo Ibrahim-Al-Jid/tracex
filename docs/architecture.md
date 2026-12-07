@@ -132,7 +132,7 @@ are a starting point to argue with; the useful output is the shape of the curve 
    request's own is open.
 4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.
    Same fix as #40, applied to the list.
-5. Finalize still expands the archive in memory under `zip_max_expanded_bytes` (recorded in `known-gaps.md`), which caps
+5. Finalize still expands the archive in memory under `zip_max_expanded_bytes` (recorded in `docs/gaps.md`), which caps
    concurrent finalizes per instance regardless of the upload path.
 
 **How to run it.** The harness is in [`loadtest/`](../loadtest/README.md): k6 against `compose.yaml`, with the rates
