@@ -1,0 +1,57 @@
+name: Refresh screenshot baselines
+
+# Temporary. Runs the screenshot spec with --update-snapshots on a runner that
+# matches the one web-e2e uses, and uploads the result. Delete this file before
+# the pull request is final; nothing temporary gets merged.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-screenshot-baselines
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Record the browser version
+        run: |
+          {
+            echo "### Browser versions"
+            echo ""
+            echo "- Playwright: $(npx playwright --version)"
+            node -e '
+              const {chromium} = require("@playwright/test");
+              const {execFileSync} = require("child_process");
+              const exe = chromium.executablePath();
+              console.log("- Playwright Chromium: " + execFileSync(exe, ["--version"]).toString().trim());
+            '
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Rewrite every screenshot baseline
+        run: npx playwright test e2e/screenshots.spec.ts --update-snapshots=all
+      - name: List which baseline files changed
+        if: always()
+        run: |
+          {
+            echo "### Baselines that differ from the committed ones"
+            echo ""
+            git status --porcelain -- e2e/screenshots.spec.ts-snapshots | sed 's/^/    /' || true
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshot-baselines
+          path: frontend/e2e/screenshots.spec.ts-snapshots
+          if-no-files-found: error
