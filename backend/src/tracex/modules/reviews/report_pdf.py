@@ -30,8 +30,12 @@ CHAR_WIDTH: Final = 0.5
 
 NOT_RECORDED: Final = "not recorded at scan time"
 
-#: Room a right-aligned cell keeps from the right edge of its column, so a count does not touch the prose beside it.
-RIGHT_PAD: Final = 10.0
+#: The first report schema in which publish guarantees a limitation line for every check that did not run.
+REPORT_SCHEMA_WITH_REASONS: Final = "report-2"
+
+#: Where the per-check detail lives, said once at the end: the paper carries the verdict, not the reference table.
+CLOSING_LINE: Final = "Every check, and why it failed, was skipped or did not apply, is in the app."
+
 
 
 @dataclass(frozen=True)
@@ -50,17 +54,12 @@ class Table:
     columns: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
     widths: tuple[float, ...]
-    #: One per column, "left" or "right". A count is right-aligned so it sits under the end of its heading instead of
-    #: drifting away from it; prose stays left-aligned.
-    align: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if len(self.columns) != len(self.widths):
             raise ValueError("every column needs a width")
         if any(len(row) != len(self.columns) for row in self.rows):
             raise ValueError("every row needs one cell per column")
-        if self.align and len(self.align) != len(self.columns):
-            raise ValueError("every column needs an alignment when one is given")
 
 
 @dataclass(frozen=True)
@@ -76,6 +75,8 @@ class Document:
     header: tuple[Line, ...]
     sections: tuple[Section, ...]
     footer_left: str
+    #: What pages after the first say at the top: the report is identifiable without repeating the whole title block.
+    running_header: str = ""
 
 
 # --- the document, built from the body only
@@ -114,6 +115,10 @@ def _location(locator: dict[str, Any]) -> str:
     return path
 
 
+#: Worst first, so the summary line can name the highest severity a run produced.
+_SEVERITY_RANK: Final = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1, "none": 0}
+
+
 def _finding_ref(finding: dict[str, Any]) -> str:
     return str(finding.get("finding_id") or "")[:8]
 
@@ -138,19 +143,6 @@ def _validation_words(finding: dict[str, Any]) -> str:
     return words
 
 
-def _coverage_table(body: dict[str, Any]) -> Table | None:
-    records = (body.get("coverage") or {}).get("records") or []
-    if not records:
-        return None
-    rows = tuple(
-        (str(r.get("check_id") or ""), str(r.get("state") or ""), str(r.get("eligible_count", "")),
-         str(r.get("reviewed_count", "")), str(r.get("reason") or ""))
-        for r in records
-    )
-    return Table(("Check", "State", "Eligible", "Reviewed", "Reason"), rows,
-                 (176.0, 70.0, 54.0, 62.0, 137.0), ("left", "left", "right", "right", "left"))
-
-
 def _findings_table(findings: list[dict[str, Any]]) -> Table | None:
     if not findings:
         return None
@@ -164,15 +156,28 @@ def _findings_table(findings: list[dict[str, Any]]) -> Table | None:
                  rows, (52.0, 58.0, 50.0, 58.0, 46.0, 66.0, 52.0, 117.0))
 
 
-def _exclusions_table(body: dict[str, Any], cap: int = 30) -> tuple[Table | None, tuple[Line, ...]]:
+def _summary_line(findings: list[dict[str, Any]]) -> Line:
+    """One plain sentence: how many, how bad, and where the first one is. No counts a reader has to add up."""
+    if not findings:
+        return Line("No findings.", size=10.0, bold=True)
+    worst = max((str(f.get("severity") or "") for f in findings), key=lambda word: _SEVERITY_RANK.get(word, -1),
+                default="")
+    first = findings[0]
+    where = _location(first.get("locator") or {})
+    noun = "finding" if len(findings) == 1 else "findings"
+    return Line(f"{len(findings)} {noun}, worst severity {worst or 'unknown'}, first in {where}.", size=10.0, bold=True)
+
+
+def _exclusion_line(body: dict[str, Any]) -> Line | None:
+    """One line, only when something was excluded, so a reader knows the review did not cover everything."""
     exclusions = body.get("exclusions") or []
     if not exclusions:
-        return None, ()
-    rows = tuple((str(e.get("path") or e.get("target") or "?"), str(e.get("reason") or "")) for e in exclusions[:cap])
-    lines: tuple[Line, ...] = ()
-    if len(exclusions) > cap:
-        lines = (Line(f"{len(exclusions) - cap} more excluded path(s) are in the JSON report."),)
-    return Table(("Path", "Reason"), rows, (220.0, 279.0)), lines
+        return None
+    paths = [str(e.get("path") or e.get("target") or "?") for e in exclusions]
+    shown = ", ".join(paths[:3])
+    more = f" and {len(paths) - 3} more" if len(paths) > 3 else ""
+    noun = "path was" if len(paths) == 1 else "paths were"
+    return Line(f"{len(paths)} {noun} excluded from this run: {shown}{more}.")
 
 
 def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple[Line, ...]:
@@ -194,55 +199,9 @@ def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]]) -> tupl
         sentence = f"every registered check ran, and {not_applicable} did not apply to this source"
     else:
         sentence = "every registered check ran on this source"
-    lines.append(Line(f"Coverage: {sentence}. See Coverage for each check."))
+    # No pointer to a Coverage section: the paper does not carry one, and the closing line says where it is.
+    lines.append(Line(f"Coverage: {sentence}."))
     return tuple(lines)
-
-
-def _provenance_lines(body: dict[str, Any]) -> tuple[Line, ...]:
-    index = body.get("code_index") or {}
-    model = body.get("model") or {}
-    manifest = body.get("manifest") or {}
-    files_by_state = index.get("files_by_state") or {}
-    states = "(" + ", ".join(f"{k} {v}" for k, v in sorted(files_by_state.items())) + ")" if files_by_state else ""
-    models = ", ".join(model.get("models") or [])
-    return (
-        Line(f"Report schema: {body.get('schema_version') or 'unknown'}"),
-        Line(f"Snapshot digest: {body.get('snapshot_digest') or 'unknown'}"),
-        Line(f"Artifact version: {body.get('artifact_version_id') or NOT_RECORDED}"),
-        Line(f"Code index: {index.get('files', 0)} file(s) {states}, {index.get('symbols', 0)} symbol(s), "
-             f"{index.get('routes', 0)} route(s), {index.get('edges', 0)} edge(s), "
-             f"{len(index.get('unresolved_edges') or {})} unresolved kind(s)"),
-        Line(f"External modules: {len(index.get('external_modules') or [])}"),
-        Line(f"Model: {model.get('provider') or 'none configured'}"
-             + (f", {models}" if models else "")
-             + f", {model.get('calls', 0)} call(s), {model.get('charged_tokens', 0)} token(s)"
-             + (", stopped at its budget" if model.get("stopped") else "")),
-        Line(f"Manifest: classifier {manifest.get('classifier_version') or 'unknown'}, "
-             f"config digest {str(manifest.get('config_digest') or 'unknown')[:16]}"),
-    )
-
-
-def _comparison_lines(body: dict[str, Any]) -> tuple[Line, ...]:
-    comparison = body.get("comparison") or {}
-    previous = comparison.get("previous_run_id")
-    if not previous:
-        return (Line("First run for this asset; nothing to compare."),)
-    return (Line(
-        f"Previous run {str(previous)[:8]}: {comparison.get('new', 0)} new, {comparison.get('persisting', 0)} persisting, "
-        f"{comparison.get('reopened', 0)} reopened, {len(comparison.get('not_observed') or [])} not observed, "
-        f"{len(comparison.get('not_comparable') or [])} not comparable"),)
-
-
-def _fallback_section(body: dict[str, Any]) -> Section | None:
-    fallbacks = body.get("fallbacks") or []
-    if not fallbacks:
-        return None
-    rows = tuple((str(f.get("unit") or ""), str(f.get("reason") or ""), str(f.get("model_calls", "")),
-                  str(f.get("charged_tokens", "")), str(f.get("message") or "")) for f in fallbacks)
-    return Section("Degraded model steps",
-                   lines=(Line("These steps were answered by the deterministic fallback instead of a model."),),
-                   tables=(Table(("Unit", "Reason", "Calls", "Tokens", "Message"), rows,
-                                 (110.0, 90.0, 40.0, 45.0, 214.0)),))
 
 
 def _slug(text: str) -> str:
@@ -274,6 +233,24 @@ def file_name(body: dict[str, Any], ordinal: int) -> str:
     return f"TraceX-{slug}-{day}{suffix}.pdf"
 
 
+def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
+    """Refuse to draw a verdict count whose reason is nowhere on the paper.
+
+    Since report-2 the publish path guarantees a limitation line for every check that did not execute and did not
+    simply not apply (the backstop in the pipeline names any the specific lines missed). The paper no longer carries the
+    coverage table, so that guarantee is the only place the reason can appear. If a body breaks it, the render fails
+    and names the check, rather than printing a count a reader cannot explain. Bodies from before report-2 predate the
+    guarantee and are rendered as they are.
+    """
+    if str(body.get("schema_version") or "") != REPORT_SCHEMA_WITH_REASONS:
+        return
+    named = "\n".join(limitations)
+    missing = [str(rec.get("check_id")) for rec in (body.get("coverage") or {}).get("records") or []
+               if rec.get("state") not in ("executed", "not_applicable") and str(rec.get("check_id")) not in named]
+    if missing:
+        raise ValueError(f"no limitation line names why these checks did not run: {', '.join(sorted(missing))}")
+
+
 def _footer_text(project_block: Any) -> str:
     """What every page's footer says. A schema id belongs inside the report, not in a line a reader sees on each page."""
     recorded = project_block.get("name") if isinstance(project_block, dict) else None
@@ -292,13 +269,17 @@ def _clause_breaks(text: str) -> list[int]:
     """
     breaks: list[int] = []
     depth = 0
+    last = 0
     for index, char in enumerate(text):
         if char in "([{":
             depth += 1
         elif char in ")]}":
             depth = max(0, depth - 1)
-        elif char in ";:" and depth == 0 and text[index + 1:index + 2] == " ":
+        # A break right after a two-word lead ("semgrep:") would leave a stub line of its own, which reads worse than
+        # the wall it replaced, so a break also needs a run of text behind it.
+        elif char in ";:" and depth == 0 and text[index + 1:index + 2] == " " and index - last >= 24:
             breaks.append(index + 1)
+            last = index + 1
     return breaks
 
 
@@ -317,9 +298,10 @@ def _limitation_lines(number: int, text: str) -> tuple[Line, ...]:
     pieces.append(text[start:])
     pieces = [piece for piece in pieces if piece]
     if len(pieces) < 2 or " ".join(pieces) != text:
-        return (Line(f"{number}. {text}", keep_together=True),)
+        return (Line(f"{number}. {text}", size=8.5, keep_together=True),)
     head, *rest = pieces
-    return (Line(f"{number}. {head}", keep_together=True),) + tuple(Line(piece, indent=14.0) for piece in rest)
+    return (Line(f"{number}. {head}", size=8.5, keep_together=True),) + tuple(
+        Line(piece, size=8.5, indent=14.0) for piece in rest)
 
 
 def build_document(body: dict[str, Any]) -> Document:
@@ -341,7 +323,11 @@ def build_document(body: dict[str, Any]) -> Document:
         Line(f"Status: {body.get('status') or 'unknown'}"),
     )
 
-    sections: list[Section] = [Section("Verdict", lines=_verdict_lines(body, findings))]
+    verdict = (_summary_line(findings), *_verdict_lines(body, findings))
+    exclusion = _exclusion_line(body)
+    if exclusion is not None:
+        verdict = (*verdict, exclusion)
+    sections: list[Section] = [Section("Verdict", lines=verdict)]
 
     findings_table = _findings_table(findings)
     if findings_table is not None:
@@ -366,32 +352,21 @@ def build_document(body: dict[str, Any]) -> Document:
     if detail_lines:
         sections.append(Section("Finding detail", lines=tuple(detail_lines)))
 
-    coverage = _coverage_table(body)
-    if coverage is not None:
-        sections.append(Section("Coverage",
-                                lines=(Line("Every registered check this run considered, printed in full and never "
-                                            "summarised away."),),
-                                tables=(coverage,)))
-
     limitations = [str(x) for x in (body.get("limitations") or [])]
+    _require_reasons(body, limitations)
     if limitations:
         sections.append(Section("Limitations", lines=tuple(
             line for n, text in enumerate(limitations, start=1) for line in _limitation_lines(n, text))))
 
-    exclusions_table, exclusion_lines = _exclusions_table(body)
-    if exclusions_table is not None:
-        sections.append(Section("Exclusions", lines=exclusion_lines, tables=(exclusions_table,)))
-
-    sections.append(Section("Change since the previous run", lines=_comparison_lines(body)))
-    sections.append(Section("How this report was produced", lines=_provenance_lines(body)))
-
-    fallback = _fallback_section(body)
-    if fallback is not None:
-        sections.append(fallback)
+    # The coverage table, the snapshot digest, the artifact version, the code index, the model and the manifest are
+    # not on the paper: the app is the detailed reference, and the report says so in one line rather than claiming a
+    # completeness two pages cannot carry.
+    sections.append(Section("", lines=(Line(CLOSING_LINE, size=8.5),)))
 
     return Document(title=f"TraceX scan report {str(body.get('scan_id') or '')[:8]}".strip(),
                     header=header, sections=tuple(sections),
-                    footer_left=_footer_text(project_block))
+                    footer_left=_footer_text(project_block),
+                    running_header=f"{project} - scan {str(body.get('scan_id') or '')[:8]}")
 
 
 # --- the page layout and the file
@@ -440,7 +415,12 @@ class _Layout:
         self.page = _Page()
         self.pages.append(self.page)
         self.y = PAGE_HEIGHT - MARGIN
-        self._header()
+        if self.document.running_header:
+            self.page.ops.append((MARGIN, self.y, self.document.running_header, 9.0, False))
+            self.y -= 14.0
+            self.page.rules.append((self.y + 4.0, MARGIN, PAGE_WIDTH - MARGIN))
+            self.y -= 8.0
+            self._header_height = 0.0
 
     def _room(self, height: float) -> None:
         if self.y - height < BOTTOM:
@@ -458,9 +438,10 @@ class _Layout:
 
     def section(self, section: Section) -> None:
         self._room(60.0)
-        self.y -= 6.0
-        self.page.ops.append((MARGIN, self.y, section.title, 12.5, True))
-        self.y -= 16.0
+        if section.title:
+            self.y -= 6.0
+            self.page.ops.append((MARGIN, self.y, section.title, 12.5, True))
+            self.y -= 16.0
         for line in section.lines:
             if not line.text:
                 self.y -= 6.0
@@ -478,26 +459,33 @@ class _Layout:
 
     def table(self, table: Table) -> None:
         self._room(40.0)
-        self._row(table.columns, table.widths, 9.0, True, table.align)
-        self.page.rules.append((self.y + 9.0, MARGIN, MARGIN + sum(table.widths)))
+        self._table_head(table)
         for row in table.rows:
-            self._row(row, table.widths, 8.5, False, table.align)
+            # A row that does not fit moves the table to a new page, and the headings go with it: a reader on page 2
+            # must be able to tell what the columns are.
+            if self.y - self._row_height(row, table.widths, 8.5, False) < BOTTOM:
+                self._new_page()
+                self._table_head(table)
+            self._row(row, table.widths, 8.5, False)
 
-    def _row(self, cells: tuple[str, ...], widths: tuple[float, ...], size: float, bold: bool,
-             align: tuple[str, ...] = ()) -> None:
+    def _table_head(self, table: Table) -> None:
+        self._row(table.columns, table.widths, 9.0, True)
+        self.page.rules.append((self.y + 9.0, MARGIN, MARGIN + sum(table.widths)))
+
+    def _row_height(self, cells: tuple[str, ...], widths: tuple[float, ...], size: float, bold: bool) -> float:
         wrapped = [_wrap(cell, width - 6.0, size, bold) for cell, width in zip(cells, widths, strict=True)]
-        height = max(len(w) for w in wrapped) * (size + 3.0) + 4.0
+        return max(len(w) for w in wrapped) * (size + 3.0) + 4.0
+
+    def _row(self, cells: tuple[str, ...], widths: tuple[float, ...], size: float, bold: bool) -> None:
+        wrapped = [_wrap(cell, width - 6.0, size, bold) for cell, width in zip(cells, widths, strict=True)]
+        height = self._row_height(cells, widths, size, bold)
         self._room(height)
         top = self.y
         x = MARGIN
-        for index, (lines, width) in enumerate(zip(wrapped, widths, strict=True)):
+        for lines, width in zip(wrapped, widths, strict=True):
             yy = top
             for piece in lines:
-                left = x
-                if align and align[index] == "right":
-                    # The count ends inside its column, under the end of its heading, with room before the next one.
-                    left = x + width - RIGHT_PAD - len(piece) * size * CHAR_WIDTH
-                self.page.ops.append((left, yy, piece, size, bold))
+                self.page.ops.append((x, yy, piece, size, bold))
                 yy -= size + 3.0
             x += width
         self.y = top - height

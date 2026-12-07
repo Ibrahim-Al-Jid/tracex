@@ -115,11 +115,56 @@ def test_a_body_with_recorded_names_prints_them() -> None:
     assert report_pdf.NOT_RECORDED not in text
 
 
-def test_the_coverage_table_is_printed_in_full() -> None:
+def test_a_failed_check_with_no_reason_on_the_page_fails_the_render() -> None:
+    """The paper prints a count; if nothing on it says why, the render must fail rather than show the number alone."""
+    body = _body()
+    body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
+                                        "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
+    body["limitations"] = ["a limitation that names nothing in particular"]
+    with pytest.raises(ValueError, match="CAP-WK-001-express-session"):
+        report_pdf.build_document(body)
+    # An older body predates the guarantee and still renders.
+    old = dict(body, schema_version="report-1")
+    assert report_pdf.build_document(old).sections
+
+
+def test_the_reason_a_failed_check_did_not_run_is_on_the_page() -> None:
+    body = _body()
+    body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
+                                        "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
+    body["limitations"] = ["check CAP-WK-002-pypi-lockfile did not run: no lockfile",
+                           "check CAP-WK-001-express-session did not run: semgrep: exit 1"]
+    drawn = _pdf_text(report_pdf.render_body(json.dumps(body)))
+    assert "check CAP-WK-001-express-session did not run: semgrep: exit 1" in drawn
+
+
+def test_the_exclusion_line_appears_only_when_something_was_excluded() -> None:
+    body = _body()
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    assert not any("excluded from this run" in line.text for line in verdict.lines)
+
+    body["exclusions"] = [{"path": f"vendor/pkg{n}.js", "reason": "vendored"} for n in range(6)]
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    line = next(line.text for line in verdict.lines if "excluded from this run" in line.text)
+    assert line.startswith("6 paths were excluded from this run: vendor/pkg0.js, vendor/pkg1.js, vendor/pkg2.js")
+    assert line.endswith("and 3 more.")
+    # One line, never a table.
+    assert "\n" not in line
+
+
+def test_the_paper_carries_no_coverage_table_and_no_technical_identifiers() -> None:
+    """Two pages carry the verdict and the findings; the app is the reference for per-check detail."""
     body = _body()
     document = report_pdf.build_document(body)
-    coverage = next(s for s in document.sections if s.title == "Coverage")
-    assert len(coverage.tables[0].rows) == len(body["coverage"]["records"])
+    titles = [s.title for s in document.sections]
+    assert "Coverage" not in titles and "Exclusions" not in titles
+    drawn = _pdf_text(report_pdf.render_body(json.dumps(body)))
+    for gone in ("Eligible", "Reviewed", "Snapshot digest", "Report schema", "Manifest:", "Code index"):
+        assert gone not in drawn, gone
+    assert report_pdf.CLOSING_LINE in drawn
+    # The JSON still carries every coverage record: only the paper leaves it out.
+    exported = build_export(json.dumps(body, sort_keys=True, separators=(",", ":")), "d" * 64)
+    assert exported["report"]["coverage"]["records"] == body["coverage"]["records"]
 
 
 def test_the_verdict_names_skipped_and_not_applicable_separately() -> None:
@@ -129,7 +174,7 @@ def test_the_verdict_names_skipped_and_not_applicable_separately() -> None:
     sentence = next(line.text for line in verdict.lines if line.text.startswith("Coverage:"))
     assert "3 skipped" in sentence
     assert "7 not applicable" in sentence
-    assert "See Coverage" in sentence
+    assert "See Coverage" not in sentence
     # The old wording counted only the skipped checks, so a reader saw 3 next to "not_applicable 7" and had to guess.
     assert "did not run" not in sentence
 
@@ -233,20 +278,11 @@ def test_the_footer_keeps_to_the_report_name_when_no_name_was_recorded() -> None
     assert report_pdf.build_document(body).footer_left == "TraceX scan report"
 
 
-def test_the_count_columns_are_right_aligned_and_fit_the_page() -> None:
-    document = report_pdf.build_document(_body())
-    coverage = next(s for s in document.sections if s.title == "Coverage")
-    table = coverage.tables[0]
-    assert table.columns[2:4] == ("Eligible", "Reviewed")
-    assert table.align[2:4] == ("right", "right")
-    assert table.align[0] == "left"
-    assert sum(table.widths) <= report_pdf.CONTENT_WIDTH
-
-
 def test_a_long_limitation_is_broken_for_display_without_changing_the_string() -> None:
     text = ("risk is a rule-based policy: severity comes from the reviewed record, plus signals from a pinned "
             "snapshot; no CVSS vector is produced, and exposure is a declaration the owner makes")
     body = _body(limitations=[text])
+    body["coverage"] = {"counts": {"executed": 1}, "records": []}
     section = next(s for s in report_pdf.build_document(body).sections if s.title == "Limitations")
     drawn = [line.text for line in section.lines]
     assert len(drawn) > 1
@@ -259,8 +295,9 @@ def test_a_long_limitation_is_broken_for_display_without_changing_the_string() -
 def test_a_clause_break_inside_a_parenthesis_is_not_taken() -> None:
     text = ("exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
             "no formal licence text exists as of 2026-12-02) from pinned snapshots")
-    section = next(s for s in report_pdf.build_document(_body(limitations=[text])).sections
-                   if s.title == "Limitations")
+    body = _body(limitations=[text])
+    body["coverage"] = {"counts": {"executed": 1}, "records": []}
+    section = next(s for s in report_pdf.build_document(body).sections if s.title == "Limitations")
     drawn = [line.text for line in section.lines]
     pieces = [drawn[0].split(". ", 1)[1], *drawn[1:]]
     # Still verbatim.
@@ -268,11 +305,24 @@ def test_a_clause_break_inside_a_parenthesis_is_not_taken() -> None:
     # The semicolon inside the parenthesis is not a break point, and no piece opens a bracket it does not close.
     assert all(not piece.endswith("requested;") for piece in pieces)
     assert all(piece.count("(") == piece.count(")") for piece in pieces)
-    assert text in _pdf_text(report_pdf.render_body(json.dumps(_body(limitations=[text]))))
+    assert text in _pdf_text(report_pdf.render_body(json.dumps(body)))
+
+
+def test_a_table_that_runs_over_repeats_its_headings_on_the_next_page() -> None:
+    """A reader on page 2 must be able to tell what the columns are."""
+    findings = [_finding(finding_id=f"{n:08d}-1111-2222-3333-444455556666", weakness_id=f"WK-{n:03d}",
+                         weakness_name=f"Weakness {n}") for n in range(1, 41)]
+    body = _body(findings=findings)
+    body["coverage"] = {"counts": {"executed": 1}, "records": []}
+    pdf = report_pdf.render_body(json.dumps(body))
+    drawn = _pdf_text(pdf)
+    assert "Page 2 of" in drawn
+    assert drawn.count("Confidence") >= 2, "the findings headings must appear on the page the table continues onto"
 
 
 def test_a_long_body_breaks_into_pages_without_losing_a_limitation() -> None:
     body = _body(limitations=[f"limitation {n}: " + "detail " * 12 for n in range(1, 61)])
+    body["coverage"] = {"counts": {"executed": 1}, "records": []}
     pdf = report_pdf.render_body(json.dumps(body))
     drawn = _pdf_text(pdf)
     assert "Page 2 of" in drawn or "Page 3 of" in drawn
