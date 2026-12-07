@@ -187,11 +187,12 @@ def test_exclusions_and_inapplicable_checks_are_reported_with_reasons(fresh_db_u
 
 
 @needs_tool
-def test_repository_without_javascript_runs_no_tool_and_every_check_is_not_applicable(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_not_applicable(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
     state, rep, cov = _run_zip(fresh_db_url, tmp_path, {"main.py": "print(1)\n", "README.md": "x\n"})
     assert state == "completed" and rep["findings"] == []
     # a repository with no JavaScript: the Semgrep checks have nothing in a supported language, the package.json
-    # check has no package.json, and the dependency task is skipped for want of a lockfile (R1.2 C3/C4, C6)
+    # check has no package.json, and the dependency task is skipped for want of a lockfile (R1.2 C3/C4, C6).
+    # gitleaks reads every file whatever the language, so the two secrets checks execute on this tree as well.
     expected = {
         "CAP-WK-001-express-session": "not_applicable",
         "CAP-WK-014-express-session-httponly": "not_applicable",
@@ -203,6 +204,8 @@ def test_repository_without_javascript_runs_no_tool_and_every_check_is_not_appli
         "CAP-WK-017-npm-non-registry-dependency": "not_applicable",
         "CAP-WK-018-npm-insecure-lockfile-source": "not_applicable",
         "CAP-WK-019-npm-insecure-npmrc": "not_applicable",
+        "CAP-WK-025-aws-access-token": "executed",
+        "CAP-WK-025-generic-api-key": "executed",
     }
     assert {cid: cov[cid][0] for cid in expected} == expected
     assert all(v[0] == "not_applicable" for cid, v in cov.items() if cid not in expected)

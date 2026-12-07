@@ -393,12 +393,12 @@ def test_a_reclaimed_run_resumes_from_the_committed_unit_without_re_running_the_
     _crash_first_publish(monkeypatch)
     with pytest.raises(Crash):
         process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
-    assert calls["n"] == 1
+    assert calls["n"] == 2  # one call per tool in the static unit: semgrep and gitleaks
     job2 = _reclaim(eng)
     assert process_job(eng, job2, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
-    assert calls["n"] == 1  # the committed unit was reloaded, the tool never ran twice
+    assert calls["n"] == 2  # the committed unit was reloaded, neither tool ran twice
     with eng.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM tool_runs")).scalar_one() == 1
+        assert c.execute(text("SELECT count(*) FROM tool_runs")).scalar_one() == 2
         assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 1
         assert c.execute(text("SELECT count(*) FROM run_checkpoints WHERE stage_id='static_analysis'")).scalar_one() == 1
     rep = _report(eng)

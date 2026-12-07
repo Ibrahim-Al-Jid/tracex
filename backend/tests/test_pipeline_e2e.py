@@ -68,9 +68,11 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         assert tuple(risk) == ("medium", "P2", "high", "risk-policy-3")
         cov = {r.check_id: (r.state, r.reason) for r in c.execute(text("SELECT check_id, state, reason FROM coverage_records"))}
         # the fixture imports express-session and nothing else: both session-cookie checks ran, and the checks for the
-        # other middleware are not applicable, each with the package it would need named in the reason (R1.2 C6)
+        # other middleware are not applicable, each with the package it would need named in the reason (R1.2 C6).
+        # The two secrets checks apply to every file and gitleaks reads the whole tree, so they run here too (PR 3).
         executed = {check for check, (state, _) in cov.items() if state == "executed"}
-        assert executed == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly"}
+        assert executed == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly",
+                           "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"}
         assert cov["CAP-WK-001-express-session"] == ("executed", None)
         assert cov["CAP-WK-015-errorhandler-unconditional"][0] == "not_applicable"
         assert "errorhandler" in cov["CAP-WK-015-errorhandler-unconditional"][1]

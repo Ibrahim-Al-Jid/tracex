@@ -80,12 +80,15 @@ def test_the_clean_fixture_finds_nothing(fresh_db_url, tmp_path) -> None:
 
 
 @needs_tools
-def test_a_finding_in_a_tree_with_no_lockfile_is_reported_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
-    """The partial path, on its own fixture: a declared skip (no lockfile) and a real finding in the same run."""
+def test_a_finding_in_a_tree_whose_lockfile_the_tool_cannot_parse_is_reported_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
+    """The partial path, on its own fixture: a check that genuinely fails and a real finding in the same run."""
     eng, state = _run(fresh_db_url, tmp_path / "partial", REPO / "rules/secrets/fixtures/partial")
     assert state == "partial"
     report = _report(eng)
     findings = [f for f in report["findings"] if f["weakness_id"] == "WK-025"]
     assert findings and findings[0]["locator"]["path"] == "settings.py"
-    assert any("no supported lockfile" in text for text in report["limitations"])
+    # The gap is the failed check itself, named in the limitations with the tool's own reason. It is not a declared
+    # skip: the lockfile is there, the tool could not read it, and a run that hid that would claim coverage it lacks.
+    assert any("check CAP-WK-002-npm-lockfile did not run" in text for text in report["limitations"])
+    assert _coverage(eng)["CAP-WK-002-npm-lockfile"][0] == "failed"
     assert "AKIAQZ7X4LMN2PQRSTUV" not in str(report)
