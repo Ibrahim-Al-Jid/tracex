@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -12,6 +13,7 @@ import httpx2
 import openai
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
 
@@ -250,3 +252,41 @@ def test_model_connection_states_match_blueprint(env):  # noqa: F811
         c.execute(text("INSERT INTO model_connections(account_id,provider,secret_ref,status) VALUES (:a,'fake','r','verified')"),
                   {"a": acc})
     assert "ck_model_connections_status" in str(rejected.value)
+
+
+def test_two_publishes_on_one_day_are_numbered_and_a_failed_one_consumes_none(env):  # noqa: F811
+    """The number that names a downloaded file is stamped at publish, so two reports cannot share it and a publish
+    that fails leaves the next one where it was."""
+    eng, store, login = env
+    cl, h = login("a")
+    reg, limits = load_registry(), load_limits()
+    pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
+
+    def publish(key: str) -> int:
+        upload = cl.post(f"/v1/projects/{pid}/upload-intents", headers=h,
+                         json={"asset_id": aid, "expected_size": len(fixture_zip("positive")),
+                               "expected_digest": hashlib.sha256(fixture_zip("positive")).hexdigest()})
+        assert upload.status_code == 201, upload.text
+        assert cl.put(upload.json()["upload_url"], headers=h, content=fixture_zip("positive")).status_code == 204
+        assert cl.post(f"/v1/projects/{pid}/artifacts/finalize", headers=h,
+                       json={"intent_id": upload.json()["id"]}).status_code in (200, 201)
+        cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": key})
+        with eng.begin() as c:
+            job = leases.claim_next(c, "w1", NOW, 60)
+        process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW)
+        with eng.connect() as c:
+            return c.execute(text("SELECT ordinal FROM reports WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
+
+    assert publish("key-ord-0001") == 1
+    assert publish("key-ord-0002") == 2
+    # A publish that fails rolls back: the row it would have written is gone, so the next one takes the next number.
+    with eng.begin() as c:
+        before = c.execute(text("SELECT count(*) FROM reports WHERE project_id=:p"), {"p": pid}).scalar_one()
+    with pytest.raises(IntegrityError), eng.begin() as c:
+        c.execute(text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,"
+                       "report_date,ordinal) VALUES (:p,"
+                       "(SELECT id FROM review_runs WHERE project_id=:p LIMIT 1),1,:d,'inline:{}',current_date,1)"),
+                  {"p": pid, "d": "c" * 64})
+    with eng.connect() as c:
+        after = c.execute(text("SELECT count(*) FROM reports WHERE project_id=:p"), {"p": pid}).scalar_one()
+    assert after == before
