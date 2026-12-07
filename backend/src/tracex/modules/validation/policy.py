@@ -13,17 +13,22 @@ Evidence levels (a TraceX convention, Blueprint 05, not an external standard):
 * E4 independent verification in an authorised environment. Nothing in Phase 1 produces it.
 
 State: E0 is ``rejected``; E3 is ``validated``; everything between is ``needs_review``. A weakness with no predicates
-defined here cannot reach E3, because the Blueprint says other families stay disabled until their predicates and tests
-exist. The deterministic predicate all current checks fail is ``capability_supported``: every registered check is still
-``implemented``, so every rule-backed candidate is ``needs_review`` today, as it was before this policy existed.
+defined for it cannot reach E3, because the Blueprint says other families stay disabled until their predicates and tests
+exist. Which family a weakness uses is data (``engine/families.json``); the predicates themselves are here, because they
+are logic. The deterministic predicate all current checks fail is ``capability_supported``: nearly every registered check
+is still ``implemented``, so nearly every rule-backed candidate is ``needs_review`` today, as it was before this policy
+existed.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
+from tracex.core.limits import repo_root
 from tracex.infrastructure.observability.logging import scrub
 from tracex.intelligence.agents.contracts import ReviewerOutput
 
@@ -123,11 +128,78 @@ def _advisory_match(subject: Subject) -> Predicate:
                      else "the package, version or advisory id is missing")
 
 
+#: The families a weakness can use, and the predicates each one runs. The predicates are code because they are logic;
+#: which weakness uses which family is data, read below.
+FAMILY_PREDICATES_BY_FAMILY: dict[str, tuple[Callable[[Subject], Predicate], ...]] = {
+    "rule": (_rule_matched,),
+    "advisory": (_advisory_match,),
+    "none": (),
+}
+
+#: The mapping before it moved into data: the fallback for a tree that does not carry ``engine/families.json`` yet, and
+#: the table a test compares the shipped file against so the two cannot drift apart.
+BUILTIN_FAMILIES: dict[str, str] = {
+    "WK-001": "rule", "WK-002": "advisory", "WK-003": "rule", "WK-014": "rule", "WK-015": "rule",
+    "WK-016": "rule", "WK-017": "rule", "WK-018": "rule", "WK-019": "rule",
+}
+
+FAMILIES_FILE = Path("engine/families.json")
+
+
+@dataclass(frozen=True)
+class Families:
+    """Which family each weakness uses, and what was wrong with the file that said so."""
+
+    mapping: dict[str, str]
+    errors: tuple[str, ...]
+
+
+def load_families(root: Path | None = None) -> Families:
+    """Read ``engine/families.json``, falling back to the built-in mapping when the file is not in this tree.
+
+    Absent means the data has not landed in this tree yet, and gives the built-in mapping: a checkout from before the
+    move does not have the file, and the API image does not copy the engine folder. Present but wrong is an error and
+    never a fallback, because a typo in a family name must not quietly restore the old table. Errors are returned
+    instead of raised, the way the registry reports a bad catalogue, so one bad entry does not stop a run; the test
+    suite asserts the shipped file has none.
+    """
+    path = (root or repo_root()) / FAMILIES_FILE
+    if not path.is_file():
+        return Families(dict(BUILTIN_FAMILIES), ())
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return Families(dict(BUILTIN_FAMILIES), (f"{FAMILIES_FILE}: {exc}",))
+    errors: list[str] = []
+    declared = doc.get("families") if isinstance(doc, dict) else None
+    entries = doc.get("weaknesses") if isinstance(doc, dict) else None
+    if not isinstance(declared, dict) or not declared:
+        errors.append(f"{FAMILIES_FILE}: no families block")
+        declared = {}
+    if not isinstance(entries, dict) or not entries:
+        errors.append(f"{FAMILIES_FILE}: no weaknesses block")
+        entries = {}
+    for name in sorted(declared):
+        if name not in FAMILY_PREDICATES_BY_FAMILY:
+            errors.append(f"{FAMILIES_FILE}: family {name} has no predicates in code")
+    mapping: dict[str, str] = {}
+    for weakness_id, family in sorted(entries.items()):
+        if not isinstance(family, str) or family not in FAMILY_PREDICATES_BY_FAMILY:
+            errors.append(f"{FAMILIES_FILE}: {weakness_id} names family {family!r}, which has no predicates in code")
+        elif declared and family not in declared:
+            errors.append(f"{FAMILIES_FILE}: {weakness_id} uses family {family}, which the families block does not define")
+        else:
+            mapping[weakness_id] = family
+    if errors:
+        return Families(dict(BUILTIN_FAMILIES), tuple(errors))
+    return Families(mapping, ())
+
+
+FAMILIES = load_families()
+
 #: Family predicates by weakness. A weakness absent here has no defined predicates and cannot be validated.
-_RULE_FAMILY: tuple[Callable[[Subject], Predicate], ...] = (_rule_matched,)
 FAMILY_PREDICATES: dict[str, tuple[Callable[[Subject], Predicate], ...]] = {
-    "WK-001": _RULE_FAMILY, "WK-002": (_advisory_match,), "WK-003": _RULE_FAMILY, "WK-014": _RULE_FAMILY,
-    "WK-015": _RULE_FAMILY, "WK-016": _RULE_FAMILY, "WK-017": _RULE_FAMILY, "WK-018": _RULE_FAMILY, "WK-019": _RULE_FAMILY,
+    weakness_id: FAMILY_PREDICATES_BY_FAMILY[family] for weakness_id, family in FAMILIES.mapping.items()
 }
 
 
