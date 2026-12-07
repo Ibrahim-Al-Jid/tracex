@@ -900,9 +900,95 @@
       "tool_version": "2",
       "version": "1",
       "weakness_id": "WK-019"
+    },
+    "CAP-WK-025-aws-access-token": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
+        },
+        "positive": {
+          "settings.py": "eeffda9fdb8ff1abdbe9387276439d0534acc5330c00e67ab09c62b4cca2a495"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-025-aws-access-token",
+      "languages": [
+        "any"
+      ],
+      "limitations": null,
+      "rule_files": {},
+      "rule_id": "gitleaks.aws-access-token",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-025"
+    },
+    "CAP-WK-025-generic-api-key": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
+        },
+        "positive": {
+          "settings.py": "eeffda9fdb8ff1abdbe9387276439d0534acc5330c00e67ab09c62b4cca2a495"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-025-generic-api-key",
+      "languages": [
+        "any"
+      ],
+      "limitations": null,
+      "rule_files": {},
+      "rule_id": "gitleaks.generic-api-key",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-025"
     }
   },
   "rules": {
+    "gitleaks.aws-access-token": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "secrets",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-025"
+    },
+    "gitleaks.generic-api-key": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "secrets",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-025"
+    },
     "ic.npm.insecure-lockfile-source": {
       "builtin": true,
       "cwe": [
@@ -1108,6 +1194,48 @@
     }
   },
   "tools": {
+    "gitleaks": {
+      "argv": [
+        "{tool_root}/bin/gitleaks",
+        "detect",
+        "--source",
+        "/work/src",
+        "--config",
+        "/work/rules/gitleaks.toml",
+        "--report-format",
+        "json",
+        "--report-path",
+        "/work/out/gitleaks.json",
+        "--no-git",
+        "--redact",
+        "--exit-code",
+        "0",
+        "--log-level",
+        "error"
+      ],
+      "binary": {
+        "installed_by": "backend/Dockerfile.worker",
+        "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+        "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+      },
+      "builtin_rules": {
+        "gitleaks.aws-access-token": "WK-025",
+        "gitleaks.generic-api-key": "WK-025"
+      },
+      "id": "gitleaks",
+      "license": "MIT",
+      "name": "Gitleaks",
+      "notes": "The whole extracted source is scanned, not a list of files: a secret is found by looking at every file, and naming files one by one would make the caller the authority on where a secret can be. --no-git reads the tree and not a history, because an upload has no history. --redact makes the tool's own report carry no secret, and the normaliser drops the fields that could still carry one, so a finding names a path, a rule and a line and nothing else. The version is the one the repository's own CI pins (8.30.1, sha256 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb).",
+      "ok_exit_codes": [
+        0,
+        1
+      ],
+      "output_file": "gitleaks.json",
+      "profile": "static-offline",
+      "rule_pack": "secrets",
+      "target_mode": "source_tree",
+      "version": "8.30.1"
+    },
     "internal-checks": {
       "argv": [
         "/usr/bin/python3",
@@ -1458,6 +1586,34 @@
         "ic.npm.insecure-npmrc"
       ],
       "source_version": "internal-checks-2"
+    },
+    "WK-025": {
+      "capability_refs": [
+        "CAP-WK-025-aws-access-token",
+        "CAP-WK-025-generic-api-key"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "description": "A file in the uploaded source contains a value that looks like a credential: a cloud access key, an API key or a token. The finding names where it is and which rule matched, and never the value itself.",
+      "evidence_predicates": [
+        "a rule in the pinned gitleaks rule set matched a file in the extracted source",
+        "the file and line the match was read from"
+      ],
+      "family": "secrets",
+      "id": "WK-025",
+      "limitations": [
+        "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
+        "The scanner reads the uploaded tree, not its history, so a secret that was committed and later removed is not found.",
+        "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
+      ],
+      "name": "Secret committed in source",
+      "remediation": "Remove the value from the file, rotate it where it is used, and read it from the environment or a secret store instead. Removing it from the working tree is not enough on its own if the same value was ever committed.",
+      "rule_refs": [
+        "gitleaks.aws-access-token",
+        "gitleaks.generic-api-key"
+      ],
+      "source_version": "gitleaks-8.30.1"
     }
   }
 }

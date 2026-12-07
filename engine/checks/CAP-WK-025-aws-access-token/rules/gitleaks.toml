@@ -1,0 +1,7 @@
+# Config the secrets tool runs with inside the sandbox. The default ruleset is the rule set; there is no allowlist
+# here on purpose, so the capability fixtures are scanned like any other file. The repository's own scan uses the
+# root .gitleaks.toml, which allowlists the fixtures because they hold synthetic values.
+title = "TraceX secrets pack"
+
+[extend]
+useDefault = true
