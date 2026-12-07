@@ -326,7 +326,7 @@ jobs:
         run: docker compose down --volumes --remove-orphans
   # Scans the images the stack builds for fixable HIGH and CRITICAL vulnerabilities (scripts/image_scan.sh). Report-only
   # for now: the python, postgres, node and nginx base images are moving tags that carry fixed findings the repository
-  # cannot fix itself (docs/foundation/image-scan.md has the counts and the condition for making this block a merge).
+  # cannot fix itself (docs/operations.md has the counts and the condition for making this block a merge).
   # The script exits 0 on findings and when a scan cannot run, so a registry or advisory-database outage cannot turn
   # the pipeline red; the numbers are on the job's summary page.
   image-scan:
@@ -396,7 +396,7 @@ jobs:
       - run: python3 scripts/check_change_size.py "origin/${{ github.base_ref }}"
   # Every document that names a repository path must name one that exists (scripts/check_docs_paths.py). Strict: a stale
   # reference fails this job, it is not a warning. A document left pointing at a folder that moved is how
-  # docs/foundation/structure.md came to describe a move as in progress after it had landed, and the engine move touches
+  # docs/architecture.md came to describe a move as in progress after it had landed, and the engine move touches
   # 52 references at once, so this is the guard every later move is reviewed against. Standard library only, so no
   # install step: the check reads the tree it is standing in.
   docs-paths:

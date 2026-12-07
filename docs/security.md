@@ -1,8 +1,11 @@
 # Security
 
 How a request is authorized, what the tools and capabilities cover, and the hybrid path that reads source and
-dependencies through a model. This folds two folders that described one subject: `docs/security/` held the authorization
-matrix and the invariant map, `docs/security-analysis/` held the coverage matrix and the hybrid integration page.
+dependencies through a model.
+
+<!-- docs-paths: historical -->
+This page folds two folders that described one subject: `docs/security/` held the authorization matrix and the invariant
+map, and `docs/security-analysis/` held the coverage matrix and the hybrid integration page.
 
 The coverage matrix is generated from the engine and belongs to the evidence work; the authorization matrix is checked by
 `backend/scripts/export_authorization_matrix.py`.
