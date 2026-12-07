@@ -96,7 +96,7 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   const download = await downloadPromise;
   const path = await download.path();
   const exported = JSON.parse(readFileSync(path, "utf8"));
-  expect(exported.format).toBe("tracex-export-2");
+  expect(exported.format).toBe("tracex-export-3");
   expect(exported.report.coverage.records.length).toBe(rowCount);
 
   // Reload parity: the same stored report comes back.

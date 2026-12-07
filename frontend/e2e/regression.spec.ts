@@ -63,7 +63,7 @@ test("follows a running scan until it finishes, then opens the report and export
       : status()));
   });
   await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
-  await page.route("**/v1/projects/p1/scans/s1/export", (r) => r.fulfill(json(200, { format: "tracex-export-2", report })));
+  await page.route("**/v1/projects/p1/scans/s1/export", (r) => r.fulfill(json(200, { format: "tracex-export-3", report })));
 
   await page.goto("/projects/p1/scans/s1");
   await expect(page.getByRole("button", { name: "Cancel scan" })).toBeVisible();
@@ -82,7 +82,7 @@ test("follows a running scan until it finishes, then opens the report and export
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /Export JSON/ }).click();
   const file = await (await download).path();
-  expect(JSON.parse(readFileSync(file, "utf8")).format).toBe("tracex-export-2");
+  expect(JSON.parse(readFileSync(file, "utf8")).format).toBe("tracex-export-3");
 });
 
 test("shows a failed scan with its reason and no report link", async ({ page }) => {
