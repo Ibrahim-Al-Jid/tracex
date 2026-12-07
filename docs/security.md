@@ -292,15 +292,18 @@ One entry per check, as its record states it. A limitation is what the check can
 
 #### CAP-WK-025-aws-access-token
 
-- No limitation is recorded for this check.
+- Only the aws-access-token rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
 
 #### CAP-WK-025-generic-api-key
 
-- No limitation is recorded for this check.
+- Only the generic-api-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
 
 #### CAP-WK-026-dockerfile-root-user
 
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.
+- The check applies only when the snapshot holds a file named exactly Dockerfile. A Dockerfile under another name (a Containerfile, a Dockerfile.prod) is not checked: the check reports not applicable and trivy does not run, so a root user in such a file is neither reported nor counted.
 
 <!-- /generated: coverage-matrix -->
 
@@ -864,6 +867,8 @@ started on the extracted snapshot with no target list, because naming the files 
 authority on where a secret can be. A finding names the path, the rule and the line range; the matched value,
 the matched line and the commit author never leave the sandbox.
 
+<!-- record-blocks: current -->
+
 ### CAP-WK-025-aws-access-token
 
 ```json
@@ -897,7 +902,11 @@ the matched line and the commit author never leave the sandbox.
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
     "partial": "fixtures/partial"
-  }
+  },
+  "limitations": [
+    "Only the aws-access-token rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+    "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen."
+  ]
 }
 ```
 
@@ -933,12 +942,17 @@ the matched line and the commit author never leave the sandbox.
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean"
-  }
+  },
+  "limitations": [
+    "Only the generic-api-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+    "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen."
+  ]
 }
 ```
 
-The misconfiguration check reads Dockerfiles in the uploaded source with the same Trivy binary the image scan
-job uses. It is scoped to misconfiguration: the vulnerability scanner needs a database the sandbox cannot
+The misconfiguration check runs when the snapshot holds a file named exactly `Dockerfile`, and reads it with the
+same Trivy binary the image scan job uses; a Dockerfile under another name is not checked, and the check reports
+not applicable. It is scoped to misconfiguration: the vulnerability scanner needs a database the sandbox cannot
 fetch, and the image scan job owns that. Trivy's bundled checks are its own, so only the check a capability
 ships becomes a finding. The rest are not published, and they are not silent either: the run's limitations say
 how many findings fell outside registered capabilities and which check ids they were, count and ids only, and
@@ -977,9 +991,15 @@ the run is reported as partial rather than complete.
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
     "unmapped": "fixtures/unmapped"
-  }
+  },
+  "limitations": [
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.",
+    "The check applies only when the snapshot holds a file named exactly Dockerfile. A Dockerfile under another name (a Containerfile, a Dockerfile.prod) is not checked: the check reports not applicable and trivy does not run, so a root user in such a file is neither reported nor counted."
+  ]
 }
 ```
+
+<!-- /record-blocks: current -->
 
 ## Hybrid integration
 

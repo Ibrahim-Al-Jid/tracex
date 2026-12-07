@@ -934,7 +934,10 @@
       "languages": [
         "any"
       ],
-      "limitations": null,
+      "limitations": [
+        "Only the aws-access-token rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen."
+      ],
       "rule_files": {},
       "rule_id": "gitleaks.aws-access-token",
       "support_state": "implemented",
@@ -972,7 +975,10 @@
       "languages": [
         "any"
       ],
-      "limitations": null,
+      "limitations": [
+        "Only the generic-api-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen."
+      ],
       "rule_files": {},
       "rule_id": "gitleaks.generic-api-key",
       "support_state": "implemented",
@@ -1016,7 +1022,8 @@
         "dockerfile"
       ],
       "limitations": [
-        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted."
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.",
+        "The check applies only when the snapshot holds a file named exactly Dockerfile. A Dockerfile under another name (a Containerfile, a Dockerfile.prod) is not checked: the check reports not applicable and trivy does not run, so a root user in such a file is neither reported nor counted."
       ],
       "rule_files": {},
       "rule_id": "trivy.dockerfile-root-user",
