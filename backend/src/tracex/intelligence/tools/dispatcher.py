@@ -552,9 +552,48 @@ def _gitleaks(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], li
     return observations, []
 
 
+def _trivy(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    """One observation per failing misconfiguration, with the file and the lines the check read.
+
+    Trivy's report carries the check id, a title, a severity and the cause metadata, and it can carry the lines it read.
+    A finding needs the file, the check and the line: the lines themselves stay in the sandbox, because the point of the
+    finding is that a person opens the file, not that the product republishes it. Only checks a capability ships map to
+    a rule id; anything else keeps its own id and is dropped at the registry boundary, which is the existing rule for an
+    unknown rule.
+    """
+    if not isinstance(data, dict):
+        raise ToolFailure("tool_reported_unexpected_output", "trivy output is not an object", tool="trivy")
+    observations: list[dict[str, Any]] = []
+    for result in data.get("Results") or []:
+        if not isinstance(result, dict):
+            raise ToolFailure("tool_reported_unexpected_output", "trivy result is not an object", tool="trivy")
+        target = _strip_src(str(result.get("Target", "")))
+        for found in result.get("Misconfigurations") or []:
+            if not isinstance(found, dict) or found.get("Status") != "FAIL":
+                continue
+            check = found.get("ID")
+            if not isinstance(check, str) or not check or not target:
+                raise ToolFailure("tool_reported_unexpected_output", "trivy finding has no check or target", tool="trivy")
+            cause = found.get("CauseMetadata") or {}
+            observations.append({
+                "kind": "misconfiguration", "rule_id": _TRIVY_RULES.get(check, f"trivy.{check.lower()}"),
+                "weakness_id": None,
+                "locator": {"path": target, "start_line": cause.get("StartLine"), "end_line": cause.get("EndLine")},
+                "identity": f"{target}|{check}|{cause.get('StartLine')}",
+                "payload": {"check": check, "title": found.get("Title"), "severity": found.get("Severity")},
+            })
+    observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
+    # Trivy lists the files it found something in, not the files it read, so the scanned list stays empty.
+    return observations, []
+
+
+# The bundled checks a capability ships, by the id trivy reports. A check is a finding when one of these names it.
+_TRIVY_RULES = {"DS-0002": "trivy.dockerfile-root-user"}
+
+
 # One normalizer per registered tool: raw tool output -> (observations, scanned paths). The pipeline never sees raw output.
 NORMALIZERS: dict[str, Callable[[Any, dict[str, Any]], tuple[list[dict[str, Any]], list[str]]]] = {
-    "semgrep": _semgrep, "osv-scanner": _osv, "internal-checks": _internal, "gitleaks": _gitleaks,
+    "semgrep": _semgrep, "osv-scanner": _osv, "internal-checks": _internal, "gitleaks": _gitleaks, "trivy": _trivy,
 }
 
 
