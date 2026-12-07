@@ -71,6 +71,7 @@ const RULES: Record<string, RuleName> = {
   "WK-023": {
     title: "Python dependency from a non-registry source",
     meaning: "A requirement points at a URL, a VCS, a local path or an editable install, so it is not covered by registry integrity data or advisory matching.",
+  },
   "WK-025": {
     title: "Secret committed in source",
     meaning: "A file in the uploaded source contains a value that looks like a credential: a cloud access key, an API key or a token.",
