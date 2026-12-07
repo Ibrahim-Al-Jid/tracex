@@ -7,7 +7,7 @@ Canonical technical design for Foundation 0 and six cumulative development phase
 | Document | Ownership |
 |---|---|
 | [01-product](01-product.md) | Product requirements |
-| [02-architecture](../../TraceX_Blueprint/02-architecture.md) | System architecture |
+| [02-architecture](02-architecture.md) | System architecture |
 | [03-data-and-contracts](../../TraceX_Blueprint/03-data-and-contracts.md) | Data and interfaces |
 | [04-intelligence](../../TraceX_Blueprint/04-intelligence.md) | Planning, agents, tools and memory |
 | [05-security-analysis](../../TraceX_Blueprint/05-security-analysis.md) | Capabilities, evidence and risk |
