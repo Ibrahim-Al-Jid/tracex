@@ -1,0 +1,83 @@
+# TEMPORARY: runs the two real-path specs that time out with a trace on, and uploads it, so the page state at the
+# failure can be read. Deleted in the commit after it runs. It touches no other workflow.
+name: real-trace
+on:
+  push:
+    branches: [fix/red-ci]
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TRACEX_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      TRACEX_SESSION_SECRET: ci-only-secret-0123456789012345678901234567890123
+      TRACEX_OBJECT_STORE_DIR: /tmp/tracex-objects
+      TRACEX_SECRET_STORE_DIR: /tmp/tracex-secrets
+      TRACEX_ENVIRONMENT: development
+      TRACEX_COOKIE_SECURE: "false"
+      TRACEX_ALLOWED_ORIGINS: '["http://127.0.0.1:4173"]'
+      TRACEX_ANALYZER_TOOL_ROOT: /tmp/sg
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install --require-hashes -r backend/requirements.lock
+      - run: pip install --no-deps -e "backend[dev]"
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            /tmp/sg
+            /tmp/dl
+          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1
+      - name: Install the analyzer binaries the tests import
+        run: |
+          set -e
+          mkdir -p /tmp/sg/bin /tmp/dl
+          if [ ! -x /tmp/sg/bin/semgrep ]; then
+            /usr/bin/python3 -m venv /tmp/sg
+            /tmp/sg/bin/pip install semgrep==1.187.0
+          fi
+          if [ ! -s /tmp/dl/osv-scanner ]; then
+            curl -fsSL -o /tmp/dl/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          fi
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/dl/osv-scanner" | sha256sum -c -
+          install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
+      - run: cd backend && alembic upgrade head
+      - name: Start the API and one worker
+        run: |
+          mkdir -p "$TRACEX_OBJECT_STORE_DIR" "$TRACEX_SECRET_STORE_DIR"
+          nohup uvicorn --factory tracex.api.main:create --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+          nohup python -m tracex.worker.main > /tmp/worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/v1/health > /dev/null && exit 0 || sleep 1; done
+          echo "the API did not become healthy"
+          tail -50 /tmp/api.log
+          exit 1
+      - uses: actions/setup-node@v7
+        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: cd frontend && npm ci
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - run: cd frontend && npx playwright install --with-deps chromium
+      - name: The two real-path specs, with a trace
+        run: cd frontend && npx playwright test -c playwright.real.config.ts e2e/real/inventory.real.spec.ts e2e/real/model-scan.real.spec.ts --retries=0 --trace on
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-trace
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: warn
+      - if: always()
+        run: tail -n 100 /tmp/api.log /tmp/worker.log
