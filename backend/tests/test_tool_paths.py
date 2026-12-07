@@ -18,7 +18,7 @@ REPO = repo_root()
 def test_every_rules_path_a_tool_names_exists_inside_its_pack() -> None:
     reg = load_registry(REPO)
     assert not reg.errors
-    seen = 0
+    checked: list[tuple[str, str]] = []
     for tool in reg.tools.values():
         pack = tool.get("rule_pack")
         for arg in tool.get("argv", []):
@@ -28,10 +28,10 @@ def test_every_rules_path_a_tool_names_exists_inside_its_pack() -> None:
             inside = arg[len("/work/rules/"):]
             target = REPO / "rules" / pack / inside
             assert target.is_file(), f"{tool['id']} names {arg}, which is {target}, and it is not there"
-            seen += 1
-    # gitleaks' --config and trivy's --ignorefile are the two that name a file; semgrep's rules dir is built from
-    # its rule_pack, so it never appears as an argv path.
-    assert seen == 2
+            checked.append((tool["id"], arg))
+    # The secrets config is the one every branch of this work names; a tree tool's ignore file joins it where that
+    # tool exists. Semgrep's rules dir is built from its rule_pack, so it never appears as an argv path.
+    assert ("gitleaks", "/work/rules/gitleaks.toml") in checked
 
 
 def test_the_secrets_config_the_sandbox_binds_is_the_packs_and_not_the_repositorys() -> None:
