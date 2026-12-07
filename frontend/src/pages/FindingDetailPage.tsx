@@ -10,6 +10,7 @@ import { PageHeader } from "../components/ui/page-header";
 import { useSelectedReview } from "../features/findings/ReviewSelector";
 import { useFinding } from "../features/findings/hooks";
 import { PriorityOverride } from "../features/findings/PriorityOverride";
+import { CodeBlock } from "../features/reviews/CodeBlock";
 import { useProject } from "../features/projects/hooks";
 import { useReport } from "../features/reports/hooks";
 import { FindingTitle } from "../features/reviews/FindingTitle";
@@ -40,7 +41,10 @@ export function FindingDetailPage() {
   const first = finding.data?.evidence[0];
   const where = first === undefined ? null : locatorText(first.locator);
   const groups = groupEvidenceByLocation(finding.data?.evidence ?? []);
-  const suggested = report.data?.findings.find((f) => f.finding_id === findingId)?.suggested_resolution ?? null;
+  const reported = report.data?.findings.find((f) => f.finding_id === findingId);
+  const suggested = reported?.suggested_resolution ?? null;
+  // The report's own words about the blocks it could not keep, shown as written rather than counted here.
+  const blockNotes = report.data?.limitations.filter((l) => l.toLowerCase().includes("code block")) ?? [];
 
   return (
     <section aria-labelledby="finding-h">
@@ -126,6 +130,20 @@ export function FindingDetailPage() {
               </div>
             )}
           </section>
+
+          {report.data !== undefined && (
+            <section aria-labelledby="code-h" className="tx-panel mt-4 p-5">
+              <h2 id="code-h" className="text-base font-semibold">Code</h2>
+              <CodeBlock snippet={reported?.snippet} status={reported?.snippet_status} />
+              {blockNotes.length > 0 && (
+                <ul aria-label="Code block notes from the report" className="mt-3 space-y-1 text-xs text-fg-subtle">
+                  {blockNotes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
             <div className="tx-panel p-4">

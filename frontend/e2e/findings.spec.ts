@@ -125,3 +125,41 @@ test("a priority can be set with a reason, and undone from the toast", async ({ 
   expect(sent[1].reason.trim()).not.toBe("");
   expect(sent[1].key).not.toBe(sent[0].key);
 });
+
+test("the finding shows the code block the review kept, and the report's own note when it kept none", async ({ page }) => {
+  await review(page);
+  const one = report.findings[0];
+  await page.route("**/v1/projects/p1/scans/s1/report", (r) =>
+    r.fulfill(json(200, {
+      ...report,
+      limitations: ["code blocks: 1 finding(s) show no block (size_cap)"],
+      findings: [{
+        ...one,
+        snippet_status: "shown",
+        snippet: {
+          path: "server.js", start_line: 6, end_line: 6, digest: "c".repeat(64), masked_lines: 0,
+          verification: "digest_verified",
+          lines: [
+            { number: 5, text: "app.use(session({", offending: false },
+            { number: 6, text: "  cookie: { httpOnly: false },", offending: true },
+          ],
+        },
+      }],
+    })),
+  );
+  await page.route("**/v1/projects/p1/scans/s1/findings/f1", (r) =>
+    r.fulfill(json(200, {
+      finding_id: one.finding_id, occurrence_id: one.occurrence_id, weakness_id: one.weakness_id,
+      validation_state: one.validation_state, observation_state: "observed", severity: one.severity,
+      priority: one.priority, confidence: one.confidence, score: 62.5, evidence: one.evidence,
+    })),
+  );
+
+  await page.goto("/projects/p1/findings/f1?review=s1");
+  const code = page.getByRole("region", { name: "Code" });
+  await expect(code.getByText("lines 6-6")).toBeVisible();
+  await expect(code.getByText("digest-verified against the scan")).toBeVisible();
+  // The finding's own line is marked, and the report's sentence about the block it dropped is repeated as written.
+  await expect(code.locator('[data-offending="true"]')).toHaveCount(1);
+  await expect(code.getByText("code blocks: 1 finding(s) show no block (size_cap)")).toBeVisible();
+});
