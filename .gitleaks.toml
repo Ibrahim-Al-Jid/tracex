@@ -26,5 +26,7 @@ paths = [
   # SHA-256 digests, not credentials.
   '''^rules/configuration/manifest\.json$''',
   '''^backend/tests/fixtures/registry-baseline\.json$''',
+  # Capability fixture: a made-up AWS key shape the secrets tool must report without ever carrying the value.
+  '''^rules/secrets/fixtures/positive/.*$''',
   '''^evaluation/datasets/express-config-corpus/sources\.digests\.json$''',
 ]

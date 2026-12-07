@@ -1,8 +1,8 @@
-"""The registry the engine layout produces is the registry the older layout produced, for all 22 checks.
+"""The registry the engine layout produces is the registry the older layout produced, for every check the tree ships.
 
 The move of the detection knowledge into engine/ is only safe if it changes where a thing is written down and nothing
 else. This test reads the registry from whatever layout the tree has and compares it against a baseline generated from
-the layout before the move: the same 22 check ids, the same rule ids, the same applicability, the same weakness records
+the layout before the move: the same check ids, the same rule ids, the same applicability, the same weakness records
 and the same content in every rule file and every fixture.
 
 It runs before the older layout is deleted and keeps running afterwards, which is the point: the same test proves the
@@ -34,7 +34,7 @@ def test_the_baseline_covers_every_check_and_rule() -> None:
     reg = load_registry()
     assert set(base["checks"]) == set(reg.capabilities)
     assert set(base["rules"]) == set(reg.rules)
-    assert len(base["checks"]) == 22
+    assert len(base["checks"]) == len(reg.capabilities) >= 22
 
 
 def test_every_check_names_a_rule_file_of_its_own() -> None:
@@ -43,7 +43,8 @@ def test_every_check_names_a_rule_file_of_its_own() -> None:
         assert check["rule_id"] in base["rules"], f"{cid} names a rule the registry does not define"
         if base["rules"][check["rule_id"]]["builtin"]:
             # The tool definition is this rule's declaration: there is no rule file of its own to carry.
-            assert check["tool_id"] == "internal-checks" or check["tool_id"] == "osv-scanner", cid
+            assert check["tool_id"] in {"internal-checks", "osv-scanner", "gitleaks"}, cid  # tools whose rules are built in
+            assert not check["rule_files"], cid
         else:
             assert check["rule_files"], f"{cid} carries no rule file"
         for kind in ("positive", "clean"):
