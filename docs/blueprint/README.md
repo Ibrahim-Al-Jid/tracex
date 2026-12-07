@@ -10,7 +10,7 @@ Canonical technical design for Foundation 0 and six cumulative development phase
 | [02-architecture](02-architecture.md) | System architecture |
 | [03-data-and-contracts](03-data-and-contracts.md) | Data and interfaces |
 | [04-intelligence](04-intelligence.md) | Planning, agents, tools and memory |
-| [05-security-analysis](../../TraceX_Blueprint/05-security-analysis.md) | Capabilities, evidence and risk |
+| [05-security-analysis](05-security-analysis.md) | Capabilities, evidence and risk |
 | [06-platform-security](../../TraceX_Blueprint/06-platform-security.md) | Trust and authorization |
 | [07-testing](../../TraceX_Blueprint/07-testing.md) | Engineering tests and integration |
 | [08-delivery](../../TraceX_Blueprint/08-delivery.md) | Development phases and operations |
