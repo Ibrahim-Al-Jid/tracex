@@ -205,7 +205,13 @@ def file_sha256(path: Path) -> str:
 
 
 def digest_value(digest: str) -> str:
-    """The hash a record carries, which is written ``sha256:<hex>`` so a secret scanner does not read it as a key."""
+    """The hash a record carries, which is written ``sha256:<hex>`` so a secret scanner does not read it as a key.
+
+    The label is not cosmetic and an allowlist is not the fix. The detector fired on the word "credentials" in one rule
+    file's name, not on the hex: a bare hex under a name with no key-like word does not trip it. The label closes the
+    finding for any future file name containing key, token, secret, credential, auth, client, password or api, which is
+    why it is kept on both sides of the comparison rather than exempting a path.
+    """
     return digest.split(":", 1)[1] if digest.startswith("sha256:") else digest
 
 
