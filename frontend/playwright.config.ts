@@ -5,8 +5,9 @@ import { defineConfig } from "@playwright/test";
  * covers the browser behaviour unit tests cannot see: focus, navigation, reload parity and session expiry.
  */
 // Set TRACEX_BROWSERS=chromium,firefox,webkit to run the same journeys on the engines Playwright bundles. Unset, the suite
-// runs once on the installed Chrome (or Playwright's Chromium in CI), as before.
-const engines = (process.env.TRACEX_BROWSERS ?? "").split(",").map((e) => e.trim()).filter((e) => e === "chromium" || e === "firefox" || e === "webkit");
+// runs on Playwright's Chromium, and the project is named so the run is the same everywhere: the screenshot baselines
+// carry that name in their filenames, and an unnamed project asked for a different file than the one committed.
+const engines = (process.env.TRACEX_BROWSERS ?? "chromium").split(",").map((e) => e.trim()).filter((e) => e === "chromium" || e === "firefox" || e === "webkit");
 
 export default defineConfig({
   testDir: "./e2e",
