@@ -1,0 +1,33 @@
+{
+  "id": "CAP-WK-015-flask-debug",
+  "version": "1",
+  "weakness_id": "WK-015",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "flask"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-015-flask-debug.yml": "sha256:1de64ec83e4e7c217177be1a68e9723edfd989950b71a3b6fb185be5abb35a65"
+  },
+  "rule_id": "tracex.wk-015.flask-debug",
+  "applicability": {
+    "requires_any_dependency": [
+      "flask"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "A Flask app starts its development server with debug explicitly enabled. Deployment configuration is outside this check."
+  ]
+}

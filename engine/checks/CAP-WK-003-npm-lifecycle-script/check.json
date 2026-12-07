@@ -1,0 +1,29 @@
+{
+  "id": "CAP-WK-003-npm-lifecycle-script",
+  "version": "1",
+  "weakness_id": "WK-003",
+  "languages": [
+    "json"
+  ],
+  "frameworks": [
+    "npm"
+  ],
+  "tool_id": "internal-checks",
+  "tool_version": "2",
+  "rules": {},
+  "rule_id": "ic.npm.lifecycle-script",
+  "applicability": {
+    "requires_any_file_named": [
+      "package.json"
+    ],
+    "not_applicable_reason": "no package.json in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  }
+}

@@ -235,8 +235,11 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
             reg.errors.append(f"{cap['id']}: rule {rid} is not in its own folder ({rule['file']})")
         if rule["metadata"].get("weakness_id") != cap.get("weakness_id"):
             reg.errors.append(f"{cap['id']}: rule {rid} maps to {rule['metadata'].get('weakness_id')}")
-    if cap.get("rule_id") not in {rid for rid, rule in reg.rules.items() if rule.get("check") == cap["id"]}:
-        reg.errors.append(f"{cap['id']}: rule_id {cap.get('rule_id')} is not defined by the rules in its folder")
+    # A rule built into a reviewed tool has no rule file: the tool definition declares it, so the folder holds none.
+    rule_id = cap.get("rule_id")
+    builtin = bool(reg.rules.get(rule_id or "", {}).get("builtin"))
+    if not builtin and rule_id not in {rid for rid, rule in reg.rules.items() if rule.get("check") == cap["id"]}:
+        reg.errors.append(f"{cap['id']}: rule_id {rule_id} is not defined by the rules in its folder")
 
 
 def validate_catalog(reg: Registry, root: Path) -> None:
@@ -269,7 +272,10 @@ def validate_catalog(reg: Registry, root: Path) -> None:
             reg.errors.append(
                 f"{cap['id']}: pinned tool_version {cap.get('tool_version')} differs from {ctool['id']} {ctool.get('version')}")
         crule = reg.rules.get(cap.get("rule_id", ""))
-        if crule is not None and crule.get("pack") is not None and cap.get("rule_pack") != crule["pack"]:
+        # A moved check's record has no rule_pack: the folder it sits in is its pack, and _validate_check_folder holds
+        # the rule to it. An older record still names its pack, and that has to be the pack the rule is in.
+        if (crule is not None and crule.get("pack") is not None and cap.get("rule_pack") is not None
+                and cap["rule_pack"] != crule["pack"]):
             reg.errors.append(f"{cap['id']}: rule_pack {cap.get('rule_pack')} but rule lives in {crule['pack']}")
         if crule is not None and crule["metadata"].get("weakness_id") != cap.get("weakness_id"):
             reg.errors.append(f"{cap['id']}: rule maps to {crule['metadata'].get('weakness_id')}, capability to {cap.get('weakness_id')}")

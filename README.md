@@ -79,8 +79,8 @@ its users the corresponding source.
 - [docs/blueprint/](docs/blueprint/README.md): product and engineering design.
 - `docs/`: [documentation index](docs/README.md), [roadmap](docs/status.md), [status](docs/status.md), [requirements traceability](docs/requirements-traceability.md), architecture decisions and operational notes.
 - `backend/`, `frontend/`, `analyzer-runtime/`: API, worker, web application and isolated analysis runtime.
-- `engine/`, `capabilities/`, `rules/`: detection knowledge. The weakness records, the tool definitions and the pinned
-  advisory data are in `engine/`; the checks and their rules are still in `capabilities/` and `rules/` until they move.
+- `engine/`: detection knowledge. One folder per check (`engine/checks/<check-id>/`) holding the check's record, its
+  rules and its fixtures, plus the weakness records, the tool definitions and the pinned advisory data.
 - `contracts/`, `configs/`: API contracts and configuration.
 - `scripts/`, `loadtest/`, `.github/`: engineering checks, operational utilities, load testing and CI.
 - `CHANGELOG.md`: engineering change history.

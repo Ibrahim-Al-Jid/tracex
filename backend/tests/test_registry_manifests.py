@@ -16,7 +16,8 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 @pytest.fixture()
 def repo_copy(tmp_path: Path) -> Path:
     for d in ("engine", "capabilities", "rules"):
-        shutil.copytree(repo_root() / d, tmp_path / d)
+        if (repo_root() / d).is_dir():  # capabilities/ goes away when the last check has moved
+            shutil.copytree(repo_root() / d, tmp_path / d)
     return tmp_path
 
 
@@ -80,10 +81,12 @@ def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
 
 def test_a_disagreeing_capability_is_reported_against_its_own_rule(repo_copy: Path) -> None:
     # Two errors used to name the rule left over from an earlier loop, which sent a reader to an unrelated file.
-    _edit(_record(repo_copy, "CAP-WK-014-flask-cookie-httponly"), lambda d: d.update(rule_pack="dependency"))
-    _edit(repo_copy / "capabilities/CAP-WK-016-koa-cors.json", lambda d: d.update(weakness_id="WK-001"))
+    # A moved record has no rule_pack of its own; the message is still owed to a record that names one, which is what
+    # the older layout does, so the check is made on the rule a tool defines.
+    _edit(_record(repo_copy, "CAP-WK-002-npm-lockfile"), lambda d: d.update(rule_pack="configuration"))
+    _edit(_record(repo_copy, "CAP-WK-016-koa-cors"), lambda d: d.update(weakness_id="WK-001"))
     errs = load_registry(repo_copy).errors
-    assert ("CAP-WK-014-flask-cookie-httponly: rule_pack dependency but rule lives in configuration") in errs
+    assert ("CAP-WK-002-npm-lockfile: rule_pack configuration but rule lives in dependency") in errs
     assert ("CAP-WK-016-koa-cors: rule maps to WK-016, capability to WK-001") in errs
 
 

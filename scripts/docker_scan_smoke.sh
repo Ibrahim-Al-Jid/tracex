@@ -4,12 +4,12 @@
 #
 #   scripts/docker_scan_smoke.sh <base-url>        e.g. http://localhost:8080
 #
-# The archive is the committed positive fixture (rules/configuration/fixtures/positive), which must yield WK-001.
+# The archive is the committed positive fixture (engine/checks/CAP-WK-001-express-session/fixtures/positive), which must yield WK-001.
 # Exit 0 only if the scan completes and the report holds that finding. Needs curl, python3 and jq.
 set -euo pipefail
 base="${1:?usage: $0 <base-url>}"; base="${base%/}"
 here="$(cd "$(dirname "$0")/.." && pwd)"
-fixture="$here/rules/configuration/fixtures/positive"
+fixture="$here/engine/checks/CAP-WK-001-express-session/fixtures/positive"
 for t in curl python3 jq; do command -v "$t" >/dev/null || { echo "$t not found" >&2; exit 2; }; done
 [ -d "$fixture" ] || { echo "fixture not found: $fixture" >&2; exit 2; }
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT

@@ -1,0 +1,33 @@
+{
+  "id": "CAP-WK-014-flask-cookie-httponly",
+  "version": "1",
+  "weakness_id": "WK-014",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "flask"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-014-flask-cookie-httponly.yml": "sha256:081d8b76a30e2eb314b838e3cb2f588c61a1ed5d6851d8852121a54569c757c6"
+  },
+  "rule_id": "tracex.wk-014.flask-cookie-httponly",
+  "applicability": {
+    "requires_any_dependency": [
+      "flask"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Flask SESSION_COOKIE_HTTPONLY is explicitly False on an app constructed in the same file. Computed settings are outside this check."
+  ]
+}

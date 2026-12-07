@@ -119,7 +119,9 @@ def test_registry_declares_the_new_checks_consistently():
 @pytest.mark.parametrize("fixture,wk,line,path", [("wk-017", "WK-017", 6, "package.json"), ("wk-018", "WK-018", 7, "package-lock.json"),
                                                    ("wk-019", "WK-019", 2, ".npmrc")])
 def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, tmp_path, fixture, wk, line, path):
-    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "rules/internal-checks/fixtures" / fixture / "positive")
+    check = {"wk-017": "CAP-WK-017-npm-non-registry-dependency", "wk-018": "CAP-WK-018-npm-insecure-lockfile-source",
+             "wk-019": "CAP-WK-019-npm-insecure-npmrc"}[fixture]
+    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "engine/checks" / check / "fixtures/positive")
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == wk]
     assert len(findings) >= 1 and findings[0]["locator"]["path"] == path and findings[0]["locator"]["start_line"] == line
@@ -129,7 +131,7 @@ def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, t
 
 @needs_tools
 def test_capability_without_its_file_is_not_applicable_with_a_reason(fresh_db_url, tmp_path):
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "rules/internal-checks/fixtures/clean")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean")
     cov = _coverage(eng)
     state_, reason = cov["CAP-WK-019-npm-insecure-npmrc"]
     assert state_ == "not_applicable" and "no .npmrc" in reason

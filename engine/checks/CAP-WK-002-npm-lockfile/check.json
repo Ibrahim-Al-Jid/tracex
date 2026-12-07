@@ -1,0 +1,36 @@
+{
+  "id": "CAP-WK-002-npm-lockfile",
+  "version": "1",
+  "weakness_id": "WK-002",
+  "languages": [
+    "json"
+  ],
+  "frameworks": [
+    "npm"
+  ],
+  "tool_id": "osv-scanner",
+  "tool_version": "2.7.1",
+  "rules": {},
+  "rule_id": "osv.npm.advisory-match",
+  "applicability": {
+    "requires_any_file_named": [
+      "package-lock.json",
+      "npm-shrinkwrap.json",
+      "yarn.lock",
+      "pnpm-lock.yaml"
+    ],
+    "when_missing": {
+      "state": "skipped",
+      "reason": "no supported lockfile found, so the dependency task was skipped"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "lockfile_path_package_version_advisory_id"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "no_lockfile": "fixtures/no_lockfile"
+  }
+}

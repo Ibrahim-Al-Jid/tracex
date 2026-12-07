@@ -1,0 +1,32 @@
+{
+  "id": "CAP-WK-019-npm-insecure-npmrc",
+  "version": "1",
+  "weakness_id": "WK-019",
+  "languages": [
+    "json"
+  ],
+  "frameworks": [
+    "npm"
+  ],
+  "tool_id": "internal-checks",
+  "tool_version": "2",
+  "rules": {},
+  "rule_id": "ic.npm.insecure-npmrc",
+  "applicability": {
+    "requires_any_file_named": [
+      ".npmrc"
+    ],
+    "not_applicable_reason": "no .npmrc in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025)."
+  ]
+}
