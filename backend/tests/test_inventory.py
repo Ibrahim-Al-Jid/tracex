@@ -11,6 +11,7 @@ import json
 
 from sqlalchemy import text
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401
+from tracex.modules.inventory import service as inventory_service
 
 DIGEST = "c" * 64
 
@@ -162,7 +163,7 @@ def test_the_inventory_says_what_the_scan_excluded_and_why(env):  # noqa: F811
     ]
 
 
-def test_each_file_carries_the_capabilities_that_apply_to_it(env):  # noqa: F811
+def test_each_file_carries_the_capabilities_that_apply_to_it(env, monkeypatch):  # noqa: F811
     """Eligibility is the coverage rule itself, so the view and the report cannot disagree about a file."""
     engine, _, login = env
     cl, h = login("a")
@@ -179,5 +180,16 @@ def test_each_file_carries_the_capabilities_that_apply_to_it(env):  # noqa: F811
     assert js and "CAP-WK-002-npm-lockfile" not in js
     # A lockfile is eligible for the lockfile capability by name.
     assert "CAP-WK-002-npm-lockfile" in lock and "CAP-WK-001-express-session" not in lock
-    # A file no capability applies to is in the inventory and eligible for nothing, which is the honest answer.
-    assert items["README.md"]["eligible_capabilities"] == []
+    # A README is eligible for the generic secret check, because a key gets committed into markdown as readily as into
+    # a source file. This is a widening of what the coverage view claims and it is asserted rather than assumed: with
+    # the shipped registry there is no longer any file that no capability applies to.
+    assert items["README.md"]["eligible_capabilities"] == ["CAP-WK-025-aws-access-token",
+                                                          "CAP-WK-025-generic-api-key"]
+    # The other half of the same rule still holds: where a capability set does leave a file uncovered, the answer is an
+    # empty list rather than a guess. Narrowing the table here keeps that case tested instead of letting a README stand
+    # in for a file nothing covers.
+    monkeypatch.setattr(inventory_service, "_capabilities",
+                        lambda: {"CAP-WK-001-express-session": {"languages": ["javascript"], "applicability": {}}})
+    narrowed = {i["path"]: i for i in inventory(cl, pid, version).json()["items"]}
+    assert narrowed["README.md"]["eligible_capabilities"] == []
+    assert narrowed["src/server.js"]["eligible_capabilities"] == ["CAP-WK-001-express-session"]
