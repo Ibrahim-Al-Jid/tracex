@@ -43,7 +43,7 @@ export function useFinding(projectId: string, scanId: string, findingId: string)
   });
 }
 
-/** Every evidence row the review stored, one page at a time: locators and digests, never a source snippet. */
+/** Every evidence row the review stored, one page at a time: locators and digests. The snippet is in the report body. */
 export function useEvidenceRows(projectId: string, scanId: string) {
   const client = useApiClient();
   const { account_id } = useSession();

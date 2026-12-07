@@ -49,3 +49,4 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [040 A rootless Podman backend for the analyzer runner](040-rootless-podman-analyzer-backend.md)
 - [041 Secrets scanning ships in the worker image](041-secrets-scanning-in-the-worker-image.md)
 - [042 A check ships its own config, and the run says which one it used](042-a-check-ships-its-own-config.md)
+- [043 A finding's code block is stored in the report body](043-a-finding-code-block-is-stored-in-the-report-body.md)

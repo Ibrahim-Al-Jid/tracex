@@ -316,7 +316,7 @@ export const getFinding = (c: ApiClient, projectId: string, scanId: string, find
   c.request<Finding>("GET",
     `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(findingId)}`);
 
-/** Every evidence row the review stored: locators and digests only, never a source snippet. */
+/** Every evidence row the review stored: locators and digests. The snippet is in the report body, not here. */
 export const listEvidence = (c: ApiClient, projectId: string, scanId: string, page: PageQuery = {}) =>
   c.request<EvidenceList>("GET",
     `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/evidence${pageQuery(page)}`);
