@@ -63,6 +63,9 @@ class CoverageRecordOut(BaseModel):
     reason: str | None
     eligible_count: int
     reviewed_count: int
+    # The config file the check's tool ran with, when it runs with one. Absent from a report published before the
+    # column existed, which is why it is optional rather than defaulted to a path.
+    config_path: str | None = None
 
 
 class CoverageOut(BaseModel):
