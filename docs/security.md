@@ -932,6 +932,45 @@ the matched line and the commit author never leave the sandbox.
 }
 ```
 
+The misconfiguration check reads Dockerfiles in the uploaded source with the same Trivy binary the image scan
+job uses. It is scoped to misconfiguration: the vulnerability scanner needs a database the sandbox cannot
+fetch, and the image scan job owns that. Trivy's bundled checks are its own, so only the check a capability
+ships becomes a finding; the rest are reported by the tool and dropped at the registry boundary.
+
+### CAP-WK-026-dockerfile-root-user
+
+```json
+{
+  "id": "CAP-WK-026-dockerfile-root-user",
+  "weakness_id": "WK-026",
+  "languages": [
+    "dockerfile"
+  ],
+  "frameworks": [
+    "docker"
+  ],
+  "tool_id": "trivy",
+  "rule_pack": "misconfiguration",
+  "rule_id": "trivy.dockerfile-root-user",
+  "applicability": {
+    "requires_any_file_named": [
+      "Dockerfile"
+    ],
+    "not_applicable_reason": "no Dockerfile in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "rules/misconfiguration/fixtures/positive",
+    "clean": "rules/misconfiguration/fixtures/clean"
+  },
+  "version": "1",
+  "tool_version": "0.77.0"
+}
+```
+
 ## Hybrid integration
 
 ZIP/GitHub snapshot → inventory/index → deterministic planner → applicable static tools → observations/evidence → scoped specialists → conditional review → validation, identity and risk → persisted report. The deterministic-only path remains available. The model cannot replace authorization, evidence checks or scope enforcement.
