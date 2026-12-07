@@ -1,0 +1,1463 @@
+{
+  "checks": {
+    "CAP-WK-001-django-cookie-secure": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "37ce983bc6d79ca6c164f3a2aa492622aca66e9ff4c6cb2411ace6526666955a"
+        },
+        "positive": {
+          "settings.py": "e7a207230befda8a9c2b35850172ed37d1a5d4729f37747c9c9b2c125047ad22"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-001-django-cookie-secure",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Django SESSION_COOKIE_SECURE is explicitly False in a conventional settings file. Environment overrides are outside this check.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-001-django-cookie-secure.yml": "5b6f10c22b4f1e203a8c7e6135966283666a1925dc188906042662e6138f363a"
+      },
+      "rule_id": "tracex.wk-001.django-cookie-secure",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-001"
+    },
+    "CAP-WK-001-express-session": {
+      "applicability": {
+        "requires_any_dependency": [
+          "express-session"
+        ],
+        "requires_any_file_matching": [
+          "*.js",
+          "*.mjs",
+          "*.cjs",
+          "*.jsx",
+          "*.ts",
+          "*.tsx"
+        ],
+        "requires_languages": [
+          "javascript",
+          "typescript"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d",
+          "variable.js": "563ee3d0b99f585f6bfe27f9d4518085e94ac24469e837594fc333a1b53632d1"
+        },
+        "positive": {
+          "app.js": "a8a8ba4d981361e26c3bf2a1e7019c324595ac5c95154ac212d69a80e4c84eab",
+          "variable.js": "78a57cb2bedb63a59651eb10787743de231185f0064023648717c160dda10b5a"
+        }
+      },
+      "frameworks": [
+        "express"
+      ],
+      "id": "CAP-WK-001-express-session",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "limitations": [
+        "Only the literal secure: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."
+      ],
+      "rule_files": {
+        "wk-001-session-cookie-secure.yml": "59704d280fe56f16a6aed16167a7c5a6828c804c1d32ec5699a75df754910102"
+      },
+      "rule_id": "tracex.wk-001.session-cookie-secure-false",
+      "support_state": "supported",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-001"
+    },
+    "CAP-WK-001-flask-cookie-secure": {
+      "applicability": {
+        "requires_any_dependency": [
+          "flask"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "8a514b791aa53adbe8c2a231c89b02b1503963937b6ae2448af61e67d539f80a"
+        },
+        "positive": {
+          "app.py": "e8ae54c4b20447786c956ff17bb57a31ef26d03da28db511b05290899e746d7c"
+        }
+      },
+      "frameworks": [
+        "flask"
+      ],
+      "id": "CAP-WK-001-flask-cookie-secure",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Flask SESSION_COOKIE_SECURE is explicitly False on an app constructed in the same file. Computed settings are outside this check."
+      ],
+      "rule_files": {
+        "wk-001-flask-cookie-secure.yml": "446f90612745c45fcadfe70b5135352cd0931411941df786be2abab999ecd43c"
+      },
+      "rule_id": "tracex.wk-001.flask-cookie-secure",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-001"
+    },
+    "CAP-WK-002-npm-lockfile": {
+      "applicability": {
+        "requires_any_file_named": [
+          "package-lock.json",
+          "npm-shrinkwrap.json",
+          "yarn.lock",
+          "pnpm-lock.yaml"
+        ],
+        "when_missing": {
+          "reason": "no supported lockfile found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "package-lock.json": "6f0e5bc1bc7a589e87ed3d0582e98a74c07e3e200ad2a7c45d02a83ecf480f55",
+          "package.json": "c70d5274dd66b6d2c912cb289fc03b0a5f1996e73dced5d5e776fa0e17dc1a56"
+        },
+        "no_lockfile": {
+          "package.json": "f06e0018fd1f06418ce866bd0ff83e5f6fe87dfe813f9def5b7842e4a53ded03"
+        },
+        "positive": {
+          "package-lock.json": "867b37c2ed58f921b9449af9279b7abe98c9efb4c9f9187f8be8a0419d68b0fd",
+          "package.json": "1099bee9c8a98864223b6871dc4b7ce0d09608e2f061e4a784d466fe396662dc"
+        }
+      },
+      "frameworks": [
+        "npm"
+      ],
+      "id": "CAP-WK-002-npm-lockfile",
+      "languages": [
+        "json"
+      ],
+      "limitations": null,
+      "rule_files": {},
+      "rule_id": "osv.npm.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
+    "CAP-WK-002-pypi-lockfile": {
+      "applicability": {
+        "not_applicable_reason": "no supported PyPI dependency file in the snapshot",
+        "requires_any_file_named": [
+          "requirements.txt",
+          "poetry.lock",
+          "Pipfile.lock"
+        ]
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "requirements.txt": "c0a5fc037b2b9b23c124317794d8cb7e5d4133e4f9763364f6a3951b8c86c9c7"
+        },
+        "positive": {
+          "requirements.txt": "fa971efb0a976023f1baee1c05083f42be4249c8bfa3e778ac74d5ccd9a6c1ab"
+        }
+      },
+      "frameworks": [
+        "pypi"
+      ],
+      "id": "CAP-WK-002-pypi-lockfile",
+      "languages": [
+        "text",
+        "json",
+        "toml"
+      ],
+      "limitations": [
+        "Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.pypi.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
+    "CAP-WK-003-npm-lifecycle-script": {
+      "applicability": {
+        "not_applicable_reason": "no package.json in the snapshot",
+        "requires_any_file_named": [
+          "package.json"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "package.json": "7d5bb12dccc12ddfa09a7c4f9610d5596401cf33063826ac0043379288505c50"
+        },
+        "positive": {
+          "package.json": "c5b9b65ccdb6b003303f88dbc6ad1935f9cec4a47cc45906742f67c1dc4b6125"
+        }
+      },
+      "frameworks": [
+        "npm"
+      ],
+      "id": "CAP-WK-003-npm-lifecycle-script",
+      "languages": [
+        "json"
+      ],
+      "limitations": null,
+      "rule_files": {},
+      "rule_id": "ic.npm.lifecycle-script",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "2",
+      "version": "1",
+      "weakness_id": "WK-003"
+    },
+    "CAP-WK-003-npm-unpinned-range": {
+      "applicability": {
+        "not_applicable_reason": "no package.json in the snapshot",
+        "requires_any_file_named": [
+          "package.json"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "package.json": "7d5bb12dccc12ddfa09a7c4f9610d5596401cf33063826ac0043379288505c50"
+        },
+        "positive": {
+          "package.json": "e548f2ec60e2964a4d0d278ec60f9a07780f528c0751f0e63873dd877bb0908f"
+        }
+      },
+      "frameworks": [
+        "npm"
+      ],
+      "id": "CAP-WK-003-npm-unpinned-range",
+      "languages": [
+        "json"
+      ],
+      "limitations": null,
+      "rule_files": {},
+      "rule_id": "ic.npm.unpinned-dependency-range",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "2",
+      "version": "1",
+      "weakness_id": "WK-003"
+    },
+    "CAP-WK-014-django-cookie-httponly": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "f78f7dab7e91b3c3ebf59653782bfec1830c34241c293392e1011805fe7b5ee5"
+        },
+        "positive": {
+          "settings.py": "6e62696dd3954749507a89f65cdc2a27978a8c65d9fb9c3e40b7d468c7e9d2fd"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-014-django-cookie-httponly",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Django SESSION_COOKIE_HTTPONLY is explicitly False in a conventional settings file. Environment overrides are outside this check.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-014-django-cookie-httponly.yml": "9aa9da4625fc73b8ea0c72e42049c8c615d977b86fabb769243b53c9f2a5084f"
+      },
+      "rule_id": "tracex.wk-014.django-cookie-httponly",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-014"
+    },
+    "CAP-WK-014-express-session-httponly": {
+      "applicability": {
+        "requires_any_dependency": [
+          "express-session"
+        ],
+        "requires_any_file_matching": [
+          "*.js",
+          "*.mjs",
+          "*.cjs",
+          "*.jsx",
+          "*.ts",
+          "*.tsx"
+        ],
+        "requires_languages": [
+          "javascript",
+          "typescript"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.js": "9e6b5a75c1e58bd3c8891ca56c849d07a907ebc3bcdaa754ed643d939a89282e",
+          "variable.js": "563ee3d0b99f585f6bfe27f9d4518085e94ac24469e837594fc333a1b53632d1"
+        },
+        "positive": {
+          "app.js": "051510d5958a21060d25b1ff9525186ed19109be00a4b2ca318f431c917d7347",
+          "server.ts": "c1313acd76079165f5200a90dba2086feccee6510a0b257e700c2073ca3e238c",
+          "variable.js": "8cde6896d4da0d08b4e511e59fc2e308be66333a039b6e6cfb7500a58fbc4241"
+        }
+      },
+      "frameworks": [
+        "express"
+      ],
+      "id": "CAP-WK-014-express-session-httponly",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "limitations": [
+        "Only the literal httpOnly: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."
+      ],
+      "rule_files": {
+        "wk-014-session-cookie-httponly.yml": "332df20ee30e5ed1ac83f835039b827909c94a27ac8eb0b1063c7f234f943c01"
+      },
+      "rule_id": "tracex.wk-014.session-cookie-httponly-false",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-014"
+    },
+    "CAP-WK-014-flask-cookie-httponly": {
+      "applicability": {
+        "requires_any_dependency": [
+          "flask"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "4e359a3201a394d34e5c2aeb06d432c00ee546ab70478fcad4911aa6c63ad2f2"
+        },
+        "positive": {
+          "app.py": "1d838235eecfb66cb9c6133e0cbab36118945e50132f68f271f388ff06e1933d"
+        }
+      },
+      "frameworks": [
+        "flask"
+      ],
+      "id": "CAP-WK-014-flask-cookie-httponly",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Flask SESSION_COOKIE_HTTPONLY is explicitly False on an app constructed in the same file. Computed settings are outside this check."
+      ],
+      "rule_files": {
+        "wk-014-flask-cookie-httponly.yml": "081d8b76a30e2eb314b838e3cb2f588c61a1ed5d6851d8852121a54569c757c6"
+      },
+      "rule_id": "tracex.wk-014.flask-cookie-httponly",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-014"
+    },
+    "CAP-WK-015-django-debug": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "bbf3e29cc11c9989e4f6842b0f36d7cbbd28bd5c3cd2f3376b24e1964a73ef72"
+        },
+        "positive": {
+          "settings.py": "8a40364fdb6980c3f674b612e0c9246a6588c051bde3ed62d910660892da5890"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-015-django-debug",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Django DEBUG is explicitly True in a conventional settings file. Which settings module production loads is outside this check.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-015-django-debug.yml": "9d30fc4bf473b3c2448abc6b7876efd44260c19b730b9c7941284cc21e2003f8"
+      },
+      "rule_id": "tracex.wk-015.django-debug",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-015"
+    },
+    "CAP-WK-015-errorhandler-unconditional": {
+      "applicability": {
+        "requires_any_dependency": [
+          "errorhandler"
+        ],
+        "requires_any_file_matching": [
+          "*.js",
+          "*.mjs",
+          "*.cjs",
+          "*.jsx",
+          "*.ts",
+          "*.tsx"
+        ],
+        "requires_languages": [
+          "javascript",
+          "typescript"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.js": "8a18593a7e5e2c24797d39638cd21380a3435a3d3bf2a3f4282fe7a39aad5808",
+          "namespace.ts": "e293e254c1b86e117bc4adb5d0a1b14304c6be9f6230c4e5edd99ed2de891806"
+        },
+        "positive": {
+          "app.js": "2ab9a2a2a3c1b11b7f085cdc2b60a8ebb2432156a2a1ca34486e571adf1c6e17",
+          "namespace.ts": "6aa2d5586e3626db515abc420a99fc80f941773318b9d9d46ab3dc9a33aaaf62",
+          "server.ts": "782e338cb4c2e18677c12fc181adf5d99a009f5771261efa08eaf12b91ee5f3c"
+        }
+      },
+      "frameworks": [
+        "express"
+      ],
+      "id": "CAP-WK-015-errorhandler-unconditional",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "limitations": [
+        "Detection needs errorhandler imported in the same file as the app.use call, with require, a default import or a namespace import (import * as name)."
+      ],
+      "rule_files": {
+        "wk-015-errorhandler-unconditional.yml": "07245243bb5e0576171a06e9447e0191868978645117d31ae5973a9b0cb1b65b"
+      },
+      "rule_id": "tracex.wk-015.errorhandler-unconditional",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-015"
+    },
+    "CAP-WK-015-flask-debug": {
+      "applicability": {
+        "requires_any_dependency": [
+          "flask"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "e1323506ab46f12dc86a389de8e4c5433bb855c6510284749b6703a1e11fef21"
+        },
+        "positive": {
+          "app.py": "ecea657eb5e3e3eb2317040c8778e5c0029b7e0cbed9f8d56a3883e6c5d014f6"
+        }
+      },
+      "frameworks": [
+        "flask"
+      ],
+      "id": "CAP-WK-015-flask-debug",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "A Flask app starts its development server with debug explicitly enabled. Deployment configuration is outside this check."
+      ],
+      "rule_files": {
+        "wk-015-flask-debug.yml": "1de64ec83e4e7c217177be1a68e9723edfd989950b71a3b6fb185be5abb35a65"
+      },
+      "rule_id": "tracex.wk-015.flask-debug",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-015"
+    },
+    "CAP-WK-016-cors-any-origin-credentials": {
+      "applicability": {
+        "requires_any_dependency": [
+          "cors"
+        ],
+        "requires_any_file_matching": [
+          "*.js",
+          "*.mjs",
+          "*.cjs",
+          "*.jsx",
+          "*.ts",
+          "*.tsx"
+        ],
+        "requires_languages": [
+          "javascript",
+          "typescript"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.js": "a68e3254e69506f0b8bdb6851448f0e4af8eff8b8364acb62a23c04ed9682cf5",
+          "variable.js": "e3823de31455f537df191a0f3d6f80b44b09fa2e9d8064d18e80440e3cfb1d48"
+        },
+        "positive": {
+          "app.js": "78c0c07c0d79510595fc82624ae46438c8ce2ac2a226cf8e3eae1dcbe8b30abc",
+          "server.ts": "d33e702fe9d20be014abe3da61712f91be65860d498329ad035b533141f05875",
+          "variable.js": "f21a3ca9ea39db3219db5a04b91768f04cf0dbe63f080e3fbf5d27c75f2b0edd"
+        }
+      },
+      "frameworks": [
+        "express"
+      ],
+      "id": "CAP-WK-016-cors-any-origin-credentials",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "limitations": [
+        "Only the literal origin: true with credentials: true is detected, inside one cors(...) call or in an options object declared in the same file and passed to cors(options). Options built elsewhere, in another file or by a function, and compiled output such as (0, cors_1.default)(...) are not detected."
+      ],
+      "rule_files": {
+        "wk-016-cors-reflect-with-credentials.yml": "adf53922ab9693fddadff2bcfec4fa6758e5ffcaffc57b112785f5f3b81aa5d4"
+      },
+      "rule_id": "tracex.wk-016.cors-any-origin-with-credentials",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-016"
+    },
+    "CAP-WK-016-django-cors": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "25a182c8ba538396cf958f7504dd35d0baa631f94ac61dd348d2b4a0d659c581"
+        },
+        "positive": {
+          "settings.py": "11b8a6dd59a48278adc1e4d85d9ff54b4516863c99d7a78f9534fba4ba556209"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-016-django-cors",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Django CORS settings allow every origin and credentials in the same settings file. Middleware installation and environment overrides are outside this check.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-016-django-cors.yml": "f242c992f2e3014a48e97ccd83cd63803021f5957d409c2b6e31416b5fdbcfb0"
+      },
+      "rule_id": "tracex.wk-016.django-cors",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-016"
+    },
+    "CAP-WK-016-fastify-cors": {
+      "applicability": {
+        "requires_any_dependency": [
+          "@fastify/cors"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.ts": "317942a98fd3c26ee9e6e0fea957eedf65527d9e194859845eb3509698aacd40"
+        },
+        "positive": {
+          "app.ts": "5bc353308ecb4ad2d1d39f0da107d54635b4dd0fd7feed4720b73df902401983"
+        }
+      },
+      "frameworks": [
+        "fastify"
+      ],
+      "id": "CAP-WK-016-fastify-cors",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "limitations": [
+        "The Fastify CORS plugin reflects any origin with credentials in a direct registration. Imported or computed options are outside this check."
+      ],
+      "rule_files": {
+        "wk-016-fastify-cors.yml": "32517fb0a66aa67daa5fd7ab4d22696daea6cc5d632ed7b926354d3f03a3178e"
+      },
+      "rule_id": "tracex.wk-016.fastify-cors",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-016"
+    },
+    "CAP-WK-016-flask-cors": {
+      "applicability": {
+        "requires_any_dependency": [
+          "flask_cors"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "95e5c1540ff028fb0a25f547184992e970d0c3a98ae52cd1e8156ebf6319d693"
+        },
+        "positive": {
+          "app.py": "b3c1caf53b25a57bb4846d4b017c486210b1c3eda3085d68008b7e0814d9dd9a"
+        }
+      },
+      "frameworks": [
+        "flask"
+      ],
+      "id": "CAP-WK-016-flask-cors",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Flask-CORS allows all origins with credentialed requests in a direct CORS configuration. Dynamic options are outside this check."
+      ],
+      "rule_files": {
+        "wk-016-flask-cors.yml": "f6db04dc87ec7a7ba22ca17631bfe7d4f34dd0ac0d4e1880e66ab80090264698"
+      },
+      "rule_id": "tracex.wk-016.flask-cors",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-016"
+    },
+    "CAP-WK-016-koa-cors": {
+      "applicability": {
+        "requires_any_dependency": [
+          "@koa/cors"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.ts": "efb652ef89c9e35d46937aa2b916dfe022ce52bde71fdec144a548fa5128ced3"
+        },
+        "positive": {
+          "app.ts": "98a3c57003dcc91c4906c41d9f750ec7d080e59615d8bf31057360f07f419d7d"
+        }
+      },
+      "frameworks": [
+        "koa"
+      ],
+      "id": "CAP-WK-016-koa-cors",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "limitations": [
+        "Koa CORS enables credentials without an explicit origin allowlist, so it can reflect the request origin."
+      ],
+      "rule_files": {
+        "wk-016-koa-cors.yml": "52c933e942e3e79549088abe853ac47801f31adbcd2e6f1c3f31b49b0718985a"
+      },
+      "rule_id": "tracex.wk-016.koa-cors",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-016"
+    },
+    "CAP-WK-016-nestjs-cors": {
+      "applicability": {
+        "requires_any_dependency": [
+          "@nestjs/core"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.ts": "7af84270d3f8b21f4de87ad24aa744ddaa6012e98de28c1720f82a68de4a57de"
+        },
+        "positive": {
+          "app.ts": "8e3e9ad8c72f631e5d9a7b79188e5e27bd41b7f7263b40ddd4c75d1f45e7b60d"
+        }
+      },
+      "frameworks": [
+        "nestjs"
+      ],
+      "id": "CAP-WK-016-nestjs-cors",
+      "languages": [
+        "javascript",
+        "typescript"
+      ],
+      "limitations": [
+        "A NestJS application reflects any origin with credentials in a direct enableCors call. Adapter overrides and dynamic options are outside this check."
+      ],
+      "rule_files": {
+        "wk-016-nestjs-cors.yml": "2a1a860445c129361b60ac5d7c81ba8f71d0a37d806f42b0eee2e6b5a2bef880"
+      },
+      "rule_id": "tracex.wk-016.nestjs-cors",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-016"
+    },
+    "CAP-WK-017-npm-non-registry-dependency": {
+      "applicability": {
+        "not_applicable_reason": "no package.json in the snapshot",
+        "requires_any_file_named": [
+          "package.json"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "package.json": "e7f52c8b91c8b95d8856f31138135da1f21d16c6730219667df4f5a5bd81c99c"
+        },
+        "positive": {
+          "package.json": "e15ae2bdc1f4b0c072d27fb4bf9c9ab7284217dd089eb1e0ac2f18818c91c19d"
+        }
+      },
+      "frameworks": [
+        "npm"
+      ],
+      "id": "CAP-WK-017-npm-non-registry-dependency",
+      "languages": [
+        "json"
+      ],
+      "limitations": [
+        "Only package.json dependency specs are read; a lockfile that resolves a registry name to a git source is not."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.npm.non-registry-dependency",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "2",
+      "version": "1",
+      "weakness_id": "WK-017"
+    },
+    "CAP-WK-018-npm-insecure-lockfile-source": {
+      "applicability": {
+        "not_applicable_reason": "no lockfile in the snapshot",
+        "requires_any_file_named": [
+          "package-lock.json",
+          "npm-shrinkwrap.json",
+          "yarn.lock",
+          "pnpm-lock.yaml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "package-lock.json": "02878c8c90ff0f95c4d4ad22ca6ce3f428fcfcb93f214def00f2940e9726a0c0"
+        },
+        "positive": {
+          "package-lock.json": "2982430792550860e28d0d769ef96b58c8ca7da3e6ed8fc195a6b727fa92922d"
+        }
+      },
+      "frameworks": [
+        "npm"
+      ],
+      "id": "CAP-WK-018-npm-insecure-lockfile-source",
+      "languages": [
+        "json"
+      ],
+      "limitations": [
+        "Reads resolved and tarball fields line by line; it does not parse the lockfile, so a source URL built another way is not seen."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.npm.insecure-lockfile-source",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "2",
+      "version": "1",
+      "weakness_id": "WK-018"
+    },
+    "CAP-WK-019-npm-insecure-npmrc": {
+      "applicability": {
+        "not_applicable_reason": "no .npmrc in the snapshot",
+        "requires_any_file_named": [
+          ".npmrc"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          ".npmrc": "41c4abde37e6825ea1b055e4b82856fadb569116e3bb8162992d461f01bff7f1"
+        },
+        "positive": {
+          ".npmrc": "6ca4ae61746a24fd0cdd59f830073e702a7d50df7666ca7f24cc767defd14922"
+        }
+      },
+      "frameworks": [
+        "npm"
+      ],
+      "id": "CAP-WK-019-npm-insecure-npmrc",
+      "languages": [
+        "json"
+      ],
+      "limitations": [
+        "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025)."
+      ],
+      "rule_files": {},
+      "rule_id": "ic.npm.insecure-npmrc",
+      "support_state": "implemented",
+      "tool_id": "internal-checks",
+      "tool_version": "2",
+      "version": "1",
+      "weakness_id": "WK-019"
+    }
+  },
+  "rules": {
+    "ic.npm.insecure-lockfile-source": {
+      "builtin": true,
+      "cwe": [
+        "CWE-319",
+        "CWE-494"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "2",
+      "weakness_id": "WK-018"
+    },
+    "ic.npm.insecure-npmrc": {
+      "builtin": true,
+      "cwe": [
+        "CWE-295",
+        "CWE-319"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "2",
+      "weakness_id": "WK-019"
+    },
+    "ic.npm.lifecycle-script": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1104",
+        "CWE-829"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "2",
+      "weakness_id": "WK-003"
+    },
+    "ic.npm.non-registry-dependency": {
+      "builtin": true,
+      "cwe": [
+        "CWE-494",
+        "CWE-829"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "2",
+      "weakness_id": "WK-017"
+    },
+    "ic.npm.unpinned-dependency-range": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1104",
+        "CWE-829"
+      ],
+      "rule_pack": "internal-checks",
+      "rule_version": "2",
+      "weakness_id": "WK-003"
+    },
+    "osv.npm.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "dependency",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
+    "osv.pypi.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "dependency",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
+    "tracex.wk-001.django-cookie-secure": {
+      "builtin": false,
+      "cwe": [
+        "CWE-614"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-001"
+    },
+    "tracex.wk-001.flask-cookie-secure": {
+      "builtin": false,
+      "cwe": [
+        "CWE-614"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-001"
+    },
+    "tracex.wk-001.session-cookie-secure-false": {
+      "builtin": false,
+      "cwe": [
+        "CWE-614"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-001"
+    },
+    "tracex.wk-014.django-cookie-httponly": {
+      "builtin": false,
+      "cwe": [
+        "CWE-1004"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-014"
+    },
+    "tracex.wk-014.flask-cookie-httponly": {
+      "builtin": false,
+      "cwe": [
+        "CWE-1004"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-014"
+    },
+    "tracex.wk-014.session-cookie-httponly-false": {
+      "builtin": false,
+      "cwe": [
+        "CWE-1004"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-014"
+    },
+    "tracex.wk-015.django-debug": {
+      "builtin": false,
+      "cwe": [
+        "CWE-215"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-015"
+    },
+    "tracex.wk-015.errorhandler-unconditional": {
+      "builtin": false,
+      "cwe": [
+        "CWE-215"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-015"
+    },
+    "tracex.wk-015.flask-debug": {
+      "builtin": false,
+      "cwe": [
+        "CWE-215"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-015"
+    },
+    "tracex.wk-016.cors-any-origin-with-credentials": {
+      "builtin": false,
+      "cwe": [
+        "CWE-942"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-016"
+    },
+    "tracex.wk-016.django-cors": {
+      "builtin": false,
+      "cwe": [
+        "CWE-942"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-016"
+    },
+    "tracex.wk-016.fastify-cors": {
+      "builtin": false,
+      "cwe": [
+        "CWE-942"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-016"
+    },
+    "tracex.wk-016.flask-cors": {
+      "builtin": false,
+      "cwe": [
+        "CWE-942"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-016"
+    },
+    "tracex.wk-016.koa-cors": {
+      "builtin": false,
+      "cwe": [
+        "CWE-942"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-016"
+    },
+    "tracex.wk-016.nestjs-cors": {
+      "builtin": false,
+      "cwe": [
+        "CWE-942"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-016"
+    }
+  },
+  "tools": {
+    "internal-checks": {
+      "argv": [
+        "/usr/bin/python3",
+        "/work/checks/internal_checks.py",
+        "/work/src",
+        "/work/out/internal-checks.json"
+      ],
+      "builtin_rules": {
+        "ic.npm.insecure-lockfile-source": "WK-018",
+        "ic.npm.insecure-npmrc": "WK-019",
+        "ic.npm.lifecycle-script": "WK-003",
+        "ic.npm.non-registry-dependency": "WK-017",
+        "ic.npm.unpinned-dependency-range": "WK-003"
+      },
+      "id": "internal-checks",
+      "license": "TraceX-authored",
+      "name": "TraceX internal reviewed checks (TOOL-003)",
+      "notes": "Deterministic, standard-library-only reads of package.json, lockfiles and .npmrc. Never executes anything from the scanned source. Version 2 adds three checks (WK-017, WK-018, WK-019).",
+      "ok_exit_codes": [
+        0
+      ],
+      "output_file": "internal-checks.json",
+      "profile": "static-offline",
+      "rule_pack": "internal-checks",
+      "version": "2"
+    },
+    "osv-scanner": {
+      "accepted_lockfiles": [
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "requirements.txt",
+        "poetry.lock",
+        "Pipfile.lock"
+      ],
+      "argv": [
+        "{tool_root}/bin/osv-scanner",
+        "scan",
+        "source",
+        "--offline",
+        "--config",
+        "/dev/null",
+        "--format",
+        "json",
+        "--all-packages",
+        "--output-file",
+        "/work/out/osv.json",
+        "--verbosity",
+        "error",
+        "--no-resolve",
+        "{lockfiles}"
+      ],
+      "builtin_rules": {
+        "osv.npm.advisory-match": "WK-002",
+        "osv.pypi.advisory-match": "WK-002"
+      },
+      "fixed_env": {
+        "GOMAXPROCS": "2",
+        "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/work/db"
+      },
+      "id": "osv-scanner",
+      "license": "Apache-2.0",
+      "name": "OSV-Scanner (offline lockfile matching)",
+      "notes": "Only declared targets are passed via --lockfile. Offline advisory matching uses pinned npm and PyPI data at /work/db with dependency resolution disabled.",
+      "ok_exit_codes": [
+        0,
+        1
+      ],
+      "output_file": "osv.json",
+      "profile": "static-offline",
+      "rule_pack": "dependency",
+      "target_mode": "lockfiles",
+      "version": "2.7.1"
+    },
+    "semgrep": {
+      "argv": [
+        "{tool_root}/bin/semgrep",
+        "scan",
+        "--config",
+        "/work/rules",
+        "--json",
+        "--output",
+        "/work/out/semgrep.json",
+        "--metrics=off",
+        "--disable-version-check",
+        "--no-git-ignore",
+        "--disable-nosem",
+        "--timeout",
+        "20",
+        "--jobs",
+        "1",
+        "{targets}"
+      ],
+      "id": "semgrep",
+      "license": "LGPL-2.1 (engine); rules in this repository are TraceX-authored",
+      "name": "Semgrep Community Edition",
+      "notes": "Registry configs, uploaded configs and network are impossible: only /work/rules is read and the sandbox has no network. Targets are named file by file, so a .semgrepignore, .gitignore or the scanner's default ignore list inside the uploaded repository cannot hide a file. --disable-nosem keeps in-source nosemgrep comments from suppressing findings.",
+      "ok_exit_codes": [
+        0,
+        1
+      ],
+      "output_file": "semgrep.json",
+      "profile": "static-offline",
+      "target_mode": "explicit_files",
+      "version": "1.187.0"
+    }
+  },
+  "weaknesses": {
+    "WK-001": {
+      "capability_refs": [
+        "CAP-WK-001-express-session",
+        "CAP-WK-001-flask-cookie-secure",
+        "CAP-WK-001-django-cookie-secure"
+      ],
+      "cwe": [
+        "CWE-614"
+      ],
+      "default_severity": "medium",
+      "description": "A supported session configuration disables the Secure cookie attribute.",
+      "evidence_predicates": [
+        "A reviewed framework rule matched a supported literal setting at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-001",
+      "limitations": [
+        "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
+      ],
+      "name": "Session cookie without the Secure attribute",
+      "remediation": "Enable the session cookie Secure setting for the framework and configure HTTPS and trusted proxies appropriately.",
+      "rule_refs": [
+        "tracex.wk-001.session-cookie-secure-false",
+        "tracex.wk-001.flask-cookie-secure",
+        "tracex.wk-001.django-cookie-secure"
+      ],
+      "source_version": "foundation-spike-1"
+    },
+    "WK-002": {
+      "capability_refs": [
+        "CAP-WK-002-npm-lockfile",
+        "CAP-WK-002-pypi-lockfile"
+      ],
+      "cwe": [
+        "CWE-1395"
+      ],
+      "description": "A resolved npm package version in a lockfile matches a published advisory in the pinned offline advisory snapshot.",
+      "evidence_predicates": [
+        "resolved package name and version read from a committed lockfile",
+        "advisory record present in the pinned snapshot version used by the run"
+      ],
+      "family": "dependency",
+      "id": "WK-002",
+      "limitations": [
+        "Uses pinned reviewed npm and PyPI advisories. A match does not establish runtime reachability."
+      ],
+      "name": "Vulnerable dependency",
+      "remediation": "Upgrade to a version outside the affected range named by the advisory, then regenerate the lockfile.",
+      "rule_refs": [
+        "osv.npm.advisory-match",
+        "osv.pypi.advisory-match"
+      ],
+      "source_version": "osv-snapshot-npm-pypi"
+    },
+    "WK-003": {
+      "capability_refs": [
+        "CAP-WK-003-npm-lifecycle-script",
+        "CAP-WK-003-npm-unpinned-range"
+      ],
+      "cwe": [
+        "CWE-829",
+        "CWE-1104"
+      ],
+      "description": "Reviewed package.json settings that weaken supply-chain control: install-time lifecycle scripts and unpinned dependency ranges.",
+      "evidence_predicates": [
+        "exact setting present at a resolvable file and line in package.json"
+      ],
+      "family": "configuration",
+      "id": "WK-003",
+      "limitations": [
+        "A lifecycle script is a prompt for review, not proof of malicious behaviour.",
+        "Only literal '*', 'latest', 'x' and empty ranges are flagged; wide ranges such as '^1.0.0' are not."
+      ],
+      "name": "Reviewed configuration",
+      "remediation": "Remove install-time scripts that are not required and pin dependency ranges to reviewed versions backed by a lockfile.",
+      "rule_refs": [
+        "ic.npm.lifecycle-script",
+        "ic.npm.unpinned-dependency-range"
+      ],
+      "source_version": "internal-checks-1"
+    },
+    "WK-014": {
+      "capability_refs": [
+        "CAP-WK-014-express-session-httponly",
+        "CAP-WK-014-flask-cookie-httponly",
+        "CAP-WK-014-django-cookie-httponly"
+      ],
+      "cwe": [
+        "CWE-1004"
+      ],
+      "description": "A supported session configuration disables the HttpOnly cookie attribute.",
+      "evidence_predicates": [
+        "A reviewed framework rule matched a supported literal setting at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-014",
+      "limitations": [
+        "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
+      ],
+      "name": "Session cookie without the HttpOnly attribute",
+      "remediation": "Enable HttpOnly for the session cookie using the framework setting.",
+      "rule_refs": [
+        "tracex.wk-014.session-cookie-httponly-false",
+        "tracex.wk-014.flask-cookie-httponly",
+        "tracex.wk-014.django-cookie-httponly"
+      ],
+      "source_version": "r1.2-1"
+    },
+    "WK-015": {
+      "capability_refs": [
+        "CAP-WK-015-errorhandler-unconditional",
+        "CAP-WK-015-flask-debug",
+        "CAP-WK-015-django-debug"
+      ],
+      "cwe": [
+        "CWE-215"
+      ],
+      "description": "A supported development error handler or debug mode is explicitly enabled.",
+      "evidence_predicates": [
+        "A reviewed framework rule matched a supported literal setting at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-015",
+      "limitations": [
+        "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
+      ],
+      "name": "Development error handler or debug mode enabled",
+      "remediation": "Disable debug mode and development error handlers in deployed environments.",
+      "rule_refs": [
+        "tracex.wk-015.errorhandler-unconditional",
+        "tracex.wk-015.flask-debug",
+        "tracex.wk-015.django-debug"
+      ],
+      "source_version": "r1.2-1"
+    },
+    "WK-016": {
+      "capability_refs": [
+        "CAP-WK-016-cors-any-origin-credentials",
+        "CAP-WK-016-flask-cors",
+        "CAP-WK-016-django-cors",
+        "CAP-WK-016-fastify-cors",
+        "CAP-WK-016-nestjs-cors",
+        "CAP-WK-016-koa-cors"
+      ],
+      "cwe": [
+        "CWE-942"
+      ],
+      "description": "The framework CORS policy allows arbitrary request origins and credentials.",
+      "evidence_predicates": [
+        "A reviewed framework rule matched a supported literal setting at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-016",
+      "limitations": [
+        "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
+      ],
+      "name": "Permissive CORS policy with credentials",
+      "remediation": "Use an explicit origin allowlist or disable credentialed cross-origin requests.",
+      "rule_refs": [
+        "tracex.wk-016.cors-any-origin-with-credentials",
+        "tracex.wk-016.flask-cors",
+        "tracex.wk-016.django-cors",
+        "tracex.wk-016.fastify-cors",
+        "tracex.wk-016.nestjs-cors",
+        "tracex.wk-016.koa-cors"
+      ],
+      "source_version": "r1.2-1"
+    },
+    "WK-017": {
+      "capability_refs": [
+        "CAP-WK-017-npm-non-registry-dependency"
+      ],
+      "cwe": [
+        "CWE-829",
+        "CWE-494"
+      ],
+      "description": "A package.json dependency points at a git repository, an HTTP tarball, a local path or a GitHub shorthand instead of a registry version, so what is installed is not covered by registry integrity data or advisory matching.",
+      "evidence_predicates": [
+        "exact dependency spec present at a resolvable file and line in package.json"
+      ],
+      "family": "configuration",
+      "id": "WK-017",
+      "limitations": [
+        "A git or path source is sometimes intended (internal packages, monorepos). It is a prompt for review, not proof of a problem.",
+        "Workspace and npm: alias specs are not flagged."
+      ],
+      "name": "Dependency from a non-registry source",
+      "remediation": "Depend on a published registry version, or vendor the code and review it. If a git source is needed, pin an exact commit.",
+      "rule_refs": [
+        "ic.npm.non-registry-dependency"
+      ],
+      "source_version": "internal-checks-2"
+    },
+    "WK-018": {
+      "capability_refs": [
+        "CAP-WK-018-npm-insecure-lockfile-source"
+      ],
+      "cwe": [
+        "CWE-319",
+        "CWE-494"
+      ],
+      "description": "A lockfile resolves a package from an http:// or git:// URL, so the download can be read or replaced on the network path.",
+      "evidence_predicates": [
+        "exact http:// or git:// source present at a resolvable file and line in a lockfile"
+      ],
+      "family": "configuration",
+      "id": "WK-018",
+      "limitations": [
+        "Integrity hashes in the lockfile limit but do not remove the exposure for a package without one.",
+        "Only the resolved and tarball fields are read."
+      ],
+      "name": "Lockfile resolves a package without TLS",
+      "remediation": "Re-resolve the package from an https:// registry and regenerate the lockfile.",
+      "rule_refs": [
+        "ic.npm.insecure-lockfile-source"
+      ],
+      "source_version": "internal-checks-2"
+    },
+    "WK-019": {
+      "capability_refs": [
+        "CAP-WK-019-npm-insecure-npmrc"
+      ],
+      "cwe": [
+        "CWE-295",
+        "CWE-319"
+      ],
+      "description": "An .npmrc in the repository turns TLS certificate checking off (strict-ssl=false) or points the registry at an http:// URL.",
+      "evidence_predicates": [
+        "exact setting present at a resolvable file and line in .npmrc"
+      ],
+      "family": "configuration",
+      "id": "WK-019",
+      "limitations": [
+        "Only the repository's own .npmrc is read, not the developer's or CI's global npm configuration."
+      ],
+      "name": "npm configuration weakens transport security",
+      "remediation": "Remove strict-ssl=false, fix the certificate problem instead, and use an https:// registry.",
+      "rule_refs": [
+        "ic.npm.insecure-npmrc"
+      ],
+      "source_version": "internal-checks-2"
+    }
+  }
+}
