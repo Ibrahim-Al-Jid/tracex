@@ -25,7 +25,7 @@ Include what you found, the version or commit, the steps to reproduce it, and wh
 In scope: the code in this repository, including the API, the web app, the worker and its analyzer sandbox, and the
 compose stack.
 
-Known limits are written down in `docs/foundation/known-gaps.md` and `docs/operations.md` (for example, the
+Known limits are written down in `docs/gaps.md` and `docs/operations.md` (for example, the
 worker container runs with relaxed seccomp and AppArmor so that bubblewrap can start). A report that repeats a listed
 gap is still useful if it shows a way to exploit it.
 

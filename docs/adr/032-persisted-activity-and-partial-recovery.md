@@ -62,7 +62,7 @@ are additive; no existing field changed.
 - Resuming trusts committed state only after the digest check; a database that lost or gained rows
   under a checkpoint is a loud failure, not a silent re-scan.
   thresholds from Phase 1.4 do not exist in this repository; nothing here invents them, and the seam is
-  recorded as a gap in `docs/foundation/known-gaps.md`.
+  recorded as a gap in `docs/gaps.md`.
 - **Two seams, not one.** D6's `ModelUnit` seam (`intelligence/orchestration/units.py`) runs a whole unit that
   owns one call or a few. D5's specialists do not plug into it: they run through `SpecialistSeam`
   (`modules/reviews/analysis.py`, ADR-031), which has its own per-task checkpoints (`d5:<agent>`,

@@ -24,7 +24,7 @@ What must TraceX promise about uploaded source code and account data?
    openrouter); a scan sends source only when the account has code sharing on and the scan names a ready connection (ADR-033, ADR-037).
 2. **Retention periods.** The values in `configs/limits.json` are the decision, and this ADR quotes no separate ones: temp uploads 24 h,
    raw diagnostics 30 days, audit 365 days, backups 35 days. Audit retention is enforced by the partition drop; the other two are declared and
-   unenforced, and `docs/foundation/known-gaps.md` says so.
+   unenforced, and `docs/gaps.md` says so.
 3. **Deletion.** Decided on 2026-12-02, confirmed on 2026-12-04: a deleted project is restorable for 48 hours and then deleted permanently.
    Deletion on request works through project delete, which is the same path. The purge does not reach backups; they follow
    `backup_retention_days` (35 days).

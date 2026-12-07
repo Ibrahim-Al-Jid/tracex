@@ -5,7 +5,7 @@ Status: accepted. Phase 1.1 A2 (Idempotency-Key expiry), A3 (the purge is schedu
 ## Context
 
 Three pieces of Phase 1.1 were built and left without a clock, and each gap was written down in
-[known-gaps.md](../foundation/known-gaps.md) rather than hidden:
+[known-gaps.md](../gaps.md) rather than hidden:
 
 - **The purge was not scheduled.** `modules/projects/purge.py` works and is tested, and `compose.yaml` had no service that
   called it, so a deleted project's rows and bytes stayed until an operator typed `python -m tracex.worker.purge`. The
