@@ -140,3 +140,16 @@ WK_001 = Case("WK-001", "rule", "CAP-WK-001-express-session", rule_id="tracex.wk
 
 def test_wk_001_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_001.check()
+
+# --- WK-002: a resolved version that matches a pinned advisory
+
+WK_002 = Case(
+    "WK-002",
+    "advisory",
+    "CAP-WK-002-npm-lockfile",
+    advisory={"package": "left-pad", "version": "1.0.0", "ecosystem": "npm", "advisory_id": "GHSA-0000-0000-0000"},
+)
+
+
+def test_wk_002_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_002.check()
