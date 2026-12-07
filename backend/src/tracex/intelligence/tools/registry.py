@@ -42,7 +42,9 @@ DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
 #:   clean        - a tree the check must stay quiet on.
 #:   no_lockfile  - a dependency check with nothing to read, so it must skip rather than guess.
 #:   partial      - a tree that must produce some findings and not others.
-FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial")
+#:   unmapped     - a tree whose scan reports a check no capability ships, so the run proves the pipeline discloses it
+#:                  instead of dropping it quietly.
+FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped")
 
 #: Every placeholder a tool definition's argv may contain. Closed on purpose: a placeholder is a promise that a value
 #: will be supplied at run time, so one the runner does not know is an error when the definition is read, not a literal

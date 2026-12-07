@@ -104,17 +104,21 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
         raise _Started
 
     monkeypatch.setattr(dispatcher, "_start_runner", fake_start)
-    empty = run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits())
+    # The ignore file comes from the covered check now, so the call names the check it covers: one run, one config.
+    covered = ["CAP-WK-026-dockerfile-root-user"]
+    empty = run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits(),
+                                checks=covered)
     assert empty.status == "no_targets" and seen == {}
     (tmp_path / "Dockerfile").write_text("FROM python:3.12-slim\nUSER root\n", encoding="utf-8")
     with pytest.raises(_Started):
-        run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits())
+        run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits(),
+                            checks=covered)
     assert seen["targets"] is None and seen["tool_id"] == "trivy"
 
 
 @needs_tools
 def test_the_positive_fixture_finds_a_root_user_and_the_clean_one_does_not(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "rules/misconfiguration/fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "engine/checks/CAP-WK-026-dockerfile-root-user/fixtures/positive")
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-026"]
     assert findings and findings[0]["locator"]["path"] == "Dockerfile"
@@ -154,7 +158,7 @@ def test_a_run_where_every_finding_is_registered_says_nothing_extra() -> None:
 
 @needs_tools
 def test_an_unmapped_check_is_disclosed_in_the_report_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "unmapped", REPO / "rules/misconfiguration/fixtures/unmapped")
+    eng, state = _run(fresh_db_url, tmp_path / "unmapped", REPO / "engine/checks/CAP-WK-026-dockerfile-root-user/fixtures/unmapped")
     assert state == "partial"  # no lockfile in that fixture: a declared skip, plus the unmapped line
     report = _report(eng)
     assert [f for f in report["findings"] if f["weakness_id"] == "WK-026"]  # the shipped check still reports

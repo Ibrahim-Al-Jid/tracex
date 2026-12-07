@@ -1003,6 +1003,9 @@
           "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213",
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1"
+        },
+        "unmapped": {
+          "Dockerfile": "8c88f472653a182c2f4f697f2c4bed7d82e189ce399caa00c3a4fc550c6e296d"
         }
       },
       "frameworks": [
@@ -1423,7 +1426,7 @@
         "--severity",
         "HIGH,CRITICAL",
         "--ignorefile",
-        "/work/rules/.trivyignore",
+        "{config}",
         "--exit-code",
         "0"
       ],
@@ -1438,6 +1441,7 @@
       "check_ids": {
         "DS-0002": "trivy.dockerfile-root-user"
       },
+      "config_file": ".trivyignore",
       "id": "trivy",
       "license": "Apache-2.0",
       "name": "Trivy",
