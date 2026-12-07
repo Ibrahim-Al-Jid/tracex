@@ -206,8 +206,9 @@ describe("model connection picker (B7)", () => {
 
     // One action, and above it the three things a person would otherwise only find out after starting.
     expect(await screen.findByRole("button", { name: "Start review" })).toBeInTheDocument();
-    expect(screen.getByText(/Deterministic checks only: no source goes to a model\./)).toBeInTheDocument();
-    expect(screen.getByText(/Code sharing is off for this account, so no source goes to a model\./)).toBeInTheDocument();
+    expect(screen.getByText("Deterministic checks only: code sharing is off for this account.")).toBeInTheDocument();
+    // Said once: the model line and the sharing setting are one fact here, not a second sentence repeating the first.
+    expect(screen.getAllByText(/code sharing|no source/i)).toHaveLength(1);
     expect(screen.getByText("Ranking context: exposure Unknown, criticality Unknown.")).toBeInTheDocument();
   });
 
