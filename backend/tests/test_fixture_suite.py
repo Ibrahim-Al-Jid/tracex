@@ -132,7 +132,8 @@ def test_every_capability_has_both_fixtures():
 #: The capabilities whose `supported` state this suite proves end to end: their positive fixture has to publish a
 #: `validated` finding at E3. A promotion adds its id here in the same change, which is what makes the claim testable.
 E3_PROVEN = {"CAP-WK-001-express-session", "CAP-WK-002-pypi-lockfile",
-             "CAP-WK-025-aws-access-token", "CAP-WK-017-npm-non-registry-dependency"}
+             "CAP-WK-025-aws-access-token", "CAP-WK-017-npm-non-registry-dependency",
+             "CAP-WK-016-cors-any-origin-credentials"}
 
 PARTIAL_BY_DESIGN = {
     ("CAP-WK-023-pypi-non-registry-dependency", "positive"): (

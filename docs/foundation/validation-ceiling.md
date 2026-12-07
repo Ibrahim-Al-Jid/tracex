@@ -47,6 +47,16 @@ tool version, `internal-checks` 3. A WK-017 candidate from that rule with a reso
 observation now reaches E3. The record keeps its limitation: only the dependency specs in `package.json` are read, so a
 lockfile that resolves a registry name to a git source is not.
 
+On 7 December 2026, `CAP-WK-016-cors-any-origin-credentials` was promoted from `implemented` to `supported`
+(`engine/checks/CAP-WK-016-cors-any-origin-credentials/check.json`). Its evidence is a positive and a clean fixture
+pair, run at the pinned tool version: Semgrep 1.187.0 with the check's own rule reports three findings on the positive
+fixture, `app.js:4` and `server.ts:4` where `cors` is called with `origin: true` and `credentials: true` and
+`variable.js:8` where the options object is declared in the same file, and reports nothing on the clean fixture. A
+WK-016 candidate from that rule with a resolvable, in-scope, deterministic observation now reaches E3. The record keeps
+its limitation: only the literal `origin: true` with `credentials: true` is detected, so options built elsewhere or by a
+function, and compiled output such as `(0, cors_1.default)(...)`, are not. The other three WK-016 capabilities, for
+Fastify, NestJS and Koa, stay `implemented`.
+
 ## Why WK-001
 
 It has the strongest evidence in the tree, which is what `supported` claims:
