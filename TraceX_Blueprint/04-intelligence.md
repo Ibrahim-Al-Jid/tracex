@@ -1,6 +1,6 @@
 # TraceX — Hybrid intelligence
 
-**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Hybrid intelligence. [Index](README.md).
+**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Hybrid intelligence. [Index](../docs/blueprint/README.md).
 
 ## Responsibility and workflow
 TraceX uses a controlled hybrid, not an unrestricted agent swarm. Deterministic code owns authorization, planning, resource accounting, tool invocation, evidence resolution, publication and risk calculation. AI supplies bounded contextual hypotheses, candidate analysis and explanations. The five workflow roles are Orchestrator (application code), Planning (deterministic), Analysis Lead (routing + specialists), Validation (rules with conditional reviewer), and Reporting (application code). They are not five autonomous agents. Contracts are defined in [data](03-data-and-contracts.md); publication predicates in [analysis](05-security-analysis.md).

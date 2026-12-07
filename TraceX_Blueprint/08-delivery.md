@@ -1,6 +1,6 @@
 # TraceX — Delivery, phases and operations
 
-**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Delivery, phases and operations. [Index](README.md).
+**Status:** technical design baseline; implementation status must be verified in the product repository. **Owner:** Delivery, phases and operations. [Index](../docs/blueprint/README.md).
 
 ## Canonical development roadmap
 | Phase | Scope |
