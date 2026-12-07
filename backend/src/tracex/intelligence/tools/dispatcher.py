@@ -344,6 +344,12 @@ def run_registered_tool(
     if mode == "lockfiles" and targets is None:
         targets = sorted(path.relative_to(snapshot_root).as_posix() for path in snapshot_root.rglob("*")
                          if is_lockfile(path.relative_to(snapshot_root).as_posix()) and path.is_file())
+    if mode == "source_tree":
+        # A tree scanner reads every file in the snapshot, so there are no targets to name and no list to keep short.
+        # An empty snapshot is still nothing to scan, and the tool is not started for it.
+        if not any(path.is_file() for path in snapshot_root.rglob("*")):
+            return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
+        targets = None
     if mode in ("explicit_files", "lockfiles") and not targets:
         # nothing eligible: say so without starting the tool, never scan the whole tree instead
         return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
@@ -505,9 +511,39 @@ def _internal(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     return observations, list(data.get("scanned", []))
 
 
+def _gitleaks(data: Any) -> tuple[list[dict[str, Any]], list[str]]:
+    """One observation per reported secret, carrying where it is and which rule found it, and never the secret.
+
+    Gitleaks reports a list rather than an object, and each entry carries the matched text, the secret and often the
+    author and email from a commit. None of that reaches a finding: the locator is a path, a line range and the rule,
+    and the payload is empty on purpose, so a secret cannot leave the sandbox inside an observation or a report. The
+    tool is also run with --redact; this is the second lock on the same door.
+    """
+    if not isinstance(data, list):
+        raise ToolFailure("tool_reported_unexpected_output", "gitleaks output is not a list", tool="gitleaks")
+    observations: list[dict[str, Any]] = []
+    for entry in data:
+        if not isinstance(entry, dict):
+            raise ToolFailure("tool_reported_unexpected_output", "gitleaks entry is not an object", tool="gitleaks")
+        rule = entry.get("RuleID")
+        path = entry.get("File")
+        if not isinstance(rule, str) or not rule or not isinstance(path, str) or not path:
+            raise ToolFailure("tool_reported_unexpected_output", "gitleaks entry has no rule or path", tool="gitleaks")
+        observations.append({
+            "kind": "secret_match", "rule_id": rule, "weakness_id": None,
+            "locator": {"path": _strip_src(path), "start_line": entry.get("StartLine"),
+                        "end_line": entry.get("EndLine")},
+            "identity": f"{_strip_src(path)}|{rule}|{entry.get('StartLine')}",
+            "payload": {},
+        })
+    observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
+    # Gitleaks reports what it found, not what it read, so the scanned list is empty rather than guessed.
+    return observations, []
+
+
 # One normalizer per registered tool: raw tool output -> (observations, scanned paths). The pipeline never sees raw output.
-NORMALIZERS: dict[str, Callable[[dict[str, Any]], tuple[list[dict[str, Any]], list[str]]]] = {
-    "semgrep": _semgrep, "osv-scanner": _osv, "internal-checks": _internal,
+NORMALIZERS: dict[str, Callable[[Any], tuple[list[dict[str, Any]], list[str]]]] = {
+    "semgrep": _semgrep, "osv-scanner": _osv, "internal-checks": _internal, "gitleaks": _gitleaks,
 }
 
 
