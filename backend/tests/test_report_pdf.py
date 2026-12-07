@@ -344,6 +344,21 @@ def test_the_split_loses_nothing_and_keeps_each_limitation_number() -> None:
                         "4. check CAP-WK-002-npm-lockfile was skipped"]
 
 
+def test_the_closing_line_is_its_own_element_and_not_a_limitation() -> None:
+    """Structure, not spacing: the standing group holds exactly the standing limitations, and the closing line is a
+    separate element after that section. A spacing assertion would go red for reasons that have nothing to do with it."""
+    stored = ["risk is a rule-based policy", "exploit signals come from pinned snapshots"]
+    body = _body(limitations=stored)
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001-express-session", "state": "executed"}]
+    document = report_pdf.build_document(body)
+    limitations = next(s for s in document.sections if s.title == "Limitations")
+    items = [line.text for line in limitations.lines if line.text]
+    assert items == ["Standing limitations", *stored], items
+    assert report_pdf.CLOSING_LINE not in items
+    assert document.sections[-1].title == ""
+    assert report_pdf.CLOSING_LINE in [line.text for line in document.sections[-1].lines]
+
+
 def test_the_page_never_shows_a_state_name_with_an_underscore() -> None:
     body = _body()
     body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}

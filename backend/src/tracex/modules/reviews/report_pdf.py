@@ -458,7 +458,8 @@ def build_document(body: dict[str, Any]) -> Document:
     # The coverage table, the snapshot digest, the artifact version, the code index, the model and the manifest are
     # not on the paper: the app is the detailed reference, and the report says so in one line rather than claiming a
     # completeness two pages cannot carry.
-    sections.append(Section("", lines=(Line(CLOSING_LINE, size=8.5),)))
+    # Its own element with a gap above it, at body size: under the standing list it would read as one more of them.
+    sections.append(Section("", lines=(Line(""), Line(CLOSING_LINE))))
 
     return Document(title=f"TraceX scan report {str(body.get('scan_id') or '')[:8]}".strip(),
                     header=header, sections=tuple(sections),
