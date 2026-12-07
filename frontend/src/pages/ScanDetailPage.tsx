@@ -165,7 +165,7 @@ export function ScanDetailPage() {
       {s.agents.length > 0 && (
         <section aria-labelledby="agents-h" className="mt-6">
           <h2 id="agents-h" className="text-sm font-semibold">Specialists</h2>
-          <p className="mt-1 text-xs text-fg-subtle">The runs behind the analysis stage, with the state each one finished in.</p>
+          <p className="mt-1 text-xs text-fg-subtle">The runs behind the analysis stage.</p>
           <ul className="mt-3 grid gap-2">
             {s.agents.map((agent) => (
               <li key={agent.agent_id} className="rounded-lg border border-border bg-surface px-4 py-3">
