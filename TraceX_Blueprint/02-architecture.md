@@ -67,7 +67,7 @@ Gateway serves SPA route fallback only for non-API paths. `/v1` and auth paths r
 tracex/
   README.md
   docs/                         # eight canonical specifications
-  apps/web/
+  frontend/
     public/
     src/
       app/{router,providers}/
@@ -162,7 +162,7 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | worker | main.py, handlers.py | entry point for same application interfaces as API |
 
 ### Frontend internal layout
-`apps/web/src/app/` owns router and provider composition; `pages/` owns route composition only; `features/` owns feature-specific components, hooks and query keys. Add `features/{auth,projects,assets,inputs,reviews,findings,evidence,coverage,models,reports,remediation,assistant,integrations,settings}/` as each phase needs them. Shared `components/ui/` contains reusable primitives; charts, forms, tables and feedback are presentation-only. `api/client.ts` owns session-aware fetch, CSRF header, structured errors and request IDs; `generated/` contains generated transport types; `stores/` only transient client UI state; `lib/` contains formatting and utility functions; `styles/` owns theme tokens and responsive rules. Use a single route registry and feature availability source; direct deep links must load or show the correct permission/error state. Never persist API keys or session tokens in browser storage.
+`frontend/src/app/` owns router and provider composition; `pages/` owns route composition only; `features/` owns feature-specific components, hooks and query keys. Add `features/{auth,projects,assets,inputs,reviews,findings,evidence,coverage,models,reports,remediation,assistant,integrations,settings}/` as each phase needs them. Shared `components/ui/` contains reusable primitives; charts, forms, tables and feedback are presentation-only. `api/client.ts` owns session-aware fetch, CSRF header, structured errors and request IDs; `generated/` contains generated transport types; `stores/` only transient client UI state; `lib/` contains formatting and utility functions; `styles/` owns theme tokens and responsive rules. Use a single route registry and feature availability source; direct deep links must load or show the correct permission/error state. Never persist API keys or session tokens in browser storage.
 
 ### Runtime and definition directories
 | Directory | Contents | Ownership |
