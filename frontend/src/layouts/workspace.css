@@ -113,6 +113,32 @@
   background: var(--color-surface);
 }
 
+/* A surface that opens something answers the pointer on the motion scale: the border firms up and the panel lifts a
+   little. Everything clickable uses the same three durations, so a hover never reads as a different product. */
+.tx-interactive {
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.tx-interactive:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-raised);
+}
+
+.tx-interactive:active {
+  transform: translateY(1px);
+}
+
+/* A row keeps the timing without the shadow: a table row that lifts leaves its own column. */
+.tx-data-table tbody tr,
+.tx-project-row {
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
 .tx-project-row + .tx-project-row {
   border-top: 1px solid var(--color-border);
 }
@@ -132,9 +158,17 @@
   color: var(--color-accent);
 }
 
+/* The dropzone is a label around the file input, so the whole panel is a target: it takes the pointer and its border
+   answers a hover, the same way the button inside it does. */
 .tx-dropzone {
+  cursor: pointer;
   border-color: var(--color-border-strong);
   background: radial-gradient(ellipse at top, var(--workspace-glow), transparent 85%), var(--color-canvas);
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
+}
+
+.tx-dropzone:hover {
+  border-color: var(--color-accent);
 }
 
 .tx-dropzone[data-dragging="true"] {

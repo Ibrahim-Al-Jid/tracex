@@ -24,6 +24,9 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* What can be pressed says so with the pointer, and a control that cannot be pressed does not pretend. */
+  button:not(:disabled), summary, [role="option"], [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  :disabled, [aria-disabled="true"] { cursor: not-allowed; }
 }
 
 @layer components {
