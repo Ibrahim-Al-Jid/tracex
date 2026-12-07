@@ -159,10 +159,10 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 25 checks over 11 weaknesses, using 5 tools.
-- Support states: implemented 24, supported 1.
-- Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 1, toml 1, typescript 7.
-- Tools: gitleaks 2, internal-checks 5, osv-scanner 2, semgrep 15, trivy 1.
+- 30 checks over 15 weaknesses, using 5 tools.
+- Support states: implemented 28, supported 2.
+- Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
 
 ### Checks
 
@@ -172,9 +172,9 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-001-express-session | WK-001 | javascript, typescript | express | semgrep 1.187.0 | supported | file_and_line_locator |
 | CAP-WK-001-flask-cookie-secure | WK-001 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-002-npm-lockfile | WK-002 | json | npm | osv-scanner 2.7.1 | implemented | lockfile_path_package_version_advisory_id |
-| CAP-WK-002-pypi-lockfile | WK-002 | text, json, toml | pypi | osv-scanner 2.7.1 | implemented | lockfile_path_package_version_advisory_id |
-| CAP-WK-003-npm-lifecycle-script | WK-003 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
-| CAP-WK-003-npm-unpinned-range | WK-003 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
+| CAP-WK-002-pypi-lockfile | WK-002 | text, json, toml | pypi | osv-scanner 2.7.1 | supported | lockfile_path_package_version_advisory_id |
+| CAP-WK-003-npm-lifecycle-script | WK-003 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-003-npm-unpinned-range | WK-003 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
 | CAP-WK-014-django-cookie-httponly | WK-014 | python | django | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-014-express-session-httponly | WK-014 | javascript, typescript | express | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-014-flask-cookie-httponly | WK-014 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
@@ -187,9 +187,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-016-flask-cors | WK-016 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-016-koa-cors | WK-016 | javascript, typescript | koa | semgrep 1.187.0 | implemented | file_and_line_locator |
 | CAP-WK-016-nestjs-cors | WK-016 | javascript, typescript | nestjs | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-017-npm-non-registry-dependency | WK-017 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
-| CAP-WK-018-npm-insecure-lockfile-source | WK-018 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
-| CAP-WK-019-npm-insecure-npmrc | WK-019 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
+| CAP-WK-017-npm-non-registry-dependency | WK-017 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-018-npm-insecure-lockfile-source | WK-018 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-018-pypi-insecure-lockfile-source | WK-018 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-019-npm-insecure-npmrc | WK-019 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-020-pypi-insecure-index-url | WK-020 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-021-pypi-install-hook | WK-021 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-022-pypi-unpinned-range | WK-022 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
+| CAP-WK-023-pypi-non-registry-dependency | WK-023 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
 | CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
 | CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | file_and_line_locator |
@@ -218,6 +223,7 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-002-pypi-lockfile
 
 - Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability.
+- A match does not establish runtime reachability, and only the 1,727 packages in the pinned PyPI snapshot are covered.
 
 #### CAP-WK-003-npm-lifecycle-script
 
@@ -286,9 +292,32 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - Reads resolved and tarball fields line by line; it does not parse the lockfile, so a source URL built another way is not seen.
 
+#### CAP-WK-018-pypi-insecure-lockfile-source
+
+- Only a url, resolved or tarball field is read.
+- A requirements file's pinned artifact URL is read by the index check, not this one.
+
 #### CAP-WK-019-npm-insecure-npmrc
 
 - Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025).
+
+#### CAP-WK-020-pypi-insecure-index-url
+
+- Only a repository's own pip.conf, pip.ini and requirements files are read, not a developer's or CI's global pip configuration.
+
+#### CAP-WK-021-pypi-install-hook
+
+- Only a cmdclass hook is reported. A build backend named in pyproject.toml is not read as a hook.
+
+#### CAP-WK-022-pypi-unpinned-range
+
+- A range such as '>=2' or '~=2.0' is not flagged; only a requirement with no version specifier at all.
+- setup.py install_requires is not read.
+
+#### CAP-WK-023-pypi-non-registry-dependency
+
+- A VCS or path source is sometimes intended. It is a prompt for review, not proof of a problem.
+- setup.py install_requires is not read.
 
 #### CAP-WK-025-aws-access-token
 
