@@ -4,10 +4,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tracex.intelligence.tools.registry import load_registry, record_path
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.coverage import compute_coverage, detected_frameworks
 
-CAP = json.loads((Path(__file__).parents[2] / "capabilities" / "CAP-WK-001-express-session.json").read_text())
+CAP = json.loads(record_path(Path(__file__).parents[2], "CAP-WK-001-express-session").read_text())
 FILES = [SnapshotFile("app.js", "0" * 64, 1, "javascript")]
 
 
@@ -16,7 +17,7 @@ def test_the_registered_capability_claims_express_and_nothing_else() -> None:
 
 
 def test_the_reason_names_registered_frameworks() -> None:
-    caps = {c["id"]: c for c in (json.loads(f.read_text()) for f in sorted((Path(__file__).parents[2] / "capabilities").glob("*.json")))}
+    caps = load_registry().capabilities
     records = {r.check_id: r for r in compute_coverage(caps, FILES, {"app.js"}, modules={"koa", "next"})}
     assert "framework:koa" not in records
     reason = records["framework:nextjs"].reason or ""
@@ -59,7 +60,6 @@ from sqlalchemy import text  # noqa: E402
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup  # noqa: E402
 
 from tracex.core.limits import load_limits  # noqa: E402
-from tracex.intelligence.tools.registry import load_registry  # noqa: E402
 from tracex.modules.reviews.pipeline import process_job  # noqa: E402
 
 needs_tools = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,

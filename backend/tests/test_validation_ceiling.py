@@ -8,20 +8,18 @@ whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from tracex.intelligence.tools.registry import SUPPORT_STATES, load_registry
 from tracex.modules.validation import policy
 
 ROOT = Path(__file__).resolve().parents[2]
-CAPABILITIES = ROOT / "capabilities"
+
 LOC = {"path": "app.js", "start_line": 3, "end_line": 3}
 
 
 def _states() -> dict[str, str]:
-    return {json.loads(p.read_text())["id"]: json.loads(p.read_text())["support_state"]
-            for p in sorted(CAPABILITIES.glob("*.json"))}
+    return {cid: rec["support_state"] for cid, rec in load_registry().capabilities.items()}
 
 
 PROMOTED = {"CAP-WK-001-express-session": "supported"}
@@ -42,7 +40,7 @@ def test_every_other_capability_is_still_implemented() -> None:
 
 
 def test_the_promoted_capability_has_the_evidence_its_state_claims() -> None:
-    record = json.loads((CAPABILITIES / "CAP-WK-001-express-session.json").read_text())
+    record = load_registry().capabilities["CAP-WK-001-express-session"]
     root = ROOT
     assert (root / record["fixtures"]["positive"]).is_dir()
     assert (root / record["fixtures"]["clean"]).is_dir()

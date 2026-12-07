@@ -9,7 +9,7 @@ import pytest
 
 from tracex.core.limits import repo_root
 from tracex.intelligence.tools.applicability import plan_scan
-from tracex.intelligence.tools.registry import capability_digest, load_registry, pack_digest
+from tracex.intelligence.tools.registry import capability_digest, load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
 
@@ -18,6 +18,12 @@ def repo_copy(tmp_path: Path) -> Path:
     for d in ("engine", "capabilities", "rules"):
         shutil.copytree(repo_root() / d, tmp_path / d)
     return tmp_path
+
+
+def _record(root: Path, check_id: str) -> Path:
+    """Wherever the tree keeps this check: its own folder in the engine, or the older capabilities/ record."""
+    folder = root / "engine" / "checks" / check_id / "check.json"
+    return folder if folder.is_file() else root / "capabilities" / f"{check_id}.json"
 
 
 def _edit(path: Path, fn) -> None:  # type: ignore[no-untyped-def]
@@ -30,28 +36,31 @@ def test_shipped_registry_is_valid_and_covers_every_rule() -> None:
     reg = load_registry()
     assert reg.errors == []
     assert {"WK-001", "WK-014", "WK-015", "WK-016"} <= set(reg.weaknesses)
-    # the semgrep pack, plus the rules built into the other two tools: every rule is listed by the pack it runs from
-    assert set(reg.packs["configuration"]["rules"]) <= set(reg.rules)
-    for pack in ("configuration", "dependency", "internal-checks"):
-        assert set(reg.packs[pack]["rules"]) == {rid for rid, r in reg.rules.items() if r["pack"] == pack}
+    # A rule is listed by the pack it still runs from, or held by the check folder that owns it, and every rule is
+    # listed by exactly one of the two.
+    in_folders = {rid for rid, r in reg.rules.items() if r.get("check")}
+    in_packs = {rid for pack in reg.packs for rid in reg.packs[pack]["rules"]}
+    assert set(reg.rules) == in_folders | in_packs and not (in_folders & in_packs)
     for cap in reg.capabilities.values():  # every check ships a positive and a clean fixture that exist and are not empty
         for kind in ("positive", "clean"):
             assert any(p.is_file() for p in (repo_root() / cap["fixtures"][kind]).rglob("*")), (cap["id"], kind)
 
 
 def test_rule_change_without_manifest_update_is_rejected(repo_copy: Path) -> None:
-    rule = repo_copy / "rules/configuration/wk-014-session-cookie-httponly.yml"
+    rule = _record(repo_copy, "CAP-WK-014-express-session-httponly").parent / "rules" / "wk-014-session-cookie-httponly.yml"
     rule.write_text(rule.read_text().replace("WARNING", "ERROR"))
     assert any("digest mismatch" in e for e in load_registry(repo_copy).errors)
 
 
 def test_unlisted_or_missing_rule_file_is_rejected(repo_copy: Path) -> None:
-    shutil.copy(repo_copy / "rules/configuration/wk-014-session-cookie-httponly.yml", repo_copy / "rules/configuration/extra.yml")
-    assert any("extra.yml is not listed" in e for e in load_registry(repo_copy).errors)
-    (repo_copy / "rules/configuration/extra.yml").unlink()
-    (repo_copy / "rules/configuration/wk-016-cors-reflect-with-credentials.yml").unlink()
+    folder = _record(repo_copy, "CAP-WK-014-express-session-httponly").parent / "rules"
+    shutil.copy(folder / "wk-014-session-cookie-httponly.yml", folder / "extra.yml")
+    assert any("extra.yml is not listed in check.json" in e for e in load_registry(repo_copy).errors)
+    (folder / "extra.yml").unlink()
+    (_record(repo_copy, "CAP-WK-016-cors-any-origin-credentials").parent / "rules"
+     / "wk-016-cors-reflect-with-credentials.yml").unlink()
     errs = load_registry(repo_copy).errors
-    assert any("lists missing file" in e for e in errs) and any("dangling rule reference" in e for e in errs)
+    assert any("lists missing rule file" in e for e in errs) and any("dangling rule reference" in e for e in errs)
 
 
 def test_pack_without_manifest_is_rejected(repo_copy: Path) -> None:
@@ -60,7 +69,7 @@ def test_pack_without_manifest_is_rejected(repo_copy: Path) -> None:
 
 
 def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
-    _edit(repo_copy / "capabilities/CAP-WK-014-express-session-httponly.json", lambda d: d.update(tool_id="nope"))
+    _edit(_record(repo_copy, "CAP-WK-014-express-session-httponly"), lambda d: d.update(tool_id="nope"))
     _edit(repo_copy / "engine/weaknesses/WK-016.json", lambda d: d.update(capability_refs=["CAP-missing"]))
     _edit(repo_copy / "engine/weaknesses/WK-015.json", lambda d: d.update(rule_refs=[]))
     errs = " | ".join(load_registry(repo_copy).errors)
@@ -71,15 +80,15 @@ def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
 
 def test_a_disagreeing_capability_is_reported_against_its_own_rule(repo_copy: Path) -> None:
     # Two errors used to name the rule left over from an earlier loop, which sent a reader to an unrelated file.
-    _edit(repo_copy / "capabilities/CAP-WK-014-express-session-httponly.json", lambda d: d.update(rule_pack="dependency"))
+    _edit(_record(repo_copy, "CAP-WK-014-flask-cookie-httponly"), lambda d: d.update(rule_pack="dependency"))
     _edit(repo_copy / "capabilities/CAP-WK-016-koa-cors.json", lambda d: d.update(weakness_id="WK-001"))
     errs = load_registry(repo_copy).errors
-    assert ("CAP-WK-014-express-session-httponly: rule_pack dependency but rule lives in configuration") in errs
+    assert ("CAP-WK-014-flask-cookie-httponly: rule_pack dependency but rule lives in configuration") in errs
     assert ("CAP-WK-016-koa-cors: rule maps to WK-016, capability to WK-001") in errs
 
 
 def test_capability_pinned_to_another_tool_version_is_rejected(repo_copy: Path) -> None:
-    _edit(repo_copy / "capabilities/CAP-WK-001-express-session.json", lambda d: d.update(tool_version="0.0.1"))
+    _edit(_record(repo_copy, "CAP-WK-001-express-session"), lambda d: d.update(tool_version="0.0.1"))
     assert any("pinned tool_version 0.0.1" in e for e in load_registry(repo_copy).errors)
 
 
@@ -87,7 +96,7 @@ def test_capability_without_a_clean_fixture_or_with_bad_state_is_rejected(repo_c
     def drop(d):  # type: ignore[no-untyped-def]
         d["fixtures"].pop("clean")
         d["support_state"] = "certified"
-    _edit(repo_copy / "capabilities/CAP-WK-015-errorhandler-unconditional.json", drop)
+    _edit(_record(repo_copy, "CAP-WK-015-errorhandler-unconditional"), drop)
     errs = " | ".join(load_registry(repo_copy).errors)
     assert "no clean fixture declared" in errs and "unknown support_state certified" in errs
 
@@ -99,17 +108,27 @@ def test_duplicate_ids_are_rejected(repo_copy: Path) -> None:
 
 def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo_copy: Path) -> None:
     cap = "CAP-WK-014-express-session-httponly"
-    base = load_registry(repo_copy)
-    d0 = capability_digest(base, cap)
-    assert d0 == capability_digest(load_registry(repo_copy), cap)  # deterministic
-    assert d0 != capability_digest(base, "CAP-WK-016-cors-any-origin-credentials")
+    other = "CAP-WK-016-cors-any-origin-credentials"
+
+    def digest(check: str = cap) -> str:
+        return capability_digest(load_registry(repo_copy), check, repo_copy)
+
+    d0, other0 = digest(), digest(other)
+    assert d0 == digest()  # deterministic
+    assert d0 != other0
     # a new tool version changes the digest of every capability that runs on it
     _edit(repo_copy / "engine/tools/semgrep.json", lambda d: d.update(version="9.9.9"))
-    bumped = load_registry(repo_copy)
-    assert capability_digest(bumped, cap) != d0 and pack_digest(bumped, "configuration") != pack_digest(base, "configuration")
+    assert digest() != d0
+    # a rule edit changes the digest of the check that owns the rule, and of no other check
+    before, other_before = digest(), digest(other)
+    rule = _record(repo_copy, cap).parent / "rules" / "wk-014-session-cookie-httponly.yml"
+    rule.write_text(rule.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    assert digest() != before
+    assert digest(other) == other_before
     # so does a changed weakness definition
+    before = digest()
     _edit(repo_copy / "engine/weaknesses/WK-014.json", lambda d: d.update(source_version="r1.2-2"))
-    assert capability_digest(load_registry(repo_copy), cap) != capability_digest(bumped, cap)
+    assert digest() != before
 
 
 def _files(*paths: str) -> list[SnapshotFile]:
