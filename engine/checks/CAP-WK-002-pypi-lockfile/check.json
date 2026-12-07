@@ -22,7 +22,7 @@
     ],
     "not_applicable_reason": "no supported PyPI dependency file in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "lockfile_path_package_version_advisory_id"
   ],
@@ -31,6 +31,7 @@
     "clean": "fixtures/clean"
   },
   "limitations": [
-    "Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability."
+    "Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability.",
+    "A match does not establish runtime reachability, and only the 1,727 packages in the pinned PyPI snapshot are covered."
   ]
 }

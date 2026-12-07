@@ -1,10 +1,10 @@
 """The validation ceiling: which capabilities can reach `validated` today (docs/foundation/validation-ceiling.md).
 
-`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. On
-6 December 2026 the product owner promoted CAP-WK-001-express-session to `supported`, so a rule-backed WK-001 candidate
-now reaches E3 and is published `validated`. Every other capability is still `implemented`, so their candidates stay at
-E2/`needs_review`. This test pins the exact promoted set so a further promotion cannot happen silently: it fails, and
-whoever promotes a capability updates the record with it.
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Two have been
+promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed WK-001 candidate now reaches E3 and is
+published `validated`, and CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot. Every other
+capability is still `implemented`, so its candidates stay at E2/`needs_review`. This test pins the exact promoted set so
+a further promotion cannot happen silently: it fails, and whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def _states() -> dict[str, str]:
     return {cid: rec["support_state"] for cid, rec in load_registry().capabilities.items()}
 
 
-PROMOTED = {"CAP-WK-001-express-session": "supported"}
+PROMOTED = {"CAP-WK-001-express-session": "supported", "CAP-WK-002-pypi-lockfile": "supported"}
 
 
 def test_the_promoted_set_is_exactly_this() -> None:
@@ -39,12 +39,13 @@ def test_every_other_capability_is_still_implemented() -> None:
     assert set(others.values()) == {"implemented"}, others
 
 
-def test_the_promoted_capability_has_the_evidence_its_state_claims() -> None:
-    record = load_registry().capabilities["CAP-WK-001-express-session"]
-    root = ROOT
-    assert (root / record["fixtures"]["positive"]).is_dir()
-    assert (root / record["fixtures"]["clean"]).is_dir()
-    assert record["limitations"], "a supported capability has to state what it does not detect"
+def test_every_promoted_capability_has_the_evidence_its_state_claims() -> None:
+    registry = load_registry()
+    for capability_id in sorted(PROMOTED):
+        record = registry.capabilities[capability_id]
+        assert (ROOT / record["fixtures"]["positive"]).is_dir(), capability_id
+        assert (ROOT / record["fixtures"]["clean"]).is_dir(), capability_id
+        assert record["limitations"], f"a supported capability has to state what it does not detect: {capability_id}"
 
 
 def test_every_capability_state_is_on_the_ladder() -> None:

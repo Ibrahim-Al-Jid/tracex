@@ -29,7 +29,7 @@ behind its observation is only `implemented`, whatever its family says. That is 
 | Weakness | Family | The observation the family's predicate needs | Can it reach `validated` today |
 |---|---|---|---|
 | WK-001 | `rule` | a session cookie setting that turns Secure off | yes: `CAP-WK-001-express-session` is `supported` |
-| WK-002 | `advisory` | a resolved version that matches a pinned advisory | no: both capabilities behind it are `implemented` |
+| WK-002 | `advisory` | a resolved version that matches a pinned advisory | partly: the PyPI capability is `supported`, the npm one is `implemented` |
 | WK-003 | `rule` | an install-time lifecycle script or an unpinned range in package.json | no: both capabilities behind it are `implemented` |
 | WK-014 | `rule` | a session cookie setting that turns HttpOnly off | no: all three capabilities behind it are `implemented` |
 | WK-015 | `rule` | a development error handler or debug mode enabled | no: all three capabilities behind it are `implemented` |

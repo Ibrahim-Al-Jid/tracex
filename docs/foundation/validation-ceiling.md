@@ -1,8 +1,9 @@
 # The validation ceiling, and what lifted it (6 December 2026)
 
 The Python and additional framework capabilities were added as `implemented`. The original Express
-`CAP-WK-001-express-session` is still the only capability that can reach E3. The counts below refer to the
-original registry when the promotion was recorded.
+`CAP-WK-001-express-session` was the only capability that could reach E3 until 7 December 2026, when a second
+was promoted (recorded below). The counts below refer to the original registry when the first promotion was
+recorded.
 
 `validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. On
 6 December 2026 the product owner promoted one capability, so one family can now reach E3 and the rest still cannot.
@@ -12,7 +13,16 @@ This page records which one moved, why that one, and what is still outstanding.
 
 `CAP-WK-001-express-session` went from `implemented` to `supported` (`engine/checks/CAP-WK-001-express-session/check.json`).
 A rule-backed WK-001 candidate with a resolvable, in-scope, deterministic observation now reaches E3 and is published
-`validated`. Every other capability record is still `implemented`, so its candidates stay at E2/`needs_review`.
+`validated`. Every other capability record was still `implemented` at that point, so its candidates stayed at
+E2/`needs_review`.
+
+On 7 December 2026 a second capability was promoted: `CAP-WK-002-pypi-lockfile` went from `implemented` to
+`supported`. Its evidence is the pinned PyPI snapshot already in the repository
+(`knowledge/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: 1,727 packages, 14,419 records, exported 6 December 2026),
+a positive and a clean fixture pair, and the offline PyPI match in `test_scanner_expansion.py`. A PyPI advisory
+candidate with a resolvable, in-scope, deterministic observation now reaches E3. The npm lockfile capability stays
+`implemented`, so an npm advisory candidate still stops at E2, and the record now states that only the packages in
+the pinned snapshot are covered.
 
 ## Why WK-001
 
