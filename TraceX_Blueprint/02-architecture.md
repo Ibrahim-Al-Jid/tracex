@@ -94,7 +94,7 @@ tracex/
     migrations/  tests/  pyproject.toml
   knowledge/{taxonomy,weaknesses,mappings,advisories,sources,remediation,manifests}/
   rules/{static,configuration,dependencies,api-contracts,api-observations,access-policies}/
-  tool-definitions/  capabilities/  policies/{access,tools,models,validation,risk,retention,sandbox}/
+  engine/tools/  capabilities/  policies/{access,tools,models,validation,risk,retention,sandbox}/
   analyzer-runtime/{images,runner,profiles,tests}/
   infrastructure/  configs/  scripts/  tests/  examples/  .github/workflows/
   compose.yaml  .env.example  .gitignore  Makefile
@@ -170,9 +170,9 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | knowledge/taxonomy | domains, families and canonical mapping | security analysis |
 | knowledge/weaknesses | one canonical record per specific weakness | security analysis |
 | knowledge/mappings, sources, remediation, manifests | versioned mapping provenance and reviewed guidance | security analysis |
-| knowledge/advisories | source definitions and snapshot manifests, not private inventories | security analysis |
+| engine/advisories | source definitions and snapshot manifests, not private inventories | security analysis |
 | rules/static, configuration, dependencies, api-contracts, api-observations, access-policies | reviewed rule packs and positive/negative fixtures | AppSec |
-| tool-definitions | registry entries referencing approved adapter and image versions | intelligence |
+| engine/tools | registry entries referencing approved adapter and image versions | intelligence |
 | capabilities | machine-readable applicability and evidence requirements references | intelligence |
 | policies | access, tools, models, validation, risk, retention, sandbox and remediation policies | relevant owning specification |
 | analyzer-runtime/images | pinned per-tool image builds | platform |
