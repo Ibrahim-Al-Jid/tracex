@@ -14,7 +14,7 @@ from sqlalchemy import Connection, text
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
-from tracex.core.errors import DomainError, Forbidden, Unavailable, Unprocessable
+from tracex.core.errors import DomainError, Unavailable
 from tracex.core.ids import new_token
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.modules.assets import service as assets
@@ -170,18 +170,18 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         conn.execute(
             text("UPDATE sessions SET github_install_state_hash=NULL, github_install_project_id=NULL, "
                  "github_install_started_at=NULL WHERE id=:s"), {"s": p.session_id})
+        base = web_base(d.settings)
         if (not stored or started is None or not hmac.compare_digest(stored, hash_token(state))
                 or (d.now() - started).total_seconds() > INSTALL_STATE_TTL_SECONDS):
-            raise Forbidden("The install request is not one this session started, or it has expired.",
-                            code="github_install_state_invalid")
-        base = web_base(d.settings)
+            # A browser arrives here, not an API client: every outcome is a redirect to the screen with a reason it can
+            # show, and the state is already spent either way.
+            return RedirectResponse(intake_url(base, project_id, error="github_install_state_invalid"), status_code=302)
         if setup_action == "request":
             # An organisation that approves installs by request answers before the installation exists: there is
             # nothing to register yet, and the screen says the request is waiting rather than showing a connection.
             return RedirectResponse(intake_url(base, project_id, error="github_install_requested"), status_code=302)
         if setup_action not in {"install", "update"} or not installation_id or not installation_id.isdigit():
-            raise Unprocessable("GitHub did not say which installation to register.",
-                                code="github_install_incomplete")
+            return RedirectResponse(intake_url(base, project_id, error="github_install_incomplete"), status_code=302)
         try:
             connection = service.register_installation(conn, client, p.account_id, installation_id)
         except DomainError as exc:
