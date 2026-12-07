@@ -22,6 +22,8 @@ test("runs a scan pinned to a ready connection and opens its report", async ({ p
   await page.getByRole("button", { name: "Add connection" }).click();
   await page.getByRole("button", { name: "Verify fake connection" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "ready" })).toBeVisible();
+  // Code sharing is checked where it lives now, and it has to be off for this journey.
+  await page.getByRole("link", { name: "Code sharing" }).click();
   await expect(page.getByLabel("Send source code to the model")).not.toBeChecked();
 
   await page.getByRole("link", { name: "Projects" }).first().click();

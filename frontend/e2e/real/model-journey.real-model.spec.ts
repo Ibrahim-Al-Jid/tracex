@@ -37,7 +37,8 @@ test("verifies a real provider connection, pins it to a scan and opens a report 
   await expect(page.getByLabel("API key", { exact: true })).toHaveValue("");
   await page.getByRole("button", { name: `Verify ${provider} connection` }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "ready" })).toBeVisible({ timeout: 60_000 });
-  // Code sharing stays off: this journey proves the call path, not the sending of source.
+  // Code sharing stays off: this journey proves the call path, not the sending of source. It has its own address now.
+  await page.getByRole("link", { name: "Code sharing" }).click();
   await expect(page.getByLabel("Send source code to the model")).not.toBeChecked();
 
   await page.getByRole("link", { name: "Projects" }).first().click();
