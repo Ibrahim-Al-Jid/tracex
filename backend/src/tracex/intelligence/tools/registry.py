@@ -2,6 +2,12 @@
 
 TRX-25 / TEST-005: a dangling capability, weakness or rule reference must fail validation (and CI).
 Uploaded content can never add registry entries: the registry is read from the repository only.
+
+The detection knowledge lives in ``engine/``: the weakness records in ``engine/weaknesses/``, the tool definitions in
+``engine/tools/``, the advisory data in ``engine/advisories/`` and one folder per check in ``engine/checks/`` holding
+that check's record (``check.json``), its rules and its fixtures. A tree that still carries the older layout
+(``capabilities/``, ``rules/``, ``knowledge/weaknesses``, ``tool-definitions/``) is read the same way, so the move can
+land one folder at a time and a test can prove that both layouts produce the same registry.
 """
 
 from __future__ import annotations
@@ -16,15 +22,33 @@ import yaml
 
 from tracex.core.limits import repo_root
 
+ENGINE_DIR = "engine"
+CHECK_RECORD = "check.json"
+
 
 @dataclass
 class Registry:
     weaknesses: dict[str, dict[str, Any]] = field(default_factory=dict)
     capabilities: dict[str, dict[str, Any]] = field(default_factory=dict)
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)
-    rules: dict[str, dict[str, Any]] = field(default_factory=dict)  # rule id -> {pack, metadata}
-    packs: dict[str, dict[str, Any]] = field(default_factory=dict)  # pack name -> manifest.json
+    rules: dict[str, dict[str, Any]] = field(default_factory=dict)  # rule id -> {pack|check, metadata, file}
+    packs: dict[str, dict[str, Any]] = field(default_factory=dict)  # pack name -> manifest.json (older layout only)
     errors: list[str] = field(default_factory=list)
+
+
+def engine_root(root: Path) -> Path:
+    """The one folder the detection knowledge lives in."""
+    return root / ENGINE_DIR
+
+
+def _layout_dir(root: Path, engine_sub: str, legacy: str) -> Path:
+    """The engine folder when the tree has one, otherwise the path it replaces.
+
+    Read per folder rather than once for the whole tree, so a tree half-way through the move (weaknesses moved, checks
+    not yet) still resolves every part of the registry.
+    """
+    engine = engine_root(root) / engine_sub
+    return engine if engine.is_dir() else root / legacy
 
 
 def _json_dir(path: Path, errors: list[str] | None = None) -> dict[str, dict[str, Any]]:
@@ -38,22 +62,62 @@ def _json_dir(path: Path, errors: list[str] | None = None) -> dict[str, dict[str
     return out
 
 
-def load_registry(root: Path | None = None) -> Registry:
-    root = root or repo_root()
-    reg = Registry()
-    reg.weaknesses = _json_dir(root / "knowledge" / "weaknesses", reg.errors)
-    reg.capabilities = _json_dir(root / "capabilities", reg.errors)
-    reg.tools = _json_dir(root / "tool-definitions", reg.errors)
+def _load_rules(reg: Registry, path: Path, root: Path, **where: str) -> None:
+    """Every rule a file defines, keyed by rule id. ``where`` is the pack or the check the file belongs to."""
+    for rule in (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("rules", []):
+        if rule["id"] in reg.rules:
+            reg.errors.append(f"rule {rule['id']}: defined twice ({reg.rules[rule['id']]['file']} and {path.name})")
+        reg.rules[rule["id"]] = {**where, "metadata": rule.get("metadata", {}),
+                                 "file": str(path.relative_to(root))}
+
+
+def _load_rule_packs(reg: Registry, root: Path) -> None:
+    """The older layout: one folder per rule pack, its rules beside its manifest, its fixtures inside it."""
     for pack in sorted((root / "rules").glob("*")):
         if not pack.is_dir():
             continue
         if (pack / "manifest.json").is_file():
             reg.packs[pack.name] = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
         for f in sorted(pack.glob("*.yml")):
-            for rule in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("rules", []):
-                if rule["id"] in reg.rules:
-                    reg.errors.append(f"rule {rule['id']}: defined twice ({reg.rules[rule['id']]['file']} and {f.name})")
-                reg.rules[rule["id"]] = {"pack": pack.name, "metadata": rule.get("metadata", {}), "file": str(f.relative_to(root))}
+            _load_rules(reg, f, root, pack=pack.name)
+
+
+def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
+    """One folder per check: its record, its rules and its fixtures, in one place.
+
+    The folder name is the check id, so the record and its folder cannot disagree. Fixture paths in the record are
+    relative to the folder and are resolved to repository-relative paths here, so every caller that already joins a
+    fixture path onto the repository root keeps working.
+    """
+    for folder in sorted(p for p in checks.iterdir() if p.is_dir()):
+        record = folder / CHECK_RECORD
+        if not record.is_file():
+            reg.errors.append(f"check folder {folder.name}: {CHECK_RECORD} is missing")
+            continue
+        doc = json.loads(record.read_text(encoding="utf-8"))
+        if doc.get("id") != folder.name:
+            reg.errors.append(f"check folder {folder.name}: record names check {doc.get('id')}")
+        if doc.get("id") in reg.capabilities:
+            reg.errors.append(f"check folder {folder.name}: duplicate id {doc.get('id')}")
+        doc["fixtures"] = {kind: (folder / rel).relative_to(root).as_posix()
+                           for kind, rel in doc.get("fixtures", {}).items()}
+        reg.capabilities[doc["id"]] = doc
+        for f in sorted((folder / "rules").glob("*.yml")):
+            _load_rules(reg, f, root, check=folder.name)
+
+
+def load_registry(root: Path | None = None) -> Registry:
+    root = root or repo_root()
+    reg = Registry()
+    reg.weaknesses = _json_dir(_layout_dir(root, "weaknesses", "knowledge/weaknesses"), reg.errors)
+    tools_dir = _layout_dir(root, "tools", "tool-definitions")
+    reg.tools = _json_dir(tools_dir, reg.errors)
+    checks = engine_root(root) / "checks"
+    if checks.is_dir():
+        _load_check_folders(reg, checks, root)
+    else:
+        reg.capabilities = _json_dir(root / "capabilities", reg.errors)
+        _load_rule_packs(reg, root)
     for tool in reg.tools.values():  # rules built into a reviewed tool (no rule file), e.g. advisory matching
         for rid, wid in tool.get("builtin_rules", {}).items():
             # A builtin rule has no rule file of its own: the tool definition is its declaration, so its pack is the
@@ -62,7 +126,7 @@ def load_registry(root: Path | None = None) -> Registry:
                               "metadata": {"weakness_id": wid, "rule_pack": tool.get("rule_pack"),
                                            "rule_version": tool.get("version"),
                                            "cwe": list(reg.weaknesses.get(wid, {}).get("cwe", []))},
-                              "file": f"tool-definitions/{tool['id']}.json"}
+                              "file": str(tools_dir.relative_to(root) / f"{tool['id']}.json")}
     validate(reg, root)
     return reg
 
@@ -110,7 +174,7 @@ def require_valid(reg: Registry) -> Registry:
 # --- R1.2: manifests, catalogue consistency and digests -------------------------------------------------------
 
 SUPPORT_STATES = ("planned", "implemented", "integrated", "functionally_verified", "supported", "unsupported")
-CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "tool_version", "rule_pack", "rule_id",
+CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "tool_version", "rule_id",
                      "applicability", "support_state", "evidence_requirements", "fixtures")
 
 
@@ -118,8 +182,8 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def validate_catalog(reg: Registry, root: Path) -> None:
-    """Pack manifests (file digests and rule lists), capability shape, and cross-references that the older checks miss."""
+def _validate_rule_packs(reg: Registry, root: Path) -> None:
+    """Pack manifests (file digests and rule lists) of the older layout: the same guarantee a check folder gives."""
     for pack in sorted(p for p in (root / "rules").glob("*") if p.is_dir()):
         man = reg.packs.get(pack.name)
         if man is None:
@@ -138,15 +202,47 @@ def validate_catalog(reg: Registry, root: Path) -> None:
                 reg.errors.append(f"pack {pack.name}: manifest lists missing file {name}")
             elif file_sha256(pack / name) != digest:
                 reg.errors.append(f"pack {pack.name}: {name} changed since the manifest was generated (digest mismatch)")
-        in_pack = sorted(rid for rid, r in reg.rules.items() if r["pack"] == pack.name)
+        in_pack = sorted(rid for rid, r in reg.rules.items() if r.get("pack") == pack.name)
         if sorted(man.get("rules", [])) != in_pack:
             reg.errors.append(f"pack {pack.name}: manifest rule list differs from the rules in the pack")
+
+
+def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> None:
+    """A check folder is its own manifest: the rules it lists are the rules it holds, by digest, and nothing else."""
+    folder = engine_root(root) / "checks" / cap["id"]
+    listed = cap.get("rules", {})
+    on_disk = sorted(p.name for p in (folder / "rules").glob("*.yml"))
+    for name in sorted(set(on_disk) - set(listed)):
+        reg.errors.append(f"{cap['id']}: rule file {name} is not listed in check.json")
+    for name, digest in sorted(listed.items()):
+        if name not in on_disk:
+            reg.errors.append(f"{cap['id']}: check.json lists missing rule file {name}")
+        elif file_sha256(folder / "rules" / name) != digest:
+            reg.errors.append(f"{cap['id']}: {name} changed since check.json was written (digest mismatch)")
+    for rid, rule in reg.rules.items():
+        if rule.get("check") != cap["id"]:
+            continue
+        if not rule["file"].startswith(f"{ENGINE_DIR}/checks/{cap['id']}/rules/"):
+            reg.errors.append(f"{cap['id']}: rule {rid} is not in its own folder ({rule['file']})")
+        if rule["metadata"].get("weakness_id") != cap.get("weakness_id"):
+            reg.errors.append(f"{cap['id']}: rule {rid} maps to {rule['metadata'].get('weakness_id')}")
+    if cap.get("rule_id") not in {rid for rid, rule in reg.rules.items() if rule.get("check") == cap["id"]}:
+        reg.errors.append(f"{cap['id']}: rule_id {cap.get('rule_id')} is not defined by the rules in its folder")
+
+
+def validate_catalog(reg: Registry, root: Path) -> None:
+    """Pack manifests (file digests and rule lists), capability shape, and cross-references that the older checks miss."""
+    if (engine_root(root) / "checks").is_dir():
+        for cap in reg.capabilities.values():
+            _validate_check_folder(reg, root, cap)
+    else:
+        _validate_rule_packs(reg, root)
     for rid, rule in reg.rules.items():
         meta = rule["metadata"]
         for key in ("weakness_id", "cwe", "rule_pack", "rule_version"):
             if not meta.get(key):
                 reg.errors.append(f"rule {rid}: metadata.{key} is missing")
-        if meta.get("rule_pack") not in (None, rule["pack"]):
+        if rule.get("pack") is not None and meta.get("rule_pack") not in (None, rule["pack"]):
             reg.errors.append(f"rule {rid}: metadata.rule_pack {meta.get('rule_pack')} is not its directory {rule['pack']}")
         wk = reg.weaknesses.get(meta.get("weakness_id", ""))
         if wk is not None:
@@ -165,7 +261,7 @@ def validate_catalog(reg: Registry, root: Path) -> None:
             reg.errors.append(
                 f"{cap['id']}: pinned tool_version {cap.get('tool_version')} differs from {ctool['id']} {ctool.get('version')}")
         crule = reg.rules.get(cap.get("rule_id", ""))
-        if crule is not None and cap.get("rule_pack") != crule["pack"]:
+        if crule is not None and crule.get("pack") is not None and cap.get("rule_pack") != crule["pack"]:
             reg.errors.append(f"{cap['id']}: rule_pack {cap.get('rule_pack')} but rule lives in {rule['pack']}")
         if crule is not None and crule["metadata"].get("weakness_id") != cap.get("weakness_id"):
             reg.errors.append(f"{cap['id']}: rule maps to {rule['metadata'].get('weakness_id')}, capability to {cap.get('weakness_id')}")
