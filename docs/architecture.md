@@ -10,9 +10,14 @@ in each row, and the agents and orchestration summary.
 
 ## The backend structure: the proposal, and what has landed
 
-This is a proposal. Nothing in it has been applied: every move below becomes its own small pull request, green and
-reviewable on its own, keeping imports, CI, Docker and docs consistent in the same change. The reasons are given per
-move so a move can be argued with before it is made.
+This page began as a proposal written before the work, and most of what it proposed has since landed. Each row below
+says which state it is in, in bold, so the table is the record of why the layout is what it is rather than a plan of
+what is still to come; section 4 lists what is actually left. It is kept as it was written, one heading level down,
+because the reasoning per move is what makes a later change to the same module arguable.
+
+The engine move changes one thing this proposal assumed: the detection knowledge moves out of `capabilities/`, `rules/`,
+`tool-definitions/` and `knowledge/` into one `engine` folder at the top of the tree, so the paths in the rows below that name those four are
+where the modules were, not where they are going.
 
 ### 1. Target backend layout
 
@@ -37,9 +42,14 @@ Kept as they are, with the reason written down so a later pass does not reopen t
 
 ### 2. Structural findings that will cost the project later
 
-**a. Stage state lives in three places.** `modules/reviews/status.py` holds `STAGES` and the reason-code vocabulary;
-`api/routes_scans.py` creates the stage rows at scan creation, cancels them, and reads them for the status view;
-`modules/reviews/pipeline.py` moves them through their states and cancels them from the worker. The cost is not the
+**a. Stage state lived in three places — resolved.** `modules/reviews/stages.py` owns `STAGES`, the reason-code
+vocabulary and every stage-row write now, the API reaches it through `modules/reviews/service.py` and the worker through
+the pipeline, and `backend/tests/test_stage_writers.py` fails if any other file names a write against `stage_runs`; the
+row in section 1 records the same move. The finding, as it was written before that:
+
+`modules/reviews/status.py` held `STAGES` and the reason-code vocabulary;
+`api/routes_scans.py` created the stage rows at scan creation, cancelled them, and read them for the status view;
+`modules/reviews/pipeline.py` moved them through their states and cancelled them from the worker. The cost is not the
 duplication itself, it is that the two writers use raw SQL against one table with no shared definition: adding a stage,
 changing what an attempt means, or making a cancel idempotent means editing the API and the worker together, and a
 disagreement shows up as a run that looks queued while nothing runs it. One module owning the vocabulary and the
