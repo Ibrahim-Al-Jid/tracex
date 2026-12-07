@@ -31,3 +31,4 @@ behind its observation is only `implemented`, whatever its family says. That is 
 | WK-003 | `rule` | an install-time lifecycle script or an unpinned range in package.json | no: both capabilities behind it are `implemented` |
 | WK-014 | `rule` | a session cookie setting that turns HttpOnly off | no: all three capabilities behind it are `implemented` |
 | WK-015 | `rule` | a development error handler or debug mode enabled | no: all three capabilities behind it are `implemented` |
+| WK-016 | `rule` | a CORS policy that allows any origin with credentials | no: all six capabilities behind it are `implemented` |
