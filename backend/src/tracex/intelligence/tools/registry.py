@@ -397,8 +397,19 @@ def validate_catalog(reg: Registry, root: Path) -> None:
 
 
 def pack_digest(reg: Registry, pack: str) -> str:
-    """Digest of one rule pack: its manifest (rule files by digest, rule ids, tool) plus the pinned tool version."""
-    man = reg.packs[pack]
+    """Digest of one rule pack: its manifest (rule files by digest, rule ids, tool) plus the pinned tool version.
+
+    A tool whose rules are built in and whose checks own their config has no pack folder to read: what it runs with is
+    its own definition and the rule ids it declares, so that is what is digested rather than a pack that is not there.
+    """
+    man = reg.packs.get(pack)
+    if man is None:
+        tool = next((t for t in reg.tools.values() if t.get("rule_pack") == pack), None)
+        if tool is None:
+            raise KeyError(pack)
+        doc = {"pack": {"pack": pack, "rules": sorted(tool.get("builtin_rules", {}))},
+               "tool": {"id": tool["id"], "version": tool.get("version"), "argv": tool.get("argv")}}
+        return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     tool = reg.tools[man["tool_id"]]
     doc = {"pack": man, "tool": {"id": tool["id"], "version": tool.get("version"), "argv": tool.get("argv")}}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

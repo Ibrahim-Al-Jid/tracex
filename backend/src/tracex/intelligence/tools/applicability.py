@@ -66,7 +66,11 @@ def file_matches(capability: dict[str, Any], file: Any) -> bool:
     languages = applicability.get("requires_languages", capability.get("languages", []))
     globs = applicability.get("requires_any_file_matching", [])
     path_globs = applicability.get("requires_any_path_matching", [])
-    return (file.language in languages
+    # "any" is the token a check that reads every file uses (a secrets or misconfiguration scanner). It is a language
+    # list entry, so it is honoured here rather than spelled around in each capability: a check that means "every file"
+    # and a planner that only knows language names would silently never apply, which is the worst of both.
+    any_language = "any" in languages
+    return ((any_language or file.language in languages)
             and (not globs or any(fnmatch(path.name, glob) for glob in globs))
             and (not path_globs or any(fnmatch(file.path, glob) or fnmatch(file.path, "*/" + glob) for glob in path_globs)))
 
