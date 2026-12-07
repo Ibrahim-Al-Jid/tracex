@@ -88,3 +88,40 @@ test("the findings are rows, and the picked row's detail sits beside them from 1
   await expect(pane).toContainText("Set secure: true on the session cookie.");
   await expect(pane).not.toContainText("Remove httpOnly: false.");
 });
+
+test("a priority can be set with a reason, and undone from the toast", async ({ page }) => {
+  await review(page);
+  const one = report.findings[0];
+  await page.route("**/v1/projects/p1/scans/s1/findings/f1", (r) =>
+    r.fulfill(json(200, {
+      finding_id: one.finding_id, occurrence_id: one.occurrence_id, weakness_id: one.weakness_id,
+      validation_state: one.validation_state, observation_state: "observed", severity: one.severity,
+      priority: one.priority, confidence: one.confidence, score: 62.5, evidence: one.evidence,
+    })),
+  );
+  const sent: { priority: string | null; reason: string; key: string }[] = [];
+  await page.route("**/v1/projects/p1/findings/f1/override", (r) => {
+    const body = JSON.parse(r.request().postData() ?? "{}") as { priority: string | null; reason: string };
+    sent.push({ ...body, key: r.request().headers()["idempotency-key"] ?? "" });
+    return r.fulfill(json(200, { applies_from: "2026-12-07T10:00:00Z", finding_id: "f1", priority: body.priority, reason: body.reason }));
+  });
+
+  await page.goto("/projects/p1/findings/f1?review=s1");
+  const control = page.getByRole("region", { name: "Priority" });
+  await expect(control).toContainText("This review recorded P1.");
+  await page.getByLabel("Set the priority to").selectOption("P0");
+  await page.getByLabel("Why").fill("It is reachable from the login route.");
+  await page.getByRole("button", { name: "Save priority" }).click();
+
+  await expect(page.getByText("The finding's priority is now P0.")).toBeVisible();
+  // The header badge now says what the reader chose, and the control has gone back to asking.
+  await expect(page.getByText("P0", { exact: true })).toBeVisible();
+  expect(sent[0].priority).toBe("P0");
+  expect(sent[0].key.length).toBeGreaterThanOrEqual(8);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].priority).toBe("P1");
+  expect(sent[1].reason.trim()).not.toBe("");
+  expect(sent[1].key).not.toBe(sent[0].key);
+});
