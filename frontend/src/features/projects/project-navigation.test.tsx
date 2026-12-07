@@ -45,10 +45,30 @@ describe("project navigation", () => {
 
     const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/projects/p1/overview");
-    expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/projects/p1/results");
+    // No review yet, so there is nothing for Results to open and it goes where /results used to end up.
+    await waitFor(() => expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/projects/p1/reviews"));
     expect(sections.getByRole("link", { name: "Evidence" })).toHaveAttribute("href", "/projects/p1/evidence");
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(sections.getByRole("link", { name: "Results" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("points Results straight at the newest finished review, with no redirect in between", async () => {
+    setup("/projects/p1/overview", {
+      ...shell,
+      "GET /v1/projects/p1/scans": json(200, {
+        items: [
+          // The API answers oldest first.
+          { scan_id: "s1", state: "completed", message: "", ended_at: null },
+          { scan_id: "s2", state: "completed", message: "", ended_at: null },
+          { scan_id: "s3", state: "running", message: "", ended_at: null },
+        ],
+        next_cursor: null,
+      }),
+    });
+
+    const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
+    // s3 is still running and has nothing to read, so the newest one that finished is s2.
+    await waitFor(() => expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/projects/p1/reviews/s2"));
   });
 
   it("says the project could not be read", async () => {

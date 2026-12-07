@@ -2,6 +2,8 @@
 // same on all of them and the address always says where you are.
 import { Link, useLocation } from "react-router";
 import { cn } from "../../lib/utils";
+import { newestReview } from "../findings/ReviewSelector";
+import { useScans } from "../scans/hooks";
 
 /** The sections a project has today. A section is added here once, and every project screen shows it. */
 const SECTIONS = [
@@ -15,6 +17,19 @@ const SECTIONS = [
 export function ProjectTabs({ projectId }: { projectId: string }) {
   const { pathname } = useLocation();
   const base = `/projects/${projectId}`;
+  const scans = useScans(projectId);
+
+  /**
+   * Where a section's link goes. Results has no page of its own: it is the newest review's results, so the link names
+   * that review instead of pointing at a redirect that has to work it out and bounce. While the list loads the redirect
+   * is still the answer, and a project with no review yet is sent to the reviews list, which is where /results ends up.
+   */
+  const hrefFor = (key: string): string => {
+    if (key !== "results") return `${base}/${key}`;
+    if (!scans.isSuccess) return `${base}/results`;
+    const newest = newestReview(scans.data.items);
+    return newest ? `${base}/reviews/${newest.scan_id}` : `${base}/reviews`;
+  };
 
   /**
    * Which section the address is in. One review's results live under Findings (they are that section's subject), while
@@ -39,7 +54,7 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
           return (
             <li key={s.key}>
               <Link
-                to={`${base}/${s.key}`}
+                to={hrefFor(s.key)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-t-md border-b-2 px-3 text-sm",
