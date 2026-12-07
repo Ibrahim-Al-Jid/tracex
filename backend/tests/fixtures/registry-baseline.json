@@ -980,6 +980,42 @@
       "tool_version": "8.30.1",
       "version": "1",
       "weakness_id": "WK-025"
+    },
+    "CAP-WK-026-dockerfile-root-user": {
+      "applicability": {
+        "not_applicable_reason": "no Dockerfile in the snapshot",
+        "requires_any_file_named": [
+          "Dockerfile"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "Dockerfile": "9aa89e9c96d9523225f2b838665d12db7b216d8ab91b645f9e6f358aed7f2762",
+          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213"
+        },
+        "positive": {
+          "Dockerfile": "e61e20baee0554e466548b656285b566af88e6593376a7e805491c948564a05f",
+          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213"
+        }
+      },
+      "frameworks": [
+        "docker"
+      ],
+      "id": "CAP-WK-026-dockerfile-root-user",
+      "languages": [
+        "dockerfile"
+      ],
+      "limitations": null,
+      "rule_files": {},
+      "rule_id": "trivy.dockerfile-root-user",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-026"
     }
   },
   "rules": {
@@ -1203,6 +1239,15 @@
       "rule_pack": "configuration",
       "rule_version": "1",
       "weakness_id": "WK-016"
+    },
+    "trivy.dockerfile-root-user": {
+      "builtin": true,
+      "cwe": [
+        "CWE-250"
+      ],
+      "rule_pack": "misconfiguration",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-026"
     }
   },
   "tools": {
@@ -1355,6 +1400,49 @@
       "profile": "static-offline",
       "target_mode": "explicit_files",
       "version": "1.187.0"
+    },
+    "trivy": {
+      "argv": [
+        "{tool_root}/bin/trivy",
+        "fs",
+        "/work/src",
+        "--scanners",
+        "misconfig",
+        "--format",
+        "json",
+        "--output",
+        "/work/out/trivy.json",
+        "--quiet",
+        "--skip-version-check",
+        "--skip-check-update",
+        "--offline-scan",
+        "--severity",
+        "HIGH,CRITICAL",
+        "--ignorefile",
+        "/work/rules/misconfiguration/.trivyignore",
+        "--exit-code",
+        "0"
+      ],
+      "binary": {
+        "installed_by": "backend/Dockerfile.worker",
+        "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
+        "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+      },
+      "builtin_rules": {
+        "trivy.dockerfile-root-user": "WK-026"
+      },
+      "id": "trivy",
+      "license": "Apache-2.0",
+      "name": "Trivy",
+      "notes": "Misconfiguration only: the vulnerabilities scanner needs a database the sandbox has no network to fetch, and the image scan job owns that job. The checks are bundled with the binary, and --skip-check-update plus --offline-scan keep the run from reaching for a registry. The checks are trivy's own, so the normaliser maps the one check a capability ships (DS-0002, the image user is root) and reports the rest under an unregistered id, which the pipeline drops at the registry boundary: a check becomes a finding when a capability ships it, never before. The version and digest are the ones scripts/image_scan.sh pins, so the scan in CI and the scan in the product are the same binary.",
+      "ok_exit_codes": [
+        0
+      ],
+      "output_file": "trivy.json",
+      "profile": "static-offline",
+      "rule_pack": "misconfiguration",
+      "target_mode": "source_tree",
+      "version": "0.77.0"
     }
   },
   "weaknesses": {
@@ -1627,6 +1715,32 @@
         "gitleaks.generic-api-key"
       ],
       "source_version": "gitleaks-8.30.1"
+    },
+    "WK-026": {
+      "capability_refs": [
+        "CAP-WK-026-dockerfile-root-user"
+      ],
+      "cwe": [
+        "CWE-250"
+      ],
+      "description": "A Dockerfile leaves the image running as root, either by setting USER root or by never setting USER at all, so a process that escapes its application runs with the image's own privileges.",
+      "evidence_predicates": [
+        "a Dockerfile in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing USER line with the line it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-026",
+      "limitations": [
+        "Only the Dockerfile itself is read. A user set by the runtime, by a compose file or by a Kubernetes securityContext is not seen.",
+        "Trivy's other bundled checks are not published until a capability ships them, so a failing check outside DS-0002 is reported by the tool and dropped at the registry boundary.",
+        "A finding says the image as written runs as root. It does not say the container is exploitable."
+      ],
+      "name": "Container image runs as root",
+      "remediation": "Create a user in the image and switch to it with USER before the entrypoint, so the process does not run with the image's root privileges.",
+      "rule_refs": [
+        "trivy.dockerfile-root-user"
+      ],
+      "source_version": "trivy-0.77.0"
     }
   }
 }

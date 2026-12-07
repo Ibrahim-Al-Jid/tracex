@@ -34,7 +34,7 @@ def test_the_baseline_covers_every_check_and_rule() -> None:
     reg = load_registry()
     assert set(base["checks"]) == set(reg.capabilities)
     assert set(base["rules"]) == set(reg.rules)
-    assert len(base["checks"]) == 24  # 22 before WK-025; the number is exact on purpose
+    assert len(base["checks"]) == 25  # 22 before WK-025 and WK-026; the number is exact on purpose
 
 
 def test_every_check_names_a_rule_file_of_its_own() -> None:
@@ -43,7 +43,7 @@ def test_every_check_names_a_rule_file_of_its_own() -> None:
         assert check["rule_id"] in base["rules"], f"{cid} names a rule the registry does not define"
         if base["rules"][check["rule_id"]]["builtin"]:
             # The tool definition is this rule's declaration: there is no rule file of its own to carry.
-            assert check["tool_id"] in {"internal-checks", "osv-scanner", "gitleaks"}, cid  # tools whose rules are built in
+            assert check["tool_id"] in {"internal-checks", "osv-scanner", "gitleaks", "trivy"}, cid  # tools whose rules are built in
             assert not check["rule_files"], cid
         else:
             assert check["rule_files"], f"{cid} carries no rule file"
