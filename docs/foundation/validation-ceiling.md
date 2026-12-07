@@ -18,7 +18,7 @@ E2/`needs_review`.
 
 On 7 December 2026 a second capability was promoted: `CAP-WK-002-pypi-lockfile` went from `implemented` to
 `supported`. Its evidence is the pinned PyPI snapshot already in the repository
-(`knowledge/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: 1,727 packages, 14,419 records, exported 6 December 2026),
+(`engine/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: 1,727 packages, 14,419 records, exported 6 December 2026),
 a positive and a clean fixture pair, and the offline PyPI match in `test_scanner_expansion.py`. A PyPI advisory
 candidate with a resolvable, in-scope, deterministic observation now reaches E3. The npm lockfile capability stays
 `implemented`, so an npm advisory candidate still stops at E2, and the record now states that only the packages in
