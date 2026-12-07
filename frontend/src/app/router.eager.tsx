@@ -28,7 +28,7 @@ import { buildRoutes, type Pages } from "./routes";
  * turn, which a chunk boundary would interrupt; the shipped router in ./router is the one that splits. This map and
  * that one are both `Pages`, so a page cannot be in one tree and missing from the other.
  */
-const pages: Pages = {
+export const testPages: Pages = {
   home: HomePage,
   login: LoginPage,
   reset: ResetConfirmPage,
@@ -53,5 +53,5 @@ const pages: Pages = {
   settingsAppearance: AppearanceSection,
 };
 
-export const testRoutes = buildRoutes(pages);
+export const testRoutes = buildRoutes(testPages);
 export const createTestRouter = (initial: string) => createMemoryRouter(testRoutes, { initialEntries: [initial] });
