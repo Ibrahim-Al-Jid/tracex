@@ -88,6 +88,11 @@ def _pdf_text(pdf: bytes) -> str:
 
 
 def _text(document: report_pdf.Document) -> str:
+    """Every string the document draws, in reading order, joined with spaces.
+
+    A limitation the renderer broke at its own clause marks still reads as the one stored string here, which is the
+    point: the break is display only.
+    """
     parts = [line.text for line in document.header]
     for section in document.sections:
         parts.append(section.title)
@@ -96,7 +101,7 @@ def _text(document: report_pdf.Document) -> str:
             parts.extend(table.columns)
             for row in table.rows:
                 parts.extend(row)
-    return "\n".join(parts)
+    return " ".join(parts)
 
 
 # --- the body with the names the run recorded
@@ -117,9 +122,16 @@ def test_the_coverage_table_is_printed_in_full() -> None:
     assert len(coverage.tables[0].rows) == len(body["coverage"]["records"])
 
 
-def test_the_verdict_points_at_coverage_when_a_check_did_not_run() -> None:
-    verdict = next(s for s in report_pdf.build_document(_body()).sections if s.title == "Verdict")
-    assert any("did not run; see Coverage" in line.text for line in verdict.lines)
+def test_the_verdict_names_skipped_and_not_applicable_separately() -> None:
+    body = _body()
+    body["coverage"]["counts"] = {"executed": 3, "not_applicable": 7, "skipped": 3}
+    verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
+    sentence = next(line.text for line in verdict.lines if line.text.startswith("Coverage:"))
+    assert "3 skipped" in sentence
+    assert "7 not applicable" in sentence
+    assert "See Coverage" in sentence
+    # The old wording counted only the skipped checks, so a reader saw 3 next to "not_applicable 7" and had to guess.
+    assert "did not run" not in sentence
 
 
 def test_every_registered_check_ran_says_so_when_they_all_did() -> None:
@@ -128,7 +140,7 @@ def test_every_registered_check_ran_says_so_when_they_all_did() -> None:
                         "records": [{"check_id": "CAP-WK-001-express-session", "state": "executed", "reason": None,
                                      "eligible_count": 1, "reviewed_count": 1}]}
     verdict = next(s for s in report_pdf.build_document(body).sections if s.title == "Verdict")
-    assert any("Every registered check ran" in line.text for line in verdict.lines)
+    assert any("every registered check ran on this source" in line.text for line in verdict.lines)
 
 
 # --- the body an older run published, which has no names
@@ -190,6 +202,41 @@ def test_the_file_is_a_pdf_with_a_header_and_page_numbers() -> None:
     assert b"%%EOF" in pdf
     assert b"Project: Payments service" in pdf
     assert b"Page 1 of 1" in pdf
+
+
+def test_the_footer_names_the_project_and_carries_no_format_id() -> None:
+    document = report_pdf.build_document(_body())
+    assert document.footer_left == "TraceX scan report, Payments service"
+    assert "report-2" not in document.footer_left
+
+
+def test_the_footer_keeps_to_the_report_name_when_no_name_was_recorded() -> None:
+    body = _body()
+    body.pop("project")
+    assert report_pdf.build_document(body).footer_left == "TraceX scan report"
+
+
+def test_the_count_columns_are_right_aligned_and_fit_the_page() -> None:
+    document = report_pdf.build_document(_body())
+    coverage = next(s for s in document.sections if s.title == "Coverage")
+    table = coverage.tables[0]
+    assert table.columns[2:4] == ("Eligible", "Reviewed")
+    assert table.align[2:4] == ("right", "right")
+    assert table.align[0] == "left"
+    assert sum(table.widths) <= report_pdf.CONTENT_WIDTH
+
+
+def test_a_long_limitation_is_broken_for_display_without_changing_the_string() -> None:
+    text = ("risk is a rule-based policy: severity comes from the reviewed record, plus signals from a pinned "
+            "snapshot; no CVSS vector is produced, and exposure is a declaration the owner makes")
+    body = _body(limitations=[text])
+    section = next(s for s in report_pdf.build_document(body).sections if s.title == "Limitations")
+    drawn = [line.text for line in section.lines]
+    assert len(drawn) > 1
+    # Drop the list number from the first line: what remains, joined by single spaces, is the stored string exactly.
+    pieces = [drawn[0].split(". ", 1)[1], *drawn[1:]]
+    assert " ".join(pieces) == text
+    assert text in _pdf_text(report_pdf.render_body(json.dumps(body)))
 
 
 def test_a_long_body_breaks_into_pages_without_losing_a_limitation() -> None:
