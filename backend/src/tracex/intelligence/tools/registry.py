@@ -262,9 +262,9 @@ def validate_catalog(reg: Registry, root: Path) -> None:
                 f"{cap['id']}: pinned tool_version {cap.get('tool_version')} differs from {ctool['id']} {ctool.get('version')}")
         crule = reg.rules.get(cap.get("rule_id", ""))
         if crule is not None and crule.get("pack") is not None and cap.get("rule_pack") != crule["pack"]:
-            reg.errors.append(f"{cap['id']}: rule_pack {cap.get('rule_pack')} but rule lives in {rule['pack']}")
+            reg.errors.append(f"{cap['id']}: rule_pack {cap.get('rule_pack')} but rule lives in {crule['pack']}")
         if crule is not None and crule["metadata"].get("weakness_id") != cap.get("weakness_id"):
-            reg.errors.append(f"{cap['id']}: rule maps to {rule['metadata'].get('weakness_id')}, capability to {cap.get('weakness_id')}")
+            reg.errors.append(f"{cap['id']}: rule maps to {crule['metadata'].get('weakness_id')}, capability to {cap.get('weakness_id')}")
         owner = reg.weaknesses.get(cap.get("weakness_id", ""))
         if owner is not None and cap["id"] not in owner.get("capability_refs", []):
             reg.errors.append(f"{cap['id']}: {owner['id']} does not list it in capability_refs")

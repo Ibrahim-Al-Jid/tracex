@@ -69,6 +69,15 @@ def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
     assert "WK-015 does not list it in rule_refs" in errs
 
 
+def test_a_disagreeing_capability_is_reported_against_its_own_rule(repo_copy: Path) -> None:
+    # Two errors used to name the rule left over from an earlier loop, which sent a reader to an unrelated file.
+    _edit(repo_copy / "capabilities/CAP-WK-014-express-session-httponly.json", lambda d: d.update(rule_pack="dependency"))
+    _edit(repo_copy / "capabilities/CAP-WK-016-koa-cors.json", lambda d: d.update(weakness_id="WK-001"))
+    errs = load_registry(repo_copy).errors
+    assert ("CAP-WK-014-express-session-httponly: rule_pack dependency but rule lives in configuration") in errs
+    assert ("CAP-WK-016-koa-cors: rule maps to WK-016, capability to WK-001") in errs
+
+
 def test_capability_pinned_to_another_tool_version_is_rejected(repo_copy: Path) -> None:
     _edit(repo_copy / "capabilities/CAP-WK-001-express-session.json", lambda d: d.update(tool_version="0.0.1"))
     assert any("pinned tool_version 0.0.1" in e for e in load_registry(repo_copy).errors)
