@@ -1,3 +1,4 @@
+<!-- docs-paths: historical — this is the report of what was deleted; the paths it names are the evidence. -->
 # Dead and unnecessary files
 
 This is the report that has to exist before anything is deleted. It lists every candidate found, the proof that it

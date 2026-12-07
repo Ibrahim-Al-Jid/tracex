@@ -1,3 +1,4 @@
+<!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
 ## Unreleased: the GitHub screen can list, resolve and pin without a typed id (owner 1)
