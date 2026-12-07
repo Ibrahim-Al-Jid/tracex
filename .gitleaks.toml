@@ -25,6 +25,9 @@ paths = [
   '''^backend/tests/test_r16_redaction_shapes\.py$''',
   # Canary keys and Idempotency-Key header values in API tests.
   '''^backend/tests/test_api_extra\.py$''',
+  # The traceback test holds the same made-up provider key the redaction fixtures hold, to prove a log line scrubs it.
+  # One value, in a test: nothing else in the file is exempt.
+  '''^backend/tests/test_api_traceback\.py$''',
   '''^backend/tests/test_idempotency\.py$''',
   '''^backend/tests/test_risk_exposure\.py$''',
   # The old path stays: the history scan reads commits as they were, and the commit that added this fixture
