@@ -60,6 +60,10 @@ const RULES: Record<string, RuleName> = {
     title: "Secret committed in source",
     meaning: "A file in the uploaded source contains a value that looks like a credential: a cloud access key, an API key or a token.",
   },
+  "WK-026": {
+    title: "Container image runs as root",
+    meaning: "A Dockerfile sets USER root or never sets USER at all, so a process that escapes its application runs with the image's own privileges.",
+  },
 };
 
 /** Each capability checks for one weakness; the id alone says nothing a reader can use. */
@@ -88,6 +92,7 @@ const CAPABILITY_TO_WEAKNESS: Record<string, string> = {
   "CAP-WK-019-npm-insecure-npmrc": "WK-019",
   "CAP-WK-025-aws-access-token": "WK-025",
   "CAP-WK-025-generic-api-key": "WK-025",
+  "CAP-WK-026-dockerfile-root-user": "WK-026",
 };
 
 const CHECK_CONTEXT: Record<string, string> = {
