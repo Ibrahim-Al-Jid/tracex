@@ -21,7 +21,7 @@ from tracex.modules.reviews import pipeline
 
 REPO = Path(__file__).resolve().parents[2]
 DEP_POSITIVE = REPO / "engine" / "checks" / "CAP-WK-002-npm-lockfile" / "fixtures" / "positive"
-CFG_POSITIVE = REPO / "rules" / "configuration" / "fixtures" / "positive"
+CFG_POSITIVE = REPO / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
 
 
 def _both(tmp_path: Path) -> Path:

@@ -1,3 +1,5 @@
+<!-- docs-paths: historical — a dated record of what happened; the paths it names are the ones that existed when it was written. -->
+
 # Live run: a finding's code block, stored in the report body and printed in the PDF (2026-12-07)
 
 - Run on the local harness, not in CI: the API app, a real Postgres, the worker, and Semgrep 1.187.0 in the bubblewrap

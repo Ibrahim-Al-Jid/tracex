@@ -70,7 +70,7 @@ def test_the_retry_reaches_the_registered_tool_entry_point(monkeypatch, tmp_path
     monkeypatch.setattr(dispatcher.subprocess, "Popen", always_fails)
     reg = load_registry()
     with pytest.raises(ToolFailure) as caught:
-        dispatcher.run_registered_tool(reg, "semgrep", tmp_path, "configuration", Path("/tmp/sg"), load_limits(),
+        dispatcher.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
                                        targets=["app.py"])
     assert caught.value.status == "sandbox_unavailable"
     assert caught.value.tool == "" or caught.value.tool == "semgrep"
@@ -98,6 +98,6 @@ def test_a_tool_that_started_and_failed_is_not_retried(monkeypatch, tmp_path):
     monkeypatch.setattr(dispatcher.subprocess, "Popen", starts_once)
     reg = load_registry()
     with pytest.raises(ToolFailure):
-        dispatcher.run_registered_tool(reg, "semgrep", tmp_path, "configuration", Path("/tmp/sg"), load_limits(),
+        dispatcher.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
                                        targets=["app.py"])
     assert len(calls) == 1  # started once, failed once, never restarted

@@ -43,7 +43,7 @@ def test_the_definition_is_what_the_registry_reads() -> None:
     tool = reg.tools["trivy"]
     assert tool["version"] == "0.77.0" and tool["target_mode"] == "source_tree"
     assert tool["ok_exit_codes"] == [0] and tool["output_file"] == "trivy.json"
-    assert tool["rule_pack"] == "misconfiguration"
+    assert "rule_pack" not in tool  # the pack folder it used to name is gone with the compatibility layout
     assert tool["builtin_rules"] == {"trivy.dockerfile-root-user": "WK-026"}
     assert "--skip-check-update" in tool["argv"] and "--offline-scan" in tool["argv"]
     assert tool["binary"]["sha256"] == "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
@@ -106,12 +106,12 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
     monkeypatch.setattr(dispatcher, "_start_runner", fake_start)
     # The ignore file comes from the covered check now, so the call names the check it covers: one run, one config.
     covered = ["CAP-WK-026-dockerfile-root-user"]
-    empty = run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits(),
+    empty = run_registered_tool(reg, "trivy", tmp_path, tmp_path / "tools", load_limits(),
                                 checks=covered)
     assert empty.status == "no_targets" and seen == {}
     (tmp_path / "Dockerfile").write_text("FROM python:3.12-slim\nUSER root\n", encoding="utf-8")
     with pytest.raises(_Started):
-        run_registered_tool(reg, "trivy", tmp_path, "misconfiguration", tmp_path / "tools", load_limits(),
+        run_registered_tool(reg, "trivy", tmp_path, tmp_path / "tools", load_limits(),
                             checks=covered)
     assert seen["targets"] is None and seen["tool_id"] == "trivy"
 

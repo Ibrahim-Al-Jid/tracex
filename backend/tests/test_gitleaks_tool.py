@@ -70,6 +70,6 @@ def test_a_source_tree_tool_is_not_started_on_an_empty_snapshot(tmp_path: Path, 
     reg = load_registry(ROOT)
     started: list[str] = []
     monkeypatch.setattr(dispatcher, "_start_runner", lambda *a, **k: started.append("runner"))
-    result = run_registered_tool(reg, "gitleaks", tmp_path, "configuration", tmp_path / "tools", load_limits())
+    result = run_registered_tool(reg, "gitleaks", tmp_path, tmp_path / "tools", load_limits())
     assert result.status == "no_targets"
     assert started == []  # nothing was run for a tree with no files

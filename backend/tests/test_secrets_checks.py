@@ -62,12 +62,12 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
     # The config comes from the checks that run the tool, so they are named: without them the dispatcher refuses
     # rather than binding a file nobody declared.
     covered = ["CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"]
-    empty = run_registered_tool(reg, "gitleaks", tmp_path, "configuration", tmp_path / "tools", load_limits(),
+    empty = run_registered_tool(reg, "gitleaks", tmp_path, tmp_path / "tools", load_limits(),
                                 checks=covered)
     assert empty.status == "no_targets" and seen == {}
     (tmp_path / "app.py").write_text("print('hi')\n", encoding="utf-8")
     with pytest.raises(_Started):
-        run_registered_tool(reg, "gitleaks", tmp_path, "configuration", tmp_path / "tools", load_limits(),
+        run_registered_tool(reg, "gitleaks", tmp_path, tmp_path / "tools", load_limits(),
                             checks=covered)
     assert seen["targets"] is None and seen["tool_id"] == "gitleaks"
 

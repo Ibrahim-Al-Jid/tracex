@@ -83,7 +83,7 @@ def test_runner_rejects_missing_or_unsafe_targets(bad) -> None:  # type: ignore[
 
 def test_dispatcher_does_not_scan_the_tree_when_nothing_is_eligible(tmp_path: Path) -> None:
     (tmp_path / "a.js").write_text("x\n")
-    res = run_registered_tool(load_registry(), "semgrep", tmp_path, "configuration", TOOL_ROOT, load_limits(), targets=[])
+    res = run_registered_tool(load_registry(), "semgrep", tmp_path, TOOL_ROOT, load_limits(), targets=[])
     assert res.status == "no_targets" and res.observations == []
 
 
@@ -104,12 +104,12 @@ def test_capability_positive_fixture_fires_only_its_rule_and_clean_fixture_is_si
         rules = assemble_rule_dir(reg, [cap_id], Path(d))
         # one folder for this check, holding its rule and nothing else
         assert _all_files(rules) == [f"{cap_id}/{Path(reg.rules[cap['rule_id']]['file']).name}"]
-        hit = run_registered_tool(reg, "semgrep", pos, "configuration", TOOL_ROOT, load_limits(),
+        hit = run_registered_tool(reg, "semgrep", pos, TOOL_ROOT, load_limits(),
                                   targets=_all_files(pos), rules_dir=rules)
         assert {o["rule_id"] for o in hit.observations} == {cap["rule_id"]}
         assert {o["locator"]["path"] for o in hit.observations} == {p for p in _all_files(pos) if p.endswith((".js", ".ts", ".py"))}
         assert {o["weakness_id"] for o in hit.observations} == {cap["weakness_id"]}
-        none = run_registered_tool(reg, "semgrep", clean, "configuration", TOOL_ROOT, load_limits(),
+        none = run_registered_tool(reg, "semgrep", clean, TOOL_ROOT, load_limits(),
                                    targets=_all_files(clean), rules_dir=rules)
     assert none.observations == [] and set(none.scanned_paths) == set(_all_files(clean))  # read, and found nothing
 

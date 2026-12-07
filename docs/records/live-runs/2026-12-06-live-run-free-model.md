@@ -1,3 +1,5 @@
+<!-- docs-paths: historical — a dated record of what happened; the paths it names are the ones that existed when it was written. -->
+
 # Live run: a validated finding, produced live (2026-12-06)
 
 - Run by the agent against the local harness, not in CI. Nothing paid: the provider call cost 0.

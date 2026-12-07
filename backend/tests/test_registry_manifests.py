@@ -95,7 +95,9 @@ def test_a_disagreeing_capability_is_reported_against_its_own_rule(repo_copy: Pa
     _edit(_record(repo_copy, "CAP-WK-002-npm-lockfile"), lambda d: d.update(rule_pack="configuration"))
     _edit(_record(repo_copy, "CAP-WK-016-koa-cors"), lambda d: d.update(weakness_id="WK-001"))
     errs = load_registry(repo_copy).errors
-    assert ("CAP-WK-002-npm-lockfile: rule_pack configuration but rule lives in dependency") in errs
+    # The rule that record names is osv-scanner's builtin advisory match, which lives in the tool now, not in a
+    # folder of rules.
+    assert ("CAP-WK-002-npm-lockfile: rule_pack configuration but rule lives in builtin:osv-scanner") in errs
     assert ("CAP-WK-016-koa-cors: rule maps to WK-016, capability to WK-001") in errs
 
 
@@ -126,16 +128,19 @@ def _rules_manifest():
     return module
 
 
-def test_a_generated_manifest_labels_the_digests_it_writes(tmp_path: Path) -> None:
-    """A pack manifest is scanned like the rest of the tree, so its digests carry the same label as a record's."""
-    pack = tmp_path / "configuration"
-    pack.mkdir()
-    (pack / "gitleaks.toml").write_text("title = 'gitleaks'\n")
-    (pack / "rules.yml").write_text("rules:\n  - id: R1\n")
-    manifest = _rules_manifest().build(pack)
-    assert set(manifest["files"]) == {"gitleaks.toml", "rules.yml"}
-    assert all(value.startswith("sha256:") for value in manifest["files"].values())
-    assert manifest["rules"] == ["R1"]
+def test_a_generated_rules_map_labels_the_digests_it_writes(tmp_path: Path) -> None:
+    """A check folder is scanned like the rest of the tree, so the digests its record carries are labelled.
+
+    The label says what the value is, so a secret scanner reads it as a digest and not as a key it should report.
+    """
+    folder = tmp_path / "CAP-WK-000-example"
+    (folder / "rules").mkdir(parents=True)
+    (folder / "rules" / "gitleaks.toml").write_text("title = 'gitleaks'\n")
+    (folder / "rules" / "rules.yml").write_text("rules:\n  - id: R1\n")
+    files, undigestible = _rules_manifest().check_folder_digests(folder)
+    assert set(files) == {"gitleaks.toml", "rules.yml"}
+    assert all(value.startswith("sha256:") for value in files.values())
+    assert undigestible == []
 
 
 def test_a_bare_hex_record_and_a_labelled_one_validate_side_by_side(repo_copy: Path) -> None:

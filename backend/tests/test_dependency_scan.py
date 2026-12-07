@@ -62,8 +62,8 @@ def test_registry_knows_both_new_tools_and_is_valid():
     assert reg.errors == []
     assert {"semgrep", "osv-scanner", "internal-checks"} <= set(reg.tools)
     # a builtin rule belongs to the pack its tool runs, so the manifest and the capability name the same pack
-    assert reg.rules["osv.npm.advisory-match"]["pack"] == "dependency"
-    assert reg.rules["ic.npm.lifecycle-script"]["pack"] == "internal-checks"
+    assert reg.rules["osv.npm.advisory-match"]["pack"] == "builtin:osv-scanner"  # the tool declares it; no pack folder
+    assert reg.rules["ic.npm.lifecycle-script"]["pack"] == "builtin:internal-checks"
     assert set(reg.tools) == set(dispatcher.NORMALIZERS)  # every registered tool has a normalizer
 
 
@@ -85,7 +85,7 @@ def test_tool_without_normalizer_fails_loudly(monkeypatch, tmp_path):
     tool_root = tmp_path / "tool-root"
     tool_root.mkdir()
     with pytest.raises(dispatcher.ToolFailure) as exc:
-        dispatcher.run_registered_tool(load_registry(), "internal-checks", src, "internal-checks", tool_root, load_limits())
+        dispatcher.run_registered_tool(load_registry(), "internal-checks", src, tool_root, load_limits())
     assert exc.value.status == "no_normalizer"
 
 

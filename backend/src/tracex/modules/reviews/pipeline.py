@@ -305,7 +305,7 @@ def process_job(
                         with tempfile.TemporaryDirectory(prefix="tx-rules-") as rules:
                             covered = _rule_checks(reg, plan, tool_id)
                             result = run_registered_tool(
-                                reg, tool_id, snap.root, "configuration", tool_root, limits, targets=targets,
+                                reg, tool_id, snap.root, tool_root, limits, targets=targets,
                                 should_stop=stop, checks=covered,
                                 rules_dir=assemble_rule_dir(reg, covered, Path(rules)))
                     except ToolFailure as exc:

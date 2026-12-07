@@ -48,6 +48,7 @@ storage access and a version lookup.
 
 ## What is not proved yet
 
+<!-- docs-paths: historical -->
 The block is proved for one fixture, by a recorded run, and not for everything it can meet. Proved: scan
 `d19abd7f-9170-4db5-bc68-5ab32c2cd854`, a real scan on the fixed tree through ingest, upload, finalize, scan, worker and
 report, Semgrep 1.187.0 in the bubblewrap sandbox on `rules/configuration/fixtures/positive/app.js` at 313 bytes,

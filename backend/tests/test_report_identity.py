@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from tests.test_fixture_suite import _database, parity_projection, run_fixture
 
-FIXTURE = "rules/configuration/fixtures/koa-cors/clean"
+FIXTURE = "engine/checks/CAP-WK-016-koa-cors/fixtures/clean"
 
 
 def _body(**overrides):  # type: ignore[no-untyped-def]
