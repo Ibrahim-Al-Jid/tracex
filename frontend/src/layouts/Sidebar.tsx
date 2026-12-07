@@ -26,11 +26,11 @@ function NavRow({ to, icon: Icon, children, onNavigate }: { to: string; icon: ty
 /** The navigation rail. Shared by the desktop rail and the mobile drawer so the two never drift. */
 export function SidebarContent({
   onNavigate,
-  onOpenSwitcher,
+  onOpenSearch,
   onSignOut,
 }: {
   onNavigate?: () => void;
-  onOpenSwitcher: () => void;
+  onOpenSearch: () => void;
   onSignOut: () => void;
 }) {
   const projects = useProjects();
@@ -47,11 +47,11 @@ export function SidebarContent({
 
       <button
         type="button"
-        onClick={onOpenSwitcher}
+        onClick={onOpenSearch}
         className="tx-rail-search mt-3 flex h-10 w-full items-center gap-2 rounded-md border px-2.5 text-left text-xs"
       >
         <Search size={14} aria-hidden="true" />
-        <span className="flex-1">Search projects</span>
+        <span className="flex-1">Search</span>
         <kbd aria-hidden="true" className="rounded border border-border px-1 py-0.5 font-mono text-xs">{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 

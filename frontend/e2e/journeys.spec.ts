@@ -60,7 +60,7 @@ test("creates a project and switches to it with the keyboard", async ({ page }) 
   await expect(page.getByRole("main").getByRole("link", { name: "Alpha" })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");
-  const search = page.getByLabel("Find a project");
+  const search = page.getByLabel("Search TraceX");
   await expect(search).toBeFocused();
   await page.keyboard.type("alp");
   await page.keyboard.press("Enter");
