@@ -10,7 +10,6 @@
   ],
   "tool_id": "internal-checks",
   "tool_version": "3",
-  "rule_pack": "internal-checks",
   "rule_id": "ic.pypi.unpinned-dependency-range",
   "applicability": {
     "requires_any_file_named": [
@@ -23,9 +22,10 @@
   "evidence_requirements": [
     "file_and_line_locator"
   ],
+  "rules": {},
   "fixtures": {
-    "positive": "rules/internal-checks/fixtures/wk-022/positive",
-    "clean": "rules/internal-checks/fixtures/wk-022/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "A range such as '>=2' or '~=2.0' is not flagged; only a requirement with no version specifier at all.",
