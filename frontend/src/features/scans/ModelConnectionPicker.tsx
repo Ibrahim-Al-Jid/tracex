@@ -23,7 +23,12 @@ export function ModelConnectionPicker({
   const selectId = useId();
   const hintId = `${selectId}-hint`;
   const ready = (connections.data?.items ?? []).filter((c) => c.status === "ready");
-  const stale = value !== null && !ready.some((c) => c.id === value);
+  // Only an answer that has arrived can say a choice is stale. Before it does, the list is empty for want of an answer,
+  // and treating that as "the connection is gone" dropped the reader's pick on every arrival and every re-read.
+  const answered = connections.isSuccess;
+  const stale = answered && value !== null && !ready.some((c) => c.id === value);
+  // A choice that is not in the list yet is still the choice: the select carries it until the answer can confirm it.
+  const chosenButUnlisted = value !== null && !ready.some((c) => c.id === value);
 
   useEffect(() => {
     if (stale) onChange(null);
@@ -43,6 +48,7 @@ export function ModelConnectionPicker({
         className="block h-8 w-full rounded-md border border-border-control bg-surface px-2 text-xs text-fg focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50"
       >
         <option value="">No model: static analysis only</option>
+        {chosenButUnlisted && <option value={value}>{value.slice(0, 8)}</option>}
         {ready.map((c) => (
           <option key={c.id} value={c.id}>
             {c.provider} · {c.id.slice(0, 8)}
