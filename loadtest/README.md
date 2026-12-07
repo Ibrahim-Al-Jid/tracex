@@ -1,6 +1,6 @@
 # Load test
 
-Three k6 scenarios for the endpoints in [structure.md](../docs/foundation/structure.md) section 3, with the targets
+Three k6 scenarios for the endpoints in [structure.md](../docs/architecture.md) section 3, with the targets
 from that section written into the scripts as thresholds. k6 rather than Locust because the target rates are
 constant-arrival-rate by nature ("50 status polls per second"), k6 states that directly, and the harness then needs no
 Python dependency beyond the standard library for seeding.
@@ -69,7 +69,7 @@ second is above the scan bucket's sustained rate in the same way, which is why a
   (ADR-016, `active_reviews_per_account`), so the mixed scenario creates and cancels immediately; a refusal means a
   previous scan had not closed yet, not that the write path failed.
 - The status scenario's poll rate is the number to watch against the pool: each poll is a few statements, and
-  `docs/foundation/status-poll-cost.md` says what one costs at three report sizes.
+  `docs/operations.md` says what one costs at three report sizes.
 
 ## What it does not cover
 

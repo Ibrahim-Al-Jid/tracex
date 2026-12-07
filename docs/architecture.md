@@ -1,10 +1,20 @@
-# Project structure: proposal, findings and a load test
+# Architecture
+
+How the system is built and how its parts fit: the backend layout and what each module owns, and the agent layer that
+reads what the deterministic pipeline finds. This page is what is true of the code; what the product is meant to become
+is the [Blueprint](blueprint/README.md), what is still missing is [gaps.md](gaps.md), and why something is the way it is
+is an [ADR](adr/README.md).
+
+It folds the two pages that described the layout from different ends: the structure proposal, with what has landed marked
+in each row, and the agents and orchestration summary.
+
+## The backend structure: the proposal, and what has landed
 
 This is a proposal. Nothing in it has been applied: every move below becomes its own small pull request, green and
 reviewable on its own, keeping imports, CI, Docker and docs consistent in the same change. The reasons are given per
 move so a move can be argued with before it is made.
 
-## 1. Target backend layout
+### 1. Target backend layout
 
 | Move | Why | Cost and order |
 | --- | --- | --- |
@@ -25,7 +35,7 @@ Kept as they are, with the reason written down so a later pass does not reopen t
   it has no HTTP dependency. Leave it.
 - The `modules/` names already match the blueprint's module list; no renaming.
 
-## 2. Structural findings that will cost the project later
+### 2. Structural findings that will cost the project later
 
 **a. Stage state lives in three places.** `modules/reviews/status.py` holds `STAGES` and the reason-code vocabulary;
 `api/routes_scans.py` creates the stage rows at scan creation, cancels them, and reads them for the status view;
@@ -48,7 +58,7 @@ checked in CI by `backend/scripts/export_openapi.py --check`, and `frontend/src/
 change in the diff without running the generator first, and CI fails when a committed file no longer matches the app.
 The cost is that every pull request touching the API regenerates both and conflicts with every other such pull request,
 so the rule is to regenerate them in the same commit and never resolve a conflict in them by hand; it is in
-[contributing-notes.md](contributing-notes.md).
+[contributing-notes.md](foundation/contributing-notes.md).
 
 **d. Almost no route has a response model.** Two of the 38 route declarations do (the status view and the connection
 verification); every other route returns `dict[str, Any]`, so its OpenAPI entry is an open object. Everything the web generates from the contract is only as
@@ -58,9 +68,9 @@ good as this, and it is the reason `schema.d.ts` is partly a hand-maintained fil
 lease generation before publishing, so workers can be added horizontally without a lock or a leader. The attempt cap
 added in #35 closes the poisoned-job loop. This part is ready for load.
 
-## 3. What a realistic load test would look like
+### 3. What a realistic load test would look like
 
-The harness is in [`loadtest/`](../../loadtest/README.md). This section is what it should prove on one instance and what
+The harness is in [`loadtest/`](../loadtest/README.md). This section is what it should prove on one instance and what
 has to change before the numbers can hold; the harness has been run against a local API, not yet on a Docker host.
 
 **The endpoints that matter, in order of expected load**
@@ -92,7 +102,7 @@ are a starting point to argue with; the useful output is the shape of the curve 
 **What has to change before those numbers can hold**
 
 1. The status endpoint re-reads and re-hashes the report on every poll. #36 made the digest check correct; it is now
-   measured in [status-poll-cost.md](status-poll-cost.md): 6 statements per poll at every size when measured, 8 now that
+   measured in [status-poll-cost.md](operations.md): 6 statements per poll at every size when measured, 8 now that
    the route also reads agents and activity (still flat across sizes, under the cap of 10), and the body hashed
    and parsed on each one, 0.07 ms at 24 KB, 1.02 ms at 346 KB and 4.08 ms at 1.38 MB. At 50 polls per second that is
    1.2 MB/s of Postgres reads and 3.6 ms/s of CPU at the smallest size and 69 MB/s and 204 ms/s at the largest. That is
@@ -107,14 +117,14 @@ are a starting point to argue with; the useful output is the shape of the curve 
 3. The rate limiter and the idempotency records are already shared, so a second API process neither doubles a bucket
    nor replays a mutation: buckets are `rate_limit_buckets` spent with one atomic statement per check (migration 0006),
    and keys are `idempotency_records` under a transaction-scoped advisory lock. What they cost is measured in
-   [scale-budget.md](scale-budget.md): one statement and 0.147 ms per check, and a second connection held while the
+   [scale-budget.md](operations.md): one statement and 0.147 ms per check, and a second connection held while the
    request's own is open.
 4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.
    Same fix as #40, applied to the list.
 5. Finalize still expands the archive in memory under `zip_max_expanded_bytes` (recorded in `known-gaps.md`), which caps
    concurrent finalizes per instance regardless of the upload path.
 
-**How to run it.** The harness is in [`loadtest/`](../../loadtest/README.md): k6 against `compose.yaml`, with the rates
+**How to run it.** The harness is in [`loadtest/`](../loadtest/README.md): k6 against `compose.yaml`, with the rates
 above written into the scripts as thresholds. `seed.py` builds the 10 MiB and the 50 MiB archive, registers the account
 and creates the project, the asset, one upload and one scan; `poll.js`, `mixed.js` and `upload.js` are the three
 scenarios, each with a two-minute ramp, eight minutes of steady state and a one-minute drop. Run the same scenario once
@@ -122,12 +132,18 @@ with the worker idle and once with it running, so the API and the worker are mea
 CPU-bound and would otherwise be read as API latency. The README records what the harness has and has not been run
 against, and how the rate limiter answers when a scenario's rate is above a bucket's sustained rate.
 
-## 4. Order of work
+### 4. Order of work
 
 The four moves this list used to carry are done, and section 1 records each of them: the stage module
 (finding 2a), the errors split, the response models, and the findings service. What is left:
 
-1. Run the load test against whatever the budget settles at. The harness is in [`loadtest/`](../../loadtest/README.md)
-   and the status poll's own cost is measured ([status-poll-cost.md](status-poll-cost.md)); the run is what
+1. Run the load test against whatever the budget settles at. The harness is in [`loadtest/`](../loadtest/README.md)
+   and the status poll's own cost is measured ([status-poll-cost.md](operations.md)); the run is what
    turns it into a latency number.
 2. Delete `intelligence/orchestration/` once the Phase 1.4 branch that fills it lands.
+
+## Agents and orchestration
+
+The code-based Analysis Lead routes deterministic observations to bounded specialists; AGT-001 source/configuration, AGT-002 dependency, AGT-003 conditional reviewer. Context is scoped and redacted; code sharing is opt-in. The worker uses a pinned model connection and shared review budget. The reviewer cannot turn unsupported model assertions into confirmed evidence. See [ADR-031](adr/031-specialists-lead-validation-reviewer.md), [ADR-037](adr/037-model-connection-selection-and-the-review-seam.md), [activity](foundation/review-activity.md) and [gateway](foundation/model-gateway.md).
+
+Functional checks: route source and dependency tasks based on applicability; skip inapplicable tasks explicitly; persist observations and handoffs; validate structured responses; recover after failure without duplicate writes; combine valid findings in one report. The recorded real-model run did not exercise all three successfully. Future API and policy specialists are design work, not current capabilities.

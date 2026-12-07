@@ -1,7 +1,7 @@
 # Repository notes for contributors
 
 Technical rules for anyone changing this repository. They are short on purpose: the reasoning lives in the blueprints,
-the ADRs and [structure.md](structure.md).
+the ADRs and [structure.md](../architecture.md).
 
 - Backend: `backend/` (Python 3.12, FastAPI, SQLAlchemy, Alembic). Run the tests with `cd backend && python -m pytest`.
   A PostgreSQL server is needed: set `TRACEX_TEST_DATABASE_URL`, or let `pgserver` start an embedded one.
