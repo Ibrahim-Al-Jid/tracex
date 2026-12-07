@@ -205,3 +205,16 @@ WK_016 = Case(
 
 def test_wk_016_uses_its_family_and_still_needs_a_supported_capability() -> None:
     WK_016.check()
+
+# --- WK-017: a dependency taken from a git, URL or path source
+
+WK_017 = Case(
+    "WK-017",
+    "rule",
+    "CAP-WK-017-npm-non-registry-dependency",
+    rule_id="ic.npm.non-registry-dependency",
+)
+
+
+def test_wk_017_uses_its_family_and_still_needs_a_supported_capability() -> None:
+    WK_017.check()
