@@ -43,6 +43,11 @@
       "licence": "MIT",
       "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
       "source": "https://github.com/gitleaks/gitleaks/blob/master/LICENSE"
+    },
+    "trivy": {
+      "licence": "Apache-2.0",
+      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
+      "source": "https://github.com/aquasecurity/trivy/blob/main/LICENSE"
     }
   },
   "advisory_snapshots": {
