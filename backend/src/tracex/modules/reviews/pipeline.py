@@ -54,6 +54,7 @@ from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage, eligible_files
 from tracex.modules.reviews.recovery import Checkpoint, RunCancelled
+from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.reviews.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
@@ -62,10 +63,10 @@ from tracex.modules.risk.policy import assess
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
-REPORT_SCHEMA = "report-2"
+REPORT_SCHEMA = "report-3"
 #: The stored row's numeric form of REPORT_SCHEMA. It moves with the string: the reports table says 2 when the body says
 #: report-2, so a reader can tell a body written before the names were recorded from one written after.
-REPORT_SCHEMA_VERSION = 2
+REPORT_SCHEMA_VERSION = 3
 
 
 class WallClockExceeded(Exception):
@@ -1004,6 +1005,17 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             "id": str(manifest_row["id"]), "schema_version": manifest_row["schema_version"],
             "classifier_version": manifest_row["classifier_version"], "versions": manifest_row["versions"],
             "budgets": manifest_row["budgets"], "config_digest": manifest_row["config_digest"]}
+        # The code block under each finding is read here, once, and stored in the body: the report and its PDF stay a
+        # pure function of the stored body. A block is kept only when the bytes hash to the digest the scan recorded
+        # for that file, so an old scan shows the code it scanned; anything else is named in the limitations rather
+        # than shown, because a block that cannot be proved would make the report lie.
+        snippet_counts = attach_snippets(snap.root, occurrences)
+        not_shown = {reason: count for reason, count in snippet_counts.items() if reason != "shown"}
+        if not_shown:
+            limitations.append(
+                "code blocks: " + ", ".join(f"{count} finding(s) show no block ({reason})"
+                                            for reason, count in sorted(not_shown.items()))
+                + "; a block is shown only when the code still matches the digest recorded for that file at scan time")
         payload = {"schema_version": REPORT_SCHEMA, "run_id": str(r), "scan_id": str(scan_id),
                    # Recorded now, so a report renders the names it was scanned under even after a rename.
                    "project": {"id": str(p), "name": project_name},

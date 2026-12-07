@@ -154,7 +154,7 @@ def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
     assert by["specialist_analysis"]["state"] == "skipped" and by["specialist_analysis"]["reason_code"] == "model_not_configured"
     assert st["agents"] == [] and st["report_available"] and st["partial"] is False
     report = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
-    assert report["schema_version"] == "report-2" and report["status"] == "completed"
+    assert report["schema_version"] == "report-3" and report["status"] == "completed"
     assert st["coverage"] == report["coverage"] and report["coverage"]["records"]
     f = report["findings"][0]
     assert f["evidence"] and f["suggested_resolution"] and f["needs_review"] == (f["validation_state"] == "needs_review")
