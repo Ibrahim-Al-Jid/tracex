@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { EmptyState } from "../../components/ui/empty-state";
 import { Label } from "../../components/ui/label";
 import { noFindingsOutcome } from "./coverage-summary";
 import { checkLabel } from "./rule-names";
@@ -239,9 +241,14 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
             </p>
           )}
           {rows.length === 0 ? (
-            <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
-              No finding in this review is in that state. Choose All findings to see them all.
-            </p>
+            <EmptyState
+              icon={<ShieldAlert size={20} />}
+              title="No finding matches these filters"
+              line="No finding in this review matches the state, severity, check and file chosen above."
+              action={
+                <Button variant="outline" size="sm" onClick={resetFilters}>Show every finding</Button>
+              }
+            />
           ) : (
             <div className="mt-2 grid grid-cols-1 gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_22rem]">
               <div className="overflow-x-auto rounded-lg border border-border bg-surface">

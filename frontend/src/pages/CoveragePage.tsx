@@ -182,9 +182,11 @@ export function CoveragePage() {
             </div>
           )}
           {versionId !== "" && inventory.isSuccess && files.length === 0 && (
-            <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
-              The review read this source and found no file it could index.
-            </p>
+            <EmptyState
+              icon={<FileSearch size={20} />}
+              title="No file was indexed"
+              line="The review read this source and found no file it could index."
+            />
           )}
 
           {files.length > 0 && (
