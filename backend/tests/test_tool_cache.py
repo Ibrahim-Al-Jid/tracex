@@ -282,10 +282,13 @@ def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_s
     with eng.connect() as c:
         rows = c.execute(text("SELECT task_id, run_id FROM resource_usage")).all()
         usage = sorted((r.task_id, r.run_id == job.run_id) for r in rows)
-    assert usage == [("cache_hit:semgrep", False), ("cache_miss:semgrep", True), ("semgrep", True)]
+    assert usage == [("cache_hit:gitleaks", False), ("cache_hit:semgrep", False),
+                     ("cache_miss:gitleaks", True), ("cache_miss:semgrep", True),
+                     ("gitleaks", True), ("semgrep", True)]
     with create_engine(fresh_db_url).connect() as c:
         report = stats.collect(c, NOW + timedelta(minutes=6), timedelta(days=1))
-    assert report["cache"] == [{"tool": "semgrep", "hits": 1, "misses": 1, "hit_rate": 0.5}]
+    assert report["cache"] == [{"tool": "gitleaks", "hits": 1, "misses": 1, "hit_rate": 0.5},
+                               {"tool": "semgrep", "hits": 1, "misses": 1, "hit_rate": 0.5}]
 
 
 @skip_real
@@ -294,8 +297,10 @@ def test_another_project_with_the_same_archive_does_not_reuse_it(fresh_db_url, t
     reg, limits = load_registry(), load_limits()
     assert process_job(eng, job, store, reg, limits, TOOL_ROOT, NOW, tool_cache=True) == "completed"
     with eng.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM cache_entries WHERE project_id=:p"), {"p": w["project_id"]}).scalar_one() == 1
+        entries = c.execute(text("SELECT versions->>'tool_id' AS tool FROM cache_entries WHERE project_id=:p ORDER BY 1"),
+                            {"p": w["project_id"]}).scalars().all()
         other = c.execute(text("SELECT count(*) FROM cache_entries WHERE project_id<>:p"), {"p": w["project_id"]}).scalar_one()
+    assert entries == ["gitleaks", "semgrep"]  # one entry per tool that ran, and no entry belongs to another project
     assert other == 0
     other_doc = tool_cache.inputs(reg, "semgrep", project_id=uuid.uuid4(), artifact_digest=DIGEST, limits=limits, targets=None)
     assert other_doc is not None and tool_cache.lookup(eng, store, uuid.uuid4(), other_doc, NOW) is None
@@ -307,4 +312,4 @@ def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
     assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
-        assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["semgrep"]
+        assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["gitleaks", "semgrep"]

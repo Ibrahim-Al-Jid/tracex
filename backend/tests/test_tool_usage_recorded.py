@@ -22,11 +22,12 @@ def test_each_tool_run_leaves_one_resource_usage_row_and_stats_reports_it(fresh_
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
     with eng.connect() as c:
-        rows = c.execute(text("SELECT task_id, tool_calls, elapsed_ms, bytes FROM resource_usage")).all()
-        assert [(r.task_id, r.tool_calls) for r in rows] == [("semgrep", 1)]
-        assert rows[0].elapsed_ms > 0
+        rows = c.execute(text("SELECT task_id, tool_calls, elapsed_ms, bytes FROM resource_usage ORDER BY task_id")).all()
+        # one row per tool that ran: gitleaks reads every file, semgrep reads the JavaScript (PR 3)
+        assert [(r.task_id, r.tool_calls) for r in rows] == [("gitleaks", 1), ("semgrep", 1)]
+        assert all(r.elapsed_ms > 0 for r in rows)
         runs = c.execute(text("SELECT count(*) FROM tool_runs")).scalar_one()
-        assert runs == 1
+        assert runs == 2
     with create_engine(fresh_db_url).connect() as c:
         report = stats.collect(c, datetime.now(UTC))
-    assert [(a["task"], a["count"]) for a in report["analyzers"]] == [("semgrep", 1)]
+    assert [(a["task"], a["count"]) for a in report["analyzers"]] == [("gitleaks", 1), ("semgrep", 1)]
