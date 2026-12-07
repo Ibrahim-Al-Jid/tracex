@@ -37,8 +37,21 @@ def test_a_fixture_path_that_climbs_out_of_the_check_folder_is_an_error(tmp_path
 
 
 def test_a_fixture_directory_the_record_does_not_declare_is_an_error(tmp_path: Path) -> None:
+    """The message a person reads names the path they will go and look at, once.
+
+    The path is folder-relative already, so the sentence must not prefix it again: "fixtures/fixtures/partial" sends
+    the reader to a directory that does not exist. Pinned as the exact string, because a message is the thing a person
+    reads at the moment they are already confused.
+    """
     folder = tree(tmp_path)
     (folder / "fixtures" / "partial").mkdir()
     (folder / "fixtures" / "partial" / "app.js").write_text("const app = 3;\n", encoding="utf-8")
     reg = load_registry(tmp_path)
-    assert any("fixtures/partial is not declared in check.json" in e for e in reg.errors), reg.errors
+    assert reg.errors == ["CAP-WK-001-test: fixtures/partial is not declared in check.json"], reg.errors
+
+
+def test_a_stray_file_in_the_fixtures_directory_is_an_error(tmp_path: Path) -> None:
+    folder = tree(tmp_path)
+    (folder / "fixtures" / "stray.txt").write_text("notes\n", encoding="utf-8")
+    reg = load_registry(tmp_path)
+    assert reg.errors == ["CAP-WK-001-test: fixtures/stray.txt is not declared in check.json"], reg.errors
