@@ -22,6 +22,7 @@ jobs:
       backend: ${{ steps.areas.outputs.backend }}
       frontend: ${{ steps.areas.outputs.frontend }}
       infra: ${{ steps.areas.outputs.infra }}
+      npm: ${{ steps.areas.outputs.npm }}
     steps:
       - uses: actions/checkout@v7
         with: {fetch-depth: 0}
@@ -49,6 +50,12 @@ jobs:
           FRONTEND = ("frontend/",)
           DOCS = ("docs/",)
           WHOLE_PIPELINE = (".github/",)
+          # The dependency group: the two npm files and the two records that have to agree with them. A change here runs
+          # backend-static, which is the only job that compares them, and ci-required refuses it by name if it did not
+          # run. #287 added axe-core to the lock and not to the version manifest and merged green, because a
+          # frontend-only diff skipped every backend job.
+          NPM = ("frontend/package.json", "frontend/package-lock.json",
+                 "docs/foundation/version-manifest.json", "configs/licence-policy.json")
 
           def area(name: str) -> str:
               if name.startswith(WHOLE_PIPELINE):
@@ -67,21 +74,23 @@ jobs:
               # A push to main has already been through the whole pipeline on its pull request, and main must be green
               # after every merge. What a merge cannot have proven is the stack the images build into, so that is what
               # runs here, with the secret scan: the two things a commit landing on main can still break.
-              backend, frontend, infra = False, False, True
+              backend, frontend, infra, npm = False, False, True, False
           else:
               kinds = {area(f) for f in files}
               backend = "everything" in kinds or "backend" in kinds or "infra" in kinds
               frontend = "everything" in kinds or "frontend" in kinds or "infra" in kinds
               infra = "everything" in kinds or "backend" in kinds or "frontend" in kinds or "infra" in kinds
+              npm = "everything" in kinds or any(f in NPM for f in files)
           for name in sorted(files or [])[:40]:
               print(f"  {name}")
           if files is not None and len(files) > 40:
               print(f"  ... {len(files) - 40} more")
-          print(f"areas: backend={backend} frontend={frontend} infra={infra}")
+          print(f"areas: backend={backend} frontend={frontend} infra={infra} npm={npm}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"backend={'true' if backend else 'false'}\n")
               fh.write(f"frontend={'true' if frontend else 'false'}\n")
               fh.write(f"infra={'true' if infra else 'false'}\n")
+              fh.write(f"npm={'true' if npm else 'false'}\n")
           PYAREAS
   # The backend suite is split over four machines (a matrix of shards). `backend` below is an aggregate that fails
   # unless the static checks and every shard passed and the shards together ran exactly the tests a full collection
@@ -90,7 +99,9 @@ jobs:
   # and not asked for by branch protection.
   backend-static:
     needs: [changes]
-    if: needs.changes.outputs.backend == 'true'
+    # The npm group runs this job too. It is the only job that compares the version manifest, the lock files and the CI
+    # pins, so a dependency change that leaves the manifest behind has to reach it.
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.npm == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -861,14 +872,15 @@ jobs:
   # check that can leave a pull request waiting forever for a report that will never come.
   ci-required:
     if: always()
-    needs: [changes, backend, contract, tool-e2e, tool-e2e-cover, web, web-e2e, web-e2e-real, isolation, docker,
-            secret-scan, coverage-matrix, change-size, docs-paths, migration-rollback, traceability]
+    needs: [changes, backend, backend-static, contract, tool-e2e, tool-e2e-cover, web, web-e2e, web-e2e-real, isolation,
+            docker, secret-scan, coverage-matrix, change-size, docs-paths, migration-rollback, traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every job that ran succeeded, and something ran
         env:
           NEEDS: ${{ toJSON(needs) }}
+          NPM_CHANGED: ${{ needs.changes.outputs.npm }}
         run: |
           python3 - <<'PYGATE'
           import json
@@ -894,6 +906,14 @@ jobs:
           if needs.get("contract", {}).get("result") == "skipped":
               print("::error title=ci-required::the contract job was skipped: it has no condition, so a skip means it "
                     "did not happen, not that the check was unnecessary")
+              sys.exit(1)
+          # backend-static is in the needs list above so a failure reaches this gate, which means a skip reaches it
+          # too, and the rule above would read that skip as "not needed". For a dependency change it is needed: that
+          # job is the only one that compares the version manifest with the lock files and the CI pins, and its skip
+          # is how a manifest that disagreed with the lock merged green. Refused by name, only in that group.
+          if os.environ.get("NPM_CHANGED") == "true" and needs.get("backend-static", {}).get("result") == "skipped":
+              print("::error title=ci-required::this change touches npm dependencies or the version manifest, so "
+                    "backend-static had to run, and it was skipped")
               sys.exit(1)
           print(f"{len(ran)} job(s) ran and succeeded, {len(skipped)} skipped as not needed for this change")
           PYGATE
