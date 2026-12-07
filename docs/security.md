@@ -159,10 +159,10 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 24 checks over 10 weaknesses, using 4 tools.
-- Support states: implemented 23, supported 1.
-- Languages: any 2, javascript 7, json 7, python 8, text 1, toml 1, typescript 7.
-- Tools: gitleaks 2, internal-checks 5, osv-scanner 2, semgrep 15.
+- 25 checks over 11 weaknesses, using 5 tools.
+- Support states: implemented 24, supported 1.
+- Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 1, toml 1, typescript 7.
+- Tools: gitleaks 2, internal-checks 5, osv-scanner 2, semgrep 15, trivy 1.
 
 ### Checks
 
@@ -192,6 +192,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-019-npm-insecure-npmrc | WK-019 | json | npm | internal-checks 2 | implemented | file_and_line_locator |
 | CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
 | CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
+| CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | file_and_line_locator |
 
 ### Limitations
 
@@ -294,6 +295,10 @@ One entry per check, as its record states it. A limitation is what the check can
 - No limitation is recorded for this check.
 
 #### CAP-WK-025-generic-api-key
+
+- No limitation is recorded for this check.
+
+#### CAP-WK-026-dockerfile-root-user
 
 - No limitation is recorded for this check.
 
