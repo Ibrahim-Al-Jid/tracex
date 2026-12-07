@@ -90,7 +90,10 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
                                 actor_id=actor_id, target=str(review_id))
     audit.record(conn, event_type="scan.export_pdf", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(review_id))
-    return PdfDocument(content=report_pdf.render_body(body), filename=f"tracex-{review_id}.pdf")
+    # The number is read from the row, where publish stamped it, not counted now: a saved file keeps its name.
+    ordinal = conn.execute(text("SELECT ordinal FROM reports WHERE project_id=:p AND run_id=:r"),
+                           {"p": project_id, "r": run_id}).scalar_one_or_none() or 1
+    return PdfDocument(content=report_pdf.render_body(body), filename=report_pdf.file_name(json.loads(body), ordinal))
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:

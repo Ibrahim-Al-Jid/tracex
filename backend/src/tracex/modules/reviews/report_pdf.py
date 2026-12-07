@@ -14,6 +14,7 @@ nothing in it is left out rather than printed as an empty table.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -242,6 +243,35 @@ def _fallback_section(body: dict[str, Any]) -> Section | None:
                    lines=(Line("These steps were answered by the deterministic fallback instead of a model."),),
                    tables=(Table(("Unit", "Reason", "Calls", "Tokens", "Message"), rows,
                                  (110.0, 90.0, 40.0, 45.0, 214.0)),))
+
+
+def _slug(text: str) -> str:
+    """A file-name slug: lowercase, every run of other characters becomes one hyphen, no leading or trailing hyphen."""
+    cleaned = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return cleaned or "report"
+
+
+def file_name(body: dict[str, Any], ordinal: int) -> str:
+    """The name a downloaded report gets: project, day, and its number when it is not the first of that day.
+
+    The project slug comes from the body, so a download names what that run recorded rather than what the registry says
+    today. A body written before names were recorded has no project name, and then the asset identifier stands in, and
+    failing that the word "report": a name is never borrowed from a lookup.
+    """
+    project = body.get("project") or {}
+    asset = body.get("asset") or {}
+    name = project.get("name") if isinstance(project, dict) else None
+    identifier = asset.get("identifier") if isinstance(asset, dict) else None
+    if isinstance(name, str) and name.strip():
+        slug = _slug(name)
+    elif isinstance(identifier, str) and identifier.strip():
+        slug = _slug(identifier)
+    else:
+        slug = "report"
+    generated = str(body.get("generated_at") or "")
+    day = generated[:10] if len(generated) >= 10 and generated[4] == "-" else "undated"
+    suffix = "" if ordinal <= 1 else f"-{ordinal}"
+    return f"TraceX-{slug}-{day}{suffix}.pdf"
 
 
 def _footer_text(project_block: Any) -> str:
