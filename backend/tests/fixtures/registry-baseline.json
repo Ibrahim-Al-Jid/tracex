@@ -994,11 +994,15 @@
       "fixtures": {
         "clean": {
           "Dockerfile": "9aa89e9c96d9523225f2b838665d12db7b216d8ab91b645f9e6f358aed7f2762",
-          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213"
+          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213",
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1"
         },
         "positive": {
           "Dockerfile": "e61e20baee0554e466548b656285b566af88e6593376a7e805491c948564a05f",
-          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213"
+          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213",
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1"
         }
       },
       "frameworks": [
@@ -1419,7 +1423,7 @@
         "--severity",
         "HIGH,CRITICAL",
         "--ignorefile",
-        "/work/rules/misconfiguration/.trivyignore",
+        "/work/rules/.trivyignore",
         "--exit-code",
         "0"
       ],
@@ -1430,6 +1434,9 @@
       },
       "builtin_rules": {
         "trivy.dockerfile-root-user": "WK-026"
+      },
+      "check_ids": {
+        "DS-0002": "trivy.dockerfile-root-user"
       },
       "id": "trivy",
       "license": "Apache-2.0",
