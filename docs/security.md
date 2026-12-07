@@ -843,6 +843,79 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
 }
 ```
 
+The secrets check is the first capability that reads a whole source tree instead of named files: the tool is
+started on the extracted snapshot with no target list, because naming the files would make the caller the
+authority on where a secret can be. A finding names the path, the rule and the line range; the matched value,
+the matched line and the commit author never leave the sandbox.
+
+### CAP-WK-025-aws-access-token
+
+```json
+{
+  "id": "CAP-WK-025-aws-access-token",
+  "weakness_id": "WK-025",
+  "languages": [
+    "any"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "gitleaks",
+  "rule_pack": "secrets",
+  "rule_id": "gitleaks.aws-access-token",
+  "applicability": {
+    "when_missing": {
+      "state": "skipped",
+      "reason": "the uploaded source has no files to scan"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "secret_path_rule_and_line_never_the_value"
+  ],
+  "fixtures": {
+    "positive": "rules/secrets/fixtures/positive",
+    "clean": "rules/secrets/fixtures/clean"
+  },
+  "version": "1",
+  "tool_version": "8.30.1"
+}
+```
+
+### CAP-WK-025-generic-api-key
+
+```json
+{
+  "id": "CAP-WK-025-generic-api-key",
+  "weakness_id": "WK-025",
+  "languages": [
+    "any"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "gitleaks",
+  "rule_pack": "secrets",
+  "rule_id": "gitleaks.generic-api-key",
+  "applicability": {
+    "when_missing": {
+      "state": "skipped",
+      "reason": "the uploaded source has no files to scan"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "secret_path_rule_and_line_never_the_value"
+  ],
+  "fixtures": {
+    "positive": "rules/secrets/fixtures/positive",
+    "clean": "rules/secrets/fixtures/clean"
+  },
+  "version": "1",
+  "tool_version": "8.30.1"
+}
+```
+
 ## Hybrid integration
 
 ZIP/GitHub snapshot → inventory/index → deterministic planner → applicable static tools → observations/evidence → scoped specialists → conditional review → validation, identity and risk → persisted report. The deterministic-only path remains available. The model cannot replace authorization, evidence checks or scope enforcement.
