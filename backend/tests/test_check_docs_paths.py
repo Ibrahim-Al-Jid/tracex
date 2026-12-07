@@ -1,0 +1,128 @@
+"""scripts/check_docs_paths.py fails on a document that names a repository path that does not exist.
+
+The check is the guard every later move relies on, so it is tested both ways: it must fail on a broken path, and it must
+pass on this tree as it stands. The cases below are the ones that decide whether the check survives contact with the
+docs: a root path, the `tests/` shorthand, a package-relative path, a route, a placeholder, a fenced example, a link,
+and a document that records what happened.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("check_docs_paths", ROOT / "scripts" / "check_docs_paths.py")
+assert spec and spec.loader
+docs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(docs)
+
+
+@pytest.fixture
+def tree(tmp_path: Path) -> Path:
+    """A small tree with one document in it, and the folders the document is allowed to name."""
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "adr").mkdir()
+    (tmp_path / "docs" / "adr" / "README.md").write_text("# decisions\n")
+    (tmp_path / "backend" / "tests").mkdir(parents=True)
+    (tmp_path / "backend" / "tests" / "test_api_flow.py").write_text("")
+    (tmp_path / "engine").mkdir()
+    (tmp_path / "engine" / "tools").mkdir()
+    return tmp_path
+
+
+def write(tree: Path, name: str, body: str) -> Path:
+    path = tree / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body)
+    return path
+
+
+def run(tree: Path) -> int:
+    return docs.main(["--root", str(tree)])
+
+
+def test_a_named_path_that_exists_passes(tree: Path) -> None:
+    write(tree, "docs/README.md", "The decisions are in `docs/adr/README.md` and the tools in `engine/tools`.\n")
+    assert run(tree) == 0
+
+
+def test_a_named_path_that_does_not_exist_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "docs/README.md", "The decisions are in `docs/adr/README.md`.\n\nThe rules live in `rules/configuration`.\n")
+    assert run(tree) == 1
+    out = capsys.readouterr().out
+    assert "docs/README.md:3: rules/configuration" in out
+    assert "1 stale reference(s) in 1 file(s)" in out
+
+
+def test_a_root_that_no_longer_exists_still_fails(tree: Path) -> None:
+    """`apps` stays a root after the rename to `frontend`, so a document left pointing at it fails."""
+    (tree / "frontend").mkdir()
+    write(tree, "docs/README.md", "The screens are in `frontend/src`, the old ones in `apps/web/src`.\n")
+    assert run(tree) == 1
+
+
+def test_the_tests_shorthand_resolves_under_backend(tree: Path) -> None:
+    write(tree, "docs/README.md", "Covered by `tests/test_api_flow.py` and `tests/test_api_flow.py::test_a_scan`.\n")
+    assert run(tree) == 0
+
+
+def test_a_package_relative_path_a_route_and_a_model_id_are_not_read(tree: Path) -> None:
+    write(tree, "docs/README.md",
+          "`modules/reviews/pipeline.py`, `/v1/projects`, `/auth/login` and `openai/gpt-5.4-mini` are not claims about "
+          "this tree.\n")
+    assert run(tree) == 0
+
+
+def test_a_placeholder_is_not_a_path(tree: Path) -> None:
+    write(tree, "docs/README.md",
+          "`rules/<slug>.yml`, `fixtures/{id}/positive.json`, `backend/tests/*.py` and `docs/...` are templates.\n")
+    assert run(tree) == 0
+
+
+def test_a_fenced_example_is_not_read(tree: Path) -> None:
+    write(tree, "docs/README.md", "```\ntracex/\n├─ rules/\n└─ apps/web\n```\n\nAnd `docs/adr/README.md` above it.\n")
+    assert run(tree) == 0
+
+
+def test_a_relative_link_must_resolve(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "docs/adr/README.md", "See [the map](../README.md) and [the plan](../plans/r1.md).\n")
+    write(tree, "docs/README.md", "# map\n")
+    assert run(tree) == 1
+    out = capsys.readouterr().out
+    assert "../plans/r1.md" in out
+    assert "../README.md" not in out
+
+
+def test_an_external_link_is_ignored(tree: Path) -> None:
+    write(tree, "docs/README.md", "[GitHub](https://github.com/Ibrahim-Al-Jid/tracex) and [mail](mailto:a@b.test).\n")
+    assert run(tree) == 0
+
+
+def test_a_historical_record_keeps_its_paths_but_not_its_links(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `rules/configuration` and `apps/web`.\n")
+    assert run(tree) == 0
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Moved to [the map](docs/missing.md).\n")
+    assert run(tree) == 1
+    assert "docs/missing.md" in capsys.readouterr().out
+
+
+def test_a_design_chapter_names_the_intended_layout(tree: Path) -> None:
+    write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `analyzer-runtime/images/` and `engine/checks/`.\n")
+    assert run(tree) == 0
+
+
+def test_a_line_number_or_a_pytest_id_does_not_hide_a_stale_path(tree: Path) -> None:
+    write(tree, "docs/README.md", "`docs/adr/README.md:12` and `docs/adr/README.md::test_x` are fine; "
+                                 "`docs/gone.md:12` is not.\n")
+    assert run(tree) == 1
+
+
+def test_this_tree_passes(capsys: pytest.CaptureFixture[str]) -> None:
+    """Done means: the check fails on a deliberately broken path and passes on main."""
+    assert docs.main([]) == 0
+    assert "every repository path they name exists" in capsys.readouterr().out
