@@ -68,7 +68,7 @@ export function ProjectSwitcher({ open, onOpenChange }: { open: boolean; onOpenC
             className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm", i === active ? "bg-surface-raised text-fg" : "text-fg-muted")}
           >
             <span className="truncate">{p.name}</span>
-            <span className="ml-auto text-[0.6875rem] tracking-wide text-fg-subtle uppercase">{p.state}</span>
+            <span className="ml-auto text-xs tracking-wide text-fg-subtle uppercase">{p.state}</span>
           </li>
         ))}
         {items.length === 0 && <li className="px-2 py-3 text-sm text-fg-subtle">No project matches that name.</li>}

@@ -156,7 +156,7 @@ export function EvidencePage() {
                     <span aria-hidden="true" className="tx-icon-tile size-8"><FileCode2 size={15} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="font-mono text-xs break-all text-fg">{locatorText(e.locator)}</p>
-                      <p className="mt-1 text-[0.6875rem] text-fg-subtle">
+                      <p className="mt-1 text-xs text-fg-subtle">
                         <span>{e.source_kind}</span> · <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
                       </p>
                     </div>

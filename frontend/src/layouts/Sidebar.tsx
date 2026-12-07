@@ -52,7 +52,7 @@ export function SidebarContent({
       >
         <Search size={14} aria-hidden="true" />
         <span className="flex-1">Search projects</span>
-        <kbd aria-hidden="true" className="rounded border border-border px-1 py-0.5 font-mono text-[10px]">{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd aria-hidden="true" className="rounded border border-border px-1 py-0.5 font-mono text-xs">{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
       <nav aria-label="Primary" className="mt-5 space-y-1">
@@ -70,7 +70,7 @@ export function SidebarContent({
       </nav>
 
       <div className="mt-7 min-h-0 flex-1 overflow-y-auto">
-        <p className="px-2 text-[0.6875rem] font-medium tracking-wider text-fg-subtle uppercase">Recent projects</p>
+        <p className="px-2 text-xs font-medium tracking-wider text-fg-subtle uppercase">Recent projects</p>
         <ul className="mt-1 space-y-0.5">
           {recent.map((p) => (
             <li key={p.id}>
@@ -78,7 +78,7 @@ export function SidebarContent({
                 to={`/projects/${p.id}/overview`}
                 onClick={onNavigate}
                 className={cn(
-                  "tx-rail-link flex min-h-9 items-center gap-2 rounded-md px-3 text-[0.8125rem]",
+                  "tx-rail-link flex min-h-9 items-center gap-2 rounded-md px-3 text-sm",
                   p.id === activeId && "tx-rail-link--recent",
                 )}
               >
@@ -87,7 +87,7 @@ export function SidebarContent({
               </NavLink>
             </li>
           ))}
-          {projects.isSuccess && recent.length === 0 && <li className="px-2 py-1 text-[0.8125rem] text-fg-subtle">No projects yet</li>}
+          {projects.isSuccess && recent.length === 0 && <li className="px-2 py-1 text-sm text-fg-subtle">No projects yet</li>}
         </ul>
       </div>
 

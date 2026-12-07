@@ -73,7 +73,7 @@ export function SettingsPage() {
                       <KeyRound size={15} aria-hidden="true" className="text-fg-subtle" />
                       <span className="text-sm font-medium">{c.provider}</span>
                       <Badge tone={statusTone[status] ?? "neutral"}>{status}</Badge>
-                      <span className="font-mono text-[0.6875rem] text-fg-subtle">{c.id.slice(0, 8)}</span>
+                      <span className="font-mono text-xs text-fg-subtle">{c.id.slice(0, 8)}</span>
                       <span className="ml-auto flex flex-wrap items-center gap-2">
                         {c.status !== "ready" && c.status !== "revoked" && (
                           <Button variant="outline" size="sm" aria-label={`Verify ${c.provider} connection`} disabled={verify.isPending}

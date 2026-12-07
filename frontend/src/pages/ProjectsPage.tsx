@@ -27,7 +27,7 @@ function ProjectCard({ id, name, state, createdAt }: { id: string; name: string;
         >
           {name}
         </Link>
-        <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">Created {formatDate(createdAt)}</p>
+        <p className="mt-1 font-mono text-xs text-fg-subtle">Created {formatDate(createdAt)}</p>
       </div>
       <Badge tone={stateTone[state] ?? "neutral"}>{state}</Badge>
       <ArrowUpRight size={15} aria-hidden="true" className="shrink-0 text-accent" />

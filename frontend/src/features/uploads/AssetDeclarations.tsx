@@ -44,7 +44,7 @@ export function AssetDeclarations({ projectId }: { projectId: string }) {
             <li key={asset.id} className="flex flex-wrap items-end gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-fg">{asset.identifier}</span>
-                <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-subtle">{asset.kind}</span>
+                <span className="mt-0.5 block font-mono text-xs text-fg-subtle">{asset.kind}</span>
               </span>
               <div className="text-xs text-fg-subtle">
                 <label htmlFor={`asset-${asset.id}-exposure`} className="mb-1 block">Exposure</label>

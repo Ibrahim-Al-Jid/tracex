@@ -115,11 +115,11 @@ export function ScanDetailPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{stage.label}</span>
-                    <span className="font-mono text-[0.6875rem] text-fg-subtle">{stage.stage}</span>
+                    <span className="font-mono text-xs text-fg-subtle">{stage.stage}</span>
                     <span className="ml-auto text-xs text-fg-muted">{stage.state}</span>
                   </div>
                   {stage.message && <p className="mt-1 text-xs text-fg-muted">{stage.message}</p>}
-                  {stage.reason_code && <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">reason: {stage.reason_code}</p>}
+                  {stage.reason_code && <p className="mt-1 font-mono text-xs text-fg-subtle">reason: {stage.reason_code}</p>}
                 </div>
               </li>
             );
@@ -136,11 +136,11 @@ export function ScanDetailPage() {
               <li key={agent.agent_id} className="rounded-lg border border-border bg-surface px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium">{agent.name}</span>
-                  <span className="font-mono text-[0.6875rem] text-fg-subtle">{agent.agent_id}</span>
+                  <span className="font-mono text-xs text-fg-subtle">{agent.agent_id}</span>
                   <Badge tone={runTone[agent.state] ?? "neutral"} className="ml-auto">{agent.state}</Badge>
                 </div>
                 {agent.message && <p className="mt-1 text-xs text-fg-muted">{agent.message}</p>}
-                {agent.reason_code && <p className="mt-1 font-mono text-[0.6875rem] text-fg-subtle">reason: {agent.reason_code}</p>}
+                {agent.reason_code && <p className="mt-1 font-mono text-xs text-fg-subtle">reason: {agent.reason_code}</p>}
                 {agent.model_calls > 0 && (
                   <p className="mt-1 text-xs text-fg-subtle">
                     {agent.model_calls} model call{agent.model_calls === 1 ? "" : "s"} · {agent.tokens.toLocaleString()} tokens

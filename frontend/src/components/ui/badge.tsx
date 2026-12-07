@@ -14,7 +14,7 @@ export type BadgeTone = keyof typeof tones;
 /** A status chip. Text carries the meaning; colour only reinforces it (WCAG 1.4.1). */
 export function Badge({ tone = "neutral", className, children }: { tone?: BadgeTone; className?: string; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium tracking-wide uppercase", tones[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium tracking-wide uppercase", tones[tone], className)}>
       {children}
     </span>
   );
