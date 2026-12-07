@@ -1,0 +1,28 @@
+# The validation families: what can reach `validated`, and why (7 December 2026)
+
+`validated` is evidence level E3. E3 needs four things: the locators resolve inside the scope the planned checks
+covered, a reviewed check produced the observation, every capability behind the candidate is `supported`, and the
+predicates of the weakness's family hold. This page is the per-family table: which family each weakness uses, what has
+to be true for its predicates, and whether a candidate can reach `validated` in this tree today.
+
+Two homes, one fact. Which family a weakness uses is data, in [`engine/families.json`](../../engine/families.json). The
+predicates each family runs are code, in `backend/src/tracex/modules/validation/policy.py`, because a predicate is logic
+and not a fact. The policy is at `validation-policy-2`; [ADR-031](../adr/031-specialists-lead-validation-reviewer.md)
+records the decision that created it, and this page records where it stands now.
+
+## The three families
+
+| Family | What has to hold |
+|---|---|
+| `rule` | an observation came from a rule the weakness record lists in `rule_refs` |
+| `advisory` | the package, the resolved version, the ecosystem and the advisory id were recorded from the pinned snapshot match |
+| `none` | no predicates are defined, so a candidate for that weakness can never reach E3 |
+
+`capability_supported` sits above every family: a rule-backed candidate cannot reach `validated` while the capability
+behind its observation is only `implemented`, whatever its family says. That is the ceiling the
+[validation ceiling](../foundation/validation-ceiling.md) page records, and it is why most of the table below says no.
+
+## What each weakness uses
+
+| Weakness | Family | The observation the family's predicate needs | Can it reach `validated` today |
+|---|---|---|---|
