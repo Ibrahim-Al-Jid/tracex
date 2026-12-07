@@ -173,7 +173,7 @@ def record_risk_assessment(conn: Connection, *, project_id: Any, occurrence_id: 
 
 @dataclass(frozen=True)
 class Evidence:
-    """One observation, as a list of them shows it: a locator and a digest, never a source snippet."""
+    """One observation, as a list of them shows it: a locator and a digest. The snippet lives in the report body."""
 
     evidence_id: Any
     locator: str

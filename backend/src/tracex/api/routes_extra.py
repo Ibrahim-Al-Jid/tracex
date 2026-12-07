@@ -117,7 +117,7 @@ class VerificationHistoryOut(BaseModel):
 
 class EvidenceOut(BaseModel):
     id: str
-    locator: dict[str, Any]  # the structured locator as stored (file and line), never a source snippet
+    locator: dict[str, Any]  # the structured locator as stored (file and line); this row carries no snippet
     content_digest: str
     source_kind: str
 
@@ -297,7 +297,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         return JSONResponse(status_code=204, content=None)
 
     def finding_view(f: findings.Finding) -> dict[str, Any]:
-        """The public shape of one finding. Locators and digests only: source snippets are never stored or returned."""
+        """The public shape of one finding. Locators and digests only: the findings API and the evidence explorer return locators and digests; the report body stores the snippet and the PDF prints it."""
         return {
             "finding_id": str(f.finding_id), "occurrence_id": str(f.occurrence_id), "weakness_id": f.weakness_id,
             "validation_state": f.validation_state, "observation_state": f.observation_state,
@@ -350,7 +350,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         v = scan_view(conn, proj.id, scan_id)
         rows, next_cursor = findings.page_evidence(conn, project_id=proj.id, run_id=v.run_id,
                                                    size=page_size(limits, limit), cursor=cursor, secret=cursor_secret)
-        # Locators and digests only; source snippets are never stored or returned.
+        # Locators and digests only; this route has no snippet to return, the report body carries it.
         return {"items": [{"id": str(e.evidence_id), "locator": e.locator, "content_digest": e.content_digest,
                            "source_kind": e.source_kind} for e in rows], "next_cursor": next_cursor}
 
