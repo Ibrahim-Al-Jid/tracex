@@ -14,7 +14,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIMITS = REPO_ROOT / "configs" / "limits.json"
-NGINX = REPO_ROOT / "apps" / "web" / "nginx.conf"
+NGINX = REPO_ROOT / "frontend" / "nginx.conf"
 
 _SUFFIX = {"": 1, "k": 1024, "m": 1024**2, "g": 1024**3}
 
@@ -35,7 +35,7 @@ def test_the_proxy_accepts_the_application_upload_limit() -> None:
     limit = json.loads(LIMITS.read_text())["zip_max_compressed_bytes"]
     configured = client_max_body_size(NGINX.read_text())
     assert configured is not None, (
-        "apps/web/nginx.conf sets no client_max_body_size, so nginx keeps its 1 MB default and rejects "
+        "frontend/nginx.conf sets no client_max_body_size, so nginx keeps its 1 MB default and rejects "
         f"every upload over 1 MB, including one under the application's {limit}-byte limit"
     )
     assert configured == limit, (

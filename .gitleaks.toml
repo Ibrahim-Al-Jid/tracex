@@ -19,7 +19,7 @@ paths = [
   '''^backend/tests/test_api_extra\.py$''',
   '''^backend/tests/test_idempotency\.py$''',
   '''^backend/tests/test_risk_exposure\.py$''',
-  '''^apps/web/src/app/app\.test\.tsx$''',
+  '''^frontend/src/app/app\.test\.tsx$''',
   # SHA-256 digests, not credentials.
   '''^rules/configuration/manifest\.json$''',
   '''^backend/tests/fixtures/registry-baseline\.json$''',
