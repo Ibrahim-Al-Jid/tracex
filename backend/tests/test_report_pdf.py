@@ -128,10 +128,22 @@ def test_a_failed_check_with_no_reason_on_the_page_fails_the_render() -> None:
     assert report_pdf.build_document(old).sections
 
 
-@pytest.mark.parametrize("schema", ["report-2", "report-3", "report-4", "report-x", "", None])
-def test_a_body_that_breaks_the_reason_guarantee_fails_the_render(schema: object) -> None:
-    """Guarded: report-2 and later, and any body whose schema cannot be read. A version we cannot place does not get to
-    claim it predates the guarantee."""
+@pytest.mark.parametrize("schema", ["report-2", "report-3", "report-4"])
+def test_a_body_that_breaks_the_reason_guarantee_fails_the_render(schema: str) -> None:
+    """Enforced: report-2 and later. A body that breaks the guarantee does not render."""
+    body = _body()
+    body["schema_version"] = schema
+    body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
+                                        "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
+    body["limitations"] = ["a limitation that names nothing in particular"]
+    with pytest.raises(ValueError, match="CAP-WK-001-express-session"):
+        report_pdf.build_document(body)
+
+
+@pytest.mark.parametrize("schema", ["report-x", "", None])
+def test_a_body_with_no_readable_schema_renders_and_says_the_guarantee_cannot_be_confirmed(schema: object) -> None:
+    """Degraded, not fatal: a historical body nobody can open is worse than one that says what it cannot confirm, and a
+    body that cannot say which schema it is does not get to claim it predates the guarantee."""
     body = _body()
     if schema is None:
         body.pop("schema_version", None)
@@ -140,8 +152,10 @@ def test_a_body_that_breaks_the_reason_guarantee_fails_the_render(schema: object
     body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
                                         "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
     body["limitations"] = ["a limitation that names nothing in particular"]
-    with pytest.raises(ValueError, match="CAP-WK-001-express-session"):
-        report_pdf.build_document(body)
+    document = report_pdf.build_document(body)
+    text = _text(document)
+    assert "cannot be confirmed for it" in text
+    assert "CAP-WK-001-express-session" in text
 
 
 @pytest.mark.parametrize("schema", ["report-0", "report-1"])
@@ -156,12 +170,19 @@ def test_a_body_from_before_the_guarantee_renders_as_it_is(schema: str) -> None:
 
 
 def test_schema_version_reads_a_number_and_says_when_it_cannot() -> None:
-    """The fail-closed pin: an unreadable schema is None, and None is guarded, never a number that skips the guard."""
+    """The fail-closed pin: an unreadable schema is None, never a number that skips the guarantee."""
     assert report_pdf._schema_version({"schema_version": "report-3"}) == 3
     assert report_pdf._schema_version({"schema_version": "report-x"}) is None
     assert report_pdf._schema_version({}) is None
-    assert report_pdf._reason_guarantee_applies({}) is True
-    assert report_pdf._reason_guarantee_applies({"schema_version": "report-1"}) is False
+
+
+def test_the_reason_guarantee_is_enforced_degraded_or_skipped() -> None:
+    """The three modes, named: enforced for report-2 and later, degraded when the schema cannot be read, skipped only
+    for a body that says it predates the guarantee."""
+    assert report_pdf._reason_guarantee({"schema_version": "report-3"}) == report_pdf.ENFORCE
+    assert report_pdf._reason_guarantee({}) == report_pdf.DEGRADE
+    assert report_pdf._reason_guarantee({"schema_version": "report-x"}) == report_pdf.DEGRADE
+    assert report_pdf._reason_guarantee({"schema_version": "report-1"}) == report_pdf.SKIP
 
 
 @pytest.mark.parametrize("schema", ["report-2", "report-3"])
