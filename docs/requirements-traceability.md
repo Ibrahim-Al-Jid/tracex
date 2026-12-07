@@ -31,7 +31,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-023 | TRX-08 | Q1 and every phase | TEST-004/015 | proved | `scripts/version_manifest.py`, `docs/foundation/version-manifest.json`, `backend/src/tracex/modules/reviews/stages.py`; tests `backend/tests/test_version_manifest.py`, `backend/tests/test_stage_writers.py`, `backend/tests/test_version_alignment.py` |
 | REQ-024 | TRX-24 | P3 | TEST-005 | proved | `backend/src/tracex/modules/code_intelligence/indexer.py`, `backend/src/tracex/modules/code_intelligence/python_index.py`; tests `backend/tests/test_code_index.py`, `backend/tests/test_inventory.py` |
 | REQ-025 | TRX-25 | P3 | TEST-005 | proved | `backend/src/tracex/intelligence/tools/registry.py`; tests `backend/tests/test_registry_manifests.py`, `backend/tests/test_fixture_suite.py` |
-| REQ-026 | TRX-26 | P2 | TEST-015 |
+| REQ-026 | TRX-26 | P2 | TEST-015 | proved | `apps/web/src/api/client.ts`, `apps/web/src/generated/schema.d.ts`, `backend/scripts/export_openapi.py`; tests `backend/tests/test_openapi_contract.py`, `apps/web/src/api/client.test.ts`, `apps/web/e2e/journeys.spec.ts` |
 | REQ-027 | TRX-23 | O1/O3 | TEST-014 |
 
 NFR-001/007 → TEST-012; NFR-002 → TEST-004; NFR-003 → TEST-013; NFR-005 → TEST-005/006; NFR-004 → TEST-015; NFR-006 → TEST-004/014; NFR-008 → TEST-014. Story IDs TRX-01 through TRX-23 are retained; TRX-24–26 cover added capabilities. Requirements own acceptance behavior; tests own test families; tasks own implementation timing.
