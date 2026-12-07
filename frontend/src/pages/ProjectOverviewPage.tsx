@@ -151,9 +151,9 @@ export function ProjectOverviewPage() {
             {/* The one fact worth having before the reader scrolls: the accent means still moving, a green dot means done. */}
             {latest !== null && (
               <span className={live
-                ? "inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent"
+                ? "inline-flex items-center gap-1.5 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-fg"
                 : "inline-flex items-center gap-1.5 rounded-full bg-surface-raised px-2 py-0.5 text-xs font-medium text-fg-muted"}>
-                <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${live ? "bg-accent" : "bg-ok"}`} />
+                <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${live ? "bg-accent-fg" : "bg-ok"}`} />
                 {latest.state === "running" ? "Running" : latest.state === "queued" ? "Queued" : latest.state === "failed" ? "Failed" : "Finished"}
               </span>
             )}
@@ -180,7 +180,7 @@ export function ProjectOverviewPage() {
                 <Link
                   to={`/projects/${projectId}/scans/${latest.scan_id}`}
                   aria-label={`Open review ${latest.scan_id}`}
-                  className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-fg hover:underline"
                 >
                   Open the review <ChevronRight size={14} aria-hidden="true" />
                 </Link>
@@ -199,9 +199,9 @@ export function ProjectOverviewPage() {
       <section aria-labelledby="start-h" className="tx-panel">
         <div className="border-b border-border px-5 py-4">
           <h2 id="start-h" tabIndex={-1} className="flex items-center gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            <PlayCircle size={16} aria-hidden="true" className="text-accent" /> Upload and start a review
+            <PlayCircle size={16} aria-hidden="true" className="text-fg-subtle" /> Upload and start a review
           </h2>
-          <p className="mt-1 text-xs text-fg-muted">The review uses the latest upload for the selected source when analysis starts.</p>
+          <p className="mt-1 text-xs text-fg-muted">The latest upload of the source you pick.</p>
         </div>
 
         <div className="px-5 py-4">
@@ -209,12 +209,12 @@ export function ProjectOverviewPage() {
         </div>
 
         <div className="border-t border-border px-5 py-4">
-          <h3 className="text-sm font-semibold">2. Start the review</h3>
+          <h3 className="text-sm font-semibold">Review settings</h3>
 
           {artifacts.isPending && <LoadingBlock label="Loading the uploads…" rows={2} className="py-3" />}
           {artifacts.isError && <p role="alert" className="py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
           {artifacts.isSuccess && sources.size === 0 && (
-            <p className="pt-3 text-sm text-fg-muted">Nothing uploaded yet. Upload a ZIP archive above to start a review.</p>
+            <p className="pt-3 text-sm text-fg-muted">Nothing uploaded yet.</p>
           )}
 
           {artifacts.isSuccess && (
@@ -255,6 +255,7 @@ export function ProjectOverviewPage() {
               {sourceId !== null && (
                 <div>
                   <Button
+                    variant="outline"
                     disabled={startScan.isPending}
                     onClick={() => {
                       startScan.mutate(
