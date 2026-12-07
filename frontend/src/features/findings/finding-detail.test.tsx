@@ -129,6 +129,21 @@ describe("finding detail", () => {
     ]);
   });
 
+  it("renders the page when the report body carries no limitations list", async () => {
+    const reportWithoutLimitations = { ...report } as Record<string, unknown>;
+    delete reportWithoutLimitations.limitations;
+    setup("/projects/p1/findings/f1?review=s1", {
+      ...shell,
+      "GET /v1/projects/p1/scans/s1/findings/f1": json(200, finding),
+      "GET /v1/projects/p1/scans/s1/report": json(200, reportWithoutLimitations),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    // A report body with no limitations array leaves the code section empty; it does not lose the page.
+    expect(await main.findByRole("heading", { name: "Evidence" })).toBeInTheDocument();
+    expect(main.queryByText(/Cannot read properties of undefined/i)).toBeNull();
+  });
+
   it("says a finding with no evidence rows cannot be verified", async () => {
     setup("/projects/p1/findings/f1?review=s1", {
       ...shell,
