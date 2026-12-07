@@ -49,8 +49,13 @@ class Snippet:
     masked_lines: int
 
     def as_body(self) -> dict[str, Any]:
+        """The block as the report body stores it, with the state of its proof, so no renderer has to guess.
+
+        ``verification`` is the whole of it: a block in a body was digest-verified against the scan that produced it, and
+        a renderer that shows a block without saying so is showing a claim it cannot support.
+        """
         return {"path": self.path, "start_line": self.start_line, "end_line": self.end_line,
-                "digest": self.digest, "masked_lines": self.masked_lines,
+                "digest": self.digest, "masked_lines": self.masked_lines, "verification": "digest_verified",
                 "lines": [{"number": line.number, "text": line.text, "offending": line.offending}
                           for line in self.lines]}
 
@@ -79,12 +84,20 @@ def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
     the bytes on disk now hash to that same value, which is what proves the block is the code that was scanned and not
     the code the repository holds today.
     """
-    file_path = snap_root / path
     try:
+        root = snap_root.resolve()
+        file_path = (snap_root / path).resolve()
+        # Fail closed, twice over. A path that leaves the snapshot is not the scan's code however it got here, and any
+        # failure to read or hash it means there is no block: never a block from a path that happens to exist.
+        if not file_path.is_relative_to(root):
+            return None, "outside_snapshot"
         raw = file_path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
     except OSError:
         return None, "file_missing"
-    if hashlib.sha256(raw).hexdigest() != expected_digest:
+    except (RuntimeError, ValueError):  # a symlink loop, a path too long, an unhashable name
+        return None, "unreadable"
+    if digest != expected_digest:
         return None, "digest_mismatch"
     try:
         text = raw.decode("utf-8")
