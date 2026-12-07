@@ -227,7 +227,7 @@ def _validate_rule_packs(reg: Registry, root: Path) -> None:
         for name, digest in sorted(listed.items()):
             if name not in on_disk:
                 reg.errors.append(f"pack {pack.name}: manifest lists missing file {name}")
-            elif file_sha256(pack / name) != digest:
+            elif file_sha256(pack / name) != digest_value(digest):
                 reg.errors.append(f"pack {pack.name}: {name} changed since the manifest was generated (digest mismatch)")
         in_pack = sorted(rid for rid, r in reg.rules.items() if r.get("pack") == pack.name)
         if sorted(man.get("rules", [])) != in_pack:

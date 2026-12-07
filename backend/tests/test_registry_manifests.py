@@ -109,6 +109,22 @@ def test_duplicate_ids_are_rejected(repo_copy: Path) -> None:
     assert any("duplicate id WK-014" in e for e in load_registry(repo_copy).errors)
 
 
+def test_a_bare_hex_record_and_a_labelled_one_validate_side_by_side(repo_copy: Path) -> None:
+    """The label says what the value is; it does not make an older record invalid.
+
+    A tree can hold both while records are rewritten one at a time, and nothing forces a rewrite: the loader compares
+    the hash and ignores the label.
+    """
+    bare = "CAP-WK-014-express-session-httponly"
+    labelled = "CAP-WK-001-express-session"
+    _edit(_record(repo_copy, bare), lambda d: d["rules"].update(
+        {name: digest.split(":", 1)[-1] for name, digest in d["rules"].items()}))
+    assert load_registry(repo_copy).errors == []
+    records = {cid: json.loads(_record(repo_copy, cid).read_text()) for cid in (bare, labelled)}
+    assert not next(iter(records[bare]["rules"].values())).startswith("sha256:")
+    assert next(iter(records[labelled]["rules"].values())).startswith("sha256:")
+
+
 def test_a_toml_config_changes_the_digest_a_cache_keys_on(repo_copy: Path) -> None:
     """A tool whose behaviour a config file changes keeps that file beside its rules, and the digest covers it.
 
