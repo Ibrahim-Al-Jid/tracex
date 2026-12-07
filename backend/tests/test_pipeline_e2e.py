@@ -29,9 +29,19 @@ pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or 
 def _zip_dir(d: Path) -> bytes:
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
-        for f in sorted(d.rglob("*")):
-            if f.is_file():
-                z.write(f, f.relative_to(d).as_posix())
+        files = [f for f in sorted(d.rglob("*")) if f.is_file()]
+        # A folder that moved used to zip to an empty archive, and the scan then completed over nothing. Loud instead.
+        assert files, f"nothing to zip under {d}"
+        for f in files:
+            z.write(f, f.relative_to(d).as_posix())
+    return b.getvalue()
+
+
+def _zip_file(f: Path) -> bytes:
+    """One file, named as itself. Reading it raises when it is gone, which a folder walk does not."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.write(f, f.name)
     return b.getvalue()
 
 
@@ -39,9 +49,12 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     w = make_world(eng, with_job=True)
-    # A bare fixture name means the configuration fixture the express-session check owns; a path is used as given.
-    data = _zip_dir(Path(fixture) if "/" in str(fixture)
-                    else repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / fixture)
+    # A bare fixture name means the express-session check's fixture, and only the file the old rules/ copy held: the
+    # folder also carries variable.js, which is a second finding this test does not ask for. A path is used as given.
+    if "/" in str(fixture):
+        data = _zip_dir(Path(fixture))
+    else:
+        data = _zip_file(repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / fixture / "app.js")
     store = LocalObjectStore(tmp_path / "obj")
     key = f"projects/{w['project_id']}/artifacts/a.zip"
     so = store.put(key, data)
