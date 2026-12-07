@@ -48,7 +48,7 @@ def test_registry_valid_and_dangling_detected(tmp_path):
     import shutil
 
     from tracex.core.limits import repo_root
-    for d in ("knowledge", "capabilities", "tool-definitions", "rules"):
+    for d in ("engine", "capabilities", "tool-definitions", "rules"):
         shutil.copytree(repo_root() / d, tmp_path / d)
     (tmp_path / "capabilities" / "CAP-WK-001-express-session.json").unlink()
     errs = load_registry(tmp_path).errors

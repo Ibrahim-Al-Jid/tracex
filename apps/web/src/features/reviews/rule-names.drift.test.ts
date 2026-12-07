@@ -7,7 +7,7 @@ import { checkTitle, ruleTitle } from "./rule-names";
  * showing an old title.
  */
 // The suite runs from apps/web, and both directories sit at the repository root.
-const weaknesses = `${process.cwd()}/../../knowledge/weaknesses`;
+const weaknesses = `${process.cwd()}/../../engine/weaknesses`;
 const capabilities = `${process.cwd()}/../../capabilities`;
 
 const readDir = (dir: string) =>
@@ -27,7 +27,7 @@ describe("the rule registry this build carries", () => {
   it("names every weakness exactly as the registry names it", () => {
     for (const record of weaknessRecords) {
       const id = record.id ?? "";
-      expect(ruleTitle(id), `weakness ${id} is named differently here than in knowledge/weaknesses`).toBe(record.name);
+      expect(ruleTitle(id), `weakness ${id} is named differently here than in engine/weaknesses`).toBe(record.name);
     }
   });
 

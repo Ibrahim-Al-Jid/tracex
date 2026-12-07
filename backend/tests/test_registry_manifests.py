@@ -15,7 +15,7 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 
 @pytest.fixture()
 def repo_copy(tmp_path: Path) -> Path:
-    for d in ("knowledge", "capabilities", "tool-definitions", "rules"):
+    for d in ("engine", "capabilities", "tool-definitions", "rules"):
         shutil.copytree(repo_root() / d, tmp_path / d)
     return tmp_path
 
@@ -61,8 +61,8 @@ def test_pack_without_manifest_is_rejected(repo_copy: Path) -> None:
 
 def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
     _edit(repo_copy / "capabilities/CAP-WK-014-express-session-httponly.json", lambda d: d.update(tool_id="nope"))
-    _edit(repo_copy / "knowledge/weaknesses/WK-016.json", lambda d: d.update(capability_refs=["CAP-missing"]))
-    _edit(repo_copy / "knowledge/weaknesses/WK-015.json", lambda d: d.update(rule_refs=[]))
+    _edit(repo_copy / "engine/weaknesses/WK-016.json", lambda d: d.update(capability_refs=["CAP-missing"]))
+    _edit(repo_copy / "engine/weaknesses/WK-015.json", lambda d: d.update(rule_refs=[]))
     errs = " | ".join(load_registry(repo_copy).errors)
     assert "dangling tool reference nope" in errs
     assert "dangling capability reference CAP-missing" in errs
@@ -93,7 +93,7 @@ def test_capability_without_a_clean_fixture_or_with_bad_state_is_rejected(repo_c
 
 
 def test_duplicate_ids_are_rejected(repo_copy: Path) -> None:
-    shutil.copy(repo_copy / "knowledge/weaknesses/WK-014.json", repo_copy / "knowledge/weaknesses/WK-014-copy.json")
+    shutil.copy(repo_copy / "engine/weaknesses/WK-014.json", repo_copy / "engine/weaknesses/WK-014-copy.json")
     assert any("duplicate id WK-014" in e for e in load_registry(repo_copy).errors)
 
 
@@ -108,7 +108,7 @@ def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo
     bumped = load_registry(repo_copy)
     assert capability_digest(bumped, cap) != d0 and pack_digest(bumped, "configuration") != pack_digest(base, "configuration")
     # so does a changed weakness definition
-    _edit(repo_copy / "knowledge/weaknesses/WK-014.json", lambda d: d.update(source_version="r1.2-2"))
+    _edit(repo_copy / "engine/weaknesses/WK-014.json", lambda d: d.update(source_version="r1.2-2"))
     assert capability_digest(load_registry(repo_copy), cap) != capability_digest(bumped, cap)
 
 
