@@ -128,6 +128,27 @@ def test_a_failed_check_with_no_reason_on_the_page_fails_the_render() -> None:
     assert report_pdf.build_document(old).sections
 
 
+@pytest.mark.parametrize("schema", ["report-2", "report-3"])
+def test_the_reason_guarantee_holds_for_every_schema_from_report_2(schema: str) -> None:
+    """The guarantee is not one schema's: a body from report-2 or later that breaks it must fail to render."""
+    body = _body()
+    body["schema_version"] = schema
+    body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
+                                        "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
+    body["limitations"] = ["a limitation that names nothing in particular"]
+    with pytest.raises(ValueError, match="CAP-WK-001-express-session"):
+        report_pdf.build_document(body)
+
+
+def test_a_report_3_body_with_the_reason_renders() -> None:
+    body = _body()
+    body["schema_version"] = "report-3"
+    body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
+                                        "reason": "semgrep: exit 1", "eligible_count": 1, "reviewed_count": 0})
+    body["limitations"] = list(body["limitations"]) + ["check CAP-WK-001-express-session did not run: semgrep: exit 1"]
+    assert report_pdf.build_document(body).sections
+
+
 def test_the_reason_a_failed_check_did_not_run_is_on_the_page() -> None:
     body = _body()
     body["coverage"]["records"].append({"check_id": "CAP-WK-001-express-session", "state": "failed",
