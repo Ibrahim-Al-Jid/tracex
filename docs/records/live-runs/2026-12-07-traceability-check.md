@@ -1,3 +1,4 @@
+<!-- docs-paths: historical — a dated record of what happened; the paths it names are the ones that existed when it was written. -->
 # Milestone: the traceability check and its CI job (7 December 2026)
 
 - Date: 2026-12-07T02:16:00Z

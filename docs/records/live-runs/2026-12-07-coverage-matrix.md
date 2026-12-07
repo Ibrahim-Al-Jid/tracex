@@ -1,3 +1,4 @@
+<!-- docs-paths: historical — a dated record of what happened; the paths it names are the ones that existed when it was written. -->
 # Milestone: the generated coverage matrix (7 December 2026)
 
 - Date: 2026-12-07T02:17:00Z
