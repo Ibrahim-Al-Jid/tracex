@@ -1,5 +1,6 @@
 // What a finished review found and what it covered, from the stored report and nothing recomputed. The results live in
 // one place, the review workspace, so a reader is never asked to choose between a report and a findings list.
+import { useEffect } from "react";
 import { AlertTriangle, ArrowUpRight, FileCode2, ScrollText, ShieldAlert } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import type { CoverageRecord, ReportFinding, TracexReport } from "../../api/client";
@@ -139,8 +140,10 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
   };
   const setFilter = (next: Filter) => setParam("show", next === "all" ? "" : next);
   const resetFilters = () => {
+    // The picked row goes with the filters: a row picked under a filter that is being cleared would otherwise stay in the
+    // address and hold the pane on a finding the reader did not ask for.
     const search = new URLSearchParams(params);
-    for (const key of ["show", "severity", "check", "file"]) search.delete(key);
+    for (const key of ["show", "severity", "check", "file", "finding"]) search.delete(key);
     setParams(search, { replace: true });
   };
   // The choices offered are the ones this review actually has, so a filter cannot be set to something with no rows.
@@ -157,7 +160,18 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
   // the pane is never empty while the review has findings.
   const picked = params.get("finding") ?? "";
   const selected = rows.find((f) => f.finding_id === picked) ?? rows[0] ?? null;
+  const selectedId = selected?.finding_id ?? "";
   const pick = (findingId: string) => setParam("finding", findingId);
+  // When a filter leaves the picked row out, the pane falls back to the first row of what is left. The address is then
+  // corrected to that row, so it never names a finding the reader cannot see.
+  useEffect(() => {
+    if (picked === "" || selectedId === "" || selectedId === picked) return;
+    setParams((prev) => {
+      const search = new URLSearchParams(prev);
+      search.set("finding", selectedId);
+      return search;
+    }, { replace: true });
+  }, [picked, selectedId, setParams]);
   // The empty state needs the run's coverage, which the section is handed by the results it sits in.
   const outcome = noFindingsOutcome(partial, records);
 
