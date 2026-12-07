@@ -121,3 +121,18 @@ Fixed 2026-12-05: the report now carries the run's manifest (`manifest`: its id,
 - The gateway-to-`generate_for` helper with per-agent usage rows is not written (D6 persisted activity).
 - Cancellation is observed between specialist tasks and between reviewer candidates, not mid-call.
 - `_known_observations` in `reviews/pipeline.py` is retained but not called: tool observations are committed once by the static unit (D6) and `analyse()` reads the committed rows. It is dead code kept for D5 test parity, not a live path.
+
+## Requirements with no proof yet (7 December 2026)
+
+Appended with the traceability rows in `docs/requirements-traceability.md`. Each line is a requirement whose row there is
+`partial` or `unproven`, and exactly what the repository does not do today. Nothing here is a plan.
+
+- REQ-002: there is no archive state for a project or an asset. Delete with a 48-hour restore window is what exists (ADR-019); an asset can be created and listed, not edited or archived.
+- REQ-010: the report has no guidance field. Export, cursor pagination and the evidence explorer exist.
+- REQ-011: OpenAPI import and sanitized observation intake do not exist. An asset URL registers an asset and nothing else, which is what the Blueprint requires before Phase 5.
+- REQ-012, REQ-013, REQ-015, REQ-016, REQ-017, REQ-018, REQ-020: the Phase 3 to Phase 6 features (internal policy, Ask TraceX, notifications, patch preview, draft pull requests, live review, team roles) are planned and not built. Phase 2 to Phase 6 remain planned (`docs/project-status.md`).
+- REQ-014: the missing-finding state across runs and the priority override exist; the comparison export and the PDF do not.
+- REQ-019: the advisory refresh is scheduled and verified; scheduled reviews are not built.
+- REQ-021: coverage, providers and tools expand one check at a time, and the registered scope is the Express/npm/PyPI pipeline with Flask and Django checks recorded implemented (ADR-017).
+- REQ-027, NFR-008: the maintenance pass, health and readiness, the queue alerts and the backup/restore smoke script exist; the restore drill against a real deployment is O3 and has not run.
+- NFR-004: the accessibility pass is manual. No automated accessibility check runs, and no assistive-technology pass has been made.
