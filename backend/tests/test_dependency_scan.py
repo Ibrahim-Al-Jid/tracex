@@ -95,7 +95,7 @@ def test_osv_normalizer_groups_aliases_and_skips_vendored_lockfiles():
            "groups": [{"ids": ["GHSA-b", "GHSA-a"], "aliases": ["CVE-1", "GHSA-a", "GHSA-b"], "max_severity": "7.2"}]}
     data = {"results": [{"source": {"path": "/work/src/package-lock.json"}, "packages": [pkg]},
                         {"source": {"path": "/work/src/node_modules/x/package-lock.json"}, "packages": [pkg]}]}
-    obs, scanned = dispatcher.NORMALIZERS["osv-scanner"](data)
+    obs, scanned = dispatcher.NORMALIZERS["osv-scanner"](data, load_registry().tools["osv-scanner"])
     assert scanned == ["package-lock.json"] and len(obs) == 1
     assert obs[0]["locator"] == {"path": "package-lock.json", "package": "lodash", "version": "4.17.20",
                                  "ecosystem": "npm", "advisory_id": "GHSA-a"}
@@ -158,7 +158,8 @@ def test_vulnerable_lockfile_gives_one_dependency_finding_with_evidence(fresh_db
     assert any("1 resolved packages from 1 lockfile" in x for x in rep["limitations"])
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
     with eng.connect() as c:
-        assert c.execute(text("SELECT count(DISTINCT tool_id) FROM tool_runs")).scalar_one() == 2  # osv-scanner + internal-checks
+        # osv-scanner, internal-checks and gitleaks: the secrets check applies to every file, so it runs here too.
+        assert c.execute(text("SELECT count(DISTINCT tool_id) FROM tool_runs")).scalar_one() == 3
         loc = c.execute(text("SELECT locator FROM evidence LIMIT 1")).scalar_one()
         assert set(loc) <= {"path", "package", "version", "ecosystem", "advisory_id"}  # locator only, no snippet
 
