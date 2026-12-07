@@ -23,7 +23,8 @@ function setup(handlers: Record<string, Handler | Response>) {
   });
   const client = new ApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
-  const router = createTestRouter("/projects/p1/overview");
+  // Renaming a project lives on the project's settings screen, so that is the screen under test.
+  const router = createTestRouter("/projects/p1/settings");
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={router} /></AppProviders>);
   return { calls };
 }

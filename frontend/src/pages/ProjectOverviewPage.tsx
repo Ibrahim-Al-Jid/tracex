@@ -1,6 +1,6 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
 import { ArrowRight, ChevronRight, FolderGit2, Pencil, PlayCircle, ScrollText } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -19,8 +19,7 @@ import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { Workspace } from "../layouts/Workspace";
 import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
-import { restoreWindowFor } from "../features/projects/restore-window";
-import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
+import { refusalFor, restoreWindowFor } from "../features/projects/restore-window";
 
 const selectClass =
   "block h-9 w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
@@ -52,23 +51,23 @@ export function ProjectOverviewPage() {
   const [chosenAssetId, setChosenAssetId] = useState<string | null>(null);
   // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
   const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState(false);
   // A deleted project stops being readable, so the restore window is what the delete noted, not something this page can
   // read back: the 404 below is what says the project is in its window.
   const deletion = restoreWindowFor(projectId);
-  // A rename closes the dialog, so focus lands on the heading that now carries the new name.
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  // A restore that was refused has no window left to read, but the refusal is what this screen has to say, so it keeps
+  // the reader here instead of dropping them on the 404 below.
+  const refusal = refusalFor(projectId);
 
   if (project.isPending) return <p role="status">Loading…</p>;
   // Only a delete made in this tab opens this screen: a project that was never readable is not one being deleted.
-  if (project.error instanceof ApiError && project.error.status === 404 && deletion !== null) {
-    const name = deletion.name === "" ? "This project" : deletion.name;
+  if (project.error instanceof ApiError && project.error.status === 404 && (deletion !== null || refusal !== null)) {
+    const name = deletion === null || deletion.name === "" ? "This project" : deletion.name;
     return (
       <section aria-labelledby="overview-h">
         <h1 id="overview-h" className="text-2xl font-semibold tracking-tight">{name}</h1>
         <p className="mt-1 text-xs text-fg-subtle">Nothing under it is readable while it is deleted. Restoring it, while the window is open, brings it all back.</p>
         <div className="mt-6">
-          <ProjectLifecycle projectId={projectId} state="deleting" name={name} />
+          <ProjectLifecycle projectId={projectId} state="deleting" name={name} refusal={refusal} />
         </div>
       </section>
     );
@@ -112,8 +111,6 @@ export function ProjectOverviewPage() {
       <PageHeader
         title={p.name}
         titleId="overview-h"
-        titleRef={headingRef}
-        titleTabIndex={-1}
         meta={
           <>
             {/* An active project is the normal case, so it says nothing; a project on its way out has to say so. */}
@@ -123,8 +120,11 @@ export function ProjectOverviewPage() {
         }
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => setRenaming(true)}>
-              <Pencil size={14} aria-hidden="true" /> Rename
+            {/* Changing the project is not part of the work, so it lives on the project's own settings screen. */}
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/settings`}>
+                <Pencil size={14} aria-hidden="true" /> Project settings
+              </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link to={`/projects/${projectId}/intake`}>
@@ -265,17 +265,6 @@ export function ProjectOverviewPage() {
       </details>
       </Workspace>
 
-      <div className="mt-6">
-        <ProjectLifecycle projectId={projectId} state={p.state} name={p.name} />
-      </div>
-
-      <RenameProjectDialog
-        projectId={projectId}
-        currentName={p.name}
-        open={renaming}
-        onOpenChange={setRenaming}
-        onRenamed={() => headingRef.current?.focus()}
-      />
     </section>
   );
 }
