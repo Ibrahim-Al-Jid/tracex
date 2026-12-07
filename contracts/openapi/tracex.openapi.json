@@ -1,6 +1,41 @@
 {
   "components": {
     "schemas": {
+      "AccountOut": {
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "avatar_url"
+        ],
+        "title": "AccountOut",
+        "type": "object"
+      },
       "ActivityOut": {
         "properties": {
           "attempts": {
@@ -2256,6 +2291,25 @@
         "summary": "Register Account"
       }
     },
+    "/v1/account": {
+      "get": {
+        "description": "The caller's own name, email and avatar.\n\nA display name is optional and sign-up does not ask for one, so the name falls back to the part of the email\nbefore the @: a screen with a blank heading reads as a broken account, and this is the one thing the account\nalready knows.",
+        "operationId": "account_v1_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Account"
+      }
+    },
     "/v1/account/code-sharing": {
       "get": {
         "operationId": "get_code_sharing_v1_account_code_sharing_get",
@@ -2328,6 +2382,121 @@
           }
         },
         "summary": "Available Installations"
+      }
+    },
+    "/v1/github/install/callback": {
+      "get": {
+        "description": "Register the installation GitHub just made and put the browser back on the intake screen.\n\nThe state GitHub returns is compared against the one this session was issued, and it has to be young enough to\nstill be the flow the user is in. The three columns are cleared first, so a replayed callback finds nothing to\nmatch and registers nothing twice. A refusal from the read-only rule is sent back to the screen as a reason\nrather than shown as an API error, because a browser arrives here and a person is looking at it.",
+        "operationId": "install_callback_v1_github_install_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "setup_action",
+            "required": false,
+            "schema": {
+              "default": "install",
+              "maxLength": 20,
+              "title": "Setup Action",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "installation_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Installation Id"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Callback"
+      }
+    },
+    "/v1/github/install/start": {
+      "get": {
+        "description": "Send the browser to GitHub to install the App, carrying a state only this session can answer for.\n\nThe state is random and only its hash is kept, on the session row that started the flow, so the callback can\ntell a return that belongs to this session from one that does not, and a state is spent when it is used. The\nproject id is kept with it only to send the browser back to the screen it came from, and it is checked to be the\ncaller's before it is kept.",
+        "operationId": "install_start_v1_github_install_start_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Start"
       }
     },
     "/v1/github/installations": {
