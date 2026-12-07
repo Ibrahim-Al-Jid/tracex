@@ -47,7 +47,7 @@ Colour and geometry were read from the rendered page rather than from the token 
 2. **Form control borders at 1.3:1.** A control's boundary has to be identifiable at 3:1, and the shared hairline border was not. Fixed with `--color-border-control`, used by `Input`.
 3. **The report screen scrolled sideways at 320px** by 31px: the evidence locator is JSON and had no break opportunity. Fixed by letting it wrap.
 4. **Breadcrumb links and the sign-in switches were 16px tall.** Fixed with a 24px hit area.
-5. **The project switcher had no combobox role.** The arrow keys moved a visual highlight that a screen reader could not follow. Fixed, and covered by `apps/web/src/features/projects/switcher.test.tsx`.
+5. **The project switcher had no combobox role.** The arrow keys moved a visual highlight that a screen reader could not follow. Fixed, and covered by `frontend/src/features/projects/switcher.test.tsx`.
 
 ## Screens added after this audit (5 December 2026)
 
@@ -83,4 +83,4 @@ automatic check were used, for the reasons given below.
 
 ## Repeating it
 
-Run the app (`npm run dev` in `apps/web` against the API or the demo API), then walk the six screens at 1440px, 640px and 320px in both colour schemes, checking the measurements listed under "How it was measured". The contrast numbers come from the computed styles, so a token change shows up immediately; the checks are cheap to repeat after any visual change and belong in the same pull request as that change.
+Run the app (`npm run dev` in `frontend` against the API or the demo API), then walk the six screens at 1440px, 640px and 320px in both colour schemes, checking the measurements listed under "How it was measured". The contrast numbers come from the computed styles, so a token change shows up immediately; the checks are cheap to repeat after any visual change and belong in the same pull request as that change.

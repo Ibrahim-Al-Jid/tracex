@@ -14,7 +14,7 @@ the ADRs and [structure.md](structure.md).
 - A document that names a repository path must name one that exists: `scripts/check_docs_paths.py` reads every
   Markdown file and fails the `docs-paths` CI job on a stale one. Moving a path means updating every reference to
   it in the same change.
-- The generated contract files (`contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts`)
+- The generated contract files (`contracts/openapi/tracex.openapi.json` and `frontend/src/generated/schema.d.ts`)
   are committed and checked by CI. Regenerate them in the same commit as the change that moves them; never resolve a
   conflict in them by hand.
 - Stage by path, never with `git add -A` or `git add .`: a leftover untracked directory goes in with it. Look at
@@ -24,9 +24,9 @@ the ADRs and [structure.md](structure.md).
   lint). The generated files go stale when their source moves, and CI is a slow way to find out.
 - `secret-scan` reads the history of the commit under test, not every branch. A finding there is in this branch or in
   main, never in someone else's branch.
-- Web: `cd apps/web && npm ci`, then `npm test` (vitest), `npm run lint`, `npm run typecheck` and `npm run build`.
+- Web: `cd frontend && npm ci`, then `npm test` (vitest), `npm run lint`, `npm run typecheck` and `npm run build`.
   The Playwright journeys need a browser once (`npx playwright install chromium`), then `npm run test:e2e`. They
   start the dev server on 127.0.0.1:4173 themselves and answer the API by route interception, so no backend and no
   database are needed. vitest excludes `e2e/` on purpose; keep the two runners apart.
-- Web screens are built on the token layer in `apps/web/src/styles/index.css` and the primitives in
-  `apps/web/src/components/ui`. Status and severity are never carried by colour alone.
+- Web screens are built on the token layer in `frontend/src/styles/index.css` and the primitives in
+  `frontend/src/components/ui`. Status and severity are never carried by colour alone.

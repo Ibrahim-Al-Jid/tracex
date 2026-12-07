@@ -75,7 +75,7 @@ refused with `503 rate_limit_unavailable` instead of being let through. The deci
 rejected and the cost are recorded in ADR-016 ("Rate limiter").
 
 The pre-session buckets key on the caller's address. `X-Forwarded-For` is believed only when the socket peer is one of
-`TRACEX_TRUSTED_PROXIES`, which is empty by default and then ignores the header; `apps/web/nginx.conf` writes `$remote_addr`
+`TRACEX_TRUSTED_PROXIES`, which is empty by default and then ignores the header; `frontend/nginx.conf` writes `$remote_addr`
 into that header, and `compose.yaml` names the edge network it puts nginx on so the local stack keys each client on its own
 address. A deployment outside that file has to set the variable itself, and until it does, every client behind its proxy
 shares one bucket.

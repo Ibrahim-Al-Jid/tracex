@@ -62,7 +62,7 @@ that is used through a loader stays, and is written down here so the next scan d
 | `capabilities/*.json`, `knowledge/weaknesses/*.json`, `tool-definitions/*.json` | `load_registry` reads each directory and loads every file in it. A capability or weakness that nothing names by filename is still loaded, validated and used. |
 | `analyzer-runtime/profiles/live-gated.json`, `static-offline.json` | The runner reads `profiles/<name>.json` from the profile a tool definition names, not by a literal path. |
 | `analyzer-runtime/tests/tool-definitions/isolation-probe.json`, `isolation-probe-db.json` | Loaded by `analyzer-runtime/tests/test_isolation.py` from its `TEST_TOOLS` directory. |
-| `apps/web/src/api/client.test.ts`, `apps/web/src/app/app.test.tsx` | vitest collects them by pattern; nothing imports a test file. |
+| `frontend/src/api/client.test.ts`, `frontend/src/app/app.test.tsx` | vitest collects them by pattern; nothing imports a test file. |
 | `backend/migrations/script.py.mako` | Alembic's template for `alembic revision`; referenced by configuration, not by code. |
 | `start.ps1`, `stop.ps1` | Windows equivalents of `start.sh` and `stop.sh`; unused on this machine, not unused in the project. |
 

@@ -23,7 +23,7 @@ from packaging.requirements import Requirement
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "docs/foundation/version-manifest.json"
 LOCK = ROOT / "backend/requirements.lock"
-NPM_LOCK = ROOT / "apps/web/package-lock.json"
+NPM_LOCK = ROOT / "frontend/package-lock.json"
 POLICY = ROOT / "configs/licence-policy.json"
 CI = ROOT / ".github/workflows/ci.yml"
 
@@ -198,7 +198,7 @@ def check() -> list[str]:
     errors += lock_hash_errors()
     npm = npm_packages()
     if {n: v["version"] for n, v in data["npm"].items()} != {n: v["version"] for n, v in npm.items()}:
-        errors.append("manifest npm versions differ from apps/web/package-lock.json")
+        errors.append("manifest npm versions differ from frontend/package-lock.json")
     if data["tools"] != ci_tool_pins():
         errors.append("manifest tool pins differ from .github/workflows/ci.yml")
     if data.get("tool_licences") != policy["tools"]:
