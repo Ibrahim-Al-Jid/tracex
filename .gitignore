@@ -12,3 +12,10 @@ node_modules/
 .local-secrets/
 dist/
 loadtest/.data/
+
+# Local-only trees. The evaluation corpus is fetched into evaluation/, not committed, and apps/ is the old layout's
+# leftovers with Playwright output inside it. Neither belongs in a commit. They were not ignored, so a `git add -A` in
+# this checkout put 71 files from them into a branch once, including a corpus `.env.example` that the secret scan reads
+# as fourteen findings; ignoring them is the prevention, and the rule below is the habit.
+/evaluation/
+/apps/
