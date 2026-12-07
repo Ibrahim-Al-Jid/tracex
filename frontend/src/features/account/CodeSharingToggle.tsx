@@ -38,7 +38,8 @@ export function CodeSharingToggle() {
         <div className="min-w-0">
           <Label htmlFor={inputId} className="mb-0 text-fg">Send source code to the model</Label>
           <p id={hintId} className="mt-1 text-xs text-fg-subtle">
-            Off by default. While it is off, a scan that uses a model sends no source: the specialists answer from the checks that need none.
+            Off by default. While it is off, a scan that uses a model sends no source: model analysis runs on findings and
+            metadata.
             The worker reads this on each run, so the next scan follows it.
           </p>
         </div>

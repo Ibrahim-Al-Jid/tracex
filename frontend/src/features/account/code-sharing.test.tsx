@@ -54,6 +54,18 @@ describe("code sharing (B7)", () => {
     expect(screen.getByText("on")).toBeInTheDocument();
   });
 
+  it("says what sharing off means for a model scan, not that the model is skipped", async () => {
+    setup({
+      ...connections,
+      "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
+    });
+
+    expect(await screen.findByText(/While it is off, a scan that uses a model sends no source: model analysis runs on findings and metadata\./)).toBeInTheDocument();
+    // The hint used to say the specialists answer from the checks that need none. The flag does not stop the model
+    // call; it stops source files going into it.
+    expect(screen.queryByText(/checks that need none|specialists answer/i)).not.toBeInTheDocument();
+  });
+
   it("turns sharing off again without an idempotency-driven replay", async () => {
     let stored = true;
     const bodies: unknown[] = [];
