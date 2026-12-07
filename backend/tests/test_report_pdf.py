@@ -243,6 +243,79 @@ def test_a_report_with_no_findings_does_not_count_them_twice() -> None:
     assert not any(text.startswith("Findings:") for text in texts), texts
 
 
+def test_a_limitation_that_names_a_check_from_this_run_comes_before_the_standing_ones() -> None:
+    stored = ["risk is a rule-based policy", "check CAP-WK-001-express-session did not run"]
+    body = _body(limitations=stored)
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001-express-session", "state": "failed"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert lines[0] == "2. check CAP-WK-001-express-session did not run"
+    assert lines[1] == ""
+    assert lines[2] == "Standing limitations"
+    assert lines[3] == "risk is a rule-based policy"
+
+
+def test_all_standing_limitations_print_no_numbers_anywhere() -> None:
+    body = _body(limitations=["risk is a rule-based policy", "exploit signals come from pinned snapshots"])
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001-express-session", "state": "executed"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert lines == ["Standing limitations", "risk is a rule-based policy",
+                     "exploit signals come from pinned snapshots"]
+    assert not any(text[:1].isdigit() for text in lines), lines
+
+
+def test_all_this_scan_limitations_print_a_numbered_list_with_no_sub_heading() -> None:
+    body = _body(limitations=["check CAP-WK-001-express-session did not run",
+                              "check CAP-WK-002-npm-lockfile was skipped"])
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001-express-session", "state": "failed"},
+                                   {"check_id": "CAP-WK-002-npm-lockfile", "state": "skipped"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert lines == ["1. check CAP-WK-001-express-session did not run",
+                     "2. check CAP-WK-002-npm-lockfile was skipped"]
+    assert "Standing limitations" not in lines
+
+
+def test_a_shorter_check_id_inside_a_longer_one_is_not_a_match() -> None:
+    """The match is the whole token: CAP-WK-001 is not named by a line about CAP-WK-0010."""
+    body = _body(limitations=["check CAP-WK-0010-express-session did not run"])
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001", "state": "failed"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    assert lines == ["Standing limitations", "check CAP-WK-0010-express-session did not run"]
+
+
+def test_the_split_loses_nothing_and_keeps_each_limitation_number() -> None:
+    """Both groups together are the stored list, and the number on a line is that text's position in the body."""
+    stored = ["risk is a rule-based policy",
+              "check CAP-WK-001-express-session did not run",
+              "no model analysis, deterministic rules only",
+              "check CAP-WK-002-npm-lockfile was skipped",
+              "exploit signals come from pinned snapshots"]
+    body = _body(limitations=stored)
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001-express-session", "state": "failed"},
+                                   {"check_id": "CAP-WK-002-npm-lockfile", "state": "skipped"}]
+    lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
+                                       if s.title == "Limitations").lines]
+    numbered = [text for text in lines if text[:1].isdigit()]
+    standing = [text for text in lines if text and not text[:1].isdigit() and text != "Standing limitations"]
+    # Every number the page prints is a position in the stored list, exactly the positions of the run's checks, and the
+    # text beside it is the text at that position. A dropped or doubled number fails here.
+    assert [int(text.split(". ", 1)[0]) for text in numbered] == [2, 4]
+    for text in numbered:
+        number, body_text = text.split(". ", 1)
+        assert stored[int(number) - 1] == body_text, text
+    # The standing lines are matched as a multiset, because they carry no number to place them by.
+    assert sorted(standing) == sorted(["risk is a rule-based policy",
+                                       "no model analysis, deterministic rules only",
+                                       "exploit signals come from pinned snapshots"])
+    # Together the two groups are the stored list: nothing dropped, nothing doubled.
+    assert sorted([text.split(". ", 1)[1] for text in numbered] + standing) == sorted(stored)
+    assert numbered == ["2. check CAP-WK-001-express-session did not run",
+                        "4. check CAP-WK-002-npm-lockfile was skipped"]
+
+
 def test_the_page_never_shows_a_state_name_with_an_underscore() -> None:
     body = _body()
     body["coverage"]["counts"] = {"executed": 3, "not_applicable": 19, "skipped": 1, "failed": 2}
@@ -350,10 +423,10 @@ def test_a_long_limitation_is_broken_for_display_without_changing_the_string() -
     body = _body(limitations=[text])
     body["coverage"] = {"counts": {"executed": 1}, "records": []}
     section = next(s for s in report_pdf.build_document(body).sections if s.title == "Limitations")
-    drawn = [line.text for line in section.lines]
+    drawn = [line.text for line in section.lines if line.text != "Standing limitations"]
     assert len(drawn) > 1
-    # Drop the list number from the first line: what remains, joined by single spaces, is the stored string exactly.
-    pieces = [drawn[0].split(". ", 1)[1], *drawn[1:]]
+    # A standing limitation carries no number, so the lines joined by single spaces are the stored string exactly.
+    pieces = [drawn[0], *drawn[1:]]
     assert " ".join(pieces) == text
     assert text in _pdf_text(report_pdf.render_body(json.dumps(body)))
 
@@ -364,8 +437,8 @@ def test_a_clause_break_inside_a_parenthesis_is_not_taken() -> None:
     body = _body(limitations=[text])
     body["coverage"] = {"counts": {"executed": 1}, "records": []}
     section = next(s for s in report_pdf.build_document(body).sections if s.title == "Limitations")
-    drawn = [line.text for line in section.lines]
-    pieces = [drawn[0].split(". ", 1)[1], *drawn[1:]]
+    drawn = [line.text for line in section.lines if line.text != "Standing limitations"]
+    pieces = [drawn[0], *drawn[1:]]
     # Still verbatim.
     assert " ".join(pieces) == text
     # The semicolon inside the parenthesis is not a break point, and no piece opens a bracket it does not close.

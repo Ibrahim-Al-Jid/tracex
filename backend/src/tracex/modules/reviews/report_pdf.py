@@ -309,13 +309,18 @@ def _clause_breaks(text: str) -> list[int]:
     return breaks
 
 
-def _limitation_lines(number: int, text: str) -> tuple[Line, ...]:
-    """A numbered limitation, broken at its own clause marks so a long one is not one wall of text.
+def _limitation_lines(number: int | None, text: str) -> tuple[Line, ...]:
+    """One limitation, broken at its own clause marks so a long one is not one wall of text.
+
+    A number is printed only when there is one: a limitation that names a check from this run is numbered with the
+    position it has in the stored body, because a reader cites it, and a standing limitation is printed plain, because
+    it is the same sentence on every report and nobody cites it.
 
     The break is display only. The pieces are cut after a colon or a semicolon outside any bracket, so joined by
     single spaces they read exactly as the stored string, which the JSON keeps verbatim. If that reconstruction does
     not hold, the limitation stays on one line rather than being altered.
     """
+    lead = f"{number}. " if number is not None else ""
     pieces: list[str] = []
     start = 0
     for index in _clause_breaks(text):
@@ -324,10 +329,54 @@ def _limitation_lines(number: int, text: str) -> tuple[Line, ...]:
     pieces.append(text[start:])
     pieces = [piece for piece in pieces if piece]
     if len(pieces) < 2 or " ".join(pieces) != text:
-        return (Line(f"{number}. {text}", size=8.5, keep_together=True),)
+        return (Line(f"{lead}{text}", size=8.5, keep_together=True),)
     head, *rest = pieces
-    return (Line(f"{number}. {head}", size=8.5, keep_together=True),) + tuple(
+    return (Line(f"{lead}{head}", size=8.5, keep_together=True),) + tuple(
         Line(piece, size=8.5, indent=14.0) for piece in rest)
+
+
+def _run_check_tokens(body: dict[str, Any]) -> tuple[str, ...]:
+    """Every check id and check name this run recorded, so a limitation can be matched without a judgement call."""
+    tokens: list[str] = []
+    for record in (body.get("coverage") or {}).get("records") or []:
+        if not isinstance(record, dict):
+            continue
+        for key in ("check_id", "name", "check_name"):
+            value = record.get(key)
+            if isinstance(value, str) and value.strip():
+                tokens.append(value.strip())
+    return tuple(dict.fromkeys(tokens))
+
+
+def _names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
+    """Whether this limitation names one of this run's checks, as a whole token.
+
+    A substring is not a name: ``CAP-WK-001`` inside ``CAP-WK-0010`` is a different check, and matching it would put a
+    standing limitation in the run's group. The boundary excludes the characters an id or a name is made of, so the
+    match is the whole token and nothing shorter.
+    """
+    return any(re.search(r"(?<![A-Za-z0-9_\-:])" + re.escape(token) + r"(?![A-Za-z0-9_\-:])", text) for token in tokens)
+
+
+def _limitations_section(body: dict[str, Any], limitations: list[str]) -> Section:
+    """The limitations, the ones that name a check from this run first, then the standing ones under a small heading.
+
+    The split only orders the list; it never renumbers it. A limitation that names a check keeps the number it has in
+    the stored body, so every number appears once, sorting by number recovers the stored order, and the same limitation
+    carries the same number in every report. A standing limitation prints no number at all, because the sentence is the
+    same on every report and nobody cites it.
+    """
+    tokens = _run_check_tokens(body)
+    numbered = list(enumerate(limitations, start=1))
+    from_run = [(n, text) for n, text in numbered if _names_a_run_check(text, tokens)]
+    standing = [(n, text) for n, text in numbered if not _names_a_run_check(text, tokens)]
+    lines: list[Line] = [line for n, text in from_run for line in _limitation_lines(n, text)]
+    if standing:
+        if from_run:
+            lines.append(Line(""))
+        lines.append(Line("Standing limitations", size=9.0, bold=True))
+        lines.extend(line for _n, text in standing for line in _limitation_lines(None, text))
+    return Section("Limitations", lines=tuple(lines))
 
 
 def build_document(body: dict[str, Any]) -> Document:
@@ -382,8 +431,7 @@ def build_document(body: dict[str, Any]) -> Document:
     limitations = [str(x) for x in (body.get("limitations") or [])]
     _require_reasons(body, limitations)
     if limitations:
-        sections.append(Section("Limitations", lines=tuple(
-            line for n, text in enumerate(limitations, start=1) for line in _limitation_lines(n, text))))
+        sections.append(_limitations_section(body, limitations))
 
     # The coverage table, the snapshot digest, the artifact version, the code index, the model and the manifest are
     # not on the paper: the app is the detailed reference, and the report says so in one line rather than claiming a
