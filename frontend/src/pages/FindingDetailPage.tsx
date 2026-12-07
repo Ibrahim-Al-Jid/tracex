@@ -172,8 +172,8 @@ export function FindingDetailPage() {
           <section aria-labelledby="evidence-h" className="mt-6">
             <h2 id="evidence-h" className="text-base font-semibold">Evidence</h2>
             <p className="mt-0.5 max-w-prose text-xs text-fg-subtle">
-              Where the check looked, and a digest of exactly what it read. The code around the line is in the report
-              you can download, and its PDF prints it.
+              Where the check looked, and a digest of exactly what it read. The code around the line is in the Code
+              section above whenever the report carries it.
             </p>
 
             {groups.length === 0 ? (
