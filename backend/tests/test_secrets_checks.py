@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
@@ -17,6 +18,13 @@ from tracex.intelligence.tools.dispatcher import run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
 
 REPO = repo_root()
+
+
+def _config_paths(eng):  # type: ignore[no-untyped-def]
+    """Which config file each coverage record says the check ran with."""
+    with eng.connect() as c:
+        return {r.check_id: r.config_path
+                for r in c.execute(text("SELECT check_id, config_path FROM coverage_records"))}
 
 
 def test_registry_declares_the_secrets_checks_consistently() -> None:
@@ -74,6 +82,12 @@ def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_d
     assert findings[0]["locator"]["start_line"] == 5 and findings[0]["locator"]["end_line"] == 5
     assert findings[0]["validation_state"] == "needs_review"
     assert "AKIAQZ7X4LMN2PQRSTUV" not in _report(eng).__str__()
+    # The config the sandbox bound is the check's own file, and the run's coverage says which one: resolved from
+    # the record that ships it, not from a shared path, and written on the record rather than only hashed into a
+    # digest.
+    assert _config_paths(eng)["CAP-WK-025-aws-access-token"] == (
+        "engine/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml")
+    assert _config_paths(eng)["CAP-WK-001-express-session"] is None  # a tool that reads no config records none
 
 
 @needs_tools

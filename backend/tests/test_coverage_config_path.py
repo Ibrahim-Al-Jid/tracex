@@ -61,9 +61,14 @@ def test_the_column_exists_and_is_nullable() -> None:
     assert column.type.python_type is str
 
 
-def test_the_first_check_that_ships_a_config_will_populate_it() -> None:
-    """No tool on this tree reads a config file yet, so the guarantee is unexercised here rather than proved by
-    accident: this asserts the registry shape the column depends on, and the secrets checks are where it is exercised.
+def test_the_tool_that_ships_a_config_declares_it_and_its_checks_carry_it() -> None:
+    """The registry shape the column depends on: a tool names its config, and every check that runs it ships the file.
+
+    The end-to-end case - the resolved path landing on a real run's coverage record - is in
+    `backend/tests/test_secrets_checks.py`, which needs the sandbox and the binary.
     """
     reg = load_registry(ROOT)
-    assert [t["id"] for t in reg.tools.values() if t.get("config_file")] == []
+    with_config = [t["id"] for t in reg.tools.values() if t.get("config_file")]
+    assert with_config == ["gitleaks"]
+    covering = [c for c in reg.capabilities.values() if c["tool_id"] == "gitleaks"]
+    assert covering and all("gitleaks.toml" in c["rules"] for c in covering)
