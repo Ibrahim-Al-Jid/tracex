@@ -27,5 +27,5 @@ Chosen: option 1.
 
 ## Consequences
 - The `isolation` CI job runs the whole isolation suite a second time against Podman and runs a real Semgrep scan (the positive fixture must yield WK-001) in the worker image through Podman. No new CI job was added, so the eight required jobs are unchanged.
-- The Docker stack is not changed: its worker still uses bubblewrap inside the container, with the relaxations recorded in `docs/foundation/docker.md`. Running Podman inside that container is not supported; using the Podman backend means running the worker on a host with Podman.
+- The Docker stack is not changed: its worker still uses bubblewrap inside the container, with the relaxations recorded in `docs/operations.md`. Running Podman inside that container is not supported; using the Podman backend means running the worker on a host with Podman.
 - Not decided and not built: gVisor, Firecracker, any dedicated analyzer host, and verification on that host. They cost money or hardware and stay with the product owner (ADR-018).
