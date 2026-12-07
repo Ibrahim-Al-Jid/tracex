@@ -1,0 +1,42 @@
+{
+  "id": "gitleaks",
+  "name": "Gitleaks",
+  "version": "8.30.1",
+  "license": "MIT",
+  "profile": "static-offline",
+  "argv": [
+    "{tool_root}/bin/gitleaks",
+    "detect",
+    "--source",
+    "/work/src",
+    "--config",
+    "/work/rules/gitleaks.toml",
+    "--report-format",
+    "json",
+    "--report-path",
+    "/work/out/gitleaks.json",
+    "--no-git",
+    "--redact",
+    "--exit-code",
+    "0",
+    "--log-level",
+    "error"
+  ],
+  "ok_exit_codes": [
+    0,
+    1
+  ],
+  "output_file": "gitleaks.json",
+  "target_mode": "source_tree",
+  "rule_pack": "secrets",
+  "builtin_rules": {
+    "gitleaks.generic-api-key": "WK-025",
+    "gitleaks.aws-access-token": "WK-025"
+  },
+  "notes": "The whole extracted source is scanned, not a list of files: a secret is found by looking at every file, and naming files one by one would make the caller the authority on where a secret can be. --no-git reads the tree and not a history, because an upload has no history. --redact makes the tool's own report carry no secret, and the normaliser drops the fields that could still carry one, so a finding names a path, a rule and a line and nothing else. The version is the one the repository's own CI pins (8.30.1, sha256 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb).",
+  "binary": {
+    "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+    "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+    "installed_by": "backend/Dockerfile.worker"
+  }
+}

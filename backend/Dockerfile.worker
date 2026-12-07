@@ -8,6 +8,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap ca-c
 RUN python -m venv /opt/sg && /opt/sg/bin/pip install --no-cache-dir semgrep==1.187.0
 ADD --chmod=0755 --checksum=sha256:fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 \
     https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 /opt/sg/bin/osv-scanner
+# Gitleaks 8.30.1, the version the secret-scan job pins: the tarball is verified by digest, then unpacked into the
+# same tool root, so the record in engine/tools/gitleaks.json and the image cannot drift apart.
+ADD --chmod=0644 --checksum=sha256:551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+    https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz /tmp/gitleaks.tgz
+RUN tar -xzf /tmp/gitleaks.tgz -C /opt/sg/bin gitleaks && chmod 0755 /opt/sg/bin/gitleaks && rm /tmp/gitleaks.tgz
 WORKDIR /app
 COPY backend/requirements.lock backend/pyproject.toml /app/backend/
 COPY backend/src /app/backend/src
