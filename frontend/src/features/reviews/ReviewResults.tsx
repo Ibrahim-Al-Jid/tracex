@@ -42,12 +42,12 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
             <span className="break-all">{locatorText(finding.locator)}</span>
           </p>
         </div>
-        <span className="text-[0.6875rem] tracking-wide text-fg-subtle uppercase">{finding.lifecycle}</span>
+        <span className="text-xs tracking-wide text-fg-subtle uppercase">{finding.lifecycle}</span>
       </div>
 
       {finding.suggested_resolution && (
         <div className="mt-3 rounded-lg bg-surface-raised p-3">
-          <p className="text-[0.6875rem] font-medium tracking-wide text-fg-subtle uppercase">Suggested resolution</p>
+          <p className="text-xs font-medium tracking-wide text-fg-subtle uppercase">Suggested resolution</p>
           <p className="mt-1 text-xs text-fg-muted">{finding.suggested_resolution}</p>
         </div>
       )}
@@ -55,7 +55,7 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
       {finding.evidence.length > 0 && (
         <ul className="mt-3 space-y-1">
           {finding.evidence.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
+            <li key={e.id} className="flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
               <span className="font-mono">{e.source_kind}</span>
               <span className="min-w-0 break-all font-mono">{locatorText(e.locator)}</span>
               {/* The record itself, one action away, on this review. */}
@@ -72,7 +72,7 @@ function EvidenceCard({ finding, projectId, scanId }: { finding: ReportFinding; 
 
       {/* Technical provenance: the registry key, the band, the merge count, the digests and the record ids. All of it
           stays one action away rather than on the card a reader is scanning. */}
-      <details className="mt-3 text-[0.6875rem] text-fg-subtle">
+      <details className="mt-3 text-xs text-fg-subtle">
         <summary className="inline-flex min-h-6 cursor-pointer items-center text-fg-muted">Technical provenance</summary>
         <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
           <div className="flex gap-2">
@@ -258,7 +258,7 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
                 <td className="px-3 py-2 text-fg">
                   {/* The check's own name, with the id beside it as the expert's handle on the same row. */}
                   {checkLabel(c.check_id)}
-                  <span className="ml-2 font-mono text-[0.6875rem] text-fg-subtle">{c.check_id}</span>
+                  <span className="ml-2 font-mono text-xs text-fg-subtle">{c.check_id}</span>
                 </td>
                 <td className="px-3 py-2"><Badge tone={coverageTone[c.state] ?? "neutral"}>{c.state}</Badge></td>
                 <td className="px-3 py-2 text-fg-muted">{c.eligible_count}</td>
@@ -278,7 +278,7 @@ export function ReviewResults({ projectId, scanId, report }: { projectId: string
             {report.not_applicable.map((n) => (
               <li key={n.check_id}>
                 <span className="text-fg">{checkLabel(n.check_id)}</span>: {n.reason ?? "no reason recorded"}{" "}
-                <span className="font-mono text-[0.6875rem] text-fg-subtle">{n.check_id}</span>
+                <span className="font-mono text-xs text-fg-subtle">{n.check_id}</span>
               </li>
             ))}
           </ul>

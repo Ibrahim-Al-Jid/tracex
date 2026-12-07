@@ -118,7 +118,7 @@ export function FindingDetailPage() {
             </p>
             {suggested !== null && (
               <div className="mt-4 max-w-prose rounded-lg bg-surface-raised p-3">
-                <p className="text-[0.6875rem] font-medium tracking-wide text-fg-subtle uppercase">Suggested fix</p>
+                <p className="text-xs font-medium tracking-wide text-fg-subtle uppercase">Suggested fix</p>
                 <p className="mt-1 text-sm text-fg-muted">{suggested}</p>
               </div>
             )}
@@ -164,13 +164,13 @@ export function FindingDetailPage() {
                     <p className="flex flex-wrap items-center gap-2">
                       <FileCode2 size={13} aria-hidden="true" className="shrink-0 text-fg-subtle" />
                       <span className="min-w-0 break-all font-mono text-xs text-fg-muted">{group.location}</span>
-                      <span className="ml-auto text-[0.6875rem] text-fg-subtle">
+                      <span className="ml-auto text-xs text-fg-subtle">
                         {group.rows.length} {group.rows.length === 1 ? "observation" : "observations"} at this location
                       </span>
                     </p>
                     <ul className="mt-2 space-y-1.5 border-t border-border pt-2">
                       {group.rows.map((e) => (
-                        <li key={e.id} className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-fg-subtle">
+                        <li key={e.id} className="flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
                           <span className="font-mono">{e.source_kind}</span>
                           {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
                           <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>

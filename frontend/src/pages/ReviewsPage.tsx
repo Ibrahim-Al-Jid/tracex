@@ -78,7 +78,7 @@ export function ReviewsPage() {
               <span aria-hidden="true" className="tx-icon-tile size-9"><ScrollText size={16} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-fg">{r.message}</span>
-                <span className="mt-0.5 block font-mono text-[0.6875rem] text-fg-subtle">
+                <span className="mt-0.5 block font-mono text-xs text-fg-subtle">
                   {r.ended_at !== null ? `Ended ${formatDate(r.ended_at)}` : `Review ${r.scan_id}`}
                 </span>
               </span>

@@ -45,6 +45,20 @@
   --color-brand-foreground: var(--color-accent-fg);
   --color-muted: var(--color-surface-raised);
 
+  /* type: five steps plus one for a page title, 12px at the floor, each with its line height */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.05rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.2rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.45rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.1rem;
+
   /* motion: three durations and one curve, so no component invents its own timing */
   --motion-fast: 120ms;
   --motion-base: 180ms;
