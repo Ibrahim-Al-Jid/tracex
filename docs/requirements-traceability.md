@@ -17,7 +17,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-009 | TRX-06 | P3/P5 | TEST-006 | proved | `backend/src/tracex/modules/findings/identity.py`, `backend/src/tracex/modules/risk/policy.py`, `backend/src/tracex/modules/reviews/coverage.py`; tests `backend/tests/test_findings_identity.py`, `backend/tests/test_risk_and_lifecycle.py`, `backend/tests/test_risk_exposure.py` |
 | REQ-010 | TRX-06 | P3 | TEST-015 | partial | JSON export, cursor pagination and the evidence explorer: `backend/src/tracex/api/routes_extra.py`, `backend/src/tracex/core/pagination.py`, `apps/web/src/pages/EvidencePage.tsx`, `apps/web/src/pages/ReportPage.tsx`, `backend/tests/test_pagination.py`, `apps/web/src/features/findings/evidence-explorer.test.tsx`. A guidance field is not built (`docs/foundation/known-gaps.md`). |
 | REQ-011 | TRX-09 | E1 | TEST-007 | partial | Asset registration is built: `backend/src/tracex/modules/assets/service.py`, `backend/tests/test_api_core.py`. OpenAPI and sanitized observation intake are Phase 2 and not built (`docs/foundation/known-gaps.md`). |
-| REQ-012 | TRX-10 | P6 | TEST-008 |
+| REQ-012 | TRX-10 | P6 | TEST-008 | unproven | Phase 3 is planned and no module or test exists for it (`docs/foundation/known-gaps.md`). |
 | REQ-013 | TRX-11 | T1 | TEST-008 |
 | REQ-014 | TRX-12/13 | C1 | TEST-009/015 |
 | REQ-015 | TRX-13 | C1 | TEST-009 |
