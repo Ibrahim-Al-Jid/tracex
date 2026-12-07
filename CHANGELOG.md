@@ -1,6 +1,17 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: a failing real-browser journey keeps its evidence (owner 1)
+`web-e2e-real` uploaded nothing when a journey failed, so an intermittent timeout on "Upload stored" left one assertion
+and no page state: the run could not say whether the screen showed an upload error, the error boundary, or a panel still
+working at 60 seconds, and the API log arrived only as its last hundred lines. On failure the job now uploads
+`frontend/test-results` - Playwright's error-context page snapshot of every failed attempt, the screenshots, and the
+trace of any retry - together with the whole `/tmp/api.log` and `/tmp/worker.log`, kept 7 days as
+`web-e2e-real-diagnostics`. `if-no-files-found: warn`, so a job that died before the suite ran still reports its own
+failure. Nothing in the product, the specs, the assertions, the timeouts or the retries changed: this does not stop the
+flake, it makes the next occurrence readable, the same trade as the failed-tool-run facts recorded for the Semgrep
+exit-2 flake.
+
 ## Unreleased: the GitHub screen can list, resolve and pin without a typed id (owner 1)
 Additive only: three new read routes and the client calls behind them. No existing route, response shape or client method
 changed, and the import path that has run against real GitHub is untouched.

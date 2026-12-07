@@ -559,6 +559,24 @@ jobs:
             echo "- Playwright: $(npx playwright --version)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - run: cd frontend && npm run test:e2e:real
+      # A journey that times out leaves nothing behind but the assertion: no page state, no network, and only the last
+      # hundred lines of the API log. That is why a timeout on "Upload stored" could not be told from a screen showing an
+      # upload error, from the error boundary, or from a run that was simply slower than its 60 seconds. On failure this
+      # job now keeps what answers that: Playwright's `test-results` (the error-context page snapshot of every failed
+      # attempt, the screenshots, and the trace of any retry) and the whole API and worker log rather than their tail.
+      # The artifact has a name of its own, because the lists the other jobs upload are read by a later job and this one
+      # is only ever read by a person. `if-no-files-found: warn`: a job that died before the suite ran has nothing to
+      # upload and its own failure is the thing to report, so this step must never be the step that fails the job.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-e2e-real-diagnostics
+          path: |
+            frontend/test-results
+            /tmp/api.log
+            /tmp/worker.log
+          retention-days: 7
+          if-no-files-found: warn
       - if: failure()
         run: tail -n 100 /tmp/api.log /tmp/worker.log
 
