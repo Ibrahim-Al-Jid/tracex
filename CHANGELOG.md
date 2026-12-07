@@ -1,6 +1,15 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: a 204 goes out with no body (owner 1)
+`POST /auth/login` answered `JSONResponse(status_code=204, content=None)`, which renders the body `b"null"` and sets no
+content-length. uvicorn treats a 204 as a zero-length response and raised `RuntimeError: Response content longer than
+Content-Length` inside the send path on every login: the client still got the 204 and its Set-Cookie, the connection
+was killed behind it, and that exception is one of the two that made a CI log unreadable. Logout and the
+model-connection delete carried the same two lines. All three now return `Response(status_code=204)`. Covered by a test
+that drives the real ASGI app and keeps every message it sends, so a body under a 204 fails it, and by a check that no
+API module builds a 204 out of a JSONResponse.
+
 ## Unreleased: a queued scan is readable when the 202 arrives (owner 1)
 `POST .../scans` answered 202 before its own transaction had committed. FastAPI runs a yield dependency's exit after
 the response has gone to the client, so the row landed a moment later and a client that read the status straight away
