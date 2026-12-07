@@ -68,7 +68,11 @@ def test_the_tool_that_ships_a_config_declares_it_and_its_checks_carry_it() -> N
     `backend/tests/test_secrets_checks.py`, which needs the sandbox and the binary.
     """
     reg = load_registry(ROOT)
-    with_config = [t["id"] for t in reg.tools.values() if t.get("config_file")]
-    assert with_config == ["gitleaks"]
-    covering = [c for c in reg.capabilities.values() if c["tool_id"] == "gitleaks"]
-    assert covering and all("gitleaks.toml" in c["rules"] for c in covering)
+    with_config = sorted(t["id"] for t in reg.tools.values() if t.get("config_file"))
+    # Two tools read a config file, and both take it from the check that runs them: gitleaks its TOML allowlist,
+    # trivy its ignore file. A tool that read one from a path inside a pack would not need this, and that is the shape
+    # the column exists to make impossible.
+    assert with_config == ["gitleaks", "trivy"]
+    for tool_id, name in (("gitleaks", "gitleaks.toml"), ("trivy", ".trivyignore")):
+        covering = [c for c in reg.capabilities.values() if c["tool_id"] == tool_id]
+        assert covering and all(name in c["rules"] for c in covering), tool_id
