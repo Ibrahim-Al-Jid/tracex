@@ -51,6 +51,12 @@ def _layout_dir(root: Path, engine_sub: str, legacy: str) -> Path:
     return engine if engine.is_dir() else root / legacy
 
 
+def record_path(root: Path, check_id: str) -> Path:
+    """Where a check's record lives: its own folder once it has moved, otherwise the older capabilities folder."""
+    folder = engine_root(root) / "checks" / check_id / CHECK_RECORD
+    return folder if folder.is_file() else root / "capabilities" / f"{check_id}.json"
+
+
 def _json_dir(path: Path, errors: list[str] | None = None) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     if path.is_dir():
@@ -115,9 +121,12 @@ def load_registry(root: Path | None = None) -> Registry:
     checks = engine_root(root) / "checks"
     if checks.is_dir():
         _load_check_folders(reg, checks, root)
-    else:
-        reg.capabilities = _json_dir(root / "capabilities", reg.errors)
-        _load_rule_packs(reg, root)
+    # A check that has not moved yet is still in the older folders, so both are read while the move is in flight.
+    for cid, doc in _json_dir(root / "capabilities", reg.errors).items():
+        if cid in reg.capabilities:
+            reg.errors.append(f"capability {cid}: defined twice (engine/checks and capabilities/)")
+        reg.capabilities[cid] = doc
+    _load_rule_packs(reg, root)
     for tool in reg.tools.values():  # rules built into a reviewed tool (no rule file), e.g. advisory matching
         for rid, wid in tool.get("builtin_rules", {}).items():
             # A builtin rule has no rule file of its own: the tool definition is its declaration, so its pack is the
@@ -232,11 +241,10 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
 
 def validate_catalog(reg: Registry, root: Path) -> None:
     """Pack manifests (file digests and rule lists), capability shape, and cross-references that the older checks miss."""
-    if (engine_root(root) / "checks").is_dir():
-        for cap in reg.capabilities.values():
+    _validate_rule_packs(reg, root)
+    for cid, cap in reg.capabilities.items():
+        if (engine_root(root) / "checks" / cid / CHECK_RECORD).is_file():
             _validate_check_folder(reg, root, cap)
-    else:
-        _validate_rule_packs(reg, root)
     for rid, rule in reg.rules.items():
         meta = rule["metadata"]
         for key in ("weakness_id", "cwe", "rule_pack", "rule_version"):
@@ -285,13 +293,20 @@ def pack_digest(reg: Registry, pack: str) -> str:
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def capability_digest(reg: Registry, capability_id: str) -> str:
-    """Identity of a check as it ran: the capability record, its tool and exact tool version, its rule (by pack
-    digest) and the weakness definition version. A change in any of them changes the digest, so a comparison
-    across runs can tell whether the check itself changed (Blueprint 05, 'Evidence and comparison procedure')."""
+def capability_digest(reg: Registry, capability_id: str, root: Path | None = None) -> str:
+    """Identity of a check as it ran: the capability record, its tool and exact tool version, the digest of its rule
+    file and the weakness definition version. A change in any of them changes the digest, so a comparison across runs
+    can tell whether the check itself changed (Blueprint 05, 'Evidence and comparison procedure').
+
+    The rule is digested by its own file, not by the pack it used to sit in: a check owns its rule now, and the digest
+    has to say the same thing before and after the move.
+    """
+    root = root or repo_root()
     cap = reg.capabilities[capability_id]
     tool = reg.tools[cap["tool_id"]]
     wk = reg.weaknesses[cap["weakness_id"]]
+    rule = reg.rules.get(cap.get("rule_id") or "")
+    rule_digest = None if rule is None or rule.get("builtin") else file_sha256(root / rule["file"])
     doc = {"capability": cap, "tool_id": tool["id"], "tool_version": tool.get("version"),
-           "pack_digest": pack_digest(reg, cap["rule_pack"]), "weakness_source_version": wk.get("source_version")}
+           "rule_digest": rule_digest, "weakness_source_version": wk.get("source_version")}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
