@@ -13,7 +13,7 @@ test.beforeAll(async ({ request }) => {
 
 test("keeps the code-sharing choice the server stored", async ({ page }) => {
   await signInAs(page, email);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   // Code sharing has its own address now; settings opens on the model connections.
   await page.getByRole("link", { name: "Code sharing" }).click();
   const toggle = page.getByLabel("Send source code to the model");
@@ -62,7 +62,7 @@ test("offers only the ready connection and drops it once it is revoked", async (
   await expect(picker.locator("option")).toHaveCount(2);
   await expect(picker.locator("option").nth(1)).toContainText("fake");
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Revoke fake connection" }).click();
   // The API leaves a revoked connection out of the list, so Settings goes back to its empty state.
   await expect(page.getByText("No model connections.")).toBeVisible();
