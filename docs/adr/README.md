@@ -47,3 +47,4 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [037 Which model connection a scan runs with (named per scan), and the review seam](037-model-connection-selection-and-the-review-seam.md)
 - [038 Tool-result cache (proposed 2026-12-04, Phase 1.6; default off)](038-tool-result-cache.md)
 - [040 A rootless Podman backend for the analyzer runner](040-rootless-podman-analyzer-backend.md)
+- [042 A check ships its own config, and the run says which one it used](042-a-check-ships-its-own-config.md)

@@ -200,6 +200,16 @@ def validate(reg: Registry, root: Path) -> None:
     for tool in reg.tools.values():
         if tool.get("profile") != "static-offline":
             reg.errors.append(f"tool {tool['id']}: unsupported profile {tool.get('profile')}")
+        argv_text = " ".join(a for a in tool.get("argv", []) if isinstance(a, str))
+        for placeholder in sorted(set(PLACEHOLDER_RE.findall(argv_text))):
+            if placeholder not in TOOL_ARGV_PLACEHOLDERS:
+                reg.errors.append(f"tool {tool['id']}: argv placeholder {placeholder} is not one the runner supplies")
+        config_file = tool.get("config_file")
+        if "{config}" in argv_text:
+            if not isinstance(config_file, str) or not config_file or "/" in config_file or config_file in (".", ".."):
+                reg.errors.append(f"tool {tool['id']}: argv uses {{config}} but config_file is not a plain file name")
+        elif config_file:
+            reg.errors.append(f"tool {tool['id']}: config_file {config_file} is declared but argv never uses {{config}}")
     validate_catalog(reg, root)
 
 

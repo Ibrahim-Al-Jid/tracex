@@ -302,10 +302,11 @@ def process_job(
                             return hit
                     try:
                         with tempfile.TemporaryDirectory(prefix="tx-rules-") as rules:
+                            covered = _rule_checks(reg, plan, tool_id)
                             result = run_registered_tool(
                                 reg, tool_id, snap.root, "configuration", tool_root, limits, targets=targets,
-                                should_stop=stop,
-                                rules_dir=assemble_rule_dir(reg, _rule_checks(reg, plan, tool_id), Path(rules)))
+                                should_stop=stop, checks=covered,
+                                rules_dir=assemble_rule_dir(reg, covered, Path(rules)))
                     except ToolFailure as exc:
                         code = failure_reason(exc)
                         message = pub.reason_message(code) if code != "internal_error" else pub.reason_message("tool_failed")
@@ -459,6 +460,18 @@ def assemble_rule_dir(reg: Registry, check_ids: Sequence[str], dest: Path, repo:
         if cap is None:
             continue
         target = dest / check_id
+        declared = cap.get("rules") or {}
+        if declared:
+            # A moved check declares every file it owns, config included, and the folder it sits in holds them. The
+            # record is the list: whatever the check ships is what the run receives, so a config file reaches the tool
+            # the same way a rule does instead of living in a directory that outlives the check.
+            for name in sorted(declared):
+                source = repo / "engine" / "checks" / check_id / "rules" / name
+                if not source.is_file():
+                    continue
+                target.mkdir(exist_ok=True)
+                shutil.copyfile(source, target / name)
+            continue
         owned = [rule for rule in reg.rules.values() if rule.get("check") == check_id and not rule.get("builtin")]
         if not owned:  # a check that has not moved yet: the one rule file its record names
             rule = reg.rules.get(cap.get("rule_id") or "")
