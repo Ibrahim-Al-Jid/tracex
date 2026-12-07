@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "note": "The languages TraceX reads, the extensions each one owns, and whether a model request may contain it. The extensions are the ones the code already maps to a language, so a language with no entry here does not exist for the scanner or for the model. The parser a language is read with is part of the language step and is not named in this file yet. model_visible is the whole of the model scope: true means a model request may contain that language, false means it may not, and a language that records no flag while other languages record one is refused as well, so the file cannot widen the scope by leaving a flag out.",
+  "languages": {
+    "javascript": {
+      "extensions": [
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs"
+      ],
+      "model_visible": true
+    },
+    "typescript": {
+      "extensions": [
+        ".ts",
+        ".tsx"
+      ],
+      "model_visible": true
+    },
+    "python": {
+      "extensions": [
+        ".py"
+      ],
+      "model_visible": true
+    },
+    "json": {
+      "extensions": [
+        ".json"
+      ],
+      "model_visible": false
+    }
+  }
+}
