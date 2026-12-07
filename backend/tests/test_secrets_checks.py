@@ -65,6 +65,8 @@ def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_d
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-025"]
     assert findings and findings[0]["locator"]["path"] == "settings.py"
+    # The line the tool read, not zero: a reader opens the file at the line the finding names.
+    assert findings[0]["locator"]["start_line"] == 5 and findings[0]["locator"]["end_line"] == 5
     assert findings[0]["validation_state"] == "needs_review"
     assert "AKIAQZ7X4LMN2PQRSTUV" not in _report(eng).__str__()
 

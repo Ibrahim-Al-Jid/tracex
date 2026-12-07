@@ -58,6 +58,20 @@ def test_different_file_is_not_merged():
     assert len(cluster_observations([_obs("a.js", 5, 5), _obs("b.js", 5, 5)], None)) == 2
 
 
+def test_a_finding_that_is_its_own_keeps_the_line_the_tool_read():
+    """A secret and a misconfiguration carry a range; a dependency advisory has none and stays at zero."""
+    secret = {"weakness_id": "WK-025", "rule_id": "gitleaks.aws-access-token",
+              "locator": {"path": "settings.py", "start_line": 5, "end_line": 5},
+              "identity": "settings.py|gitleaks.aws-access-token|5"}
+    (cluster,) = cluster_observations([secret], None)
+    assert (cluster.start_line, cluster.end_line) == (5, 5)
+    advisory = {"weakness_id": "WK-001", "rule_id": "osv.GHSA-x",
+                "locator": {"path": "package-lock.json", "advisory_id": "GHSA-x"},
+                "identity": "package-lock.json|GHSA-x"}
+    (cluster,) = cluster_observations([advisory], None)
+    assert (cluster.start_line, cluster.end_line) == (0, 0)
+
+
 def test_identity_is_independent_of_input_order_and_rule_id():
     obs = [_obs("a.js", 5, 5, rule="x"), _obs("b.js", 9, 9)]
     one = [c.fingerprint for c in cluster_observations(obs, None)]

@@ -61,8 +61,10 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
 
     Each observation needs ``weakness_id`` and ``locator`` (path, start_line, end_line). Output order is deterministic.
     """
-    # An observation with an ``identity`` (a dependency advisory on a package version) is its own finding: it has no
-    # line to overlap with, and its anchor is the identity, so it is stable when the lockfile is reordered.
+    # An observation with an ``identity`` (a dependency advisory on a package version, a secret, a failing
+    # misconfiguration) is its own finding: its anchor is the identity, so it is stable when the lockfile is reordered
+    # or the same secret appears again. It keeps the line the tool pointed at: a dependency advisory has none and stays
+    # at zero, while a secret or a misconfiguration carries the range a reader needs to open the file.
     keyed = [o for o in observations if o.get("identity")]
     observations = [o for o in observations if not o.get("identity")]
     ordered = sorted(observations, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"],
@@ -78,7 +80,9 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
         clusters.append(Cluster(o["weakness_id"], loc["path"], loc["start_line"], loc["end_line"], [o]))
     seen: dict[tuple[str, str, str], int] = {}
     for o in sorted(keyed, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["identity"])):
-        clusters.append(Cluster(o["weakness_id"], o["locator"]["path"], 0, 0, [o], anchor=f"dep:{o['identity']}"))
+        loc = o["locator"]
+        clusters.append(Cluster(o["weakness_id"], loc["path"], loc.get("start_line") or 0, loc.get("end_line") or 0,
+                                [o], anchor=f"dep:{o['identity']}"))
     for c in clusters:
         if c.anchor != "module":
             continue
