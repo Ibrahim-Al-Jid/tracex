@@ -11,7 +11,9 @@
   ],
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
-  "rule_pack": "configuration",
+  "rules": {
+    "wk-014-session-cookie-httponly.yml": "sha256:332df20ee30e5ed1ac83f835039b827909c94a27ac8eb0b1063c7f234f943c01"
+  },
   "rule_id": "tracex.wk-014.session-cookie-httponly-false",
   "applicability": {
     "requires_languages": [
@@ -35,8 +37,8 @@
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/wk-014/positive",
-    "clean": "rules/configuration/fixtures/wk-014/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "Only the literal httpOnly: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."

@@ -11,7 +11,9 @@
   ],
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
-  "rule_pack": "configuration",
+  "rules": {
+    "wk-016-cors-reflect-with-credentials.yml": "sha256:adf53922ab9693fddadff2bcfec4fa6758e5ffcaffc57b112785f5f3b81aa5d4"
+  },
   "rule_id": "tracex.wk-016.cors-any-origin-with-credentials",
   "applicability": {
     "requires_languages": [
@@ -35,8 +37,8 @@
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/wk-016/positive",
-    "clean": "rules/configuration/fixtures/wk-016/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "Only the literal origin: true with credentials: true is detected, inside one cors(...) call or in an options object declared in the same file and passed to cors(options). Options built elsewhere, in another file or by a function, and compiled output such as (0, cors_1.default)(...) are not detected."

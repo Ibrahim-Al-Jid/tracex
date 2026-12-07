@@ -11,7 +11,9 @@
   ],
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
-  "rule_pack": "configuration",
+  "rules": {
+    "wk-001-session-cookie-secure.yml": "sha256:59704d280fe56f16a6aed16167a7c5a6828c804c1d32ec5699a75df754910102"
+  },
   "rule_id": "tracex.wk-001.session-cookie-secure-false",
   "applicability": {
     "requires_languages": [
@@ -35,8 +37,8 @@
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/configuration/fixtures/wk-001/positive",
-    "clean": "rules/configuration/fixtures/wk-001/clean"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
   },
   "limitations": [
     "Only the literal secure: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."
