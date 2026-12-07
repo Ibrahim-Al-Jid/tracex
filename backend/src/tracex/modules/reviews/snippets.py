@@ -1,0 +1,144 @@
+"""The five-line block a finding shows, proved to be the code that was scanned.
+
+A finding's block is read from the snapshot the scan ran on, masked, and kept in the report body at publish time, so the
+report and its PDF stay a pure function of the stored body and never read live source. The block is kept only when the
+bytes read now hash to the digest the scan recorded for that file. A block that cannot be proved is not shown at all: a
+report that shows the wrong code is worse than one that shows none, and an old scan is exactly where the two can drift.
+
+Nothing here decides how a block looks. It decides whether the block is true.
+"""
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from tracex.infrastructure.observability.redaction import redact_shapes
+
+#: Two lines above and two below the offending range, so a reader sees the setting in its context.
+SNIPPET_CONTEXT_LINES = 2
+
+#: The whole report's blocks together, not per finding. A scan with more findings than fit keeps the worst ones and says
+#: how many it left out; the number is a report size, not a finding's size.
+SNIPPET_CHARS_PER_REPORT = 20_000
+
+#: Worst first. A report that has to drop blocks drops the least severe.
+SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
+
+
+@dataclass(frozen=True)
+class SnippetLine:
+    """One line of the block: its number in the file, its text with secrets masked, and whether it is the finding."""
+
+    number: int
+    text: str
+    offending: bool
+
+
+@dataclass(frozen=True)
+class Snippet:
+    """A block proved against the digest the scan recorded for the file it came from."""
+
+    path: str
+    start_line: int
+    end_line: int
+    lines: tuple[SnippetLine, ...]
+    digest: str
+    masked_lines: int
+
+    def as_body(self) -> dict[str, Any]:
+        return {"path": self.path, "start_line": self.start_line, "end_line": self.end_line,
+                "digest": self.digest, "masked_lines": self.masked_lines,
+                "lines": [{"number": line.number, "text": line.text, "offending": line.offending}
+                          for line in self.lines]}
+
+
+def file_sha256(path: Path) -> str:
+    """The digest of a file's bytes, the same one the snapshot inventory records for it."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int]:
+    """The line range a block shows: the offending range widened by the context, clamped to the file.
+
+    A block is never shorter than the context allows and never starts below line 1: a one-line finding at the top of a
+    file shows three lines, not a negative line number.
+    """
+    first = max(1, start_line - SNIPPET_CONTEXT_LINES)
+    last = min(line_count, max(end_line, start_line) + SNIPPET_CONTEXT_LINES)
+    return first, last
+
+
+def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
+                 expected_digest: str) -> tuple[Snippet | None, str]:
+    """Read one block, or say why there is none: ``shown``, ``file_missing``, ``digest_mismatch``, ``not_text``.
+
+    ``expected_digest`` is the digest the scan recorded for that file when it read it. The block is returned only when
+    the bytes on disk now hash to that same value, which is what proves the block is the code that was scanned and not
+    the code the repository holds today.
+    """
+    file_path = snap_root / path
+    try:
+        raw = file_path.read_bytes()
+    except OSError:
+        return None, "file_missing"
+    if hashlib.sha256(raw).hexdigest() != expected_digest:
+        return None, "digest_mismatch"
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "not_text"
+    file_lines = text.splitlines()
+    if not file_lines:
+        return None, "file_missing"
+    first, last = _window(len(file_lines), start_line, end_line)
+    lines: list[SnippetLine] = []
+    masked = 0
+    for number in range(first, last + 1):
+        masked_text, count = redact_shapes(file_lines[number - 1])
+        masked += 1 if count else 0
+        lines.append(SnippetLine(number=number, text=masked_text,
+                                 offending=start_line <= number <= max(end_line, start_line)))
+    return Snippet(path=path, start_line=first, end_line=last, lines=tuple(lines), digest=expected_digest,
+                   masked_lines=masked), "shown"
+
+
+def _rank(severity: str | None) -> int:
+    try:
+        return SEVERITY_ORDER.index(str(severity))
+    except ValueError:
+        return len(SEVERITY_ORDER)
+
+
+def attach_snippets(snap_root: Path, findings: Iterable[dict[str, Any]], *,
+                    limit: int = SNIPPET_CHARS_PER_REPORT) -> dict[str, int]:
+    """Attach a proved block to each finding, worst first, until the report's budget is spent.
+
+    Each finding gains ``snippet`` (the block or None) and ``snippet_status`` (why). A finding with no line locator, or
+    one whose file the scan could not prove, says so instead of showing something a reader would take as the code. The
+    return value counts how each finding was handled, so the caller can put the numbers in the report's limitations.
+    """
+    counts: dict[str, int] = {}
+    spent = 0
+    ordered = sorted(findings, key=lambda f: (_rank(f.get("severity")), str(f.get("finding_id"))))
+    for finding in ordered:
+        locator = finding.get("locator") or {}
+        path, start_line, end_line = locator.get("path"), locator.get("start_line"), locator.get("end_line")
+        expected = finding.get("evidence_digest")
+        if not path or start_line is None or end_line is None or not expected:
+            finding["snippet"], finding["snippet_status"] = None, "no_line_locator"
+        else:
+            snippet, status = read_snippet(snap_root, str(path), int(start_line), int(end_line), str(expected))
+            if snippet is None:
+                finding["snippet"], finding["snippet_status"] = None, status
+            else:
+                size = sum(len(line.text) for line in snippet.lines)
+                if spent + size > limit:
+                    finding["snippet"], finding["snippet_status"] = None, "size_cap"
+                else:
+                    spent += size
+                    finding["snippet"], finding["snippet_status"] = snippet.as_body(), "shown"
+        counts[finding["snippet_status"]] = counts.get(finding["snippet_status"], 0) + 1
+    return counts
