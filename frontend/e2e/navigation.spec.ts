@@ -75,3 +75,26 @@ test("navigates on a phone through the drawer, by keyboard, and the drawer close
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/projects\/p1\/reviews$/);
 });
+
+test("keeps the page header in place while a long page scrolls", async ({ page }) => {
+  // A laptop viewport, so a project's own panels are taller than the screen.
+  await page.setViewportSize({ width: 1366, height: 640 });
+  await projectWithReviews(page);
+  await page.goto("/projects/p1/overview");
+  await expect(page.getByRole("heading", { name: "Alpha", level: 1 })).toBeVisible();
+
+  const header = page.locator(".tx-page-header");
+  const before = await header.boundingBox();
+  expect(before).not.toBeNull();
+
+  await page.evaluate(() => window.scrollTo(0, 600));
+  // The page really moved, or the rest of this test proves nothing.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  const after = await header.boundingBox();
+  expect(after).not.toBeNull();
+  expect(Math.abs(after!.y)).toBeLessThan(2);
+  // The title and the page's own actions stay readable, not just the strip they sit on.
+  await expect(page.getByRole("heading", { name: "Alpha", level: 1 })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Rename" })).toBeInViewport();
+});
