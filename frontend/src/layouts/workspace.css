@@ -1,53 +1,7 @@
-.tx-shell--workspace,
-.tx-rail-content {
-  --color-canvas: #0d0c1c;
-  --color-surface: #15142a;
-  --color-surface-raised: #1f1c38;
-  --color-surface-hover: #262142;
-  --color-border: #302950;
-  --color-border-strong: #4c416c;
-  --color-border-control: #6b5d8d;
-  --color-fg: #f3f0ff;
-  --color-fg-muted: #c2b9d9;
-  --color-fg-subtle: #a79bbf;
-  --color-accent: #c4a4ff;
-  --color-accent-strong: #ba92ff;
-  --color-accent-fg: #170b2b;
-  --color-accent-soft: #2d2150;
-  --workspace-glow: #8250e823;
-  --workspace-rose: #c63d9828;
-  --workspace-edge: #a171ff50;
-  --rail-active-start: #4f2887;
-  --rail-active-end: #341f63;
-  --rail-active-text: #fcf5ff;
-}
-
-@media (prefers-color-scheme: light) {
-  .tx-shell--workspace,
-  .tx-rail-content {
-    --color-canvas: #f7f5fd;
-    --color-surface: #fff;
-    --color-surface-raised: #eee9fa;
-    --color-surface-hover: #f1ebfc;
-    --color-border: #ddd3f0;
-    --color-border-strong: #b6a4d5;
-    --color-border-control: #8776a4;
-    --color-fg: #211635;
-    --color-fg-muted: #4d3d64;
-    --color-fg-subtle: #605273;
-    --color-accent: #6734ac;
-    --color-accent-strong: #6531ad;
-    --color-accent-fg: #fff;
-    --color-accent-soft: #ece1ff;
-    --workspace-glow: #8650e015;
-    --workspace-rose: #c63d9814;
-    --workspace-edge: #9054d436;
-    --rail-active-start: #ead9ff;
-    --rail-active-end: #e4d3fa;
-    --rail-active-text: #401f73;
-  }
-}
-
+/*
+ * Shell layout and the rules that dress it. Every colour here comes from tokens.css; the palette this file
+ * used to override is gone, so the workspace and the public pages are one product.
+ */
 .tx-shell--workspace {
   background: radial-gradient(ellipse at 83% 0%, var(--workspace-glow), transparent 46rem), var(--color-canvas);
 }
