@@ -16,3 +16,7 @@ Canonical technical design for Foundation 0 and six cumulative development phase
 | [08-delivery](08-delivery.md) | Development phases and operations |
 
 Read in order. Delivery owns task dependencies and phase scope; the capability registry owns supported checks. Maintain a single integrated system and verify behavior with engineering tests. Keep customer artifacts and credentials private. Only analyze authorized artifacts and targets.
+
+Two things this folder is not. It is not the implementation status: `docs/status.md` records what is built, integrated and tested. And it is not the record of where the code differs from this design: the gap ledger, `docs/gaps.md`, owns that. Where a difference matters, the chapter says so at that point and names the ledger, rather than describing a tree or a contract the repository does not have.
+
+The detection knowledge the chapters describe is one folder at the repository root: weaknesses, tool definitions, the pinned advisory data, the validation-family map, the language vocabulary and the ecosystem vocabulary live in `engine/`, and one folder per check holds that check's record, its rules and its fixtures. Chapter 02 owns that layout; chapter 05 owns what goes in it.
