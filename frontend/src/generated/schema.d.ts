@@ -1139,6 +1139,8 @@ export interface components {
         CoverageRecordOut: {
             /** Check Id */
             check_id: string;
+            /** Config Path */
+            config_path?: string | null;
             /** Eligible Count */
             eligible_count: number;
             /** Reason */
