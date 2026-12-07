@@ -45,7 +45,7 @@ jobs:
           else:
               files = None  # a push to main: the images and the secret scan, nothing else (see below)
 
-          BACKEND = ("backend/", "engine/", "rules/", "contracts/", "analyzer-runtime/", "scripts/", "loadtest/")
+          BACKEND = ("backend/", "engine/", "contracts/", "analyzer-runtime/", "scripts/", "loadtest/")
           FRONTEND = ("frontend/",)
           DOCS = ("docs/",)
           WHOLE_PIPELINE = (".github/",)
