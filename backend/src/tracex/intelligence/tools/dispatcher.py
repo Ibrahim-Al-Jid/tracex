@@ -1,6 +1,7 @@
 """Worker-side tool dispatch. The worker names a registered tool; the isolated runner does the rest.
 
-No arbitrary commands, no uploaded configs: rules come from the repository ``rules/`` directory only.
+No arbitrary commands, no uploaded configs: a run is handed the rule directory the pipeline assembles from the
+check folders the plan covers, one folder per check, and reads nothing else.
 """
 
 from __future__ import annotations
