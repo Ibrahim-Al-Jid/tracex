@@ -124,6 +124,18 @@ def verify(ecosystem: str = ECOSYSTEM) -> list[str]:
     return errors
 
 
+def summary(ecosystem: str = ECOSYSTEM) -> str:
+    """One line saying what the verified snapshot holds: the counts, the export date and the archive digest.
+
+    Printed by `verify`, so a refresh record can quote the tool's own answer instead of counting the archive by hand.
+    """
+    meta, _ = snapshot_paths(ecosystem)
+    manifest = json.loads(meta.read_text(encoding="utf-8"))
+    return (f"{ecosystem}: {manifest['record_count']} records, {manifest['package_count']} packages, "
+            f"export {manifest['export_last_modified']}, newest record {manifest['latest_record_modified']}, "
+            f"zip sha256 {manifest['zip_sha256']}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", nargs="?", choices=("build", "verify"), default="verify")
@@ -138,4 +150,6 @@ if __name__ == "__main__":
         for error in errors:
             print(f"{ecosystem}: {error}", file=sys.stderr)
         failed = failed or bool(errors)
+        if not errors:
+            print(summary(ecosystem))
     raise SystemExit(int(failed))
