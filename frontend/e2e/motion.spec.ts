@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * Motion, for the people who ask for less of it. The stylesheet turns animation and transition off under
  * prefers-reduced-motion; this suite proves it with the browser's own emulation, and proves the page still works
- * with the motion gone, because "no animation" and "no interaction" are easy to confuse.
+ * with the motion gone, because "no animation" and "no interaction" are easy to confuse. The control it reads is the
+ * rename button, which lives on the project's own settings screen.
  */
 const json = (status: number, body: unknown) => ({
   status,
@@ -36,7 +37,7 @@ const motionOf = (page: Page, name: string) =>
 test("with reduced motion, nothing animates and the page still works", async ({ page }) => {
   await answered(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/projects/p1/overview");
+  await page.goto("/projects/p1/settings");
 
   const rename = await motionOf(page, "Rename");
   expect(rename.animationName, "no animation runs").toBe("none");
@@ -54,7 +55,7 @@ test("with reduced motion, nothing animates and the page still works", async ({ 
 test("with motion on, the same control carries its transition", async ({ page }) => {
   await answered(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/projects/p1/overview");
+  await page.goto("/projects/p1/settings");
 
   const rename = await motionOf(page, "Rename");
   expect(rename.transitionProperty, "the button transitions its colours when motion is welcome").toContain("color");
