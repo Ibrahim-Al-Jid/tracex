@@ -7,7 +7,6 @@ import logging
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request, Response
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
@@ -88,7 +87,7 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         if token is None:
             audit_denied("auth.login", outcome.failure_actor)
             raise Unauthenticated(BAD_CREDENTIALS)
-        resp = JSONResponse(status_code=204, content=None)
+        resp = Response(status_code=204)  # a 204 carries no body: JSONResponse would render b"null" under a zero length
         _cookie(resp, token)
         return resp
 
@@ -143,8 +142,8 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         return {"share_code_with_models": body.share_code_with_models}
 
     @app.post("/v1/logout", status_code=204)
-    def logout(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> JSONResponse:
+    def logout(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         sessions.revoke(conn, p.token_hash, now())
-        r = JSONResponse(status_code=204, content=None)
+        r = Response(status_code=204)  # a 204 carries no body: JSONResponse would render b"null" under a zero length
         r.delete_cookie(COOKIE_NAME)
         return r

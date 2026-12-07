@@ -294,7 +294,7 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         )
         audit.record(conn, event_type="model_connection.revoke", outcome="allowed", actor_id=p.account_id, target_id=str(row.id))
         done.record(status_code=204)
-        return JSONResponse(status_code=204, content=None)
+        return Response(status_code=204)  # a 204 carries no body: JSONResponse would render b"null" under a zero length
 
     def finding_view(f: findings.Finding) -> dict[str, Any]:
         """The public shape of one finding. Locators and digests only: the findings API and the evidence explorer return locators and digests; the report body stores the snippet and the PDF prints it."""
