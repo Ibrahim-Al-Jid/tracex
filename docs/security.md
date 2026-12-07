@@ -944,6 +944,7 @@ the run is reported as partial rather than complete.
 ```json
 {
   "id": "CAP-WK-026-dockerfile-root-user",
+  "version": "1",
   "weakness_id": "WK-026",
   "languages": [
     "dockerfile"
@@ -952,7 +953,10 @@ the run is reported as partial rather than complete.
     "docker"
   ],
   "tool_id": "trivy",
-  "rule_pack": "misconfiguration",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
   "rule_id": "trivy.dockerfile-root-user",
   "applicability": {
     "requires_any_file_named": [
@@ -965,11 +969,10 @@ the run is reported as partial rather than complete.
     "file_and_line_locator"
   ],
   "fixtures": {
-    "positive": "rules/misconfiguration/fixtures/positive",
-    "clean": "rules/misconfiguration/fixtures/clean"
-  },
-  "version": "1",
-  "tool_version": "0.77.0"
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "unmapped": "fixtures/unmapped"
+  }
 }
 ```
 

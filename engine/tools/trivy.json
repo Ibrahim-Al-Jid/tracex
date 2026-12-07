@@ -21,7 +21,7 @@
     "--severity",
     "HIGH,CRITICAL",
     "--ignorefile",
-    "/work/rules/.trivyignore",
+    "{config}",
     "--exit-code",
     "0"
   ],
@@ -31,6 +31,7 @@
   "output_file": "trivy.json",
   "target_mode": "source_tree",
   "rule_pack": "misconfiguration",
+  "config_file": ".trivyignore",
   "builtin_rules": {
     "trivy.dockerfile-root-user": "WK-026"
   },

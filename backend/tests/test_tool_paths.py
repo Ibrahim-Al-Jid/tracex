@@ -36,8 +36,14 @@ def test_every_rules_path_a_tool_names_exists_inside_its_pack() -> None:
     assert covering, "gitleaks declares a config and no check covers it"
     for cap in covering:
         assert "gitleaks.toml" in cap.get("rules", {}), f"{cap['id']} does not ship the config it runs with"
-    # A tree tool's ignore file still names a path inside its pack, and that path has to exist.
-    assert ("trivy", "/work/rules/.trivyignore") in checked or all(t != "trivy" for t in reg.tools)
+    # The misconfiguration ignore file took the same route: the tool names the file, the check that runs it ships its
+    # copy, and no definition names a path inside a pack any more. The pack path it used to name is gone with the pack.
+    assert reg.tools["trivy"]["config_file"] == ".trivyignore"
+    misconfiguration = [cap for cap in reg.capabilities.values() if cap["tool_id"] == "trivy"]
+    assert misconfiguration, "trivy declares a config and no check covers it"
+    for cap in misconfiguration:
+        assert ".trivyignore" in cap.get("rules", {}), f"{cap['id']} does not ship the config it runs with"
+    assert not [c for c in checked if c[0] == "trivy"], checked
 
 
 def test_the_secrets_config_the_sandbox_binds_is_the_checks_and_not_the_repositorys() -> None:
