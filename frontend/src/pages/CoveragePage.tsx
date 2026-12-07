@@ -1,6 +1,7 @@
 // Owner 2, M6 (proposal item 2): what one review covered and the files it read, on one screen. The review is named in
 // the address and its source version comes from the report itself, so the screen cannot drift onto another snapshot
 // while a reader is looking at it: there is no snapshot picker here, only the review's own source.
+import { LoadingBlock } from "../components/ui/loading-block";
 import { AlertTriangle, ChevronRight, FileSearch } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Badge, type BadgeTone } from "../components/ui/badge";
@@ -173,7 +174,7 @@ export function CoveragePage() {
             )}
           </p>
 
-          {versionId !== "" && inventory.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading files…</p>}
+          {versionId !== "" && inventory.isPending && <LoadingBlock label="Loading the files…" rows={4} className="mt-2" />}
           {inventory.isError && (
             <div role="alert" className="mt-2 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
               <p>{describeError(inventory.error)}</p>

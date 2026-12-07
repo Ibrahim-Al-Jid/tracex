@@ -1,4 +1,5 @@
 // Owner 2, G1 (Phase 1): read one granted repository at one commit into the project (docs/foundation/github-intake.md).
+import { LoadingBlock } from "../components/ui/loading-block";
 import { ChevronRight, FolderGit2, GitBranch, Lock, PlayCircle, ShieldCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type FormEvent } from "react";
@@ -120,7 +121,7 @@ export function GitHubIntakePage() {
     }
   }
 
-  if (project.isPending) return <p role="status">Loading…</p>;
+  if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
   if (project.error instanceof ApiError && project.error.status === 404) {
     return <p role="alert">This project does not exist or you do not have access.</p>;
   }
@@ -150,7 +151,7 @@ export function GitHubIntakePage() {
             <ShieldCheck size={16} aria-hidden="true" className="text-accent" /> GitHub accounts
           </h2>
 
-          {available.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading…</p>}
+          {available.isPending && <LoadingBlock label="Loading the GitHub accounts…" rows={3} className="px-4 py-3" />}
           {available.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(available.error)}</p>}
           {available.isSuccess && accounts.length === 0 && (
             <p className="px-4 py-4 text-sm text-fg-muted">
