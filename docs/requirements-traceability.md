@@ -14,7 +14,7 @@ Status, one per row: `proved` (a module and at least one test file prove it), `p
 | REQ-006 | TRX-03/18 | P3/P5 | TEST-005 | proved | `backend/src/tracex/intelligence/tools/applicability.py`, `backend/src/tracex/modules/reviews/pipeline.py`; tests `backend/tests/test_registry_manifests.py`, `backend/tests/test_framework_scope.py`, `backend/tests/test_report_unnamed_coverage.py` |
 | REQ-007 | TRX-05 | P5/Q1 | TEST-004 | proved | `backend/src/tracex/infrastructure/jobs/leases.py`, `backend/src/tracex/modules/reviews/service.py`, `backend/src/tracex/modules/reviews/status.py`; tests `backend/tests/test_lease_reclaim.py`, `backend/tests/test_stop_and_job_states.py`, `backend/tests/test_worker_attempts.py`, `backend/tests/test_status_contract.py` |
 | REQ-008 | TRX-18 | P3/P5 | TEST-006/012 | proved | `backend/src/tracex/intelligence/orchestration/lead.py`, `backend/src/tracex/intelligence/orchestration/units.py`, `backend/src/tracex/modules/validation/policy.py`, `backend/src/tracex/intelligence/models/outage.py`; tests `backend/tests/test_d5_specialists.py`, `backend/tests/test_r15_gate.py`, `backend/tests/test_d4_outage.py`, `backend/tests/test_sec002_forged_tool_request.py` |
-| REQ-009 | TRX-06 | P3/P5 | TEST-006 |
+| REQ-009 | TRX-06 | P3/P5 | TEST-006 | proved | `backend/src/tracex/modules/findings/identity.py`, `backend/src/tracex/modules/risk/policy.py`, `backend/src/tracex/modules/reviews/coverage.py`; tests `backend/tests/test_findings_identity.py`, `backend/tests/test_risk_and_lifecycle.py`, `backend/tests/test_risk_exposure.py` |
 | REQ-010 | TRX-06 | P3 | TEST-015 |
 | REQ-011 | TRX-09 | E1 | TEST-007 |
 | REQ-012 | TRX-10 | P6 | TEST-008 |
