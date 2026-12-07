@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
+import { useToast } from "../../components/ui/toast";
 import { describeError } from "../../lib/errors";
 import { useDeleteProject, useRestoreProject } from "./hooks";
 
@@ -25,6 +26,7 @@ export function ProjectLifecycle({
 }) {
   const remove = useDeleteProject(projectId);
   const restore = useRestoreProject(projectId);
+  const toast = useToast();
   const [confirming, setConfirming] = useState(false);
   const outcome = useRef<HTMLParagraphElement>(null);
   const deleting = state === "deleting";
@@ -60,7 +62,19 @@ export function ProjectLifecycle({
             <Button
               size="sm"
               disabled={restore.isPending}
-              onClick={() => restore.mutate(undefined, { onSuccess: announce })}
+              onClick={() => restore.mutate(undefined, {
+                onSuccess: () => {
+                  announce();
+                  // The project is back, so the one action that takes this back is the deletion it came out of.
+                  toast.show({
+                    message: `${name} is restored.`,
+                    action: {
+                      label: "Undo",
+                      run: () => remove.mutate(undefined, { onError: (e) => toast.show({ message: describeError(e) }) }),
+                    },
+                  });
+                },
+              })}
             >
               {restore.isPending ? "Restoring…" : "Restore project"}
             </Button>
@@ -101,7 +115,21 @@ export function ProjectLifecycle({
             variant="danger"
             size="sm"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(undefined, { onSuccess: () => { setConfirming(false); announce(); onDeleted?.(); } })}
+            onClick={() => remove.mutate(undefined, {
+              onSuccess: () => {
+                setConfirming(false);
+                announce();
+                onDeleted?.();
+                // The window is open, so the restore that brings the project back is still a real undo.
+                toast.show({
+                  message: `${name} is deleted. It can be restored until its window closes.`,
+                  action: {
+                    label: "Undo",
+                    run: () => restore.mutate(undefined, { onError: (e) => toast.show({ message: describeError(e) }) }),
+                  },
+                });
+              },
+            })}
           >
             {remove.isPending ? "Deleting…" : "Yes, delete"}
           </Button>
