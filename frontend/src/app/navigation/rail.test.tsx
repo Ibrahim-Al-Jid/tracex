@@ -57,7 +57,9 @@ describe("the rail (B1)", () => {
     expect(screen.getByRole("button", { name: "Add project" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
     // The recent projects list is not in the rail: a list of truncated names in 64px is a list of guesses.
-    expect(screen.queryByText("Projects")).toBeNull();
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/home/projects");
+    expect(screen.getByRole("link", { name: "Models" })).toHaveAttribute("href", "/models");
+    expect(screen.queryByRole("heading", { name: "Recent projects" })).toBeNull();
   });
 
   it("expands from the rail and remembers it", async () => {
@@ -68,6 +70,6 @@ describe("the rail (B1)", () => {
 
     await waitFor(() => expect(rail()).toHaveClass("w-60"));
     expect(window.localStorage.getItem("tracex.rail.collapsed")).toBe("false");
-    expect(screen.getByText("Projects")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recent projects" })).toBeInTheDocument();
   });
 });

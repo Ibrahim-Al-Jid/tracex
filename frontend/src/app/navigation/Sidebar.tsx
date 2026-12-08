@@ -1,7 +1,7 @@
-import { Ellipsis, Folder, FolderKanban, GitBranch, House, PanelLeftClose, PanelLeftOpen, Pin, Plus, Settings2, Trash2 } from "lucide-react";
+import { Ellipsis, Folder, FolderKanban, GitBranch, House, Network, PanelLeftClose, PanelLeftOpen, Pin, Plus, Settings2, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import type { Project } from "../../modules/projects/api";
-import { Link, NavLink, useMatch } from "react-router";
+import { Link, NavLink, useLocation, useMatch } from "react-router";
 import { BrandMark } from "../../shared/components/BrandMark";
 import { AccountMenu } from "../../modules/account/AccountMenu";
 import { useProjects } from "../../modules/projects/hooks";
@@ -20,23 +20,28 @@ function NavRow({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
+  const { pathname } = useLocation();
+  const active = pathname === to
+    || (to === "/models" && pathname === "/settings/models")
+    || (to === "/settings" && pathname.startsWith("/settings/") && pathname !== "/settings/models");
   return (
-    <NavLink
+    <Link
       to={to}
+      aria-current={active ? "page" : undefined}
       onClick={onNavigate}
       title={collapsed ? children : undefined}
-      className={({ isActive }) =>
+      className={
         cn(
           "tx-rail-link flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm",
           collapsed && "justify-center px-0",
-          isActive && "tx-rail-link--active",
+          active && "tx-rail-link--active",
         )
       }
     >
       <Icon size={16} aria-hidden="true" className="shrink-0" />
       {/* The name stays in the document in both widths, so a link never loses its accessible name to a width. */}
       <span className={cn(collapsed && "sr-only")}>{children}</span>
-    </NavLink>
+    </Link>
   );
 }
 
@@ -75,17 +80,21 @@ export function SidebarContent({
 
   return (
     <div className={cn("tx-rail-content flex h-full flex-col py-4", collapsed ? "px-2" : "px-3.5")}>
-      <div className={cn("flex items-center gap-2.5 pt-1.5 pb-3", collapsed ? "justify-center px-0" : "px-2")}>
-        <BrandMark size={collapsed ? 29 : 62} />
+      <div className={cn("flex items-center gap-2.5 border-b border-border pb-3", collapsed ? "justify-center px-0" : "px-2")}>
+        <BrandMark size={collapsed ? 29 : 37} />
+        {!collapsed && <span className="text-lg font-semibold tracking-tight" aria-hidden="true">TraceX</span>}
       </div>
 
       <nav aria-label="Primary" className="mt-3 space-y-1">
         <NavRow to="/home" icon={House} collapsed={collapsed} onNavigate={onNavigate}>Home</NavRow>
+        <NavRow to="/home/projects" icon={FolderKanban} collapsed={collapsed} onNavigate={onNavigate}>Projects</NavRow>
+        <NavRow to="/models" icon={Network} collapsed={collapsed} onNavigate={onNavigate}>Models</NavRow>
+        <NavRow to="/settings" icon={Settings2} collapsed={collapsed} onNavigate={onNavigate}>Settings</NavRow>
       </nav>
 
       <section aria-label="Projects" className="mt-5 flex min-h-0 flex-1 flex-col">
         <div className={cn("flex items-center justify-between px-2", collapsed && "justify-center px-0")}>
-          {!collapsed && <h2 className="text-xs font-semibold text-fg-muted">Projects</h2>}
+          {!collapsed && <h2 className="text-xs font-semibold text-fg-muted">Recent projects</h2>}
           <button type="button" aria-label="Add project" title="Add project" onClick={onCreateProject}
             className="tx-rail-link grid size-9 shrink-0 place-items-center rounded-md">
             <Plus size={20} aria-hidden="true" />

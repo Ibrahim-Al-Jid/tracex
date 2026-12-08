@@ -17,6 +17,8 @@ export type PageName =
   | "reset"
   | "notFound"
   | "workspaceHome"
+  | "workspaceProjects"
+  | "models"
   | "projectOverview"
   | "projectSettings"
   | "intake"
@@ -74,6 +76,8 @@ export function buildRoutes(pages: Pages): RouteObject[] {
           element: <AppLayout />,
           children: [
             { path: "/home", element: page(pages.workspaceHome, { transition: true }) },
+            { path: "/home/projects", element: page(pages.workspaceProjects, { transition: true }) },
+            { path: "/models", element: page(pages.models, { transition: true }) },
             { path: "/projects", element: <LegacyProjects /> },
             { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
             { path: "/projects/:projectId/overview", element: page(pages.projectOverview, { transition: true }) },

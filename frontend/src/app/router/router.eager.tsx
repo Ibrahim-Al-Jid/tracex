@@ -11,7 +11,9 @@ import { NotFoundPage } from "./NotFoundPage";
 import { ProfilePage } from "../../modules/account/pages/ProfilePage";
 import { ProjectOverviewPage } from "../../modules/projects/pages/ProjectOverviewPage";
 import { ProjectSettingsPage } from "../../modules/projects/pages/ProjectSettingsPage";
-import { WorkspaceHomePage } from "../../modules/projects/pages/ProjectsPage";
+import { WorkspaceHomePage } from "../../modules/home/pages/WorkspaceHomePage";
+import { ProjectsPage } from "../../modules/projects/pages/ProjectsPage";
+import { ModelsPage } from "../../modules/models/pages/ModelsPage";
 import { ReportPage } from "./compatibility/ReportPage";
 import { ResetConfirmPage } from "../../modules/authentication/pages/ResetConfirmPage";
 import { ResultsRedirectPage } from "./compatibility/ResultsRedirectPage";
@@ -35,6 +37,8 @@ export const testPages: Pages = {
   reset: ResetConfirmPage,
   notFound: NotFoundPage,
   workspaceHome: WorkspaceHomePage,
+  workspaceProjects: ProjectsPage,
+  models: ModelsPage,
   projectOverview: ProjectOverviewPage,
   projectSettings: ProjectSettingsPage,
   intake: GitHubIntakePage,

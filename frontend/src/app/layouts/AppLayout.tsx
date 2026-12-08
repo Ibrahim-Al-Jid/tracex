@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Outlet, useMatch, useNavigate, useSearchParams } from "react-router";
 import { logout } from "../../modules/authentication/api";
@@ -107,7 +107,18 @@ export function AppLayout() {
             <Menu size={16} aria-hidden="true" />
           </Button>
           <BrandMark size={31} />
+          <button type="button" aria-label="Search workspace" className="tx-rail-link ml-auto grid size-9 place-items-center rounded-md"
+            onClick={() => setSearchOpen(true)}><Search size={16} aria-hidden="true" /></button>
         </header>
+
+        <div className="tx-workspace-bar hidden min-h-14 items-center justify-end border-b px-6 md:flex lg:px-8">
+          <button type="button" className="tx-search-shortcut flex min-h-8 items-center gap-2 px-3 text-sm"
+            onClick={() => setSearchOpen(true)}>
+            <Search size={14} aria-hidden="true" />
+            <span>Search workspace</span>
+            <kbd className="rounded border border-border px-1.5 font-mono text-xs" aria-hidden="true">⌘ / Ctrl K</kbd>
+          </button>
+        </div>
 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[82rem] px-4 py-7 md:px-8 md:py-8">
           <Outlet />

@@ -83,10 +83,10 @@ describe("the account menu", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
-  it("keeps account Settings out of the primary sidebar navigation", async () => {
+  it("provides Settings in both navigation and the account menu", async () => {
     setup();
     await accountButton();
-    expect(within(screen.getByRole("navigation", { name: "Primary" })).queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
     await userEvent.click(await accountButton());
     expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
   });
