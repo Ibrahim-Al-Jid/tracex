@@ -6,9 +6,9 @@ import { createApiClient } from "../../modules/authentication/api";
 import { AppProviders, createQueryClient } from "../providers/providers";
 import { createTestRouter } from "../router/router.eager";
 import { readRailCollapsed, writeRailCollapsed } from "./rail-state";
+import { json } from "../../testing/http";
 
 type Handler = (init: RequestInit) => Response;
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const handlers: Record<string, Handler | Response> = {

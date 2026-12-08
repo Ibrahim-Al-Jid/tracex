@@ -5,9 +5,9 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "./api";
 import { AppProviders, createQueryClient } from "../../app/providers/providers";
 import { createTestRouter } from "../../app/router/router.eager";
+import { json } from "../../testing/http";
 
 type Handler = (init: RequestInit) => Response;
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
 /** The public reset screen needs no session, so a test only answers the confirm call it makes. */
 function setup(path: string, handlers: Record<string, Handler | Response>) {

@@ -3,6 +3,7 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
+import { json } from "../../../testing/http";
 
 /**
  * Identifiers belong in provenance, not in prose. Real data gives these fields UUIDs, so this suite drives the three
@@ -17,7 +18,6 @@ const EVIDENCE = "d4e5f6a7-4444-4d5e-9f60-000000000004";
 const ARTIFACT_VERSION = "e7f8a9b0-5555-4e6f-8a71-000000000005";
 const DIGEST = "a".repeat(64);
 
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const scans = { items: [{ scan_id: SCAN, state: "completed", message: "The review finished.", ended_at: "2026-12-03T10:20:00Z" }], next_cursor: null };
 const report = {

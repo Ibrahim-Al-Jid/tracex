@@ -5,9 +5,9 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../modules/authentication/api";
 import { AppProviders, createQueryClient } from "./providers/providers";
 import { createTestRouter } from "./router/router.eager";
+import { json } from "../testing/http";
 
 type Handler = (init: RequestInit) => Response;
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 
 function setup(path: string, handlers: Record<string, Handler | Response>) {

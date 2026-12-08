@@ -5,9 +5,9 @@ import { createApiClient } from "../authentication/api";
 import { AppProviders, createQueryClient } from "../../app/providers/providers";
 import { createTestRouter } from "../../app/router/router.eager";
 import { restoreWindowFor } from "./restore-window";
+import { json } from "../../testing/http";
 
 type Handler = (init: RequestInit) => Response;
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 
 const project = (state: string) => ({ id: "p1", name: "Alpha", state, created_at: "2026-12-01T09:14:00Z" });
