@@ -10,7 +10,7 @@ export const loaders: Record<PageName, () => Promise<{ default: ComponentType }>
   home: () => import("../../modules/landing/pages/HomePage").then((m) => ({ default: m.HomePage })),
   login: () => import("../../modules/authentication/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
   reset: () => import("../../modules/authentication/pages/ResetConfirmPage").then((m) => ({ default: m.ResetConfirmPage })),
-  notFound: () => import("./NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
+  notFound: () => import("../../modules/landing/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
   workspaceHome: () => import("../../modules/home/pages/WorkspaceHomePage").then((m) => ({ default: m.WorkspaceHomePage })),
   workspaceProjects: () => import("../../modules/projects/pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })),
   models: () => import("../../modules/models/pages/ModelsPage").then((m) => ({ default: m.ModelsPage })),
