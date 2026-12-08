@@ -16,8 +16,6 @@ dependencies = [
   "alembic",
   "psycopg[binary]",
   "argon2-cffi",
-  "opentelemetry-api",
-  "opentelemetry-sdk",
   "pyyaml",
   "cryptography",
   "openai",
