@@ -83,6 +83,20 @@ def test_a_secret_in_the_block_is_masked_before_it_is_stored(tmp_path: Path) -> 
     assert snippet.masked_lines == 1
 
 
+def test_redaction_precedes_the_window_and_preserves_source_lines(tmp_path: Path) -> None:
+    fragments = [f"SYNTHETIC_BLOCK_FRAGMENT_{index}" for index in range(5)]
+    source = "\r\n".join(["// before", "-----BEGIN PRIVATE KEY-----", *fragments,
+                           "-----END PRIVATE KEY-----", "// after", ""])
+    (tmp_path / "app.js").write_bytes(source.encode())
+    digest = hashlib.sha256(source.encode()).hexdigest()
+    snippet, status = read_snippet(tmp_path, "app.js", 6, 6, digest)
+    assert status == "shown" and snippet is not None
+    assert [(line.number, line.offending) for line in snippet.lines] == [(4, False), (5, False), (6, True), (7, False), (8, False)]
+    assert all(line.text == "[REDACTED]" for line in snippet.lines)
+    assert snippet.masked_lines == 5
+    assert snippet.as_body()["redaction_version"] == "whole-file-1"
+
+
 def _finding(fid: str, severity: str, start: int = 6, digest: str = "", path: str = "app.js") -> dict:
     return {"finding_id": fid, "severity": severity,
             "locator": {"path": path, "start_line": start, "end_line": start}, "evidence_digest": digest}

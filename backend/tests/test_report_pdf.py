@@ -8,15 +8,18 @@ today's database.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
 from tracex.modules.reviews import report_pdf
-from tracex.modules.reviews.report import build_export
+from tracex.modules.reviews.report import build_export, load_report
+from tracex.modules.reviews.snippets import attach_snippets
 
 REPO = Path(__file__).resolve().parents[2]
 LIMITATION = ("check CAP-WK-002-pypi-lockfile did not run: osv-scanner: "
@@ -100,6 +103,38 @@ def _pdf_text(pdf: bytes) -> str:
         raw = re.sub(rb"\\([()\\])", rb"\1", raw)
         pieces.append(raw.decode("latin-1"))
     return " ".join(pieces)
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_public_report_and_both_exports_withhold_sensitive_code(tmp_path: Path, legacy: bool) -> None:
+    secret = "SYNTHETIC_" + "MULTILINE_FRAGMENT"
+    finding = _finding()
+    if legacy:
+        finding.update(snippet=_snippet(lines=[{"number": 42, "text": secret, "offending": True}]), snippet_status="shown")
+    else:
+        source = f"-----BEGIN PRIVATE KEY-----\n{secret}\n-----END PRIVATE KEY-----\nvisible_example();\n"
+        (tmp_path / "app.js").write_bytes(source.encode())
+        finding.update(locator={"path": "app.js", "start_line": 2, "end_line": 2},
+                       evidence_digest=hashlib.sha256(source.encode()).hexdigest())
+        attach_snippets(tmp_path, [finding])
+    stored = json.dumps(_body(findings=[finding]))
+    stored_digest = hashlib.sha256(stored.encode()).hexdigest()
+    conn = MagicMock()
+    conn.execute.return_value.first.return_value.payload_ref = "inline:" + stored
+    conn.execute.return_value.first.return_value.projection_digest = stored_digest
+    body, digest = load_report(conn, "p", "r", "completed", audit_denied=MagicMock(), actor_id=None, target="review")
+    exported = build_export(body, digest)
+    assert secret not in body
+    assert secret not in json.dumps(exported)
+    assert secret not in _pdf_text(report_pdf.render_body(body))
+    assert exported["report_digest"] == stored_digest
+    if legacy:
+        assert exported["report"]["findings"][0]["snippet_status"] == "redaction_unverified"
+        assert exported["report_projection_digest"] == hashlib.sha256(body.encode()).hexdigest()
+        assert "Older code blocks were withheld" in _pdf_text(report_pdf.render_body(body))
+    else:
+        assert "visible_example();" in body
+        assert "report_projection_digest" not in exported
 
 
 def _pdf_pages(pdf: bytes) -> list[str]:

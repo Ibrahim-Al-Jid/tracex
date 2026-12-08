@@ -78,7 +78,7 @@ def redact_shapes(text: str) -> tuple[str, int]:
         total += n
     text, n = URL_CREDENTIALS.subn(lambda m: f"{m.group(1)}{REDACTED}@", text)
     total += n
-    text, n = AUTH_SCHEME.subn(lambda m: f"{m.group(1)} {REDACTED}", text)
+    text, n = AUTH_SCHEME.subn(lambda m: f"{m.group(1)} {_blank(m)}", text)
     total += n
     text, n = ASSIGNMENT.subn(_assigned, text)
     return text, total + n

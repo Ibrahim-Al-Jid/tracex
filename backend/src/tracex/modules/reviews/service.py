@@ -246,7 +246,7 @@ def cancel(conn: Connection, *, project_id: Any, scan: Scan, now: datetime, acto
 
 
 def report_body(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, actor_id: Any) -> str:
-    """The stored report of this run, digest-checked, exactly as it was published."""
+    """The digest-checked public report of this run."""
     body, _digest = load_report(conn, project_id, scan.run_id, scan.state, audit_denied=audit_denied,
                                 actor_id=actor_id, target=str(scan.review_id))
     return body

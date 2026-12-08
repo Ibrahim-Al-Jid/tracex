@@ -1,8 +1,7 @@
 """Stored report access and the JSON export (A6, TRX-05).
 
-The report row is written once, in the publish transaction, and is immutable. Both the report route and the export
-route read that row and nothing else: ``build_export`` is a pure function of the stored body and its digest, so an
-export can never differ from the report the customer saw, and later changes to live tables cannot reach it.
+The report row is written once in the publish transaction. The report and export routes verify the stored body and
+share the same public projection. Older snippets with no redaction proof are withheld without rewriting the row.
 """
 
 from __future__ import annotations
@@ -19,12 +18,14 @@ from sqlalchemy import Connection, text
 
 from tracex.core.errors import Conflict, DomainError
 from tracex.modules.reviews import report_pdf
+from tracex.modules.reviews.snippets import SNIPPET_REDACTION_VERSION
 from tracex.security import audit
 
 EXPORT_FORMAT = "tracex-export-3"
 _PREFIX = "inline:"
 _SEVERITIES = ("critical", "high", "medium", "low", "info", "none")
 _SEVERITY_ORDER = {severity: rank for rank, severity in enumerate(_SEVERITIES)}
+_LEGACY_SNIPPET_NOTICE = "Older code blocks were withheld because their redaction cannot be verified. Run a new review to view code."
 
 
 class ReportIntegrity(DomainError):
@@ -37,9 +38,28 @@ def _not_available(public_state: str) -> Conflict:
     return Conflict("This scan finished without a report.", code="no_report")
 
 
+def _public_body(body: str) -> str:
+    """Project legacy snippets out of the already verified report without rewriting the stored row."""
+    stored = json.loads(body)
+    withheld = False
+    for finding in stored.get("findings") or []:
+        snippet = finding.get("snippet")
+        if snippet is None:
+            continue
+        if isinstance(snippet, dict) and snippet.get("redaction_version") == SNIPPET_REDACTION_VERSION:
+            continue
+        finding["snippet"] = None
+        finding["snippet_status"] = "redaction_unverified"
+        withheld = True
+    if not withheld:
+        return body
+    stored["limitations"] = [*(stored.get("limitations") or []), _LEGACY_SNIPPET_NOTICE]
+    return json.dumps(stored, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
 def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: str, *,
                 audit_denied: Callable[..., None], actor_id: uuid.UUID | None, target: str) -> tuple[str, str]:
-    """Return ``(stored body, digest)``. Raises 409 with a stable code when there is no report, and a safe 500 when
+    """Return ``(public body, stored digest)``. Raises 409 with a stable code when there is no report, and a safe 500 when
     the stored body no longer matches its digest (never recomputed, never served)."""
     row = conn.execute(text("SELECT payload_ref, projection_digest FROM reports WHERE run_id=:r AND project_id=:p"),
                        {"r": run_id, "p": project_id}).first()
@@ -49,7 +69,7 @@ def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: st
     if body is None or hashlib.sha256(body.encode()).hexdigest() != row.projection_digest:
         audit_denied("report.integrity", actor_id, target)
         raise ReportIntegrity("The stored report failed its integrity check and was not served.")
-    return body, row.projection_digest
+    return _public_body(body), row.projection_digest
 
 
 @dataclass(frozen=True)
@@ -64,8 +84,7 @@ def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str,
            actor_id: uuid.UUID | None, audit_denied: Callable[..., None]) -> ExportDocument:
     """The stored report as a downloadable document, with the audit entry that records the export.
 
-    Built from the stored report only: no findings or coverage table is read here, so an export can never differ from
-    the report the customer saw.
+    Built from the same public report shown by the report route, without rereading findings or coverage tables.
     """
     body, digest = load_report(conn, project_id, run_id, public_state, audit_denied=audit_denied,
                                actor_id=actor_id, target=str(review_id))
@@ -100,8 +119,9 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:
-    """Project the stored report into a quick read and retain the original for existing consumers."""
+    """Wrap the public report and retain the original report's integrity reference."""
     stored = json.loads(body)
+    public_digest = hashlib.sha256(body.encode()).hexdigest()
     findings = [
         {
             "id": entry.get("finding_id"),
@@ -121,6 +141,7 @@ def build_export(body: str, digest: str) -> dict[str, Any]:
     return {
         "format": EXPORT_FORMAT,
         "report_digest": digest,
+        **({"report_projection_digest": public_digest} if public_digest != digest else {}),
         "scan": {
             "id": stored.get("scan_id"),
             "run_id": stored.get("run_id"),
