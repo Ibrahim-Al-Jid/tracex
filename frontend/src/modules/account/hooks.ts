@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { editProfile, getAccount, getCodeSharing, setAccountModel, setCodeSharing, type AccountModel } from "../../api/client";
-import { useApiClient } from "../../hooks/useApiClient";
-import { useSession } from "../auth/session";
+import { editProfile, getAccount, getCodeSharing, setAccountModel, setCodeSharing, type AccountModel } from "../../shared/api/client";
+import { useApiClient } from "../../shared/api/useApiClient";
+import { useSession } from "../authentication/session";
 
 export const codeSharingKey = (account: string) => ["account", account, "code-sharing"] as const;
 const accountKey = (account: string) => ["account", account, "profile"] as const;

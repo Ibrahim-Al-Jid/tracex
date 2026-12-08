@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowRight, Braces, FileCheck2, GitBranch, Layers3, LockKeyhole, ScanLine } from "lucide-react";
 import { Link } from "react-router";
-import { BrandMark } from "../components/BrandMark";
-import "./landing.css";
+import { BrandMark } from "../../../shared/components/BrandMark";
+import "../styles/landing.css";
 
 const capabilities = [
   { icon: Braces, title: "Source analysis", description: "Check JavaScript, TypeScript and Python for supported security patterns.", href: "#source-rules" },

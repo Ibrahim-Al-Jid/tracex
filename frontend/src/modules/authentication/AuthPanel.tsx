@@ -5,12 +5,12 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
-import { register as registerAccount, requestPasswordReset, signIn } from "../../api/client";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { useApiClient } from "../../hooks/useApiClient";
-import { describeError } from "../../lib/errors";
+import { register as registerAccount, requestPasswordReset, signIn } from "../../shared/api/client";
+import { Button } from "../../shared/ui/forms/button";
+import { Input } from "../../shared/ui/forms/input";
+import { Label } from "../../shared/ui/forms/label";
+import { useApiClient } from "../../shared/api/useApiClient";
+import { describeError } from "../../shared/utilities/errors";
 
 // Client validation is feedback only. The server enforces the rules (12 to 128 characters).
 const email = z.string().trim().min(1, "Enter your email.").email("Enter a valid email.");

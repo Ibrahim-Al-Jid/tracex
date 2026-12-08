@@ -5,15 +5,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router";
 import { z } from "zod";
-import { ApiError, confirmPasswordReset } from "../api/client";
-import { BrandMark } from "../components/BrandMark";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
-import { useApiClient } from "../hooks/useApiClient";
-import { describeError } from "../lib/errors";
+import { ApiError, confirmPasswordReset } from "../../../shared/api/client";
+import { BrandMark } from "../../../shared/components/BrandMark";
+import { Button } from "../../../shared/ui/forms/button";
+import { Input } from "../../../shared/ui/forms/input";
+import { Label } from "../../../shared/ui/forms/label";
+import { useApiClient } from "../../../shared/api/useApiClient";
+import { describeError } from "../../../shared/utilities/errors";
 import { PublicHeader } from "./PublicHeader";
-import "./landing.css";
+import "../../landing/styles/landing.css";
 
 // Client validation is feedback only. The server enforces the policy (12 to 128 characters) before it spends the token.
 const schema = z.object({
