@@ -155,9 +155,10 @@ export function UploadPanel({ projectId, embedded = false }: { projectId: string
         )}
 
         {upload.isError && (
-          <p role="alert" className="mt-2 text-xs text-danger">
-            {stage ? `${stageLabel[stage]}: ` : ""}{describeError(upload.error)}
-          </p>
+          <ErrorNotice
+            className="mt-2 text-xs"
+            message={`${stage ? `${stageLabel[stage]}: ` : ""}${describeError(upload.error)}`}
+          />
         )}
         {upload.isSuccess && (
           <p role="status" className="mt-2 text-xs text-ok">

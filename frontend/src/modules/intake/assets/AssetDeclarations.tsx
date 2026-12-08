@@ -124,9 +124,7 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
               </div>
               {(["exposure", "criticality"] as Field[]).map((field) =>
                 failed[key(asset.id, field)] === undefined ? null : (
-                  <p key={field} role="alert" className="w-full text-xs text-danger">
-                    {failed[key(asset.id, field)]}
-                  </p>
+                  <ErrorNotice key={field} className="w-full text-xs" message={String(failed[key(asset.id, field)])} />
                 ),
               )}
             </li>

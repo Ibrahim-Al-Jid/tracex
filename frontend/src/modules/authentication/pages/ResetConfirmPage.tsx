@@ -48,9 +48,12 @@ export function ResetConfirmPage() {
     return (
       <AuthLayout>
         <h1 className="auth-title">Reset link is incomplete</h1>
-        <p role="alert" className="mt-2 text-sm text-fg-muted">
-          This address has no reset token in it. Open the link from the reset email, or request a new one.
-        </p>
+        <ErrorNotice
+          tone="muted"
+          live="status"
+          className="mt-2 text-sm"
+          message="This address has no reset token in it. Open the link from the reset email, or request a new one."
+        />
         <p className="mt-4 text-sm">
           <Link to="/login?mode=reset" className="auth-text-action">Request a new reset link</Link>
         </p>
