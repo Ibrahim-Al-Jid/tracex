@@ -35,7 +35,7 @@ test("a narrow screen starts with icons, and the reader's width is kept on the n
   await expect(page.getByRole("heading", { name: "Alpha" })).toBeVisible();
   expect(await railWidth(page)).toBe(64);
   // Collapsed is still navigable: the marks are there and each one still says what it is.
-  await expect(page.locator("aside.tx-rail").getByRole("link", { name: "Projects" })).toBeVisible();
+  await expect(page.locator("aside.tx-rail").getByRole("link", { name: "Home" })).toBeVisible();
 
   await page.getByRole("button", { name: "Expand navigation" }).click();
   await expect.poll(() => railWidth(page)).toBe(240);

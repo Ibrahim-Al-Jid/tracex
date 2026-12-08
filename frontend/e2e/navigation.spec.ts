@@ -82,11 +82,13 @@ test("navigates on a phone through the drawer, by keyboard, and the drawer close
 });
 
 test("keeps the page header in place while a long page scrolls", async ({ page }) => {
-  // A laptop viewport, so a project's own panels are taller than the screen.
   await page.setViewportSize({ width: 1366, height: 640 });
   await projectWithReviews(page);
-  await page.goto("/projects/p1/overview");
-  await expect(page.getByRole("heading", { name: "Alpha", level: 1 })).toBeVisible();
+  await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, {
+    items: Array.from({ length: 20 }, (_, index) => review(`s${index}`, "completed")), next_cursor: null,
+  })));
+  await page.goto("/projects/p1/reviews");
+  await expect(page.getByRole("row", { name: /completed/ })).toHaveCount(20);
 
   const header = page.locator(".tx-page-header");
   const before = await header.boundingBox();
@@ -100,6 +102,6 @@ test("keeps the page header in place while a long page scrolls", async ({ page }
   expect(after).not.toBeNull();
   expect(Math.abs(after!.y)).toBeLessThan(2);
   // The title and the page's own actions stay readable, not just the strip they sit on.
-  await expect(page.getByRole("heading", { name: "Alpha", level: 1 })).toBeInViewport();
-  await expect(page.getByRole("link", { name: "Project settings" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Reviews", level: 1 })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Start a review" })).toBeInViewport();
 });

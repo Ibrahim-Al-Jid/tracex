@@ -54,7 +54,7 @@ export async function signInAs(page: Page, email: string): Promise<void> {
     // in, so asserting the heading there failed for every test after the first in a file.
     await page.goto("/projects");
     try {
-      await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible({ timeout: 15_000 });
       return;
     } catch {
       // A spec in this file can end the session on purpose - the expired-session journey signs out - so the context
@@ -66,10 +66,10 @@ export async function signInAs(page: Page, email: string): Promise<void> {
   // screen rather than the projects of whoever signed in before.
   await page.context().clearCookies();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Username or email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
   signedIn.set(page.context(), email);
 }
 
@@ -81,7 +81,7 @@ export async function signInAs(page: Page, email: string): Promise<void> {
  */
 export async function openProjectForm(page: Page): Promise<void> {
   const name = page.getByLabel("Project name");
-  const opener = page.getByRole("button", { name: "Create a project" });
+  const opener = page.getByRole("button", { name: "Add project" });
   await expect(name.or(opener).first()).toBeVisible();
   if (await name.count() === 0) {
     await opener.click();
@@ -93,9 +93,9 @@ export async function openProjectForm(page: Page): Promise<void> {
 export async function createProject(page: Page, name: string): Promise<string> {
   await openProjectForm(page);
   await page.getByLabel("Project name").fill(name);
-  await page.getByRole("button", { name: "New Project" }).click();
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/overview$/);
-  const match = /\/projects\/([0-9a-f-]+)\/overview$/.exec(page.url());
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/input$/);
+  const match = /\/projects\/([0-9a-f-]+)\/input$/.exec(page.url());
   if (match === null || match[1] === undefined) throw new Error("no project id in the workspace URL");
   return match[1];
 }

@@ -48,8 +48,8 @@ describe("route transitions (B1)", () => {
 
     // Another address is another page, and it enters the same way instead of appearing between two frames.
     const rail = within(document.querySelector("aside.tx-rail") as HTMLElement);
-    await userEvent.setup().click(rail.getByRole("link", { name: "Projects" }));
+    await userEvent.setup().click(rail.getByRole("link", { name: "Home" }));
     await waitFor(() => expect(document.querySelector(".tx-route-enter")).not.toBe(first));
-    expect(document.querySelector(".tx-route-enter")).toContainElement(await screen.findByRole("heading", { name: "Projects" }));
+    expect(document.querySelector(".tx-route-enter")).toContainElement(await screen.findByRole("heading", { name: /^Welcome/ }));
   });
 });

@@ -11,7 +11,7 @@ export const loaders: Record<PageName, () => Promise<{ default: ComponentType }>
   login: () => import("../pages/LoginPage").then((m) => ({ default: m.LoginPage })),
   reset: () => import("../pages/ResetConfirmPage").then((m) => ({ default: m.ResetConfirmPage })),
   notFound: () => import("../pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
-  projects: () => import("../pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })),
+  workspaceHome: () => import("../pages/ProjectsPage").then((m) => ({ default: m.WorkspaceHomePage })),
   projectOverview: () => import("../pages/ProjectOverviewPage").then((m) => ({ default: m.ProjectOverviewPage })),
   projectSettings: () => import("../pages/ProjectSettingsPage").then((m) => ({ default: m.ProjectSettingsPage })),
   intake: () => import("../pages/GitHubIntakePage").then((m) => ({ default: m.GitHubIntakePage })),
@@ -27,6 +27,7 @@ export const loaders: Record<PageName, () => Promise<{ default: ComponentType }>
   report: () => import("../pages/ReportPage").then((m) => ({ default: m.ReportPage })),
   profile: () => import("../pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
   settingsModels: () => import("../pages/settings/ModelsSection").then((m) => ({ default: m.ModelsSection })),
+  settingsGitHub: () => import("../pages/settings/GitHubSection").then((m) => ({ default: m.GitHubSection })),
   settingsCodeSharing: () => import("../pages/settings/CodeSharingSection").then((m) => ({ default: m.CodeSharingSection })),
   settingsAppearance: () => import("../pages/settings/AppearanceSection").then((m) => ({ default: m.AppearanceSection })),
 };

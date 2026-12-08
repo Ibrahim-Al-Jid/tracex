@@ -31,25 +31,33 @@ test("explores the public landing then signs in on its own route", async ({ page
   await expect(page.getByRole("form", { name: "Sign in" })).toHaveCount(0);
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByLabel("Email")).toBeInViewport();
+  await expect(page.getByLabel("Username or email")).toBeInViewport();
 
-  await page.getByLabel("Email").fill("owner2@example.test");
-  await page.getByLabel("Password").fill("a long enough password");
+  await page.getByLabel("Username or email").fill("owner2@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("a long enough password");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("main").getByRole("link", { name: "Alpha" })).toBeVisible();
 });
 
 for (const [width, height] of [[1280, 720], [1366, 768]]) {
-  test(`reads the hero and the three explainer blocks without scrolling on a ${width}×${height} laptop`, async ({ page }) => {
+  test(`shows the hero artwork and the three explainer blocks on a ${width}×${height} laptop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    // The three blocks that explain the product read without a scroll. They used to fade in on a scroll timeline, so at
-    // this height they were blank until the reader scrolled, which is the one thing this test now rules out.
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    const art = page.locator(".landing-hero-art");
+    await expect(art).toBeInViewport({ ratio: 0.5 });
+    await expect(art).toHaveCSS("animation-name", "none");
+    await expect(art).toHaveCSS("position", "absolute");
+    const [headingBounds, artBounds] = await Promise.all([
+      page.getByRole("heading", { level: 1 }).boundingBox(),
+      art.boundingBox(),
+    ]);
+    expect(artBounds!.y).toBeLessThan(headingBounds!.y);
+    expect(artBounds!.y + artBounds!.height).toBeGreaterThan(headingBounds!.y + headingBounds!.height);
     for (const name of ["What you can review", "Review coverage", "Your code stays yours"]) {
-      await expect(page.getByRole("heading", { name })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("heading", { name })).toBeVisible();
       await expect(page.getByRole("heading", { name })).toHaveCSS("opacity", "1");
     }
     // Nothing about the block's visibility is tied to a scroll position: no scroll timeline, no entry animation.
@@ -62,7 +70,7 @@ for (const [width, height] of [[1280, 720], [1366, 768]]) {
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.getByRole("link", { name: "Start a review" }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByLabel("Email")).toBeInViewport();
+    await expect(page.getByLabel("Username or email")).toBeInViewport();
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeInViewport();
   });
 }

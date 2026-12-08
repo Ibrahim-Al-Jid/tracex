@@ -1,5 +1,5 @@
 import { Suspense, type ComponentType } from "react";
-import { Navigate, type RouteObject } from "react-router";
+import { Navigate, useLocation, type RouteObject } from "react-router";
 import { RequireSession } from "../features/auth/session";
 import { AppLayout } from "../layouts/AppLayout";
 import { SettingsLayout } from "../pages/SettingsLayout";
@@ -16,7 +16,7 @@ export type PageName =
   | "login"
   | "reset"
   | "notFound"
-  | "projects"
+  | "workspaceHome"
   | "projectOverview"
   | "projectSettings"
   | "intake"
@@ -32,6 +32,7 @@ export type PageName =
   | "report"
   | "profile"
   | "settingsModels"
+  | "settingsGitHub"
   | "settingsCodeSharing"
   | "settingsAppearance";
 
@@ -56,6 +57,11 @@ function page(Component: ComponentType, { transition = false }: { transition?: b
   );
 }
 
+function LegacyProjects() {
+  const { search } = useLocation();
+  return <Navigate to={`/home${search}`} replace />;
+}
+
 export function buildRoutes(pages: Pages): RouteObject[] {
   return [
     { path: "/", element: page(pages.home) },
@@ -67,11 +73,13 @@ export function buildRoutes(pages: Pages): RouteObject[] {
         {
           element: <AppLayout />,
           children: [
-            { path: "/projects", element: page(pages.projects, { transition: true }) },
+            { path: "/home", element: page(pages.workspaceHome, { transition: true }) },
+            { path: "/projects", element: <LegacyProjects /> },
             { path: "/projects/:projectId", element: <Navigate to="overview" replace /> },
             { path: "/projects/:projectId/overview", element: page(pages.projectOverview, { transition: true }) },
             { path: "/projects/:projectId/settings", element: page(pages.projectSettings, { transition: true }) },
             { path: "/projects/:projectId/intake", element: page(pages.intake, { transition: true }) },
+            { path: "/projects/:projectId/input", element: page(pages.intake, { transition: true }) },
             { path: "/projects/:projectId/reviews", element: page(pages.reviews, { transition: true }) },
             { path: "/projects/:projectId/reviews/:scanId", element: page(pages.reviewWorkspace, { transition: true }) },
             { path: "/projects/:projectId/findings", element: page(pages.findingsRedirect, { transition: true }) },
@@ -90,6 +98,7 @@ export function buildRoutes(pages: Pages): RouteObject[] {
               children: [
                 { index: true, element: <Navigate to="models" replace /> },
                 { path: "models", element: page(pages.settingsModels, { transition: true }) },
+                { path: "github", element: page(pages.settingsGitHub, { transition: true }) },
                 { path: "code-sharing", element: page(pages.settingsCodeSharing, { transition: true }) },
                 { path: "appearance", element: page(pages.settingsAppearance, { transition: true }) },
               ],

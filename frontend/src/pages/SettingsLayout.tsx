@@ -5,6 +5,7 @@ import { PageHeader } from "../components/ui/page-header";
 import { cn } from "../lib/utils";
 
 const SECTIONS = [
+  { key: "github", label: "GitHub" },
   { key: "models", label: "Models" },
   { key: "code-sharing", label: "Code sharing" },
   { key: "appearance", label: "Appearance" },
@@ -18,7 +19,7 @@ export function SettingsLayout() {
       <PageHeader
         title="Settings"
         titleId="settings-h"
-        meta="Model connections, code sharing and how the app looks."
+        meta="Account connections, models, privacy and appearance."
       />
 
       <nav aria-label="Settings sections" className="mt-4 border-b border-border">

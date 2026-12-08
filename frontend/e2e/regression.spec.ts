@@ -63,7 +63,11 @@ test("follows a running scan until it finishes, then opens the report and export
       : status()));
   });
   await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
-  await page.route("**/v1/projects/p1/scans/s1/export", (r) => r.fulfill(json(200, { format: "tracex-export-3", report })));
+  const exported = { format: "tracex-export-3", scan: { id: "s1", partial: true },
+    summary: { total_findings: 1 }, findings: [{ id: "f1", location: report.findings[0]!.locator }], report };
+  await page.route("**/v1/projects/p1/scans/s1/export", (r) => r.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(exported, null, 2) + "\n",
+  }));
 
   await page.goto("/projects/p1/scans/s1");
   await expect(page.getByRole("button", { name: "Cancel scan" })).toBeVisible();
@@ -82,7 +86,9 @@ test("follows a running scan until it finishes, then opens the report and export
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /Export JSON/ }).click();
   const file = await (await download).path();
-  expect(JSON.parse(readFileSync(file, "utf8")).format).toBe("tracex-export-3");
+  const contents = readFileSync(file, "utf8");
+  expect(contents).toContain('\n  "summary": {');
+  expect(JSON.parse(contents)).toEqual(exported);
 });
 
 test("shows a failed scan with its reason and no report link", async ({ page }) => {
@@ -110,11 +116,12 @@ test("reloads every deep link to the same screen", async ({ page }) => {
   await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
   await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: false })));
   await page.route("**/v1/github/installations", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route("**/v1/account", (r) => r.fulfill(json(200, { name: "Rana", username: "rana.dev" })));
 
   const screens: [string, string][] = [
-    ["/projects", "Projects"],
+    ["/home", "Welcome, rana.dev"],
     ["/projects/p1/overview", "Alpha"],
-    ["/projects/p1/intake", "Import from GitHub"],
+    ["/projects/p1/intake", "Input"],
     ["/projects/p1/scans/s1", "Review"],
     ["/projects/p1/reviews/s1", "Review results"],
     ["/settings/models", "Settings"],

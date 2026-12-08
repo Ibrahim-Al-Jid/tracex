@@ -1,12 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Menu } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router";
-import { logout } from "../api/client";
+import { Outlet, useMatch, useNavigate, useSearchParams } from "react-router";
+import { logout, type Project } from "../api/client";
 import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
 import { CommandPalette } from "../features/search/CommandPalette";
+import { useSession } from "../features/auth/session";
+import { ProjectForm } from "../features/projects/ProjectForm";
+import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
 import { useApiClient } from "../hooks/useApiClient";
 import { cn } from "../lib/utils";
 import { SidebarContent } from "./Sidebar";
@@ -17,9 +20,36 @@ export function AppLayout() {
   const client = useApiClient();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const activeProject = useMatch("/projects/:projectId/*");
+  const [params, setParams] = useSearchParams();
+  const newProjectInput = params.get("new");
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<Project | null>(null);
+  const { account_id } = useSession();
+  const pinKey = `tracex-pinned-projects:${account_id}`;
+  const [pinnedProjects, setPinnedProjects] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(pinKey) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
+    } catch { return []; }
+  });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(readRailCollapsed);
+
+  const pinProject = (id: string) => {
+    const next = pinnedProjects.includes(id) ? pinnedProjects.filter((item) => item !== id) : [...pinnedProjects, id];
+    setPinnedProjects(next);
+    try { localStorage.setItem(pinKey, JSON.stringify(next)); } catch { /* Pins work for this session. */ }
+  };
+  const closeCreate = () => {
+    setCreating(false);
+    if (params.has("new")) {
+      const next = new URLSearchParams(params);
+      next.delete("new");
+      setParams(next, { replace: true });
+    }
+  };
 
   const toggleRail = () => {
     const next = !railCollapsed;
@@ -55,8 +85,11 @@ export function AppLayout() {
         <SidebarContent
           collapsed={railCollapsed}
           onToggleRail={toggleRail}
-          onOpenSearch={() => setSearchOpen(true)}
           onSignOut={() => void signOut()}
+          onCreateProject={() => setCreating(true)}
+          onDeleteProject={setDeleting}
+          pinnedProjects={pinnedProjects}
+          onPinProject={pinProject}
         />
       </aside>
 
@@ -72,7 +105,7 @@ export function AppLayout() {
           >
             <Menu size={16} aria-hidden="true" />
           </Button>
-          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight"><BrandMark size={18} /> TraceX</span>
+          <BrandMark size={31} />
         </header>
 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[82rem] px-4 py-7 md:px-8 md:py-8">
@@ -85,13 +118,26 @@ export function AppLayout() {
           <h2 id="mobile-nav-h" className="sr-only">Navigation</h2>
           <SidebarContent
             onNavigate={() => setDrawerOpen(false)}
-            onOpenSearch={() => { setDrawerOpen(false); setSearchOpen(true); }}
             onSignOut={() => void signOut()}
+            onCreateProject={() => { setDrawerOpen(false); setCreating(true); }}
+            onDeleteProject={setDeleting}
+            pinnedProjects={pinnedProjects}
+            onPinProject={pinProject}
           />
         </div>
       </Dialog>
 
       <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+      {(creating || newProjectInput === "1" || newProjectInput === "source" || newProjectInput === "github") && (
+        <ProjectForm initialInput={newProjectInput === "github" ? "github" : "source"} onClose={closeCreate} />
+      )}
+      {deleting !== null && (
+        <ProjectLifecycle key={deleting.id} projectId={deleting.id} state={deleting.state} name={deleting.name}
+          confirmationOnly onCancel={() => setDeleting(null)} onDeleted={() => {
+            if (activeProject?.params.projectId === deleting.id) void navigate(`/projects/${deleting.id}/overview`, { replace: true });
+            setDeleting(null);
+          }} />
+      )}
     </div>
   );
 }

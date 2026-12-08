@@ -53,12 +53,11 @@ describe("the rail (B1)", () => {
 
     await waitFor(() => expect(rail()).toHaveClass("w-16"));
     // 64px of icons: the marks stay, and each one keeps its name for a screen reader and for a pointer.
-    expect(await screen.findByRole("link", { name: "Projects" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "New Project" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add project" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
     // The recent projects list is not in the rail: a list of truncated names in 64px is a list of guesses.
-    expect(screen.queryByText("Recent projects")).toBeNull();
+    expect(screen.queryByText("Projects")).toBeNull();
   });
 
   it("expands from the rail and remembers it", async () => {
@@ -69,6 +68,6 @@ describe("the rail (B1)", () => {
 
     await waitFor(() => expect(rail()).toHaveClass("w-60"));
     expect(window.localStorage.getItem("tracex.rail.collapsed")).toBe("false");
-    expect(screen.getByText("Recent projects")).toBeInTheDocument();
+    expect(screen.getByText("Projects")).toBeInTheDocument();
   });
 });

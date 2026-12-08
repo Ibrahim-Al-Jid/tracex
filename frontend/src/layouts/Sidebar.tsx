@@ -1,4 +1,6 @@
-import { FolderKanban, FolderPlus, PanelLeftClose, PanelLeftOpen, Search, Settings2 } from "lucide-react";
+import { Ellipsis, Folder, FolderKanban, GitBranch, House, PanelLeftClose, PanelLeftOpen, Pin, Plus, Settings2, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import type { Project } from "../api/client";
 import { Link, NavLink, useMatch } from "react-router";
 import { BrandMark } from "../components/BrandMark";
 import { AccountMenu } from "../features/account/AccountMenu";
@@ -41,86 +43,100 @@ function NavRow({
 /**
  * The navigation rail. Shared by the desktop rail and the mobile drawer so the two never drift.
  *
- * Collapsed, it is 64px of icons: the marks stay where a reader learned them and the recent projects go, since the
- * projects screen lists them and a list of truncated names in 64px is a list of guesses.
+ * The collapsed rail keeps the add action accessible and gives project names the space of the expanded rail.
  */
 export function SidebarContent({
   onNavigate,
-  onOpenSearch,
   onSignOut,
+  onCreateProject,
+  onDeleteProject,
+  pinnedProjects,
+  onPinProject,
   collapsed = false,
   onToggleRail,
 }: {
   onNavigate?: () => void;
-  onOpenSearch: () => void;
   onSignOut: () => void;
+  onCreateProject: () => void;
+  onDeleteProject: (project: Project) => void;
+  pinnedProjects: readonly string[];
+  onPinProject: (id: string) => void;
   collapsed?: boolean;
   onToggleRail?: () => void;
 }) {
   const projects = useProjects();
   const match = useMatch("/projects/:projectId/*");
   const activeId = match?.params.projectId ?? null;
-  const recent = (projects.data?.items ?? []).slice(0, 6);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const idPrefix = useId();
+  const recent = (projects.data?.items ?? []).filter((p) => p.state === "active")
+    .sort((a, b) => Number(pinnedProjects.includes(b.id)) - Number(pinnedProjects.includes(a.id))
+      || b.created_at.localeCompare(a.created_at));
 
   return (
     <div className={cn("tx-rail-content flex h-full flex-col py-4", collapsed ? "px-2" : "px-3.5")}>
       <div className={cn("flex items-center gap-2.5 pt-1.5 pb-3", collapsed ? "justify-center px-0" : "px-2")}>
-        <BrandMark size={27} />
-        {!collapsed && <span className="tx-wordmark text-xl font-bold tracking-tight" aria-label="TraceX">Trace<span>X</span></span>}
+        <BrandMark size={collapsed ? 29 : 62} />
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenSearch}
-        title={collapsed ? "Search" : undefined}
-        className={cn(
-          "tx-rail-search mt-3 flex h-10 w-full items-center gap-2 rounded-md border text-left text-xs",
-          collapsed ? "justify-center px-0" : "px-2.5",
-        )}
-      >
-        <Search size={14} aria-hidden="true" />
-        <span className={cn("flex-1", collapsed && "sr-only")}>Search</span>
-        {!collapsed && <kbd aria-hidden="true" className="rounded border border-border px-1 py-0.5 font-mono text-xs">{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"}</kbd>}
-      </button>
-
-      <nav aria-label="Primary" className="mt-5 space-y-1">
-        <NavRow to="/projects" icon={FolderKanban} collapsed={collapsed} onNavigate={onNavigate}>Projects</NavRow>
-        {/* An action, not a place, so it is a link that never claims to be the current section. */}
-        <Link
-          to="/projects?new=1"
-          onClick={onNavigate}
-          title={collapsed ? "New Project" : undefined}
-          className={cn("tx-rail-link flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm", collapsed && "justify-center px-0")}
-        >
-          <FolderPlus size={16} aria-hidden="true" className="shrink-0" />
-          <span className={cn(collapsed && "sr-only")}>New Project</span>
-        </Link>
-        <NavRow to="/settings" icon={Settings2} collapsed={collapsed} onNavigate={onNavigate}>Settings</NavRow>
+      <nav aria-label="Primary" className="mt-3 space-y-1">
+        <NavRow to="/home" icon={House} collapsed={collapsed} onNavigate={onNavigate}>Home</NavRow>
       </nav>
 
-      {!collapsed && <div className="mt-7 min-h-0 flex-1 overflow-y-auto">
-        <p className="px-2 text-xs font-medium tracking-wider text-fg-subtle uppercase">Recent projects</p>
-        <ul className="mt-1 space-y-0.5">
-          {recent.map((p) => (
-            <li key={p.id}>
-              <NavLink
-                to={`/projects/${p.id}/overview`}
-                onClick={onNavigate}
-                className={cn(
-                  "tx-rail-link flex min-h-9 items-center gap-2 rounded-md px-3 text-sm",
-                  p.id === activeId && "tx-rail-link--recent",
+      <section aria-label="Projects" className="mt-5 flex min-h-0 flex-1 flex-col">
+        <div className={cn("flex items-center justify-between px-2", collapsed && "justify-center px-0")}>
+          {!collapsed && <h2 className="text-xs font-semibold text-fg-muted">Projects</h2>}
+          <button type="button" aria-label="Add project" title="Add project" onClick={onCreateProject}
+            className="tx-rail-link grid size-9 shrink-0 place-items-center rounded-md">
+            <Plus size={20} aria-hidden="true" />
+          </button>
+        </div>
+        {!collapsed && <ul className="mt-0.5 min-h-0 space-y-0.5 overflow-y-auto px-0.5 py-0.5">
+          {recent.map((p) => {
+            const base = `/projects/${p.id}`;
+            const expanded = openMenu === p.id;
+            const pinned = pinnedProjects.includes(p.id);
+            const actionId = `${idPrefix}-${p.id}`;
+            const navigate = () => { setOpenMenu(null); onNavigate?.(); };
+            return (
+              <li key={p.id} onKeyDown={(event) => { if (event.key === "Escape") setOpenMenu(null); }}>
+                <div className={cn("flex items-center rounded-md", p.id === activeId && "tx-rail-link--recent")}>
+                  <NavLink to={`${base}/overview`} onClick={navigate}
+                    className="tx-rail-link flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-sm">
+                    <Folder size={14} aria-hidden="true" className="shrink-0" />
+                    <span className="truncate">{p.name}</span>
+                    {pinned && <Pin size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />}
+                  </NavLink>
+                  <button type="button" aria-label={`Actions for ${p.name}`} aria-expanded={expanded}
+                    aria-controls={expanded ? actionId : undefined} onClick={() => setOpenMenu(expanded ? null : p.id)}
+                    className="tx-rail-link mr-1 grid size-8 shrink-0 place-items-center rounded-md">
+                    <Ellipsis size={16} aria-hidden="true" />
+                  </button>
+                </div>
+                {expanded && (
+                  <div id={actionId} className="tx-panel ml-3 mt-1 space-y-0.5 p-1">
+                    <button type="button" className="tx-rail-link flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-sm"
+                      onClick={() => { onPinProject(p.id); setOpenMenu(null); }}>
+                      <Pin size={14} aria-hidden="true" /> {pinned ? "Unpin" : "Pin"}
+                    </button>
+                    <Link to={`${base}/settings`} onClick={navigate} className="tx-rail-link flex min-h-8 items-center gap-2 rounded-md px-2 text-sm">
+                      <Settings2 size={14} aria-hidden="true" /> Project settings
+                    </Link>
+                    <Link to={`${base}/intake`} onClick={navigate} className="tx-rail-link flex min-h-8 items-center gap-2 rounded-md px-2 text-sm">
+                      <GitBranch size={14} aria-hidden="true" /> Import from GitHub
+                    </Link>
+                    <button type="button" className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-danger hover:bg-danger-soft"
+                      onClick={() => { navigate(); onDeleteProject(p); }}>
+                      <Trash2 size={14} aria-hidden="true" /> Delete project
+                    </button>
+                  </div>
                 )}
-              >
-                <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", p.state === "active" ? "bg-ok" : "bg-fg-subtle")} />
-                <span className="truncate">{p.name}</span>
-              </NavLink>
-            </li>
-          ))}
+              </li>
+            );
+          })}
           {projects.isSuccess && recent.length === 0 && <li className="px-2 py-1 text-sm text-fg-subtle">No projects yet</li>}
-        </ul>
-      </div>}
-
-      {collapsed && <div className="min-h-0 flex-1" />}
+        </ul>}
+      </section>
 
       {onToggleRail !== undefined && (
         <button

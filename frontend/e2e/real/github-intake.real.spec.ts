@@ -1,12 +1,6 @@
 import { createProject, expect, registerAccount, signInAs, test } from "./support";
 
-/**
- * The GitHub intake screen against the real API (B7). The CI stack has no GitHub App configured and no network route
- * to GitHub, so both the account list and the registration answer 503 "GitHub could not be reached." These journeys
- * prove what the screen does with those real answers: it reports them instead of waiting, it keeps the numeric
- * installation id behind connection troubleshooting, and it refuses an id that is not a number before any request.
- * They do not import a repository from GitHub; no journey in this suite does.
- */
+// The CI stack exercises the callback setup error without GitHub credentials.
 let email = "";
 test.beforeAll(async ({ request }) => {
   email = await registerAccount(request, "intake");
@@ -15,7 +9,7 @@ test.beforeAll(async ({ request }) => {
 test("reaches the intake screen from the workspace and reports that GitHub is not reachable", async ({ page }) => {
   await signInAs(page, email);
   await createProject(page, "e2e-intake");
-  await page.getByRole("link", { name: "Import from GitHub" }).click();
+  await page.getByRole("link", { name: "GitHub repositories" }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/intake$/);
   await expect(page.getByRole("heading", { name: "Import from GitHub" })).toBeVisible();
 
@@ -31,20 +25,14 @@ test("reaches the intake screen from the workspace and reports that GitHub is no
   await expect(page.getByRole("heading", { name: "Import from GitHub" })).toBeVisible();
 });
 
-test("refuses a bad installation id, and reports the real answer when GitHub is not reachable", async ({ page }) => {
+test("starts the GitHub App flow and explains missing server configuration", async ({ page }) => {
   await signInAs(page, email);
   await page.getByRole("main").getByRole("link", { name: "e2e-intake" }).click();
-  await page.getByRole("link", { name: "Import from GitHub" }).click();
-
-  // The id form lives behind connection troubleshooting now, so it is opened rather than sitting in the normal path.
-  await page.getByText("Connection troubleshooting: register an installation id").click();
-  await page.getByLabel("Installation id").fill("not-a-number");
-  await page.getByRole("button", { name: "Register installation" }).click();
-  await expect(page.getByText("Use the numeric installation id GitHub shows for the App.")).toBeVisible();
-
-  await page.getByLabel("Installation id").fill("188919860");
-  await page.getByRole("button", { name: "Register installation" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "GitHub could not be reached." }).first()).toBeVisible();
-  // Nothing was connected, so the import is still unavailable.
+  await page.getByRole("link", { name: "Input", exact: true }).click();
+  await page.getByRole("link", { name: "GitHub repositories" }).click();
+  await expect(page.getByLabel("Installation id")).toHaveCount(0);
+  await page.getByRole("link", { name: "Connect GitHub" }).click();
+  await expect(page).toHaveURL(/github_error=github_not_configured/);
+  await expect(page.getByRole("alert")).toContainText("GitHub App credentials are missing");
   await expect(page.getByRole("button", { name: "Import repository" })).toBeDisabled();
 });
