@@ -5,14 +5,14 @@ the blueprints; this is what is true of the tree.
 
 ## Where things are
 
-- `frontend/src/styles/tokens.css` holds every colour, radius and shadow as a custom property, in a light and a dark
+- `frontend/src/design-system/tokens.css` holds every colour, radius and shadow as a custom property, in a light and a dark
   set. Nothing outside this file names a colour. A colour that changes in one place is a colour that cannot drift.
-- `frontend/src/components/ui` holds the primitives: button, badge, panel, toast, and the rest. A screen composes
+- `frontend/src/shared/ui` holds the primitives: button, badge, panel, toast, and the rest. A screen composes
   these rather than restyling a `div`.
-- `frontend/src/app/routes.tsx` is the route tree, defined once.
-- `frontend/src/app/router.tsx` builds that tree with each page loaded as its own chunk. This is the router that
+- `frontend/src/app/router/routes.tsx` is the route tree, defined once.
+- `frontend/src/app/router/router.tsx` builds that tree with each page loaded as its own chunk. This is the router that
   ships.
-- `frontend/src/app/router.eager.tsx` builds the same tree with the pages already loaded, for the unit tests, which
+- `frontend/src/app/router/router.eager.tsx` builds the same tree with the pages already loaded, for the unit tests, which
   render a screen and read it in the same turn.
 - `frontend/e2e` holds the browser journeys, which answer the API by route interception and need no backend.
 
@@ -46,8 +46,8 @@ that opens something looks clickable, and a panel that does nothing does not.
 ## Loading
 
 Each page is its own chunk, so opening the workspace does not download the settings screens and the landing page does
-not download the review workspace. The tree is defined once in `frontend/src/app/routes.tsx` and built from a map of
-pages, so the shipped router and the test router cannot disagree; `frontend/src/app/routes.test.tsx` asserts that they
+not download the review workspace. The tree is defined once in `frontend/src/app/router/routes.tsx` and built from a map of
+pages, so the shipped router and the test router cannot disagree; `frontend/src/app/router/routes.test.tsx` asserts that they
 expose the same paths, render the same kind of thing at each path, and that every chunk resolves to the component the
 tests render.
 
