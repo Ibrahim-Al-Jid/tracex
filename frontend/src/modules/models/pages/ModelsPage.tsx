@@ -1,4 +1,4 @@
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { ModelsSection } from "./ModelsSection";
 
 export function ModelsPage() {

@@ -3,7 +3,7 @@ import { ChevronRight, FolderGit2 } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { cn } from "../../../shared/utilities/utils";
 import { describeError } from "../../../shared/utilities/errors";
 import { useProject } from "../../projects/hooks";

@@ -5,7 +5,7 @@ import { ChevronRight, Pencil } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Button } from "../../../shared/ui/forms/button";
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useProject } from "../hooks";
 import { ProjectTabs } from "../ProjectTabs";
 import { RenameProjectDialog } from "../RenameProjectDialog";

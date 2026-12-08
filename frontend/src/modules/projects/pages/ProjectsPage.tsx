@@ -1,7 +1,7 @@
 import { Label, ListBox, Select } from "@heroui/react";
 import { Folder, Plus, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { Button } from "../../../shared/ui/forms/button";

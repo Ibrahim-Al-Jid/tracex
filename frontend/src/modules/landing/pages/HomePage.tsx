@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowRight, Braces, FileCheck2, GitBranch, Layers3, LockKeyhole, ScanLine } from "lucide-react";
 import { Link } from "react-router";
-import { BrandMark } from "../../../shared/components/BrandMark";
+import { BrandMark } from "../../../shared/ui/data-display/brand-mark";
 import "../styles/landing.css";
 
 const capabilities = [

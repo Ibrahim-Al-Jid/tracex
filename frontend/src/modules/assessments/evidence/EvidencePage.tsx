@@ -7,7 +7,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { useToast } from "../../../shared/ui/feedback/toast";
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { ReviewSelector, reviewLabel, useSelectedReview } from "../history/ReviewSelector";
 import { useEvidenceRow, useEvidenceRows } from "./hooks";
 import { EvidenceDetails } from "./EvidenceDetails";

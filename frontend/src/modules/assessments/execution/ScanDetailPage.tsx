@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { Button } from "../../../shared/ui/forms/button";
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useProject } from "../../projects/hooks";
 import { ProjectTabs } from "../../projects/ProjectTabs";
 import { useCancelScan, useScanStatus } from "./hooks";
