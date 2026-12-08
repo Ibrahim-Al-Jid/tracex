@@ -13,7 +13,7 @@ import { useProject } from "../../projects/hooks";
 import { useReport } from "../reports/hooks";
 import { ReviewResults } from "./ReviewResults";
 import { formatDate } from "../../../shared/utilities/date";
-import { exportReport } from "../reports/api";
+import { exportReport, exportReportPdf } from "../reports/api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { describeError } from "../../../shared/utilities/errors";
 
@@ -27,7 +27,19 @@ export function ReviewWorkspacePage() {
   const project = useProject(projectId);
   const q = useReport(projectId, scanId);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"json" | "pdf" | null>(null);
+
+  async function download(format: "json" | "pdf") {
+    setExportError(null);
+    setExporting(format);
+    try {
+      await (format === "pdf" ? exportReportPdf : exportReport)(client, projectId, scanId);
+    } catch {
+      setExportError(`The ${format.toUpperCase()} export could not be downloaded. Try again.`);
+    } finally {
+      setExporting(null);
+    }
+  }
 
   const breadcrumb = (
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
@@ -93,19 +105,11 @@ export function ReviewWorkspacePage() {
           <Button variant="outline" size="sm" asChild>
             <Link to={`/projects/${projectId}/scans/${scanId}`}>What this review did</Link>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={exporting}
-            onClick={() => {
-              setExportError(null);
-              setExporting(true);
-              exportReport(client, projectId, scanId)
-                .catch(() => setExportError("The export could not be downloaded. Try again."))
-                .finally(() => setExporting(false));
-            }}
-          >
-            <Download size={14} aria-hidden="true" /> {exporting ? "Exporting..." : "Export JSON"}
+          <Button variant="outline" size="sm" disabled={exporting !== null} onClick={() => void download("json")}>
+            {exporting === "json" ? "Exporting..." : "Export JSON"}
+          </Button>
+          <Button size="sm" disabled={exporting !== null} onClick={() => void download("pdf")}>
+            <Download size={14} aria-hidden="true" /> {exporting === "pdf" ? "Exporting PDF..." : "Export PDF"}
           </Button>
           </>
         }

@@ -330,7 +330,7 @@ describe("report screen (B3)", () => {
     expect(screen.getByRole("heading", { name: "Model use" })).toBeInTheDocument();
     expect(screen.getByText(/fake \(fake-small\): 8 calls, 20,846 tokens\./)).toBeInTheDocument();
     // A failed check is a failure, not a neutral chip.
-    expect(screen.getByText("failed", { selector: "td span" })).toHaveClass("text-danger");
+    expect(screen.getByText("failed", { selector: "td span" }).closest("[data-tone]")).toHaveClass("text-danger");
   });
 
   it("leaves out the sections the report has nothing for", async () => {

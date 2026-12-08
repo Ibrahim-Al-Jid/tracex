@@ -113,7 +113,7 @@ describe("reviews list", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Reviews" })).toBeInTheDocument();
     expect(await screen.findByText("No reviews yet")).toBeInTheDocument();
     const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
-    expect(sections.getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
+    expect(sections.getByRole("link", { name: "Assessments" })).toHaveAttribute("aria-current", "page");
   });
 
   it("says there are no reviews yet and offers the overview", async () => {

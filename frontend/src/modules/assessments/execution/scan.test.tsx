@@ -57,6 +57,8 @@ describe("scan detail (B2)", () => {
     expect(screen.getByText("Source prepared.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
+    const confirmation = await screen.findByRole("alertdialog", { name: "Cancel this scan?" });
+    await userEvent.click(within(confirmation).getByRole("button", { name: "Confirm cancellation" }));
     await waitFor(() => expect(calls).toContain("POST /v1/projects/p1/scans/s1/cancel"));
   });
 

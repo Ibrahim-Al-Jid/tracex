@@ -72,3 +72,13 @@ export async function exportReport(client: ApiClient, projectId: string, scanId:
   const blob = await client.getDocument(`/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/export`);
   saveDocument(blob, `tracex-${scanId}.json`);
 }
+
+/** The report API renders this PDF from the saved review. */
+export async function exportReportPdf(client: ApiClient, projectId: string, scanId: string): Promise<void> {
+  const blob = await client.getDocument(
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/report.pdf`,
+    "application/pdf",
+  );
+  if (blob.type.split(";", 1)[0] !== "application/pdf") throw new Error("invalid_pdf_response");
+  saveDocument(blob, `tracex-${scanId}.pdf`);
+}
