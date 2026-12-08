@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { ApiError, createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../shared/api/client";
+import { ApiError } from "../../shared/api/errors";
+import { createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
 import { describeError } from "../../shared/utilities/errors";
-import { readEveryPage } from "../../shared/utilities/pages";
+import { readEveryPage } from "../../shared/api/pagination";
 import { useSession } from "../authentication/session";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
 
@@ -18,14 +19,14 @@ export function useProjects() {
   const { account_id } = useSession();
   return useQuery({
     queryKey: projectKeys.all(account_id),
-    queryFn: async () => ({ items: await readEveryPage((cursor) => listProjects(client, cursor)), next_cursor: null }),
+    queryFn: async ({ signal }) => ({ items: await readEveryPage((cursor) => listProjects(client, cursor, signal)), next_cursor: null }),
   });
 }
 
 export function useProject(id: string) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: projectKeys.one(account_id, id), queryFn: () => getProject(client, id) });
+  return useQuery({ queryKey: projectKeys.one(account_id, id), queryFn: ({ signal }) => getProject(client, id, signal) });
 }
 
 /**
@@ -40,7 +41,7 @@ export function usePrefetchProject() {
     (id: string) => {
       void qc.prefetchQuery({
         queryKey: projectKeys.one(account_id, id),
-        queryFn: () => getProject(client, id),
+        queryFn: ({ signal }) => getProject(client, id, signal),
         staleTime: 30_000,
       });
     },
