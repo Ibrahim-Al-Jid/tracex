@@ -122,7 +122,7 @@ describe("deleting and restoring a project", () => {
 
   it("says the restore window has closed and stops offering a restore", async () => {
     setup({
-      "POST /v1/projects/p1/restore": json(410, { code: "restore_window_closed", message: "The restore window has closed." }),
+      "POST /v1/projects/p1/restore": json(410, { code: "restore_window_closed", message: "Synthetic sensitive marker\ninternal detail" }),
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
@@ -135,6 +135,8 @@ describe("deleting and restoring a project", () => {
     expect(await screen.findByText("This project cannot be brought back.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Restore project" })).not.toBeInTheDocument();
     // The note that opened this screen is dropped, so a later visit does not offer the same dead restore again.
-    await waitFor(() => expect(restoreWindowFor("p1")).toBeNull());
+    await waitFor(() => expect(restoreWindowFor("acc-1", "p1")).toBeNull());
+    expect(document.body).not.toHaveTextContent("Synthetic sensitive marker");
+    expect(JSON.stringify(sessionStorage)).not.toContain("Synthetic sensitive marker");
   });
 });

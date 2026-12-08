@@ -1,5 +1,6 @@
 // Owner 2, B4: create a model connection. The key is write-only and cleared after submit.
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "../../shared/ui/forms/button";
@@ -18,19 +19,24 @@ type Values = z.infer<typeof schema>;
 export function ConnectionForm({ onReady }: { onReady?: (id: string) => void }) {
   const { create, verify } = useConnectionMutations();
   const providers = useModelProviders();
+  const [saveError, setSaveError] = useState<string | null>(null);
   const offered = providers.data?.items ?? [];
   // The form starts empty: a default provider is a value nobody chose, and "fake" is not a provider a reader can use.
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { provider: "" } });
   return (
     <form className="mt-4 max-w-md space-y-3" noValidate onSubmit={handleSubmit(async (v) => {
+      setSaveError(null);
+      verify.reset();
       try {
         const saved = await create.mutateAsync(v);
         reset({ provider: v.provider, api_key: "" });
         create.reset();
         const result = await verify.mutateAsync(saved.id);
         if (result.status === "ready") onReady?.(saved.id);
-      } catch {
-        // The form or the connection row displays the corresponding error.
+      } catch (error) {
+        setSaveError(describeError(error));
+      } finally {
+        create.reset();
       }
     })}>
       <div>
@@ -65,8 +71,7 @@ export function ConnectionForm({ onReady }: { onReady?: (id: string) => void }) 
         <p id="api-key-hint" className="mt-1 text-xs text-fg-subtle">At least 8 characters. The key is never stored in this browser.</p>
         {errors.api_key && <p role="alert" className="mt-1 text-xs text-danger">{errors.api_key.message}</p>}
       </div>
-      {create.isError && <p role="alert" className="text-xs text-danger">{describeError(create.error)}</p>}
-      {verify.isError && <p role="alert" className="text-xs text-danger">{describeError(verify.error)}</p>}
+      {saveError && <p role="alert" className="text-xs text-danger">{saveError}</p>}
       <Button type="submit" disabled={create.isPending || verify.isPending}>
         {verify.isPending ? "Verifying…" : "Add connection"}
       </Button>

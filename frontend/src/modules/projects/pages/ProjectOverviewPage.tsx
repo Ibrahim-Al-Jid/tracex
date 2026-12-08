@@ -8,6 +8,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
 import { useScans } from "../../assessments/execution/hooks";
+import { useSession } from "../../authentication/session";
 import { useArtifacts } from "../../intake/archive/hooks";
 import { useAssets } from "../../intake/assets/hooks";
 import { LatestProjectReview } from "../components/LatestProjectReview";
@@ -25,16 +26,17 @@ export function ProjectOverviewPage() {
 
 function ProjectOverview({ projectId }: { projectId: string }) {
   const { search } = useLocation();
+  const { account_id } = useSession();
   const project = useProject(projectId);
   const artifacts = useArtifacts(projectId);
   const scans = useScans(projectId);
   const assets = useAssets(projectId);
   // A deleted project stops being readable, so the restore window is what the delete noted, not something this page can
   // read back: the 404 below is what says the project is in its window.
-  const deletion = restoreWindowFor(projectId);
+  const deletion = restoreWindowFor(account_id, projectId);
   // A restore that was refused has no window left to read, but the refusal is what this screen has to say, so it keeps
   // the reader here instead of dropping them on the 404 below.
-  const refusal = refusalFor(projectId);
+  const refusal = refusalFor(account_id, projectId);
 
   if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
   // Only a delete made in this tab opens this screen: a project that was never readable is not one being deleted.
@@ -70,7 +72,7 @@ function ProjectOverview({ projectId }: { projectId: string }) {
       </nav>
 
       <header className="tx-panel mt-3 flex flex-wrap items-center gap-4 bg-linear-to-br from-accent-soft to-surface p-4 sm:p-6">
-        <span className="tx-icon-tile size-11 shrink-0"><FolderKanban size={22} aria-hidden="true" /></span>
+        <span className="tx-icon-tile size-11 shrink-0"><FolderKanban size={20} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1 basis-40">
           <h1 id="overview-h" className="tx-page-title">{p.name}</h1>
           <div className="tx-page-meta mt-2">

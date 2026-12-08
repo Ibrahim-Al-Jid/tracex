@@ -153,4 +153,17 @@ describe("add model connection form (B7)", () => {
     expect(await screen.findByText("This provider is not supported. (ref req-8)")).toBeInTheDocument();
     expect(screen.getByLabelText("API key")).toHaveValue("sk-test-123456");
   });
+
+  it("does not display or persist credential details echoed in an error envelope", async () => {
+    const key = "synthetic-credential-marker";
+    setup({ ...base, "POST /v1/model-connections": json(502, {
+      code: "provider_failure", message: `internal diagnostic\ncredential=${key}`, request_id: `trace\n${key}`,
+    }) });
+    await chooseProvider();
+    await userEvent.type(await screen.findByLabelText("API key"), key);
+    await add();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The model connection could not be saved.");
+    expect(document.body).not.toHaveTextContent(key);
+    expect(JSON.stringify({ local: localStorage, session: sessionStorage })).not.toContain(key);
+  });
 });
