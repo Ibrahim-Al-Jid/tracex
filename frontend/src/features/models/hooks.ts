@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createConnection, listConnections, listModelProviders, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "../../api/client";
+import { createConnection, listConnectionModels, listConnections, listModelProviders, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
 
@@ -7,6 +7,18 @@ export function useConnections() {
   const client = useApiClient();
   const { account_id } = useSession();
   return useQuery({ queryKey: ["account", account_id, "model-connections"], queryFn: () => listConnections(client) });
+}
+
+export function useModelCatalogue(connectionId: string | null) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: ["account", account_id, "model-connections", connectionId, "models"],
+    queryFn: () => listConnectionModels(client, connectionId ?? ""),
+    enabled: connectionId !== null,
+    retry: false,
+    staleTime: 60_000,
+  });
 }
 
 /** The provider ids the deployment accepts. Nothing is offered until the list arrives, so a form cannot invent one. */
@@ -28,7 +40,7 @@ export function useConnectionMutations() {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["account", account_id, "model-connections"] });
   return {
-    create: useMutation({ mutationFn: (b: ConnectionBody) => createConnection(client, b), onSuccess: refresh }),
+    create: useMutation({ mutationFn: (b: ConnectionBody) => createConnection(client, b), onSuccess: refresh, gcTime: 0 }),
     rotate: useMutation({
       mutationFn: ({ id, body }: { id: string; body: RotateConnectionBody }) => rotateConnection(client, id, body),
       onSuccess: refresh,

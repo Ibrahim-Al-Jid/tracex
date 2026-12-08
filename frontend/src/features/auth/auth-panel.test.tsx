@@ -29,28 +29,32 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
 const click = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 
 describe("sign-in panel, the cases B5 and B6 left out (B7)", () => {
-  it("refuses an email that is not an address, before any request", async () => {
-    const { calls } = setup();
-    await userEvent.type(await screen.findByLabelText("Email"), "ann@");
-    await userEvent.type(screen.getByLabelText("Password"), "whatever it is");
+  it("sends a username through the login request", async () => {
+    let body: unknown;
+    setup({ "POST /auth/login": (init) => {
+      body = JSON.parse(init.body as string);
+      return json(401, { code: "unauthenticated", message: "Credentials are incorrect.", request_id: "r-user" });
+    } });
+    await userEvent.type(await screen.findByLabelText("Username or email"), "ann.dev");
+    await userEvent.type(screen.getByLabelText("Password"), "sample password");
     await click("Sign in");
-    expect(await screen.findByText("Enter a valid email.")).toBeInTheDocument();
-    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+    await screen.findByText(/Credentials are incorrect/);
+    expect(body).toEqual({ identifier: "ann.dev", password: "sample password" });
   });
 
   it("marks the empty fields invalid and announces each message once", async () => {
     setup();
     await click("Sign in");
-    expect(await screen.findByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(await screen.findByLabelText("Username or email")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Enter your email.", "Enter your password."]);
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Enter your username or email.", "Enter your password."]);
   });
 
   it("does not hold a short password against sign-in, only against registration", async () => {
     const { router } = setup({
       "POST /auth/login": json(401, { code: "unauthenticated", message: "Email or password is incorrect.", request_id: "r1" }),
     });
-    await userEvent.type(await screen.findByLabelText("Email"), "ann@example.test");
+    await userEvent.type(await screen.findByLabelText("Username or email"), "ann@example.test");
     await userEvent.type(screen.getByLabelText("Password"), "short");
     await click("Sign in");
     expect(await screen.findByText(/incorrect/)).toBeInTheDocument();
@@ -62,6 +66,7 @@ describe("sign-in panel, the cases B5 and B6 left out (B7)", () => {
     const { calls } = setup({ "POST /auth/register": json(409, { code: "conflict", message: "That email is taken.", request_id: "r2" }) });
     await click("Create an account");
     await userEvent.type(await screen.findByLabelText("Email"), "new@example.test");
+    await userEvent.type(screen.getByLabelText("Username"), "new.user");
     await userEvent.click(screen.getByLabelText("Password"));
     await userEvent.paste("p".repeat(129));
     await click("Create account");
@@ -90,9 +95,9 @@ describe("sign-in panel, the cases B5 and B6 left out (B7)", () => {
   it("drops a validation error when the person switches mode", async () => {
     setup();
     await click("Sign in");
-    await screen.findByText("Enter your email.");
+    await screen.findByText("Enter your username or email.");
     await click("Create an account");
-    expect(screen.queryByText("Enter your email.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Enter your username or email.")).not.toBeInTheDocument();
   });
 
   it("asks for a valid email before a reset request is sent", async () => {
@@ -107,7 +112,7 @@ describe("sign-in panel, the cases B5 and B6 left out (B7)", () => {
   it("sets autocomplete so a password manager offers the right thing in each mode", async () => {
     setup();
     expect(await screen.findByLabelText("Password")).toHaveAttribute("autocomplete", "current-password");
-    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
+    expect(screen.getByLabelText("Username or email")).toHaveAttribute("autocomplete", "username");
     await click("Create an account");
     expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "new-password");
   });

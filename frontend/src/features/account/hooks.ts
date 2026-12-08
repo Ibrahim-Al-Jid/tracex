@@ -1,9 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getCodeSharing, setCodeSharing } from "../../api/client";
+import { editProfile, getAccount, getCodeSharing, setAccountModel, setCodeSharing, type AccountModel } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
 
 export const codeSharingKey = (account: string) => ["account", account, "code-sharing"] as const;
+const accountKey = (account: string) => ["account", account, "profile"] as const;
+
+export function useAccount() {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({ queryKey: accountKey(account_id), queryFn: () => getAccount(client), retry: false });
+}
+
+export function useAccountMutations() {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return {
+    profile: useMutation({
+      mutationFn: (body: { name: string; username: string }) => editProfile(client, body),
+      onSuccess: (data) => qc.setQueryData(accountKey(account_id), data),
+    }),
+    defaultModel: useMutation({
+      mutationFn: (preference: AccountModel | null) => setAccountModel(client, preference),
+      onSuccess: (data) => qc.setQueryData(accountKey(account_id), data),
+    }),
+  };
+}
 
 export function useCodeSharing() {
   const client = useApiClient();

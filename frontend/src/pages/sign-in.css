@@ -1,0 +1,112 @@
+.login-page[data-auth-mode="signin"] {
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 30% 54%, var(--workspace-glow), transparent 53rem), var(--color-canvas);
+}
+
+[data-auth-mode="signin"] .landing-auth {
+  border-color: var(--workspace-edge);
+  box-shadow: 0 1.35rem 4rem color-mix(in srgb, black 30%, transparent), 0 0 3.5rem var(--workspace-glow);
+}
+
+[data-auth-mode="signin"] .auth-visual {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at center, var(--workspace-glow), transparent 68%),
+    radial-gradient(circle, var(--workspace-edge) .7px, transparent 1px) center / 1rem 1rem,
+    var(--color-surface);
+}
+
+.auth-orbit { display: none; }
+
+[data-auth-mode="signin"] .auth-orbit {
+  position: absolute;
+  z-index: -1;
+  display: block;
+  width: 80%;
+  max-width: 21rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--workspace-edge);
+  border-radius: 50%;
+  box-shadow: 0 0 0 .9rem var(--workspace-glow), inset 0 0 2rem var(--workspace-glow);
+}
+
+.auth-orbit::before {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid transparent;
+  border-top-color: var(--color-accent);
+  border-radius: inherit;
+  content: "";
+  animation: auth-spin 8s linear infinite;
+}
+
+[data-auth-mode="signin"] .login-art {
+  width: min(100%, 27rem);
+  filter: drop-shadow(0 .45rem 1rem var(--workspace-glow));
+  animation: auth-float 5s ease-in-out infinite;
+}
+
+[data-auth-mode="signin"] .landing-auth-form {
+  background: radial-gradient(ellipse at 100% 0, var(--workspace-glow), transparent 65%), var(--color-surface);
+}
+
+.auth-password-field { position: relative; }
+
+.auth-password-field input { padding-inline-end: 3rem; }
+
+.landing-auth .auth-password-toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: .15rem;
+  display: grid;
+  width: 2.65rem;
+  place-items: center;
+  border-radius: .5rem;
+}
+
+.landing-auth .auth-password-toggle:focus-visible { outline-offset: -3px; }
+
+.login-page[data-auth-mode="signin"] .auth-submit {
+  color: var(--color-accent-fg);
+  transition: box-shadow 180ms ease, filter 180ms ease, transform 180ms ease;
+}
+
+[data-auth-mode="signin"] .auth-submit:is(:hover, :focus-visible, :active, [data-pending="true"]) {
+  box-shadow: 0 0 0 2px var(--workspace-edge), 0 0 1.4rem color-mix(in srgb, var(--color-accent) 48%, transparent);
+}
+
+[data-auth-mode="signin"] .auth-submit:active { transform: scale(.985); }
+
+[data-auth-mode="signin"] .auth-submit[data-pending="true"] { filter: brightness(1.13); }
+
+.auth-submit-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-inline-end-color: currentColor;
+  border-radius: 50%;
+  animation: auth-spin .75s linear infinite;
+}
+
+@keyframes auth-spin { to { transform: rotate(1turn); } }
+
+@keyframes auth-float { 50% { transform: translateY(-.55rem); } }
+
+@media (max-width: 47rem) {
+  .login-page[data-auth-mode="signin"] .login-main { padding-block: .5rem 2rem; }
+  [data-auth-mode="signin"] .auth-visual {
+    display: grid;
+    min-height: 8rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+  [data-auth-mode="signin"] .login-art { width: min(64%, 14rem); }
+  [data-auth-mode="signin"] .auth-orbit { max-width: 10rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-orbit::before, .auth-submit-spinner, [data-auth-mode="signin"] .login-art { animation: none; }
+  [data-auth-mode="signin"] .auth-submit { transition: none; }
+  [data-auth-mode="signin"] .auth-submit:active { transform: none; }
+}

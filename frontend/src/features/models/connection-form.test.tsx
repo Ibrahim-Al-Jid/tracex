@@ -109,6 +109,39 @@ describe("add model connection form (B7)", () => {
     expect(screen.getByLabelText("Provider")).toHaveValue("openrouter");
   });
 
+  it("verifies a saved key, shows the provider models and lets the user keep a free model", async () => {
+    let ready = false;
+    let saved: unknown = null;
+    const c = { id: "free-test", provider: "openrouter", created_at: "2026-12-07T00:00:00Z" };
+    const { calls } = setup({
+      ...base,
+      "GET /v1/account": json(200, { id: "acc-1", default_model: null }),
+      "PUT /v1/account/default-model": (init) => {
+        saved = JSON.parse(init.body as string).preference;
+        return json(200, { id: "acc-1", default_model: saved });
+      },
+      "GET /v1/model-connections": () => json(200, { items: ready ? [{ ...c, status: "ready" }] : [] }),
+      "POST /v1/model-connections": json(201, { ...c, status: "pending_verification" }),
+      "POST /v1/model-connections/free-test/verify": () => { ready = true; return json(200, { status: "ready" }); },
+      "GET /v1/model-connections/free-test/models": json(200, {
+        items: ["example/paid", "example/text:free"], free_items: ["example/text:free"],
+      }),
+    });
+    await chooseProvider();
+    await userEvent.type(screen.getByLabelText("API key"), "sk-test-123456");
+    await add();
+    expect(await screen.findByRole("option", { name: "example/paid" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Free models only" }));
+    expect(screen.queryByRole("option", { name: "example/paid" })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Model"), "example/text:free");
+    expect(screen.getByLabelText("Model")).toHaveValue("example/text:free");
+    await userEvent.click(screen.getByRole("button", { name: "Set as account default" }));
+    expect(await screen.findByText("Account default", { exact: true })).toBeInTheDocument();
+    expect(saved).toEqual({ connection_id: "free-test", model_id: "example/text:free" });
+    expect(calls.indexOf("POST /v1/model-connections/free-test/verify"))
+      .toBeLessThan(calls.indexOf("GET /v1/model-connections/free-test/models"));
+  });
+
   it("shows the server's refusal with its reference and keeps the key for another try", async () => {
     setup({
       ...base,

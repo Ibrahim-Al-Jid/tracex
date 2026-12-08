@@ -3,15 +3,15 @@ import { LoadingBlock } from "../components/ui/loading-block";
 import { ChevronRight, FolderGit2, GitBranch, Lock, PlayCircle, ShieldCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { PageHeader } from "../components/ui/page-header";
 import {
   isAccessRevoked,
+  githubErrorMessage,
   githubKeys,
   useAvailableGitHubInstallations,
   useGitHubInstallations,
@@ -19,42 +19,90 @@ import {
   useGitHubRepositories,
   useResolvedGitHubRef,
   useImportRepository,
-  useRegisterGitHubInstallation,
 } from "../features/github/hooks";
 import { useSession } from "../features/auth/session";
 import { useProject } from "../features/projects/hooks";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
+import { UploadPanel } from "../features/uploads/UploadPanel";
+import { useAssets } from "../features/uploads/hooks";
+import { cn } from "../lib/utils";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 
 const selectClass =
   "block h-9 w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
 
-/** One repository, read through a read-only installation. Nothing is cloned and nothing is written back. */
 export function GitHubIntakePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
+  const { pathname } = useLocation();
+  const github = pathname.endsWith("/intake");
+  const base = `/projects/${projectId}`;
+
+  if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
+  if (project.error instanceof ApiError && project.error.status === 404) {
+    return <p role="alert">This project does not exist or you do not have access.</p>;
+  }
+  if (project.isError) return <p role="alert">{describeError(project.error)}</p>;
+
+  return (
+    <section aria-labelledby="intake-h">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
+        <Link to="/home" className="inline-flex min-h-6 items-center hover:text-fg-muted">Home</Link>
+        <ChevronRight size={14} aria-hidden="true" />
+        <Link to={`${base}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data.name}</Link>
+      </nav>
+      <PageHeader title="Input" titleId="intake-h" />
+      <ProjectTabs projectId={projectId} />
+      <nav aria-label="Input types" className="mt-4 flex flex-wrap gap-2">
+        {[{ label: "Source code", path: "input", active: !github },
+          { label: "GitHub repositories", path: "intake", active: github }].map((tab) => (
+          <Link key={tab.path} to={`${base}/${tab.path}`} aria-current={tab.active ? "page" : undefined}
+            className={cn("rounded-md px-3 py-2 text-sm font-medium", tab.active ? "bg-accent-soft text-fg" : "text-fg-muted hover:bg-surface-hover")}>
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+      {github ? <GitHubRepositoryPanel projectId={projectId} /> : <SourceCodePanel projectId={projectId} />}
+    </section>
+  );
+}
+
+function SourceCodePanel({ projectId }: { projectId: string }) {
+  const assets = useAssets(projectId);
+  const sources = (assets.data?.items ?? []).filter((asset) => asset.kind === "source");
+  return (
+    <div className="mt-5 max-w-2xl space-y-4">
+      <UploadPanel projectId={projectId} />
+      {assets.isSuccess && (sources.length > 0 ? (
+        <ul aria-label="Source inputs" className="tx-panel divide-y divide-border">
+          {sources.map((asset) => <li key={asset.id} className="break-all px-4 py-3 text-sm">{asset.identifier}</li>)}
+        </ul>
+      ) : <p className="text-sm text-fg-muted">No assets yet</p>)}
+      <Link to={`/projects/${projectId}/overview#start-h`} className="inline-flex text-sm text-accent hover:underline">Go to review</Link>
+    </div>
+  );
+}
+
+function GitHubRepositoryPanel({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const { account_id } = useSession();
   const available = useAvailableGitHubInstallations();
   const installations = useGitHubInstallations();
-  const register = useRegisterGitHubInstallation();
-  const [connectionId, setConnectionId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const returnedConnection = params.get("github_connection");
+  const returnError = params.get("github_error");
+  const [connectionId, setConnectionId] = useState<string | null>(returnedConnection);
   const [repository, setRepository] = useState("");
   const [ref, setRef] = useState("");
-  const [installationId, setInstallationId] = useState("");
-  const [installationError, setInstallationError] = useState<string | null>(null);
   const [revokedNotice, setRevokedNotice] = useState<string | null>(null);
 
   const repositorySelectId = useId();
   const refId = useId();
-  const installationInputId = useId();
-  const installationHintId = `${installationInputId}-hint`;
 
   const connected = installations.data?.items ?? [];
   const active = connected.filter((i) => i.state === "active");
   const accounts = available.data?.items ?? [];
-  // A login is what a person recognises; the numeric installation id stays for the troubleshooting note below.
   const loginFor = (installationId: string) =>
     accounts.find((a) => a.installation_id === installationId)?.account_login ?? null;
   const nameFor = (installationId: string) => loginFor(installationId) ?? `Installation ${installationId}`;
@@ -83,30 +131,6 @@ export function GitHubIntakePage() {
   }, [listError, qc, account_id]);
   const repositoryProblem = repositoryList.isError ? describeError(repositoryList.error) : revokedNotice;
 
-  async function connect(id: string) {
-    try {
-      await register.mutateAsync(id);
-    } catch {
-      /* the mutation error is rendered above the list */
-    }
-  }
-
-  async function submitInstallation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = installationId.trim();
-    if (!/^[0-9]{1,20}$/.test(value)) {
-      setInstallationError("Use the numeric installation id GitHub shows for the App.");
-      return;
-    }
-    setInstallationError(null);
-    try {
-      await register.mutateAsync(value);
-      setInstallationId("");
-    } catch {
-      /* the mutation error is rendered below */
-    }
-  }
-
   async function submitImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (chosen === null || selectedRepository === null) return;
@@ -121,77 +145,41 @@ export function GitHubIntakePage() {
     }
   }
 
-  if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
-  if (project.error instanceof ApiError && project.error.status === 404) {
-    return <p role="alert">This project does not exist or you do not have access.</p>;
-  }
-  if (project.isError) return <p role="alert">{describeError(project.error)}</p>;
-
   return (
-    <section aria-labelledby="intake-h">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
-        <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data.name}</Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page" className="text-fg-muted">Import from GitHub</span>
-      </nav>
-
-      <PageHeader
-        title="Import from GitHub"
-        titleId="intake-h"
-        icon={<span aria-hidden="true" className="tx-icon-tile size-11"><FolderGit2 size={20} /></span>}
-        meta="Import a snapshot of one commit using read-only access to your repository."
-      />
-      <ProjectTabs projectId={projectId} />
-
+    <section aria-labelledby="github-import-h" className="mt-5">
+      <h2 id="github-import-h" className="flex items-center gap-2 text-base font-semibold">
+        <FolderGit2 size={20} aria-hidden="true" /> Import from GitHub
+      </h2>
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-start">
         <section aria-labelledby="accounts-h" className="tx-panel">
           <h2 id="accounts-h" className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold">
             <ShieldCheck size={16} aria-hidden="true" className="text-accent" /> GitHub accounts
           </h2>
 
+          <div className="space-y-2 px-4 py-3">
+            <Button asChild size="sm">
+              <a href={`/v1/github/install/start?project_id=${encodeURIComponent(projectId)}`}>Connect GitHub</a>
+            </Button>
+            {returnError && <p role="alert" className="text-sm text-danger">{githubErrorMessage(returnError)}</p>}
+            {returnedConnection !== null && returnError === null && chosen !== null && (
+              <p role="status" className="text-sm text-ok">GitHub is connected. Choose a repository to import.</p>
+            )}
+          </div>
           {available.isPending && <LoadingBlock label="Loading the GitHub accounts…" rows={3} className="px-4 py-3" />}
-          {available.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(available.error)}</p>}
-          {available.isSuccess && accounts.length === 0 && (
-            <p className="px-4 py-4 text-sm text-fg-muted">
-              No GitHub account has given TraceX access yet. Install the TraceX GitHub App on the account that owns the
-              repository, then come back to this screen and the account appears here.
-            </p>
+          {available.isError && !returnError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(available.error)}</p>}
+          {available.isSuccess && accounts.length === 0 && active.length === 0 && (
+            <p className="px-4 py-4 text-sm text-fg-muted">No GitHub account has given TraceX access yet.</p>
           )}
-          {available.isSuccess && accounts.length > 0 && (
-            <ul className="divide-y divide-border">
-              {accounts.map((a) => {
-                const known = connected.find((i) => i.installation_id === a.installation_id) ?? null;
-                const busy = register.isPending && register.variables === a.installation_id;
-                return (
-                  <li key={a.installation_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <span className="text-sm font-medium">{a.account_login ?? `Installation ${a.installation_id}`}</span>
-                    {a.account_type !== null && <span className="text-xs text-fg-subtle">{a.account_type}</span>}
-                    {a.suspended && <Badge tone="warn">suspended</Badge>}
-                    {!a.suspended && a.registered && <Badge tone="ok">connected</Badge>}
-                    {!a.suspended && !a.registered && <Badge tone="neutral">not connected</Badge>}
-                    <span className="ml-auto text-xs text-fg-subtle">
-                      {Object.entries(a.permissions).map(([scope, level]) => `${scope} ${level}`).join(" · ") || "no permissions recorded"}
-                    </span>
-                    {known !== null && (
-                      <span className="w-full text-xs text-fg-subtle sm:w-auto">Connected {formatDate(known.created_at)}</span>
-                    )}
-                    {!a.registered && !a.suspended && (
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void connect(a.installation_id)}>
-                        {busy ? "Connecting…" : "Connect"}
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
+          {active.length > 0 && (
+            <ul className="divide-y divide-border border-t border-border">
+              {active.map((installation) => (
+                <li key={installation.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <span className="text-sm font-medium">{nameFor(installation.installation_id)}</span>
+                  <Badge tone="ok">connected</Badge>
+                  <span className="ml-auto text-xs text-fg-subtle">Connected {formatDate(installation.created_at)}</span>
+                </li>
+              ))}
             </ul>
-          )}
-          {register.isError && <p role="alert" className="px-4 pb-3 text-xs text-danger">{describeError(register.error)}</p>}
-          {register.isSuccess && (
-            <p role="status" className="px-4 pb-3 text-xs text-ok">
-              {nameFor(register.data.installation_id)} is connected. Choose a repository to import.
-            </p>
           )}
 
           {/* A connection GitHub withdrew is still listed, because a review that pointed at it has to say why it cannot read. */}
@@ -207,33 +195,6 @@ export function GitHubIntakePage() {
             </ul>
           )}
 
-          <details className="border-t border-border px-4 py-3">
-            <summary className="cursor-pointer text-xs text-fg-muted">Connection troubleshooting: register an installation id</summary>
-            <form className="mt-3 flex flex-wrap items-end gap-3" noValidate onSubmit={(e) => void submitInstallation(e)}>
-              <div className="min-w-[12rem] flex-1">
-                <Label htmlFor={installationInputId}>Installation id</Label>
-                <Input
-                  id={installationInputId}
-                  name="installation_id"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={installationId}
-                  onChange={(e) => setInstallationId(e.target.value)}
-                  disabled={register.isPending}
-                  aria-describedby={installationHintId}
-                  aria-invalid={installationError ? true : undefined}
-                />
-                <p id={installationHintId} className="mt-1 text-xs text-fg-subtle">
-                  The number GitHub shows for the installation, when the account list above cannot be read. It must
-                  grant contents and metadata, read only.
-                </p>
-              </div>
-              <Button type="submit" size="sm" variant="outline" disabled={register.isPending}>
-                {register.isPending ? "Registering…" : "Register installation"}
-              </Button>
-            </form>
-            {installationError && <p role="alert" className="mt-2 text-xs text-danger">{installationError}</p>}
-          </details>
         </section>
 
         <section aria-labelledby="import-h" className="tx-panel p-4">
@@ -287,7 +248,7 @@ export function GitHubIntakePage() {
                 ))}
               </select>
               {chosen !== null && repositoryList.isSuccess && repositoryList.data.items.length === 0 && (
-                <p className="mt-1 text-xs text-fg-subtle">This installation can read no repositories. Grant it one on GitHub, then register the installation again.</p>
+                <p className="mt-1 text-xs text-fg-subtle">This installation can read no repositories. Grant it access on GitHub, then reconnect.</p>
               )}
               {repositoryProblem !== null && <p role="alert" className="mt-1 text-xs text-danger">{repositoryProblem}</p>}
             </div>

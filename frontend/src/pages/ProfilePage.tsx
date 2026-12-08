@@ -1,47 +1,59 @@
-import { Link } from "react-router";
-import { useSession } from "../features/auth/session";
-import { AppearanceToggle } from "../features/account/AppearanceToggle";
+import { useId, useState, type FormEvent } from "react";
+import type { Account } from "../api/client";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { PageHeader } from "../components/ui/page-header";
+import { useAccount, useAccountMutations } from "../features/account/hooks";
+import { formatDate } from "../lib/date";
+import { describeError } from "../lib/errors";
 
-/**
- * Your account, as this build knows it. The API serves an account id and nothing else about the person: there is no
- * endpoint for a name, an email or an avatar, so this page does not pretend to have them.
- */
-export function ProfilePage() {
-  const { account_id } = useSession();
+function EditProfile({ account }: { account: Account }) {
+  const id = useId();
+  const { profile } = useAccountMutations();
+  const [name, setName] = useState(account.name);
+  const [username, setUsername] = useState(account.username ?? "");
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    profile.mutate({ name, username }, {
+      onSuccess: (updated) => { setName(updated.name); setUsername(updated.username ?? ""); },
+    });
+  }
 
   return (
-    <section aria-labelledby="profile-h">
-      <PageHeader
-        title="Profile"
-        titleId="profile-h"
-        meta="The account this browser is signed in to, and how the product looks on it."
-      />
-
-      <div className="mt-5 grid gap-4 lg:grid-cols-2 lg:items-start">
-        <section aria-labelledby="account-id-h" className="tx-panel">
-          <h2 id="account-id-h" className="border-b border-border px-5 py-4 text-base font-semibold">Account</h2>
-          <div className="px-5 py-4">
-            <p className="text-xs text-fg-subtle">Account id</p>
-            <p className="mt-1 font-mono text-sm text-fg">{account_id}</p>
-            <p className="mt-3 text-xs text-fg-muted">Quote this when you report a problem.</p>
-          </div>
-        </section>
-
-        <section aria-labelledby="appearance-h" className="tx-panel">
-          <h2 id="appearance-h" className="border-b border-border px-5 py-4 text-base font-semibold">Appearance</h2>
-          <div className="px-5 py-4">
-            <p className="text-xs text-fg-muted">
-              System follows this device's setting. The choice is kept on this device, not on the account.
-            </p>
-            <AppearanceToggle className="mt-3" />
-          </div>
-        </section>
+    <form className="tx-panel mt-5 max-w-xl space-y-4 p-5" onSubmit={save}>
+      <div>
+        <Label htmlFor={`${id}-name`}>Name</Label>
+        <Input id={`${id}-name`} value={name} maxLength={100} autoComplete="name" onChange={(event) => setName(event.target.value)} />
       </div>
+      <div>
+        <Label htmlFor={`${id}-username`}>Username</Label>
+        <Input id={`${id}-username`} value={username} required minLength={3} maxLength={32} autoComplete="username"
+          autoCapitalize="none" onChange={(event) => setUsername(event.target.value)} />
+        <p className="mt-1 text-xs text-fg-muted">Use this username to sign in.</p>
+      </div>
+      <dl className="grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
+        <div><dt className="text-fg-muted">Email</dt><dd className="break-all">{account.email}</dd></div>
+        <div><dt className="text-fg-muted">Member since</dt><dd>{formatDate(account.created_at)}</dd></div>
+      </dl>
+      {profile.isError && <p role="alert" className="text-sm text-danger">{describeError(profile.error)}</p>}
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={profile.isPending}>Save profile</Button>
+        {profile.isSuccess && <span role="status" className="text-sm text-ok">Profile saved.</span>}
+      </div>
+    </form>
+  );
+}
 
-      <p className="mt-4 text-xs text-fg-subtle">
-        Model connections and code sharing live in <Link className="underline hover:text-fg" to="/settings">settings</Link>.
-      </p>
+export function ProfilePage() {
+  const account = useAccount();
+  return (
+    <section aria-labelledby="profile-h">
+      <PageHeader title="Profile" titleId="profile-h" />
+      {account.isPending && <p role="status">Loading profile…</p>}
+      {account.isError && <p role="alert">{describeError(account.error)}</p>}
+      {account.isSuccess && <EditProfile key={account.data.id} account={account.data} />}
     </section>
   );
 }

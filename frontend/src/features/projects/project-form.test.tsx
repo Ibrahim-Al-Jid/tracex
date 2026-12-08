@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { ApiClient } from "../../api/client";
@@ -16,7 +16,7 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
-  const router = createTestRouter("/projects");
+  const router = createTestRouter("/home?new=1");
   render(
     <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
       <RouterProvider router={router} />
@@ -26,8 +26,8 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
 }
 
 const empty = { "GET /v1/projects": json(200, { items: [], next_cursor: null }) };
-const nameField = async () => within(await screen.findByRole("main")).findByLabelText("Project name");
-const submit = () => userEvent.click(screen.getByRole("button", { name: "New Project" }));
+const nameField = () => screen.findByLabelText("Project name");
+const submit = () => userEvent.click(screen.getByText("Create project", { selector: "button" }));
 
 describe("create project form (B7)", () => {
   it("treats a name of only spaces as empty and sends nothing", async () => {
@@ -38,19 +38,15 @@ describe("create project form (B7)", () => {
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
   });
 
-  it("refuses a name longer than 120 characters and accepts exactly 120", async () => {
+  it("limits the name to 120 characters", async () => {
     let body = "";
-    const { calls } = setup({
+    setup({
       ...empty,
       "POST /v1/projects": (init) => { body = init.body as string; return json(409, { code: "conflict", message: "stop here", request_id: "r" }); },
     });
     await userEvent.click(await nameField());
     await userEvent.paste("a".repeat(121));
-    await submit();
-    expect(await screen.findByText("Use at most 120 characters.")).toBeInTheDocument();
-    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
-    await userEvent.clear(await nameField());
-    await userEvent.paste("a".repeat(120));
+    expect(await nameField()).toHaveValue("a".repeat(120));
     await submit();
     await waitFor(() => expect(JSON.parse(body)).toEqual({ name: "a".repeat(120) }));
   });
@@ -63,15 +59,12 @@ describe("create project form (B7)", () => {
     await waitFor(() => expect(JSON.parse(body)).toEqual({ name: "acme-api" }));
   });
 
-  it("links the field to its hint, then to its error, and marks it invalid", async () => {
+  it("offers input types in the create dialog", async () => {
     setup(empty);
-    const field = await nameField();
-    expect(field).toHaveAttribute("aria-describedby", "project-name-hint");
-    expect(field).not.toHaveAttribute("aria-invalid");
-    await submit();
-    await screen.findByText("Enter a project name.");
-    expect(field).toHaveAttribute("aria-invalid", "true");
-    expect(field).toHaveAttribute("aria-describedby", "project-name-error");
+    await nameField();
+    expect(screen.getByText("Source code")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("GitHub repositories"));
+    expect(screen.getByText("Choose a repository and branch after creating the project.")).toBeInTheDocument();
   });
 
   it("shows the server's refusal with its request reference, keeps the name, and stays on the list", async () => {
@@ -83,7 +76,7 @@ describe("create project form (B7)", () => {
     await submit();
     expect(await screen.findByText("A project with this name exists. (ref req-42)")).toBeInTheDocument();
     expect(await nameField()).toHaveValue("Alpha");
-    expect(router.state.location.pathname).toBe("/projects");
+    expect(router.state.location.pathname).toBe("/home");
   });
 
   it("disables the button while the project is being created", async () => {
@@ -92,8 +85,8 @@ describe("create project form (B7)", () => {
     setup({ ...empty, "POST /v1/projects": () => held });
     await userEvent.type(await nameField(), "Alpha");
     await submit();
-    expect(await screen.findByRole("button", { name: "Creating..." })).toBeDisabled();
+    expect(await screen.findByText("Working…", { selector: "button" })).toBeDisabled();
     release(json(409, { code: "conflict", message: "done", request_id: "r" }));
-    expect(await screen.findByRole("button", { name: "New Project" })).toBeEnabled();
+    expect(await screen.findByText("Create project", { selector: "button" })).toBeEnabled();
   });
 });

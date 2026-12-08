@@ -16,6 +16,7 @@ function setup() {
   const f = vi.fn(async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
     if (key === "GET /v1/session") return json(200, { account_id: "acc-77", csrf_token: "tok" });
+    if (key === "GET /v1/account") return json(200, { id: "acc-77", name: "Rana", username: "rana.dev", email: "rana@example.test" });
     if (key === "GET /v1/projects") return json(200, { items: [project], next_cursor: null });
     if (key.startsWith("GET /v1/")) return json(200, { items: [], next_cursor: null });
     throw new Error(`unexpected request ${key}`);
@@ -28,7 +29,7 @@ function setup() {
 }
 
 const accountButton = async () => {
-  await screen.findByRole("heading", { name: "Projects" });
+  await screen.findByRole("heading", { name: /^Welcome/ });
   return screen.getByRole("button", { name: "Account" });
 };
 
@@ -43,7 +44,9 @@ describe("the account menu", () => {
 
     expect(button).toHaveAttribute("aria-expanded", "true");
     const menu = screen.getByRole("menu");
-    expect(within(menu).getByText("acc-77")).toBeInTheDocument();
+    const username = await within(menu).findByText("rana.dev");
+    expect(username.nextElementSibling).toHaveTextContent("rana@example.test");
+    expect(within(menu).queryByText("Rana", { exact: true })).toBeNull();
   });
 
   it("offers the account's own screens as links that go where they say", async () => {
@@ -67,7 +70,7 @@ describe("the account menu", () => {
 
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("heading", { name: "Projects" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Welcome/ })).toBeInTheDocument();
   });
 
   it("closes when the reader clicks away from it", async () => {
@@ -75,21 +78,16 @@ describe("the account menu", () => {
     await userEvent.click(await accountButton());
     expect(screen.getByRole("menu")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("heading", { name: "Projects" }));
+    await userEvent.click(screen.getByRole("heading", { name: /^Welcome/ }));
 
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
-  it("switches the theme from the menu, and the choice is kept on this device", async () => {
+  it("keeps account Settings out of the primary sidebar navigation", async () => {
     setup();
+    await accountButton();
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).queryByRole("link", { name: "Settings" })).toBeNull();
     await userEvent.click(await accountButton());
-    const menu = screen.getByRole("menu");
-
-    await userEvent.click(within(menu).getByRole("button", { name: "Dark" }));
-
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(window.localStorage.getItem("tracex-theme")).toBe("dark");
-    expect(within(menu).getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(menu).getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
   });
 });

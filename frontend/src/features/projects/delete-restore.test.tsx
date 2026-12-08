@@ -63,9 +63,8 @@ describe("deleting and restoring a project", () => {
     const { calls } = setup();
 
     // Restore is only reachable from the tab that deleted the project, so the panel does not promise it from anywhere.
-    expect(await screen.findByText(/can be restored from the screen that deleted it/)).toBeInTheDocument();
-    expect(screen.queryByText(/A deleted project can be restored while/)).not.toBeInTheDocument();
 
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
     fireEvent.click(await screen.findByText("Delete project"));
     expect(await screen.findByText("Delete Alpha?")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Yes, delete"));
@@ -82,6 +81,7 @@ describe("deleting and restoring a project", () => {
   it("restores the project and puts the workspace back as it was", async () => {
     const { calls } = setup();
 
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
     fireEvent.click(await screen.findByText("Delete project"));
     fireEvent.click(await screen.findByText("Yes, delete"));
     fireEvent.click(await screen.findByText("Restore project"));
@@ -90,13 +90,13 @@ describe("deleting and restoring a project", () => {
     expect(screen.queryByText("This project is being deleted")).not.toBeInTheDocument();
     // Restoring lands on the workspace, which is the page that is readable again; deleting lives on the settings screen.
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha" })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("link", { name: "Project settings" }));
-    expect(await screen.findByText("Delete project")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Actions for Alpha" })).toBeInTheDocument();
   });
 
   it("keeps the project when the reader backs out of the confirmation", async () => {
     const { calls } = setup();
 
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
     fireEvent.click(await screen.findByText("Delete project"));
     fireEvent.click(screen.getByText("Keep project"));
 
@@ -109,6 +109,7 @@ describe("deleting and restoring a project", () => {
       "DELETE /v1/projects/p1": json(409, { code: "scan_running", message: "A review is still running." }),
     });
 
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
     fireEvent.click(await screen.findByText("Delete project"));
     fireEvent.click(screen.getByText("Yes, delete"));
 
@@ -124,6 +125,7 @@ describe("deleting and restoring a project", () => {
       "POST /v1/projects/p1/restore": json(410, { code: "restore_window_closed", message: "The restore window has closed." }),
     });
 
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
     fireEvent.click(await screen.findByText("Delete project"));
     fireEvent.click(await screen.findByText("Yes, delete"));
     fireEvent.click(await screen.findByText("Restore project"));

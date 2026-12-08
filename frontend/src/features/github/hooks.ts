@@ -1,21 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ApiError,
-  createAsset,
   importGitHubRepository,
-  listAssets,
   listAvailableGitHubInstallations,
   listGitHubInstallations,
   listGitHubRefs,
   listGitHubRepositories,
-  registerGitHubInstallation,
   resolveGitHubRef,
   type GitHubIntake,
   type GitHubIntakeBody,
 } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useSession } from "../auth/session";
-import { artifactKeys } from "../uploads/hooks";
+import { artifactKeys, createSourceAsset, findSourceAsset } from "../uploads/hooks";
 
 export const githubKeys = {
   available: (account: string) => ["account", account, "github", "available"] as const,
@@ -48,21 +45,6 @@ export function useGitHubInstallations() {
   const client = useApiClient();
   const { account_id } = useSession();
   return useQuery({ queryKey: githubKeys.installations(account_id), queryFn: () => listGitHubInstallations(client) });
-}
-
-export function useRegisterGitHubInstallation() {
-  const client = useApiClient();
-  const { account_id } = useSession();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (installationId: string) => registerGitHubInstallation(client, installationId),
-    // Registering moves the account from "the App can see it" to "this account may read through it".
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: githubKeys.installations(account_id) }),
-        qc.invalidateQueries({ queryKey: githubKeys.available(account_id) }),
-      ]),
-  });
 }
 
 /** Nothing is asked of GitHub until an installation is chosen. */
@@ -108,18 +90,7 @@ export function useResolvedGitHubRef(connectionId: string | null, repository: st
  * create that wins the race is answered by reading the asset back.
  */
 async function ensureAssetId(client: ReturnType<typeof useApiClient>, projectId: string, identifier: string): Promise<string> {
-  const find = async () => (await listAssets(client, projectId)).items.find((a) => a.identifier === identifier)?.id ?? null;
-  const existing = await find();
-  if (existing !== null) return existing;
-  try {
-    return (await createAsset(client, projectId, identifier)).id;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 409) {
-      const raced = await find();
-      if (raced !== null) return raced;
-    }
-    throw error;
-  }
+  return await findSourceAsset(client, projectId, identifier) ?? await createSourceAsset(client, projectId, identifier);
 }
 
 export function useImportRepository(projectId: string) {
@@ -138,3 +109,20 @@ export function useImportRepository(projectId: string) {
     },
   });
 }
+
+const githubErrors: Record<string, string> = {
+  github_not_configured: "GitHub App credentials are missing on this server.",
+  github_install_state_invalid: "This GitHub connection attempt expired. Click Connect GitHub to try again.",
+  github_install_requested: "GitHub is waiting for an organization owner to approve the installation.",
+  github_install_incomplete: "GitHub did not complete the connection. Try again.",
+  github_authorization_denied: "GitHub authorization was cancelled or denied.",
+  github_authorization_failed: "GitHub authorization could not be verified. Try again.",
+  github_personal_installation_missing: "Install the TraceX GitHub App on your personal GitHub account, then reconnect.",
+  github_permissions_not_read_only: "The GitHub App must grant read-only access.",
+  github_access_revoked: "GitHub no longer grants access to this installation.",
+};
+
+export function githubErrorMessage(code: string) {
+  return githubErrors[code] ?? "TraceX could not connect to GitHub. Check the App setup and try again.";
+}
+
