@@ -47,11 +47,15 @@ class SeamFactory:
 
 
 def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: Callable[[], datetime],
-                   stop: threading.Event, interval: float) -> None:
+                   stop: threading.Event, interval: float, on_lost: Callable[[], None] | None = None) -> None:
     """Renew the claim every ``interval`` seconds until ``stop`` is set. A lost lease ends this; anything else retries.
 
     Returning on any exception used to end the renewal for the rest of the run, so one transient database error lapsed
     the lease, another worker legitimately reclaimed the job and ran it again, and this worker kept working on it too.
+
+    ``on_lost`` is called when the claim is gone. The run itself is not this thread's to end: the writes of an attempt
+    that lost its claim are refused by the fence anyway, so all that is left to stop is the work. What the attempt
+    leaves behind is what it had already committed, which is what the next owner finds.
     """
     while not stop.wait(interval):
         try:
@@ -59,6 +63,8 @@ def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: 
                 leases.heartbeat(c, job, now(), limits.lease_seconds)
         except leases.StaleLease:
             log.warning("heartbeat lost for job %s: the claim is no longer ours", job.job_id)
+            if on_lost is not None:
+                on_lost()
             return
         except Exception:  # noqa: BLE001 - one bad answer from the database is not a lost lease
             log.warning("heartbeat failed for job %s; retrying in %.0fs", job.job_id, interval, exc_info=True)
@@ -100,10 +106,11 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     # The lease is short on purpose (a crashed worker must not hold a job). A long run therefore has to keep
     # renewing it, or another worker legitimately reclaims the job and runs it twice.
     stop = threading.Event()
+    lost = threading.Event()
     interval = leases.renewal_interval(limits.lease_seconds, limits.heartbeat_stale_seconds)
 
     def beat() -> None:
-        keep_the_lease(engine, job, limits, now, stop, interval)
+        keep_the_lease(engine, job, limits, now, stop, interval, on_lost=lost.set)
 
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
@@ -113,7 +120,8 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
         result = pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root),
                                       now(), specialists=specialists, clock=now, seam_for=seam_for,
                                       parallelism=settings.analyzer_parallelism,
-                                      tool_cache=settings.tool_cache_enabled)
+                                      tool_cache=settings.tool_cache_enabled,
+                                      should_stop=lost.is_set)
         outcome = "done"
         return result
     finally:
