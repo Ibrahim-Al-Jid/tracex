@@ -10,9 +10,9 @@ import { useProject } from "../../projects/hooks";
 import { ProjectTabs } from "../../projects/ProjectTabs";
 import { UploadPanel } from "../archive/UploadPanel";
 import { useAssets } from "../assets/hooks";
-import { GitHubAccountsPanel } from "./GitHubAccountsPanel";
-import { GitHubRepositoryForm } from "./GitHubRepositoryForm";
-import { useGitHubIntake } from "./useGitHubIntake";
+import { GitHubAccountsPanel } from "../github/GitHubAccountsPanel";
+import { GitHubRepositoryForm } from "../github/GitHubRepositoryForm";
+import { useGitHubIntake } from "../github/useGitHubIntake";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function GitHubIntakePage() {

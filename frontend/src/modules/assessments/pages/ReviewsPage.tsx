@@ -8,7 +8,7 @@ import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { ProjectTabs } from "../../projects/ProjectTabs";
 import { useProject } from "../../projects/hooks";
 import { useScans } from "../execution/hooks";
-import { ReviewTable } from "./ReviewTable";
+import { ReviewTable } from "../history/ReviewTable";
 import { describeError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
