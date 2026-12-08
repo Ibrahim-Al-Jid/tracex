@@ -33,6 +33,19 @@ export function RouteTransition({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const reduced = useReducedMotion();
 
+  // A new address is a new page, so reading starts at its top: focus the page's own heading, or the main landmark when a
+  // screen has none, so a keyboard or screen-reader reader is not left where the previous page ended. A page that moved
+  // focus itself keeps it, which is how the screens that open on a filter field still land there.
+  useEffect(() => {
+    const main = document.querySelector("main");
+    if (main === null) return;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && main.contains(active)) return;
+    const target = main.querySelector("h1") ?? main;
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus();
+  }, [pathname]);
+
   // A reader who asked for less motion gets no transition at all: a view transition the browser runs is motion too, and
   // no stylesheet can shorten the one that carries the whole page.
   if (browserAnimatesPages && !reduced) {

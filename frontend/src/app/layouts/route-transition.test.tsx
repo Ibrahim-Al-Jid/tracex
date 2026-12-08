@@ -52,4 +52,13 @@ describe("route transitions (B1)", () => {
     await waitFor(() => expect(document.querySelector(".tx-route-enter")).not.toBe(first));
     expect(document.querySelector(".tx-route-enter")).toContainElement(await screen.findByRole("heading", { name: /^Welcome/ }));
   });
+
+  it("moves the reader to the heading of the page that arrived", async () => {
+    const { user } = setup();
+    await screen.findByRole("heading", { name: "Alpha" });
+    const rail = within(document.querySelector("aside.tx-rail") as HTMLElement);
+    await user.click(rail.getByRole("link", { name: "Home" }));
+    const heading = await screen.findByRole("heading", { name: /^Welcome/ });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
 });
