@@ -2,7 +2,7 @@
 // review. The old report address redirects here, so a link someone saved still lands on the same run.
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { ChevronRight, Download } from "lucide-react";
-import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { ProjectTabs } from "../../projects/ProjectTabs";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
@@ -26,20 +26,10 @@ export function ReviewWorkspacePage() {
   const client = useApiClient();
   const project = useProject(projectId);
   const q = useReport(projectId, scanId);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState<"json" | "pdf" | null>(null);
-
-  async function download(format: "json" | "pdf") {
-    setExportError(null);
-    setExporting(format);
-    try {
-      await (format === "pdf" ? exportReportPdf : exportReport)(client, projectId, scanId);
-    } catch {
-      setExportError(`The ${format.toUpperCase()} export could not be downloaded. Try again.`);
-    } finally {
-      setExporting(null);
-    }
-  }
+  const download = useMutation({
+    mutationFn: (format: "json" | "pdf") => (format === "pdf" ? exportReportPdf : exportReport)(client, projectId, scanId),
+  });
+  const exporting = download.isPending ? download.variables : null;
 
   const breadcrumb = (
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
@@ -105,17 +95,19 @@ export function ReviewWorkspacePage() {
           <Button variant="outline" size="sm" asChild>
             <Link to={`/projects/${projectId}/scans/${scanId}`}>What this review did</Link>
           </Button>
-          <Button variant="outline" size="sm" disabled={exporting !== null} onClick={() => void download("json")}>
+          <Button variant="outline" size="sm" disabled={download.isPending} onClick={() => download.mutate("json")}>
             {exporting === "json" ? "Exporting..." : "Export JSON"}
           </Button>
-          <Button size="sm" disabled={exporting !== null} onClick={() => void download("pdf")}>
+          <Button size="sm" disabled={download.isPending} onClick={() => download.mutate("pdf")}>
             <Download size={14} aria-hidden="true" /> {exporting === "pdf" ? "Exporting PDF..." : "Export PDF"}
           </Button>
           </>
         }
       />
       <ProjectTabs projectId={projectId} />
-      {exportError && <p role="alert" className="mt-2 text-xs text-danger">{exportError}</p>}
+      {download.isError && <p role="alert" className="mt-2 text-xs text-danger">
+        The {download.variables?.toUpperCase()} export could not be downloaded. Try again.
+      </p>}
 
       <details className="tx-panel mt-4 px-4 py-2 text-xs text-fg-subtle">
         <summary className="min-h-6 cursor-pointer pt-1 text-fg-muted">Source and provenance</summary>

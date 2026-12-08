@@ -66,9 +66,12 @@ export class ApiClient {
   async getDocument(path: string, accept = "application/json"): Promise<Blob> {
     assertSameOrigin(path);
     const signal = this.sessionSignal;
-    const res = await this.fetchImpl(path, { credentials: "same-origin", headers: { Accept: accept }, signal });
+    const res = await this.fetchImpl(path, { credentials: "same-origin", redirect: "error", headers: { Accept: accept }, signal });
     signal.throwIfAborted();
-    if (!res.ok) throw new Error(`export_failed_${res.status}`);
+    if (!res.ok) {
+      if (res.status === 401) this.csrf = null;
+      throw new ApiError(res.status, "export_failed", "The report could not be downloaded.", null, false);
+    }
     const blob = await res.blob();
     signal.throwIfAborted();
     return blob;
@@ -86,7 +89,7 @@ export class ApiClient {
     }
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await this.fetchImpl(path, {
-      method, headers, signal, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body),
+      method, headers, signal, credentials: "same-origin", redirect: "error", body: body === undefined ? undefined : JSON.stringify(body),
     });
     signal.throwIfAborted();
     if (res.status === 204) return undefined as T;

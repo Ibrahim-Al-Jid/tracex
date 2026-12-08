@@ -5,7 +5,7 @@ export function assertSameOrigin(path: string): void {
   const origin = window.location.origin;
   try {
     const target = new URL(path, window.location.href);
-    if (target.origin === origin && !target.username && !target.password) return;
+    if (target.protocol === window.location.protocol && target.origin === origin && !target.username && !target.password) return;
   } catch {
     // Treat malformed and cross-origin destinations as the same local error.
   }

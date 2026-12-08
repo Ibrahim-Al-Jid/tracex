@@ -12,11 +12,16 @@ const report = {
 };
 const list = (items: object[] = []) => ({ items, next_cursor: null });
 
-async function workspace(page: Page) {
+async function workspace(page: Page, expireOnPdf = false) {
   let cancellations = 0;
+  let expired = false;
   await page.route("**/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
+    if (path === "/v1/session" && expired) {
+      await route.fulfill({ status: 401, json: { code: "unauthenticated" } });
+      return;
+    }
     if (path === "/v1/projects/p1/scans/s2/cancel" && method === "POST") {
       cancellations += 1;
       await route.fulfill({ json: { state: "cancelled" } });
@@ -24,6 +29,11 @@ async function workspace(page: Page) {
     }
     if (path === "/v1/projects/p1/scans/s1/report.pdf") {
       expect(route.request().headers().accept).toBe("application/pdf");
+      if (expireOnPdf) {
+        expired = true;
+        await route.fulfill({ status: 401, json: { code: "unauthenticated" } });
+        return;
+      }
       await route.fulfill({ contentType: "application/pdf", body: "%PDF-1.4\n% synthetic report\n%%EOF" });
       return;
     }
@@ -42,6 +52,14 @@ async function workspace(page: Page) {
   });
   return () => cancellations;
 }
+
+test("a PDF request detects an expired session and returns to sign-in", async ({ page }) => {
+  await workspace(page, true);
+  await page.goto("/projects/p1/reviews/s1");
+  await page.getByRole("button", { name: "Export PDF" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+});
 
 test("projects and models have direct navigation and the old models URL still opens its settings", async ({ page }) => {
   await workspace(page);
