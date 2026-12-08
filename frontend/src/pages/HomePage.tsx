@@ -1,7 +1,6 @@
 import { ArrowDownRight, ArrowRight, Braces, FileCheck2, GitBranch, Layers3, LockKeyhole, ScanLine } from "lucide-react";
 import { Link } from "react-router";
 import { BrandMark } from "../components/BrandMark";
-import { LandingChase } from "./LandingChase";
 import "./landing.css";
 
 const capabilities = [
@@ -14,24 +13,33 @@ export function HomePage() {
   return (
     <div className="landing landing-home">
       <a className="skip-link" href="#landing-main">Skip to content</a>
-      <header className="landing-header landing-wrap">
-        <a className="landing-logo" href="/" aria-label="TraceX home">
-          <BrandMark size={30} />
-          <span>Trace<span>X</span></span>
-        </a>
-        <nav aria-label="Main navigation" className="landing-nav">
-          <a href="#how-it-works">How it works</a>
-          <a href="#capabilities">Capabilities</a>
-          <a href="#security">Security</a>
-        </nav>
-        <div className="landing-account">
-          <Link className="landing-sign-in" to="/login">Sign in</Link>
-          <Link className="landing-button landing-button--compact" to="/login?mode=register">Get started <ArrowRight aria-hidden="true" /></Link>
-        </div>
-      </header>
+      <div className="landing-home-header">
+        <header className="landing-header landing-wrap">
+          <a className="landing-logo" href="/" aria-label="TraceX home">
+            <BrandMark size={46} />
+          </a>
+          <nav aria-label="Main navigation" className="landing-nav">
+            <a href="#how-it-works">How it works</a>
+            <a href="#capabilities">Capabilities</a>
+            <a href="#security">Security</a>
+          </nav>
+          <div className="landing-account">
+            <Link className="landing-sign-in" to="/login">Sign in</Link>
+            <Link className="landing-button landing-button--compact" to="/login?mode=register">Get started <ArrowRight aria-hidden="true" /></Link>
+          </div>
+        </header>
+      </div>
 
       <main id="landing-main" tabIndex={-1}>
         <section className="landing-hero" aria-labelledby="landing-title">
+          <img
+            className="landing-hero-art"
+            src="/images/neon-earth-sprint.png"
+            alt=""
+            width={1690}
+            height={931}
+            fetchPriority="high"
+          />
           <div className="landing-hero-content landing-wrap">
             <div className="landing-hero-copy">
               <h1 id="landing-title">Find security risks.<br /><span>See the evidence.</span></h1>
@@ -41,7 +49,6 @@ export function HomePage() {
                 <a className="landing-button landing-button--outline" href="#how-it-works">Explore TraceX <ArrowRight aria-hidden="true" /></a>
               </div>
             </div>
-            <LandingChase />
           </div>
         </section>
 
@@ -77,7 +84,7 @@ export function HomePage() {
       </main>
 
       <footer className="landing-footer landing-wrap">
-        <a className="landing-logo" href="/" aria-label="TraceX home"><BrandMark size={22} /><span>Trace<span>X</span></span></a>
+        <a className="landing-logo" href="/" aria-label="TraceX home"><BrandMark size={40} /></a>
         <a href="#security">Security &amp; privacy</a>
       </footer>
     </div>

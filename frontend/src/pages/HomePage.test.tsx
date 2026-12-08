@@ -56,13 +56,15 @@ describe("landing page", () => {
     expect(screen.queryByRole("form", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
-  it("renders a drawn scene without a playback control and links to the relevant details", () => {
+  it("uses the decorative hero artwork with the review links", () => {
     setup();
     const main = screen.getByRole("main");
-    const scene = main.querySelector(".landing-scene");
-    expect(scene).toHaveAttribute("aria-hidden", "true");
-    expect(scene?.querySelector("canvas")).toBeInTheDocument();
-    expect(scene?.querySelector("img, video, iframe")).toBeNull();
+    const art = main.querySelector(".landing-hero-art");
+    expect(art).toHaveAttribute("src", "/images/neon-earth-sprint.png");
+    expect(art).toHaveAttribute("alt", "");
+    expect(art?.parentElement).toHaveClass("landing-hero");
+    expect(art?.nextElementSibling).toHaveClass("landing-hero-content");
+    expect(main.querySelector(".landing-hero canvas")).toBeNull();
     expect(within(main).queryByRole("button", { name: /pause|play animation/i })).not.toBeInTheDocument();
     expect(within(main).getByRole("link", { name: "Start a review" })).toHaveAttribute("href", "/login");
     expect(within(main).getByRole("link", { name: "Explore TraceX" })).toHaveAttribute("href", "#how-it-works");
