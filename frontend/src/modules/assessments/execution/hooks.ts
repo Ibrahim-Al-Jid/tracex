@@ -4,10 +4,11 @@ import { cancelScan, createScan, getScanStatus, listScans, type ScanBody, type S
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { readEveryPage } from "../../../shared/api/pagination";
 import { useSession } from "../../authentication/session";
+import { projectKey, scanKey } from "../../../shared/lib/query-keys";
 
 const scanKeys = {
-  list: (account: string, projectId: string) => ["account", account, "projects", projectId, "scans"] as const,
-  status: (account: string, projectId: string, scanId: string) => ["account", account, "projects", projectId, "scans", scanId] as const,
+  list: (account: string, projectId: string) => [...projectKey(account, projectId), "scans"] as const,
+  status: (account: string, projectId: string, scanId: string) => scanKey(account, projectId, scanId),
 };
 
 const LIVE = new Set(["queued", "running"]);

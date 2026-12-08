@@ -5,11 +5,12 @@ import { useApiClient } from "../../shared/api/useApiClient";
 import { readEveryPage } from "../../shared/api/pagination";
 import { useSession } from "../authentication/session";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
+import { accountKey } from "../../shared/lib/query-keys";
 
 /** Query keys carry the account so a switched identity can never read another account's cache. */
 const projectKeys = {
-  all: (account: string) => ["account", account, "projects"] as const,
-  one: (account: string, id: string) => ["account", account, "projects", id] as const,
+  all: (account: string) => accountKey(account, "projects"),
+  one: (account: string, id: string) => accountKey(account, "projects", id),
 };
 
 export function useProjects() {

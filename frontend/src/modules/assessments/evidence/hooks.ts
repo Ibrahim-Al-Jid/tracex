@@ -2,12 +2,12 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication/session";
 import { getEvidence, listEvidence } from "./api";
+import { scanKey } from "../../../shared/lib/query-keys";
 
 const evidenceKeys = {
-  evidence: (account: string, projectId: string, scanId: string) =>
-    ["account", account, "projects", projectId, "scans", scanId, "evidence"] as const,
+  evidence: (account: string, projectId: string, scanId: string) => [...scanKey(account, projectId, scanId), "evidence"] as const,
   evidenceOne: (account: string, projectId: string, scanId: string, evidenceId: string) =>
-    ["account", account, "projects", projectId, "scans", scanId, "evidence", evidenceId] as const,
+    [...scanKey(account, projectId, scanId), "evidence", evidenceId] as const,
 };
 
 /** Every evidence row the review stored, one page at a time: locators and digests. The snippet is in the report body. */
