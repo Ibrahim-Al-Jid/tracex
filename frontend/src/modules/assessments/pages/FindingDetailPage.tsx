@@ -10,7 +10,7 @@ import { useSelectedReview } from "../history/ReviewSelector";
 import { useFinding } from "../findings/hooks";
 import { PriorityOverride } from "../findings/PriorityOverride";
 import { CodeBlock } from "../evidence/CodeBlock";
-import { useProject } from "../../projects/hooks";
+import { useProject } from "../../projects";
 import { useReport } from "../reports/hooks";
 import { FindingTitle } from "../findings/FindingTitle";
 import { FindingEvidence } from "../findings/FindingEvidence";
@@ -18,7 +18,7 @@ import { locatorText } from "../evidence/locator";
 import { formatDate } from "../../../shared/utilities/date";
 import { ruleMeaning, ruleTitle } from "../findings/rule-names";
 import { describeError } from "../../../shared/utilities/errors";
-import { ProjectTabs } from "../../projects/ProjectTabs";
+import { ProjectTabs } from "../../projects";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function FindingDetailPage() {

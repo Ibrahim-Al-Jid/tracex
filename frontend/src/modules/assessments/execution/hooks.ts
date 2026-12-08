@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { cancelScan, createScan, getScanStatus, listScans, type ScanBody, type ScanList } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { readEveryPage } from "../../../shared/api/pagination";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import { projectKey, scanKey } from "../../../shared/lib/query-keys";
 
 const scanKeys = {

@@ -29,8 +29,8 @@ export const loaders: Record<PageName, () => Promise<{ default: ComponentType }>
   report: () => import("./compatibility/ReportPage").then((m) => ({ default: m.ReportPage })),
   profile: () => import("../../modules/account/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
   settingsModels: () => import("../../modules/models/pages/ModelsSection").then((m) => ({ default: m.ModelsSection })),
-  settingsGitHub: () => import("../../modules/intake/github/GitHubSection").then((m) => ({ default: m.GitHubSection })),
-  settingsCodeSharing: () => import("../../modules/settings/privacy/CodeSharingToggle").then((m) => ({ default: m.CodeSharingToggle })),
+  settingsGitHub: () => import("../../modules/intake/pages/GitHubSection").then((m) => ({ default: m.GitHubSection })),
+  settingsCodeSharing: () => import("../../modules/settings/pages/CodeSharingToggle").then((m) => ({ default: m.CodeSharingToggle })),
   settingsAppearance: () => import("../../modules/settings/pages/AppearanceSection").then((m) => ({ default: m.AppearanceSection })),
 };
 

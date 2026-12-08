@@ -1,6 +1,6 @@
 import { formatDate } from "../../../shared/utilities/date";
-import type { Artifact } from "../../intake/archive/api";
-import type { Asset } from "../../intake/assets/api";
+import type { Artifact } from "../../intake";
+import type { Asset } from "../../intake";
 
 export function latestSources(artifacts: readonly Artifact[]) {
   const sources = new Map<string, string>();

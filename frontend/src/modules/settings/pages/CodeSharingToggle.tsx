@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { Label } from "../../../shared/ui/forms/label";
 import { describeError } from "../../../shared/utilities/errors";
-import { useCodeSharing, useCodeSharingMutation } from "./hooks";
+import { useCodeSharing, useCodeSharingMutation } from "../privacy/hooks";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 /**

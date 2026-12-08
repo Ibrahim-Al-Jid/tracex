@@ -3,7 +3,7 @@ import { useMatch, useNavigate } from "react-router";
 import { Dialog } from "../../shared/ui/overlays/dialog";
 import { Input } from "../../shared/ui/forms/input";
 import { cn } from "../../shared/utilities/utils";
-import { useSession } from "../../modules/authentication/session";
+import { useSession } from "../../modules/authentication";
 import { useCommandItems, type CommandItem } from "./useCommandItems";
 import { useCommandKeyboard } from "./useCommandKeyboard";
 

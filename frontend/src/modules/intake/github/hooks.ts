@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../../shared/api/errors";
 import { importGitHubRepository, listAvailableGitHubInstallations, listGitHubInstallations, listGitHubRefs, listGitHubRepositories, resolveGitHubRef, type GitHubIntake, type GitHubIntakeBody } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import { artifactKeys } from "../archive/hooks";
 import { createSourceAsset, findSourceAsset } from "../assets/api";
 

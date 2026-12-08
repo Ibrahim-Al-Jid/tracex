@@ -3,7 +3,7 @@ import { Cpu } from "lucide-react";
 import { useEffect, useId } from "react";
 import { Label } from "../../../shared/ui/forms/label";
 import { describeError } from "../../../shared/utilities/errors";
-import { useConnections } from "../../models/hooks";
+import { useConnections } from "../../models";
 
 /**
  * The connection a scan pins, picked before it starts. The API pins only a ready connection, so the list offers

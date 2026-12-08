@@ -21,8 +21,11 @@ function localImports(path) {
     const module = ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
       ? node.moduleSpecifier
       : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined;
-    if (module && ts.isStringLiteral(module) && module.text.startsWith(".") && !module.text.endsWith(".css")) {
-      imports.push(module.text);
+    if (module && ts.isStringLiteral(module) && !module.text.endsWith(".css")) {
+      // The @/ alias is not configured in this tree, but a specifier written that way has to be read like the path
+      // it means, or a check that only looks at relative imports cannot see it.
+      if (module.text.startsWith("@/")) imports.push(posix.relative(posix.dirname(path), module.text.slice(2)));
+      else if (module.text.startsWith(".")) imports.push(module.text);
     }
     ts.forEachChild(node, visit);
   }
@@ -39,6 +42,17 @@ it("keeps local source imports resolvable, acyclic and within the dependency dir
       const to = [stem, `${stem}.ts`, `${stem}.tsx`, `${stem}.d.ts`, `${stem}/index.ts`, `${stem}/index.tsx`]
         .find((candidate) => paths.has(candidate));
       if (!to) throw new Error(`${from} has an unresolved or incorrectly cased import ${specifier}`);
+      const fromModule = from.match(/^modules\/([^/]+)\//);
+      const toModule = to.match(/^modules\/([^/]+)\//);
+      if (fromModule && toModule && fromModule[1] !== toModule[1]) {
+        const throughIndex = to === `modules/${toModule[1]}/index.ts`;
+        // A page is mounted, not called: the router names the page file so a lazy route loads one screen and not
+        // the module's whole surface. Nothing else outside a module may name a file inside it.
+        const mounted = to.startsWith(`modules/${toModule[1]}/pages/`) && from.startsWith("app/");
+        if (!throughIndex && !mounted) {
+          throw new Error(`${from} imports ${to} instead of modules/${toModule[1]}/index.ts`);
+        }
+      }
       if (/^(shared|design-system)\//.test(from) && /^(app|modules)\//.test(to)) {
         throw new Error(`${from} cannot depend on ${to}`);
       }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { LogOut, Settings2, UserRound } from "lucide-react";
-import { useSession } from "../authentication/session";
+import { useSession } from "../authentication";
 import { useAccount } from "./hooks";
 import { cn } from "../../shared/utilities/utils";
 

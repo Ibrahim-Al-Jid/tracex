@@ -2,7 +2,7 @@
 // results, and everything it carried (its query and its fragment) goes with it. With no review named it goes to the
 // newest review, and with no review at all to the review history, because there is nothing to list.
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
-import { useSelectedReview } from "../../../modules/assessments/history/ReviewSelector";
+import { useSelectedReview } from "../../../modules/assessments";
 
 import { reviewWorkspaceTarget } from "./review-workspace-target";
 

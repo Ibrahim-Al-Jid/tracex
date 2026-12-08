@@ -5,8 +5,8 @@ import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
-import type { ScanState } from "../../assessments/execution/api";
-import type { useScans } from "../../assessments/execution/hooks";
+import type { ScanState } from "../../assessments";
+import type { useScans } from "../../assessments";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const labels: Record<ScanState, string> = {

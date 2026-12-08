@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import { getEvidence, listEvidence } from "./api";
 import { scanKey } from "../../../shared/lib/query-keys";
 

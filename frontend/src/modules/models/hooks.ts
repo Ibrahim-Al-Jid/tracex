@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createConnection, listConnectionModels, listConnections, listModelProviders, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
-import { useSession } from "../authentication/session";
+import { useSession } from "../authentication";
 
 export function useConnections() {
   const client = useApiClient();

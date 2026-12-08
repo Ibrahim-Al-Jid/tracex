@@ -1,7 +1,7 @@
 // The Results section of a project: the newest review's results, since a project has many reviews and a tab needs one
 // destination. A link that names a review goes to that review instead of the newest.
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
-import { useSelectedReview } from "../../../modules/assessments/history/ReviewSelector";
+import { useSelectedReview } from "../../../modules/assessments";
 
 import { reviewWorkspaceTarget } from "./review-workspace-target";
 
