@@ -1,3 +1,4 @@
+import { accountKey } from "../../shared/lib/query-keys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createConnection, listConnectionModels, listConnections, listModelProviders, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
@@ -6,14 +7,14 @@ import { useSession } from "../authentication";
 export function useConnections() {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: ["account", account_id, "model-connections"], queryFn: ({ signal }) => listConnections(client, signal) });
+  return useQuery({ queryKey: accountKey(account_id, "model-connections"), queryFn: ({ signal }) => listConnections(client, signal) });
 }
 
 export function useModelCatalogue(connectionId: string | null) {
   const client = useApiClient();
   const { account_id } = useSession();
   return useQuery({
-    queryKey: ["account", account_id, "model-connections", connectionId, "models"],
+    queryKey: [...accountKey(account_id, "model-connections"), connectionId, "models"],
     queryFn: ({ signal }) => listConnectionModels(client, connectionId ?? "", signal),
     enabled: connectionId !== null,
     retry: false,
@@ -26,7 +27,7 @@ export function useModelProviders() {
   const client = useApiClient();
   const { account_id } = useSession();
   return useQuery({
-    queryKey: ["account", account_id, "model-connections", "providers"],
+    queryKey: [...accountKey(account_id, "model-connections"), "providers"],
     queryFn: ({ signal }) => listModelProviders(client, signal),
     // A catalogue read that fails is worth saying once, not retrying behind a form the reader is filling in.
     retry: false,
@@ -38,7 +39,7 @@ export function useConnectionMutations() {
   const client = useApiClient();
   const { account_id } = useSession();
   const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: ["account", account_id, "model-connections"] });
+  const refresh = () => qc.invalidateQueries({ queryKey: accountKey(account_id, "model-connections") });
   return {
     create: useMutation({ mutationFn: (b: ConnectionBody) => createConnection(client, b), onSuccess: refresh, gcTime: 0 }),
     rotate: useMutation({

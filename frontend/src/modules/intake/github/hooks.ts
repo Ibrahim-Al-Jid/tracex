@@ -1,3 +1,4 @@
+import { accountKey } from "../../../shared/lib/query-keys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../../shared/api/errors";
 import { importGitHubRepository, listAvailableGitHubInstallations, listGitHubInstallations, listGitHubRefs, listGitHubRepositories, resolveGitHubRef, type GitHubIntake, type GitHubIntakeBody } from "./api";
@@ -7,14 +8,14 @@ import { artifactKeys } from "../archive/hooks";
 import { createSourceAsset, findSourceAsset } from "../assets/api";
 
 export const githubKeys = {
-  available: (account: string) => ["account", account, "github", "available"] as const,
-  installations: (account: string) => ["account", account, "github", "installations"] as const,
+  available: (account: string) => accountKey(account, "github", "available"),
+  installations: (account: string) => accountKey(account, "github", "installations"),
   repositories: (account: string, connectionId: string) =>
-    ["account", account, "github", "installations", connectionId, "repositories"] as const,
+    [...accountKey(account, "github", "installations"), connectionId, "repositories"] as const,
   refs: (account: string, connectionId: string, repository: string) =>
-    ["account", account, "github", "installations", connectionId, "refs", repository] as const,
+    [...accountKey(account, "github", "installations"), connectionId, "refs", repository] as const,
   resolved: (account: string, connectionId: string, repository: string, ref: string | null) =>
-    ["account", account, "github", "installations", connectionId, "resolve", repository, ref ?? "default"] as const,
+    [...accountKey(account, "github", "installations"), connectionId, "resolve", repository, ref ?? "default"] as const,
 };
 
 /** The server answers 409 and marks the installation revoked when GitHub withdraws its access. */
