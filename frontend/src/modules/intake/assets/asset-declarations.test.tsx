@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { RequireSession } from "../../authentication/session";
 import { AssetDeclarations } from "./AssetDeclarations";
@@ -21,7 +21,7 @@ function setup(handlers: Record<string, Handler | Response>) {
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? await h(init) : h.clone();
   });
-  const client = new ApiClient(f as unknown as typeof fetch);
+  const client = createApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   const router = createMemoryRouter(
     [{ element: <RequireSession />, children: [{ path: "/", element: <AssetDeclarations projectId="p1" /> }] }],

@@ -1,3 +1,4 @@
+import { gitHubInstallPath } from "./api";
 import { GitBranch } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Badge } from "../../../shared/ui/data-display/badge";
@@ -19,7 +20,7 @@ export function GitHubSection() {
         <GitBranch size={20} aria-hidden="true" /> GitHub accounts
       </h2>
       <p className="text-sm text-fg-muted">Connect your account to import the repositories you grant access to.</p>
-      <Button asChild size="sm"><a href="/v1/github/install/start">Connect GitHub</a></Button>
+      <Button asChild size="sm"><a href={gitHubInstallPath()}>Connect GitHub</a></Button>
       {error && <p role="alert" className="text-sm text-danger">{githubErrorMessage(error)}</p>}
       {params.has("github_connection") && !error && <p role="status" className="text-sm text-ok">GitHub is connected.</p>}
       {connections.isPending && <LoadingBlock label="Loading GitHub accounts…" rows={2} />}

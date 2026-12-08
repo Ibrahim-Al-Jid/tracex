@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
 import { MAX_ARCHIVE_BYTES } from "../validation/upload-validation";
@@ -26,7 +26,7 @@ function setup(extra: Record<string, Response | ((init: RequestInit) => Response
     return typeof h === "function" ? h(init) : h.clone();
   });
   render(
-    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+    <AppProviders client={createApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
       <RouterProvider router={createTestRouter("/projects/p1/input")} />
     </AppProviders>,
   );
