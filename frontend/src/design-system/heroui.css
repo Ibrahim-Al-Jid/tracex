@@ -1,0 +1,75 @@
+/* HeroUI styles for the primitives used by TraceX. Keep Tailwind first in index.css. */
+@import "@heroui/styles/themes/shared/theme.css";
+@import "@heroui/styles/themes/default/variables.css";
+@import "@heroui/styles/base/overlay-motion.css" layer(components);
+@import "@heroui/styles/components/button.css" layer(components);
+@import "@heroui/styles/components/input.css" layer(components);
+@import "@heroui/styles/components/label.css" layer(components);
+@import "@heroui/styles/components/modal.css" layer(components);
+@import "@heroui/styles/components/select.css" layer(components);
+@import "@heroui/styles/components/list-box.css" layer(components);
+@import "@heroui/styles/components/list-box-item.css" layer(components);
+@import "@heroui/styles/components/popover.css" layer(components);
+@import "@heroui/styles/components/chip.css" layer(components);
+@import "@heroui/styles/components/skeleton.css" layer(components);
+@import "@heroui/styles/utilities";
+@import "@heroui/styles/variants";
+
+/* Both systems resolve to the same tokens, including overlays that render into the document body. */
+:root {
+  --background: var(--color-canvas);
+  --foreground: var(--color-fg);
+  --surface: var(--color-surface);
+  --surface-foreground: var(--color-fg);
+  --overlay: var(--color-surface);
+  --overlay-foreground: var(--color-fg);
+  --accent: var(--color-accent-strong);
+  --accent-foreground: var(--color-accent-fg);
+  --default: var(--color-surface-raised);
+  --default-foreground: var(--color-fg);
+  --muted: var(--color-fg-muted);
+  --border: var(--color-border);
+  --separator: var(--color-border);
+  --focus: var(--color-accent);
+  --field-background: var(--color-surface);
+  --field-foreground: var(--color-fg);
+  --field-placeholder: var(--color-fg-subtle);
+  --field-border: var(--color-border-control);
+  --field-border-width: 1px;
+  --field-radius: var(--radius-md);
+  --radius: var(--radius-md);
+  --danger: var(--color-danger);
+  --danger-foreground: var(--color-canvas);
+}
+
+@layer components {
+  .tx-button {
+    border-radius: var(--radius-md);
+    transition: background-color var(--motion-fast) var(--motion-ease),
+      border-color var(--motion-fast) var(--motion-ease),
+      color var(--motion-fast) var(--motion-ease);
+  }
+
+  .tx-button:disabled, .tx-button[aria-disabled="true"] {
+    opacity: 1;
+  }
+
+  .tx-button:focus-visible, .tx-button[data-focus-visible="true"] {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .tx-modal {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    max-width: 34rem;
+    width: 100%;
+    color: var(--color-fg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+  }
+
+  .tx-modal-backdrop {
+    background: var(--overlay-backdrop);
+  }
+}

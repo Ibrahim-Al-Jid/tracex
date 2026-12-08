@@ -23,40 +23,40 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* surfaces */
-  --color-canvas: #0a0b0e;
-  --color-surface: #101319;
-  --color-surface-raised: #161a22;
+  --color-canvas: light-dark(#f4f6fb, #0b111b);
+  --color-surface: light-dark(#ffffff, #111a28);
+  --color-surface-raised: light-dark(#edf1f8, #172235);
   /* the 30% of the split: the surface a panel, a card or a rail sits on, so a screen reads as two tones rather than one */
-  --color-surface-secondary: #1b2230;
-  --color-surface-secondary-hover: #222b3b;
-  --color-surface-hover: #1c222c;
-  --color-border: #2b3242;
-  --color-border-strong: #46506a;
+  --color-surface-secondary: light-dark(#ffffff, #131e2e);
+  --color-surface-secondary-hover: light-dark(#eef2fa, #1c2a41);
+  --color-surface-hover: light-dark(#eef2f9, #1b293e);
+  --color-border: light-dark(#d7deeb, #28374d);
+  --color-border-strong: light-dark(#b3bfd2, #445778);
   /* form controls need 3:1 against their surface to be identifiable (WCAG 1.4.11) */
-  --color-border-control: #646d80;
+  --color-border-control: light-dark(#6e7990, #70829e);
 
   /* text */
-  --color-fg: #eceff5;
-  --color-fg-muted: #a7b0c0;
-  --color-fg-subtle: #818b9e;
+  --color-fg: light-dark(#122039, #ecf2fc);
+  --color-fg-muted: light-dark(#455571, #b0bed5);
+  --color-fg-subtle: light-dark(#566581, #91a3bf);
   /* a disabled label clears 4.5:1 on the surface a disabled control sits on, so an axe run does not flag it */
-  --color-fg-disabled: #9aa4b8;
+  --color-fg-disabled: light-dark(#596884, #a3b3cc);
 
   /* accent: the 10% of the split, the one thing that acts */
-  --color-accent: #8b9bff;
-  --color-accent-strong: #7182ff;
-  --color-accent-fg: #0a0b0e;
-  --color-accent-soft: #1a2138;
+  --color-accent: light-dark(#354cc5, #99aaff);
+  --color-accent-strong: light-dark(#3546bc, #8498ff);
+  --color-accent-fg: light-dark(#fff, #101827);
+  --color-accent-soft: light-dark(#e8edff, #1b2b4c);
 
   /* status */
-  --color-ok: #4ade9b;
-  --color-ok-soft: #10261d;
-  --color-warn: #f7b955;
-  --color-warn-soft: #2a2011;
-  --color-danger: #ff8080;
-  --color-danger-soft: #2b1416;
-  --color-info: #6cc0ff;
-  --color-info-soft: #10222f;
+  --color-ok: light-dark(#0f6b4c, #4ade9b);
+  --color-ok-soft: light-dark(#e2f6ee, #10261d);
+  --color-warn: light-dark(#83560a, #f7b955);
+  --color-warn-soft: light-dark(#fdf1da, #2a2011);
+  --color-danger: light-dark(#b0202b, #ff8080);
+  --color-danger-soft: light-dark(#fdecec, #2b1416);
+  --color-info: light-dark(#0e5c91, #6cc0ff);
+  --color-info-soft: light-dark(#e4f2fb, #10222f);
 
   /* legacy names used by the stage-zero screens */
   --color-brand: var(--color-accent-strong);
@@ -91,17 +91,17 @@
   --radius-sm: 5px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-panel: 14px;
+  --layout-edge: clamp(1rem, 3vw, 2rem);
 
   /* one shadow for a surface that lifts: close and small, so a hover reads as a nudge rather than a float */
-  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.16), 0 10px 24px -14px rgb(0 0 0 / 0.4);
+  --shadow-raised: 0 1px 2px light-dark(rgb(15 23 42 / 0.08), rgb(0 0 0 / 0.16)), 0 10px 24px -14px light-dark(rgb(15 23 42 / 0.22), rgb(0 0 0 / 0.42));
 }
 
-/*
- * The shell's own tints. They read the ramp above rather than naming a colour, so the workspace is the same
- * product as the public pages in both themes.
- */
 :root {
-  --workspace-glow: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  color-scheme: light dark;
+  --overlay-backdrop: light-dark(rgb(19 31 52 / 0.45), rgb(4 8 15 / 0.72));
+  --workspace-glow: color-mix(in srgb, var(--color-accent) 11%, transparent);
   --workspace-rose: color-mix(in srgb, var(--color-danger) 10%, transparent);
   --workspace-edge: color-mix(in srgb, var(--color-accent) 30%, transparent);
   --rail-active-start: var(--color-accent-soft);
@@ -109,69 +109,6 @@
   --rail-active-text: var(--color-fg);
 }
 
-/*
- * Light. The values are written twice because this file is plain CSS: once for a machine that asks for light,
- * and once for a person who chose light on a machine that asks for dark. There is no preprocessor here to fold
- * them, and the alternative is a theme that only half applies.
- */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) {
 
-  --color-canvas: #f7f8fa;
-  --color-surface: #ffffff;
-  --color-surface-raised: #eef1f6;
-  --color-surface-secondary: #dbe3f0;
-  --color-surface-secondary-hover: #cfd9ea;
-  --color-surface-hover: #f0f3f8;
-  --color-border: #d3dae6;
-  --color-border-strong: #c1c9d8;
-  --color-border-control: #6f7a91;
-  --color-fg: #111621;
-  --color-fg-muted: #4a5468;
-  --color-fg-subtle: #555f70;
-  --color-fg-disabled: #59627a;
-  --color-accent: #4351cc;
-  --color-accent-strong: #3a47b8;
-  --color-accent-fg: #ffffff;
-  --color-accent-soft: #e6e9ff;
-  --color-ok: #0f6b4c;
-  --color-ok-soft: #e2f6ee;
-  --color-warn: #83560a;
-  --color-warn-soft: #fdf1da;
-  --color-danger: #b0202b;
-  --color-danger-soft: #fdecec;
-  --color-info: #0e5c91;
-  --color-info-soft: #e4f2fb;
-  --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.07), 0 10px 24px -14px rgb(15 23 42 / 0.2);
-  }
-}
-
-:root[data-theme="light"] {
-
-  --color-canvas: #f7f8fa;
-  --color-surface: #ffffff;
-  --color-surface-raised: #eef1f6;
-  --color-surface-secondary: #dbe3f0;
-  --color-surface-secondary-hover: #cfd9ea;
-  --color-surface-hover: #f0f3f8;
-  --color-border: #d3dae6;
-  --color-border-strong: #c1c9d8;
-  --color-border-control: #6f7a91;
-  --color-fg: #111621;
-  --color-fg-muted: #4a5468;
-  --color-fg-subtle: #555f70;
-  --color-fg-disabled: #59627a;
-  --color-accent: #4351cc;
-  --color-accent-strong: #3a47b8;
-  --color-accent-fg: #ffffff;
-  --color-accent-soft: #e6e9ff;
-  --color-ok: #0f6b4c;
-  --color-ok-soft: #e2f6ee;
-  --color-warn: #83560a;
-  --color-warn-soft: #fdf1da;
-  --color-danger: #b0202b;
-  --color-danger-soft: #fdecec;
-  --color-info: #0e5c91;
-  --color-info-soft: #e4f2fb;
-  --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.07), 0 10px 24px -14px rgb(15 23 42 / 0.2);
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

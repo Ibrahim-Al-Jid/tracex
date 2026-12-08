@@ -1,0 +1,124 @@
+.tx-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-canvas);
+}
+
+.tx-page-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  margin-inline-end: auto;
+}
+
+.tx-page-title {
+  font-size: clamp(1.35rem, 2.25vw, 1.8rem);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.tx-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--color-fg-muted);
+}
+
+.tx-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.tx-panel {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  /* a panel is the second tone: the 30% of the split, so the page is not one flat slab with lines drawn on it */
+  background: var(--color-surface-secondary);
+}
+
+/* A surface that opens something answers the pointer on the motion scale: the border firms up and the panel lifts a
+   little. Everything clickable uses the same three durations, so a hover never reads as a different product. */
+.tx-interactive {
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.tx-interactive:hover {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface-secondary-hover);
+  box-shadow: var(--shadow-raised);
+}
+
+.tx-interactive:active {
+  transform: translateY(1px);
+}
+
+/* A row keeps the timing without the shadow: a table row that lifts leaves its own column. */
+.tx-data-table tbody tr,
+.tx-project-row {
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+.tx-project-row + .tx-project-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.tx-project-row:hover,
+.tx-project-row:focus-within {
+  background: var(--color-surface-hover);
+}
+
+.tx-icon-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--workspace-edge);
+  border-radius: 0.65rem;
+  background: linear-gradient(140deg, var(--workspace-rose), transparent), var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.tx-data-table thead {
+  background: var(--color-surface-raised);
+}
+
+.tx-data-table tbody tr:hover {
+  background: var(--color-surface-hover);
+}
+
+@layer components {
+  .tx-native-select {
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    color: var(--color-fg);
+  }
+
+  .tx-native-select:disabled {
+    background-color: var(--color-surface-raised);
+    color: var(--color-fg-disabled);
+  }
+}
