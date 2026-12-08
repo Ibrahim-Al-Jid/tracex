@@ -60,9 +60,10 @@ export function ConnectionForm({ onReady }: { onReady?: (id: string) => void }) 
           </p>
         )}
         {providers.isError && (
-          <p role="alert" className="mt-1 text-xs text-danger">
-            The provider list could not be read, so no provider can be chosen: {describeError(providers.error)}
-          </p>
+          <ErrorNotice
+            className="mt-1 text-xs"
+            message={`The provider list could not be read, so no provider can be chosen: ${describeError(providers.error)}`}
+          />
         )}
         {errors.provider && <ErrorNotice className="mt-1 text-xs" message={errors.provider.message} />}
       </div>

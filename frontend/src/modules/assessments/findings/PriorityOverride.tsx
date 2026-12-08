@@ -1,6 +1,7 @@
 // A reader's own priority for one finding, with the reason they gave for it. The review keeps the priority it recorded;
 // this says what a person decided instead, so the reason is required, the change shows at once, and the toast that
 // reports it can take it back.
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 import { useState } from "react";
 import { Button } from "../../../shared/ui/forms/button";
 import { Input } from "../../../shared/ui/forms/input";
@@ -120,9 +121,7 @@ export function PriorityOverride({
         A priority is only recorded with a reason, so Save stays off until you write one.
       </p>
       {error !== null && (
-        <p role="alert" className="mt-2 text-xs text-danger">
-          {error}
-        </p>
+        <ErrorNotice className="mt-2 text-xs" message={String(error)} />
       )}
     </section>
   );
