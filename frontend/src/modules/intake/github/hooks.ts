@@ -1,18 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ApiError,
-  importGitHubRepository,
-  listAvailableGitHubInstallations,
-  listGitHubInstallations,
-  listGitHubRefs,
-  listGitHubRepositories,
-  resolveGitHubRef,
-  type GitHubIntake,
-  type GitHubIntakeBody,
-} from "../../../shared/api/client";
+import { ApiError } from "../../../shared/api/errors";
+import { importGitHubRepository, listAvailableGitHubInstallations, listGitHubInstallations, listGitHubRefs, listGitHubRepositories, resolveGitHubRef, type GitHubIntake, type GitHubIntakeBody } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication/session";
-import { artifactKeys, createSourceAsset, findSourceAsset } from "../archive/hooks";
+import { artifactKeys } from "../archive/hooks";
+import { createSourceAsset, findSourceAsset } from "../assets/api";
 
 export const githubKeys = {
   available: (account: string) => ["account", account, "github", "available"] as const,
@@ -36,7 +28,7 @@ export function useAvailableGitHubInstallations() {
   // once and reported.
   return useQuery({
     queryKey: githubKeys.available(account_id),
-    queryFn: () => listAvailableGitHubInstallations(client),
+    queryFn: ({ signal }) => listAvailableGitHubInstallations(client, signal),
     retry: false,
   });
 }
@@ -44,7 +36,7 @@ export function useAvailableGitHubInstallations() {
 export function useGitHubInstallations() {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: githubKeys.installations(account_id), queryFn: () => listGitHubInstallations(client) });
+  return useQuery({ queryKey: githubKeys.installations(account_id), queryFn: ({ signal }) => listGitHubInstallations(client, signal) });
 }
 
 /** Nothing is asked of GitHub until an installation is chosen. */
@@ -53,7 +45,7 @@ export function useGitHubRepositories(connectionId: string | null) {
   const { account_id } = useSession();
   return useQuery({
     queryKey: githubKeys.repositories(account_id, connectionId ?? "none"),
-    queryFn: () => listGitHubRepositories(client, connectionId ?? ""),
+    queryFn: ({ signal }) => listGitHubRepositories(client, connectionId ?? "", signal),
     enabled: connectionId !== null,
   });
 }
@@ -64,7 +56,7 @@ export function useGitHubRefs(connectionId: string | null, repository: string | 
   const { account_id } = useSession();
   return useQuery({
     queryKey: githubKeys.refs(account_id, connectionId ?? "none", repository ?? "none"),
-    queryFn: () => listGitHubRefs(client, connectionId ?? "", repository ?? ""),
+    queryFn: ({ signal }) => listGitHubRefs(client, connectionId ?? "", repository ?? "", signal),
     enabled: connectionId !== null && repository !== null,
   });
 }
@@ -78,7 +70,7 @@ export function useResolvedGitHubRef(connectionId: string | null, repository: st
   const { account_id } = useSession();
   return useQuery({
     queryKey: githubKeys.resolved(account_id, connectionId ?? "none", repository ?? "none", ref),
-    queryFn: () => resolveGitHubRef(client, connectionId ?? "", repository ?? "", ref),
+    queryFn: ({ signal }) => resolveGitHubRef(client, connectionId ?? "", repository ?? "", ref, signal),
     enabled: connectionId !== null && repository !== null,
     retry: false,
   });
@@ -90,7 +82,10 @@ export function useResolvedGitHubRef(connectionId: string | null, repository: st
  * create that wins the race is answered by reading the asset back.
  */
 async function ensureAssetId(client: ReturnType<typeof useApiClient>, projectId: string, identifier: string): Promise<string> {
-  return await findSourceAsset(client, projectId, identifier) ?? await createSourceAsset(client, projectId, identifier);
+  const signal = client.sessionSignal;
+  const existing = await findSourceAsset(client, projectId, identifier);
+  signal.throwIfAborted();
+  return existing ?? await createSourceAsset(client, projectId, identifier);
 }
 
 export function useImportRepository(projectId: string) {
@@ -99,7 +94,9 @@ export function useImportRepository(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: Omit<GitHubIntakeBody, "asset_id">): Promise<GitHubIntake> => {
+      const signal = client.sessionSignal;
       const assetId = await ensureAssetId(client, projectId, body.repository);
+      signal.throwIfAborted();
       return importGitHubRepository(client, projectId, { ...body, asset_id: assetId });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: artifactKeys(account_id, projectId) }),

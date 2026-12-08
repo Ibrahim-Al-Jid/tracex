@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
 
@@ -18,7 +18,7 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
     return typeof h === "function" ? h(init) : h.clone();
   });
   render(
-    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+    <AppProviders client={createApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
       <RouterProvider router={createTestRouter(path)} />
     </AppProviders>,
   );

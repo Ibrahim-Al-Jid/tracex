@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { describeError } from "../../../shared/utilities/errors";
-import { useAssets, useDeclareAsset } from "../archive/hooks";
+import { useAssets, useDeclareAsset } from "./hooks";
 
 type Field = "exposure" | "criticality";
 
