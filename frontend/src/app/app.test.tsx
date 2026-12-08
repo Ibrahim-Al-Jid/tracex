@@ -83,7 +83,7 @@ describe("projects", () => {
       "GET /v1/model-connections": json(200, { items: [] }),
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
     });
-    expect(await (await inMain()).findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
+    expect(await (await inMain()).findByRole("link", { name: /^Alpha\b/ })).toHaveAttribute("href", "/projects/p1/overview");
     // The form is not sitting open beside a list of projects: it is asked for.
     await userEvent.click(screen.getByRole("button", { name: "Add project" }));
     await userEvent.type(screen.getByLabelText("Project name"), "Beta");
@@ -229,7 +229,7 @@ describe("sign out", () => {
       "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
       "POST /v1/logout": json(204, null),
     });
-    await (await inMain()).findByRole("link", { name: "Alpha" });
+    await (await inMain()).findByRole("link", { name: /^Alpha\b/ });
     // Sign out lives in the account menu now, so the test opens it the way a person does.
     await userEvent.click(screen.getByRole("button", { name: "Account" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));

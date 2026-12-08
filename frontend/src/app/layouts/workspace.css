@@ -47,185 +47,13 @@
   min-height: 0;
 }
 
-.tx-page-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-canvas);
-}
-
-.tx-page-header-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  min-width: 0;
-  margin-inline-end: auto;
-}
-
-.tx-page-title {
-  font-size: var(--text-xl);
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-
-.tx-page-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--text-sm);
-  color: var(--color-fg-muted);
-}
-
-.tx-page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-inline-start: auto;
-}
-
-.tx-panel {
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 0.875rem;
-  /* a panel is the second tone: the 30% of the split, so the page is not one flat slab with lines drawn on it */
-  background: var(--color-surface-secondary);
-}
-
-/* A surface that opens something answers the pointer on the motion scale: the border firms up and the panel lifts a
-   little. Everything clickable uses the same three durations, so a hover never reads as a different product. */
-.tx-interactive {
-  cursor: pointer;
-  transition:
-    border-color var(--motion-fast) var(--motion-ease),
-    box-shadow var(--motion-fast) var(--motion-ease),
-    background-color var(--motion-fast) var(--motion-ease),
-    transform var(--motion-fast) var(--motion-ease);
-}
-
-.tx-interactive:hover {
-  border-color: var(--color-border-strong);
-  background-color: var(--color-surface-secondary-hover);
-  box-shadow: var(--shadow-raised);
-}
-
-.tx-interactive:active {
-  transform: translateY(1px);
-}
-
-/* A row keeps the timing without the shadow: a table row that lifts leaves its own column. */
-.tx-data-table tbody tr,
-.tx-project-row {
-  transition: background-color var(--motion-fast) var(--motion-ease);
-}
-
-.tx-project-row + .tx-project-row {
-  border-top: 1px solid var(--color-border);
-}
-
-.tx-project-row:hover,
-.tx-project-row:focus-within {
-  background: var(--color-surface-hover);
-}
-
-.tx-icon-tile {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  border: 1px solid var(--workspace-edge);
-  border-radius: 0.65rem;
-  background: linear-gradient(140deg, var(--workspace-rose), transparent), var(--color-accent-soft);
-  color: var(--color-accent);
-}
-
-/* The dropzone is a label around the file input, so the whole panel is a target: it takes the pointer and its border
-   answers a hover, the same way the button inside it does. */
-.tx-dropzone {
-  cursor: pointer;
-  border-color: var(--color-border-strong);
-  background: radial-gradient(ellipse at top, var(--workspace-glow), transparent 85%), var(--color-canvas);
-  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
-}
-
-.tx-dropzone:hover {
-  border-color: var(--color-accent);
-}
-
-.tx-dropzone[data-dragging="true"] {
-  border-color: var(--color-accent);
-  background-color: var(--color-accent-soft);
-}
-
 .tx-shell--workspace .tx-project-tabs a[aria-current="page"] {
   color: var(--color-accent);
 }
 
-.tx-scan-segment {
-  background: var(--color-border-strong);
-}
-
-.tx-scan-segment[data-state="completed"] { background: var(--color-ok); }
-.tx-scan-segment[data-state="running"] {
-  background: var(--color-accent);
-  /* The stage that is running breathes, so the strip shows where the review is without a second spinner. Reduced
-     motion switches this off with every other animation. */
-  animation: tx-scan-pulse 1.6s var(--motion-ease) infinite;
-}
-
-@keyframes tx-scan-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-.tx-scan-segment[data-state="failed"] { background: var(--color-danger); }
-.tx-scan-segment[data-state="skipped"],
-.tx-scan-segment[data-state="cancelled"] { background: var(--color-fg-subtle); }
-
-.tx-evidence-grid {
-  display: grid;
-  gap: 1rem;
-}
-
-.tx-evidence-grid:not(:empty) {
-  margin-top: 1.25rem;
-}
-
-.tx-project-row[data-selected="true"] {
-  background: var(--color-accent-soft);
-}
-
-@media (min-width: 75rem) {
-  .tx-evidence-grid[data-detail="true"] {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .tx-evidence-detail {
-    grid-column: 2;
-    grid-row: 1;
-  }
-}
-
-.tx-data-table thead {
-  background: var(--color-surface-raised);
-}
-
-.tx-data-table tbody tr:hover {
-  background: var(--color-surface-hover);
-}
-
 /*
  * The page that just arrived: 120ms, 8px, ease-out. One scale for the whole app, and the reduced-motion block in
- * styles/index.css turns it off, so nothing here has to ask twice.
+ * design-system/index.css turns it off, so nothing here has to ask twice.
  */
 @keyframes tx-route-in {
   from { opacity: 0; transform: translateY(8px); }
@@ -238,20 +66,20 @@
 }
 
 .tx-route-enter {
-  animation: tx-route-in 120ms ease-out both;
+  animation: tx-route-in var(--motion-fast) var(--motion-ease) both;
 }
 
 .tx-route-exit {
-  animation: tx-route-out 120ms ease-out both;
+  animation: tx-route-out var(--motion-fast) var(--motion-ease) both;
 }
 
 /* Where the browser animates the change itself, the same two classes name its snapshots. */
 ::view-transition-old(.tx-route-exit) {
-  animation: tx-route-out 120ms ease-out both;
+  animation: tx-route-out var(--motion-fast) var(--motion-ease) both;
 }
 
 ::view-transition-new(.tx-route-enter) {
-  animation: tx-route-in 120ms ease-out both;
+  animation: tx-route-in var(--motion-fast) var(--motion-ease) both;
 }
 
 /*
@@ -283,4 +111,24 @@
     position: sticky;
     top: 4.5rem;
   }
+}
+.tx-workspace-bar {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-canvas) 88%, transparent);
+}
+
+.tx-search-shortcut {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg-muted);
+}
+
+.tx-search-shortcut:hover {
+  border-color: var(--color-border-control);
+  color: var(--color-fg);
+}
+
+@media (max-width: 47.999rem) {
+  .tx-shell--workspace .tx-page-header { top: 3rem; }
 }

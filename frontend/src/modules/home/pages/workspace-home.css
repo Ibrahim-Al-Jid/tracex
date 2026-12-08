@@ -1,0 +1,31 @@
+.tx-home-welcome {
+  border: 1px solid var(--color-border);
+  background:
+    radial-gradient(ellipse at 100% 0, var(--workspace-glow), transparent 67%),
+    var(--color-surface);
+}
+.tx-home-welcome::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 38%;
+  background: radial-gradient(circle, var(--workspace-edge) 1px, transparent 1.4px) 0 0 / 10px 10px;
+  mask-image: linear-gradient(110deg, transparent, #000);
+  pointer-events: none;
+  content: "";
+}
+.tx-target-panel { background: var(--color-surface); }
+.tx-target-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.tx-home-input {
+  min-height: 8.5rem;
+  background-image: linear-gradient(135deg, var(--workspace-glow), transparent 64%);
+}
+.tx-home-input:hover { border-color: var(--color-accent); }

@@ -47,7 +47,7 @@ describe("the workspace (B1)", () => {
     // not repeat the table here.
     expect(within(rail).queryByRole("table")).toBeNull();
     expect(within(rail).getByText(/Finished 02 Dec 2026/)).toBeInTheDocument();
-    expect(within(rail).getByRole("link", { name: "Open review s2" })).toBeInTheDocument();
+    expect(within(rail).getByRole("link", { name: "Open the review" })).toHaveAttribute("href", "/projects/p1/scans/s2");
 
     const main = document.querySelector(".tx-workspace-main");
     expect(main).not.toBeNull();
