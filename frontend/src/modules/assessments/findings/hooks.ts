@@ -4,7 +4,7 @@ import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication/session";
 
 /** Keys carry the account and the review, so one review's findings can never answer for another's. */
-export const findingKeys = {
+const findingKeys = {
   list: (account: string, projectId: string, scanId: string) =>
     ["account", account, "projects", projectId, "scans", scanId, "findings"] as const,
   one: (account: string, projectId: string, scanId: string, findingId: string) =>

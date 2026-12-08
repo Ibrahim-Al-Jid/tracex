@@ -2,7 +2,7 @@
 // Preserve the empty-list fallback and the API's order when displaying a stored review.
 import type { components } from "../../../generated/schema";
 
-export type InventoryExclusion = components["schemas"]["ExclusionOut"];
+type InventoryExclusion = components["schemas"]["ExclusionOut"];
 
 const asRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -50,7 +50,7 @@ export function readEligibleCapabilities(item: unknown): string[] {
   return [...found];
 }
 
-export type CheckCoverage = { checkId: string; paths: string[] };
+type CheckCoverage = { checkId: string; paths: string[] };
 
 /**
  * The same answer the other way round: for each check id, the files eligible for it. The inventory carries the list per

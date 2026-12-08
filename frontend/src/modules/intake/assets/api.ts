@@ -11,7 +11,7 @@ export const listAssets = (c: ApiClient, projectId: string, cursor?: string | nu
     `/v1/projects/${encodeURIComponent(projectId)}/assets${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
     signal,
   );
-export const createAsset = (c: ApiClient, projectId: string, identifier: string) =>
+const createAsset = (c: ApiClient, projectId: string, identifier: string) =>
   c.request<Asset>("POST", `/v1/projects/${encodeURIComponent(projectId)}/assets`, { identifier });
 /** The owner's own declaration of how an asset is reached and how important it is (ADR-036); omitted fields keep theirs. */
 export const declareAsset = (c: ApiClient, projectId: string, assetId: string, body: AssetDeclarationBody) =>

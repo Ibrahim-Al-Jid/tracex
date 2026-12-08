@@ -5,7 +5,7 @@ import { useApiClient } from "../../../shared/api/useApiClient";
 import { readEveryPage } from "../../../shared/api/pagination";
 import { useSession } from "../../authentication/session";
 
-export const scanKeys = {
+const scanKeys = {
   list: (account: string, projectId: string) => ["account", account, "projects", projectId, "scans"] as const,
   status: (account: string, projectId: string, scanId: string) => ["account", account, "projects", projectId, "scans", scanId] as const,
 };

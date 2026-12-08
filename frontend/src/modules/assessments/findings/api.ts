@@ -4,8 +4,8 @@ import { pageQuery, type PageQuery } from "../../../shared/api/pagination";
 
 /** The override's request and answer are in the OpenAPI document, so both come from the generated types. */
 export type OverrideBody = components["schemas"]["OverrideIn"];
-export type OverrideResult = components["schemas"]["OverrideOut"];
-export type FindingList = components["schemas"]["FindingListOut"];
+type OverrideResult = components["schemas"]["OverrideOut"];
+type FindingList = components["schemas"]["FindingListOut"];
 export type Finding = components["schemas"]["FindingOut"];
 /** One review's findings, cursor-paginated; `scan_state` says whether that review has finished. */
 export const listFindings = (c: ApiClient, projectId: string, scanId: string, page: PageQuery = {}, signal?: AbortSignal) =>

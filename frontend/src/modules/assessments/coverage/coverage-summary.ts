@@ -50,7 +50,7 @@ export function findingsSentence(total: number, needsReview: number): string {
  * What a run with no findings actually means. An empty findings list is only good news when the run finished and every
  * registered check ran; otherwise it is an unfinished result, and the screen has to say so in those words.
  */
-export interface NoFindingsOutcome {
+interface NoFindingsOutcome {
   text: string;
   /** True only when the run finished and every registered check ran: the one case where "no findings" is the answer. */
   clear: boolean;

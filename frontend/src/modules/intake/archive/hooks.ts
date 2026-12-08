@@ -11,7 +11,7 @@ export function artifactKeys(account: string, projectId: string) {
   return ["account", account, "projects", projectId, "artifacts"] as const;
 }
 
-export function inventoryKeys(account: string, projectId: string, artifactVersionId: string) {
+function inventoryKeys(account: string, projectId: string, artifactVersionId: string) {
   return ["account", account, "projects", projectId, "inventory", artifactVersionId] as const;
 }
 

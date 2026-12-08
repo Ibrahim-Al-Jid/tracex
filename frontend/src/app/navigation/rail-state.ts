@@ -7,7 +7,7 @@
  */
 const KEY = "tracex.rail.collapsed";
 
-export const RAIL_BREAKPOINT = 1280;
+const RAIL_BREAKPOINT = 1280;
 
 export function readRailCollapsed(): boolean {
   try {

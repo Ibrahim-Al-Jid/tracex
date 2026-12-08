@@ -6,7 +6,7 @@
 import type { EvidenceEntry } from "../reports/api";
 import { locatorText } from "./locator";
 
-export interface EvidenceGroup {
+interface EvidenceGroup {
   /** Where the check looked, in the words every screen uses. */
   location: string;
   /** Every record at that location, in the order the review stored them. */

@@ -2,7 +2,7 @@
 // project leaves `active`, and every project-scoped read answers 404, including the one the workspace uses. So the
 // delete that opens the window is the only place the app is told about it, and this keeps what it said for the tab:
 // which project is in its window, and the name it had, so the restore screen can say what it is bringing back.
-export type RestoreWindow = { name: string };
+type RestoreWindow = { name: string };
 
 const KEY = "tracex.deleted-projects";
 

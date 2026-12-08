@@ -2,13 +2,10 @@ import type { components } from "../../../generated/schema";
 import type { ApiClient } from "../../../shared/api/client";
 
 export type GitHubIntakeBody = components["schemas"]["IntakeIn"];
-export type GitHubInstallation = components["schemas"]["InstallationOut"];
-export type GitHubInstallationList = components["schemas"]["InstallationListOut"];
-export type GitHubRepository = components["schemas"]["RepositoryOut"];
+type GitHubInstallationList = components["schemas"]["InstallationListOut"];
 export type GitHubIntake = components["schemas"]["IntakeOut"];
-export type AvailableInstallation = components["schemas"]["AvailableInstallationOut"];
-export type GitHubRefs = components["schemas"]["RefsOut"];
-export type ResolvedGitHubRef = components["schemas"]["ResolvedRefOut"];
+type GitHubRefs = components["schemas"]["RefsOut"];
+type ResolvedGitHubRef = components["schemas"]["ResolvedRefOut"];
 
 export const listAvailableGitHubInstallations = (c: ApiClient, signal?: AbortSignal) =>
   c.get<components["schemas"]["AvailableInstallationListOut"]>("/v1/github/available-installations", signal);

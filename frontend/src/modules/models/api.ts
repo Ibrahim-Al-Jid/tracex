@@ -5,9 +5,9 @@ import { ApiError } from "../../shared/api/errors";
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
 export type ConnectionVerification = components["schemas"]["ConnectionVerification"];
 export type RotateConnectionBody = components["schemas"]["RotateIn"];
-export type ConnectionStatus = ConnectionVerification["status"];
+type ConnectionStatus = ConnectionVerification["status"];
 // ConnectionOut.state is an open string. Keep the verification result's fixed status vocabulary in the UI.
-export type ModelConnection = Pick<components["schemas"]["ConnectionOut"], "id" | "provider" | "created_at"> & {
+type ModelConnection = Pick<components["schemas"]["ConnectionOut"], "id" | "provider" | "created_at"> & {
   status: ConnectionStatus;
   error_code?: ConnectionVerification["error_code"];
   message?: string;
