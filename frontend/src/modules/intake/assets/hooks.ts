@@ -1,10 +1,11 @@
+import { projectKey } from "../../../shared/lib/query-keys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication";
 import { declareAsset, listAssets, type Asset, type AssetDeclarationBody } from "./api";
 
 export function assetKeys(account: string, projectId: string) {
-  return ["account", account, "projects", projectId, "assets"] as const;
+  return [...projectKey(account, projectId), "assets"] as const;
 }
 
 export function useAssets(projectId: string) {

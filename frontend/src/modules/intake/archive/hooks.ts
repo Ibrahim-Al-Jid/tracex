@@ -1,3 +1,4 @@
+import { projectKey } from "../../../shared/lib/query-keys";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSourceAsset } from "../assets/api";
 import { assetKeys } from "../assets/hooks";
@@ -8,11 +9,11 @@ import { useSession } from "../../authentication";
 import { sha256Hex } from "../../../shared/utilities/digest";
 
 export function artifactKeys(account: string, projectId: string) {
-  return ["account", account, "projects", projectId, "artifacts"] as const;
+  return [...projectKey(account, projectId), "artifacts"] as const;
 }
 
 function inventoryKeys(account: string, projectId: string, artifactVersionId: string) {
-  return ["account", account, "projects", projectId, "inventory", artifactVersionId] as const;
+  return [...projectKey(account, projectId), "inventory", artifactVersionId] as const;
 }
 
 /** One artifact version's file inventory, one page at a time, on the cursor the API answers with. */
