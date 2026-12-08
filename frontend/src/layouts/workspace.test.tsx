@@ -52,18 +52,13 @@ describe("the workspace (B1)", () => {
     const main = document.querySelector(".tx-workspace-main");
     expect(main).not.toBeNull();
     // The page's own work stays in the main column; only the facts beside it moved.
-    const panel = within(main as HTMLElement).getByRole("region", { name: "Upload and start a review" });
+    const panel = within(main as HTMLElement).getByRole("region", { name: "Start a review" });
     // Uploading and starting are one job, so they are one panel, in that order.
-    expect(within(panel).getByRole("heading", { name: "Upload source" })).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Add input" })).toHaveAttribute("href", "/projects/p1/input");
     expect(within(panel).getByRole("heading", { name: "Review settings" })).toBeInTheDocument();
-    expect(within(panel).getByLabelText("Source archive")).toBeInTheDocument();
+    expect(within(panel).queryByLabelText("Source archive")).toBeNull();
     expect(within(main as HTMLElement).queryByRole("heading", { name: "Latest review" })).toBeNull();
     expect((main as HTMLElement).compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    // Declarations rank findings; they do not start a review, so they sit under it, closed.
-    const declarations = (main as HTMLElement).querySelector("details");
-    expect(declarations).not.toBeNull();
-    expect(declarations?.open).toBe(false);
-    expect(declarations?.querySelector("summary")?.textContent).toContain("Asset exposure and criticality");
   });
 });

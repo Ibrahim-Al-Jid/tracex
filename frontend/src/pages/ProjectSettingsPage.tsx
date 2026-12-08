@@ -3,11 +3,10 @@
 // the work. A project is changed here, and the work stays where the work is.
 import { ChevronRight, Pencil } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { Button } from "../components/ui/button";
 import { PageHeader } from "../components/ui/page-header";
 import { useProject } from "../features/projects/hooks";
-import { ProjectLifecycle } from "../features/projects/ProjectLifecycle";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
 import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
 import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
@@ -15,7 +14,6 @@ import { describeError } from "../lib/errors";
 
 export function ProjectSettingsPage() {
   const { projectId = "" } = useParams();
-  const navigate = useNavigate();
   const project = useProject(projectId);
   const [renaming, setRenaming] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -27,7 +25,7 @@ export function ProjectSettingsPage() {
   return (
     <section aria-labelledby="project-settings-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
-        <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
+        <Link to="/home" className="inline-flex min-h-6 items-center hover:text-fg-muted">Home</Link>
         <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{p.name}</Link>
         <ChevronRight size={14} aria-hidden="true" />
@@ -39,7 +37,7 @@ export function ProjectSettingsPage() {
         titleId="project-settings-h"
         titleRef={headingRef}
         titleTabIndex={-1}
-        meta="Project settings: the name, how its assets are ranked, and the way out."
+        meta="Manage the project name and asset exposure."
         actions={
           <Button variant="outline" size="sm" onClick={() => setRenaming(true)}>
             <Pencil size={14} aria-hidden="true" /> Rename
@@ -51,14 +49,6 @@ export function ProjectSettingsPage() {
 
       <div className="mt-5 space-y-4">
         <AssetDeclarations projectId={projectId} />
-        {/* Deleting a project makes every screen for it unreadable, so the reader is taken to the one screen that says
-            so and offers the restore the window allows. */}
-        <ProjectLifecycle
-          projectId={projectId}
-          state={p.state}
-          name={p.name}
-          onDeleted={() => navigate(`/projects/${projectId}/overview`, { replace: true })}
-        />
       </div>
 
       <RenameProjectDialog

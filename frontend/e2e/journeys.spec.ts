@@ -34,30 +34,34 @@ async function signedIn(page: Page, overrides: { sessionStatus?: number } = {}) 
   );
 }
 
-test("signs in and lands on the projects screen", async ({ page }) => {
+test("signs in with a username and lands on Home", async ({ page }) => {
   let signedIn = false;
   await page.route("**/v1/session", (r) =>
     r.fulfill(signedIn ? json(200, { account_id: "acc-1", csrf_token: "csrf" }) : json(401, { code: "unauthenticated", message: "Sign in required." })),
   );
-  await page.route("**/auth/login", (r) => { signedIn = true; return r.fulfill(json(204, null)); });
+  await page.route("**/auth/login", (r) => {
+    expect(r.request().postDataJSON().identifier).toBe("owner2");
+    signedIn = true;
+    return r.fulfill(json(204, null));
+  });
   await page.route("**/v1/projects", (r) => r.fulfill(json(200, { items: [project], next_cursor: null })));
 
   await page.goto("/login");
-  await page.getByLabel("Email").fill("owner2@example.test");
-  await page.getByLabel("Password").fill("a long enough password");
+  await page.getByLabel("Username or email").fill("owner2");
+  await page.getByLabel("Password", { exact: true }).fill("a long enough password");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("main").getByRole("link", { name: "Alpha" })).toBeVisible();
 });
 
 test("creates a project and switches to it with the keyboard", async ({ page }) => {
   await signedIn(page);
   await page.goto("/projects");
-  await page.getByRole("button", { name: "Create a project" }).click();
+  await page.getByRole("button", { name: "Add project" }).click();
   await page.getByLabel("Project name").fill("Beta");
-  await page.getByRole("button", { name: "New Project" }).click();
-  await expect(page.getByRole("main").getByRole("link", { name: "Alpha" })).toBeVisible();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { name: "Input" })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");
   const search = page.getByLabel("Search TraceX");
@@ -67,7 +71,7 @@ test("creates a project and switches to it with the keyboard", async ({ page }) 
   await expect(page).toHaveURL(/\/projects\/p1\/overview$/);
 });
 
-test("keeps the projects screen after a reload", async ({ page }) => {
+test("keeps Home after a reload", async ({ page }) => {
   await signedIn(page);
   await page.goto("/projects/p1/overview");
   await expect(page.getByRole("heading", { name: "Alpha" })).toBeVisible();
@@ -78,20 +82,23 @@ test("keeps the projects screen after a reload", async ({ page }) => {
 test("sends an expired session back to sign-in", async ({ page }) => {
   await signedIn(page, { sessionStatus: 401 });
   await page.goto("/projects");
-  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByLabel("Username or email")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 
 test("rejects a non-zip archive before uploading", async ({ page }) => {
   await signedIn(page);
-  await page.goto("/projects/p1/overview");
+  await page.goto("/projects/p1/input");
   await page.locator("#archive").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a zip") });
   await expect(page.getByText(/Upload a .zip archive/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload archive" })).toBeDisabled();
 });
 
-test("pins the model connection picked for a scan", async ({ page }) => {
+test("pins the connection and model picked for a scan", async ({ page }) => {
   await signedIn(page);
+  await page.route("**/v1/model-connections/conn-ready/models", (r) =>
+    r.fulfill(json(200, { items: ["example/text:free"], free_items: ["example/text:free"] })),
+  );
   let body: unknown = null;
   await page.route("**/v1/projects/p1/scans/s1/status", (r) =>
     r.fulfill(json(200, {
@@ -105,9 +112,10 @@ test("pins the model connection picked for a scan", async ({ page }) => {
 
   await page.goto("/projects/p1/overview");
   await page.getByLabel("Model connection").selectOption("conn-ready");
+  await page.getByLabel("Model", { exact: true }).selectOption("example/text:free");
   await page.getByRole("button", { name: "Start review" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/scans\/s1$/);
-  expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" });
+  expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready", model_id: "example/text:free" });
 });
 
 test("imports a repository through the intake screen", async ({ page }) => {
@@ -155,6 +163,7 @@ test("imports a repository through the intake screen", async ({ page }) => {
   );
 
   await page.goto("/projects/p1/overview");
+  await page.getByRole("button", { name: "Actions for Alpha" }).click();
   await page.getByRole("link", { name: "Import from GitHub" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/intake$/);
   await page.getByLabel("Repository", { exact: true }).selectOption("acme/api");

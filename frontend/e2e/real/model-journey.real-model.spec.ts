@@ -29,26 +29,28 @@ test("verifies a real provider connection, pins it to a scan and opens a report 
   test.setTimeout(600_000);
   await signInAs(page, email);
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
   // The provider is a choice of what the deployment serves, not a text field.
   await page.getByLabel("Provider").selectOption(provider);
   await page.getByLabel("API key", { exact: true }).fill(key);
   await page.getByRole("button", { name: "Add connection" }).click();
   await expect(page.getByLabel("API key", { exact: true })).toHaveValue("");
-  await page.getByRole("button", { name: `Verify ${provider} connection` }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "ready" })).toBeVisible({ timeout: 60_000 });
   // Code sharing stays off: this journey proves the call path, not the sending of source. It has its own address now.
   await page.getByRole("link", { name: "Code sharing" }).click();
   await expect(page.getByLabel("Send source code to the model")).not.toBeChecked();
 
-  await page.getByRole("link", { name: "Projects" }).first().click();
+  await page.getByRole("link", { name: "Home" }).first().click();
   await createProject(page, "e2e-real-model");
   await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
   await page.getByRole("button", { name: "Upload archive" }).click();
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("link", { name: "Go to review" }).click();
 
   const scanRequest = page.waitForRequest((r) => r.method() === "POST" && /\/v1\/projects\/[^/]+\/scans$/.test(r.url()));
   await page.getByLabel("Model connection").selectOption({ index: 1 });
+  await page.getByLabel("Model", { exact: true }).selectOption({ index: 1 });
   await page.getByRole("button", { name: "Start review" }).click();
   const body = (await scanRequest).postDataJSON() as { model_connection_id: string | null };
   expect(body.model_connection_id).toMatch(/^[0-9a-f-]{36}$/);

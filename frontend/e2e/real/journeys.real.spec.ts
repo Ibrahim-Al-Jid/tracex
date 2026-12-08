@@ -39,7 +39,7 @@ async function signIn(page: Page) {
  */
 async function openProjectForm(page: Page) {
   const name = page.getByLabel("Project name");
-  const opener = page.getByRole("button", { name: "Create a project" });
+  const opener = page.getByRole("button", { name: "Add project" });
   await expect(name.or(opener).first()).toBeVisible();
   if (await name.count() === 0) {
     await opener.click();
@@ -49,18 +49,18 @@ async function openProjectForm(page: Page) {
 
 test("signs in and lands on the projects screen", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByRole("main").getByText("No projects yet")).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Welcome/)).toBeVisible();
 });
 
 test("creates a project and lands on its workspace", async ({ page }) => {
   await signIn(page);
   await openProjectForm(page);
   await page.getByLabel("Project name").fill("e2e-workspace");
-  await page.getByRole("button", { name: "New Project" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
   // Creating a project opens it, so the workspace is the next screen, not the list.
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/overview$/);
-  await expect(page.getByRole("heading", { name: "e2e-workspace" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Start a review" })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/input$/);
+  await expect(page.getByRole("heading", { name: "Input" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Upload source" })).toBeVisible();
 });
 
 test("uploads an archive, runs the review and reads the report it produced", async ({ page }) => {
@@ -69,9 +69,11 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   await page.getByRole("main").getByRole("link", { name: "e2e-workspace" }).click();
   await expect(page.getByRole("heading", { name: "e2e-workspace" })).toBeVisible();
 
+  await page.getByRole("link", { name: "Input", exact: true }).click();
   await page.setInputFiles(FILE_INPUT, ARCHIVE);
   await page.getByRole("button", { name: "Upload archive" }).click();
   await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("link", { name: "Go to review" }).click();
 
   await page.getByRole("button", { name: "Start review" }).click();
   // Substring matching made "Scan" match the overview's "Scans" heading, so this asserts the review screen exactly.
@@ -119,6 +121,7 @@ test("rejects a non-zip archive before uploading", async ({ page }) => {
   await signIn(page);
   await page.goto("/projects");
   await page.getByRole("main").getByRole("link", { name: "e2e-workspace" }).click();
+  await page.getByRole("link", { name: "Input", exact: true }).click();
   await page.setInputFiles(FILE_INPUT, {
     name: "notes.txt",
     mimeType: "text/plain",

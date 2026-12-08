@@ -20,7 +20,7 @@ export function ReviewsPage() {
   return (
     <section aria-labelledby="reviews-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
-        <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
+        <Link to="/home" className="inline-flex min-h-6 items-center hover:text-fg-muted">Home</Link>
         <ChevronRight size={14} aria-hidden="true" />
         <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
         <ChevronRight size={14} aria-hidden="true" />
@@ -59,7 +59,7 @@ export function ReviewsPage() {
         <EmptyState
           icon={<PlayCircle size={20} />}
           title="No reviews yet"
-          line="Upload a codebase on the project overview and start a review; it will be listed here."
+          line="Add a codebase in Input, then start a review from the project overview."
           action={
             <Button variant="outline" size="sm" asChild>
               <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>

@@ -11,7 +11,7 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { ProjectOverviewPage } from "../pages/ProjectOverviewPage";
 import { ProjectSettingsPage } from "../pages/ProjectSettingsPage";
-import { ProjectsPage } from "../pages/ProjectsPage";
+import { WorkspaceHomePage } from "../pages/ProjectsPage";
 import { ReportPage } from "../pages/ReportPage";
 import { ResetConfirmPage } from "../pages/ResetConfirmPage";
 import { ResultsRedirectPage } from "../pages/ResultsRedirectPage";
@@ -20,6 +20,7 @@ import { ReviewsPage } from "../pages/ReviewsPage";
 import { ScanDetailPage } from "../pages/ScanDetailPage";
 import { AppearanceSection } from "../pages/settings/AppearanceSection";
 import { CodeSharingSection } from "../pages/settings/CodeSharingSection";
+import { GitHubSection } from "../pages/settings/GitHubSection";
 import { ModelsSection } from "../pages/settings/ModelsSection";
 import { buildRoutes, type Pages } from "./routes";
 
@@ -33,7 +34,7 @@ export const testPages: Pages = {
   login: LoginPage,
   reset: ResetConfirmPage,
   notFound: NotFoundPage,
-  projects: ProjectsPage,
+  workspaceHome: WorkspaceHomePage,
   projectOverview: ProjectOverviewPage,
   projectSettings: ProjectSettingsPage,
   intake: GitHubIntakePage,
@@ -49,6 +50,7 @@ export const testPages: Pages = {
   report: ReportPage,
   profile: ProfilePage,
   settingsModels: ModelsSection,
+  settingsGitHub: GitHubSection,
   settingsCodeSharing: CodeSharingSection,
   settingsAppearance: AppearanceSection,
 };

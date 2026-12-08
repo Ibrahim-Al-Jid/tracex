@@ -15,23 +15,11 @@
   color: var(--color-fg);
 }
 
-.tx-wordmark span {
-  color: var(--color-accent);
-}
-
-.tx-rail-link,
-.tx-rail-search {
+.tx-rail-link {
   color: var(--color-fg-muted);
 }
 
-.tx-rail-search {
-  border-color: var(--color-border);
-  background: var(--color-canvas);
-  cursor: pointer;
-}
-
-.tx-rail-link:hover,
-.tx-rail-search:hover {
+.tx-rail-link:hover {
   background: var(--color-surface-hover);
   color: var(--color-fg);
 }

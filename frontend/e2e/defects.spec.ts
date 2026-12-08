@@ -57,8 +57,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("outline button keeps its own label colour, not the primary button's", async ({ page }) => {
       await answered(page);
-      // One outline button and one outline link: the link is the one that inherits a colour from its parent. Renaming is
-      // the project's own setting, so the button is on the settings screen and the link is in the workspace's header.
+      // Check both renderings of the outline variant, a button in settings and a link on the empty reviews screen.
       await page.goto("/projects/p1/settings");
       const button = page.getByRole("button", { name: "Rename" });
       await expect(button).toBeVisible();
@@ -66,8 +65,8 @@ for (const theme of ["light", "dark"] as const) {
       expect(onButton.background[3], "the control has a surface behind its label").toBeGreaterThan(0);
       expect(contrast(onButton.color, onButton.background), "outline label against its own surface").toBeGreaterThanOrEqual(4.5);
 
-      await page.goto("/projects/p1/overview");
-      const link = page.getByRole("link", { name: "Import from GitHub" });
+      await page.goto("/projects/p1/reviews");
+      const link = page.getByRole("link", { name: "Go to the project overview" });
       await expect(link).toBeVisible();
       const onLink = await painted(link);
       expect(onLink.background[3], "the control has a surface behind its label").toBeGreaterThan(0);
@@ -76,7 +75,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("a disabled button's label stays readable and is not just the enabled one faded", async ({ page }) => {
       await answered(page);
-      await page.goto("/projects/p1/overview");
+      await page.goto("/projects/p1/input");
       const disabled = page.getByRole("button", { name: "Upload archive" });
       await expect(disabled).toBeDisabled();
       const p = await painted(disabled);

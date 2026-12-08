@@ -58,13 +58,15 @@ test("creates a project, renames it, deletes it and brings it back", async ({ pa
   await store(page);
   await page.goto("/projects");
 
+  await page.getByRole("button", { name: "Add project" }).click();
   await page.getByLabel("Project name").fill("acme-api");
-  await page.getByRole("button", { name: "New Project" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
 
-  await expect(page).toHaveURL(/\/projects\/p1\/overview$/);
-  await expect(page.getByRole("heading", { level: 1, name: "acme-api" })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/p1\/input$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Input" })).toBeVisible();
 
   // Renaming and deleting are the project's own settings, not the workspace's, so the journey goes where they live.
+  await page.getByRole("button", { name: "Actions for acme-api" }).click();
   await page.getByRole("link", { name: "Project settings" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/settings$/);
   await page.getByRole("button", { name: "Rename" }).click();
@@ -72,6 +74,7 @@ test("creates a project, renames it, deletes it and brings it back", async ({ pa
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "acme-api-v2" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Actions for acme-api-v2" }).click();
   await page.getByRole("button", { name: "Delete project" }).click();
   await expect(page.getByText("Delete acme-api-v2?")).toBeVisible();
   await page.getByRole("button", { name: "Yes, delete" }).click();
@@ -83,7 +86,7 @@ test("creates a project, renames it, deletes it and brings it back", async ({ pa
 
   // The renamed project is what the list shows, so the two screens never disagree.
   await page.goto("/projects");
-  const list = page.getByRole("region", { name: "Projects" });
+  const list = page.locator("aside.tx-rail");
   await expect(list.getByRole("link", { name: "acme-api-v2" })).toBeVisible();
   await expect(list.getByRole("link", { name: "acme-api", exact: true })).toHaveCount(0);
 });

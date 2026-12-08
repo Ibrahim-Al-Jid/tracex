@@ -108,6 +108,8 @@ export class ApiClient {
 // document (docs/gaps.md), so their shapes are written here until they are.
 export type ProjectBody = components["schemas"]["ProjectIn"];
 export type LoginBody = components["schemas"]["LoginIn"];
+export type Account = components["schemas"]["AccountOut"];
+export type AccountModel = components["schemas"]["AccountModel"];
 export type ResetRequestBody = components["schemas"]["ResetRequestIn"];
 export type ResetConfirmBody = components["schemas"]["ResetConfirmIn"];
 export type RegisterBody = components["schemas"]["RegisterIn"];
@@ -164,6 +166,10 @@ export interface ProjectList { items: Project[]; next_cursor: string | null }
 export type ConnectionStatus = ConnectionVerification["status"];
 /** The account setting a scan reads to decide whether source code may reach a model. Off by default. */
 export interface CodeSharing { share_code_with_models: boolean }
+export const getAccount = (c: ApiClient) => c.request<Account>("GET", "/v1/account");
+export const editProfile = (c: ApiClient, body: components["schemas"]["ProfileIn"]) => c.request<Account>("PATCH", "/v1/account", body);
+export const setAccountModel = (c: ApiClient, preference: AccountModel | null) =>
+  c.request<Account>("PUT", "/v1/account/default-model", { preference });
 export interface ModelConnection {
   id: string;
   provider: string;
@@ -192,7 +198,8 @@ export const confirmPasswordReset = (c: ApiClient, token: string, newPassword: s
   c.request<void>("POST", "/auth/password-reset/confirm",
     { token, new_password: newPassword } satisfies ResetConfirmBody, {}, true);
 export const logout = (c: ApiClient) => c.request<void>("POST", "/v1/logout");
-export const listProjects = (c: ApiClient) => c.request<ProjectList>("GET", "/v1/projects");
+export const listProjects = (c: ApiClient, cursor?: string | null) =>
+  c.request<ProjectList>("GET", cursor ? `/v1/projects?cursor=${encodeURIComponent(cursor)}` : "/v1/projects");
 export const getProject = (c: ApiClient, id: string) => c.request<Project>("GET", `/v1/projects/${encodeURIComponent(id)}`);
 export const createProject = (c: ApiClient, name: string) => c.request<Project>("POST", "/v1/projects", { name } satisfies ProjectBody);
 /** Renaming keeps the project's id, its artifacts and its reviews; only the name changes (ADR-019). */
@@ -214,13 +221,17 @@ export const listConnections = (c: ApiClient) => c.request<{ items: ModelConnect
  * nothing else: a free-text provider lets someone name one nothing serves, and the connection is created and then fails.
  */
 export const listModelProviders = (c: ApiClient) => c.request<{ items: string[] }>("GET", "/v1/model-connections/providers");
+export const listConnectionModels = (c: ApiClient, id: string) =>
+  c.request<components["schemas"]["ModelListOut"]>("GET", `/v1/model-connections/${encodeURIComponent(id)}/models`);
 export const createConnection = (c: ApiClient, body: ConnectionBody) => c.request<ModelConnection>("POST", "/v1/model-connections", body);
 export const verifyConnection = (c: ApiClient, id: string) =>
   c.request<ConnectionVerification>("POST", `/v1/model-connections/${encodeURIComponent(id)}/verify`);
 export const rotateConnection = (c: ApiClient, id: string, body: RotateConnectionBody) =>
   c.request<ModelConnection>("POST", `/v1/model-connections/${encodeURIComponent(id)}/rotate`, body);
-export const listAssets = (c: ApiClient, projectId: string) =>
-  c.request<{ items: Asset[]; next_cursor: string | null }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/assets`);
+export const listAssets = (c: ApiClient, projectId: string, cursor?: string | null) =>
+  c.request<{ items: Asset[]; next_cursor: string | null }>(
+    "GET", `/v1/projects/${encodeURIComponent(projectId)}/assets${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+  );
 export const createAsset = (c: ApiClient, projectId: string, identifier: string) =>
   c.request<Asset>("POST", `/v1/projects/${encodeURIComponent(projectId)}/assets`, { identifier });
 /** The owner's own declaration of how an asset is reached and how important it is (ADR-036); omitted fields keep theirs. */
@@ -394,8 +405,6 @@ export const listAvailableGitHubInstallations = (c: ApiClient) =>
   c.request<{ items: AvailableInstallation[] }>("GET", "/v1/github/available-installations");
 export const listGitHubInstallations = (c: ApiClient) =>
   c.request<GitHubInstallationList>("GET", "/v1/github/installations");
-export const registerGitHubInstallation = (c: ApiClient, installationId: string) =>
-  c.request<GitHubInstallation>("POST", "/v1/github/installations", { installation_id: installationId });
 export const listGitHubRepositories = (c: ApiClient, connectionId: string) =>
   c.request<{ items: GitHubRepository[] }>("GET", `/v1/github/installations/${encodeURIComponent(connectionId)}/repositories`);
 /** The branches and tags a repository offers, so the screen offers them rather than asking for free text. */

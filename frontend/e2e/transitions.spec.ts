@@ -26,8 +26,8 @@ async function answered(page: Page) {
 async function goToProjects(page: Page) {
   await page.goto("/projects/p1/overview");
   await expect(page.getByRole("heading", { name: "Alpha" })).toBeVisible();
-  await page.locator("aside.tx-rail").getByRole("link", { name: "Projects" }).click();
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await page.locator("aside.tx-rail").getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
 }
 
 test("with reduced motion a route change runs no animation at all", async ({ page }) => {

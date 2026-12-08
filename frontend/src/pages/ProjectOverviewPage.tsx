@@ -1,5 +1,5 @@
 // Owner 2, B2: project workspace - upload, artifacts, scans (TRX-03, TRX-05).
-import { ChevronRight, FolderGit2, Pencil, PlayCircle } from "lucide-react";
+import { ChevronRight, PlayCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
@@ -7,13 +7,13 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { useProject } from "../features/projects/hooks";
 import { ModelConnectionPicker } from "../features/scans/ModelConnectionPicker";
+import { ModelCatalogue } from "../features/models/ModelCatalogue";
+import { preferredModel } from "../features/models/preference";
 import { useCreateScan, useScans } from "../features/scans/hooks";
 import { useArtifacts, useAssets } from "../features/uploads/hooks";
-import { useCodeSharing } from "../features/account/hooks";
+import { useAccount, useCodeSharing } from "../features/account/hooks";
 import { Label } from "../components/ui/label";
 import { PageHeader } from "../components/ui/page-header";
-import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
-import { UploadPanel } from "../features/uploads/UploadPanel";
 import { formatDate } from "../lib/date";
 import { describeError } from "../lib/errors";
 import { ProjectTabs } from "../features/projects/ProjectTabs";
@@ -34,6 +34,10 @@ const contextWord = (value: string | undefined) => {
 
 export function ProjectOverviewPage() {
   const { projectId = "" } = useParams();
+  return <ProjectOverview key={projectId} projectId={projectId} />;
+}
+
+function ProjectOverview({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const project = useProject(projectId);
@@ -44,7 +48,11 @@ export function ProjectOverviewPage() {
   const sharing = useCodeSharing();
   const [chosenAssetId, setChosenAssetId] = useState<string | null>(null);
   // Which connection the next scan may use; null keeps it the deterministic-only scan (ADR-037).
-  const [modelConnectionId, setModelConnectionId] = useState<string | null>(null);
+  const account = useAccount();
+  const [modelChoice, setModelChoice] = useState<{ connection_id: string; model_id: string | null } | null>();
+  const choice = modelChoice === undefined ? account.data?.default_model : modelChoice;
+  const modelConnectionId = choice?.connection_id ?? null;
+  const modelId = choice?.model_id ?? null;
   // A deleted project stops being readable, so the restore window is what the delete noted, not something this page can
   // read back: the 404 below is what says the project is in its window.
   const deletion = restoreWindowFor(projectId);
@@ -116,7 +124,7 @@ export function ProjectOverviewPage() {
   return (
     <section aria-labelledby="overview-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
-        <Link to="/projects" className="inline-flex min-h-6 items-center hover:text-fg-muted">Projects</Link>
+        <Link to="/home" className="inline-flex min-h-6 items-center hover:text-fg-muted">Home</Link>
         <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page" className="text-fg-muted">{p.name}</span>
       </nav>
@@ -129,21 +137,6 @@ export function ProjectOverviewPage() {
             {/* An active project is the normal case, so it says nothing; a project on its way out has to say so. */}
             {p.state !== "active" && <Badge tone="warn">{p.state}</Badge>}
             <span>Created {formatDate(p.created_at)}</span>
-          </>
-        }
-        actions={
-          <>
-            {/* Changing the project is not part of the work, so it lives on the project's own settings screen. */}
-            <Button variant="outline" size="sm" asChild>
-              <Link to={`/projects/${projectId}/settings`}>
-                <Pencil size={14} aria-hidden="true" /> Project settings
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link to={`/projects/${projectId}/intake`}>
-                <FolderGit2 size={14} aria-hidden="true" /> Import from GitHub
-              </Link>
-            </Button>
           </>
         }
       />
@@ -221,27 +214,23 @@ export function ProjectOverviewPage() {
         </section>
         </>
       }>
-      {/* One panel, because it is one job: the file and the review of it. Two panels said the same thing twice and made
-          the reader choose between them. */}
       <section aria-labelledby="start-h" className="tx-panel">
         <div className="border-b border-border px-5 py-4">
           <h2 id="start-h" tabIndex={-1} className="flex items-center gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            <PlayCircle size={16} aria-hidden="true" className="text-fg-subtle" /> Upload and start a review
+            <PlayCircle size={16} aria-hidden="true" className="text-fg-subtle" /> Start a review
           </h2>
           <p className="mt-1 text-xs text-fg-muted">The latest upload of the source you pick.</p>
         </div>
 
         <div className="px-5 py-4">
-          <UploadPanel projectId={projectId} embedded />
-        </div>
-
-        <div className="border-t border-border px-5 py-4">
           <h3 className="text-sm font-semibold">Review settings</h3>
 
           {artifacts.isPending && <LoadingBlock label="Loading the uploads…" rows={2} className="py-3" />}
           {artifacts.isError && <p role="alert" className="py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
           {artifacts.isSuccess && sources.size === 0 && (
-            <p className="pt-3 text-sm text-fg-muted">Nothing uploaded yet.</p>
+            <p className="pt-3 text-sm text-fg-muted">
+              Nothing uploaded yet. <Link className="text-accent underline" to={`/projects/${projectId}/input`}>Add input</Link>
+            </p>
           )}
 
           {artifacts.isSuccess && (
@@ -269,9 +258,16 @@ export function ProjectOverviewPage() {
                   the next review, so a project with no snapshot still shows what that review would use. */}
               <ModelConnectionPicker
                 value={modelConnectionId}
-                onChange={setModelConnectionId}
+                onChange={(id) => setModelChoice(id === null ? null : {
+                  connection_id: id,
+                  model_id: account.data?.default_model?.connection_id === id ? account.data.default_model.model_id : preferredModel(id),
+                })}
                 disabled={startScan.isPending || sourceId === null}
               />
+              {modelConnectionId !== null && (
+                <ModelCatalogue key={modelConnectionId} connectionId={modelConnectionId}
+                  selection={{ value: modelId, onChange: (id) => setModelChoice({ connection_id: modelConnectionId, model_id: id }) }} disabled={startScan.isPending} />
+              )}
 
               {/* What this review will do, said once, so nothing about it is a surprise after it starts. */}
               <ul className="space-y-1 rounded-lg bg-surface-raised p-3 text-xs text-fg-muted">
@@ -283,10 +279,11 @@ export function ProjectOverviewPage() {
                 <div>
                   <Button
                     variant="strong"
-                    disabled={startScan.isPending}
+                    disabled={startScan.isPending || (modelChoice === undefined && account.isPending)
+                      || (modelConnectionId !== null && modelId === null)}
                     onClick={() => {
                       startScan.mutate(
-                        { asset_id: sourceId, model_connection_id: modelConnectionId },
+                        { asset_id: sourceId, model_connection_id: modelConnectionId, ...(modelId === null ? {} : { model_id: modelId }) },
                         { onSuccess: (r) => navigate(`/projects/${projectId}/scans/${r.scan_id}`) },
                       );
                     }}
@@ -301,16 +298,6 @@ export function ProjectOverviewPage() {
         </div>
       </section>
 
-      {/* The declarations matter to ranking, not to starting a review, so they sit under it, closed, with the count
-          on the summary line: a reader who has never declared anything is not asked about it twice. */}
-      <details className="tx-panel mt-4">
-        <summary className="cursor-pointer px-5 py-3 text-sm font-semibold">
-          Asset exposure and criticality{assets.isSuccess && assets.data.items.length > 0 ? ` (${assets.data.items.length})` : ""}
-        </summary>
-        <div className="border-t border-border">
-          <AssetDeclarations projectId={projectId} embedded />
-        </div>
-      </details>
       </Workspace>
 
     </section>

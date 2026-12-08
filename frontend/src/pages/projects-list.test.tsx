@@ -25,72 +25,29 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
   return f;
 }
 
-describe("project list", () => {
-  it("names each project, when it was created and its state, without printing its id", async () => {
+describe("workspace Home", () => {
+  it("uses the username in the welcome when the profile name is an email and links to recent projects", async () => {
     setup("/projects", {
+      "GET /v1/account": json(200, { id: "acc-1", name: "rana@example.test", email: "rana@example.test", username: "rana.dev" }),
       "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
-      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     });
-
-    // The rail lists recent projects too, so the card is the link inside the page itself.
-    const main = await screen.findByRole("main");
-    const link = await within(main).findByRole("link", { name: "Alpha" });
-    const card = link.closest("li");
-    expect(card).not.toBeNull();
-    expect(within(card as HTMLElement).getByText(/Created/)).toBeInTheDocument();
-    // The id is in the address the card opens, not on the card: a UUID on a card is not a name.
-    expect(within(card as HTMLElement).queryByText("p1")).toBeNull();
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByRole("heading", { name: "Welcome, rana.dev" })).toBeInTheDocument();
+    expect(main.queryByText("rana@example.test")).toBeNull();
+    expect(await main.findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
+    expect(main.queryByText("p1")).toBeNull();
   });
 
-  it("offers one action to name a project, and opens the form when it is asked for", async () => {
-    setup("/projects", {
-      "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
-      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
-    });
-
-    const action = await screen.findByRole("button", { name: "Create a project" });
-    // Beside a list of projects the form is not sitting open: the list is the destination.
+  it.each([
+    [/Scan source code/, "Source code"], [/GitHub repository/, "GitHub repositories"],
+  ])("opens the matching input from the %s card", async (card, input) => {
+    setup("/home", { "GET /v1/projects": json(200, { items: [], next_cursor: null }) });
+    const main = within(await screen.findByRole("main"));
     expect(screen.queryByLabelText("Project name")).toBeNull();
-    await userEvent.click(action);
+    await userEvent.click(await main.findByRole("link", { name: card }));
     expect(await screen.findByLabelText("Project name")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("radio", { name: input })).toBeChecked();
+    await userEvent.click(screen.getByText("Cancel", { selector: "button" }));
     await waitFor(() => expect(screen.queryByLabelText("Project name")).toBeNull());
-  });
-
-  it("has the form open when there is nothing else to do", async () => {
-    setup("/projects", {
-      "GET /v1/projects": json(200, { items: [], next_cursor: null }),
-    });
-
-    expect(await screen.findByLabelText("Project name")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Create a project" })).toBeNull();
-  });
-
-  it("does not label the product with an internal milestone", async () => {
-    setup("/projects", {
-      "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
-      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
-    });
-
-    await screen.findAllByRole("link", { name: "Alpha" });
-    expect(screen.queryByText(/Phase 1/)).toBeNull();
-  });
-});
-
-describe("pointing at a project", () => {
-  it("fetches that project's own data on intent, and fetches nothing while the list just sits there", async () => {
-    const f = setup("/projects", {
-      "GET /v1/projects": json(200, { items: [project], next_cursor: null }),
-      "GET /v1/projects/p1": json(200, project),
-    });
-    const asked = () => f.mock.calls.some(([url]) => String(url).includes("/v1/projects/p1"));
-
-    // The rail names the same project, so the row is picked out by its own list item.
-    const link = (await screen.findAllByRole("link", { name: "Alpha" })).find((el) => el.closest("li.tx-project-row") !== null);
-    expect(link).toBeDefined();
-    expect(asked()).toBe(false);
-
-    await userEvent.hover(link!);
-    await waitFor(() => expect(asked()).toBe(true));
   });
 });

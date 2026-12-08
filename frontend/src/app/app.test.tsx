@@ -35,7 +35,7 @@ const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01
 describe("routing and session guard", () => {
   it("shows the dedicated public login page with the sign-in form", async () => {
     setup("/login", {});
-    expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Username or email")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
   });
 
@@ -85,24 +85,23 @@ describe("projects", () => {
     });
     expect(await (await inMain()).findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
     // The form is not sitting open beside a list of projects: it is asked for.
-    await userEvent.click(screen.getByRole("button", { name: "Create a project" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add project" }));
     await userEvent.type(screen.getByLabelText("Project name"), "Beta");
-    await userEvent.click(screen.getByRole("button", { name: "New Project" }));
+    await userEvent.click(screen.getByText("Create project", { selector: "button" }));
     await waitFor(() => expect(created).not.toBeNull());
     expect((created as unknown as RequestInit).headers).toMatchObject({ "X-CSRF-Token": "tok" });
     expect(JSON.parse((created as unknown as RequestInit).body as string)).toEqual({ name: "Beta" });
     await waitFor(() => expect(calls.filter((c) => c === "GET /v1/projects").length).toBe(2));
     // Creating opens the new project's workspace, so the next step is a scan rather than an empty list (TRX-02).
-    expect(await (await inMain()).findByRole("heading", { name: "Beta" })).toBeInTheDocument();
+    expect(await (await inMain()).findByRole("heading", { name: "Input" })).toBeInTheDocument();
     expect(calls).toContain("GET /v1/projects/p2");
   });
 
   it("validates the name before any request is sent", async () => {
     const { calls } = setup("/projects", { "GET /v1/projects": json(200, { items: [], next_cursor: null }) });
-    await (await inMain()).findByText(/No projects yet/);
-    // An empty list offers the one action that fills it, rather than naming the state and stopping.
-    expect((await inMain()).getByRole("link", { name: "New project" })).toHaveAttribute("href", "/projects?new=1");
-    await userEvent.click(screen.getByRole("button", { name: "New Project" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add project" }));
+    await userEvent.type(await screen.findByLabelText("Project name"), "   ");
+    await userEvent.click(screen.getByText("Create project", { selector: "button" }));
     expect(await screen.findByText("Enter a project name.")).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
   });
@@ -196,13 +195,13 @@ describe("settings and model connections", () => {
 describe("session that ends behind an open screen", () => {
   it("returns to sign-in when an action is answered with 401", async () => {
     let sessionCalls = 0;
-    const { router, calls } = setup("/projects", {
+    const { router, calls } = setup("/home?new=1", {
       "GET /v1/projects": json(200, { items: [], next_cursor: null }),
       "GET /v1/session": () => { sessionCalls += 1; return sessionCalls === 1 ? SESSION.clone() : unauth.clone(); },
       "POST /v1/projects": unauth,
     });
     await userEvent.type(await screen.findByLabelText("Project name"), "Beta");
-    await userEvent.click(screen.getByRole("button", { name: "New Project" }));
+    await userEvent.click(screen.getByText("Create project", { selector: "button" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(calls.filter((c) => c === "GET /v1/session").length).toBeGreaterThan(1);
   });
@@ -241,12 +240,12 @@ describe("sign out", () => {
 });
 
 describe("email and password sign-in", () => {
-  const fill = async (email: string, pw: string) => {
-    await userEvent.type(await screen.findByLabelText("Email"), email);
+  const fill = async (email: string, pw: string, label = "Username or email") => {
+    await userEvent.type(await screen.findByLabelText(label), email);
     await userEvent.type(screen.getByLabelText("Password"), pw);
   };
 
-  it("signs in without a CSRF header, then opens the projects page", async () => {
+  it("signs in without a CSRF header, then opens Home", async () => {
     let init: RequestInit | null = null;
     const { router, calls } = setup("/login", {
       "POST /auth/login": (i) => { init = i; return json(204, null); },
@@ -254,9 +253,9 @@ describe("email and password sign-in", () => {
     });
     await fill("ann@example.test", "correct horse battery");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
     expect((init as unknown as RequestInit).headers).not.toHaveProperty("X-CSRF-Token");
-    expect(JSON.parse((init as unknown as RequestInit).body as string)).toEqual({ email: "ann@example.test", password: "correct horse battery" });
+    expect(JSON.parse((init as unknown as RequestInit).body as string)).toEqual({ identifier: "ann@example.test", password: "correct horse battery" });
     expect((init as unknown as RequestInit).credentials).toBe("same-origin");
     await waitFor(() => expect(calls).toContain("GET /v1/projects"));
     expect(calls.indexOf("POST /auth/login")).toBeLessThan(calls.indexOf("GET /v1/projects"));
@@ -276,7 +275,7 @@ describe("email and password sign-in", () => {
   it("validates before any request is sent", async () => {
     const { calls } = setup("/login", {});
     await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText("Enter your email.")).toBeInTheDocument();
+    expect(await screen.findByText("Enter your username or email.")).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
   });
 
@@ -287,14 +286,15 @@ describe("email and password sign-in", () => {
       "GET /v1/projects": json(200, { items: [], next_cursor: null }),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Create an account" }));
-    await fill("new@example.test", "short");
+    await fill("new@example.test", "short", "Email");
+    await userEvent.type(screen.getByLabelText("Username"), "new.dev");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByText("Use at least 12 characters.")).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
     await userEvent.clear(screen.getByLabelText("Password"));
     await userEvent.type(screen.getByLabelText("Password"), "a long enough password");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
     expect(calls.slice(0, 2)).toEqual(["POST /auth/register", "POST /auth/login"]);
   });
 

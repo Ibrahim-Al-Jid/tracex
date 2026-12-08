@@ -1,157 +1,82 @@
-// Owner 2, B1 (TRX-01, TRX-02): shell, project list, create, switch.
-import { ArrowUpRight, Folder, FolderPlus, ShieldQuestion } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import { Badge, type BadgeTone } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { EmptyState } from "../components/ui/empty-state";
-import { PageHeader } from "../components/ui/page-header";
-import { GitHubReturnNotice } from "../features/github/GitHubReturnNotice";
-import { ProjectForm } from "../features/projects/ProjectForm";
-import { usePrefetchProject, useProjects } from "../features/projects/hooks";
-import { describeError } from "../lib/errors";
+import { ArrowRight, FileCode, Folder, GitBranch, Layers } from "lucide-react";
+import { Link } from "react-router";
+import { useAccount } from "../features/account/hooks";
+import { useProjects } from "../features/projects/hooks";
 import { formatDate } from "../lib/date";
+import "./workspace-home.css";
 
-const stateTone: Record<string, BadgeTone> = {
-  active: "ok",
-  deleting: "warn",
-  purged: "neutral",
-};
+const inputs = [
+  { kind: "source", title: "Scan source code", description: "Upload a ZIP archive of your codebase.", icon: FileCode },
+  { kind: "github", title: "GitHub repository", description: "Import a repository from your connected account.", icon: GitBranch },
+] as const;
 
-function ProjectCard({ id, name, state, createdAt }: { id: string; name: string; state: string; createdAt: string }) {
-  const prefetch = usePrefetchProject();
-  return (
-    <li className="tx-project-row relative flex items-center gap-3 rounded-lg px-4 py-3 transition-colors sm:gap-4">
-      <span aria-hidden="true" className="tx-icon-tile size-10"><Folder size={16} /></span>
-      <div className="min-w-0 flex-1">
-        <Link
-          to={`/projects/${id}/overview`}
-          onMouseEnter={() => prefetch(id)}
-          onFocus={() => prefetch(id)}
-          className="block truncate text-sm font-semibold text-fg after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
-        >
-          {name}
-        </Link>
-        <p className="mt-1 font-mono text-xs text-fg-subtle">Created {formatDate(createdAt)}</p>
-      </div>
-      <Badge tone={stateTone[state] ?? "neutral"}>{state}</Badge>
-      <ArrowUpRight size={16} aria-hidden="true" className="shrink-0 text-accent" />
-    </li>
+export function WorkspaceHomePage() {
+  const { data: account } = useAccount();
+  const projects = useProjects();
+  const email = account?.email?.trim().toLowerCase();
+  const displayName = account?.name?.trim();
+  const displayNameKey = displayName?.toLowerCase();
+  const name = account?.username?.trim() || (
+    displayName && !displayName.includes("@") && displayNameKey !== email?.split("@")[0] ? displayName : null
   );
-}
-
-function LoadingCards() {
-  return (
-    <ul className="grid gap-2" aria-hidden="true">
-      {[0, 1, 2].map((i) => (
-        <li key={i} className="tx-panel h-16 animate-pulse" />
-      ))}
-    </ul>
-  );
-}
-
-export function ProjectsPage() {
-  const q = useProjects();
-  const [params, setParams] = useSearchParams();
-  const wantsNew = params.get("new") === "1";
-  // GitHub's return carries the installation id in the address. It is taken out of the address at once and kept here,
-  // so the notice survives its own cleanup and a reload does not register the same installation twice.
-  const [returned, setReturned] = useState<string | null>(null);
-  const installationId = params.get("installation_id");
-  useEffect(() => {
-    if (installationId === null) return;
-    setReturned(installationId);
-    const next = new URLSearchParams(params);
-    next.delete("installation_id");
-    setParams(next, { replace: true });
-  }, [installationId, params, setParams]);
-  const items = q.data?.items ?? [];
-  const active = items.filter((p) => p.state === "active").length;
-  // The list is the destination; naming a project is something a person asks for. With no projects at all the form is
-  // the only thing to do, so it is already open.
-  const showForm = wantsNew || items.length === 0;
-  const openForm = () => {
-    const next = new URLSearchParams(params);
-    next.set("new", "1");
-    setParams(next);
-  };
-  const closeForm = () => {
-    const next = new URLSearchParams(params);
-    next.delete("new");
-    setParams(next, { replace: true });
-  };
+  const recent = (projects.data?.items ?? []).filter((project) => project.state === "active")
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
 
   return (
-    <section aria-labelledby="projects-h">
-      <PageHeader
-        title="Projects"
-        titleId="projects-h"
-        meta={
-          q.isSuccess
-            ? `${items.length} project${items.length === 1 ? "" : "s"} · ${active} active`
-            : "One project per codebase you review."
-        }
-      />
+    <section className="space-y-8 sm:space-y-10" aria-labelledby="workspace-home-h">
+      <header className="tx-home-welcome relative isolate overflow-hidden rounded-2xl px-5 py-12 text-center sm:py-16">
+        <h1 id="workspace-home-h" className="text-balance break-words text-3xl font-semibold tracking-tight sm:text-5xl">
+          {name ? <>Welcome, <span className="text-accent">{name}</span></> : <>Welcome to <span className="text-accent">TraceX</span></>}
+        </h1>
+        <p className="mx-auto mt-3 max-w-lg text-sm text-fg-muted sm:text-base">Evidence-backed security reviews for your source code.</p>
+      </header>
 
-      {returned !== null && (
-        <GitHubReturnNotice installationId={returned} projects={items} onDismiss={() => setReturned(null)} />
-      )}
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div>
-          {q.isPending && <LoadingCards />}
-
-          {q.isError && (
-            <div role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-4 text-sm text-danger">
-              <p>{describeError(q.error)}</p>
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => void q.refetch()}>Try again</Button>
-            </div>
-          )}
-
-          {q.isSuccess && items.length === 0 && (
-            <EmptyState
-              icon={<ShieldQuestion size={20} />}
-              title="No projects yet"
-              line="Create a project to upload a codebase, run a review, and keep its evidence and reports together."
-              action={
-                <Button size="sm" asChild>
-                  <Link to="/projects?new=1">New project</Link>
-                </Button>
-              }
-            />
-          )}
-
-          {q.isSuccess && items.length > 0 && (
-            <ul aria-label="Projects" className="tx-panel px-1 py-1">
-              {items.map((p) => (
-                <ProjectCard key={p.id} id={p.id} name={p.name} state={p.state} createdAt={p.created_at} />
-              ))}
-            </ul>
-          )}
+      <section aria-labelledby="scan-target-h" className="space-y-4">
+        <div className="border-s-2 border-accent ps-3">
+          <h2 id="scan-target-h" className="text-xl font-semibold tracking-tight">Scan target</h2>
+          <p className="mt-1 text-sm text-fg-muted">Choose the source you want to review.</p>
         </div>
+        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+          {inputs.map(({ kind, title, description, icon: Icon }) => (
+            <Link key={kind} to={`/home?new=${kind}`} className="tx-panel tx-interactive tx-home-input flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+              <span className="tx-icon-tile size-11 sm:size-14"><Icon size={20} aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-semibold sm:text-lg">{title}</h3>
+                <p className="mt-1 text-sm text-fg-muted">{description}</p>
+              </div>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent sm:size-10">
+                <ArrowRight size={16} aria-hidden="true" />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-        <aside className="tx-panel p-5" aria-labelledby="create-project-h">
-          <h2 id="create-project-h" className="flex items-center gap-3 text-sm font-semibold">
-            <span aria-hidden="true" className="tx-icon-tile size-9"><FolderPlus size={16} /></span> New project
-          </h2>
-          {showForm ? (
-            <>
-              <p className="mt-1 text-xs text-fg-muted">Uploads, scans and reports live under one project.</p>
-              <ProjectForm autoFocus={wantsNew} />
-              {items.length > 0 && (
-                <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={closeForm}>Cancel</Button>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="mt-1 text-xs text-fg-muted">One project per codebase.</p>
-              <Button className="mt-3 w-full" onClick={openForm}>
-                <FolderPlus size={14} aria-hidden="true" /> Create a project
-              </Button>
-            </>
-          )}
-        </aside>
-      </div>
+      <section aria-labelledby="recent-projects-h" className="border-t border-border pt-5 sm:pt-6">
+        <h2 id="recent-projects-h" className="flex items-center gap-2 text-lg font-semibold">
+          <Layers size={16} className="text-accent" aria-hidden="true" /> Recent projects
+        </h2>
+        {projects.isPending && <p role="status" className="mt-3 text-sm text-fg-muted">Loading recent projects…</p>}
+        {projects.isError && <p role="alert" className="mt-3 text-sm text-danger">Recent projects could not be loaded.</p>}
+        {projects.isSuccess && recent.length === 0 && <p className="mt-3 text-sm text-fg-muted">No projects yet.</p>}
+        {recent.length > 0 && (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {recent.map((project) => (
+              <li key={project.id} className="min-w-0">
+                <Link to={`/projects/${project.id}/overview`} aria-label={project.name}
+                  className="tx-panel tx-interactive flex h-full items-center gap-3 p-4">
+                  <span className="tx-icon-tile size-9"><Folder size={16} aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{project.name}</span>
+                    <time dateTime={project.created_at} className="mt-1 block text-xs text-fg-muted">{formatDate(project.created_at)}</time>
+                  </span>
+                  <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-accent" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </section>
   );
 }
