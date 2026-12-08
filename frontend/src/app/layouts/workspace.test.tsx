@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../shared/api/client";
+import { createApiClient } from "../../modules/authentication/api";
 import { AppProviders, createQueryClient } from "../providers/providers";
 import { createTestRouter } from "../router/router.eager";
 
@@ -28,7 +28,7 @@ function setup() {
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
-  const client = new ApiClient(f as unknown as typeof fetch);
+  const client = createApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={createTestRouter("/projects/p1/overview")} /></AppProviders>);
 }

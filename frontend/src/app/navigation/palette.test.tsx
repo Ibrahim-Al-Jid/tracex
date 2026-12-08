@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { ApiClient } from "../../shared/api/client";
+import { createApiClient } from "../../modules/authentication/api";
 import { AppProviders, createQueryClient } from "../providers/providers";
 import { RequireSession } from "../../modules/authentication/session";
 import { CommandPalette } from "./CommandPalette";
@@ -44,7 +44,7 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
-  const client = new ApiClient(f as unknown as typeof fetch);
+  const client = createApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   render(
     <AppProviders client={client} queryClient={queryClient}>
@@ -104,8 +104,8 @@ describe("command palette (B1)", () => {
     await screen.findByRole("option", { name: /Session cookie without the HttpOnly attribute/, hidden: true });
     expect(screen.getByRole("group", { name: "Projects", hidden: true })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Reviews", hidden: true })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Files", hidden: true })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Checks", hidden: true })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Files", hidden: true })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Checks", hidden: true })).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: /src\/session\.js/, hidden: true })).toBeInTheDocument();
 
     const box = screen.getByRole("combobox", { name: "Search TraceX", hidden: true });

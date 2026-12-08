@@ -4,10 +4,7 @@
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { useSelectedReview } from "../../../modules/assessments/history/ReviewSelector";
 
-/** Where a findings link lands now, carrying the query and the fragment it came with. */
-export function findingsRedirectTarget(projectId: string, scanId: string, search: string, hash: string): string {
-  return `/projects/${projectId}/reviews/${scanId}${search}${hash}`;
-}
+import { reviewWorkspaceTarget } from "./review-workspace-target";
 
 /** The newest review of this project, for a link that named none. */
 function NewestReview({ projectId, search, hash }: { projectId: string; search: string; hash: string }) {
@@ -16,7 +13,7 @@ function NewestReview({ projectId, search, hash }: { projectId: string; search: 
   // project that has reviews.
   if (scans.isPending) return <p role="status" className="mt-6 text-sm text-fg-muted">Finding the newest review…</p>;
   if (scanId === "") return <Navigate to={`/projects/${projectId}/reviews`} replace />;
-  return <Navigate to={findingsRedirectTarget(projectId, scanId, search, hash)} replace />;
+  return <Navigate to={reviewWorkspaceTarget(projectId, scanId, search, hash)} replace />;
 }
 
 export function FindingsRedirectPage() {
@@ -26,6 +23,6 @@ export function FindingsRedirectPage() {
   const named = params.get("review") ?? "";
   // A named review needs no lookup: the address already says where to go, and asking for the list first would be a
   // request whose answer the reader is not waiting for.
-  if (named !== "") return <Navigate to={findingsRedirectTarget(projectId, named, search, hash)} replace />;
+  if (named !== "") return <Navigate to={reviewWorkspaceTarget(projectId, named, search, hash)} replace />;
   return <NewestReview projectId={projectId} search={search} hash={hash} />;
 }

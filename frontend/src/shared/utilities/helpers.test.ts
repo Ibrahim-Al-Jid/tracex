@@ -1,4 +1,4 @@
-import { ApiError } from "../api/client";
+import { ApiError } from "../api/errors";
 import { cn } from "./utils";
 import { formatDate } from "./date";
 import { sha256Hex } from "./digest";
