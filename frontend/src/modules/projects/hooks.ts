@@ -3,7 +3,6 @@ import { useCallback } from "react";
 import { ApiError } from "../../shared/api/errors";
 import { createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
-import { describeError } from "../../shared/utilities/errors";
 import { readEveryPage } from "../../shared/api/pagination";
 import { useSession } from "../authentication/session";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
@@ -87,7 +86,7 @@ export function useDeleteProject(id: string, fallbackName = "") {
   return useMutation({
     mutationFn: () => deleteProject(client, id),
     onSuccess: () => {
-      rememberDelete(id, qc.getQueryData<{ name: string }>(projectKeys.one(account_id, id))?.name ?? fallbackName);
+      rememberDelete(account_id, id, qc.getQueryData<{ name: string }>(projectKeys.one(account_id, id))?.name ?? fallbackName);
       return qc.invalidateQueries({ queryKey: projectKeys.all(account_id) });
     },
   });
@@ -100,8 +99,8 @@ export function useRestoreProject(id: string) {
   return useMutation({
     mutationFn: () => restoreProject(client, id),
     onSuccess: (project) => {
-      forgetDelete(id);
-      forgetRefusal(id);
+      forgetDelete(account_id, id);
+      forgetRefusal(account_id, id);
       qc.setQueryData(projectKeys.one(account_id, id), project);
       return qc.invalidateQueries({ queryKey: projectKeys.all(account_id) });
     },
@@ -109,8 +108,8 @@ export function useRestoreProject(id: string) {
     // this screen is dropped: nothing is left to restore, and the next visit says the project is not there.
     onError: (error) => {
       if (!(error instanceof ApiError) || (error.status !== 410 && error.status !== 404)) return;
-      forgetDelete(id);
-      rememberRefusal(id, describeError(error));
+      forgetDelete(account_id, id);
+      rememberRefusal(account_id, id, error.status);
     },
   });
 }

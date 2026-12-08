@@ -19,6 +19,10 @@ function read(key: string): Record<string, RestoreWindow> {
   }
 }
 
+function accountKey(key: string, accountId: string) {
+  return `${key}:${encodeURIComponent(accountId)}`;
+}
+
 function write(key: string, all: Record<string, RestoreWindow>) {
   try {
     sessionStorage.setItem(key, JSON.stringify(all));
@@ -27,38 +31,41 @@ function write(key: string, all: Record<string, RestoreWindow>) {
   }
 }
 
-export function rememberDelete(projectId: string, name: string) {
-  write(KEY, { ...read(KEY), [projectId]: { name } });
+export function rememberDelete(accountId: string, projectId: string, name: string) {
+  const key = accountKey(KEY, accountId);
+  write(key, { ...read(key), [projectId]: { name } });
 }
 
-export function restoreWindowFor(projectId: string): RestoreWindow | null {
-  return read(KEY)[projectId] ?? null;
+export function restoreWindowFor(accountId: string, projectId: string): RestoreWindow | null {
+  return read(accountKey(KEY, accountId))[projectId] ?? null;
 }
 
-export function forgetDelete(projectId: string) {
-  const all = read(KEY);
+export function forgetDelete(accountId: string, projectId: string) {
+  const key = accountKey(KEY, accountId);
+  const all = read(key);
   if (!(projectId in all)) return;
   delete all[projectId];
-  write(KEY, all);
+  write(key, all);
 }
 
 // A restore refused because the window has closed, or because the project is gone, ends the window: the note above goes,
-// so nothing offers a restore that cannot happen. What the API said is kept separately, because the screen that offered
-// the restore is also the only one that can say why it is over, and dropping both at once would leave the reader on a
-// blank 404 in place of the explanation.
+// so nothing offers a restore that cannot happen. Keep the local explanation separately for the account that tried it.
 const REFUSAL_KEY = "tracex.restore-refusals";
 
-export function rememberRefusal(projectId: string, message: string) {
-  write(REFUSAL_KEY, { ...read(REFUSAL_KEY), [projectId]: { name: message } });
+export function rememberRefusal(accountId: string, projectId: string, status: 404 | 410) {
+  const key = accountKey(REFUSAL_KEY, accountId);
+  const name = status === 410 ? "The restore window has closed." : "This project is no longer available.";
+  write(key, { ...read(key), [projectId]: { name } });
 }
 
-export function refusalFor(projectId: string): string | null {
-  return read(REFUSAL_KEY)[projectId]?.name ?? null;
+export function refusalFor(accountId: string, projectId: string): string | null {
+  return read(accountKey(REFUSAL_KEY, accountId))[projectId]?.name ?? null;
 }
 
-export function forgetRefusal(projectId: string) {
-  const all = read(REFUSAL_KEY);
+export function forgetRefusal(accountId: string, projectId: string) {
+  const key = accountKey(REFUSAL_KEY, accountId);
+  const all = read(key);
   if (!(projectId in all)) return;
   delete all[projectId];
-  write(REFUSAL_KEY, all);
+  write(key, all);
 }

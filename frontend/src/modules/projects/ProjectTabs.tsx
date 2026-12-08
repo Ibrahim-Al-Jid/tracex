@@ -73,7 +73,7 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
                   active ? "bg-accent-soft font-semibold text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                 )}
               >
-                <s.icon size={15} aria-hidden="true" /> {s.label}
+                <s.icon size={16} aria-hidden="true" /> {s.label}
               </Link>
             </li>
           );
