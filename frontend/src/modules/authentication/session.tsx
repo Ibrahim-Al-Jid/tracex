@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { sessionKey } from "./session-cache";
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 import { ApiError } from "../../shared/api/errors";
 import { getSession, type Session } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
@@ -19,9 +19,11 @@ export function useSession(): Session {
 /** UX guard only. The API enforces authorization on every request. */
 export function RequireSession() {
   const client = useApiClient();
+  const location = useLocation();
   const q = useQuery({ queryKey: sessionKey, queryFn: ({ signal }) => getSession(client, signal), retry: false });
   if (q.isPending) return <LoadingBlock label="Loading the session…" rows={3} />;
-  if (q.error instanceof ApiError && q.error.status === 401) return <Navigate to="/login" replace />;
+  if (q.error instanceof ApiError && q.error.status === 401)
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   if (q.isError) {
     const ref = q.error instanceof ApiError ? ` (ref ${q.error.requestId ?? "n/a"})` : "";
     return <ErrorNotice message={`Something went wrong${ref}.`} />;

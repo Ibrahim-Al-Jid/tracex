@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 import { register as registerAccount, requestPasswordReset, signIn } from "./api";
 import { Button } from "../../shared/ui/forms/button";
@@ -18,6 +18,15 @@ import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 const email = z.string().trim().min(1, "Enter your email.").email("Enter a valid email.");
 const password = z.string().min(12, "Use at least 12 characters.").max(128, "Use at most 128 characters.");
 const usernameField = z.string().trim().regex(/^[a-z0-9][a-z0-9_.-]{2,31}$/i, "Use 3–32 letters, numbers, periods, dashes or underscores.");
+/**
+ * Where a sign-in lands: the path the session guard turned the reader away from, when there is one. Only a path on
+ * this site counts, so a crafted state cannot send a fresh sign-in somewhere else.
+ */
+function returnTo(state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  return typeof from === "string" && from.startsWith("/") && !from.startsWith("//") ? from : "/home";
+}
+
 const loginSchema = z.object({ email: z.string().trim().min(1, "Enter your username or email.").max(254),
   password: z.string().min(1, "Enter your password.") });
 const registerSchema = z.object({ email, password, username: usernameField, display_name: z.string().trim().max(100) });
@@ -31,6 +40,7 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
   const client = useApiClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const from = returnTo(useLocation().state);
   const schema = mode === "signin" ? loginSchema : mode === "register" ? registerSchema : resetSchema;
   const { register, handleSubmit, formState: { errors, isSubmitting } } =
     useForm<{ email: string; password?: string; username?: string; display_name?: string }>({ resolver: zodResolver(schema) });
@@ -49,7 +59,7 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
       await signIn(client, { identifier: v.email, password: v.password ?? "" });
       clearAccountData(queryClient);
       await queryClient.invalidateQueries({ queryKey: sessionKey });
-      await navigate("/home", { replace: true });
+      await navigate(from, { replace: true });
     } catch (e) {
       setError(e);
     }
