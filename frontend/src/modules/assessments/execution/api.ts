@@ -28,8 +28,16 @@ export type ScanStatus = Pick<components["schemas"]["StatusOut"],
 
 export const listScans = (c: ApiClient, projectId: string, page: PageQuery = {}, signal?: AbortSignal) =>
   c.get<ScanList>(`/v1/projects/${encodeURIComponent(projectId)}/scans${pageQuery(page)}`, signal);
-export const createScan = (c: ApiClient, projectId: string, body: ScanBody) =>
-  c.request<components["schemas"]["ScanCreatedOut"]>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans`, body);
+export const createScan = (c: ApiClient, projectId: string, body: ScanBody, idempotencyKey?: string) =>
+  c.request<components["schemas"]["ScanCreatedOut"]>(
+    "POST",
+    `/v1/projects/${encodeURIComponent(projectId)}/scans`,
+    body,
+    {},
+    false,
+    undefined,
+    idempotencyKey,
+  );
 export const getScanStatus = (c: ApiClient, projectId: string, scanId: string, signal?: AbortSignal) =>
   c.get<ScanStatus>(`/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/status`, signal);
 export const cancelScan = (c: ApiClient, projectId: string, scanId: string) =>
