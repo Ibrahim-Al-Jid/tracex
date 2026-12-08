@@ -1,0 +1,262 @@
+// Owner 2, M6 (proposal item 2): what one review covered and the files it read, on one screen. The review is named in
+// the address and its source version comes from the report itself, so the screen cannot drift onto another snapshot
+// while a reader is looking at it: there is no snapshot picker here, only the review's own source.
+import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
+import { AlertTriangle, ChevronRight, FileSearch } from "lucide-react";
+import { Link, useParams } from "react-router";
+import { Badge, type BadgeTone } from "../../../shared/ui/data-display/badge";
+import { Button } from "../../../shared/ui/forms/button";
+import { EmptyState } from "../../../shared/ui/feedback/empty-state";
+import { PageHeader } from "../../../shared/components/page-header";
+import { ProjectTabs } from "../../projects/ProjectTabs";
+import { useProject } from "../../projects/hooks";
+import { useInventory } from "../../intake/archive/hooks";
+import { exclusionReasonText, readEligibleCapabilities, readExclusions } from "./inventory-extras";
+import { ReviewSelector, useSelectedReview } from "../history/ReviewSelector";
+import { useReport } from "../reports/hooks";
+import { coverageSentence } from "./coverage-summary";
+import { checkLabel } from "../findings/rule-names";
+import { describeError } from "../../../shared/utilities/errors";
+
+const stateTone: Record<string, BadgeTone> = {
+  executed: "ok",
+  skipped: "warn",
+  failed: "danger",
+  unsupported: "neutral",
+  not_applicable: "neutral",
+  budget_limited: "warn",
+};
+
+export function CoveragePage() {
+  const { projectId = "" } = useParams();
+  const project = useProject(projectId);
+  const { scans, items, scanId, choose } = useSelectedReview(projectId);
+  const report = useReport(projectId, scanId);
+  // Pinned: the version the review says it read, never the newest upload. A report that predates the field has no
+  // version, and then this screen says so instead of showing a different snapshot's files.
+  const versionId = report.data?.artifact_version_id ?? "";
+  const inventory = useInventory(projectId, versionId);
+  const files = inventory.data?.pages.flatMap((p) => p.items) ?? [];
+  const exclusions = readExclusions(inventory.data?.pages[0]);
+  const records = report.data?.coverage.records ?? [];
+
+  return (
+    <section aria-labelledby="coverage-page-h">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
+        <Link to="/home" className="inline-flex min-h-6 items-center hover:text-fg-muted">Home</Link>
+        <ChevronRight size={14} aria-hidden="true" />
+        <Link to={`/projects/${projectId}/overview`} className="inline-flex min-h-6 items-center hover:text-fg-muted">{project.data?.name ?? "Project"}</Link>
+        <ChevronRight size={14} aria-hidden="true" />
+        <span aria-current="page" className="text-fg-muted">Coverage and files</span>
+      </nav>
+
+      <PageHeader
+        title="Coverage and files"
+        titleId="coverage-page-h"
+        meta="What one review checked, what it did not, and the files it read from the source it named."
+        actions={items.length > 0 && <ReviewSelector scans={items} value={scanId} onChange={choose} />}
+      />
+
+      <ProjectTabs projectId={projectId} />
+
+      {scans.isPending && scanId === "" && <p role="status" className="mt-5 text-sm text-fg-muted">Loading reviews…</p>}
+      {scans.isError && scanId === "" && (
+        <p role="alert" className="tx-panel mt-5 p-4 text-sm text-danger">{describeError(scans.error)}</p>
+      )}
+      {scans.isSuccess && items.length === 0 && scanId === "" && (
+        <EmptyState
+          icon={<FileSearch size={20} />}
+          title="This project has no reviews yet"
+          line="Coverage is recorded by the review that ran the checks."
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
+            </Button>
+          }
+        />
+      )}
+
+      {scanId !== "" && report.isPending && <p role="status" className="mt-6 text-sm text-fg-muted">Loading this review's coverage…</p>}
+      {report.isError && (
+        <div role="alert" className="mt-6 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
+          <p>{describeError(report.error)}</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => void report.refetch()}>Try again</Button>
+        </div>
+      )}
+
+      {report.isSuccess && (
+        <>
+          {/* A partial run says so here in the same words the results screen uses, so the two screens agree. */}
+          {report.data.partial && (
+            <div className="mt-6 flex gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
+              <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <p>This run is partial: at least one registered check did not run. The limitations in the summary say which.</p>
+            </div>
+          )}
+
+          {/* What ran and what did not, first: a list of files answers a different question from this one. */}
+          <div className="tx-panel mt-5 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm font-medium">{coverageSentence(records)}</p>
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/projects/${projectId}/reviews/${scanId}`}>Open review results</Link>
+              </Button>
+            </div>
+            {report.data.limitations.length > 0 && (
+              <ul aria-label="Limitations of this review" className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
+                {report.data.limitations.map((l) => <li key={l}>{l}</li>)}
+              </ul>
+            )}
+          </div>
+
+          <h2 id="checks-h" className="mt-6 text-base font-semibold">Checks</h2>
+          {records.length === 0 ? (
+            <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+              This review recorded no check outcomes, so nothing here says a check ran.
+            </p>
+          ) : (
+            <div role="region" aria-labelledby="checks-h" tabIndex={0} className="tx-panel mt-2 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent">
+              <table className="tx-data-table w-full text-left text-xs">
+                <caption className="sr-only">Every registered check and whether it ran</caption>
+                <thead className="border-b border-border text-fg-subtle">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-medium">Check</th>
+                    <th scope="col" className="px-3 py-2 font-medium">State</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Eligible</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Reviewed</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Why</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {records.map((c) => (
+                    <tr key={c.check_id}>
+                      <td className="px-3 py-2 text-fg">
+                        {/* The check's name, with its id beside it as the expert's handle on the same row. */}
+                        {checkLabel(c.check_id)}
+                        <span className="ml-2 font-mono text-xs text-fg-subtle">{c.check_id}</span>
+                      </td>
+                      <td className="px-3 py-2"><Badge tone={stateTone[c.state] ?? "neutral"}>{c.state}</Badge></td>
+                      <td className="px-3 py-2 text-fg-muted">{c.eligible_count}</td>
+                      <td className="px-3 py-2 text-fg-muted">{c.reviewed_count}</td>
+                      <td className="px-3 py-2 text-fg-subtle">{c.reason ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {report.data.not_applicable.length > 0 && (
+            <>
+              <h2 id="na-h" className="mt-6 text-sm font-semibold">Nothing to check</h2>
+              <p className="mt-1 text-xs text-fg-subtle">Checks that had nothing to look at in this source. They are not failures.</p>
+              <ul aria-labelledby="na-h" className="mt-2 space-y-1 text-xs text-fg-muted">
+                {report.data.not_applicable.map((n) => (
+                  <li key={n.check_id}>
+                    <span className="text-fg">{checkLabel(n.check_id)}</span>: {n.reason ?? "no reason recorded"}{" "}
+                    <span className="font-mono text-xs text-fg-subtle">{n.check_id}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <h2 id="files-h" className="mt-6 text-base font-semibold">Files this review read</h2>
+          <p className="mt-1 text-xs text-fg-subtle">
+            {report.data.artifact_version_id ? (
+              <>
+                {/* One page of files at a time and no total from the API, so this counts the files loaded. */}
+                Snapshot digest <span className="font-mono">{report.data.snapshot_digest.slice(0, 12)}…</span> · {files.length}{" "}
+                {files.length === 1 ? "file" : "files"} indexed{inventory.hasNextPage ? " so far" : ""}
+              </>
+            ) : (
+              "This report did not record which source version it read, so no file list is shown rather than a guess."
+            )}
+          </p>
+
+          {versionId !== "" && inventory.isPending && <LoadingBlock label="Loading the files…" rows={4} className="mt-2" />}
+          {inventory.isError && (
+            <div role="alert" className="mt-2 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
+              <p>{describeError(inventory.error)}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => void inventory.refetch()}>Try again</Button>
+            </div>
+          )}
+          {versionId !== "" && inventory.isSuccess && files.length === 0 && (
+            <EmptyState
+              icon={<FileSearch size={20} />}
+              title="No file was indexed"
+              line="The review read this source and found no file it could index."
+            />
+          )}
+
+          {files.length > 0 && (
+            <>
+              <p className="mt-2 text-xs text-fg-subtle">
+                Eligibility is not a result: a file can be eligible for a check that never ran, so the checks table above is
+                what says whether it ran.
+              </p>
+              <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface">
+                <table className="tx-data-table w-full text-left text-xs">
+                  <caption className="sr-only">Every file this review read, and which checks it was eligible for</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="px-3 py-2 font-medium">File</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Language</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Parse</th>
+                      <th scope="col" className="px-3 py-2 font-medium">Digest</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {files.map((f) => {
+                      const eligible = readEligibleCapabilities(f);
+                      return (
+                        <tr key={`${f.path}-${f.digest}`}>
+                          <td className="px-3 py-2">
+                            <span className="block break-all font-mono text-xs text-fg-muted">{f.path}</span>
+                            {eligible.length > 0 && (
+                              <span className="mt-0.5 block break-words text-xs text-fg-subtle">
+                                Eligible for {eligible.map((id) => checkLabel(id)).join(", ")}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2">
+                            {f.language !== null ? <Badge tone="neutral">{f.language}</Badge> : <span className="text-fg-subtle">—</span>}
+                          </td>
+                          <td className="px-3 py-2">
+                            <Badge tone={f.parse_state === "parsed" ? "ok" : f.parse_state === "failed" ? "danger" : "neutral"}>{f.parse_state}</Badge>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-xs text-fg-subtle" title={f.digest}>{f.digest.slice(0, 12)}…</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {inventory.hasNextPage && (
+            <Button variant="outline" size="sm" className="mt-4" disabled={inventory.isFetchingNextPage} onClick={() => void inventory.fetchNextPage()}>
+              {inventory.isFetchingNextPage ? "Loading…" : "Load more files"}
+            </Button>
+          )}
+
+          {exclusions.length > 0 && (
+            <section aria-labelledby="exclusions-h" className="tx-panel mt-6">
+              <h2 id="exclusions-h" className="border-b border-border px-4 py-3 text-sm font-semibold">What this review left out</h2>
+              <ul className="divide-y divide-border">
+                {exclusions.map((e) => (
+                  <li key={`${e.path}:${e.reason}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                    <span className="w-full min-w-0 font-mono text-xs break-all text-fg-muted sm:w-auto sm:flex-1">{e.path}</span>
+                    <span className="text-xs text-fg-subtle">{exclusionReasonText(e.reason)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+        </>
+      )}
+    </section>
+  );
+}
