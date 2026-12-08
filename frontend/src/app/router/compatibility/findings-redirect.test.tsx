@@ -5,8 +5,8 @@ import { createApiClient } from "../../../modules/authentication/api";
 import { AppProviders, createQueryClient } from "../../providers/providers";
 import { createTestRouter } from "../router.eager";
 import { reviewWorkspaceTarget } from "./review-workspace-target";
+import { json } from "../../../testing/http";
 
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const scan = (id: string) => ({ scan_id: id, state: "completed", message: "The review finished.", ended_at: null });
 const report = {

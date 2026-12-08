@@ -4,8 +4,8 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "./api";
 import { AppProviders, createQueryClient } from "../../app/providers/providers";
 import { createTestRouter } from "../../app/router/router.eager";
+import { json } from "../../testing/http";
 
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const signedOut = json(401, { code: "unauthenticated", message: "Sign in required." });
 
 function setup(handlers: Record<string, Response | ((init: RequestInit) => Response)> = {}) {

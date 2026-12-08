@@ -4,8 +4,8 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
+import { json } from "../../../testing/http";
 
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
 function setup(path: string, handlers: Record<string, Response | ((init: RequestInit) => Response)>) {
   const calls: string[] = [];

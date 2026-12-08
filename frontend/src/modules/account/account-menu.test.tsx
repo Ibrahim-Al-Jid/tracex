@@ -4,12 +4,12 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../authentication/api";
 import { AppProviders, createQueryClient } from "../../app/providers/providers";
 import { createTestRouter } from "../../app/router/router.eager";
+import { json } from "../../testing/http";
 
 /**
  * The account menu in the rail: who you are signed in as, the way to the two screens that belong to the account, and
  * the theme, without leaving the screen you are on. It is the only place the account id is visible.
  */
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 
 function setup() {

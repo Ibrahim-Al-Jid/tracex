@@ -4,12 +4,12 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
+import { json } from "../../../testing/http";
 
 /**
  * The settings screens each have their own address, and the bare address lands on one of them rather than on a screen
  * with nothing on it. The appearance section says the one thing that is true only of it: the choice is this device's.
  */
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
 function setup(path: string) {
   const f = vi.fn(async (url: string, init: RequestInit) => {

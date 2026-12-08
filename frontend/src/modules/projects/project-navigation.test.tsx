@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../authentication/api";
 import { AppProviders, createQueryClient } from "../../app/providers/providers";
 import { createTestRouter } from "../../app/router/router.eager";
+import { json } from "../../testing/http";
 
 const report = {
   schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-03T10:20:00Z",
@@ -13,7 +14,6 @@ const report = {
 };
 
 type Handler = (init: RequestInit) => Response;
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };

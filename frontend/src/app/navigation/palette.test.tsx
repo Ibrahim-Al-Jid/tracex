@@ -6,9 +6,9 @@ import { createApiClient } from "../../modules/authentication/api";
 import { AppProviders, createQueryClient } from "../providers/providers";
 import { RequireSession } from "../../modules/authentication/session";
 import { CommandPalette } from "./CommandPalette";
+import { json } from "../../testing/http";
 
 type Handler = (init: RequestInit) => Response;
-const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 
 const projects = {

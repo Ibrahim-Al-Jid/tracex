@@ -4,8 +4,8 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
+import { json } from "../../../testing/http";
 
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 
 /** A project answer that never arrives, which is the state this test is about. */

@@ -5,9 +5,9 @@ import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { RequireSession } from "../../authentication/session";
 import { AssetDeclarations } from "./AssetDeclarations";
+import { json } from "../../../testing/http";
 
 type Handler = (init: RequestInit) => Response | Promise<Response>;
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 const asset = { id: "a1", identifier: "acme-api.zip", kind: "archive", exposure: "unknown", criticality: "unknown" };
 const PATCH = "PATCH /v1/projects/p1/assets/a1";

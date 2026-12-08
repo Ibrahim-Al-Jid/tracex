@@ -6,9 +6,9 @@ import { createApiClient } from "../../authentication/api";
 import { RequireSession } from "../../authentication/session";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { ModelConnectionPicker } from "./ModelConnectionPicker";
+import { json } from "../../../testing/http";
 
 type Handler = (init: RequestInit) => Response;
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
 const ready = { id: "c-ready-0001", provider: "openrouter", status: "ready" };
 
