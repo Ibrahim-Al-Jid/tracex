@@ -8,7 +8,7 @@ import { FindingsRedirectPage } from "./compatibility/FindingsRedirectPage";
 import { GitHubIntakePage } from "../../modules/intake/pages/GitHubIntakePage";
 import { HomePage } from "../../modules/landing/pages/HomePage";
 import { LoginPage } from "../../modules/authentication/pages/LoginPage";
-import { NotFoundPage } from "./NotFoundPage";
+import { NotFoundPage } from "../../modules/landing/pages/NotFoundPage";
 import { ProfilePage } from "../../modules/account/pages/ProfilePage";
 import { ProjectOverviewPage } from "../../modules/projects/pages/ProjectOverviewPage";
 import { ProjectSettingsPage } from "../../modules/projects/pages/ProjectSettingsPage";

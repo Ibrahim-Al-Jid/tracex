@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router";
-import { PublicHeader } from "../../modules/authentication/pages/PublicHeader";
-import "../../modules/landing/styles/landing.css";
+import { PublicHeader } from "../../authentication";
+import "../styles/landing.css";
 
 export function NotFoundPage() {
   return (
