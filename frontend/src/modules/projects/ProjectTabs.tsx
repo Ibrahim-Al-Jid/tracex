@@ -1,5 +1,6 @@
 // Owner 2, M2: the sections of one project, in one nav shared by every project screen, so the way between them is the
 // same on all of them and the address always says where you are.
+import { ChartNoAxesCombined, ClipboardList, FileArchive, Fingerprint, LayoutGrid, Settings2, ShieldAlert } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router";
 import { cn } from "../../shared/utilities/utils";
 import { newestReview, reviewLabel } from "../assessments/history/ReviewSelector";
@@ -7,13 +8,13 @@ import { useScans } from "../assessments/execution/hooks";
 
 /** The sections a project has today. A section is added here once, and every project screen shows it. */
 const SECTIONS = [
-  { key: "overview", label: "Overview" },
-  { key: "input", label: "Input" },
-  { key: "reviews", label: "Assessments" },
-  { key: "results", label: "Findings" },
-  { key: "evidence", label: "Evidence" },
-  { key: "coverage", label: "Coverage" },
-  { key: "settings", label: "Project settings" },
+  { key: "overview", label: "Overview", icon: LayoutGrid },
+  { key: "input", label: "Input", icon: FileArchive },
+  { key: "reviews", label: "Assessments", icon: ClipboardList },
+  { key: "results", label: "Findings", icon: ShieldAlert },
+  { key: "evidence", label: "Evidence", icon: Fingerprint },
+  { key: "coverage", label: "Coverage", icon: ChartNoAxesCombined },
+  { key: "settings", label: "Project settings", icon: Settings2 },
 ] as const;
 
 export function ProjectTabs({ projectId }: { projectId: string }) {
@@ -58,8 +59,8 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
   };
 
   return (
-    <nav aria-label="Project sections" className="tx-project-tabs mt-4 border-b border-border">
-      <ul className="-mb-px flex flex-wrap gap-1">
+    <nav aria-label="Project sections" className="tx-project-tabs tx-panel mt-4 p-1.5">
+      <ul className="flex flex-wrap gap-1">
         {SECTIONS.map((s) => {
           const active = isActive(s.key);
           return (
@@ -68,18 +69,18 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
                 to={hrefFor(s.key)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-8 items-center rounded-t-md border-b-2 px-3 text-sm",
-                  active ? "border-accent font-medium text-fg" : "border-transparent text-fg-muted hover:border-border-strong hover:text-fg",
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-sm lg:px-3",
+                  active ? "bg-accent-soft font-semibold text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                 )}
               >
-                {s.label}
+                <s.icon size={15} aria-hidden="true" /> {s.label}
               </Link>
             </li>
           );
         })}
       </ul>
       {selectedReview && [`${base}/overview`, `${base}/settings`, `${base}/input`, `${base}/intake`].includes(pathname) && (
-        <p className="py-2 text-xs text-fg-muted">Selected assessment · {reviewLabel(selectedReview, selectedIndex)}</p>
+        <p className="mt-1 border-t border-border px-2.5 py-2 text-xs text-fg-muted">Selected assessment · {reviewLabel(selectedReview, selectedIndex)}</p>
       )}
     </nav>
   );
