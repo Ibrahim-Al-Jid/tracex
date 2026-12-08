@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     #: The App's slug, which is what its install URL is built from (https://github.com/apps/<slug>/installations/new).
     #: It is not the numeric id: GitHub routes an install by slug, and the id is what the API authenticates with.
     github_app_slug: str = ""
+    github_app_client_id: str = ""
+    github_app_client_secret: SecretStr = Field(default=SecretStr(""))
     github_timeout_seconds: float = Field(default=10, gt=0, le=60)
 
     # Alert watcher (F2): how often it checks, how long a still-firing alert waits before it is announced again, and the
