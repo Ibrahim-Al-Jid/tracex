@@ -48,7 +48,7 @@ export function ScanDetailPage() {
     );
   }
   if (q.error instanceof ApiError && q.error.status === 404) {
-    return <ErrorNotice message="This scan does not exist or you do not have access." />;
+    return <ErrorNotice message="This scan does not exist or you do not have access." live="status" />;
   }
   if (q.isError) return <ErrorNotice message={describeError(q.error)} />;
 

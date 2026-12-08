@@ -53,7 +53,7 @@ export function CoveragePage() {
 
       {scans.isPending && scanId === "" && <p role="status" className="mt-5 text-sm text-fg-muted">Loading reviews…</p>}
       {scans.isError && scanId === "" && (
-        <p role="alert" className="tx-panel mt-5 p-4 text-sm text-danger">{describeError(scans.error)}</p>
+        <ErrorNotice className="tx-panel mt-5 p-4 text-sm" message={describeError(scans.error)} />
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
         <EmptyState

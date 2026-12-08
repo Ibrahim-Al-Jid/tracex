@@ -224,7 +224,8 @@ describe("finding detail", () => {
       ...shell,
       "GET /v1/projects/p1/scans/s1/findings/other": json(404, { code: "not_found", message: "Not found." }),
     });
-    expect(await screen.findByRole("alert")).toHaveTextContent("does not belong to this project or does not exist");
+    const notice = await screen.findByText(/does not belong to this project or does not exist/);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
   });
 
   it("shows a failed read and offers a retry", async () => {

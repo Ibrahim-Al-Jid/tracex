@@ -114,7 +114,7 @@ describe("evidence explorer", () => {
 
     await user.click(await screen.findByRole("button", { name: "Open evidence e1" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("This evidence row does not belong to this review.");
+    expect(await screen.findByRole("status")).toHaveTextContent("This evidence row does not belong to this review.");
   });
 
   it("says the evidence could not be read and asks again", async () => {

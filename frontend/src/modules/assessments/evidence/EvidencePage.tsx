@@ -15,6 +15,7 @@ import { EvidenceRecords } from "./EvidenceRecords";
 import { useProject } from "../../projects/hooks";
 import { describeError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects/ProjectTabs";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 /**
  * A locator is a free-form object in the contract, so it is printed in the order the review wrote it rather than in an
@@ -101,7 +102,7 @@ export function EvidencePage() {
 
       {scans.isPending && scanId === "" && <p role="status" className="mt-5 text-sm text-fg-muted">Loading reviews…</p>}
       {scans.isError && scanId === "" && (
-        <p role="alert" className="tx-panel mt-5 p-4 text-sm text-danger">{describeError(scans.error)}</p>
+        <ErrorNotice className="tx-panel mt-5 p-4 text-sm" message={describeError(scans.error)} />
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
         <EmptyState

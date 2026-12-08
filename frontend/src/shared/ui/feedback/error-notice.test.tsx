@@ -3,13 +3,23 @@ import userEvent from "@testing-library/user-event";
 import { ErrorNotice } from "./error-notice";
 
 describe("ErrorNotice", () => {
-  it("announces an inline failure as one line", () => {
+  it("interrupts for the result of something the reader did", () => {
     render(<ErrorNotice message="Use at most 120 characters." id="rename-project-error" className="mt-1 text-xs" />);
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Use at most 120 characters.");
-    expect(alert).toHaveAttribute("id", "rename-project-error");
-    expect(alert).toHaveClass("mt-1", "text-xs", "text-danger");
+    const notice = screen.getByRole("alert");
+    expect(notice).toHaveTextContent("Use at most 120 characters.");
+    expect(notice).toHaveAttribute("id", "rename-project-error");
+    expect(notice).toHaveClass("mt-1", "text-xs", "text-danger");
+    expect(notice).not.toHaveAttribute("aria-live");
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("waits its turn for the state the page arrived in", () => {
+    render(<ErrorNotice live="status" tone="muted" message="This finding does not exist." />);
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveAttribute("aria-live", "polite");
+    expect(notice).toHaveClass("text-fg-muted");
+    expect(notice).not.toHaveClass("text-danger");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("draws the banner shape when a screen has a retry to offer", async () => {
@@ -20,9 +30,8 @@ describe("ErrorNotice", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a state that is not an error out of the danger colour", () => {
-    render(<ErrorNotice tone="muted" message="This finding does not exist." />);
-    expect(screen.getByRole("alert")).toHaveClass("text-fg-muted");
-    expect(screen.getByRole("alert")).not.toHaveClass("text-danger");
+  it("keeps a banner that is a state out of the interrupting region too", () => {
+    render(<ErrorNotice variant="banner" live="status" message="The review is still running." />);
+    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
   });
 });

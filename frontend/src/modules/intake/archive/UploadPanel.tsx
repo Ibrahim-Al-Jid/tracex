@@ -5,6 +5,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { describeError } from "../../../shared/utilities/errors";
 import { formatBytes, validateArchive } from "../validation/upload-validation";
 import { useUploadArchive, type UploadStage } from "./hooks";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const stageLabel: Record<UploadStage, string> = {
   hashing: "Reading the archive",
@@ -131,7 +132,7 @@ export function UploadPanel({ projectId, embedded = false }: { projectId: string
         </div>
       </div>
       <div>
-        {clientError && <p id="archive-error" role="alert" className="mt-1 text-xs text-danger">{clientError}</p>}
+        {clientError && <ErrorNotice id="archive-error" className="mt-1 text-xs" message={clientError} />}
 
         {busy && (
           <div className="mt-3">

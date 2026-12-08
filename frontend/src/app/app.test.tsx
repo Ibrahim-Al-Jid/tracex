@@ -62,7 +62,8 @@ describe("routing and session guard", () => {
 
   it("shows a permission-style message when the project is not accessible", async () => {
     setup("/projects/other/overview", { "GET /v1/projects/other": json(404, { code: "not_found", message: "Not found." }) });
-    expect((await screen.findByRole("alert")).textContent).toContain("does not exist or you do not have access");
+    const notice = await screen.findByText(/does not exist or you do not have access/);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
   });
 
   it("shows a safe error with the request reference when the session check fails", async () => {
