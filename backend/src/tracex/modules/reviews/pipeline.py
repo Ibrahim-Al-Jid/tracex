@@ -21,6 +21,7 @@ import json
 import logging
 import tempfile
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -372,10 +373,12 @@ def process_job(
             # Publication reads the snapshot: a finding's code block is proved against the bytes the scan ran on, so
             # the extracted directory has to outlive _publish. Returning from inside the context keeps that true and
             # changes nothing else about publication - the directory is removed when this call returns, as before.
-            return _publish(engine, job, ctx, snap, reg, now, index, plan, analysis, inventory_note, scanned,
-                            outcomes, model_enabled=specialists is not None, tool_notes=tool_notes,
-                            tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
-                            tool_configs=tool_configs)
+            return _publish(engine, job, Publication(
+                ctx=ctx, snap=snap, reg=reg, now=now, index=index, plan=plan, analysis=analysis,
+                inventory_note=inventory_note, scanned=scanned, outcomes=outcomes,
+                model_enabled=specialists is not None, tool_notes=tool_notes,
+                tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
+                tool_configs=tool_configs))
     except RunCancelled:
         with engine.begin() as c:
             _finish_cancelled(c, job, now)
@@ -592,12 +595,41 @@ def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any
             "stopped": bool(row.stopped), "models": list(models)}
 
 
-def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIndex,  # type: ignore[no-untyped-def]
-             plan: ScanPlan, analysis: Analysis, inventory_note: str | None, scanned: set[str],
-             outcomes: list[UnitOutcome], model_enabled: bool = False, tool_notes: list[str] | None = None,
-             tool_scanned: dict[str, list[str]] | None = None, tool_failures: dict[str, str] | None = None,
-             advisory_notes: list[str] | None = None, tool_configs: dict[str, str] | None = None) -> str:
-    tool_notes = tool_notes or []
+@dataclass(frozen=True)
+class Publication:
+    """Everything publication needs, as values, so the call is one argument instead of eighteen.
+
+    Adopted at this seam first because it is the widest: publication needs the scope row, the snapshot, the index, the
+    plan, the analysis, the coverage inputs and the tool notes. A positional list that long is a place where two
+    values of the same shape can be swapped without anything noticing, and nothing but this call site builds one.
+    """
+
+    ctx: Any
+    snap: Any
+    reg: Registry
+    now: datetime
+    index: CodeIndex
+    plan: ScanPlan
+    analysis: Analysis
+    inventory_note: str | None
+    scanned: set[str]
+    outcomes: list[UnitOutcome]
+    model_enabled: bool
+    tool_notes: list[str] | None
+    tool_scanned: dict[str, list[str]] | None
+    tool_failures: dict[str, str] | None
+    advisory_notes: list[str] | None
+    tool_configs: dict[str, str] | None
+
+
+def _publish(engine: Engine, job: leases.ClaimedJob, pub: Publication) -> str:
+    tool_notes = pub.tool_notes or []
+    ctx, snap, reg, now, index = pub.ctx, pub.snap, pub.reg, pub.now, pub.index
+    plan, analysis = pub.plan, pub.analysis
+    inventory_note, scanned, outcomes = pub.inventory_note, pub.scanned, pub.outcomes
+    model_enabled = pub.model_enabled
+    tool_scanned, tool_failures = pub.tool_scanned, pub.tool_failures
+    advisory_notes, tool_configs = pub.advisory_notes, pub.tool_configs
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         # Publication is the one transaction that runs long by design: one statement per finding. Its bound is wider
