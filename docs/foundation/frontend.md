@@ -37,6 +37,14 @@ the app directory, and when anything outside a module names a file inside it ins
 file proves each of those checks fires, so a rule that stopped working shows up as a failing test rather than as a
 quiet pass.
 
+The count is published rather than argued. `scripts/count-boundaries.py` counts every import that reaches past a
+module's door, and it prints three numbers because the test and the list read different scopes. A module is a folder
+directly under `frontend/src/modules`. An import counts when the file it resolves to sits inside `modules/<M>/` and the
+importing file sits outside it, unless the target is that module's index.ts, which is the door. The three numbers are
+every import with test files and type-only imports included, the same set without test files, and that set narrowed to
+imports whose importer is itself inside another module. Run it from the repository root as
+`python3 scripts/count-boundaries.py`; it reads the tree and writes nothing.
+
 The theme the reader chose is applied by six inline lines in `frontend/index.html`, before the stylesheet and before
 the module graph. It stays inline: a separate file would put a request before the first paint, and moving the read
 into the bundle would paint the wrong theme first.
