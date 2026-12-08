@@ -194,6 +194,7 @@ def process_job(
     seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
     parallelism: int = 1,
     tool_cache: bool = False,
+    should_stop: Callable[[], bool] | None = None,
 ) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
@@ -265,6 +266,7 @@ def process_job(
 
             def cancelled() -> bool:
                 """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock."""
+                _require_claim(should_stop)
                 with engine.connect() as c:
                     state = c.execute(text("SELECT state FROM review_runs WHERE id=:r"),
                                       {"r": job.run_id}).scalar_one()
@@ -351,6 +353,7 @@ def process_job(
                 _stage(c, job, "specialist_analysis", "running" if specialists else "skipped", now,
                        None if specialists else "model_not_configured")
             stage = "specialist_analysis"
+            _require_claim(should_stop)  # a claim lost during the static stage stops before the model work starts
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
             budget = _restored_budget(engine, job, limits) if (specialists is not None or model_units) else None
@@ -373,6 +376,7 @@ def process_job(
             # Publication reads the snapshot: a finding's code block is proved against the bytes the scan ran on, so
             # the extracted directory has to outlive _publish. Returning from inside the context keeps that true and
             # changes nothing else about publication - the directory is removed when this call returns, as before.
+            _require_claim(should_stop)  # nothing is published on behalf of a claim somebody else now holds
             return _publish(engine, job, Publication(
                 ctx=ctx, snap=snap, reg=reg, now=now, index=index, plan=plan, analysis=analysis,
                 inventory_note=inventory_note, scanned=scanned, outcomes=outcomes,
@@ -411,6 +415,18 @@ def process_job(
                 _close_open_stages(c, job, now, stage, reason)
             leases.finish(c, job, "failed")
         return f"failed:{reason}"
+
+
+def _require_claim(should_stop: Callable[[], bool] | None) -> None:
+    """Refuse to go on with work whose result nobody will accept.
+
+    The worker sets ``should_stop`` when its heartbeat finds the claim gone. Every write of such an attempt is already
+    refused by the fence, so carrying on only burns the analyzer's time while the worker that reclaimed the job runs
+    the same review again. Stopping here ends the attempt the way it ends today, with a ``StaleLease`` and nothing
+    written: what the attempt leaves behind is what it had already committed, which is what the next owner finds.
+    """
+    if should_stop is not None and should_stop():
+        raise leases.StaleLease("the claim was lost while this attempt was working")
 
 
 def _is_cancelled(engine: Engine, job: leases.ClaimedJob) -> bool:
