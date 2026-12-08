@@ -5,11 +5,12 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
-import { register as registerAccount, requestPasswordReset, signIn } from "../../shared/api/client";
+import { register as registerAccount, requestPasswordReset, signIn } from "./api";
 import { Button } from "../../shared/ui/forms/button";
 import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
 import { useApiClient } from "../../shared/api/useApiClient";
+import { clearAccountData, sessionKey } from "./session-cache";
 import { describeError } from "../../shared/utilities/errors";
 
 // Client validation is feedback only. The server enforces the rules (12 to 128 characters).
@@ -45,7 +46,8 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
       }
       if (mode === "reset") return;
       await signIn(client, { identifier: v.email, password: v.password ?? "" });
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      clearAccountData(queryClient);
+      await queryClient.invalidateQueries({ queryKey: sessionKey });
       await navigate("/home", { replace: true });
     } catch (e) {
       setError(e);

@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
+import { sessionKey } from "./session-cache";
 import { Navigate, Outlet } from "react-router";
-import { ApiError, getSession, type Session } from "../../shared/api/client";
+import { ApiError } from "../../shared/api/errors";
+import { getSession, type Session } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
 
 const SessionContext = createContext<Session | null>(null);
@@ -15,7 +17,7 @@ export function useSession(): Session {
 /** UX guard only. The API enforces authorization on every request. */
 export function RequireSession() {
   const client = useApiClient();
-  const q = useQuery({ queryKey: ["session"], queryFn: () => getSession(client), retry: false });
+  const q = useQuery({ queryKey: sessionKey, queryFn: ({ signal }) => getSession(client, signal), retry: false });
   if (q.isPending) return <p role="status">Loading…</p>;
   if (q.error instanceof ApiError && q.error.status === 401) return <Navigate to="/login" replace />;
   if (q.isError) {
@@ -24,7 +26,7 @@ export function RequireSession() {
   }
   return (
     <SessionContext.Provider value={q.data}>
-      <Outlet />
+      <Outlet key={q.data.account_id} />
     </SessionContext.Provider>
   );
 }

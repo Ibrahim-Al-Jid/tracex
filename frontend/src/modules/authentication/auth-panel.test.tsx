@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../shared/api/client";
+import { createApiClient } from "./api";
 import { AppProviders, createQueryClient } from "../../app/providers/providers";
 import { createTestRouter } from "../../app/router/router.eager";
 
@@ -19,7 +19,7 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
   });
   const router = createTestRouter("/login");
   render(
-    <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
+    <AppProviders client={createApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
       <RouterProvider router={router} />
     </AppProviders>,
   );
