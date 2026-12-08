@@ -22,7 +22,7 @@ import { ReviewWorkspacePage } from "../../modules/assessments/pages/ReviewWorks
 import { ReviewsPage } from "../../modules/assessments/history/ReviewsPage";
 import { ScanDetailPage } from "../../modules/assessments/execution/ScanDetailPage";
 import { AppearanceSection } from "../../modules/settings/pages/AppearanceSection";
-import { CodeSharingSection } from "../../modules/settings/privacy/CodeSharingSection";
+import { CodeSharingToggle } from "../../modules/settings/privacy/CodeSharingToggle";
 import { GitHubSection } from "../../modules/intake/github/GitHubSection";
 import { ModelsSection } from "../../modules/models/pages/ModelsSection";
 import { buildRoutes, type Pages } from "./routes";
@@ -56,7 +56,7 @@ export const testPages: Pages = {
   profile: ProfilePage,
   settingsModels: ModelsSection,
   settingsGitHub: GitHubSection,
-  settingsCodeSharing: CodeSharingSection,
+  settingsCodeSharing: CodeSharingToggle,
   settingsAppearance: AppearanceSection,
 };
 

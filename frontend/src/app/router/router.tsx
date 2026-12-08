@@ -30,7 +30,7 @@ export const loaders: Record<PageName, () => Promise<{ default: ComponentType }>
   profile: () => import("../../modules/account/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
   settingsModels: () => import("../../modules/models/pages/ModelsSection").then((m) => ({ default: m.ModelsSection })),
   settingsGitHub: () => import("../../modules/intake/github/GitHubSection").then((m) => ({ default: m.GitHubSection })),
-  settingsCodeSharing: () => import("../../modules/settings/privacy/CodeSharingSection").then((m) => ({ default: m.CodeSharingSection })),
+  settingsCodeSharing: () => import("../../modules/settings/privacy/CodeSharingToggle").then((m) => ({ default: m.CodeSharingToggle })),
   settingsAppearance: () => import("../../modules/settings/pages/AppearanceSection").then((m) => ({ default: m.AppearanceSection })),
 };
 
