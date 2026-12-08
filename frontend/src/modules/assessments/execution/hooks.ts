@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { cancelScan, createScan, getScanStatus, listScans, type ScanBody, type ScanList } from "./api";
+import { newIdempotencyKey } from "../../../shared/api/client";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { readEveryPage } from "../../../shared/api/pagination";
 import { useSession } from "../../authentication";
@@ -66,9 +67,15 @@ export function useCreateScan(projectId: string) {
   const client = useApiClient();
   const { account_id } = useSession();
   const qc = useQueryClient();
+  // The key belongs to the intent: a submit that failed may be sent again, and the API can then answer with the scan it
+  // already started instead of starting a second one. A submit that succeeded starts a new intent.
+  const key = useRef(newIdempotencyKey());
   return useMutation({
-    mutationFn: (body: ScanBody) => createScan(client, projectId, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: scanKeys.list(account_id, projectId) }),
+    mutationFn: (body: ScanBody) => createScan(client, projectId, body, key.current),
+    onSuccess: () => {
+      key.current = newIdempotencyKey();
+      return qc.invalidateQueries({ queryKey: scanKeys.list(account_id, projectId) });
+    },
   });
 }
 

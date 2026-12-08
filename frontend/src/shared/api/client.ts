@@ -5,7 +5,7 @@ import { putUpload } from "./upload";
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** A fresh key per mutation: the API replays the first result if the same key arrives twice (ADR-026). */
-function newIdempotencyKey(): string {
+export function newIdempotencyKey(): string {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === "function") return c.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -88,14 +88,18 @@ export class ApiClient {
   }
 
   /** `anonymous` requests (sign in, register, reset) have no session and so no CSRF token; the browser sends Origin. */
-  async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}, anonymous = false, callerSignal?: AbortSignal): Promise<T> {
+  /**
+   * `idempotencyKey` belongs to the intent, not to the attempt: a caller that may send the same intent again passes
+   * the key it used the first time, so the API can answer with what it already did instead of doing it twice.
+   */
+  async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}, anonymous = false, callerSignal?: AbortSignal, idempotencyKey?: string): Promise<T> {
     assertSameOrigin(path);
     const signal = callerSignal ? AbortSignal.any([callerSignal, this.sessionSignal]) : this.sessionSignal;
     signal.throwIfAborted();
     const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
     if (!SAFE.has(method) && !anonymous) {
       headers["X-CSRF-Token"] = await this.ensureCsrf(signal);
-      headers["Idempotency-Key"] = newIdempotencyKey();
+      headers["Idempotency-Key"] = idempotencyKey ?? newIdempotencyKey();
     }
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await this.fetchImpl(path, {
