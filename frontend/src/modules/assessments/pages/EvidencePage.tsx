@@ -1,4 +1,4 @@
-import "./evidence.css";
+import "../evidence/evidence.css";
 // Owner 2, B3: the evidence explorer of one review (REQ-010). Every row is a locator and a content digest the review
 // stored; opening one reads it back from its own route, so what is shown is what was stored, not a re-render of it.
 import { ChevronRight, Fingerprint } from "lucide-react";
@@ -9,9 +9,9 @@ import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { useToast } from "../../../shared/ui/feedback/toast";
 import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { ReviewSelector, reviewLabel, useSelectedReview } from "../history/ReviewSelector";
-import { useEvidenceRow, useEvidenceRows } from "./hooks";
-import { EvidenceDetails } from "./EvidenceDetails";
-import { EvidenceRecords } from "./EvidenceRecords";
+import { useEvidenceRow, useEvidenceRows } from "../evidence/hooks";
+import { EvidenceDetails } from "../evidence/EvidenceDetails";
+import { EvidenceRecords } from "../evidence/EvidenceRecords";
 import { useProject } from "../../projects/hooks";
 import { describeError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects/ProjectTabs";
