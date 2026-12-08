@@ -356,8 +356,6 @@ def extract_file(path: str, src: str, tokens: list[Token]) -> FileFacts:
             if is_class:
                 body = _find_body(tokens, k)
             else:
-                while k < n and tokens[k].value == "<" and False:
-                    k += 1
                 if k < n and tokens[k].value == "(" and tokens[k].pair > k:
                     body = _find_body(tokens, tokens[k].pair + 1)
                 else:
