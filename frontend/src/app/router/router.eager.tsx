@@ -1,4 +1,5 @@
 import { createMemoryRouter } from "react-router";
+import { AppLayout } from "../layouts/AppLayout";
 import { CoveragePage } from "../../modules/assessments/coverage/CoveragePage";
 import { CoverageRedirectPage } from "./compatibility/CoverageRedirectPage";
 import { EvidencePage } from "../../modules/assessments/evidence/EvidencePage";
@@ -59,5 +60,5 @@ export const testPages: Pages = {
   settingsAppearance: AppearanceSection,
 };
 
-export const testRoutes = buildRoutes(testPages);
+export const testRoutes = buildRoutes(testPages, { element: <AppLayout /> });
 export const createTestRouter = (initial: string) => createMemoryRouter(testRoutes, { initialEntries: [initial] });

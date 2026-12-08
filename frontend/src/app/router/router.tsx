@@ -44,6 +44,8 @@ const pages = Object.fromEntries(
   Object.entries(loaders).map(([name, load]) => [name, lazy(load)]),
 ) as unknown as Pages;
 
-export const routes = buildRoutes(pages);
+export const loadWorkspace = () => import("../layouts/AppLayout").then(({ AppLayout }) => ({ Component: AppLayout }));
+
+export const routes = buildRoutes(pages, { lazy: loadWorkspace });
 
 export const createAppRouter = () => createBrowserRouter(routes);

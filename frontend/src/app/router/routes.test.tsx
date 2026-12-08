@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RouteObject } from "react-router";
-import { loaders, routes } from "./router";
+import { AppLayout } from "../layouts/AppLayout";
+import { loaders, loadWorkspace, routes } from "./router";
 import { testPages, testRoutes } from "./router.eager";
 import type { PageName } from "./routes";
 
@@ -14,6 +15,7 @@ type Shape = { path: string; kind: string; children?: Shape[] };
 
 /** What a route renders, reduced to something comparable across both builds. */
 function kindOf(route: RouteObject): string {
+  if (route.lazy === loadWorkspace) return AppLayout.name;
   if (route.element === undefined) return "layout";
   const element = route.element as { type?: unknown };
   if (typeof element.type === "function") return (element.type as { name?: string }).name ?? "anonymous";
@@ -42,6 +44,7 @@ describe("the two route trees", () => {
   });
 
   it("load the same component the tests render, for every page", async () => {
+    expect((await loadWorkspace()).Component).toBe(AppLayout);
     const names = Object.keys(loaders) as PageName[];
     expect(names.sort()).toEqual(Object.keys(testPages).sort());
     for (const name of names) {
