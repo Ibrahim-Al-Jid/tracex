@@ -13,6 +13,7 @@ const REASONS: Record<string, string> = {
   not_text: "This file is not text the report can show.",
   outside_snapshot: "This finding points outside the scanned snapshot, so no block is shown.",
   unreadable: "The report could not read this file, so no block is shown.",
+  redaction_unverified: "This code block was withheld because its redaction could not be verified. Run a new review to view code.",
 };
 
 export function CodeBlock({ snippet, status }: { snippet: ReportSnippet | null | undefined; status: string | null | undefined }) {

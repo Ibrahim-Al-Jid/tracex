@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tracex.infrastructure.observability.redaction import redact_shapes
+from tracex.infrastructure.observability.redaction import REDACTED, redact_shapes
+
+SNIPPET_REDACTION_VERSION = "whole-file-1"
 
 #: Two lines above and two below the offending range, so a reader sees the setting in its context.
 SNIPPET_CONTEXT_LINES = 2
@@ -56,6 +58,7 @@ class Snippet:
         """
         return {"path": self.path, "start_line": self.start_line, "end_line": self.end_line,
                 "digest": self.digest, "masked_lines": self.masked_lines, "verification": "digest_verified",
+                "redaction_version": SNIPPET_REDACTION_VERSION,
                 "lines": [{"number": line.number, "text": line.text, "offending": line.offending}
                           for line in self.lines]}
 
@@ -106,13 +109,19 @@ def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
     file_lines = text.splitlines()
     if not file_lines:
         return None, "file_missing"
+    # Mask before cutting the window, including when the window begins inside a multiline value.
+    safe_text, _ = redact_shapes("\n".join(file_lines))
+    safe_lines = safe_text.split("\n")
+    if len(safe_lines) != len(file_lines):
+        return None, "redaction_unverified"
     first, last = _window(len(file_lines), start_line, end_line)
     lines: list[SnippetLine] = []
     masked = 0
     for number in range(first, last + 1):
-        masked_text, count = redact_shapes(file_lines[number - 1])
-        masked += 1 if count else 0
-        lines.append(SnippetLine(number=number, text=masked_text,
+        safe_line = safe_lines[number - 1]
+        changed = safe_line != file_lines[number - 1]
+        masked += changed
+        lines.append(SnippetLine(number=number, text=REDACTED if changed and not safe_line.strip() else safe_line,
                                  offending=start_line <= number <= max(end_line, start_line)))
     return Snippet(path=path, start_line=first, end_line=last, lines=tuple(lines), digest=expected_digest,
                    masked_lines=masked), "shown"
