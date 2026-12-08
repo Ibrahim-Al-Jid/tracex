@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from typing import Any
 
 from fastapi import Depends, FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from tracex.api.deps import Deps
+from tracex.core.errors import Unprocessable
+from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
+from tracex.modules.identity import service
+from tracex.modules.model_connections.verification import owned_connection
 from tracex.security.authorization import Principal
+
+
+class AccountModel(BaseModel):
+    connection_id: str = Field(min_length=1, max_length=64)
+    model_id: str = Field(min_length=1, max_length=200)
 
 
 class AccountOut(BaseModel):
@@ -19,20 +30,51 @@ class AccountOut(BaseModel):
     #: No avatar is stored: an account has an email and a display name and nothing else, and the field is here so a
     #: screen reads one shape. It answers null until there is a source for it, and the screen shows initials instead.
     avatar_url: str | None
+    username: str | None
+    created_at: str
+    default_model: AccountModel | None
 
 
-def register(app: FastAPI, d: Deps) -> None:
+class ProfileIn(BaseModel):
+    name: str = Field(max_length=100)
+    username: str = Field(min_length=3, max_length=32)
+
+
+class DefaultModelIn(BaseModel):
+    preference: AccountModel | None
+
+
+def _account(conn: Connection, p: Principal) -> dict[str, Any]:
+    row = conn.execute(text("SELECT id, email, display_name, username, created_at, default_model FROM accounts WHERE id=:a"),
+                       {"a": p.account_id}).one()
+    return {"id": str(row.id), "name": row.display_name or row.username or row.email.split("@")[0], "email": row.email,
+            "avatar_url": None, "username": row.username, "created_at": row.created_at.isoformat(),
+            "default_model": row.default_model}
+
+
+def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
     principal_dep, conn_dep = d.principal_dep, d.conn_dep
 
     @app.get("/v1/account", response_model=AccountOut)
     def account(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
-        """The caller's own name, email and avatar.
+        """Read the caller's profile and default review model."""
+        return _account(conn, p)
 
-        A display name is optional and sign-up does not ask for one, so the name falls back to the part of the email
-        before the @: a screen with a blank heading reads as a broken account, and this is the one thing the account
-        already knows.
-        """
-        row = conn.execute(text("SELECT id, email, display_name FROM accounts WHERE id=:a"),
-                           {"a": p.account_id}).one()
-        name = row.display_name or row.email.split("@")[0]
-        return {"id": str(row.id), "name": name, "email": row.email, "avatar_url": None}
+    @app.patch("/v1/account", response_model=AccountOut)
+    def edit_profile(body: ProfileIn, p: Principal = Depends(principal_dep),
+                     conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+        service.change_profile(conn, p.account_id, body.name, body.username)
+        return _account(conn, p)
+
+    @app.put("/v1/account/default-model", response_model=AccountOut)
+    def set_default_model(body: DefaultModelIn, p: Principal = Depends(principal_dep),
+                          conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+        preference = body.preference
+        if preference is not None:
+            row = owned_connection(conn, p.account_id, preference.connection_id)
+            connection = ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+            if preference.model_id not in asyncio.run(gateway.catalogue(connection)):
+                raise Unprocessable("This model is no longer available for the connection.")
+        conn.execute(text("UPDATE accounts SET default_model=CAST(:pref AS jsonb) WHERE id=:a"),
+                     {"a": p.account_id, "pref": json.dumps(preference.model_dump()) if preference is not None else None})
+        return _account(conn, p)

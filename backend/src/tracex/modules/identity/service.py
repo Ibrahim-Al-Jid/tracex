@@ -12,11 +12,13 @@ at zero and the lockout unreachable.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
 
 from tracex.core.errors import Conflict, Unprocessable
 from tracex.core.settings import Settings
@@ -50,15 +52,39 @@ def normalise_email(email: str) -> str:
     return address
 
 
-def register(conn: Connection, *, email: str, password: str, display_name: str | None, settings: Settings) -> Any:
+def normalise_username(value: str) -> str:
+    username = value.strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{2,31}", username):
+        raise Unprocessable("Use 3–32 letters, numbers, periods, dashes or underscores.", code="invalid_username")
+    return username
+
+
+def change_profile(conn: Connection, account_id: Any, name: str, username: str) -> None:
+    try:
+        conn.execute(text("UPDATE accounts SET display_name=:n, username=:u WHERE id=:a"),
+                     {"a": account_id, "n": name.strip() or None, "u": normalise_username(username)})
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "uq_accounts_username":
+            raise Conflict("That username is already in use.", code="username_taken") from None
+        raise
+
+
+def register(conn: Connection, *, email: str, password: str, display_name: str | None, settings: Settings,
+             username: str | None = None) -> Any:
     """Create an active account, or raise ``Conflict`` when the address is taken. Audited in the same transaction."""
     address = normalise_email(email)
     check_password(password, settings)
     pw_hash = passwords.hash_password(password)
-    row = conn.execute(
-        text("INSERT INTO accounts(email,password_hash,display_name) VALUES (:e,:h,:d) "
-             "ON CONFLICT (email) DO NOTHING RETURNING id"),
-        {"e": address, "h": pw_hash, "d": display_name}).first()
+    handle = normalise_username(username) if username is not None else None
+    try:
+        row = conn.execute(
+            text("INSERT INTO accounts(email,password_hash,display_name,username) VALUES (:e,:h,:d,:u) "
+                 "ON CONFLICT (email) DO NOTHING RETURNING id"),
+            {"e": address, "h": pw_hash, "d": (display_name or "").strip() or None, "u": handle}).first()
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "uq_accounts_username":
+            raise Conflict("That username is already in use.", code="username_taken") from None
+        raise
     if row is None:
         raise Conflict("An account with this email already exists.", code="email_taken")
     audit.record(conn, event_type="auth.register", outcome="allowed", actor_id=row.id)
@@ -74,10 +100,13 @@ def sign_in(conn: Connection, *, email: str, password: str, now: datetime, setti
     success clears the counter, rotates the session (an earlier one never survives a new login) and records the audit
     entry. Nothing here decides whether the request may be attempted at all: the caller's rate limiter has already run.
     """
-    address = passwords.normalise_email(email) or ""
-    acc = conn.execute(
-        text("SELECT id,password_hash,status,locked_until FROM accounts WHERE email=:e FOR UPDATE"), {"e": address}
-    ).first() if address else None
+    value = email.strip().lower()
+    if "@" in value:
+        acc = conn.execute(text("SELECT id,password_hash,status,locked_until FROM accounts WHERE email=:value FOR UPDATE"),
+                           {"value": passwords.normalise_email(value) or ""}).first()
+    else:
+        acc = conn.execute(text("SELECT id,password_hash,status,locked_until FROM accounts WHERE username=:value FOR UPDATE"),
+                           {"value": value}).first()
     ok = passwords.verify_password(acc.password_hash if acc else None, password)
     locked = bool(acc and acc.locked_until and acc.locked_until > now)
     if acc and ok and not locked and acc.status == "active":

@@ -20,17 +20,19 @@ from tracex.security.session_policy import COOKIE_NAME, csrf_for, origin_ok
 
 log = logging.getLogger("tracex.api")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-BAD_CREDENTIALS = "Email or password is incorrect, or the account is temporarily locked."
+BAD_CREDENTIALS = "Username, email or password is incorrect, or the account is temporarily locked."
 
 
 class RegisterIn(BaseModel):
     email: str = Field(max_length=254)
     password: str = Field(max_length=1024)
     display_name: str | None = Field(default=None, max_length=100)
+    username: str | None = Field(default=None, max_length=32)
 
 
 class LoginIn(BaseModel):
-    email: str = Field(max_length=254)
+    email: str | None = Field(default=None, max_length=254)
+    identifier: str | None = Field(default=None, max_length=254)
     password: str = Field(max_length=1024)
 
 
@@ -74,14 +76,17 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         _pre_session(request, "register")
         with engine.begin() as c:
             account_id = service.register(c, email=body.email, password=body.password,
-                                          display_name=body.display_name, settings=settings)
+                                          display_name=body.display_name, username=body.username, settings=settings)
         return {"account_id": str(account_id)}
 
     @app.post("/auth/login")
     def login(body: LoginIn, request: Request) -> Response:
         _pre_session(request, "login")
+        identifier = body.identifier if body.identifier is not None else body.email
+        if identifier is None or not identifier.strip():
+            raise Unauthenticated(BAD_CREDENTIALS)
         with engine.begin() as c:  # commits even on failure so the failure counter and the lock persist
-            outcome = service.sign_in(c, email=body.email, password=body.password, now=now(), settings=settings,
+            outcome = service.sign_in(c, email=identifier, password=body.password, now=now(), settings=settings,
                                       current_token=request.cookies.get(COOKIE_NAME))
         token = outcome.token
         if token is None:

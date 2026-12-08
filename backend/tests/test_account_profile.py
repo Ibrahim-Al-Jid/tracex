@@ -39,7 +39,9 @@ def test_the_account_answers_who_is_signed_in(signed_in) -> None:
     client, account_id = as_account("rana@example.test", "Rana Ismaiel")
     r = client.get("/v1/account")
     assert r.status_code == 200, r.text
-    assert r.json() == {"id": account_id, "name": "Rana Ismaiel", "email": "rana@example.test", "avatar_url": None}
+    assert r.json() == {"id": account_id, "name": "Rana Ismaiel", "email": "rana@example.test", "avatar_url": None,
+                        "username": None, "default_model": None, "created_at": r.json()["created_at"]}
+    assert r.json()["created_at"]
 
 
 def test_a_name_is_never_blank_when_sign_up_did_not_ask_for_one(signed_in) -> None:
@@ -53,3 +55,27 @@ def test_the_account_needs_a_session(signed_in) -> None:
     r = KeyedClient(app, base_url=ORIGIN).get("/v1/account")
     assert r.status_code == 401
     assert r.json()["code"] == "unauthenticated"
+
+
+def test_username_login_and_account_default_use_the_same_profile(signed_in) -> None:
+    app, _as_account = signed_in
+    client = KeyedClient(app, base_url=ORIGIN)
+    headers = {"Origin": ORIGIN}
+    password = "a password for this test"
+    body = {"email": "mona@example.test", "username": "Mona_Dev", "display_name": "Mona", "password": password}
+    assert client.post("/auth/register", json=body, headers=headers).status_code == 201
+    assert client.post("/auth/register", json={**body, "email": "other@example.test"}, headers=headers).status_code == 409
+    assert client.post("/auth/login", json={"identifier": "MONA_DEV", "password": password}, headers=headers).status_code == 204
+    headers["X-CSRF-Token"] = client.get("/v1/session").json()["csrf_token"]
+    edit = client.patch("/v1/account", json={"name": "Mona Hassan", "username": "mona.h"}, headers=headers)
+    assert edit.status_code == 200 and edit.json()["username"] == "mona.h"
+    connection = client.post("/v1/model-connections", json={"provider": "fake", "api_key": "test-key-123"}, headers=headers)
+    assert connection.status_code == 201, connection.text
+    cid = connection.json()["id"]
+    assert client.post(f"/v1/model-connections/{cid}/verify", headers=headers).json()["status"] == "ready"
+    preference = {"connection_id": cid, "model_id": "fake-large"}
+    saved = client.put("/v1/account/default-model", json={"preference": preference}, headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert client.get("/v1/account").json()["default_model"] == preference
+    assert client.put("/v1/account/default-model", json={"preference": {**preference, "model_id": "unknown"}},
+                      headers=headers).status_code == 422

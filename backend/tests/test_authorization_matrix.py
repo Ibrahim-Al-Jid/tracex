@@ -31,6 +31,7 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
+from tracex.infrastructure.secrets.store import LocalSecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.github_intake.client import Repository, StubGitHubClient
 from tracex.modules.identity import sessions
@@ -151,7 +152,7 @@ def _seed_project(c: Connection, account_id: Any, name: str, prefix: str) -> dic
     }
 
 
-def _seed(engine: Engine) -> tuple[dict[str, str], dict[str, str]]:
+def _seed(engine: Engine, model_secret_ref: str) -> tuple[dict[str, str], dict[str, str]]:
     with engine.begin() as c:
         c.execute(text("TRUNCATE TABLE accounts CASCADE"))
         a = c.execute(text("INSERT INTO accounts(email) VALUES ('owner@x.test') RETURNING id")).scalar_one()
@@ -161,8 +162,8 @@ def _seed(engine: Engine) -> tuple[dict[str, str], dict[str, str]]:
         ids.update(_seed_project(c, a, "second", "second_"))
         connection = c.execute(
             text("INSERT INTO model_connections(account_id,provider,secret_ref,status) "
-                 "VALUES (:a,'fake','secret://authz','ready') RETURNING id"),
-            {"a": a}).scalar_one()
+                 "VALUES (:a,'fake',:secret,'ready') RETURNING id"),
+            {"a": a, "secret": model_secret_ref}).scalar_one()
         ids["connection"] = str(connection)
         ids["github_connection"] = str(c.execute(
             text("INSERT INTO github_connections(account_id,install_id,permissions,state) "
@@ -202,12 +203,13 @@ def world(matrix_db_url: str, tmp_path: Path) -> Iterator[World]:
     limiter = RateLimiter({action: (100_000, 0.001) for action in DEFAULT_RULES})
     settings = Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
                         secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj")
+    secrets = LocalSecretStore(settings.secret_store_dir, settings.require_session_secret())
     app = create_app(engine, settings, load_limits(), clock=lambda: NOW, limiter=limiter,
-                     store=LocalObjectStore(tmp_path / "obj"),
+                     store=LocalObjectStore(tmp_path / "obj"), secrets=secrets,
                      github=StubGitHubClient({"188919860": [Repository(1, "owner/repo", True, "main")]},
                                              commits={("owner/repo", "HEAD"): "b" * 40},
                                              archives={("owner/repo", "b" * 40): zip_bytes({"owner-repo-bbbbbbb/a.js": b"x = 1;\n"})}))
-    ids, tokens = _seed(engine)
+    ids, tokens = _seed(engine, secrets.put("authz-test-key"))
     try:
         yield World(engine=engine, app=app, ids=ids, tokens=tokens)
     finally:
@@ -253,6 +255,8 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/github-intakes"): {
             "asset_id": i["asset"], "github_connection_id": i["github_connection"], "repository": "owner/repo"},
         ("PUT", "/v1/account/code-sharing"): {"share_code_with_models": True},
+        ("PATCH", "/v1/account"): {"name": "Matrix Account", "username": "matrix-user"},
+        ("PUT", "/v1/account/default-model"): {"preference": None},
         ("POST", "/v1/github/installations"): {"installation_id": "188919860"},
         ("POST", "/v1/model-connections"): {"provider": "fake", "api_key": "matrix-key-0001"},
         ("POST", "/v1/model-connections/{connection_id}/rotate"): {"api_key": "matrix-key-rotated-0001"},
