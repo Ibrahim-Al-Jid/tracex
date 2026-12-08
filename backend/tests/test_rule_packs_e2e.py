@@ -22,7 +22,8 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.dispatcher import run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import assemble_rule_dir, process_job
+from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.planning import assemble_rule_dir
 
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason="needs semgrep at /tmp/sg (see docs/foundation) and bubblewrap")

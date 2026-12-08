@@ -15,7 +15,7 @@ from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
-from tracex.modules.reviews import pipeline
+from tracex.modules.reviews import pipeline, planning
 
 
 @pytest.mark.parametrize(("filename", "content"), [
@@ -61,7 +61,7 @@ def test_registered_framework_fixtures_through_semgrep(tmp_path, state):
     with tempfile.TemporaryDirectory() as d:  # the rules of exactly these checks, as the pipeline assembles them
         scan = run_registered_tool(reg, "semgrep", tmp_path, TOOL_ROOT, load_limits(),
                                    targets=plan.targets,
-                                   rules_dir=pipeline.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
+                                   rules_dir=planning.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
     assert not scan.notes
     assert {obs["rule_id"] for obs in scan.observations} == ({cap["rule_id"] for cap in caps} if state == "positive" else set())
 
