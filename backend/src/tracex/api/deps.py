@@ -29,3 +29,4 @@ class Deps:
     project_for: Callable[[Connection, Principal, str], Any]
     principal_dep: Callable[..., Principal]
     conn_dep: Callable[..., Any]
+    verify_principal_dep: Callable[..., Principal]
