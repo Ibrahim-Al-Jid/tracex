@@ -21,7 +21,6 @@ import json
 import logging
 import tempfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -39,7 +38,7 @@ from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
 from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
 from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, run_registered_tool
-from tracex.intelligence.tools.registry import Registry, config_digest, require_valid
+from tracex.intelligence.tools.registry import Registry, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
@@ -47,12 +46,12 @@ from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles,
 from tracex.modules.findings import lifecycle, service
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
-from tracex.modules.reviews import planning, projection, recovery, stages
+from tracex.modules.reviews import checkpoints, planning, projection, recovery, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage
-from tracex.modules.reviews.recovery import Checkpoint, RunCancelled
+from tracex.modules.reviews.recovery import RunCancelled
 from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.reviews.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides
@@ -85,12 +84,6 @@ def _require_within_wall_clock(deadline: datetime | None, clock: Callable[[], da
     """
     if deadline is not None and clock() > deadline:
         raise WallClockExceeded()
-
-
-def _check_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
-    state = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": job.run_id}).scalar_one()
-    if state == "cancelled":
-        raise RunCancelled()
 
 
 def _finish_cancelled(conn: Connection, job: leases.ClaimedJob, now: datetime) -> None:
@@ -236,7 +229,7 @@ def process_job(
             specialists.totals(limits)  # a seam asking for more than the review's limits is refused before any work
         with engine.begin() as c:
             leases.require_current(c, job)
-            _check_not_cancelled(c, job)
+            recovery.require_not_cancelled(c, job)
             _set_run(c, job, "running", now)
             _ensure_stages(c, job)
             _stage(c, job, "ingest", "running", now)
@@ -263,7 +256,7 @@ def process_job(
             plan = plan_scan(reg, snap.files, snap.root, {str(m["specifier"]) for m in index.external_modules})
             with engine.begin() as c:
                 leases.require_current(c, job)
-                _check_not_cancelled(c, job)
+                recovery.require_not_cancelled(c, job)
                 _stage(c, job, "ingest", "completed", now)
                 _stage(c, job, "static_analysis", "running", now)
                 checkpoint = recovery.committed(c, job, recovery.UNIT_STATIC_ANALYSIS)
@@ -333,23 +326,23 @@ def process_job(
                 tool_notes = sorted({n for res in results for n in res.notes})
                 tool_notes += _unmapped_findings(results, reg)
                 advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
-                _commit_tool_results(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
+                checkpoints.commit(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
                                      advisory_notes)
             else:
                 # A committed unit is never re-executed: reload what the committed attempt stored, verified
                 # against the checkpoint's digest. The tools do not run again on this attempt.
                 (scanned, tool_notes, tool_scanned, tool_failures, tool_configs,
-                 advisory_notes) = _resume_tool_results(engine, job, checkpoint)
+                 advisory_notes) = checkpoints.resume(engine, job, checkpoint)
             inventory_note = _inventory_note(snap)
             files = {f.path: f for f in snap.files}
             # The specialist stage consumes the committed static-analysis rows, whether this attempt committed
             # them or resumed from them: one input, so a resumed run analyses exactly what a fresh run would.
             with engine.connect() as c:
-                known_obs = _publishable_observations(reg, plan, files, _tool_result_rows(c, job))
+                known_obs = checkpoints.publishable_observations(reg, plan, files, checkpoints.result_rows(c, job))
             no_files = _no_applicable_files(reg, snap, scanned, plan, index)
             with engine.begin() as c:
                 leases.require_current(c, job)
-                _check_not_cancelled(c, job)
+                recovery.require_not_cancelled(c, job)
                 # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
                 # later in the run can never leave it "running".
                 _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
@@ -367,7 +360,7 @@ def process_job(
                 raise RunCancelled()
             with engine.begin() as c:
                 leases.require_current(c, job)
-                _check_not_cancelled(c, job)
+                recovery.require_not_cancelled(c, job)
                 _stage(c, job, "specialist_analysis", spec.stage_state, now, spec.stage_reason)
                 _stage(c, job, "validation", "running", now)
             stage = "validation"  # the policy, the reviewer and the model units run here: their failures belong to it
@@ -484,161 +477,6 @@ def _advisory_snapshot_notes(plan: ScanPlan, scanned_paths: list[str]) -> list[s
         except (OSError, ValueError, KeyError, TypeError):
             notes.append(f"{check_id}: advisory snapshot metadata was unavailable.")
     return notes
-
-
-def _publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile],
-                              rows: list[Any]) -> list[dict[str, Any]]:
-    """The observations that may be published: known rule, path inside the snapshot, eligible.
-
-    Each row needs ``rule_id``, ``tool_id``, ``locator``, ``payload`` and ``tool_run_id``; committed
-    rows also carry ``id``. The filter runs at commit time and again at publish time (fresh and
-    resumed rows take the same path), so a registry or plan that changed between attempts can only
-    narrow, never widen, what a report claims.
-    """
-    known: list[dict[str, Any]] = []
-    for row in rows:
-        cap = next((x for x in reg.capabilities.values()
-                    if x["rule_id"] == row.rule_id and x["tool_id"] == row.tool_id), None)
-        locator = dict(row.locator)
-        if cap is None or locator["path"] not in files:
-            continue  # unknown rule or path outside the snapshot: never publish
-        planned = plan.capabilities.get(cap["id"])
-        if planned is not None and locator["path"] not in planned.eligible:
-            continue  # the check was not applicable to this file (excluded or not eligible): never publish
-        known.append({"rule_id": row.rule_id, "locator": locator, "payload": dict(row.payload),
-                      "weakness_id": cap["weakness_id"], "capability": cap, "tool_run": row.tool_run_id,
-                      "tool_id": row.tool_id, "observation_id": getattr(row, "id", None),
-                      "kind": row.kind or "rule_match",
-                      **({"identity": row.identity} if row.identity else {})})
-    return known
-
-
-def _tool_result_rows(conn: Connection, job: leases.ClaimedJob) -> list[Any]:
-    """Committed observations of the run, with the payload shape the publish filter expects."""
-    rows = conn.execute(
-        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, o.kind, t.tool_id "
-             "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
-             "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
-        {"p": job.project_id, "r": job.run_id},
-    ).all()
-    return [_ObsRow(r.id, r.tool_run_id, r.rule_id, r.locator, r.tool_id,
-                    {k: v for k, v in dict(r.normalized_payload).items() if k not in ("weakness_id", "identity")},
-                    dict(r.normalized_payload).get("identity"), r.kind or "rule_match") for r in rows]
-
-
-@dataclass(frozen=True)
-class _ObsRow:
-    """One observation in the shape ``_publishable_observations`` filters, committed or fresh."""
-
-    id: Any
-    tool_run_id: Any
-    rule_id: str
-    locator: dict[str, Any]
-    tool_id: str
-    payload: dict[str, Any]
-    identity: str | None = None
-    #: What produced this observation. A dependency advisory is its own kind, and the advisory family's predicate reads
-    #: it: persisting every observation as a rule match made that predicate impossible to pass.
-    kind: str = "rule_match"
-
-
-def _results_digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[Any]]:
-    """The canonical content of the committed static-analysis unit, for the checkpoint digest."""
-    tool_rows = conn.execute(
-        text("SELECT id, tool_id, tool_version, config_digest FROM tool_runs "
-             "WHERE project_id=:p AND run_id=:r ORDER BY created_at, id"),
-        {"p": job.project_id, "r": job.run_id},
-    ).all()
-    obs_rows = conn.execute(
-        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, t.tool_id "
-             "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
-             "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
-        {"p": job.project_id, "r": job.run_id},
-    ).all()
-    return (
-        [[str(t.id), t.tool_id, t.tool_version, t.config_digest] for t in tool_rows]
-        + [[str(o.id), str(o.tool_run_id), o.rule_id, dict(o.locator), dict(o.normalized_payload)] for o in obs_rows]
-    )
-
-
-def _commit_tool_results(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
-                         scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
-                         provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
-                         advisory_notes: list[str] | None = None) -> None:
-    """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
-
-    One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
-    from it and the tools never run twice) or leaves nothing (the next attempt runs the tools again).
-    The checkpoint payload carries the scanned-path set, the one product of the tool runs that has no
-    table of its own and that coverage needs on resume.
-    """
-    files = {f.path: f for f in snap.files}
-    with engine.begin() as c:
-        leases.require_current(c, job)
-        _check_not_cancelled(c, job)
-        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
-                          {"p": job.project_id, "r": job.run_id}).scalar_one()
-        scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
-                          {"p": job.project_id, "r": job.run_id}).scalar_one()
-        for res in results:
-            # The config digest is the tool plus every check this run can report on, each by its own digest (C2): a
-            # check owns its rules, so a run is identified by its checks rather than by the folder they used to share.
-            # It is written for provenance and no endpoint reads it back yet; the run manifest read that will
-            # (blueprint 03, "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
-            checks_here = [cid for cid, plan_entry in plan.capabilities.items()
-                           if reg.capabilities.get(cid, {}).get("tool_id") == res.tool_id]
-            tool_run_id = c.execute(
-                text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
-                     "VALUES (:p,:r,:s,:t,:v,:cd,:state) RETURNING id"),
-                {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
-                 "cd": config_digest(reg, res.tool_id, checks_here), "state": "failed" if res.failure_reason else "completed"}).scalar_one()
-            # What the tool cost, for the operating stats (F2). Same transaction as the tool run, so a unit that is
-            # committed has its figures and a unit that is not has none.
-            # A cache hit did no analysis on this run, so it is counted as a hit and its stored figures are not
-            # reported again as time spent; a miss is counted next to the figures of the run that did the work.
-            served = (provenance or {}).get(res.tool_id)
-            usage = [("cache_hit:" + res.tool_id, 0, 0, 0)] if served == "hit" else [
-                (res.tool_id, res.cpu_ms, res.elapsed_ms, res.output_bytes)] + (
-                [("cache_miss:" + res.tool_id, 0, 0, 0)] if served == "miss" else [])
-            for task, cpu, ms, size in usage:
-                c.execute(
-                    text("INSERT INTO resource_usage(project_id,run_id,task_id,cpu_ms,elapsed_ms,bytes,tool_calls) "
-                         "VALUES (:p,:r,:t,:cpu,:ms,:b,1)"),
-                    {"p": job.project_id, "r": job.run_id, "t": task, "cpu": cpu, "ms": ms, "b": size})
-            fresh = [_ObsRow(None, tool_run_id, o["rule_id"], o["locator"], res.tool_id, dict(o.get("payload", {})),
-                             o.get("identity"), o.get("kind") or "rule_match")
-                     for o in res.observations]
-            for obs in _publishable_observations(reg, plan, files, fresh):
-                c.execute(
-                    text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,"
-                         "normalized_payload) VALUES (:p,:r,:s,:t,:k,:rule,CAST(:loc AS jsonb),"
-                         "CAST(:pl AS jsonb))"),
-                    {"p": job.project_id, "r": job.run_id, "s": scope, "t": tool_run_id, "k": obs["kind"],
-                     "rule": obs["rule_id"],
-                     "loc": json.dumps(obs["locator"]),
-                     # a dependency advisory's identity is persisted so a resumed attempt clusters it the same way
-                     "pl": json.dumps({"weakness_id": obs["weakness_id"], **obs["payload"],
-                                       **({"identity": obs["identity"]} if obs.get("identity") else {})})})
-        recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
-                       recovery.digest_of(_results_digest_rows(c, job)),
-                       {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
-                        "advisory_notes": list(advisory_notes or []),
-                        "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
-                        "tool_configs": {res.tool_id: res.config_path for res in results if res.config_path},
-                        "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
-
-
-def _resume_tool_results(engine: Engine, job: leases.ClaimedJob, checkpoint: Checkpoint
-                         ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
-                                    dict[str, str], list[str]]:
-    """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
-    with engine.begin() as c:
-        leases.require_current(c, job)
-        recovery.verify(checkpoint, _results_digest_rows(c, job))
-    payload = checkpoint.payload or {}
-    return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
-            payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
-            list(payload.get("advisory_notes", [])))
 
 
 def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> SharedReviewBudget:
@@ -766,7 +604,7 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
         # than the connection default for that reason, and transaction-local, so nothing else inherits it (ADR-035).
         widen_statement_timeout(c, PUBLISH_STATEMENT_TIMEOUT_MS)
         leases.require_current(c, job)
-        _check_not_cancelled(c, job)  # last check before publication
+        recovery.require_not_cancelled(c, job)  # last check before publication
         snapshot_id = c.execute(
             text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest,exclusions) "
                  "VALUES (:p,:a,:d,CAST(:x AS jsonb)) RETURNING id"),
