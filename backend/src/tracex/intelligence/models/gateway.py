@@ -14,10 +14,12 @@ from time import monotonic
 from typing import Literal
 from uuid import UUID
 
+from tracex.core.errors import Unavailable, Unprocessable
 from tracex.core.limits import Limits
 from tracex.infrastructure.observability.logging import protect
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 from tracex.intelligence.models.budget import Reservation, ReviewBudget
+from tracex.intelligence.models.catalogue import discover
 from tracex.intelligence.models.contracts import (
     ErrorCode,
     GatewayError,
@@ -77,6 +79,8 @@ class ModelConnection:
     status: str
     id: UUID | None = None
     account_id: UUID | None = None
+    selected_model: str | None = None
+    selected_profile: ModelProfile | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +125,27 @@ class ModelGateway:
 
     def profile(self, provider: str) -> ProviderProfile | None:
         return self.selector.profiles.get(provider) if provider in self.providers else None
+
+    async def catalogue(self, connection: ModelConnection) -> dict[str, ModelProfile]:
+        if connection.status != "ready":
+            raise Unprocessable("Verify the model connection first.")
+        profile = self.profile(connection.provider)
+        if profile is None:
+            return {}
+        adapter = self.providers[connection.provider]
+        try:
+            async with asyncio.timeout(self.verification_timeout):
+                key = await asyncio.to_thread(self.secrets.get, connection.secret_ref)
+                with protect(key):
+                    models = await discover(adapter, key, self.verification_timeout, next(iter(profile.models.values())))
+        except Exception as exc:
+            log.warning("Model catalogue lookup failed for %s: %s", connection.provider, type(exc).__name__)
+            raise Unavailable("The provider model list could not be read. Check the connection and try again.") from None
+        if models is None:
+            return profile.models
+        ordered = dict.fromkeys([*profile.models, *models])
+        return {model: profile.models.get(model, models[model]) if not models[model].free else models[model]
+                for model in ordered if model in models}
 
     def new_budget(self) -> ReviewBudget:
         return ReviewBudget(self.limits.model_calls_per_review, self.limits.total_tokens_per_review)
@@ -326,7 +351,8 @@ class ModelGateway:
             if adapter is None:
                 return failure("invalid_request")
             try:
-                model, profile, output_limit, timeout, temperature = self.selector.select(request)
+                pinned = connection.selected_profile if request.model == connection.selected_model else None
+                model, profile, output_limit, timeout, temperature = self.selector.select(request, pinned)
             except (KeyError, ValueError):
                 return failure("invalid_request")
             minimum_reservation = output_limit + (profile.thinking_budget or 0)

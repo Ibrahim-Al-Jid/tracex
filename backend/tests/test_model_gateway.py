@@ -412,6 +412,51 @@ def test_request_hides_prompt_from_repr():
     assert CANARY not in repr(request(messages=[Message(role="user", content=CANARY)]))
 
 
+def test_openrouter_catalogue_and_scan_keep_free_routing_at_zero_price(monkeypatch):
+    import json
+
+    model = "example/text:free"
+    architecture = {"input_modalities": ["text"], "output_modalities": ["text"]}
+
+    def reply(outgoing):
+        assert outgoing.headers["Authorization"] == f"Bearer {CANARY}"
+        if outgoing.url.path == "/api/v1/models":
+            assert outgoing.url.params["zdr"] == "true"
+            return httpx.Response(200, json={"data": [
+                {"id": model, "architecture": architecture, "pricing": {"prompt": "0", "completion": "0"}},
+                {"id": "example/unknown-cost", "architecture": architecture},
+                {"id": "example/image", "architecture": {**architecture, "output_modalities": ["image"]}},
+            ]})
+        body = json.loads(outgoing.content)
+        assert body["model"] == model
+        assert body["provider"]["max_price"] == {"prompt": 0, "completion": 0, "request": 0}
+        assert body["provider"]["zdr"] is True
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "answer"}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13},
+        })
+
+    monkeypatch.setattr(OpenRouterProvider, "client", staticmethod(
+        lambda key, timeout: httpx.AsyncClient(
+            base_url="https://openrouter.ai/api/v1/", timeout=timeout, headers={"Authorization": f"Bearer {key}"},
+            transport=httpx.MockTransport(reply),
+        )
+    ))
+    secrets = Mock()
+    secrets.get.return_value = CANARY
+    gateway = create_gateway(ModelSelector.load(), secrets, load_limits(), development=False)
+
+    async def run():
+        found = await gateway.catalogue(ModelConnection("openrouter", "secret://test", "ready"))
+        assert set(found) == {model, "example/unknown-cost"}
+        assert found[model].free and not found["example/unknown-cost"].free
+        connection = ModelConnection("openrouter", "secret://test", "ready", selected_model=model, selected_profile=found[model])
+        result = await gateway.generate(connection, request(provider="openrouter", model=model), ReviewBudget(1, 1000), uuid4())
+        assert result.status == "completed"
+
+    asyncio.run(run())
+
+
 def test_openrouter_counts_local_preflight_and_uses_configured_private_route(monkeypatch):
     import json
 

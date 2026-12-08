@@ -24,6 +24,7 @@ from sqlalchemy import Connection, Engine, text
 
 from tracex.core.errors import Unprocessable
 from tracex.intelligence.models.gateway import ModelConnection
+from tracex.intelligence.models.selector import ModelProfile
 from tracex.modules.model_connections.verification import owned_connection
 
 
@@ -60,7 +61,7 @@ def pinned_for_run(engine: Engine, project_id: Any, run_id: Any) -> ModelConnect
     with engine.connect() as conn:
         row = conn.execute(
             text(
-                "SELECT c.id, c.account_id, c.provider, c.secret_ref, c.status FROM review_runs r "
+                "SELECT c.id, c.account_id, c.provider, c.secret_ref, c.status, r.selected_model FROM review_runs r "
                 "JOIN model_connections c ON c.id=r.model_connection_id "
                 "WHERE r.project_id=:p AND r.id=:r"
             ),
@@ -68,4 +69,7 @@ def pinned_for_run(engine: Engine, project_id: Any, run_id: Any) -> ModelConnect
         ).first()
     if row is None:
         return None
-    return ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=row.account_id)
+    pinned = row.selected_model
+    return ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=row.account_id,
+                           selected_model=pinned["id"] if pinned is not None else None,
+                           selected_profile=ModelProfile.model_validate(pinned["profile"]) if pinned is not None else None)
