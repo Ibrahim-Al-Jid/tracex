@@ -154,6 +154,7 @@ def _index_foreign_keys() -> None:
 # --- identity -------------------------------------------------------------------------------------
 accounts = table(
     "accounts", c("email", sa.Text), c("password_hash", sa.Text, nullable=True), c("display_name", sa.Text, nullable=True),
+    c("username", sa.Text, nullable=True), c("default_model", JSONB, nullable=True),
     c("status", sa.Text, default="'active'"), c("failed_login_count", sa.Integer, default="0"),
     c("locked_until", TS, nullable=True),
     # D7's code-sharing choice. False is the safe default and the only value a scan created before this column
@@ -162,6 +163,7 @@ accounts = table(
     scoped=False, mutable=True,
 )
 accounts.append_constraint(sa.UniqueConstraint("email"))
+accounts.append_constraint(sa.UniqueConstraint("username", name="uq_accounts_username"))
 check(accounts, "status", _in("status", ACCOUNT_STATES))
 check(accounts, "email_normalised", "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254")
 check(accounts, "failed_login_count_nonnegative", "failed_login_count >= 0")
@@ -327,6 +329,7 @@ review_runs = table(
     # key itself never leaves the secret store.
     sa.Column("model_connection_id", UUID, sa.ForeignKey("model_connections.id", ondelete="RESTRICT"),
               nullable=True),
+    c("selected_model", JSONB, nullable=True),
     mutable=True,
 )
 project_fk(review_runs, "review_id", "reviews")

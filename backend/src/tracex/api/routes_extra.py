@@ -23,7 +23,7 @@ from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 from tracex.intelligence.models.contracts import VerificationResult, verification_message
-from tracex.intelligence.models.gateway import ModelGateway
+from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
 from tracex.modules.findings import service as findings
 from tracex.modules.model_connections.verification import ConnectionVerificationService, owned_connection
 from tracex.modules.reviews import report
@@ -101,6 +101,7 @@ class ConnectionListOut(BaseModel):
 
 class ModelListOut(BaseModel):
     items: list[str]
+    free_items: list[str]
 
 
 class VerificationHistoryItemOut(BaseModel):
@@ -252,10 +253,15 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         return {"items": [_conn(r) for r in page.rows], "next_cursor": page.next_cursor}
 
     @app.get("/v1/model-connections/{connection_id}/models", response_model=ModelListOut)
-    def models(connection_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
-        row = owned_connection(conn, p.account_id, connection_id)
-        profile = gateway.profile(row.provider)
-        return {"items": list(profile.models) if profile is not None else []}
+    async def models(connection_id: str, p: Principal = Depends(principal_dep)) -> ModelListOut:
+        def read() -> ModelConnection:
+            with engine.connect() as conn:
+                row = owned_connection(conn, p.account_id, connection_id)
+                return ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+
+        connection = await asyncio.to_thread(read)
+        found = await gateway.catalogue(connection)
+        return ModelListOut(items=list(found), free_items=[model for model, profile in found.items() if profile.free])
 
     @app.get("/v1/model-connections/{connection_id}/history", response_model=VerificationHistoryOut)
     def verification_history(connection_id: str, p: Principal = Depends(principal_dep),
@@ -363,16 +369,17 @@ def register(app: FastAPI, *, principal_dep: Callable[..., Principal], conn_dep:
         return finding_view(findings.find(conn, project_id=proj.id, run_id=v.run_id,
                                           finding_id=parse_id(finding_id) or uuid.UUID(int=0)))
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/export")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/export", response_class=JSONResponse)
     def export_json(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
-                    conn: Connection = Depends(conn_dep, scope="function")) -> JSONResponse:
+                    conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         proj = project_for(conn, p, project_id)
         v = scan_view(conn, proj.id, scan_id)
         # Built from the stored report only: no findings or coverage table is read here.
         document = report.export(conn, project_id=proj.id, run_id=v.run_id, public_state=v.state,
                                  review_id=v.review_id, actor_id=p.account_id, audit_denied=audit_denied)
-        return JSONResponse(content=document.content,
-                            headers={"Content-Disposition": f'attachment; filename="{document.filename}"'})
+        return Response(content=json.dumps(document.content, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+                        media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{document.filename}"'})
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/report.pdf")
     def export_pdf(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),

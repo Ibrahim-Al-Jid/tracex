@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextvars
 import json
 import logging
+import re
 import sys
 import threading
 import traceback
@@ -153,7 +154,10 @@ def _scrubbing_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:  # noqa:
     """
     record = _base_factory(*args, **kwargs)
     try:
-        record.msg = scrub(record.getMessage())
+        message = record.getMessage()
+        if record.name == "uvicorn.access":
+            message = re.sub(r"(/v1/github/install/callback)\?[^ ]+", r"\1", message)
+        record.msg = scrub(message)
         record.args = None
         if record.exc_info and record.exc_info[0] is not None:
             record.exc_text = formatted_traceback(record.exc_info)
