@@ -76,4 +76,17 @@ describe("the code block a review kept", () => {
 
     expect(screen.getByText(/1 line had secrets masked before it was stored/)).toBeInTheDocument();
   });
+
+  it("withholds a block without the report's digest proof", () => {
+    render(<CodeBlock snippet={{ ...block, verification: "unknown" }} status="shown" />);
+    expect(screen.getByText(/could not verify the block/)).toBeInTheDocument();
+    expect(screen.queryByText("server/app.js")).not.toBeInTheDocument();
+  });
+
+  it("renders a verified line that looks like markup as literal text", () => {
+    const text = "<span data-synthetic=1>sample</span>";
+    const { container } = render(<CodeBlock snippet={{ ...block, lines: [{ number: 2, text, offending: false }] }} status="shown" />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(container.querySelector("[data-synthetic]")).toBeNull();
+  });
 });

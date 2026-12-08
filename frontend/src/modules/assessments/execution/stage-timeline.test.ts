@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Stage } from "../../../shared/api/client";
+import type { Stage } from "./api";
 import { formatDuration, stageDurationMs } from "./stage-timeline";
 
 const stage = (over: Partial<Stage>): Stage => ({

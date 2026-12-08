@@ -3,7 +3,7 @@
  * of file rows are navigation aids; this says what ran and what did not, so a finished review cannot be read as
  * "everything was checked".
  */
-import type { CoverageRecord } from "../../../shared/api/client";
+import type { CoverageRecord } from "../reports/api";
 
 const STATE_WORDS: Record<string, string> = {
   executed: "executed",

@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
 
@@ -34,7 +34,7 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
-  const client = new ApiClient(f as unknown as typeof fetch);
+  const client = createApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={createTestRouter(path)} /></AppProviders>);
 }
@@ -75,7 +75,7 @@ describe("finding detail", () => {
     const provenance = main.getByText("Technical provenance").closest("details") as HTMLElement;
     expect(within(provenance).getByText("WK-014")).toBeInTheDocument();
     // What the check observed, in words a reader can act on.
-    expect(main.getByText(/disables the HttpOnly attribute/)).toBeInTheDocument();
+    expect(main.getByText(/disables the HttpOnly cookie attribute/)).toBeInTheDocument();
     // Where it looked, said the way the rest of the app says it: once at the top, once on the evidence row itself.
     expect(main.getAllByText("server.js, line 6")).toHaveLength(2);
     expect(main.getByText("high")).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe("finding detail", () => {
       if (h === undefined) throw new Error(`unexpected request ${key}`);
       return h;
     });
-    const client = new ApiClient(f as unknown as typeof fetch);
+    const client = createApiClient(f as unknown as typeof fetch);
     const queryClient: QueryClient = createQueryClient();
     render(
       <AppProviders client={client} queryClient={queryClient}>

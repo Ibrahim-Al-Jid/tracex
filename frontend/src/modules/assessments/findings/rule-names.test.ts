@@ -3,7 +3,7 @@ import { checkLabel, checkTitle, codeAsLabel, ruleMeaning, ruleTitle } from "./r
 describe("rule names", () => {
   it("names the weaknesses a finding can carry, with their meaning", () => {
     expect(ruleTitle("WK-001")).toBe("Session cookie without the Secure attribute");
-    expect(ruleMeaning("WK-001")).toContain("disables the Secure attribute");
+    expect(ruleMeaning("WK-001")).toBe("A supported session configuration disables the Secure cookie attribute.");
     expect(ruleTitle("WK-014")).toBe("Session cookie without the HttpOnly attribute");
     expect(ruleTitle("WK-016")).toBe("Permissive CORS policy with credentials");
   });
@@ -18,6 +18,7 @@ describe("rule names", () => {
 
   it("answers null for a code this build does not know, so the screen labels it instead of inventing a name", () => {
     expect(ruleTitle("WK-999")).toBeNull();
+    expect(checkTitle("constructor")).toBeNull();
     expect(ruleMeaning("WK-999")).toBeNull();
     expect(checkTitle("CAP-WK-999-unknown")).toBeNull();
     // And what the screen shows then is the code itself.

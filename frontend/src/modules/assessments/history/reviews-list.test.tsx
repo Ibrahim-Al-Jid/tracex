@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../authentication/api";
 import { AppProviders } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
 
@@ -28,7 +28,7 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
-  const client = new ApiClient(f as unknown as typeof fetch);
+  const client = createApiClient(f as unknown as typeof fetch);
   // No retries: this file checks what a failed read renders, and the retry backoff would only make it slow.
   const queryClient: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createTestRouter(path);
