@@ -104,10 +104,15 @@ export function ResetConfirmPage() {
         <p id="reset-hint" className="mt-1 text-xs text-fg-subtle">12 to 128 characters.</p>
         {errors.password && <ErrorNotice id="reset-password-error" className="mt-1 text-sm" message={errors.password.message} />}
         {failure !== null && (
-          <p role="alert" className="mt-1 text-sm text-danger">
-            {failure.message}{" "}
-            {failure.requestNew && <Link to="/login?mode=reset" className="auth-text-action inline-flex min-h-6 items-center">Request a new reset link</Link>}
-          </p>
+          <ErrorNotice
+            className="mt-1 text-sm"
+            message={
+              <>
+                {failure.message}{" "}
+                {failure.requestNew && <Link to="/login?mode=reset" className="auth-text-action inline-flex min-h-6 items-center">Request a new reset link</Link>}
+              </>
+            }
+          />
         )}
         <Button type="submit" className="mt-3" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Set new password"}</Button>
       </form>
