@@ -26,7 +26,7 @@ The map. Every document in this folder, one line each, so a reader can tell what
 
 ## Decisions
 
-- [adr/README.md](adr/README.md): the architecture decision records, 40 of them, numbered and append-only. The index says
+- [adr/README.md](adr/README.md): the architecture decision records, 46 of them, numbered and append-only. The index says
   which numbers are vacant and why.
 
 ## Records

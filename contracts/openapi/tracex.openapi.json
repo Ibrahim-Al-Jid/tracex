@@ -2822,6 +2822,7 @@
         "summary": "List Installations"
       },
       "post": {
+        "description": "Register an installation by its numeric id, for a trusted client only.\n\nA number is not proof of ownership: the App's own credentials can read every installation it has, so anyone\nwith a session and a number could connect someone else's installation. Ownership is proved by the App flow\n(ADR-046), so this route answers 503 in a deployment that has it configured and stays for the tests and for a\nlocal client injected without GitHub credentials.",
         "operationId": "register_installation_v1_github_installations_post",
         "parameters": [
           {

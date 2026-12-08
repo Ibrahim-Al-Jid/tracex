@@ -58,7 +58,7 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | GET | `/v1/github/install/callback` | Signed-in account | - | - | 401 | - | Take the browser back from GitHub, check the state, and register the installation |
 | GET | `/v1/github/install/start` | Signed-in account | - | - | 401 | - | Send the browser to GitHub to install the App, with a state bound to this session |
 | GET | `/v1/github/installations` | Signed-in account | - | - | 401 | - | List the caller's GitHub installations |
-| POST | `/v1/github/installations` | Signed-in account | - | Required | 401 | - | Register a GitHub App installation (read-only) |
+| POST | `/v1/github/installations` | Signed-in account | - | Required | 401 | - | Register an installation by numeric id (trusted client; 503 when App OAuth is configured) |
 | GET | `/v1/github/installations/{github_connection_id}/repositories` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Repositories an installation grants |
 | GET | `/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/refs` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | Branches and tags of one repository the installation grants |
 | GET | `/v1/github/installations/{github_connection_id}/repositories/{owner}/{name}/resolve` | Signed-in account | Connection belongs to the caller and is not revoked | - | 401 | 404 | The commit a branch, tag or commit id names now, resolved before an import |

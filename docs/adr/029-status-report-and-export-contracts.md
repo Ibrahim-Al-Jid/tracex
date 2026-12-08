@@ -113,3 +113,12 @@ insert would have failed the whole run the first time an eligible file was not r
   their digest matches; they have no coverage records or evidence entries.
 - Not done: a purge or project delete cancels the run in SQL but does not touch its stage rows. The project is already
   inaccessible, so it is only visible to the purge job.
+
+## Amendment 2026-12-08: the export document is `tracex-export-4`
+
+ADR-044 changes what the export returns, so the `tracex-export-3` shape above is the history of this decision, not the
+current contract. `report` is the stored body with the code blocks it cannot prove removed (a block whose file no longer
+hashes to the recorded digest, or whose masking predates whole-file masking), and the document carries two digests:
+`report_digest`, the stored row's, and `report_projection_digest`, the served body's. They are equal unless a block was
+withheld. The report route, the JSON export and the PDF serve the same projection, so the property this ADR was written
+for still holds: a report and its export cannot disagree.

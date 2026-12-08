@@ -21,7 +21,7 @@ from tracex.modules.reviews import report_pdf
 from tracex.modules.reviews.snippets import SNIPPET_REDACTION_VERSION
 from tracex.security import audit
 
-EXPORT_FORMAT = "tracex-export-3"
+EXPORT_FORMAT = "tracex-export-4"
 _PREFIX = "inline:"
 _SEVERITIES = ("critical", "high", "medium", "low", "info", "none")
 _SEVERITY_ORDER = {severity: rank for rank, severity in enumerate(_SEVERITIES)}
@@ -119,7 +119,7 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:
-    """Wrap the public report and retain the original report's integrity reference."""
+    """Wrap the public report, and name both digests: the stored row's and the body served."""
     stored = json.loads(body)
     public_digest = hashlib.sha256(body.encode()).hexdigest()
     findings = [
@@ -140,8 +140,11 @@ def build_export(body: str, digest: str) -> dict[str, Any]:
     findings.sort(key=lambda finding: _SEVERITY_ORDER.get(finding["severity"], len(_SEVERITIES)))
     return {
         "format": EXPORT_FORMAT,
+        # Two digests, always, because they answer different questions. ``report_digest`` is the stored row's, the one
+        # the integrity check in load_report verified. ``report_projection_digest`` is the served body's, which is what a
+        # consumer holding this document can actually check. They are equal unless a legacy snippet was withheld.
         "report_digest": digest,
-        **({"report_projection_digest": public_digest} if public_digest != digest else {}),
+        "report_projection_digest": public_digest,
         "scan": {
             "id": stored.get("scan_id"),
             "run_id": stored.get("run_id"),

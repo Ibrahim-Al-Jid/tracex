@@ -63,7 +63,7 @@ test("follows a running scan until it finishes, then opens the report and export
       : status()));
   });
   await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
-  const exported = { format: "tracex-export-3", scan: { id: "s1", partial: true },
+  const exported = { format: "tracex-export-4", scan: { id: "s1", partial: true },
     summary: { total_findings: 1 }, findings: [{ id: "f1", location: report.findings[0]!.locator }], report };
   await page.route("**/v1/projects/p1/scans/s1/export", (r) => r.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(exported, null, 2) + "\n",

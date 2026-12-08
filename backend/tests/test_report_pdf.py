@@ -128,13 +128,14 @@ def test_public_report_and_both_exports_withhold_sensitive_code(tmp_path: Path, 
     assert secret not in json.dumps(exported)
     assert secret not in _pdf_text(report_pdf.render_body(body))
     assert exported["report_digest"] == stored_digest
+    assert exported["report_projection_digest"] == hashlib.sha256(body.encode()).hexdigest()
     if legacy:
         assert exported["report"]["findings"][0]["snippet_status"] == "redaction_unverified"
-        assert exported["report_projection_digest"] == hashlib.sha256(body.encode()).hexdigest()
+        assert exported["report_projection_digest"] != stored_digest
         assert "Older code blocks were withheld" in _pdf_text(report_pdf.render_body(body))
     else:
         assert "visible_example();" in body
-        assert "report_projection_digest" not in exported
+        assert exported["report_projection_digest"] == stored_digest
 
 
 def _pdf_pages(pdf: bytes) -> list[str]:
