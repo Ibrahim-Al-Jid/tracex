@@ -1,8 +1,8 @@
 import { Suspense, type ComponentType } from "react";
 import { Navigate, useLocation, type RouteObject } from "react-router";
-import { RequireSession } from "../features/auth/session";
+import { RequireSession } from "../../modules/authentication/session";
 import { AppLayout } from "../layouts/AppLayout";
-import { SettingsLayout } from "../pages/SettingsLayout";
+import { SettingsLayout } from "../layouts/SettingsLayout";
 import { RouteTransition } from "../layouts/RouteTransition";
 
 /**
