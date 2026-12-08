@@ -1,0 +1,54 @@
+"""Verify the personal installation using a short-lived GitHub user token."""
+
+import base64
+import hashlib
+import hmac
+from urllib.parse import urlencode
+
+import httpx
+
+from tracex.core.settings import Settings
+from tracex.modules.github_intake.client import GitHubUnavailable
+
+AUTHORIZE = "https://github.com/login/oauth/authorize"
+
+
+def verifier(secret: bytes, state: str) -> str:
+    return hmac.new(secret, state.encode(), hashlib.sha256).hexdigest()
+
+
+def authorization_url(settings: Settings, callback: str, state: str, secret: bytes) -> str:
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier(secret, state).encode()).digest()).decode().rstrip("=")
+    return AUTHORIZE + "?" + urlencode({
+        "client_id": settings.github_app_client_id, "redirect_uri": callback, "state": state,
+        "code_challenge": challenge, "code_challenge_method": "S256",
+    })
+
+
+def personal_installation(settings: Settings, callback: str, code: str, state: str, secret: bytes) -> str | None:
+    try:
+        with httpx.Client(timeout=settings.github_timeout_seconds) as client:
+            exchange = client.post("https://github.com/login/oauth/access_token", headers={"Accept": "application/json"},
+                                   data={"client_id": settings.github_app_client_id,
+                                         "client_secret": settings.github_app_client_secret.get_secret_value(),
+                                         "code": code, "redirect_uri": callback, "code_verifier": verifier(secret, state)})
+            exchange.raise_for_status()
+            token = exchange.json()["access_token"]
+            headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+            user = client.get("https://api.github.com/user", headers=headers)
+            user.raise_for_status()
+            user_id = user.json()["id"]
+            for page in range(1, 11):
+                response = client.get("https://api.github.com/user/installations", headers=headers,
+                                      params={"per_page": 100, "page": page})
+                response.raise_for_status()
+                installations = response.json()["installations"]
+                for installation in installations:
+                    account = installation.get("account") or {}
+                    if account.get("type") == "User" and account.get("id") == user_id:
+                        return str(installation["id"])
+                if len(installations) < 100:
+                    break
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
+        raise GitHubUnavailable() from None
+    return None

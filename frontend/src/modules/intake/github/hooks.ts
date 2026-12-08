@@ -122,4 +122,3 @@ const githubErrors: Record<string, string> = {
 export function githubErrorMessage(code: string) {
   return githubErrors[code] ?? "TraceX could not connect to GitHub. Check the App setup and try again.";
 }
-
