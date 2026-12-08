@@ -34,7 +34,7 @@ describe("workspace Home", () => {
     const main = within(await screen.findByRole("main"));
     expect(await main.findByRole("heading", { name: "Welcome, rana.dev" })).toBeInTheDocument();
     expect(main.queryByText("rana@example.test")).toBeNull();
-    expect(await main.findByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/projects/p1/overview");
+    expect(await main.findByRole("link", { name: /^Alpha\b/ })).toHaveAttribute("href", "/projects/p1/overview");
     expect(main.queryByText("p1")).toBeNull();
   });
 

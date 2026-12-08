@@ -15,7 +15,7 @@ import { preferredModel } from "../../models/preference";
 import { useCodeSharing } from "../../settings/privacy/hooks";
 
 const selectClass =
-  "block h-9 w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
+  "tx-native-select block h-9 w-full px-2 text-sm focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
 
 /** The words the ranking context uses when the owner has not said: unknown is an answer, not a blank. */
 const contextWord = (value: string | undefined) => {

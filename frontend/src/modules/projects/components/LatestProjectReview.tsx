@@ -50,7 +50,6 @@ export function LatestProjectReview({ projectId, scans }: { projectId: string; s
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <Link
               to={`/projects/${projectId}/scans/${latest.scan_id}`}
-              aria-label={`Open review ${latest.scan_id}`}
               className="inline-flex items-center gap-1 font-medium text-fg hover:underline"
             >
               Open the review <ChevronRight size={14} aria-hidden="true" />
