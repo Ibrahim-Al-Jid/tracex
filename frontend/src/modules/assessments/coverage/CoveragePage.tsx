@@ -4,6 +4,7 @@ import { ReportLimitations } from "../reports/ReportLimitations";
 // while a reader is looking at it: there is no snapshot picker here, only the review's own source.
 import { AlertTriangle, ChevronRight, FileSearch } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { ApiError } from "../../../shared/api/errors";
 import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { PageHeader } from "../../../shared/components/page-header";
@@ -27,6 +28,8 @@ export function CoveragePage() {
   const versionId = report.data?.artifact_version_id ?? "";
   const inventory = useInventory(projectId, versionId);
   const records = report.data?.coverage.records ?? [];
+  const missingReport = report.error instanceof ApiError && report.error.code === "no_report";
+  const pendingReport = report.error instanceof ApiError && report.error.code === "report_not_ready";
 
   return (
     <section aria-labelledby="coverage-page-h">
@@ -65,7 +68,16 @@ export function CoveragePage() {
       )}
 
       {scanId !== "" && report.isPending && <p role="status" className="mt-6 text-sm text-fg-muted">Loading this review's coverage…</p>}
-      {report.isError && (
+      {(missingReport || pendingReport) && (
+        <div role="status" className="tx-panel mt-6 p-4 text-sm text-fg-muted">
+          <p>{missingReport ? "This review finished without publishing coverage. Open the review to see what stopped it." :
+            "This review is still running. Coverage will be available when it publishes a report."}</p>
+          <Button asChild variant="outline" size="sm" className="mt-3">
+            <Link to={`/projects/${projectId}/scans/${scanId}`}>Open review status</Link>
+          </Button>
+        </div>
+      )}
+      {report.isError && !missingReport && !pendingReport && (
         <div role="alert" className="mt-6 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
           <p>{describeError(report.error)}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => void report.refetch()}>Try again</Button>

@@ -90,6 +90,11 @@ export function ScanDetailPage() {
                 </Link>
               </Button>
             )}
+            {s.state === "failed" && !s.report_available && (
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/projects/${projectId}/overview#start-h`}>Set up a new review</Link>
+              </Button>
+            )}
           </>
         }
       />
