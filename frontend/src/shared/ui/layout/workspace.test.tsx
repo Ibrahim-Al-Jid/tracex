@@ -1,10 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { createApiClient } from "../../modules/authentication/api";
-import { AppProviders, createQueryClient } from "../providers/providers";
-import { createTestRouter } from "../router/router.eager";
-import { json } from "../../testing/http";
+import { createApiClient } from "../../../modules/authentication/api";
+import { AppProviders, createQueryClient } from "../../../app/providers/providers";
+import { createTestRouter } from "../../../app/router/router.eager";
+import { json } from "../../../testing/http";
 
 type Handler = (init: RequestInit) => Response;
 

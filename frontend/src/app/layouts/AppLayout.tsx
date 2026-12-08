@@ -15,7 +15,6 @@ import { useApiClient } from "../../shared/api/useApiClient";
 import { cn } from "../../shared/utilities/utils";
 import { SidebarContent } from "../navigation/Sidebar";
 import { readRailCollapsed, writeRailCollapsed } from "../navigation/rail-state";
-import "./workspace.css";
 
 export function AppLayout() {
   const client = useApiClient();
