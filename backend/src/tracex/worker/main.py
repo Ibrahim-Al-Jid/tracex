@@ -160,7 +160,7 @@ def worker_identity() -> str:
 
 def serve(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
           seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
-          once: Callable[..., str | None] = run_once) -> None:
+          once: Callable[..., str | None] | None = None) -> None:
     """Claim and run jobs until a shutdown is asked for.
 
     The idle wait is the shutdown event's own, so an idle worker stops the moment it is asked to instead of after the
@@ -168,6 +168,9 @@ def serve(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore
     SIGTERM asks for: the heartbeat is stopped and joined by ``run_once``'s ``finally``, and the lease covers a process
     that does not reach its next claim.
     """
+    # Resolved here, not as a default argument: the entrypoint has to stay replaceable, and a default would freeze the
+    # function this module held when it was imported.
+    once = run_once if once is None else once
     while not _shutdown.is_set():
         try:
             if once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:
