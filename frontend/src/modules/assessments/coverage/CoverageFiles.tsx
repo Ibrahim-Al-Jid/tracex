@@ -4,7 +4,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { describeError } from "../../../shared/utilities/errors";
-import type { useInventory } from "../../intake/archive/hooks";
+import type { useInventory } from "../../intake";
 import { checkLabel } from "../findings/rule-names";
 import type { TracexReport } from "../reports/api";
 import { exclusionReasonText, readEligibleCapabilities, readExclusions } from "./inventory-extras";

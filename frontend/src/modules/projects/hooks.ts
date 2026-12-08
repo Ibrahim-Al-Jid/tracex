@@ -3,7 +3,7 @@ import { ApiError } from "../../shared/api/errors";
 import { createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
 import { readEveryPage } from "../../shared/api/pagination";
-import { useSession } from "../authentication/session";
+import { useSession } from "../authentication";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
 import { accountKey } from "../../shared/lib/query-keys";
 

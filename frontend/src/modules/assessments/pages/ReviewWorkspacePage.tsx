@@ -3,13 +3,13 @@
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { ChevronRight, Download } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
-import { ProjectTabs } from "../../projects/ProjectTabs";
+import { ProjectTabs } from "../../projects";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
 import { Badge, type BadgeTone } from "../../../shared/ui/data-display/badge";
 import { Button } from "../../../shared/ui/forms/button";
 import { PageHeader } from "../../../shared/ui/data-display/page-header";
-import { useProject } from "../../projects/hooks";
+import { useProject } from "../../projects";
 import { useReport } from "../reports/hooks";
 import { ReviewResults } from "./ReviewResults";
 import { formatDate } from "../../../shared/utilities/date";

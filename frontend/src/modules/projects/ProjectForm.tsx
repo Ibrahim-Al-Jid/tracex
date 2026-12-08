@@ -6,9 +6,9 @@ import { Dialog } from "../../shared/ui/overlays/dialog";
 import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
 import { describeError } from "../../shared/utilities/errors";
-import { validateArchive } from "../intake/validation/upload-validation";
+import { validateArchive } from "../intake";
 import { cn } from "../../shared/utilities/utils";
-import { useUploadArchive } from "../intake/archive/hooks";
+import { useUploadArchive } from "../intake";
 import { useCreateProject } from "./hooks";
 
 export function ProjectForm({ initialInput = "source", onClose }: { initialInput?: "source" | "github"; onClose: () => void }) {

@@ -5,14 +5,14 @@ import { Button } from "../../../shared/ui/forms/button";
 import { Label } from "../../../shared/ui/forms/label";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { describeError } from "../../../shared/utilities/errors";
-import { useAccount } from "../../account/hooks";
-import { useCreateScan } from "../../assessments/execution/hooks";
-import { ModelConnectionPicker } from "../../assessments/execution/ModelConnectionPicker";
-import type { useArtifacts } from "../../intake/archive/hooks";
-import type { Asset } from "../../intake/assets/api";
-import { ModelCatalogue } from "../../models/ModelCatalogue";
-import { preferredModel } from "../../models/preference";
-import { useCodeSharing } from "../../settings/privacy/hooks";
+import { useAccount } from "../../account";
+import { useCreateScan } from "../../assessments";
+import { ModelConnectionPicker } from "../../assessments";
+import type { useArtifacts } from "../../intake";
+import type { Asset } from "../../intake";
+import { ModelCatalogue } from "../../models";
+import { preferredModel } from "../../models";
+import { useCodeSharing } from "../../settings";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const selectClass =

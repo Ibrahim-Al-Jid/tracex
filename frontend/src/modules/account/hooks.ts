@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { editProfile, getAccount, setAccountModel, type AccountModel } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
-import { useSession } from "../authentication/session";
+import { useSession } from "../authentication";
 
 const accountKey = (account: string) => ["account", account, "profile"] as const;
 

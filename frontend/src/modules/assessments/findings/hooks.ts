@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getFinding, listFindings, overrideFinding, type Finding, type OverrideBody } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import { scanKey } from "../../../shared/lib/query-keys";
 
 /** Keys carry the account and the review, so one review's findings can never answer for another's. */

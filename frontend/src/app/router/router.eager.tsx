@@ -22,8 +22,8 @@ import { ReviewWorkspacePage } from "../../modules/assessments/pages/ReviewWorks
 import { ReviewsPage } from "../../modules/assessments/pages/ReviewsPage";
 import { ScanDetailPage } from "../../modules/assessments/pages/ScanDetailPage";
 import { AppearanceSection } from "../../modules/settings/pages/AppearanceSection";
-import { CodeSharingToggle } from "../../modules/settings/privacy/CodeSharingToggle";
-import { GitHubSection } from "../../modules/intake/github/GitHubSection";
+import { CodeSharingToggle } from "../../modules/settings/pages/CodeSharingToggle";
+import { GitHubSection } from "../../modules/intake/pages/GitHubSection";
 import { ModelsSection } from "../../modules/models/pages/ModelsSection";
 import { buildRoutes, type Pages } from "./routes";
 

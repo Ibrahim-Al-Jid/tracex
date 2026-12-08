@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { describeError } from "../../../shared/utilities/errors";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import {
   isAccessRevoked,
   githubKeys,

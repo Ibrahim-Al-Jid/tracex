@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
-import { createApiClient } from "./modules/authentication/api";
+import { createApiClient } from "./modules/authentication";
 import { createAppRouter } from "./app/router/router";
 import { AppProviders, createQueryClient } from "./app/providers/providers";
 import "./design-system/index.css";

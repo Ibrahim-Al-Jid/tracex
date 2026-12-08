@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import { getCodeSharing, setCodeSharing } from "./api";
 import { accountKey } from "../../../shared/lib/query-keys";
 

@@ -12,9 +12,9 @@ import { ReviewSelector, reviewLabel, useSelectedReview } from "../history/Revie
 import { useEvidenceRow, useEvidenceRows } from "../evidence/hooks";
 import { EvidenceDetails } from "../evidence/EvidenceDetails";
 import { EvidenceRecords } from "../evidence/EvidenceRecords";
-import { useProject } from "../../projects/hooks";
+import { useProject } from "../../projects";
 import { describeError } from "../../../shared/utilities/errors";
-import { ProjectTabs } from "../../projects/ProjectTabs";
+import { ProjectTabs } from "../../projects";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 /**

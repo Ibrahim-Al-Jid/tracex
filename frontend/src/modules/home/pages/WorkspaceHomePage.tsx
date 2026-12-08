@@ -1,7 +1,7 @@
 import { ArrowRight, FileArchive, FileCode, Folder, GitBranch, Layers } from "lucide-react";
 import { Link } from "react-router";
-import { useAccount } from "../../account/hooks";
-import { useProjects } from "../../projects/hooks";
+import { useAccount } from "../../account";
+import { useProjects } from "../../projects";
 import { formatDate } from "../../../shared/utilities/date";
 import "./workspace-home.css";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";

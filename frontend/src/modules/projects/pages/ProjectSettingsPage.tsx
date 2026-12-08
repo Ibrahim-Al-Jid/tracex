@@ -9,7 +9,7 @@ import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useProject } from "../hooks";
 import { ProjectTabs } from "../ProjectTabs";
 import { RenameProjectDialog } from "../RenameProjectDialog";
-import { AssetDeclarations } from "../../intake/assets/AssetDeclarations";
+import { AssetDeclarations } from "../../intake";
 import { describeError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 

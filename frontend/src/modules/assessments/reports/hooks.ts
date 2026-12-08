@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getReport } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import { scanKey } from "../../../shared/lib/query-keys";
 
 /**

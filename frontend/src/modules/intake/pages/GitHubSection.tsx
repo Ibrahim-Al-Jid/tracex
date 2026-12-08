@@ -1,10 +1,10 @@
-import { gitHubInstallPath } from "./api";
+import { gitHubInstallPath } from "../github/api";
 import { GitBranch } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { Button } from "../../../shared/ui/forms/button";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
-import { githubErrorMessage, useAvailableGitHubInstallations, useGitHubInstallations } from "./hooks";
+import { githubErrorMessage, useAvailableGitHubInstallations, useGitHubInstallations } from "../github/hooks";
 import { describeError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 

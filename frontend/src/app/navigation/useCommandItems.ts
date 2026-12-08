@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import { newestReview, reviewLabel } from "../../modules/assessments/history/ReviewSelector";
-import { useFindings } from "../../modules/assessments/findings/hooks";
-import { useProjects } from "../../modules/projects/hooks";
-import { useReport } from "../../modules/assessments/reports/hooks";
-import { checkLabel, ruleTitle } from "../../modules/assessments/findings/rule-names";
-import { useScans } from "../../modules/assessments/execution/hooks";
-import { deriveCheckCoverage } from "../../modules/assessments/coverage/inventory-extras";
-import { useInventory } from "../../modules/intake/archive/hooks";
+import { newestReview, reviewLabel } from "../../modules/assessments";
+import { useFindings } from "../../modules/assessments";
+import { useProjects } from "../../modules/projects";
+import { useReport } from "../../modules/assessments";
+import { checkLabel, ruleTitle } from "../../modules/assessments";
+import { useScans } from "../../modules/assessments";
+import { deriveCheckCoverage } from "../../modules/assessments";
+import { useInventory } from "../../modules/intake";
 
 export type CommandItem = { id: string; group: string; label: string; hint: string; to: string };
 

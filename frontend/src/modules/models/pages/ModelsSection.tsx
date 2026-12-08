@@ -10,7 +10,7 @@ import { useToast } from "../../../shared/ui/feedback/toast";
 import { ConnectionForm } from "../ConnectionForm";
 import { PreferredModelCatalogue } from "../ModelCatalogue";
 import { useConnectionMutations, useConnections } from "../hooks";
-import { useAccount } from "../../account/hooks";
+import { useAccount } from "../../account";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";

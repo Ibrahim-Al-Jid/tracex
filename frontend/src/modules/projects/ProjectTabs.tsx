@@ -3,8 +3,8 @@
 import { ChartNoAxesCombined, ClipboardList, FileArchive, Fingerprint, LayoutGrid, Settings2, ShieldAlert } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router";
 import { cn } from "../../shared/utilities/utils";
-import { newestReview, reviewLabel } from "../assessments/history/ReviewSelector";
-import { useScans } from "../assessments/execution/hooks";
+import { newestReview, reviewLabel } from "../assessments";
+import { useScans } from "../assessments";
 
 /** The sections a project has today. A section is added here once, and every project screen shows it. */
 const SECTIONS = [

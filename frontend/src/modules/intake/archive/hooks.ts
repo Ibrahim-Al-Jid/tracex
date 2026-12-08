@@ -4,7 +4,7 @@ import { assetKeys } from "../assets/hooks";
 import { createUploadIntent, finalizeUpload, getInventory, listArtifacts, type FinalizedArtifact } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { readEveryPage } from "../../../shared/api/pagination";
-import { useSession } from "../../authentication/session";
+import { useSession } from "../../authentication";
 import { sha256Hex } from "../../../shared/utilities/digest";
 
 export function artifactKeys(account: string, projectId: string) {

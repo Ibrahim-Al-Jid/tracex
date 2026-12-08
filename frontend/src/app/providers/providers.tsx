@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ApiError } from "../../shared/api/errors";
 import { type ApiClient } from "../../shared/api/client";
 import { ApiClientContext } from "../../shared/api/useApiClient";
-import { clearAccountData, sessionKey } from "../../modules/authentication/session-cache";
+import { clearAccountData, sessionKey } from "../../modules/authentication";
 import { ToastProvider } from "../../shared/ui/feedback/toast";
 
 /**
