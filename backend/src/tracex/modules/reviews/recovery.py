@@ -39,6 +39,18 @@ class RunCancelled(Exception):
     """The run was cancelled; shared by the pipeline and the model-unit runner so a cancel is one event."""
 
 
+def require_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
+    """Refuse to go on with a run its owner has stopped.
+
+    Read under ``FOR UPDATE`` so the answer cannot go stale between the check and the writes that follow it in the
+    same transaction: a stop that lands first is seen, and a stop that lands after this commits is seen by the next
+    fenced write instead.
+    """
+    state = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": job.run_id}).scalar_one()
+    if state == "cancelled":
+        raise RunCancelled()
+
+
 class CheckpointMismatch(Exception):
     """A committed checkpoint's rows no longer match the digest it recorded. Fail the run, never guess."""
 
