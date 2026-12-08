@@ -10,6 +10,7 @@ import { useProject } from "../../projects/hooks";
 import { useScans } from "../execution/hooks";
 import { ReviewTable } from "./ReviewTable";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function ReviewsPage() {
   const { projectId = "" } = useParams();
@@ -49,10 +50,7 @@ export function ReviewsPage() {
       {scans.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading reviews…</p>}
 
       {scans.isError && (
-        <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          <p>{describeError(scans.error)}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => void scans.refetch()}>Try again</Button>
-        </div>
+        <ErrorNotice className="mt-4" message={describeError(scans.error)} onRetry={() => void scans.refetch()} />
       )}
 
       {scans.isSuccess && reviews.length === 0 && (

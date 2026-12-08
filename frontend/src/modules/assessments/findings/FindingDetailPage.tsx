@@ -5,7 +5,6 @@ import { ChevronRight, FileCode2 } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
 import { PriorityBadge, SeverityBadge, ValidationBadge } from "./FindingBadges";
-import { Button } from "../../../shared/ui/forms/button";
 import { PageHeader } from "../../../shared/components/page-header";
 import { useSelectedReview } from "../history/ReviewSelector";
 import { useFinding } from "./hooks";
@@ -20,6 +19,7 @@ import { formatDate } from "../../../shared/utilities/date";
 import { ruleMeaning, ruleTitle } from "./rule-names";
 import { describeError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects/ProjectTabs";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function FindingDetailPage() {
   const { projectId = "", findingId = "" } = useParams();
@@ -88,10 +88,7 @@ export function FindingDetailPage() {
       )}
 
       {finding.isError && !(finding.error instanceof ApiError && finding.error.status === 404) && (
-        <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          <p>{describeError(finding.error)}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => void finding.refetch()}>Try again</Button>
-        </div>
+        <ErrorNotice className="mt-4" message={describeError(finding.error)} onRetry={() => void finding.refetch()} />
       )}
 
       {finding.isSuccess && (
