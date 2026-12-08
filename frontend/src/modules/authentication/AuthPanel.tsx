@@ -55,48 +55,72 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
   });
 
   const title = { signin: "Sign in", register: "Create account", reset: "Reset password" }[mode];
+  const description = {
+    signin: "Sign in to access your projects and security reviews.",
+    register: "Create your account to start reviewing source code.",
+    reset: "Enter your email to request a password reset link.",
+  }[mode];
   return (
-    <form className="mt-6 max-w-sm" noValidate onSubmit={submit} aria-label={title}>
-      <h1 className="text-2xl font-semibold">{title}</h1>
+    <form className="auth-fields" noValidate onSubmit={submit} aria-label={title}>
+      <div>
+        <h1 className="auth-title">{title}</h1>
+        <p className="auth-description">{description}</p>
+      </div>
       {mode === "register" && (
         <>
-          <Label htmlFor="auth-name">Name</Label>
-          <Input id="auth-name" autoComplete="name" {...register("display_name")} />
-          {errors.display_name && <p role="alert" className="mt-1 text-sm text-danger">{errors.display_name.message}</p>}
-          <Label htmlFor="auth-username">Username</Label>
-          <Input id="auth-username" autoComplete="username" aria-invalid={errors.username ? true : undefined} {...register("username")} />
-          {errors.username && <p role="alert" className="mt-1 text-sm text-danger">{errors.username.message}</p>}
+          <div>
+            <Label htmlFor="auth-name">Name</Label>
+            <Input id="auth-name" autoComplete="name" placeholder="Optional" aria-describedby={errors.display_name ? "auth-name-error" : undefined}
+              aria-invalid={errors.display_name ? true : undefined} {...register("display_name")} />
+            {errors.display_name && <p id="auth-name-error" role="alert" className="mt-1 text-sm text-danger">{errors.display_name.message}</p>}
+          </div>
+          <div>
+            <Label htmlFor="auth-username">Username</Label>
+            <Input id="auth-username" autoComplete="username" autoCapitalize="none" aria-describedby={errors.username ? "auth-username-error" : undefined}
+              aria-invalid={errors.username ? true : undefined} {...register("username")} />
+            {errors.username && <p id="auth-username-error" role="alert" className="mt-1 text-sm text-danger">{errors.username.message}</p>}
+          </div>
         </>
       )}
-      <Label htmlFor="auth-email">{mode === "signin" ? "Username or email" : "Email"}</Label>
-      <Input id="auth-email" type={mode === "signin" ? "text" : "email"} autoComplete={mode === "signin" ? "username" : "email"}
-        autoCapitalize="none" aria-invalid={errors.email ? true : undefined} {...register("email")} />
-      <p role={errors.email ? "alert" : undefined} className="mt-1 text-sm text-danger">{errors.email?.message}</p>
+      <div>
+        <Label htmlFor="auth-email">{mode === "signin" ? "Username or email" : "Email"}</Label>
+        <Input id="auth-email" type={mode === "signin" ? "text" : "email"} autoComplete={mode === "signin" ? "username" : "email"}
+          autoCapitalize="none" aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? "auth-email-error" : undefined} {...register("email")} />
+        {errors.email && <p id="auth-email-error" role="alert" className="mt-1 text-sm text-danger">{errors.email.message}</p>}
+      </div>
       {mode !== "reset" && (
-        <>
-          <Label htmlFor="auth-password">Password</Label>
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <Label htmlFor="auth-password">Password</Label>
+            {mode === "signin" && <button type="button" className="auth-text-action min-h-6 text-sm" onClick={() => onModeChange("reset")}>Forgot password</button>}
+          </div>
           <div className="auth-password-field">
             <Input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"}
+              aria-describedby={errors.password ? "auth-password-error" : mode === "register" ? "auth-password-hint" : undefined}
               aria-invalid={errors.password ? true : undefined} {...register("password")} />
             <button type="button" className="auth-password-toggle" onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? "Hide password" : "Show password"} aria-controls="auth-password">
               {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             </button>
           </div>
-          <p role={errors.password ? "alert" : undefined} className="mt-1 text-sm text-danger">{errors.password?.message}</p>
-        </>
+          {errors.password
+            ? <p id="auth-password-error" role="alert" className="mt-1 text-sm text-danger">{errors.password.message}</p>
+            : mode === "register" && <p id="auth-password-hint" className="mt-1 text-xs text-fg-muted">12 to 128 characters.</p>}
+        </div>
       )}
       {error !== null && <p role="alert" className="mt-1 text-sm text-danger">{describeError(error)}</p>}
       {notice !== null && <p role="status" className="mt-1 text-sm">{notice}</p>}
-      <Button type="submit" className="mt-3 auth-submit" disabled={isSubmitting} data-pending={isSubmitting}>
-        {mode === "signin" && isSubmitting ? "Signing in…" : title}
-        {mode === "signin" && (isSubmitting ? <span className="auth-submit-spinner" aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />)}
+      <Button type="submit" className="auth-submit" disabled={isSubmitting}>
+        {isSubmitting ? { signin: "Signing in…", register: "Creating account…", reset: "Sending request…" }[mode] : title}
+        <ArrowRight size={16} aria-hidden="true" />
       </Button>
       {mode === "signin" && <span className="sr-only" aria-live="polite">{isSubmitting ? "Signing in…" : ""}</span>}
-      <div className="mt-4 flex gap-4 text-sm">
-        {mode !== "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => onModeChange("signin")}>Back to sign in</button>}
-        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => onModeChange("register")}>Create an account</button>}
-        {mode === "signin" && <button type="button" className="inline-flex min-h-6 items-center underline" onClick={() => onModeChange("reset")}>Forgot password</button>}
+      <div className="auth-switch flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
+        {mode === "signin" ? (
+          <>New to TraceX? <button type="button" className="auth-text-action min-h-6" onClick={() => onModeChange("register")}>Create an account</button></>
+        ) : (
+          <button type="button" className="auth-text-action min-h-6" onClick={() => onModeChange("signin")}>Back to sign in</button>
+        )}
       </div>
     </form>
   );
