@@ -1,5 +1,5 @@
 // Owner 2, B4: the theme choice is per device, so the section says so and offers the same control the menu does.
-import { AppearanceToggle } from "../../features/account/AppearanceToggle";
+import { AppearanceToggle } from "../components/AppearanceToggle";
 
 export function AppearanceSection() {
   return (

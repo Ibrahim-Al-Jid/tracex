@@ -1,10 +1,10 @@
 // Owner 2, B7 (TRX-06): the account setting that decides whether source code may reach a model (ADR-037).
 import { Code2 } from "lucide-react";
 import { useId } from "react";
-import { Badge } from "../../components/ui/badge";
-import { Label } from "../../components/ui/label";
-import { describeError } from "../../lib/errors";
-import { useCodeSharing, useCodeSharingMutation } from "./hooks";
+import { Badge } from "../../../shared/ui/data-display/badge";
+import { Label } from "../../../shared/ui/forms/label";
+import { describeError } from "../../../shared/utilities/errors";
+import { useCodeSharing, useCodeSharingMutation } from "../../account/hooks";
 
 /**
  * Off by default, and the worker reads it on every run rather than remembering it on the run: turning it off takes

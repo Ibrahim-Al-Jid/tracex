@@ -2,10 +2,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { describeError } from "../../lib/errors";
+import { Button } from "../../shared/ui/forms/button";
+import { Input } from "../../shared/ui/forms/input";
+import { Label } from "../../shared/ui/forms/label";
+import { describeError } from "../../shared/utilities/errors";
 import { useConnectionMutations, useModelProviders } from "./hooks";
 
 const schema = z.object({

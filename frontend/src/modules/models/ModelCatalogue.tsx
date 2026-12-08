@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
-import { Button } from "../../components/ui/button";
-import { Label } from "../../components/ui/label";
-import { describeError } from "../../lib/errors";
+import { Button } from "../../shared/ui/forms/button";
+import { Label } from "../../shared/ui/forms/label";
+import { describeError } from "../../shared/utilities/errors";
 import { useAccount, useAccountMutations } from "../account/hooks";
 import { useModelCatalogue } from "./hooks";
 

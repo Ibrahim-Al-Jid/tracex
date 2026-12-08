@@ -4,13 +4,13 @@
 import { ChevronRight, Pencil } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { Button } from "../components/ui/button";
-import { PageHeader } from "../components/ui/page-header";
-import { useProject } from "../features/projects/hooks";
-import { ProjectTabs } from "../features/projects/ProjectTabs";
-import { RenameProjectDialog } from "../features/projects/RenameProjectDialog";
-import { AssetDeclarations } from "../features/uploads/AssetDeclarations";
-import { describeError } from "../lib/errors";
+import { Button } from "../../../shared/ui/forms/button";
+import { PageHeader } from "../../../shared/components/page-header";
+import { useProject } from "../hooks";
+import { ProjectTabs } from "../ProjectTabs";
+import { RenameProjectDialog } from "../RenameProjectDialog";
+import { AssetDeclarations } from "../../intake/assets/AssetDeclarations";
+import { describeError } from "../../../shared/utilities/errors";
 
 export function ProjectSettingsPage() {
   const { projectId = "" } = useParams();

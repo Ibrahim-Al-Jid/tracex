@@ -1,18 +1,18 @@
 // Owner 2, B4 (TRX-04): model connections. A saved key is never rendered, only its status and readiness.
-import { LoadingBlock } from "../../components/ui/loading-block";
+import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { KeyRound, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Badge, type BadgeTone } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { useToast } from "../../components/ui/toast";
-import { ConnectionForm } from "../../features/models/ConnectionForm";
-import { PreferredModelCatalogue } from "../../features/models/ModelCatalogue";
-import { useConnectionMutations, useConnections } from "../../features/models/hooks";
-import { useAccount } from "../../features/account/hooks";
-import { formatDate } from "../../lib/date";
-import { describeError } from "../../lib/errors";
+import { Badge, type BadgeTone } from "../../../shared/ui/data-display/badge";
+import { Button } from "../../../shared/ui/forms/button";
+import { Input } from "../../../shared/ui/forms/input";
+import { Label } from "../../../shared/ui/forms/label";
+import { useToast } from "../../../shared/ui/feedback/toast";
+import { ConnectionForm } from "../ConnectionForm";
+import { PreferredModelCatalogue } from "../ModelCatalogue";
+import { useConnectionMutations, useConnections } from "../hooks";
+import { useAccount } from "../../account/hooks";
+import { formatDate } from "../../../shared/utilities/date";
+import { describeError } from "../../../shared/utilities/errors";
 
 const statusTone: Record<string, BadgeTone> = {
   ready: "ok",
