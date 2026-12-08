@@ -1,9 +1,9 @@
 // Owner 2, M2: the sections of one project, in one nav shared by every project screen, so the way between them is the
 // same on all of them and the address always says where you are.
 import { Link, useLocation } from "react-router";
-import { cn } from "../../lib/utils";
-import { newestReview } from "../findings/ReviewSelector";
-import { useScans } from "../scans/hooks";
+import { cn } from "../../shared/utilities/utils";
+import { newestReview } from "../assessments/history/ReviewSelector";
+import { useScans } from "../assessments/execution/hooks";
 
 /** The sections a project has today. A section is added here once, and every project screen shows it. */
 const SECTIONS = [

@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../api/client";
-import { AppProviders, createQueryClient } from "../app/providers";
-import { createTestRouter } from "../app/router.eager";
+import { ApiClient } from "../../../shared/api/client";
+import { AppProviders, createQueryClient } from "../../../app/providers/providers";
+import { createTestRouter } from "../../../app/router/router.eager";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });

@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { ApiError, createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../api/client";
-import { useApiClient } from "../../hooks/useApiClient";
-import { describeError } from "../../lib/errors";
-import { readEveryPage } from "../../lib/pages";
-import { useSession } from "../auth/session";
+import { ApiError, createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../shared/api/client";
+import { useApiClient } from "../../shared/api/useApiClient";
+import { describeError } from "../../shared/utilities/errors";
+import { readEveryPage } from "../../shared/utilities/pages";
+import { useSession } from "../authentication/session";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
 
 /** Query keys carry the account so a switched identity can never read another account's cache. */

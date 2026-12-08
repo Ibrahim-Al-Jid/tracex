@@ -2,9 +2,9 @@ import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../api/client";
-import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router.eager";
+import { ApiClient } from "../../shared/api/client";
+import { AppProviders, createQueryClient } from "../../app/providers/providers";
+import { createTestRouter } from "../../app/router/router.eager";
 
 const report = {
   schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-03T10:20:00Z",

@@ -2,11 +2,11 @@
 // what the window means before anything is deleted. Once the deletion is accepted the project is out of reach: every
 // screen for it answers 404, and only this project's own screen can bring it back, while the window is open.
 import { useEffect, useRef, useState } from "react";
-import { ApiError } from "../../api/client";
-import { Button } from "../../components/ui/button";
-import { Dialog } from "../../components/ui/dialog";
-import { useToast } from "../../components/ui/toast";
-import { describeError } from "../../lib/errors";
+import { ApiError } from "../../shared/api/client";
+import { Button } from "../../shared/ui/forms/button";
+import { Dialog } from "../../shared/ui/overlays/dialog";
+import { useToast } from "../../shared/ui/feedback/toast";
+import { describeError } from "../../shared/utilities/errors";
 import { useDeleteProject, useRestoreProject } from "./hooks";
 
 export function ProjectLifecycle({

@@ -1,8 +1,8 @@
 import { ArrowRight, FileCode, Folder, GitBranch, Layers } from "lucide-react";
 import { Link } from "react-router";
-import { useAccount } from "../features/account/hooks";
-import { useProjects } from "../features/projects/hooks";
-import { formatDate } from "../lib/date";
+import { useAccount } from "../../account/hooks";
+import { useProjects } from "../hooks";
+import { formatDate } from "../../../shared/utilities/date";
 import "./workspace-home.css";
 
 const inputs = [

@@ -1,11 +1,11 @@
 // Owner 2, M5: renaming a project from its workspace. The name is the only thing a rename changes, so the dialog holds
 // one field, and the screen it returns to shows the new name at once (ADR-019).
 import { useEffect, useRef, useState } from "react";
-import { Button } from "../../components/ui/button";
-import { Dialog } from "../../components/ui/dialog";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { describeError } from "../../lib/errors";
+import { Button } from "../../shared/ui/forms/button";
+import { Dialog } from "../../shared/ui/overlays/dialog";
+import { Input } from "../../shared/ui/forms/input";
+import { Label } from "../../shared/ui/forms/label";
+import { describeError } from "../../shared/utilities/errors";
 import { useRenameProject } from "./hooks";
 
 export function RenameProjectDialog({

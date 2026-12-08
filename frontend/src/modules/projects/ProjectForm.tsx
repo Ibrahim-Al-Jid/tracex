@@ -1,14 +1,14 @@
 import { FileArchive, Folder, GitBranch, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { Button } from "../../components/ui/button";
-import { Dialog } from "../../components/ui/dialog";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { describeError } from "../../lib/errors";
-import { validateArchive } from "../../lib/upload-validation";
-import { cn } from "../../lib/utils";
-import { useUploadArchive } from "../uploads/hooks";
+import { Button } from "../../shared/ui/forms/button";
+import { Dialog } from "../../shared/ui/overlays/dialog";
+import { Input } from "../../shared/ui/forms/input";
+import { Label } from "../../shared/ui/forms/label";
+import { describeError } from "../../shared/utilities/errors";
+import { validateArchive } from "../intake/validation/upload-validation";
+import { cn } from "../../shared/utilities/utils";
+import { useUploadArchive } from "../intake/archive/hooks";
 import { useCreateProject } from "./hooks";
 
 export function ProjectForm({ initialInput = "source", onClose }: { initialInput?: "source" | "github"; onClose: () => void }) {

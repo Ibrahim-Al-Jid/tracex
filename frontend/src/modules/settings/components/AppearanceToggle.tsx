@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { cn } from "../../lib/utils";
-import { applyTheme, readTheme, type Theme } from "./theme";
+import { cn } from "../../../shared/utilities/utils";
+import { applyTheme, readTheme, type Theme } from "../../../design-system/theme";
 
 const CHOICES = [
   ["system", "System", Monitor],
