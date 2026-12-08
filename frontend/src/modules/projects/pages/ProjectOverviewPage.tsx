@@ -1,6 +1,6 @@
 import { ChevronRight, FileArchive, FolderKanban, PlayCircle } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router";
-import { Workspace } from "../../../app/layouts/Workspace";
+import { Workspace } from "../../../shared/ui/layout/workspace";
 import { ApiError } from "../../../shared/api/errors";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
