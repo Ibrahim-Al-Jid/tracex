@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { LogOut, Settings2, UserRound } from "lucide-react";
-import { useSession } from "../auth/session";
+import { useSession } from "../authentication/session";
 import { useAccount } from "./hooks";
-import { cn } from "../../lib/utils";
+import { cn } from "../../shared/utilities/utils";
 
 /**
  * Who you are signed in as, and the two things you might want from here. The rail had a bare Sign out

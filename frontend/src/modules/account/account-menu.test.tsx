@@ -1,9 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../api/client";
-import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router.eager";
+import { ApiClient } from "../../shared/api/client";
+import { AppProviders, createQueryClient } from "../../app/providers/providers";
+import { createTestRouter } from "../../app/router/router.eager";
 
 /**
  * The account menu in the rail: who you are signed in as, the way to the two screens that belong to the account, and

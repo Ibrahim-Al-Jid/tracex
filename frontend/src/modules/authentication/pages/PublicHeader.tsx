@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router";
-import { BrandMark } from "../components/BrandMark";
+import { BrandMark } from "../../../shared/components/BrandMark";
 
 export function PublicHeader() {
   return (

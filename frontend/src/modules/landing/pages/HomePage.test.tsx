@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../api/client";
-import { AppProviders, createQueryClient } from "../app/providers";
-import { createTestRouter } from "../app/router.eager";
+import { ApiClient } from "../../../shared/api/client";
+import { AppProviders, createQueryClient } from "../../../app/providers/providers";
+import { createTestRouter } from "../../../app/router/router.eager";
 
 /** The landing page is public and requests nothing until the visitor signs in or registers. */
 function setup(path = "/") {

@@ -1,12 +1,12 @@
 import { useId, useState, type FormEvent } from "react";
-import type { Account } from "../api/client";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
-import { PageHeader } from "../components/ui/page-header";
-import { useAccount, useAccountMutations } from "../features/account/hooks";
-import { formatDate } from "../lib/date";
-import { describeError } from "../lib/errors";
+import type { Account } from "../../../shared/api/client";
+import { Button } from "../../../shared/ui/forms/button";
+import { Input } from "../../../shared/ui/forms/input";
+import { Label } from "../../../shared/ui/forms/label";
+import { PageHeader } from "../../../shared/components/page-header";
+import { useAccount, useAccountMutations } from "../hooks";
+import { formatDate } from "../../../shared/utilities/date";
+import { describeError } from "../../../shared/utilities/errors";
 
 function EditProfile({ account }: { account: Account }) {
   const id = useId();

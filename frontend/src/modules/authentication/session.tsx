@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { Navigate, Outlet } from "react-router";
-import { ApiError, getSession, type Session } from "../../api/client";
-import { useApiClient } from "../../hooks/useApiClient";
+import { ApiError, getSession, type Session } from "../../shared/api/client";
+import { useApiClient } from "../../shared/api/useApiClient";
 
 const SessionContext = createContext<Session | null>(null);
 

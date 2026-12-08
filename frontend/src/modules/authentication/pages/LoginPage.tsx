@@ -1,8 +1,8 @@
 import { useSearchParams } from "react-router";
-import { BrandMark } from "../components/BrandMark";
-import { AuthPanel } from "../features/auth/AuthPanel";
+import { BrandMark } from "../../../shared/components/BrandMark";
+import { AuthPanel } from "../AuthPanel";
 import { PublicHeader } from "./PublicHeader";
-import "./landing.css";
+import "../../landing/styles/landing.css";
 import "./sign-in.css";
 
 export function LoginPage() {
