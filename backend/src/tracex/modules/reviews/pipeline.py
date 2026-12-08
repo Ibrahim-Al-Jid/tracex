@@ -140,8 +140,7 @@ def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, 
         return
     stages.fail_and_skip(conn, job.project_id, job.run_id, failed_stage, now, reason)
     # A terminal run never shows a running stage: any other stage still open (it should not be) is closed as well.
-    for sid in stages.STAGE_IDS:
-        stages.move(conn, job.project_id, job.run_id, sid, "skipped", now, "upstream_failed")
+    stages.skip_open(conn, job.project_id, job.run_id, now, "upstream_failed")
 
 
 def abandon(conn: Connection, exhausted: leases.Exhausted, now: datetime) -> None:
