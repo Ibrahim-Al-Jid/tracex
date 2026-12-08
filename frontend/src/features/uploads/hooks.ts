@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createAsset, createUploadIntent, declareAsset, finalizeUpload, getInventory, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../api/client";
+import { ApiError, createAsset, createUploadIntent, declareAsset, finalizeUpload, getInventory, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { readEveryPage } from "../../lib/pages";
 import { useSession } from "../auth/session";
@@ -70,22 +70,41 @@ export function useArtifacts(projectId: string) {
 
 export type UploadStage = "hashing" | "intent" | "uploading" | "finalizing";
 
+export async function findSourceAsset(client: ReturnType<typeof useApiClient>, projectId: string, identifier: string) {
+  const assets = await readEveryPage((cursor) => listAssets(client, projectId, cursor));
+  return assets.find((asset) => asset.kind === "source" && asset.identifier === identifier)?.id ?? null;
+}
+
+export async function createSourceAsset(client: ReturnType<typeof useApiClient>, projectId: string, identifier: string) {
+  try {
+    return (await createAsset(client, projectId, identifier)).id;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    const existing = await findSourceAsset(client, projectId, identifier);
+    if (existing === null) throw error;
+    return existing;
+  }
+}
+
 /**
  * The upload flow the API defines: asset -> upload intent (pinned digest and size) -> PUT content -> finalize.
  * Each step is a separate request, so a failure says which step failed instead of "upload failed".
  */
-export function useUploadArchive(projectId: string) {
+export function useUploadArchive(initialProjectId?: string) {
   const client = useApiClient();
   const { account_id } = useSession();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ file, onStage, onProgress }: { file: File; onStage: (s: UploadStage) => void; onProgress: (p: number) => void }): Promise<FinalizedArtifact> => {
+    mutationFn: async ({ file, onStage, onProgress, projectId = initialProjectId }: {
+      file: File; onStage: (s: UploadStage) => void; onProgress: (p: number) => void; projectId?: string;
+    }): Promise<FinalizedArtifact> => {
+      if (!projectId) throw new Error("Choose a project before uploading.");
       onStage("hashing");
       const digest = await sha256Hex(file);
       onStage("intent");
       const identifier = file.name.replace(/[^A-Za-z0-9._ /-]/g, "_").slice(0, 200) || "upload.zip";
-      const asset = await createAsset(client, projectId, identifier);
-      const intent = await createUploadIntent(client, projectId, { asset_id: asset.id, expected_size: file.size, expected_digest: digest });
+      const assetId = await createSourceAsset(client, projectId, identifier);
+      const intent = await createUploadIntent(client, projectId, { asset_id: assetId, expected_size: file.size, expected_digest: digest });
       onStage("uploading");
       await client.upload(intent.upload_url, file, "application/zip", onProgress);
       onStage("finalizing");
@@ -93,10 +112,10 @@ export function useUploadArchive(projectId: string) {
     },
     // The upload creates a source asset before it stores anything, so the asset list is re-read too: otherwise the
     // panel above still says there are no assets after a successful upload.
-    onSuccess: () =>
+    onSuccess: (_, { projectId = initialProjectId }) =>
       Promise.all([
-        qc.invalidateQueries({ queryKey: artifactKeys(account_id, projectId) }),
-        qc.invalidateQueries({ queryKey: assetKeys(account_id, projectId) }),
+        qc.invalidateQueries({ queryKey: artifactKeys(account_id, projectId ?? "") }),
+        qc.invalidateQueries({ queryKey: assetKeys(account_id, projectId ?? "") }),
       ]),
   });
 }

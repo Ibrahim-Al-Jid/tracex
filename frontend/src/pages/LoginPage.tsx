@@ -1,7 +1,9 @@
 import { useSearchParams } from "react-router";
+import { BrandMark } from "../components/BrandMark";
 import { AuthPanel } from "../features/auth/AuthPanel";
 import { PublicHeader } from "./PublicHeader";
 import "./landing.css";
+import "./sign-in.css";
 
 export function LoginPage() {
   const [params, setParams] = useSearchParams();
@@ -9,12 +11,13 @@ export function LoginPage() {
   const mode = askedMode === "register" || askedMode === "reset" ? askedMode : "signin";
 
   return (
-    <div className="landing login-page">
+    <div className="landing login-page" data-auth-mode={mode}>
       <PublicHeader />
       <main className="login-main landing-wrap">
         <div className="landing-auth">
-          <div className="landing-auth-intro" aria-hidden="true">
-            <img className="login-art" src="/images/trace-shield.webp" alt="" width={180} height={197} />
+          <div className="landing-auth-intro auth-visual" aria-hidden="true">
+            <div className="auth-orbit" />
+            <BrandMark size={220} className="login-art" />
           </div>
           <div className="landing-auth-form">
             <AuthPanel key={mode} mode={mode} onModeChange={(next) => setParams(next === "signin" ? {} : { mode: next })} />

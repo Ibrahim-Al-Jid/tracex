@@ -33,7 +33,7 @@ function setup(handlers: Record<string, Handler | Response>) {
   const queryClient: QueryClient = createQueryClient();
   render(
     <AppProviders client={client} queryClient={queryClient}>
-      <RouterProvider router={createTestRouter("/projects/p1/overview")} />
+      <RouterProvider router={createTestRouter("/projects/p1/settings")} />
     </AppProviders>,
   );
   return { calls };
@@ -100,8 +100,8 @@ describe("asset exposure and criticality", () => {
 
     expect(await screen.findByText("No assets yet")).toBeInTheDocument();
     expect(
-      screen.getByText("Upload an archive or import a repository on the project overview, and its assets are listed here with the declaration you give each one."),
+      screen.getByText("Upload a ZIP or import a repository from Input to declare its exposure and criticality here."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to the project overview" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Input" })).toBeInTheDocument();
   });
 });

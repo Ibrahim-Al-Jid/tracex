@@ -8,6 +8,7 @@ import { useScans } from "../scans/hooks";
 /** The sections a project has today. A section is added here once, and every project screen shows it. */
 const SECTIONS = [
   { key: "overview", label: "Overview" },
+  { key: "input", label: "Input" },
   { key: "reviews", label: "Reviews" },
   { key: "results", label: "Results" },
   { key: "evidence", label: "Evidence" },
@@ -42,7 +43,7 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
       return pathname === `${base}/results` || pathname.startsWith(`${base}/reviews/`) || pathname.startsWith(`${base}/findings/`);
     }
     if (key === "reviews") return pathname === `${base}/reviews` || pathname.startsWith(`${base}/scans/`);
-    if (key === "overview" && pathname === `${base}/intake`) return true;
+    if (key === "input" && pathname === `${base}/intake`) return true;
     return pathname === `${base}/${key}` || pathname.startsWith(`${base}/${key}/`);
   };
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { LogOut, Settings2, UserRound } from "lucide-react";
 import { useSession } from "../auth/session";
-import { AppearanceToggle } from "./AppearanceToggle";
+import { useAccount } from "./hooks";
 import { cn } from "../../lib/utils";
 
 /**
@@ -12,6 +12,11 @@ import { cn } from "../../lib/utils";
  */
 export function AccountMenu({ onSignOut, compact = false }: { onSignOut: () => void; compact?: boolean }) {
   const { account_id } = useSession();
+  const { data: account } = useAccount();
+  const email = account?.email;
+  const name = account?.name?.trim();
+  const username = account?.username?.trim();
+  const label = username || (name?.toLowerCase() !== email?.toLowerCase() ? name : undefined);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -42,20 +47,17 @@ export function AccountMenu({ onSignOut, compact = false }: { onSignOut: () => v
         className={cn("tx-rail-link flex min-h-9 w-full items-center gap-2 rounded-md px-3 text-sm", compact && "justify-center px-0")}
       >
         <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
-          {account_id.slice(0, 2).toUpperCase()}
+          {(label || email || account_id).slice(0, 2).toUpperCase()}
         </span>
         <span className={cn("truncate", compact && "sr-only")}>Account</span>
       </button>
 
       {open && (
         <div role="menu" aria-label="Account" className="tx-panel absolute bottom-full left-0 z-20 mb-2 w-60 p-1">
-          <p className="border-b border-border px-3 py-2 text-xs text-fg-subtle">
-            Signed in as <span className="font-mono text-fg-muted">{account_id}</span>
-          </p>
-          <div className="flex items-center gap-1 border-b border-border px-3 py-2">
-            <span className="mr-auto text-xs text-fg-subtle">Appearance</span>
-            <AppearanceToggle compact />
-          </div>
+          {account && <div className="border-b border-border px-3 py-2 [overflow-wrap:anywhere]">
+            <p className="text-sm font-medium">{label || "Account"}</p>
+            <p className="text-xs text-fg-muted">{email}</p>
+          </div>}
           <Link
             role="menuitem"
             to="/profile"

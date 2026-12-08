@@ -27,7 +27,7 @@ function setup(extra: Record<string, Response | ((init: RequestInit) => Response
   });
   render(
     <AppProviders client={new ApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
-      <RouterProvider router={createTestRouter("/projects/p1/overview")} />
+      <RouterProvider router={createTestRouter("/projects/p1/input")} />
     </AppProviders>,
   );
   return { calls };

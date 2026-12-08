@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router";
 import { z } from "zod";
 import { ApiError, confirmPasswordReset } from "../api/client";
+import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -27,7 +28,7 @@ function ResetLayout({ children }: { children: ReactNode }) {
       <main className="login-main landing-wrap">
         <div className="landing-auth">
           <div className="landing-auth-intro" aria-hidden="true">
-            <img className="login-art" src="/images/trace-shield.webp" alt="" width={180} height={197} />
+            <BrandMark size={220} className="login-art" />
           </div>
           <div className="landing-auth-form">
             <div className="reset-content">{children}</div>

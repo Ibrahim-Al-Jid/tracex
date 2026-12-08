@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { ApiError, createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "../../api/client";
 import { useApiClient } from "../../hooks/useApiClient";
 import { describeError } from "../../lib/errors";
+import { readEveryPage } from "../../lib/pages";
 import { useSession } from "../auth/session";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
 
@@ -15,7 +16,10 @@ export const projectKeys = {
 export function useProjects() {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: projectKeys.all(account_id), queryFn: () => listProjects(client) });
+  return useQuery({
+    queryKey: projectKeys.all(account_id),
+    queryFn: async () => ({ items: await readEveryPage((cursor) => listProjects(client, cursor)), next_cursor: null }),
+  });
 }
 
 export function useProject(id: string) {
@@ -75,14 +79,14 @@ export function useRenameProject(id: string) {
  * Deleting starts the restore window. The window is noted before the list is re-read, because the re-read is what makes
  * the project unreadable: the workspace gets a 404 from then on, and the note is all it has left to offer a restore.
  */
-export function useDeleteProject(id: string) {
+export function useDeleteProject(id: string, fallbackName = "") {
   const client = useApiClient();
   const { account_id } = useSession();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => deleteProject(client, id),
     onSuccess: () => {
-      rememberDelete(id, qc.getQueryData<{ name: string }>(projectKeys.one(account_id, id))?.name ?? "");
+      rememberDelete(id, qc.getQueryData<{ name: string }>(projectKeys.one(account_id, id))?.name ?? fallbackName);
       return qc.invalidateQueries({ queryKey: projectKeys.all(account_id) });
     },
   });

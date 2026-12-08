@@ -97,35 +97,21 @@ describe("project navigation", () => {
     expect(sections.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 
-  it("starts a new project from the navigation rail", async () => {
-    const user = userEvent.setup();
+  it("opens the create project dialog from the rail without leaving the project", async () => {
     const { router } = setup("/projects/p1/overview", shell);
-
     const primary = within(await screen.findByRole("navigation", { name: "Primary" }));
-    expect(primary.getByRole("link", { name: "New Project" })).toHaveAttribute("href", "/projects?new=1");
-
-    await user.click(primary.getByRole("link", { name: "New Project" }));
-    expect(router.state.location.pathname).toBe("/projects");
-    expect(router.state.location.search).toBe("?new=1");
-  });
-
-  it("puts the cursor in the name field when the form is opened from the rail", async () => {
-    setup("/projects?new=1", shell);
-
+    expect(primary.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/home");
+    await userEvent.click(within(screen.getByRole("region", { name: "Projects" })).getByRole("button", { name: "Add project" }));
     expect(await screen.findByLabelText("Project name")).toHaveFocus();
+    expect(screen.getByText("GitHub repositories")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/projects/p1/overview");
   });
 
-  it("puts the cursor back in the name field when the rail is pressed again", async () => {
-    const user = userEvent.setup();
-    setup("/projects?new=1", shell);
-
-    const name = await screen.findByLabelText("Project name");
-    expect(name).toHaveFocus();
-    // The form is already open, so this is a second arrival: the reader still expects the field, not the page top.
-    name.blur();
-    expect(name).not.toHaveFocus();
-    await user.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name: "New Project" }));
-
-    await waitFor(() => expect(screen.getByLabelText("Project name")).toHaveFocus());
+  it("moves project actions from the overview into the project row", async () => {
+    setup("/projects/p1/overview", shell);
+    expect(within(await screen.findByRole("main")).queryByRole("link", { name: "Project settings" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
+    expect(screen.getByRole("link", { name: "Project settings" })).toHaveAttribute("href", "/projects/p1/settings");
+    expect(screen.getByRole("link", { name: "Import from GitHub" })).toHaveAttribute("href", "/projects/p1/intake");
   });
 });

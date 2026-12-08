@@ -15,6 +15,8 @@ export function ProjectLifecycle({
   name,
   refusal,
   onDeleted,
+  onCancel,
+  confirmationOnly = false,
 }: {
   projectId: string;
   state: string;
@@ -23,11 +25,13 @@ export function ProjectLifecycle({
   refusal?: string | null;
   /** Called once the API has accepted the delete: the screen that offered it is no longer readable. */
   onDeleted?: () => void;
+  onCancel?: () => void;
+  confirmationOnly?: boolean;
 }) {
-  const remove = useDeleteProject(projectId);
+  const remove = useDeleteProject(projectId, name);
   const restore = useRestoreProject(projectId);
   const toast = useToast();
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(confirmationOnly);
   const outcome = useRef<HTMLParagraphElement>(null);
   const deleting = state === "deleting";
   // A restore refused because the window closed, or because the project is gone, ends the offer.
@@ -87,29 +91,16 @@ export function ProjectLifecycle({
     );
   }
 
-  return (
-    <section aria-labelledby="lifecycle-h" className="rounded-lg border border-border bg-surface p-4">
-      <h2 id="lifecycle-h" className="text-sm font-semibold">Delete this project</h2>
-      <p className="mt-1 text-sm text-fg-muted">
-        A deleted project can be restored from the screen that deleted it, while its restore window is open. After that
-        it is purged and cannot be brought back.
-      </p>
-      {remove.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(remove.error)}</p>}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>Delete project</Button>
-        <p ref={outcome} tabIndex={-1} role="status" className="text-xs text-fg-muted">
-          {remove.isSuccess ? "Deletion started. The project can still be restored for now." : ""}
-        </p>
-      </div>
-
-      <Dialog open={confirming} onClose={() => setConfirming(false)} labelledBy="delete-confirm-h">
+  const dialog = (
+      <Dialog open={confirming} onClose={() => { if (!remove.isPending) { setConfirming(false); onCancel?.(); } }} labelledBy="delete-confirm-h">
         <h2 id="delete-confirm-h" className="text-sm font-semibold">Delete {name}?</h2>
         <p className="mt-1 text-sm text-fg-muted">
           Its artifacts, reviews and findings stop being readable, and the project can be restored until the window
           closes.
         </p>
+        {remove.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(remove.error)}</p>}
         <div className="mt-4 flex items-center justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>Keep project</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => { if (!remove.isPending) { setConfirming(false); onCancel?.(); } }}>Keep project</Button>
           <Button
             type="button"
             variant="danger"
@@ -135,6 +126,25 @@ export function ProjectLifecycle({
           </Button>
         </div>
       </Dialog>
+  );
+  if (confirmationOnly) return dialog;
+
+  return (
+    <section aria-labelledby="lifecycle-h" className="rounded-lg border border-border bg-surface p-4">
+      <h2 id="lifecycle-h" className="text-sm font-semibold">Delete this project</h2>
+      <p className="mt-1 text-sm text-fg-muted">
+        A deleted project can be restored from the screen that deleted it, while its restore window is open. After that
+        it is purged and cannot be brought back.
+      </p>
+      {remove.isError && <p role="alert" className="mt-2 text-sm text-danger">{describeError(remove.error)}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>Delete project</Button>
+        <p ref={outcome} tabIndex={-1} role="status" className="text-xs text-fg-muted">
+          {remove.isSuccess ? "Deletion started. The project can still be restored for now." : ""}
+        </p>
+      </div>
+
+      {dialog}
     </section>
   );
 }

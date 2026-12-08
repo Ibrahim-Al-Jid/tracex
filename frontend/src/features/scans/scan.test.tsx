@@ -160,7 +160,7 @@ describe("scan detail (B2)", () => {
 
 describe("upload panel (B2)", () => {
   it("rejects a non-zip archive before any request is sent", async () => {
-    const { calls } = setup("/projects/p1/overview", {
+    const { calls } = setup("/projects/p1/input", {
       "GET /v1/projects/p1": json(200, project),
       "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
@@ -239,7 +239,7 @@ describe("model connection picker (B7)", () => {
     expect(screen.getByText("Ranking context: exposure Unknown, criticality Unknown.")).toBeInTheDocument();
   });
 
-  it("pins the ready connection the owner picks", async () => {
+  it("pins the ready connection and model the owner picks", async () => {
     let body: unknown = null;
     setup("/projects/p1/overview", {
       ...workspaceHandlers({
@@ -247,6 +247,9 @@ describe("model connection picker (B7)", () => {
           { id: "conn-ready", provider: "openrouter", status: "ready", created_at: "2026-12-01T00:00:00Z" },
           { id: "conn-pending", provider: "openai", status: "pending_verification", created_at: "2026-12-01T00:00:00Z" },
         ],
+      }),
+      "GET /v1/model-connections/conn-ready/models": json(200, {
+        items: ["example/text:free"], free_items: ["example/text:free"],
       }),
       "POST /v1/projects/p1/scans": (init) => { body = JSON.parse(init.body as string); return json(202, { scan_id: "s9" }); },
     });
@@ -256,8 +259,12 @@ describe("model connection picker (B7)", () => {
     // Only a ready connection can be pinned, so the pending one is not offered.
     expect(within(picker).queryByRole("option", { name: /openai/ })).not.toBeInTheDocument();
     await userEvent.selectOptions(picker, "conn-ready");
+    expect(screen.getByRole("button", { name: "Start review" })).toBeDisabled();
+    await userEvent.selectOptions(await screen.findByLabelText("Model", { exact: true }), "example/text:free");
     await userEvent.click(screen.getByRole("button", { name: "Start review" }));
-    await waitFor(() => expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready" }));
+    await waitFor(() => expect(body).toEqual({
+      asset_id: "a1", model_connection_id: "conn-ready", model_id: "example/text:free",
+    }));
   });
 
   it("keeps the deterministic-only scan when nothing is picked", async () => {

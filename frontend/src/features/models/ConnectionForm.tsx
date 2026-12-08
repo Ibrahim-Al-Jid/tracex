@@ -15,15 +15,23 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 /** Connection secrets are entered here only. The key is never stored in the browser and is cleared after submit. */
-export function ConnectionForm() {
-  const { create } = useConnectionMutations();
+export function ConnectionForm({ onReady }: { onReady?: (id: string) => void }) {
+  const { create, verify } = useConnectionMutations();
   const providers = useModelProviders();
   const offered = providers.data?.items ?? [];
   // The form starts empty: a default provider is a value nobody chose, and "fake" is not a provider a reader can use.
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { provider: "" } });
   return (
     <form className="mt-4 max-w-md space-y-3" noValidate onSubmit={handleSubmit(async (v) => {
-      await create.mutateAsync(v).then(() => reset({ provider: v.provider, api_key: "" }), () => undefined);
+      try {
+        const saved = await create.mutateAsync(v);
+        reset({ provider: v.provider, api_key: "" });
+        create.reset();
+        const result = await verify.mutateAsync(saved.id);
+        if (result.status === "ready") onReady?.(saved.id);
+      } catch {
+        // The form or the connection row displays the corresponding error.
+      }
     })}>
       <div>
         <Label htmlFor="provider">Provider</Label>
@@ -58,7 +66,10 @@ export function ConnectionForm() {
         {errors.api_key && <p role="alert" className="mt-1 text-xs text-danger">{errors.api_key.message}</p>}
       </div>
       {create.isError && <p role="alert" className="text-xs text-danger">{describeError(create.error)}</p>}
-      <Button type="submit" disabled={create.isPending}>Add connection</Button>
+      {verify.isError && <p role="alert" className="text-xs text-danger">{describeError(verify.error)}</p>}
+      <Button type="submit" disabled={create.isPending || verify.isPending}>
+        {verify.isPending ? "Verifying…" : "Add connection"}
+      </Button>
     </form>
   );
 }

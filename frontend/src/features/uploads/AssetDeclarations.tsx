@@ -82,10 +82,10 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
         <EmptyState
           icon={<Package size={20} />}
           title="No assets yet"
-          line="Upload an archive or import a repository on the project overview, and its assets are listed here with the declaration you give each one."
+          line="Upload a ZIP or import a repository from Input to declare its exposure and criticality here."
           action={
             <Button variant="outline" size="sm" asChild>
-              <Link to={`/projects/${projectId}/overview`}>Go to the project overview</Link>
+              <Link to={`/projects/${projectId}/input`}>Go to Input</Link>
             </Button>
           }
         />

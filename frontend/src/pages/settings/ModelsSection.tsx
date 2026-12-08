@@ -8,7 +8,9 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { useToast } from "../../components/ui/toast";
 import { ConnectionForm } from "../../features/models/ConnectionForm";
+import { PreferredModelCatalogue } from "../../features/models/ModelCatalogue";
 import { useConnectionMutations, useConnections } from "../../features/models/hooks";
+import { useAccount } from "../../features/account/hooks";
 import { formatDate } from "../../lib/date";
 import { describeError } from "../../lib/errors";
 
@@ -23,10 +25,12 @@ const statusTone: Record<string, BadgeTone> = {
 
 export function ModelsSection() {
   const q = useConnections();
+  const account = useAccount();
   const { revoke, rotate, verify } = useConnectionMutations();
   const toast = useToast();
   const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [rotationError, setRotationError] = useState<string | null>(null);
+  const [openCatalogue, setOpenCatalogue] = useState<string | null>(null);
 
   async function replaceKey(event: FormEvent<HTMLFormElement>, id: string) {
     event.preventDefault();
@@ -69,11 +73,14 @@ export function ModelsSection() {
                     <KeyRound size={16} aria-hidden="true" className="text-fg-subtle" />
                     <span className="text-sm font-medium">{c.provider}</span>
                     <Badge tone={statusTone[status] ?? "neutral"}>{status}</Badge>
-                    <span className="font-mono text-xs text-fg-subtle">{c.id.slice(0, 8)}</span>
+                    {account.data?.default_model?.connection_id === c.id && c.status === "ready" &&
+                      <span className="text-xs text-fg-subtle">Default · {account.data.default_model.model_id}</span>}
                     <span className="ml-auto flex flex-wrap items-center gap-2">
                       {c.status !== "ready" && c.status !== "revoked" && (
                         <Button variant="outline" size="sm" aria-label={`Verify ${c.provider} connection`} disabled={verify.isPending}
-                          onClick={() => verify.mutate(c.id)}>
+                          onClick={() => verify.mutate(c.id, { onSuccess: (result) => {
+                            if (result.status === "ready") setOpenCatalogue(c.id);
+                          } })}>
                           <RefreshCw size={14} aria-hidden="true" /> Verify
                         </Button>
                       )}
@@ -95,6 +102,16 @@ export function ModelsSection() {
 
                   <p className="mt-1 text-xs text-fg-subtle">Added {formatDate(c.created_at)}</p>
                   {status !== "verifying" && c.error_code && <p className="mt-1 text-xs text-danger">{c.message}</p>}
+                  {status === "ready" && (
+                    <details className="mt-2" open={openCatalogue === c.id}
+                      onToggle={(event) => {
+                        if (event.currentTarget.open) setOpenCatalogue(c.id);
+                        else setOpenCatalogue((current) => current === c.id ? null : current);
+                      }}>
+                      <summary className="cursor-pointer text-sm">Available models</summary>
+                      {openCatalogue === c.id && <PreferredModelCatalogue connectionId={c.id} />}
+                    </details>
+                  )}
 
                   {rotatingId === c.id && (
                     <form className="mt-3 flex flex-wrap items-end gap-3 rounded-md border border-border bg-canvas/40 p-3"
@@ -127,7 +144,7 @@ export function ModelsSection() {
           <KeyRound size={16} aria-hidden="true" className="text-accent" /> Add a connection
         </h2>
         <p className="mt-1 text-xs text-fg-muted">API keys are stored server-side. You can replace a saved key at any time.</p>
-        <ConnectionForm />
+        <ConnectionForm onReady={setOpenCatalogue} />
       </section>
     </div>
   );

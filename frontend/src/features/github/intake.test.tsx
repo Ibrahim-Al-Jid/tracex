@@ -120,30 +120,11 @@ describe("github intake (B7)", () => {
     expect(await screen.findByText(/already stored, so they were reused/)).toBeInTheDocument();
   });
 
-  it("registers an installation id and lists it", async () => {
-    let registered = false;
-    let body: unknown = null;
-    setup({
-      "GET /v1/projects/p1": json(200, project),
-      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
-      "GET /v1/github/installations": () => json(200, { items: registered ? [installation] : [], next_cursor: null }),
-      "GET /v1/github/available-installations": () => json(200, { items: registered ? [account] : [] }),
-      "POST /v1/github/installations": (init) => { body = JSON.parse(init.body as string); registered = true; return json(201, installation); },
-    });
-
-    expect(await screen.findByText(/No GitHub account has given TraceX access yet/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Installation id"), "188919860");
-    await userEvent.click(screen.getByRole("button", { name: "Register installation" }));
-    await waitFor(() => expect(body).toEqual({ installation_id: "188919860" }));
-    expect(await screen.findByText("acme")).toBeInTheDocument();
-  });
-
-  it("refuses a non-numeric installation id before any request", async () => {
+  it("starts GitHub authorization directly without an installation field", async () => {
     const { calls } = setup(handlers());
-    await screen.findByText("acme");
-    await userEvent.type(screen.getByLabelText("Installation id"), "acme");
-    await userEvent.click(screen.getByRole("button", { name: "Register installation" }));
-    expect(await screen.findByText(/numeric installation id/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Connect GitHub" }))
+      .toHaveAttribute("href", "/v1/github/install/start?project_id=p1");
+    expect(screen.queryByLabelText("Installation id")).toBeNull();
     expect(calls).not.toContain("POST /v1/github/installations");
   });
 
@@ -175,36 +156,6 @@ describe("github intake (B7)", () => {
     expect(await screen.findByText(/No GitHub account has given TraceX access yet/)).toBeInTheDocument();
     expect(screen.getByText("Connect a GitHub account to choose a repository.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import repository" })).toBeDisabled();
-  });
-
-  it("connects an account the App can see, without asking for a numeric id", async () => {
-    let body: unknown = null;
-    const seen: string[] = [];
-    setup({
-      "GET /v1/projects/p1": json(200, project),
-      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
-      "GET /v1/github/installations": json(200, { items: [], next_cursor: null }),
-      "GET /v1/github/available-installations": json(200, { items: [{ ...account, registered: false }] }),
-      "POST /v1/github/installations": (init) => {
-        body = JSON.parse(init.body as string);
-        seen.push("registered");
-        return json(201, installation);
-      },
-      "GET /v1/github/installations/g1/repositories": json(200, { items: [repository] }),
-    "GET /v1/github/installations/g1/repositories/acme/api/refs": json(200, { repository: "acme/api", branches: ["main", "release"], tags: ["v1.0.0"] }),
-    // A chosen ref resolves to the commit it names now; an empty one resolves the default branch.
-    "GET /v1/github/installations/g1/repositories/acme/api/resolve": json(200, { repository: "acme/api", ref: "main", commit, committed_at: "2026-12-01T10:00:00Z" }),
-    "GET /v1/github/installations/g1/repositories/acme/api/resolve?ref=main": json(200, { repository: "acme/api", ref: "main", commit, committed_at: "2026-12-01T10:00:00Z" }),
-    "GET /v1/github/installations/g1/repositories/acme/api/resolve?ref=refs%2Ftags%2Fv1.0.0": json(200, { repository: "acme/api", ref: "refs/tags/v1.0.0", commit, committed_at: null }),
-    });
-
-    // The row names the account and its kind, and offers one action: connect it.
-    const row = (await screen.findByText("acme")).closest("li") as HTMLElement;
-    expect(row.textContent).toContain("Organization");
-    expect(row.textContent).toContain("not connected");
-    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
-    await waitFor(() => expect(body).toEqual({ installation_id: "188919860" }));
-    expect(await screen.findByText(/is connected\. Choose a repository to import\./)).toBeInTheDocument();
   });
 
   it("explains a repository list GitHub no longer grants", async () => {
