@@ -1,5 +1,14 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="icon" type="image/webp" href="/images/tracex-neon-logo-transparent.webp" /><title>TraceX</title><script src="/theme-init.js"></script></head>
+  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="icon" type="image/webp" href="/images/tracex-neon-logo-transparent.webp" /><title>TraceX</title><script>
+      // Inline, and before the stylesheet: the saved theme has to be on the document before the first paint,
+      // or a dark-mode reader gets a white flash. It is six lines, so it costs one parse and no request.
+      try {
+        const theme = localStorage.getItem("tracex-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {
+        // The system preference works when browser storage is unavailable.
+      }
+    </script></head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>
