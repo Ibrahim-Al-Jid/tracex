@@ -29,12 +29,12 @@ test("moves between the project's sections and into a review from the reviews pa
   await page.goto("/projects/p1/overview");
 
   const sections = page.getByRole("navigation", { name: "Project sections" });
-  await sections.getByRole("link", { name: "Reviews" }).click();
+  await sections.getByRole("link", { name: "Assessments" }).click();
 
   await expect(page).toHaveURL(/\/projects\/p1\/reviews$/);
   await expect(page.getByRole("heading", { name: "Reviews" })).toBeVisible();
   await expect(page.getByText("2 reviews of this project")).toBeVisible();
-  await expect(sections.getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
+  await expect(sections.getByRole("link", { name: "Assessments" })).toHaveAttribute("aria-current", "page");
 
   // A finished review opens its results, which is the one place its report and its findings live.
   // A row of the table opens the review's results, not only the link at its end.
@@ -46,7 +46,7 @@ test("moves between the project's sections and into a review from the reviews pa
   await expect(page).toHaveURL(/\/projects\/p1\/reviews\/s2$/);
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
   // Results are their own section, and the nav says so on the screen that shows them.
-  await expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("aria-current", "page");
+  await expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
 });
 
 test("navigates on a phone through the drawer, by keyboard, and the drawer closes behind it", async ({ page }) => {
@@ -69,7 +69,7 @@ test("navigates on a phone through the drawer, by keyboard, and the drawer close
   await expect(page.getByRole("heading", { name: "Alpha" })).toBeVisible();
 
   // The sections are on the page itself at this width, not behind the drawer.
-  await page.getByRole("navigation", { name: "Project sections" }).getByRole("link", { name: "Reviews" }).click();
+  await page.getByRole("navigation", { name: "Project sections" }).getByRole("link", { name: "Assessments" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/reviews$/);
   await expect(page.getByText("2 reviews of this project")).toBeVisible();
 

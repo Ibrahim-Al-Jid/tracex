@@ -101,6 +101,12 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   expect(exported.format).toBe("tracex-export-3");
   expect(exported.report.coverage.records.length).toBe(rowCount);
 
+  const pdfDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export PDF" }).click();
+  const pdf = await pdfDownload;
+  expect(pdf.suggestedFilename()).toMatch(/^tracex-[0-9a-f-]+\.pdf$/);
+  expect(readFileSync(await pdf.path()).subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
   // Reload parity: the same stored report comes back.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();

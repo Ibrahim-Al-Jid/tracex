@@ -67,7 +67,7 @@ test("creates a project, renames it, deletes it and brings it back", async ({ pa
 
   // Renaming and deleting are the project's own settings, not the workspace's, so the journey goes where they live.
   await page.getByRole("button", { name: "Actions for acme-api" }).click();
-  await page.getByRole("link", { name: "Project settings" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Project settings" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/settings$/);
   await page.getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("Project name").fill("acme-api-v2");
