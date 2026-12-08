@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import socket
 import threading
@@ -147,6 +148,16 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
             log.warning("the heartbeat for job %s did not stop within 5s", job.job_id)
 
 
+def worker_identity() -> str:
+    """Who holds a claim, as ``jobs.leased_by`` records it.
+
+    The host name alone named a host, not a worker: two worker processes on one host wrote the same value, so the row
+    could not say which of them was working. Nothing decides anything by this value (the claim is the lease generation),
+    so adding the process id changes no behaviour and only makes the record mean what it says.
+    """
+    return f"{socket.gethostname()}:{os.getpid()}"
+
+
 def serve(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
           seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
           once: Callable[..., str | None] = run_once) -> None:
@@ -177,7 +188,7 @@ def main() -> None:
         idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms,
     )
     store = LocalObjectStore(settings.object_store_dir)
-    limits, worker_id = load_limits(), f"{socket.gethostname()}"
+    limits, worker_id = load_limits(), worker_identity()
     # The model layer is wired here, once: every scan this worker runs dispatches through its own pinned connection.
     seam_for = SeamFactory(engine, wiring.build_gateway(engine, settings, limits))
     signal.signal(signal.SIGTERM, request_shutdown)
