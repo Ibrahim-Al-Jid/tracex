@@ -81,11 +81,7 @@ export interface paths {
         };
         /**
          * Account
-         * @description The caller's own name, email and avatar.
-         *
-         *     A display name is optional and sign-up does not ask for one, so the name falls back to the part of the email
-         *     before the @: a screen with a blank heading reads as a broken account, and this is the one thing the account
-         *     already knows.
+         * @description Read the caller's profile and default review model.
          */
         get: operations["account_v1_account_get"];
         put?: never;
@@ -93,7 +89,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Edit Profile */
+        patch: operations["edit_profile_v1_account_patch"];
         trace?: never;
     };
     "/v1/account/code-sharing": {
@@ -114,6 +111,23 @@ export interface paths {
          *     turning it off mid-scan stops source going out for the remaining tasks.
          */
         put: operations["set_code_sharing_v1_account_code_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/default-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Default Model */
+        put: operations["set_default_model_v1_account_default_model_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -905,16 +919,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountModel */
+        AccountModel: {
+            /** Connection Id */
+            connection_id: string;
+            /** Model Id */
+            model_id: string;
+        };
         /** AccountOut */
         AccountOut: {
             /** Avatar Url */
             avatar_url: string | null;
+            /** Created At */
+            created_at: string;
+            default_model: components["schemas"]["AccountModel"] | null;
             /** Email */
             email: string;
             /** Id */
             id: string;
             /** Name */
             name: string;
+            /** Username */
+            username: string | null;
         };
         /** ActivityOut */
         ActivityOut: {
@@ -1150,6 +1176,10 @@ export interface components {
             /** State */
             state: string;
         };
+        /** DefaultModelIn */
+        DefaultModelIn: {
+            preference: components["schemas"]["AccountModel"] | null;
+        };
         /** EvidenceListOut */
         EvidenceListOut: {
             /** Items */
@@ -1336,12 +1366,16 @@ export interface components {
         /** LoginIn */
         LoginIn: {
             /** Email */
-            email: string;
+            email?: string | null;
+            /** Identifier */
+            identifier?: string | null;
             /** Password */
             password: string;
         };
         /** ModelListOut */
         ModelListOut: {
+            /** Free Items */
+            free_items: string[];
             /** Items */
             items: string[];
         };
@@ -1362,6 +1396,13 @@ export interface components {
             priority: string | null;
             /** Reason */
             reason: string;
+        };
+        /** ProfileIn */
+        ProfileIn: {
+            /** Name */
+            name: string;
+            /** Username */
+            username: string;
         };
         /** ProjectDeletingOut */
         ProjectDeletingOut: {
@@ -1413,6 +1454,8 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Username */
+            username?: string | null;
         };
         /** RepositoryListOut */
         RepositoryListOut: {
@@ -1477,6 +1520,8 @@ export interface components {
             asset_id: string;
             /** Model Connection Id */
             model_connection_id?: string | null;
+            /** Model Id */
+            model_id?: string | null;
         };
         /** ScanListOut */
         ScanListOut: {
@@ -1748,6 +1793,39 @@ export interface operations {
             };
         };
     };
+    edit_profile_v1_account_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_code_sharing_v1_account_code_sharing_get: {
         parameters: {
             query?: never;
@@ -1801,6 +1879,39 @@ export interface operations {
             };
         };
     };
+    set_default_model_v1_account_default_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     available_installations_v1_github_available_installations_get: {
         parameters: {
             query?: never;
@@ -1827,6 +1938,8 @@ export interface operations {
                 state: string;
                 setup_action?: string;
                 installation_id?: string | null;
+                code?: string | null;
+                error?: string | null;
             };
             header?: never;
             path?: never;
