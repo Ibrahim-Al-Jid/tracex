@@ -16,6 +16,39 @@ the blueprints; this is what is true of the tree.
   render a screen and read it in the same turn.
 - `frontend/e2e` holds the browser journeys, which answer the API by route interception and need no backend.
 
+## Modules, and the walls between them
+
+`frontend/src/modules` holds one folder per product area: account, assessments, authentication, home, intake, landing,
+models, projects and settings. Each is a module with a public door, its index.ts. Anything outside the module imports
+from that file and from nowhere else, so a file that moves inside a module is a change in one place.
+
+Three shapes are the same in every module:
+
+- a pages directory holds the screens the router mounts, one file per route. `frontend/src/app/router` names those files
+  directly, because a lazy route has to load one screen and not the module's whole surface.
+- the domain folders hold what the screens are made of: an api file per area, the hooks that call it, and the panels
+  and tables a page composes.
+- the index.ts re-exports the surface other modules use: hooks, api types and components. Pages stay out of it, which
+  is what keeps two modules that use each other's hooks from forming a cycle.
+
+The direction is enforced rather than suggested. `frontend/src/testing/architecture.test.mjs` resolves every import,
+including the @/ form, and fails when shared code depends on app or modules, when a module depends on anything under
+the app directory, and when anything outside a module names a file inside it instead of its index.ts. One case in that
+file proves each of those checks fires, so a rule that stopped working shows up as a failing test rather than as a
+quiet pass.
+
+The theme the reader chose is applied by six inline lines in `frontend/index.html`, before the stylesheet and before
+the module graph. It stays inline: a separate file would put a request before the first paint, and moving the read
+into the bundle would paint the wrong theme first.
+
+**The exception: assessments.** `frontend/src/modules/assessments` is one module holding six areas, coverage,
+evidence, execution, findings, history and reports, each with its own api, hooks and screens. It stays one module on
+purpose. The six areas share one contract surface (a review, its findings, its evidence and its report), one set of
+query keys and one project scope, and they ship together; splitting them would put four or five barrels between a page
+and the hooks it calls, and would turn the boundary question from "does this module depend on that one" into "which of
+these six does this belong to", without removing a single dependency. The areas are folders, not modules: a change
+inside one stays inside it, and anything another module needs goes through the module's index.ts.
+
 ## Colour: three roles, and what 60/30/10 means here
 
 Three roles, one token each, plus a status ramp that stays out of the split:
