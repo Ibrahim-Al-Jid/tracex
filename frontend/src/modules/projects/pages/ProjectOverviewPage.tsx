@@ -54,7 +54,7 @@ function ProjectOverview({ projectId }: { projectId: string }) {
     );
   }
   if (project.error instanceof ApiError && project.error.status === 404) {
-    return <ErrorNotice message="This project does not exist or you do not have access." />;
+    return <ErrorNotice message="This project does not exist or you do not have access." live="status" />;
   }
   if (project.isError) return <ErrorNotice message={describeError(project.error)} />;
 

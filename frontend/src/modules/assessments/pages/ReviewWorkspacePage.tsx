@@ -16,6 +16,7 @@ import { formatDate } from "../../../shared/utilities/date";
 import { exportReport, exportReportPdf } from "../reports/api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const statusTone: Record<string, BadgeTone> = {
   completed: "ok", partial: "warn", failed: "danger", running: "info", queued: "neutral", cancelled: "neutral",
@@ -67,7 +68,7 @@ export function ReviewWorkspacePage() {
         {breadcrumb}
         <PageHeader title="Review results" titleId="review-h" />
         <ProjectTabs projectId={projectId} />
-        <p role="alert" className="tx-panel mt-4 p-4 text-sm text-danger">{describeError(q.error)}</p>
+        <ErrorNotice className="tx-panel mt-4 p-4 text-sm" message={describeError(q.error)} />
       </section>
     );
   }

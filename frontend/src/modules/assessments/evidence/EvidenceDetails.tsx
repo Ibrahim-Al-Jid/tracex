@@ -23,7 +23,7 @@ export function EvidenceDetails({ detail, panelRef, onClose, copy }: {
       </div>
       {detail.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading evidence…</p>}
       {detail.error instanceof ApiError && detail.error.status === 404 && (
-        <ErrorNotice className="mt-2 text-sm" tone="muted" message="This evidence row does not belong to this review." />
+        <ErrorNotice className="mt-2 text-sm" tone="muted" live="status" message="This evidence row does not belong to this review." />
       )}
       {detail.isError && !(detail.error instanceof ApiError && detail.error.status === 404) && (
         <ErrorNotice className="mt-2 text-sm" message={describeError(detail.error)} />

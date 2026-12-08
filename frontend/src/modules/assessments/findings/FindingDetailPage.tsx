@@ -73,7 +73,7 @@ export function FindingDetailPage() {
 
       {scanId === "" && scans.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading reviews…</p>}
       {scanId === "" && scans.isError && (
-        <p role="alert" className="tx-panel mt-4 p-4 text-sm text-danger">{describeError(scans.error)}</p>
+        <ErrorNotice className="tx-panel mt-4 p-4 text-sm" message={describeError(scans.error)} />
       )}
       {scanId === "" && scans.isSuccess && (
         <p className="tx-panel mt-4 p-4 text-sm text-fg-muted">
@@ -84,7 +84,7 @@ export function FindingDetailPage() {
       {scanId !== "" && finding.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading finding…</p>}
 
       {finding.error instanceof ApiError && finding.error.status === 404 && (
-        <p role="alert" className="mt-4 text-sm text-fg-muted">This finding does not belong to this project or does not exist.</p>
+        <ErrorNotice className="mt-4 text-sm" tone="muted" live="status" message="This finding does not belong to this project or does not exist." />
       )}
 
       {finding.isError && !(finding.error instanceof ApiError && finding.error.status === 404) && (

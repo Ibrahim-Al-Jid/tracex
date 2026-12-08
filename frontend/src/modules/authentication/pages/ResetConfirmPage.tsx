@@ -13,6 +13,7 @@ import { Label } from "../../../shared/ui/forms/label";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { describeError } from "../../../shared/utilities/errors";
 import { AuthLayout } from "./AuthLayout";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 // Client validation is feedback only. The server enforces the policy (12 to 128 characters) before it spends the token.
 const schema = z.object({
@@ -98,7 +99,7 @@ export function ResetConfirmPage() {
           {...register("password")}
         />
         <p id="reset-hint" className="mt-1 text-xs text-fg-subtle">12 to 128 characters.</p>
-        {errors.password && <p id="reset-password-error" role="alert" className="mt-1 text-sm text-danger">{errors.password.message}</p>}
+        {errors.password && <ErrorNotice id="reset-password-error" className="mt-1 text-sm" message={errors.password.message} />}
         {failure !== null && (
           <p role="alert" className="mt-1 text-sm text-danger">
             {failure.message}{" "}
