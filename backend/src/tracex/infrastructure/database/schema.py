@@ -311,7 +311,8 @@ source_snapshots = table(
     c("exclusions", JSONB, default="'[]'::jsonb"),
 )
 project_fk(source_snapshots, "artifact_version_id", "artifact_versions")
-source_snapshots.append_constraint(sa.UniqueConstraint("project_id", "artifact_version_id", "normalized_digest"))
+sa.Index("ix_source_snapshots_artifact_latest", source_snapshots.c.project_id, source_snapshots.c.artifact_version_id,
+         source_snapshots.c.created_at, source_snapshots.c.id)
 check(source_snapshots, "digest_sha256", "normalized_digest ~ '^[0-9a-f]{64}$'")
 
 # --- reviews, runs, jobs --------------------------------------------------------------------------
