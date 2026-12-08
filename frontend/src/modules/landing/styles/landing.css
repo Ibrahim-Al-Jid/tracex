@@ -45,7 +45,7 @@
   padding-inline: 1.15rem;
   border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   border-radius: .65rem;
-  color: white;
+  color: var(--landing-cta-ink, var(--color-accent-fg));
   background: var(--landing-cta);
   box-shadow: 0 .25rem 1.5rem color-mix(in srgb, var(--color-accent) 14%, transparent), inset 0 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
   font-size: var(--text-sm);
@@ -66,6 +66,7 @@
 .landing-home-header { position: relative; z-index: 1; }
 .landing-home-header, .landing-hero {
   --landing-cta: linear-gradient(108deg, #801389, #a51ba0);
+  --landing-cta-ink: #fbf7ff;
   color: #fbf7ff;
 }
 .landing-home-header .landing-nav a, .landing-home-header .landing-sign-in { color: #e4d7ee; }
@@ -152,9 +153,9 @@
   min-height: 6.5rem;
   padding: 1.15rem;
   border: 1px solid var(--color-border);
-  border-radius: .9rem;
+  border-radius: var(--radius-panel);
   background: radial-gradient(ellipse at 6% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%), var(--color-surface);
-  box-shadow: 0 14px 34px color-mix(in srgb, black 31%, transparent);
+  box-shadow: var(--shadow-raised);
   transition: transform var(--motion-base) var(--motion-ease), border-color var(--motion-base) var(--motion-ease), box-shadow var(--motion-base) var(--motion-ease);
 }
 .landing-capability:hover, .landing-capability:focus-visible {

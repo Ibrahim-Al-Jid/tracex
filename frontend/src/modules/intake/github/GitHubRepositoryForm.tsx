@@ -8,7 +8,7 @@ import { GitHubImportSummary } from "./GitHubImportSummary";
 import type { useGitHubIntake } from "./useGitHubIntake";
 
 const selectClass =
-  "block h-9 w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
+  "tx-native-select block h-9 w-full px-2 text-sm focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
 
 export function GitHubRepositoryForm({ projectId, state }: { projectId: string; state: ReturnType<typeof useGitHubIntake> }) {
   const { active, chosen, connectionId, repository, ref, repositoryList, repositoryProblem, refs, resolved,

@@ -1,3 +1,4 @@
+import "./upload.css";
 import { FileArchive, UploadCloud } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { Button } from "../../../shared/ui/forms/button";

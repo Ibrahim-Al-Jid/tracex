@@ -1,0 +1,17 @@
+/* The dropzone is a label around the file input, so the whole panel is a target: it takes the pointer and its border
+   answers a hover, the same way the button inside it does. */
+.tx-dropzone {
+  cursor: pointer;
+  border-color: var(--color-border-strong);
+  background: radial-gradient(ellipse at top, var(--workspace-glow), transparent 85%), var(--color-canvas);
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
+}
+
+.tx-dropzone:hover {
+  border-color: var(--color-accent);
+}
+
+.tx-dropzone[data-dragging="true"] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+}

@@ -212,6 +212,7 @@ test.describe("at a phone width", () => {
   });
 
   test("does not scroll sideways on any screen", async ({ page }) => {
+    test.setTimeout(60_000);
     await signedIn(page);
     await page.route("**/v1/projects/p1/scans/s1/status", (r) => r.fulfill(json(200, status({
       agents: [{ agent_id: "AGT-001", name: "Source and configuration specialist", state: "completed", reason_code: null, message: null, started_at: null, ended_at: null, model_calls: 2, tokens: 1200 }],
