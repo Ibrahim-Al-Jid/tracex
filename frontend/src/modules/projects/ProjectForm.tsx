@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 import { FileArchive, Folder, GitBranch, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
@@ -105,9 +106,9 @@ export function ProjectForm({ initialInput = "source", onClose }: { initialInput
             )}
           </div>
         </fieldset>
-        {error && <p role="alert" className="text-sm text-danger">
-          {createdId !== null && "Project created. "}{error}
-        </p>}
+        {error && (
+          <ErrorNotice className="text-sm" message={`${createdId !== null ? "Project created. " : ""}${error}`} />
+        )}
         {progress !== null && <progress className="w-full" aria-label="Upload progress" value={progress} max={100} />}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" disabled={busy} onClick={close}>Cancel</Button>

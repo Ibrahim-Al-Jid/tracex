@@ -1,4 +1,5 @@
 // Owner 2, B7 (TRX-05): choose the model connection a scan may use. Model use is opt-in per scan (ADR-037).
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 import { Cpu } from "lucide-react";
 import { useEffect, useId } from "react";
 import { Label } from "../../../shared/ui/forms/label";
@@ -63,9 +64,7 @@ export function ModelConnectionPicker({
             : "The scan keeps this connection for its whole run."}
       </p>
       {connections.isError && (
-        <p role="alert" className="mt-1 text-xs text-danger">
-          {describeError(connections.error)}
-        </p>
+        <ErrorNotice className="mt-1 text-xs" message={describeError(connections.error)} />
       )}
     </div>
   );
