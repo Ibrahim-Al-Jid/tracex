@@ -234,6 +234,13 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
     def register_installation(body: InstallationIn, idempotency_key: idempotency.IdempotencyKey,
                               p: Principal = Depends(verify_principal_dep),
                               conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+        """Register an installation by its numeric id, for a trusted client only.
+
+        A number is not proof of ownership: the App's own credentials can read every installation it has, so anyone
+        with a session and a number could connect someone else's installation. Ownership is proved by the App flow
+        (ADR-046), so this route answers 503 in a deployment that has it configured and stays for the tests and for a
+        local client injected without GitHub credentials.
+        """
         if not legacy:
             raise Unavailable("Connect your GitHub account through the GitHub App.")
         done = idempotency.begin(conn, secret=d.secret, account_id=p.account_id, action="github_connection.register",
@@ -263,7 +270,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
     def available_installations(p: Principal = Depends(principal_dep),
                                 conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         """What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id."""
-        return {"items": service.available_installations(conn, client, p.account_id, owned_only=not legacy)}
+        return {"items": service.available_installations(conn, client, p.account_id)}
 
     @app.get("/v1/github/installations/{github_connection_id}/repositories", response_model=RepositoryListOut)
     def list_repositories(github_connection_id: str, p: Principal = Depends(principal_dep),

@@ -194,7 +194,7 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings/{f['finding_id']}").json() == f
     exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     assert exp.status_code == 200 and "attachment" in exp.headers["content-disposition"]
-    assert exp.json()["format"] == "tracex-export-3"
+    assert exp.json()["format"] == "tracex-export-4"
     pdf = a.get(f"/v1/projects/{pid}/scans/{sid}/report.pdf")
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
     assert "attachment" in pdf.headers["content-disposition"] and pdf.content.startswith(b"%PDF-1.4")

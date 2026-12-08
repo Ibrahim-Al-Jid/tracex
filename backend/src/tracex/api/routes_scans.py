@@ -148,14 +148,9 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
                     p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
-        service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
-        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.create",
-                                 key=idempotency_key, project_id=proj.id, payload={
-                                     "asset_id": str(asset.asset_id), "model_connection_id": body.model_connection_id,
-                                     **({"model_id": body.model_id} if body.model_id is not None else {}),
-                                 })
-        if (stored := done.stored()) is not None:
-            return done.replay(stored)
+        # The catalogue is a provider round trip, so it is read before the account row is locked. Sign-in takes the same
+        # row FOR UPDATE (identity.service.sign_in), so a slow provider inside the lock would hold every login for this
+        # account behind it. A replayed request repeats the lookup: that costs a provider call, never a wrong scan.
         selected = None
         if body.model_id is not None:
             if body.model_connection_id is None:
@@ -166,6 +161,14 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
             if profile is None:
                 raise Unprocessable("This model is no longer available for the connection.")
             selected = {"id": body.model_id, "profile": profile.model_dump(mode="json")}
+        service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
+        done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.create",
+                                 key=idempotency_key, project_id=proj.id, payload={
+                                     "asset_id": str(asset.asset_id), "model_connection_id": body.model_connection_id,
+                                     **({"model_id": body.model_id} if body.model_id is not None else {}),
+                                 })
+        if (stored := done.stored()) is not None:
+            return done.replay(stored)
         rid = service.create(conn, account_id=p.account_id, project_id=proj.id, asset_id=asset.asset_id, limits=limits,
                              limiter=limiter, digest=done.digest, key=idempotency_key,
                              model_connection_id=body.model_connection_id, selected_model=selected)

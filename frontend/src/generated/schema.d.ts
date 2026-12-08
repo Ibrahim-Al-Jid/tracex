@@ -215,7 +215,15 @@ export interface paths {
         /** List Installations */
         get: operations["list_installations_v1_github_installations_get"];
         put?: never;
-        /** Register Installation */
+        /**
+         * Register Installation
+         * @description Register an installation by its numeric id, for a trusted client only.
+         *
+         *     A number is not proof of ownership: the App's own credentials can read every installation it has, so anyone
+         *     with a session and a number could connect someone else's installation. Ownership is proved by the App flow
+         *     (ADR-046), so this route answers 503 in a deployment that has it configured and stays for the tests and for a
+         *     local client injected without GitHub credentials.
+         */
         post: operations["register_installation_v1_github_installations_post"];
         delete?: never;
         options?: never;

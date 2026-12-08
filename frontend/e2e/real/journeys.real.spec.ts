@@ -98,7 +98,7 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   const download = await downloadPromise;
   const path = await download.path();
   const exported = JSON.parse(readFileSync(path, "utf8"));
-  expect(exported.format).toBe("tracex-export-3");
+  expect(exported.format).toBe("tracex-export-4");
   expect(exported.report.coverage.records.length).toBe(rowCount);
 
   const pdfDownload = page.waitForEvent("download");
