@@ -1,10 +1,10 @@
 import { GitBranch } from "lucide-react";
 import { useSearchParams } from "react-router";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { LoadingBlock } from "../../components/ui/loading-block";
-import { githubErrorMessage, useAvailableGitHubInstallations, useGitHubInstallations } from "../../features/github/hooks";
-import { describeError } from "../../lib/errors";
+import { Badge } from "../../../shared/ui/data-display/badge";
+import { Button } from "../../../shared/ui/forms/button";
+import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
+import { githubErrorMessage, useAvailableGitHubInstallations, useGitHubInstallations } from "./hooks";
+import { describeError } from "../../../shared/utilities/errors";
 
 export function GitHubSection() {
   const [params] = useSearchParams();

@@ -1,10 +1,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../api/client";
-import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router.eager";
-import { MAX_ARCHIVE_BYTES } from "../../lib/upload-validation";
+import { ApiClient } from "../../../shared/api/client";
+import { AppProviders, createQueryClient } from "../../../app/providers/providers";
+import { createTestRouter } from "../../../app/router/router.eager";
+import { MAX_ARCHIVE_BYTES } from "../validation/upload-validation";
 
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01-01T00:00:00Z" };

@@ -1,8 +1,8 @@
 import { FileArchive, UploadCloud } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
-import { Button } from "../../components/ui/button";
-import { describeError } from "../../lib/errors";
-import { formatBytes, validateArchive } from "../../lib/upload-validation";
+import { Button } from "../../../shared/ui/forms/button";
+import { describeError } from "../../../shared/utilities/errors";
+import { formatBytes, validateArchive } from "../validation/upload-validation";
 import { useUploadArchive, type UploadStage } from "./hooks";
 
 const stageLabel: Record<UploadStage, string> = {

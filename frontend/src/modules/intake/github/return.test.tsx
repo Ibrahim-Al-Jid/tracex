@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../api/client";
-import { AppProviders, createQueryClient } from "../../app/providers";
-import { createTestRouter } from "../../app/router.eager";
+import { ApiClient } from "../../../shared/api/client";
+import { AppProviders, createQueryClient } from "../../../app/providers/providers";
+import { createTestRouter } from "../../../app/router/router.eager";
 
 type Handler = (init: RequestInit) => Response;
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });

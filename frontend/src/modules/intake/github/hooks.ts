@@ -9,10 +9,10 @@ import {
   resolveGitHubRef,
   type GitHubIntake,
   type GitHubIntakeBody,
-} from "../../api/client";
-import { useApiClient } from "../../hooks/useApiClient";
-import { useSession } from "../auth/session";
-import { artifactKeys, createSourceAsset, findSourceAsset } from "../uploads/hooks";
+} from "../../../shared/api/client";
+import { useApiClient } from "../../../shared/api/useApiClient";
+import { useSession } from "../../authentication/session";
+import { artifactKeys, createSourceAsset, findSourceAsset } from "../archive/hooks";
 
 export const githubKeys = {
   available: (account: string) => ["account", account, "github", "available"] as const,
