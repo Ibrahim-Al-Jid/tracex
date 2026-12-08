@@ -5,7 +5,7 @@ import { ChevronRight, FileCode2 } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
 import { PriorityBadge, SeverityBadge, ValidationBadge } from "./FindingBadges";
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useSelectedReview } from "../history/ReviewSelector";
 import { useFinding } from "./hooks";
 import { PriorityOverride } from "./PriorityOverride";

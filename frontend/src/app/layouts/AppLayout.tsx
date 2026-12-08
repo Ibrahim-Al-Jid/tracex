@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Outlet, useMatch, useNavigate, useSearchParams } from "react-router";
 import { logout } from "../../modules/authentication/api";
 import { type Project } from "../../modules/projects/api";
-import { BrandMark } from "../../shared/components/BrandMark";
+import { BrandMark } from "../../shared/ui/data-display/brand-mark";
 import { Button } from "../../shared/ui/forms/button";
 import { Dialog } from "../../shared/ui/overlays/dialog";
 import { CommandPalette } from "../navigation/CommandPalette";

@@ -2,7 +2,7 @@ import { Ellipsis, Folder, FolderKanban, GitBranch, House, Network, PanelLeftClo
 import { useId, useState } from "react";
 import type { Project } from "../../modules/projects/api";
 import { Link, NavLink, useLocation, useMatch } from "react-router";
-import { BrandMark } from "../../shared/components/BrandMark";
+import { BrandMark } from "../../shared/ui/data-display/brand-mark";
 import { AccountMenu } from "../../modules/account/AccountMenu";
 import { useProjects } from "../../modules/projects/hooks";
 import { cn } from "../../shared/utilities/utils";

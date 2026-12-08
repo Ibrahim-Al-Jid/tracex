@@ -4,7 +4,7 @@ import { ChevronRight, PlayCircle } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
-import { PageHeader } from "../../../shared/components/page-header";
+import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { ProjectTabs } from "../../projects/ProjectTabs";
 import { useProject } from "../../projects/hooks";
 import { useScans } from "../execution/hooks";
