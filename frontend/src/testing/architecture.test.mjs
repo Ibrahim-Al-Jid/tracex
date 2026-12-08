@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 import { cwd } from "node:process";
 import ts from "typescript";
-import { it } from "vitest";
+import { expect, it } from "vitest";
 
 const root = join(cwd(), "src");
 
@@ -33,6 +33,34 @@ function localImports(path) {
   return imports;
 }
 
+/**
+ * The directions the tree is allowed to depend in, as a function so a case below can prove each one fires.
+ *
+ * shared and design-system are the bottom and depend on nothing above them. Modules may depend on shared and on each
+ * other, but only through another module's index.ts, and never on the app shell: the shell mounts the app, so a module
+ * that reached back into it could not be loaded or tested without it.
+ */
+function boundaryViolation(from, to) {
+  if (/^(shared|design-system)\//.test(from) && /^(app|modules)\//.test(to)) {
+    return `${from} cannot depend on ${to}`;
+  }
+  const fromModule = from.match(/^modules\/([^/]+)\//);
+  if (fromModule && /^app\//.test(to)) {
+    return `${from} depends on ${to}: a module cannot depend on the app shell`;
+  }
+  const toModule = to.match(/^modules\/([^/]+)\//);
+  if (fromModule && toModule && fromModule[1] !== toModule[1]) {
+    const throughIndex = to === `modules/${toModule[1]}/index.ts`;
+    // A page is mounted, not called: the router names the page file so a lazy route loads one screen and not the
+    // module's whole surface. Nothing else outside a module may name a file inside it.
+    const mounted = to.startsWith(`modules/${toModule[1]}/pages/`) && from.startsWith("app/");
+    if (!throughIndex && !mounted) {
+      return `${from} imports ${to} instead of modules/${toModule[1]}/index.ts`;
+    }
+  }
+  return null;
+}
+
 it("keeps local source imports resolvable, acyclic and within the dependency direction", () => {
   const paths = new Set(sourcePaths());
   const graph = new Map();
@@ -42,20 +70,8 @@ it("keeps local source imports resolvable, acyclic and within the dependency dir
       const to = [stem, `${stem}.ts`, `${stem}.tsx`, `${stem}.d.ts`, `${stem}/index.ts`, `${stem}/index.tsx`]
         .find((candidate) => paths.has(candidate));
       if (!to) throw new Error(`${from} has an unresolved or incorrectly cased import ${specifier}`);
-      const fromModule = from.match(/^modules\/([^/]+)\//);
-      const toModule = to.match(/^modules\/([^/]+)\//);
-      if (fromModule && toModule && fromModule[1] !== toModule[1]) {
-        const throughIndex = to === `modules/${toModule[1]}/index.ts`;
-        // A page is mounted, not called: the router names the page file so a lazy route loads one screen and not
-        // the module's whole surface. Nothing else outside a module may name a file inside it.
-        const mounted = to.startsWith(`modules/${toModule[1]}/pages/`) && from.startsWith("app/");
-        if (!throughIndex && !mounted) {
-          throw new Error(`${from} imports ${to} instead of modules/${toModule[1]}/index.ts`);
-        }
-      }
-      if (/^(shared|design-system)\//.test(from) && /^(app|modules)\//.test(to)) {
-        throw new Error(`${from} cannot depend on ${to}`);
-      }
+      const problem = boundaryViolation(from, to);
+      if (problem) throw new Error(problem);
       return to;
     }));
   }
@@ -71,4 +87,16 @@ it("keeps local source imports resolvable, acyclic and within the dependency dir
     visited.add(path);
   }
   for (const path of paths) walk(path);
+});
+
+it("refuses the directions the boundary names", () => {
+  expect(boundaryViolation("modules/projects/pages/ProjectOverviewPage.tsx", "app/layouts/workspace.tsx")).toMatch(
+    /a module cannot depend on the app shell/,
+  );
+  expect(boundaryViolation("shared/ui/layout/workspace.tsx", "modules/projects/api.ts")).toMatch(/cannot depend on/);
+  expect(boundaryViolation("modules/projects/pages/ProjectOverviewPage.tsx", "modules/assessments/hooks.ts")).toMatch(
+    /instead of modules\/assessments\/index.ts/,
+  );
+  expect(boundaryViolation("modules/projects/pages/ProjectOverviewPage.tsx", "modules/assessments/index.ts")).toBe(null);
+  expect(boundaryViolation("app/router/router.tsx", "modules/assessments/pages/CoveragePage.tsx")).toBe(null);
 });
