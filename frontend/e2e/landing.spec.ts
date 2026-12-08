@@ -85,3 +85,18 @@ test("opens account creation and password reset directly", async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?mode=reset$/);
   await expect(page.getByRole("heading", { level: 1, name: "Reset password" })).toBeVisible();
 });
+
+test("presents both auth forms on a phone without animated artwork", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/login");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Sign in", exact: true })).toBeInViewport();
+  await expect(main.locator("img, canvas")).toHaveCount(0);
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await expect(main.getByRole("heading", { name: "Create account", exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Create account", exact: true })).toBeInViewport();
+  await expect(main.locator("img, canvas")).toHaveCount(0);
+  expect(await main.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
