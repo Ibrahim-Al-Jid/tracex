@@ -1,0 +1,84 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { cancelScan, createScan, getScanStatus, listScans, type ScanBody, type ScanList } from "../../../shared/api/client";
+import { useApiClient } from "../../../shared/api/useApiClient";
+import { readEveryPage } from "../../../shared/utilities/pages";
+import { useSession } from "../../authentication/session";
+
+export const scanKeys = {
+  list: (account: string, projectId: string) => ["account", account, "projects", projectId, "scans"] as const,
+  status: (account: string, projectId: string, scanId: string) => ["account", account, "projects", projectId, "scans", scanId] as const,
+};
+
+const LIVE = new Set(["queued", "running"]);
+
+/**
+ * Every review of the project, newest first. The API pages them oldest first, so the pages are read to the end and put
+ * in the order the screens read: a default review, or the latest review on the overview, is the newest one, not the
+ * first one the API happens to answer with.
+ */
+export function useScans(projectId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: scanKeys.list(account_id, projectId),
+    queryFn: async () => {
+      const items = await readEveryPage((cursor) => listScans(client, projectId, { cursor }));
+      return { items: items.reverse(), next_cursor: null };
+    },
+  });
+}
+
+/** Polls only while the run can still change, so a finished scan stops costing requests (and reload parity is the same query). */
+export function useScanStatus(projectId: string, scanId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  const status = useQuery({
+    queryKey: scanKeys.status(account_id, projectId, scanId),
+    queryFn: () => getScanStatus(client, projectId, scanId),
+    // Same guard as the report: a screen that has not got a review yet asks for nothing rather than for `/scans//`.
+    enabled: projectId !== "" && scanId !== "",
+    refetchInterval: (query) => (query.state.data && LIVE.has(query.state.data.state) ? 2000 : false),
+  });
+  const scan = status.data;
+
+  useEffect(() => {
+    if (!scan || LIVE.has(scan.state)) return;
+    // Results and evidence often open before the scan list's cache expires.
+    const key = scanKeys.list(account_id, projectId);
+    const list = qc.getQueryData<ScanList>(key);
+    if (!list?.items.some((item) => item.scan_id === scan.scan_id && LIVE.has(item.state))) return;
+    qc.setQueryData<ScanList>(key, {
+      ...list,
+      items: list.items.map((item) => item.scan_id === scan.scan_id
+        ? { ...item, state: scan.state, ended_at: scan.ended_at, message: scan.message }
+        : item),
+    });
+  }, [account_id, projectId, qc, scan]);
+
+  return status;
+}
+
+export function useCreateScan(projectId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ScanBody) => createScan(client, projectId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: scanKeys.list(account_id, projectId) }),
+  });
+}
+
+export function useCancelScan(projectId: string, scanId: string) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => cancelScan(client, projectId, scanId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: scanKeys.status(account_id, projectId, scanId) });
+      void qc.invalidateQueries({ queryKey: scanKeys.list(account_id, projectId) });
+    },
+  });
+}
