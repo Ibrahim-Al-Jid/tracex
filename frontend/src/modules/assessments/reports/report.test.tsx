@@ -285,7 +285,8 @@ describe("report screen (B3)", () => {
     setup("/projects/p1/reviews/s9", {
       "GET /v1/projects/p1/scans/s9/report": json(409, { code: "report_not_ready", message: "The report is not ready yet." }),
     });
-    expect(await screen.findByRole("alert")).toHaveTextContent("still running");
+    const waiting = await screen.findByText(/still running/);
+    expect(waiting.closest('[role="status"]')).not.toBeNull();
   });
 
   it("says the report could not be read", async () => {

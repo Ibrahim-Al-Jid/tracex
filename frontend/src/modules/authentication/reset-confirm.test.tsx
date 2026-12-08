@@ -72,7 +72,8 @@ describe("reset confirm", () => {
   it("says the link is incomplete when the address carries no token", () => {
     const { calls } = setup("/reset/confirm", {});
     expect(screen.getByRole("heading", { name: "Reset link is incomplete" })).toBeInTheDocument();
-    expect(screen.getByRole("alert").textContent).toContain("no reset token");
+    const missing = screen.getByText(/no reset token/);
+    expect(missing.closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
     expect(calls).toEqual([]);
   });

@@ -49,11 +49,17 @@ export function ReviewWorkspacePage() {
         {breadcrumb}
         <PageHeader title="Review results" titleId="review-h" />
         <ProjectTabs projectId={projectId} />
-        <p role="alert" className="tx-panel mt-4 p-4 text-sm text-fg-muted">
-          {q.error.code === "report_not_ready"
-            ? "This review is still running. Its results appear here when it finishes."
-            : "This review finished without a stored report, so there are no results to read."}
-        </p>
+        <ErrorNotice
+          variant="banner"
+          tone="muted"
+          live="status"
+          className="mt-4"
+          message={
+            q.error.code === "report_not_ready"
+              ? "This review is still running. Its results appear here when it finishes."
+              : "This review finished without a stored report, so there are no results to read."
+          }
+        />
         <p className="mt-3 text-xs">
           <Link to={`/projects/${projectId}/scans/${scanId}`} className="inline-flex min-h-6 items-center text-fg-muted underline hover:text-fg">
             See what this review is doing
@@ -106,9 +112,12 @@ export function ReviewWorkspacePage() {
         }
       />
       <ProjectTabs projectId={projectId} />
-      {download.isError && <p role="alert" className="mt-2 text-xs text-danger">
-        The {download.variables?.toUpperCase()} export could not be downloaded. Try again.
-      </p>}
+      {download.isError && (
+        <ErrorNotice
+          className="mt-2 text-xs"
+          message={`The ${download.variables?.toUpperCase()} export could not be downloaded. Try again.`}
+        />
+      )}
 
       <details className="tx-panel mt-4 px-4 py-2 text-xs text-fg-subtle">
         <summary className="min-h-6 cursor-pointer pt-1 text-fg-muted">Source and provenance</summary>
