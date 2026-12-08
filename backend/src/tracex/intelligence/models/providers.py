@@ -397,9 +397,11 @@ class OpenRouterProvider:
 
     async def generate(self, key: str, payload: ProviderInput, timeout: float) -> ProviderOutput:
         upstream = payload.profile.openrouter_upstream
-        if upstream is None:
-            raise ValueError("OpenRouter models require a configured upstream.")
-        policy: dict[str, object] = {"only": [upstream], "allow_fallbacks": False, "require_parameters": True}
+        policy: dict[str, object] = {"allow_fallbacks": False, "require_parameters": True}
+        if upstream is not None:
+            policy["only"] = [upstream]
+        if payload.profile.free or payload.model.endswith(":free"):
+            policy["max_price"] = {"prompt": 0, "completion": 0, "request": 0}
         if self.require_zero_data_retention:
             policy["data_collection"] = "deny"
             policy["zdr"] = True

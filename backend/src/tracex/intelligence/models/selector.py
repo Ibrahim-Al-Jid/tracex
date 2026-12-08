@@ -25,6 +25,10 @@ class ModelProfile(Contract):
     input_cost_per_million_tokens: Decimal | None = Field(default=None, ge=0)
     output_cost_per_million_tokens: Decimal | None = Field(default=None, ge=0)
 
+    @property
+    def free(self) -> bool:
+        return self.input_cost_per_million_tokens == 0 and self.output_cost_per_million_tokens == 0
+
     @model_validator(mode="after")
     def validate_options(self) -> Self:
         if self.thinking_budget is not None and self.thinking_level is not None:
@@ -58,10 +62,10 @@ class ModelSelector:
             raise ValueError("OpenRouter models require a configured upstream.")
         self.profiles = profiles
 
-    def select(self, request: GenerationRequest) -> tuple[str, ModelProfile, int, float, float | None]:
+    def select(self, request: GenerationRequest, pinned: ModelProfile | None = None) -> tuple[str, ModelProfile, int, float, float | None]:
         models = self.profiles[request.provider].models
         model = request.model if request.model is not None else next(iter(models))
-        profile = models[model]
+        profile = pinned if pinned is not None else models[model]
         limit = request.max_output_tokens if request.max_output_tokens is not None else profile.max_output_tokens
         temperature = request.temperature if request.temperature is not None else profile.temperature
         if limit > profile.max_output_tokens or (temperature is not None and not profile.allow_temperature):

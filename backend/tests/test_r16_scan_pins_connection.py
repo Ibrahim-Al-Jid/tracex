@@ -9,6 +9,10 @@ from __future__ import annotations
 from sqlalchemy import text
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  (fixtures used as arguments)
 
+from tracex.intelligence.models.gateway import ModelGateway
+from tracex.intelligence.models.selector import ModelProfile
+from tracex.modules.model_connections.selection import pinned_for_run
+
 
 def _ready_connection(engine, project_id) -> object:
     with engine.begin() as c:
@@ -37,6 +41,30 @@ def test_a_scan_pins_the_connection_it_names_and_only_that(env):  # noqa: ANN001
                 headers={**h, "Idempotency-Key": "key-r16-named"})
     assert r.status_code == 202
     assert _pinned(eng, pid) == connection_id
+
+
+def test_selected_provider_model_is_validated_and_pinned_for_worker(env, monkeypatch):  # noqa: F811
+    eng, _, login = env
+    cl, h = login("pick-model")
+    pid, aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    connection_id = _ready_connection(eng, pid)
+    profile = ModelProfile(max_output_tokens=1024, timeout_seconds=21)
+
+    async def catalogue(_gateway, connection):
+        assert connection.id == connection_id
+        return {"gpt-example": profile}
+
+    monkeypatch.setattr(ModelGateway, "catalogue", catalogue)
+    url = f"/v1/projects/{pid}/scans"
+    body = {"asset_id": aid, "model_connection_id": str(connection_id), "model_id": "not-in-catalogue"}
+    assert cl.post(url, json=body, headers=h).status_code == 422
+    created = cl.post(url, json={**body, "model_id": "gpt-example"}, headers=h)
+    assert created.status_code == 202, created.text
+    with eng.connect() as conn:
+        run_id = conn.execute(text("SELECT id FROM review_runs WHERE review_id=:id"),
+                              {"id": created.json()["scan_id"]}).scalar_one()
+    pinned = pinned_for_run(eng, pid, run_id)
+    assert pinned is not None and pinned.selected_model == "gpt-example" and pinned.selected_profile == profile
 
 
 def test_a_scan_that_names_no_connection_uses_none_even_when_the_account_has_a_ready_one(env):  # noqa: ANN001, F811

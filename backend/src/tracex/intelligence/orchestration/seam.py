@@ -60,7 +60,7 @@ def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnectio
 
         return generate
 
-    return SpecialistSeam(generate_for, RunModel(connection.provider, None), share_code=share_code,
+    return SpecialistSeam(generate_for, RunModel(connection.provider, connection.selected_model), share_code=share_code,
                           share_code_source=share_code_source)
 
 
