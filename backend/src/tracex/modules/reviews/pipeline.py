@@ -48,7 +48,7 @@ from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles,
 from tracex.modules.findings import lifecycle, service
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
-from tracex.modules.reviews import recovery, stages
+from tracex.modules.reviews import projection, recovery, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
@@ -63,7 +63,7 @@ from tracex.modules.risk.policy import assess
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
-REPORT_SCHEMA = "report-3"
+REPORT_SCHEMA = projection.REPORT_SCHEMA  # the body itself is built in projection.py; this names it here
 #: The stored row's numeric form of REPORT_SCHEMA. It moves with the string: the reports table says 2 when the body says
 #: report-2, so a reader can tell a body written before the names were recorded from one written after.
 REPORT_SCHEMA_VERSION = 3
@@ -1072,27 +1072,6 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
                 "code blocks: " + ", ".join(f"{count} finding(s) show no block ({reason})"
                                             for reason, count in sorted(not_shown.items()))
                 + "; a block is shown only when the code still matches the digest recorded for that file at scan time")
-        payload = {"schema_version": REPORT_SCHEMA, "run_id": str(r), "scan_id": str(scan_id),
-                   # Recorded now, so a report renders the names it was scanned under even after a rename.
-                   "project": {"id": str(p), "name": project_name},
-                   "asset": {"id": str(ctx.asset_id), "identifier": asset_name},
-                   "status": "partial" if partial else "completed", "generated_at": now.isoformat(),
-                   "snapshot_digest": snap.normalized_digest,
-                   # The artifact version this run read, so a scan can be tied to the exact source version it reviewed.
-                   # The normalized digest alone does not do it: inventory rows are keyed by artifact version, and two
-                   # uploads can normalize to the same digest. It is written here, from the version this attempt opened,
-                   # rather than derived from the asset later, where a newer upload would silently repoint it.
-                   "artifact_version_id": str(ctx.av_id),
-                   "scopes": [{"scope_id": str(scope), "asset_id": str(ctx.asset_id), "perspective": "source"}],
-                   "findings": sorted(occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"],
-                                                                  o["locator"].get("start_line", 0), o["fingerprint"])),
-                   "coverage": {"counts": dict(sorted(counts.items())),
-                                "records": sorted(coverage_records, key=lambda x: x["check_id"])},
-                   "not_applicable": inapplicable,
-                   "exclusions": plan.exclusions + list(snap.exclusions),
-                   "comparison": comparison,
-                   "limitations": limitations, "partial": partial, "code_index": index.summary(),
-                   "manifest": manifest_ref}
         # The static answers that stood in for model judgment (D4's fallback, surfaced at review level): marked
         # degraded, with the fixed safe message and the model accounting of the failed request. Model units carry
         # theirs (D6); the specialists and the reviewer carry theirs here, because a run that dispatched them through
@@ -1105,10 +1084,16 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
                        "degraded": True, "model_calls": a.fallback.model_calls,
                        "charged_tokens": a.fallback.charged_tokens}
                       for a in analysis.agents if a.fallback is not None]
-        payload["fallbacks"] = sorted(fallbacks, key=lambda f: f["unit"])
-        payload["model"] = _model_summary(c, p, r)
-        body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        digest = hashlib.sha256(body.encode()).hexdigest()
+        body = projection.build_body(projection.ReportInputs(
+            run_id=str(r), scan_id=str(scan_id), project_id=str(p), project_name=project_name,
+            asset_id=str(ctx.asset_id), asset_name=asset_name, artifact_version_id=str(ctx.av_id),
+            scope_id=str(scope), partial=partial, generated_at=now, snapshot_digest=snap.normalized_digest,
+            occurrences=occurrences, counts=counts, coverage_records=coverage_records,
+            inapplicable=inapplicable, exclusions=plan.exclusions + list(snap.exclusions),
+            comparison=comparison, limitations=limitations, code_index=index.summary(),
+            manifest=manifest_ref, fallbacks=fallbacks, model=_model_summary(c, p, r),
+        ))
+        digest = projection.body_digest(body)
         # The name a downloaded report gets is fixed here, not at download time: the day the body says it was
         # generated, and its number among that project's reports for that day. The project row is locked first so two
         # publishes for one project serialise instead of reading the same highest number; the unique index on
