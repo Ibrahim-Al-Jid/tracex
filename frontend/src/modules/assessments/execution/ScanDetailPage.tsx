@@ -1,3 +1,5 @@
+import { useId, useState } from "react";
+import { Dialog } from "../../../shared/ui/overlays/dialog";
 // Owner 2, B2: one scan, stage by stage (TRX-05).
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router";
@@ -18,6 +20,8 @@ export function ScanDetailPage() {
   const project = useProject(projectId);
   const q = useScanStatus(projectId, scanId);
   const cancel = useCancelScan(projectId, scanId);
+  const [confirmingScan, setConfirmingScan] = useState<string | null>(null);
+  const cancelHeading = useId();
 
   // The page's own shape while it loads: a header line, the tabs, and the activity panel with its rows. A bare
   // "Loading…" jumped the layout on every arrival, so the review appeared to move when it had not.
@@ -75,7 +79,7 @@ export function ScanDetailPage() {
         actions={
           <>
             {live && (
-              <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+              <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => setConfirmingScan(scanId)}>
                 {cancel.isPending ? "Cancelling..." : "Cancel scan"}
               </Button>
             )}
@@ -90,6 +94,19 @@ export function ScanDetailPage() {
         }
       />
       <ProjectTabs projectId={projectId} />
+
+      {live && confirmingScan === scanId && (
+        <Dialog open onClose={() => setConfirmingScan(null)} labelledBy={cancelHeading} variant="alert">
+          <div className="p-5 sm:p-6">
+            <h2 id={cancelHeading} className="text-lg font-semibold">Cancel this scan?</h2>
+            <p className="mt-2 text-sm text-fg-muted">TraceX will ask the worker to stop this review. The scan stays in the project history.</p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" autoFocus onClick={() => setConfirmingScan(null)}>Keep reviewing</Button>
+              <Button type="button" variant="danger" onClick={() => { setConfirmingScan(null); cancel.mutate(); }}>Confirm cancellation</Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
 
       <ScanProgress scan={s} live={live} cancellationError={cancel.error} />
       <AgentActivity agents={s.agents} />

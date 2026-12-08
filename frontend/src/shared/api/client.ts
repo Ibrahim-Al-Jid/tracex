@@ -63,10 +63,10 @@ export class ApiClient {
     return this.request<T>("GET", path, undefined, {}, false, signal);
   }
 
-  async getDocument(path: string): Promise<Blob> {
+  async getDocument(path: string, accept = "application/json"): Promise<Blob> {
     assertSameOrigin(path);
     const signal = this.sessionSignal;
-    const res = await this.fetchImpl(path, { credentials: "same-origin", headers: { Accept: "application/json" }, signal });
+    const res = await this.fetchImpl(path, { credentials: "same-origin", headers: { Accept: accept }, signal });
     signal.throwIfAborted();
     if (!res.ok) throw new Error(`export_failed_${res.status}`);
     const blob = await res.blob();

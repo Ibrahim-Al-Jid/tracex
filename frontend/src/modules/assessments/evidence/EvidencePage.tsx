@@ -1,3 +1,4 @@
+import "./evidence.css";
 // Owner 2, B3: the evidence explorer of one review (REQ-010). Every row is a locator and a content digest the review
 // stored; opening one reads it back from its own route, so what is shown is what was stored, not a re-render of it.
 import { ChevronRight, Fingerprint } from "lucide-react";

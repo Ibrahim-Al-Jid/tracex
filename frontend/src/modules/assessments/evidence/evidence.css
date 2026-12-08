@@ -1,0 +1,24 @@
+.tx-evidence-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.tx-evidence-grid:not(:empty) {
+  margin-top: 1.25rem;
+}
+
+.tx-project-row[data-selected="true"] {
+  background: var(--color-accent-soft);
+}
+
+@media (min-width: 75rem) {
+  .tx-evidence-grid[data-detail="true"] {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .tx-evidence-detail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

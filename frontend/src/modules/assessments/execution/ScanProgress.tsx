@@ -1,3 +1,4 @@
+import "./progress.css";
 import { Ban, CheckCircle2, CircleDashed, Loader2, MinusCircle, XCircle } from "lucide-react";
 import { describeError } from "../../../shared/utilities/errors";
 import type { ScanStatus, StageState } from "./api";

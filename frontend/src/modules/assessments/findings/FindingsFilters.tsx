@@ -28,7 +28,7 @@ export function FindingsFilters({ filter, severity, check, file, severities, che
               id="findings-filter"
               value={filter}
               onChange={(e) => setParam("show", e.target.value === "all" ? "" : e.target.value)}
-              className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+              className="tx-native-select h-8 px-2 text-xs"
             >
               {FINDING_FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
@@ -39,7 +39,7 @@ export function FindingsFilters({ filter, severity, check, file, severities, che
               id="findings-severity"
               value={severity}
               onChange={(e) => setParam("severity", e.target.value)}
-              className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+              className="tx-native-select h-8 px-2 text-xs"
             >
               <option value="">Any severity</option>
               {severities.map((v) => <option key={v} value={v}>{v}</option>)}
@@ -51,7 +51,7 @@ export function FindingsFilters({ filter, severity, check, file, severities, che
               id="findings-check"
               value={check}
               onChange={(e) => setParam("check", e.target.value)}
-              className="h-8 rounded-md border border-border-control bg-surface px-2 text-xs text-fg"
+              className="tx-native-select h-8 px-2 text-xs"
             >
               <option value="">Any check</option>
               {checks.map((v) => <option key={v} value={v}>{v}</option>)}
