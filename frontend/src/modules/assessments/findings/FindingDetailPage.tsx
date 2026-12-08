@@ -88,7 +88,7 @@ export function FindingDetailPage() {
       )}
 
       {finding.isError && !(finding.error instanceof ApiError && finding.error.status === 404) && (
-        <ErrorNotice className="mt-4" message={describeError(finding.error)} onRetry={() => void finding.refetch()} />
+        <ErrorNotice variant="banner" className="mt-4" message={describeError(finding.error)} onRetry={() => void finding.refetch()} />
       )}
 
       {finding.isSuccess && (

@@ -8,6 +8,7 @@ import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
 import { describeError } from "../../shared/utilities/errors";
 import { useConnectionMutations, useModelProviders } from "./hooks";
+import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
 const schema = z.object({
   provider: z.string().trim().min(1, "Enter a provider.").max(40),
@@ -63,15 +64,15 @@ export function ConnectionForm({ onReady }: { onReady?: (id: string) => void }) 
             The provider list could not be read, so no provider can be chosen: {describeError(providers.error)}
           </p>
         )}
-        {errors.provider && <p role="alert" className="mt-1 text-xs text-danger">{errors.provider.message}</p>}
+        {errors.provider && <ErrorNotice className="mt-1 text-xs" message={errors.provider.message} />}
       </div>
       <div>
         <Label htmlFor="api-key">API key</Label>
         <Input id="api-key" type="password" autoComplete="off" aria-describedby="api-key-hint" {...register("api_key")} />
         <p id="api-key-hint" className="mt-1 text-xs text-fg-subtle">At least 8 characters. The key is never stored in this browser.</p>
-        {errors.api_key && <p role="alert" className="mt-1 text-xs text-danger">{errors.api_key.message}</p>}
+        {errors.api_key && <ErrorNotice className="mt-1 text-xs" message={errors.api_key.message} />}
       </div>
-      {saveError && <p role="alert" className="text-xs text-danger">{saveError}</p>}
+      {saveError && <ErrorNotice className="text-xs" message={saveError} />}
       <Button type="submit" disabled={create.isPending || verify.isPending}>
         {verify.isPending ? "Verifying…" : "Add connection"}
       </Button>

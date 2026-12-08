@@ -34,7 +34,7 @@ export function CoverageFiles({ report, inventory }: {
 
       {versionId !== "" && inventory.isPending && <LoadingBlock label="Loading the files…" rows={4} className="mt-2" />}
       {inventory.isError && (
-        <ErrorNotice className="mt-2" message={describeError(inventory.error)} onRetry={() => void inventory.refetch()} />
+        <ErrorNotice variant="banner" className="mt-2" message={describeError(inventory.error)} onRetry={() => void inventory.refetch()} />
       )}
       {versionId !== "" && inventory.isSuccess && files.length === 0 && (
         <EmptyState

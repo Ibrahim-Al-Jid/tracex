@@ -18,6 +18,7 @@ import { useProject } from "../hooks";
 import { ProjectLifecycle } from "../ProjectLifecycle";
 import { ProjectTabs } from "../ProjectTabs";
 import { refusalFor, restoreWindowFor } from "../restore-window";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function ProjectOverviewPage() {
   const { projectId = "" } = useParams();
@@ -53,9 +54,9 @@ function ProjectOverview({ projectId }: { projectId: string }) {
     );
   }
   if (project.error instanceof ApiError && project.error.status === 404) {
-    return <p role="alert">This project does not exist or you do not have access.</p>;
+    return <ErrorNotice message="This project does not exist or you do not have access." />;
   }
-  if (project.isError) return <p role="alert">{describeError(project.error)}</p>;
+  if (project.isError) return <ErrorNotice message={describeError(project.error)} />;
 
   const p = project.data;
   const uploads = artifacts.data?.items ?? [];

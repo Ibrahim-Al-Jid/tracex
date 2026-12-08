@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { describeError } from "../../../shared/utilities/errors";
 import type { useGitHubIntake } from "./useGitHubIntake";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function GitHubImportSummary({ projectId, repository, result }: {
   projectId: string;
@@ -10,7 +11,7 @@ export function GitHubImportSummary({ projectId, repository, result }: {
   return (
     <>
       {result.isPending && <p role="status" className="mt-3 text-xs text-fg-muted">Reading {repository} from GitHub…</p>}
-      {result.isError && <p role="alert" className="mt-3 text-xs text-danger">{describeError(result.error)}</p>}
+      {result.isError && <ErrorNotice className="mt-3 text-xs" message={describeError(result.error)} />}
       {result.isSuccess && (
         <div role="status" className="mt-3 rounded-md border border-ok/40 bg-ok-soft px-3 py-2 text-xs text-ok">
           <p>

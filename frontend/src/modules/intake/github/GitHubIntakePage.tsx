@@ -13,6 +13,7 @@ import { useAssets } from "../assets/hooks";
 import { GitHubAccountsPanel } from "./GitHubAccountsPanel";
 import { GitHubRepositoryForm } from "./GitHubRepositoryForm";
 import { useGitHubIntake } from "./useGitHubIntake";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function GitHubIntakePage() {
   const { projectId = "" } = useParams();
@@ -23,9 +24,9 @@ export function GitHubIntakePage() {
 
   if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
   if (project.error instanceof ApiError && project.error.status === 404) {
-    return <p role="alert">This project does not exist or you do not have access.</p>;
+    return <ErrorNotice message="This project does not exist or you do not have access." />;
   }
-  if (project.isError) return <p role="alert">{describeError(project.error)}</p>;
+  if (project.isError) return <ErrorNotice message={describeError(project.error)} />;
 
   return (
     <section aria-labelledby="intake-h">

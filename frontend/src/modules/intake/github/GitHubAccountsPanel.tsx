@@ -7,6 +7,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { gitHubInstallPath } from "./api";
 import { githubErrorMessage } from "./hooks";
 import type { useGitHubIntake } from "./useGitHubIntake";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function GitHubAccountsPanel({ projectId, state }: { projectId: string; state: ReturnType<typeof useGitHubIntake> }) {
   const { active, connected, available, accounts, returnedConnection, returnError, chosen, nameFor } = state;
@@ -20,13 +21,13 @@ export function GitHubAccountsPanel({ projectId, state }: { projectId: string; s
         <Button asChild size="sm">
           <a href={gitHubInstallPath(projectId)}>Connect GitHub</a>
         </Button>
-        {returnError && <p role="alert" className="text-sm text-danger">{githubErrorMessage(returnError)}</p>}
+        {returnError && <ErrorNotice className="text-sm" message={githubErrorMessage(returnError)} />}
         {returnedConnection !== null && returnError === null && chosen !== null && (
           <p role="status" className="text-sm text-ok">GitHub is connected. Choose a repository to import.</p>
         )}
       </div>
       {available.isPending && <LoadingBlock label="Loading the GitHub accounts…" rows={3} className="px-4 py-3" />}
-      {available.isError && !returnError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(available.error)}</p>}
+      {available.isError && !returnError && <ErrorNotice className="px-4 py-3 text-sm" message={describeError(available.error)} />}
       {available.isSuccess && accounts.length === 0 && active.length === 0 && (
         <p className="px-4 py-4 text-sm text-fg-muted">No GitHub account has given TraceX access yet.</p>
       )}

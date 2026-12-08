@@ -6,6 +6,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { githubErrorMessage, useAvailableGitHubInstallations, useGitHubInstallations } from "./hooks";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function GitHubSection() {
   const [params] = useSearchParams();
@@ -21,11 +22,11 @@ export function GitHubSection() {
       </h2>
       <p className="text-sm text-fg-muted">Connect your account to import the repositories you grant access to.</p>
       <Button asChild size="sm"><a href={gitHubInstallPath()}>Connect GitHub</a></Button>
-      {error && <p role="alert" className="text-sm text-danger">{githubErrorMessage(error)}</p>}
+      {error && <ErrorNotice className="text-sm" message={githubErrorMessage(error)} />}
       {params.has("github_connection") && !error && <p role="status" className="text-sm text-ok">GitHub is connected.</p>}
       {connections.isPending && <LoadingBlock label="Loading GitHub accounts…" rows={2} />}
       {!error && (connections.isError || accounts.isError) && (
-        <p role="alert" className="text-sm text-danger">{describeError(connections.error ?? accounts.error)}</p>
+        <ErrorNotice className="text-sm" message={describeError(connections.error ?? accounts.error)} />
       )}
       {connections.isSuccess && rows.length === 0 && <p className="text-sm text-fg-muted">No GitHub accounts connected.</p>}
       {rows.length > 0 && (

@@ -5,6 +5,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { describeError } from "../../../shared/utilities/errors";
 import type { useEvidenceRow } from "./hooks";
 import { locatorText } from "./locator";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function EvidenceDetails({ detail, panelRef, onClose, copy }: {
   detail: ReturnType<typeof useEvidenceRow>;
@@ -22,10 +23,10 @@ export function EvidenceDetails({ detail, panelRef, onClose, copy }: {
       </div>
       {detail.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading evidence…</p>}
       {detail.error instanceof ApiError && detail.error.status === 404 && (
-        <p role="alert" className="mt-2 text-sm text-fg-muted">This evidence row does not belong to this review.</p>
+        <ErrorNotice className="mt-2 text-sm" tone="muted" message="This evidence row does not belong to this review." />
       )}
       {detail.isError && !(detail.error instanceof ApiError && detail.error.status === 404) && (
-        <p role="alert" className="mt-2 text-sm text-danger">{describeError(detail.error)}</p>
+        <ErrorNotice className="mt-2 text-sm" message={describeError(detail.error)} />
       )}
       {detail.isSuccess && (
         <dl className="mt-3 space-y-3 rounded-lg bg-canvas p-4 text-xs">

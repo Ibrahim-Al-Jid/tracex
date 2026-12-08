@@ -12,6 +12,7 @@ import { Label } from "../../shared/ui/forms/label";
 import { useApiClient } from "../../shared/api/useApiClient";
 import { clearAccountData, sessionKey } from "./session-cache";
 import { describeError } from "../../shared/utilities/errors";
+import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
 // Client validation is feedback only. The server enforces the rules (12 to 128 characters).
 const email = z.string().trim().min(1, "Enter your email.").email("Enter a valid email.");
@@ -72,13 +73,13 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
             <Label htmlFor="auth-name">Name</Label>
             <Input id="auth-name" autoComplete="name" placeholder="Optional" aria-describedby={errors.display_name ? "auth-name-error" : undefined}
               aria-invalid={errors.display_name ? true : undefined} {...register("display_name")} />
-            {errors.display_name && <p id="auth-name-error" role="alert" className="mt-1 text-sm text-danger">{errors.display_name.message}</p>}
+            {errors.display_name && <ErrorNotice id="auth-name-error" className="mt-1 text-sm" message={errors.display_name.message} />}
           </div>
           <div>
             <Label htmlFor="auth-username">Username</Label>
             <Input id="auth-username" autoComplete="username" autoCapitalize="none" aria-describedby={errors.username ? "auth-username-error" : undefined}
               aria-invalid={errors.username ? true : undefined} {...register("username")} />
-            {errors.username && <p id="auth-username-error" role="alert" className="mt-1 text-sm text-danger">{errors.username.message}</p>}
+            {errors.username && <ErrorNotice id="auth-username-error" className="mt-1 text-sm" message={errors.username.message} />}
           </div>
         </>
       )}
@@ -86,7 +87,7 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
         <Label htmlFor="auth-email">{mode === "signin" ? "Username or email" : "Email"}</Label>
         <Input id="auth-email" type={mode === "signin" ? "text" : "email"} autoComplete={mode === "signin" ? "username" : "email"}
           autoCapitalize="none" aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? "auth-email-error" : undefined} {...register("email")} />
-        {errors.email && <p id="auth-email-error" role="alert" className="mt-1 text-sm text-danger">{errors.email.message}</p>}
+        {errors.email && <ErrorNotice id="auth-email-error" className="mt-1 text-sm" message={errors.email.message} />}
       </div>
       {mode !== "reset" && (
         <div>
@@ -104,11 +105,11 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
             </button>
           </div>
           {errors.password
-            ? <p id="auth-password-error" role="alert" className="mt-1 text-sm text-danger">{errors.password.message}</p>
+            ? <ErrorNotice id="auth-password-error" className="mt-1 text-sm" message={errors.password.message} />
             : mode === "register" && <p id="auth-password-hint" className="mt-1 text-xs text-fg-muted">12 to 128 characters.</p>}
         </div>
       )}
-      {error !== null && <p role="alert" className="mt-1 text-sm text-danger">{describeError(error)}</p>}
+      {error !== null && <ErrorNotice className="mt-1 text-sm" message={describeError(error)} />}
       {notice !== null && <p role="status" className="mt-1 text-sm">{notice}</p>}
       <Button type="submit" className="auth-submit" disabled={isSubmitting}>
         {isSubmitting ? { signin: "Signing in…", register: "Creating account…", reset: "Sending request…" }[mode] : title}

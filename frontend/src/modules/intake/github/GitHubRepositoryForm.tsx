@@ -6,6 +6,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { Label } from "../../../shared/ui/forms/label";
 import { GitHubImportSummary } from "./GitHubImportSummary";
 import type { useGitHubIntake } from "./useGitHubIntake";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const selectClass =
   "tx-native-select block h-9 w-full px-2 text-sm focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
@@ -70,7 +71,7 @@ export function GitHubRepositoryForm({ projectId, state }: { projectId: string; 
           {chosen !== null && repositoryList.isSuccess && repositoryList.data.items.length === 0 && (
             <p className="mt-1 text-xs text-fg-subtle">This installation can read no repositories. Grant it access on GitHub, then reconnect.</p>
           )}
-          {repositoryProblem !== null && <p role="alert" className="mt-1 text-xs text-danger">{repositoryProblem}</p>}
+          {repositoryProblem !== null && <ErrorNotice className="mt-1 text-xs" message={repositoryProblem} />}
         </div>
 
         <div className="max-w-md">
@@ -94,11 +95,11 @@ export function GitHubRepositoryForm({ projectId, state }: { projectId: string; 
             ))}
           </select>
           <p id={`${refId}-hint`} className="mt-1 text-xs text-fg-subtle">The branch or tag to read. The commit it names is resolved before anything is imported.</p>
-          {refs.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(refs.error)}</p>}
+          {refs.isError && <ErrorNotice className="mt-1 text-xs" message={describeError(refs.error)} />}
           {selectedRepository !== null && resolved.isPending && (
             <p role="status" className="mt-1 text-xs text-fg-muted">Resolving the commit…</p>
           )}
-          {resolved.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(resolved.error)}</p>}
+          {resolved.isError && <ErrorNotice className="mt-1 text-xs" message={describeError(resolved.error)} />}
           {resolved.isSuccess && (
             // The date is the committer date GitHub reports; a payload without one says the commit and nothing else.
             <p className="mt-1 text-xs text-fg-muted">

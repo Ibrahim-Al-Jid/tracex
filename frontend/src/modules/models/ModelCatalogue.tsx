@@ -4,6 +4,7 @@ import { Label } from "../../shared/ui/forms/label";
 import { describeError } from "../../shared/utilities/errors";
 import { useAccount, useAccountMutations } from "../account/hooks";
 import { useModelCatalogue } from "./hooks";
+import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
 export function PreferredModelCatalogue({ connectionId }: { connectionId: string }) {
   const account = useAccount();
@@ -28,7 +29,7 @@ export function PreferredModelCatalogue({ connectionId }: { connectionId: string
         )}
         {model !== null && model === current && <span role="status" className="text-xs text-ok">Account default</span>}
       </div>
-      {defaultModel.isError && <p role="alert" className="text-xs text-danger">{describeError(defaultModel.error)}</p>}
+      {defaultModel.isError && <ErrorNotice className="text-xs" message={describeError(defaultModel.error)} />}
     </div>
   );
 }
@@ -58,7 +59,7 @@ export function ModelCatalogue({
       {models.isPending && <p role="status" className="text-fg-muted">Loading models…</p>}
       {models.isError && (
         <div>
-          <p role="alert" className="text-danger">{describeError(models.error)}</p>
+          <ErrorNotice message={describeError(models.error)} />
           <Button type="button" variant="outline" size="sm" onClick={() => void models.refetch()}>Retry model list</Button>
         </div>
       )}
