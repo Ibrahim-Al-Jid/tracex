@@ -177,6 +177,7 @@ def test_a_scan_of_a_github_import_matches_a_scan_of_the_same_upload(world):
     eng, store, stub, ready = world
     source = zipfile.ZipFile(io.BytesIO(fixture_zip("positive")))
     files = {n: source.read(n) for n in source.namelist() if not n.endswith("/")}
+    files["package.json"] = b'{"name":"fixture","version":"1.0.0"}'
     stub.archives[("acme/web", SHA)] = wrapped(files)
     cl, h, cid, pid, aid = ready()
     assert intake(cl, h, pid, aid, cid).status_code == 201
@@ -194,9 +195,21 @@ def test_a_scan_of_a_github_import_matches_a_scan_of_the_same_upload(world):
             job = leases.claim_next(c, "w1", NOW, 60)
         assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
         rep = cl.get(f"/v1/projects/{project}/scans/{sid}/report").json()
+        coverage = {entry["check_id"]: entry["state"] for entry in rep["coverage"]["records"]}
+        assert coverage["CAP-WK-003-npm-lifecycle-script"] == "executed"
         return sorted((f["weakness_id"], f["priority"]) for f in rep["findings"])
 
-    assert reviewed(pid, aid, "scan-gh-0001") == reviewed(up_pid, up_aid, "scan-up-0001") != []
+    expected = reviewed(pid, aid, "scan-gh-0001")
+    assert expected == reviewed(up_pid, up_aid, "scan-up-0001") != []
+    assert reviewed(pid, aid, "scan-gh-0002") == expected
+    assert reviewed(up_pid, up_aid, "scan-up-0002") == expected
+    for project in (pid, up_pid):
+        with eng.begin() as c:
+            count, digests, versions = c.execute(
+                text("SELECT count(rs.snapshot_id), count(DISTINCT ss.normalized_digest), count(DISTINCT ss.artifact_version_id) "
+                     "FROM run_scopes rs JOIN source_snapshots ss ON ss.project_id=rs.project_id AND ss.id=rs.snapshot_id "
+                     "WHERE rs.project_id=:p"), {"p": project}).one()
+        assert (count, digests, versions) == (2, 1, 1)
 
 
 # --- the real client against a fake transport ---------------------------------------------------
