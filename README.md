@@ -154,6 +154,34 @@ reads `engine/` and nothing else.
 
 ## Configuration
 
+### GitHub App
+
+Set both the **Callback URL** and the **Setup URL** on the GitHub App to
+`http://localhost:8080/v1/github/install/callback` for the local Compose stack. Leave GitHub's automatic OAuth-on-install
+option off so TraceX can manage the authorization and installation redirects. Grant read access to Contents and
+Metadata, and allow installation on other accounts if those users need to connect their own repositories.
+
+Put the GitHub App ID, slug, OAuth client ID and client secret in the corresponding `TRACEX_GITHUB_APP_*` settings in
+`.env`. Import the App private key into the server secret store and set `TRACEX_GITHUB_APP_KEY_REF` to its reference.
+For the local encrypted store, with the API already running, import a PEM from a private location using PowerShell:
+
+```powershell
+Get-Content -Raw -LiteralPath $env:TRACEX_GITHUB_PEM_PATH |
+  docker compose exec -T api python -c 'import sys; from tracex.core.settings import Settings; from tracex.intelligence.models.wiring import secret_store; print(secret_store(Settings()).put(sys.stdin.read()))'
+```
+
+Put the printed reference in `.env`, run `docker compose up -d api`, then run `docker compose restart web`.
+For a deployed site, use its HTTPS origin in both GitHub URLs.
+The browser flow connects the authenticated user's personal installation. The user selects repository access on GitHub
+and returns to the project without entering an installation number.
+
+### Model catalogue
+
+Add a provider key in **Settings → Models**. TraceX verifies the key and opens the text-model list. Choose a preferred
+model for this browser or pick one while starting a review. The scan records the model it will use. **Free models only**
+uses explicit zero pricing when the provider supplies it. OpenRouter's catalogue respects the deployment's existing
+zero-data-retention policy, so the free list can be empty.
+
 [.env.example](.env.example) lists the settings by name, with no values. Copy it to `.env`, which is git-ignored, or set
 the same names in your secret store. Password reset sends mail over SMTP. Outside development a reset is refused without
 `TRACEX_SMTP_HOST`, because there would be no delivery channel and the link would be discarded. In development, `TRACEX_DEV_LOG_RESET_TOKEN=true` writes the reset token to the server

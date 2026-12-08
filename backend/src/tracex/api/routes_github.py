@@ -19,8 +19,8 @@ from tracex.core.ids import new_token
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.core.settings import Settings
 from tracex.modules.assets import service as assets
-from tracex.modules.github_intake import service
-from tracex.modules.github_intake.client import AccessRevoked, GitHubClient
+from tracex.modules.github_intake import oauth, service
+from tracex.modules.github_intake.client import AccessRevoked, GitHubClient, GitHubUnavailable
 from tracex.security.authorization import Principal
 from tracex.security.session_policy import hash_token
 
@@ -43,7 +43,7 @@ def web_base(settings: Settings) -> str:
 
 def intake_url(base: str, project_id: Any, *, connection_id: str | None = None, error: str | None = None) -> str:
     """The intake screen the flow came from, saying either which connection was made or why none was."""
-    path = f"/projects/{project_id}/intake" if project_id is not None else "/projects"
+    path = f"/projects/{project_id}/intake" if project_id is not None else "/settings/github"
     if connection_id is not None:
         return f"{base}{path}?" + urlencode({"github_connection": connection_id})
     if error is not None:
@@ -125,8 +125,24 @@ class IntakeOut(BaseModel):
     ref: str
 
 
-def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: Callable[..., Principal]) -> None:
+def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: Callable[..., Principal], *,
+             trusted_client: bool = False) -> None:
     principal_dep, conn_dep = d.principal_dep, d.conn_dep
+    settings = d.settings
+    oauth_enabled = bool(settings.github_app_client_id and settings.github_app_client_secret.get_secret_value())
+    # An injected client can exercise intake without GitHub credentials. Public deployments always require OAuth.
+    legacy = trusted_client and not oauth_enabled
+
+    def save_state(conn: Connection, p: Principal, project_id: Any, phase: str = "") -> str:
+        state = phase + new_token(32)
+        conn.execute(
+            text("UPDATE sessions SET github_install_state_hash=:h, github_install_project_id=CAST(:p AS uuid), "
+                 "github_install_started_at=:n WHERE id=:s"),
+            {"h": hash_token(state), "p": project_id, "n": d.now(), "s": p.session_id})
+        return state
+
+    def redirect(url: str) -> RedirectResponse:
+        return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
     @app.get("/v1/github/install/start", status_code=302)
     def install_start(project_id: str | None = Query(default=None, min_length=1, max_length=64),
@@ -138,22 +154,26 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         project id is kept with it only to send the browser back to the screen it came from, and it is checked to be the
         caller's before it is kept.
         """
-        slug = d.settings.github_app_slug.strip()
-        if not d.settings.github_enabled or not slug:
-            raise Unavailable("GitHub is not configured.")
         if project_id is not None:
             d.project_for(conn, p, project_id)
-        state = new_token(32)
-        conn.execute(
-            text("UPDATE sessions SET github_install_state_hash=:h, github_install_project_id=CAST(:p AS uuid), "
-                 "github_install_started_at=:n WHERE id=:s"),
-            {"h": hash_token(state), "p": project_id, "n": d.now(), "s": p.session_id})
-        return RedirectResponse(GITHUB_INSTALL_URL.format(slug=slug) + f"?state={state}", status_code=302)
+        base = web_base(settings)
+        slug = settings.github_app_slug.strip()
+        if not settings.github_enabled or not slug or not (oauth_enabled or legacy):
+            if project_id is None and legacy:
+                raise Unavailable("GitHub is not configured.")
+            return redirect(intake_url(base, project_id, error="github_not_configured"))
+        if legacy:
+            state = save_state(conn, p, project_id)
+            return redirect(GITHUB_INSTALL_URL.format(slug=slug) + "?" + urlencode({"state": state}))
+        state = save_state(conn, p, project_id, "authorize.")
+        return redirect(oauth.authorization_url(settings, base + INSTALL_CALLBACK_PATH, state, d.secret))
 
     @app.get(INSTALL_CALLBACK_PATH, status_code=302)
     def install_callback(state: str = Query(min_length=1, max_length=200),
                          setup_action: str = Query(default="install", max_length=20),
                          installation_id: str | None = Query(default=None, max_length=20),
+                         code: str | None = Query(default=None, max_length=512),
+                         error: str | None = Query(default=None, max_length=200),
                          p: Principal = Depends(principal_dep),
                          conn: Connection = Depends(conn_dep, scope="function")) -> RedirectResponse:
         """Register the installation GitHub just made and put the browser back on the intake screen.
@@ -171,28 +191,51 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         conn.execute(
             text("UPDATE sessions SET github_install_state_hash=NULL, github_install_project_id=NULL, "
                  "github_install_started_at=NULL WHERE id=:s"), {"s": p.session_id})
-        base = web_base(d.settings)
+        base = web_base(settings)
         if (not stored or started is None or not hmac.compare_digest(stored, hash_token(state))
                 or (d.now() - started).total_seconds() > INSTALL_STATE_TTL_SECONDS):
             # A browser arrives here, not an API client: every outcome is a redirect to the screen with a reason it can
             # show, and the state is already spent either way.
-            return RedirectResponse(intake_url(base, project_id, error="github_install_state_invalid"), status_code=302)
+            return redirect(intake_url(base, project_id, error="github_install_state_invalid"))
         if setup_action == "request":
             # An organisation that approves installs by request answers before the installation exists: there is
             # nothing to register yet, and the screen says the request is waiting rather than showing a connection.
-            return RedirectResponse(intake_url(base, project_id, error="github_install_requested"), status_code=302)
-        if setup_action not in {"install", "update"} or not installation_id or not installation_id.isdigit():
-            return RedirectResponse(intake_url(base, project_id, error="github_install_incomplete"), status_code=302)
+            return redirect(intake_url(base, project_id, error="github_install_requested"))
+        if not legacy:
+            if not oauth_enabled:
+                return redirect(intake_url(base, project_id, error="github_not_configured"))
+            if error:
+                return redirect(intake_url(base, project_id, error="github_authorization_denied"))
+            callback = base + INSTALL_CALLBACK_PATH
+            if state.startswith("install."):
+                state = save_state(conn, p, project_id, "finish.")
+                return redirect(oauth.authorization_url(settings, callback, state, d.secret))
+            if not code:
+                return redirect(intake_url(base, project_id, error="github_install_incomplete"))
+            try:
+                installation_id = oauth.personal_installation(settings, callback, code, state, d.secret)
+            except GitHubUnavailable:
+                return redirect(intake_url(base, project_id, error="github_authorization_failed"))
+            if installation_id is None and state.startswith("authorize."):
+                state = save_state(conn, p, project_id, "install.")
+                slug = settings.github_app_slug.strip()
+                return redirect(GITHUB_INSTALL_URL.format(slug=slug) + "?" + urlencode({"state": state}))
+            if installation_id is None:
+                return redirect(intake_url(base, project_id, error="github_personal_installation_missing"))
+        if setup_action not in {"install", "update"} or not installation_id or not installation_id.isascii() or not installation_id.isdigit():
+            return redirect(intake_url(base, project_id, error="github_install_incomplete"))
         try:
             connection = service.register_installation(conn, client, p.account_id, installation_id)
         except DomainError as exc:
-            return RedirectResponse(intake_url(base, project_id, error=exc.code), status_code=302)
-        return RedirectResponse(intake_url(base, project_id, connection_id=str(connection.id)), status_code=302)
+            return redirect(intake_url(base, project_id, error=exc.code))
+        return redirect(intake_url(base, project_id, connection_id=str(connection.id)))
 
     @app.post("/v1/github/installations", status_code=201, response_model=InstallationOut)
     def register_installation(body: InstallationIn, idempotency_key: idempotency.IdempotencyKey,
                               p: Principal = Depends(verify_principal_dep),
                               conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+        if not legacy:
+            raise Unavailable("Connect your GitHub account through the GitHub App.")
         done = idempotency.begin(conn, secret=d.secret, account_id=p.account_id, action="github_connection.register",
                                  key=idempotency_key, payload={"installation_id": body.installation_id})
         if (stored := done.stored()) is not None:
@@ -220,7 +263,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
     def available_installations(p: Principal = Depends(principal_dep),
                                 conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         """What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id."""
-        return {"items": service.available_installations(conn, client, p.account_id)}
+        return {"items": service.available_installations(conn, client, p.account_id, owned_only=not legacy)}
 
     @app.get("/v1/github/installations/{github_connection_id}/repositories", response_model=RepositoryListOut)
     def list_repositories(github_connection_id: str, p: Principal = Depends(principal_dep),

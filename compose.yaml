@@ -42,7 +42,14 @@ services:
   api:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: ["uvicorn", "--factory", "tracex.api.main:create", "--host", "0.0.0.0", "--port", "8000"]
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      TRACEX_GITHUB_APP_ID: "${TRACEX_GITHUB_APP_ID:-}"
+      TRACEX_GITHUB_APP_KEY_REF: "${TRACEX_GITHUB_APP_KEY_REF:-}"
+      TRACEX_GITHUB_APP_SLUG: "${TRACEX_GITHUB_APP_SLUG:-}"
+      TRACEX_GITHUB_APP_CLIENT_ID: "${TRACEX_GITHUB_APP_CLIENT_ID:-}"
+      TRACEX_GITHUB_APP_CLIENT_SECRET: "${TRACEX_GITHUB_APP_CLIENT_SECRET:-}"
+      TRACEX_GITHUB_TIMEOUT_SECONDS: "${TRACEX_GITHUB_TIMEOUT_SECONDS:-10}"
     volumes: [data:/data]
     networks: [default, edge]   # default reaches postgres; edge is the only path from the web proxy
     healthcheck:

@@ -50,8 +50,10 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | POST | `/auth/password-reset/request` | Anyone, no session yet | - | Origin only | - | - | Start a password reset |
 | POST | `/auth/register` | Anyone, no session yet | - | Origin only | - | - | Create an account |
 | GET | `/v1/account` | Signed-in account | - | - | 401 | - | The caller's own name, email and avatar |
+| PATCH | `/v1/account` | Signed-in account | - | Required | 401 | - | Edit the caller's display name and username |
 | GET | `/v1/account/code-sharing` | Signed-in account | - | - | 401 | - | Whether scans may send source code to a model |
 | PUT | `/v1/account/code-sharing` | Signed-in account | - | Required | 401 | - | Choose whether scans may send source code to a model |
+| PUT | `/v1/account/default-model` | Signed-in account | - | Required | 401 | - | Choose the caller's default review model |
 | GET | `/v1/github/available-installations` | Signed-in account | - | - | 401 | - | Installations the App can see on GitHub, marked with what is already connected and by whom |
 | GET | `/v1/github/install/callback` | Signed-in account | - | - | 401 | - | Take the browser back from GitHub, check the state, and register the installation |
 | GET | `/v1/github/install/start` | Signed-in account | - | - | 401 | - | Send the browser to GitHub to install the App, with a state bound to this session |

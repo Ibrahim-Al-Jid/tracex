@@ -19,6 +19,7 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
+from tracex.modules.github_intake import oauth
 from tracex.modules.github_intake.client import Repository, StubGitHubClient
 from tracex.modules.identity import sessions
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
@@ -206,3 +207,29 @@ def test_without_an_app_configured_start_answers_unavailable(env, fresh_db_url, 
     r = get(client, "/v1/github/install/start")
     assert r.status_code == 503
     assert r.json()["code"] == "unavailable"
+
+
+def test_oauth_connects_the_authenticated_account_and_ignores_browser_installation_ids(world, tmp_path, monkeypatch):
+    eng, stub, clock, as_account, a_project, _app = world
+    original, headers, account_id = as_account("oauth")
+    project = a_project(account_id)
+    settings = Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN], secret_store_dir=tmp_path / "oauth",
+                        object_store_dir=tmp_path / "objects", github_app_id="1", github_app_slug="tracex-dev",
+                        github_app_client_id="test-client", github_app_client_secret=SecretStr("mock-secret"))
+    client = KeyedClient(create_app(eng, settings, load_limits(), clock=lambda: clock[0], github=stub), base_url=ORIGIN)
+    client.cookies.set(COOKIE_NAME, original.cookies.get(COOKIE_NAME))
+
+    attempts = iter([None, "111"])
+    monkeypatch.setattr(oauth, "personal_installation", lambda *_: next(attempts))
+    start = get(client, f"/v1/github/install/start?project_id={project}")
+    assert start.headers["location"].startswith(oauth.AUTHORIZE + "?")
+    assert parse_qs(urlparse(start.headers["location"]).query)["code_challenge_method"] == ["S256"]
+    callback = "/v1/github/install/callback"
+    install = get(client, f"{callback}?state={_state_from(start)}&code=first")
+    assert install.headers["location"].startswith(INSTALL_URL + "?")
+    authorize = get(client, f"{callback}?state={_state_from(install)}&installation_id=999")
+    assert authorize.headers["location"].startswith(oauth.AUTHORIZE + "?")
+    linked = get(client, f"{callback}?state={_state_from(authorize)}&code=second&installation_id=999")
+    assert linked.headers["location"].startswith(f"{ORIGIN}/projects/{project}/intake?github_connection=")
+    assert get(client, "/v1/github/installations").json()["items"][0]["installation_id"] == "111"
+    assert client.post("/v1/github/installations", headers=headers, json={"installation_id": "111"}).status_code == 503

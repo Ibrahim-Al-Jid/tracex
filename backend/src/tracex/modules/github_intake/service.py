@@ -105,7 +105,8 @@ def repositories(conn: Connection, client: GitHubClient, account_id: UUID, conne
         raise Unavailable("GitHub could not be reached.") from None
 
 
-def available_installations(conn: Connection, client: GitHubClient, account_id: UUID) -> list[dict[str, Any]]:
+def available_installations(conn: Connection, client: GitHubClient, account_id: UUID, *,
+                            owned_only: bool = False) -> list[dict[str, Any]]:
     """The installations GitHub reports for this App, each marked with whether it can be connected here.
 
     Discovery is what replaces typing a numeric id. ``GET /app/installations`` is App-level, so the answer covers every
@@ -125,7 +126,7 @@ def available_installations(conn: Connection, client: GitHubClient, account_id: 
     return [{"installation_id": i.installation_id, "permissions": i.permissions, "suspended": i.suspended,
              "registered": i.installation_id in mine, "claimed": i.installation_id in elsewhere,
              "read_only": only_reads(i.permissions), "account_login": i.account_login,
-             "account_type": i.account_type} for i in found]
+             "account_type": i.account_type} for i in found if not owned_only or i.installation_id in mine]
 
 
 def refs(conn: Connection, client: GitHubClient, account_id: UUID, connection_id: str,
