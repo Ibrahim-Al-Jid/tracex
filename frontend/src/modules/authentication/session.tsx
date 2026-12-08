@@ -6,6 +6,7 @@ import { ApiError } from "../../shared/api/errors";
 import { getSession, type Session } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
 import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
+import { LoadingBlock } from "../../shared/ui/feedback/loading-block";
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -19,7 +20,7 @@ export function useSession(): Session {
 export function RequireSession() {
   const client = useApiClient();
   const q = useQuery({ queryKey: sessionKey, queryFn: ({ signal }) => getSession(client, signal), retry: false });
-  if (q.isPending) return <p role="status">Loading…</p>;
+  if (q.isPending) return <LoadingBlock label="Loading the session…" rows={3} />;
   if (q.error instanceof ApiError && q.error.status === 401) return <Navigate to="/login" replace />;
   if (q.isError) {
     const ref = q.error instanceof ApiError ? ` (ref ${q.error.requestId ?? "n/a"})` : "";
