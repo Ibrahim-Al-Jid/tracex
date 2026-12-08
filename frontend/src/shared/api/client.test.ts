@@ -1,4 +1,8 @@
-import { ApiClient, ApiError, deleteProject, getEvidence, getFinding, listEvidence, listFindings, renameProject, restoreProject } from "./client";
+import { ApiError } from "./errors";
+import { deleteProject, renameProject, restoreProject } from "../../modules/projects/api";
+import { getEvidence, listEvidence } from "../../modules/assessments/evidence/api";
+import { getFinding, listFindings } from "../../modules/assessments/findings/api";
+import { createApiClient } from "../../modules/authentication/api";
 
 function res(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
@@ -7,7 +11,7 @@ function res(status: number, body: unknown, headers: Record<string, string> = {}
 describe("ApiClient", () => {
   it("does not send a CSRF header on GET", async () => {
     const f = vi.fn().mockResolvedValue(res(200, { items: [] }));
-    await new ApiClient(f).request("GET", "/v1/projects");
+    await createApiClient(f).request("GET", "/v1/projects");
     expect(f.mock.calls[0]![1].headers["X-CSRF-Token"]).toBeUndefined();
     expect(f.mock.calls[0]![1].credentials).toBe("same-origin");
   });
@@ -16,7 +20,7 @@ describe("ApiClient", () => {
     const f = vi.fn()
       .mockResolvedValueOnce(res(200, { csrf_token: "tok1" }))
       .mockResolvedValue(res(201, { id: "1" }));
-    const c = new ApiClient(f);
+    const c = createApiClient(f);
     await c.request("POST", "/v1/projects", { name: "a" });
     await c.request("POST", "/v1/projects", { name: "b" });
     expect(f).toHaveBeenCalledTimes(3);
@@ -28,7 +32,7 @@ describe("ApiClient", () => {
     const f = vi.fn()
       .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
       .mockResolvedValue(res(201, { id: "1" }));
-    const c = new ApiClient(f);
+    const c = createApiClient(f);
     await c.request("POST", "/v1/projects", { name: "a" });
     await c.request("POST", "/v1/projects", { name: "b" });
     await c.request("GET", "/v1/projects");
@@ -42,7 +46,7 @@ describe("ApiClient", () => {
 
   it("turns error envelopes into ApiError", async () => {
     const f = vi.fn().mockResolvedValue(res(409, { code: "conflict", message: "Nope", request_id: "r1", retryable: false }));
-    await expect(new ApiClient(f).request("GET", "/x")).rejects.toMatchObject({ status: 409, code: "conflict", requestId: "r1" });
+    await expect(createApiClient(f).request("GET", "/x")).rejects.toMatchObject({ status: 409, code: "conflict", requestId: "r1" });
   });
 
   it("handles non-JSON errors safely and forgets the token on 401", async () => {
@@ -52,7 +56,7 @@ describe("ApiClient", () => {
       .mockResolvedValueOnce(res(401, { code: "unauthenticated", message: "Sign in required." }))
       .mockResolvedValueOnce(res(200, { csrf_token: "t2" }))
       .mockResolvedValue(res(204, undefined));
-    const c = new ApiClient(f);
+    const c = createApiClient(f);
     const err = await c.request("POST", "/a", {}).catch((e) => e as ApiError);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 502, code: "unknown_error", requestId: "hdr" });
@@ -63,7 +67,7 @@ describe("ApiClient", () => {
 
   it("asks the findings and evidence routes for one review, with the cursor the caller holds", async () => {
     const f = vi.fn().mockResolvedValue(res(200, { items: [], next_cursor: null, scan_state: "completed" }));
-    const c = new ApiClient(f);
+    const c = createApiClient(f);
     await listFindings(c, "p 1", "s1");
     await listFindings(c, "p1", "s1", { limit: 50, cursor: "cur-2" });
     await listFindings(c, "p1", "s1", { cursor: null });
@@ -82,7 +86,7 @@ describe("ApiClient", () => {
 
   it("renames, deletes and restores a project on its own route", async () => {
     const f = vi.fn().mockResolvedValue(res(200, { id: "p 1", name: "Beta", state: "active", created_at: "2026-12-01T09:14:00Z" }));
-    const c = new ApiClient(f);
+    const c = createApiClient(f);
     await renameProject(c, "p 1", "Beta");
     await deleteProject(c, "p1");
     await restoreProject(c, "p1");
@@ -95,5 +99,35 @@ describe("ApiClient", () => {
     expect(JSON.parse(String(mutations[0]![1]?.body))).toEqual({ name: "Beta" });
     // Every mutation carries the idempotency key the API requires, so a retry cannot delete twice.
     for (const call of mutations) expect((call[1]?.headers as Record<string, string>)["Idempotency-Key"]).toMatch(/^[\w-]{8,128}$/);
+  });
+
+  it("rejects a cross-origin upload before reading or sending a session token", async () => {
+    const fetch = vi.fn();
+    const client = createApiClient(fetch);
+    await expect(client.upload("https://other.example.test/content", new Blob(), "application/zip"))
+      .rejects.toMatchObject({ code: "invalid_request_url" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("discards a reply from a previous session even when the transport still resolves it", async () => {
+    let respond!: (response: Response) => void;
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => { respond = resolve; }));
+    const client = createApiClient(fetch);
+    const reading = client.get("/v1/projects");
+    client.reset();
+    respond(res(200, { items: [{ name: "Old account project" }] }));
+    await expect(reading).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("forwards cancellation from the caller to a read", async () => {
+    const controller = new AbortController();
+    let requestSignal: AbortSignal | null | undefined;
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      requestSignal = init?.signal;
+      controller.abort();
+      return res(200, {});
+    };
+    await expect(createApiClient(fetch).get("/v1/projects", controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(requestSignal?.aborted).toBe(true);
   });
 });
