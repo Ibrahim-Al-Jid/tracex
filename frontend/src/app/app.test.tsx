@@ -44,6 +44,25 @@ describe("routing and session guard", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
   });
 
+  it("returns to the deep link it was turned away from after signing in", async () => {
+    let signedIn = false;
+    const { router } = setup("/projects/p1/overview", {
+      "GET /v1/session": () => (signedIn ? SESSION.clone() : unauth.clone()),
+      "POST /auth/login": () => { signedIn = true; return json(200, {}); },
+      "GET /v1/projects/p1": json(200, project),
+      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
+      "GET /v1/model-connections": json(200, { items: [] }),
+      "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    await userEvent.type(await screen.findByLabelText("Username or email"), "ahmed");
+    await userEvent.type(screen.getByLabelText("Password"), "secret123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/overview"));
+    expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
+  });
+
   it("reloads a private deep link and renders it when signed in", async () => {
     setup("/projects/p1/overview", {
       "GET /v1/projects/p1": json(200, project),
