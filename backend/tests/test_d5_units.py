@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
-from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401
+from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
 from tests.test_d5_specialists import _generate_for, _interp
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP
@@ -182,6 +182,32 @@ def test_budget_exceeded_and_exhausted_share_stop_before_a_call():
 def test_provider_rejection_is_model_rejected_with_no_provider_text():
     out, _ = _drive([_resp(None, "error", _err("provider_error"))])
     assert (out.state, out.reason) == ("failed", rt.R_REJECTED)
+
+
+@SEMGREP
+def test_provider_rejection_preserves_the_static_report(env):  # noqa: F811
+    eng, store, login = env
+    client, headers = login("reject")
+    project, asset, _, _ = setup_project(client, headers, fixture_zip("positive"))
+    response = client.post(f"/v1/projects/{project}/scans", json={"asset_id": asset},
+                           headers={**headers, "Idempotency-Key": "scan-model-rejected"})
+    scan = response.json()["scan_id"]
+    with eng.begin() as conn:
+        job = leases.claim_next(conn, "w1", NOW, 60)
+
+    async def reject(*_args):
+        return _resp(None, "error", _err("provider_error"))
+
+    seam = SpecialistSeam(lambda _run, _budget: reject, rt.RunModel("f"), share_code=False)
+    state = process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam)
+    assert state == "partial"
+    base = f"/v1/projects/{project}/scans/{scan}"
+    status = client.get(f"{base}/status").json()
+    assert status["report_available"] is True
+    assert any(stage["reason_code"] == rt.R_REJECTED for stage in status["stages"])
+    report = client.get(f"{base}/report").json()
+    assert report["partial"] is True
+    assert any(finding["origin"] == "rule" for finding in report["findings"])
 
 
 def test_cancellation_stops_before_any_call():
