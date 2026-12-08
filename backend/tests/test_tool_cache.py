@@ -324,3 +324,16 @@ def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
         assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["gitleaks", "semgrep"]
+
+
+def test_the_code_digest_covers_the_packages_below_the_top_level(tmp_path: Path) -> None:
+    """A module in a subpackage is code the analyzers run, so it belongs in the key that decides a cache hit."""
+    from tracex.modules.reviews import tool_cache
+
+    runner = tmp_path / "analyzer-runtime" / "runner"
+    (runner / "nested").mkdir(parents=True)
+    (runner / "runner.py").write_text("print('a')\n")
+    (runner / "nested" / "helper.py").write_text("print('b')\n")
+    before = tool_cache._code_digest(tmp_path)
+    (runner / "nested" / "helper.py").write_text("print('c')\n")
+    assert tool_cache._code_digest(tmp_path) != before, "a change in a subpackage left the cache key alone"
