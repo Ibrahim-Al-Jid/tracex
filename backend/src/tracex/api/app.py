@@ -17,18 +17,11 @@ from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from tracex import __version__
-from tracex.api import (
-    routes_account,
-    routes_auth,
-    routes_extra,
-    routes_github,
-    routes_inventory,
-    routes_projects,
-    routes_scans,
-    routes_uploads,
-)
+from tracex.api import routes_extra
 from tracex.api.deps import Deps
 from tracex.api.errors import status_for
+from tracex.api.routes import account, auth, health, inventory, projects, scans, uploads
+from tracex.api.routes import github as github_routes
 from tracex.core.errors import (
     CommitOnError,
     DomainError,
@@ -42,7 +35,6 @@ from tracex.core.errors import (
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.database.session import is_statement_timeout
-from tracex.infrastructure.observability import health as health_mod
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.infrastructure.secrets.store import SecretStore
@@ -187,28 +179,16 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
         with engine.connect() as conn:
             return check_principal(request, conn)
 
-    @app.get("/v1/health")
-    def health() -> dict[str, str]:
-        return health_mod.liveness()  # kept for existing probes; same as /v1/health/live
+    health.register(app, engine)
 
-    @app.get("/v1/health/live")
-    def health_live() -> dict[str, str]:
-        return health_mod.liveness()
-
-    @app.get("/v1/health/ready")
-    def health_ready() -> JSONResponse:
-        if health_mod.readiness(engine):
-            return JSONResponse(status_code=200, content={"status": "ready"})
-        return JSONResponse(status_code=503, content={"status": "not_ready"})
-
-
-    d = Deps(engine, settings, limits, now, limiter, secret, store, audit_denied, project_for, principal_dep, conn_dep)
-    routes_account.register(app, d, model_gateway)
-    routes_auth.register(app, d, reset_delivery or delivery_from_settings(settings))
-    routes_projects.register(app, d)
-    routes_uploads.register(app, d)
-    routes_scans.register(app, d, model_gateway)
-    routes_inventory.register(app, d)
+    d = Deps(engine, settings, limits, now, limiter, secret, store, audit_denied, project_for, principal_dep, conn_dep,
+             verify_principal_dep)
+    account.register(app, d, model_gateway)
+    auth.register(app, d, reset_delivery or delivery_from_settings(settings))
+    projects.register(app, d)
+    uploads.register(app, d)
+    scans.register(app, d, model_gateway)
+    inventory.register(app, d)
     trusted_github_client = github is not None
     if github is None:
         if settings.github_enabled:
@@ -216,7 +196,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
             github = LazyKeyGitHubClient(settings.github_app_id, lambda: secrets.get(key_ref), settings.github_timeout_seconds)
         else:
             github = DisabledGitHubClient()
-    routes_github.register(app, d, github, verify_principal_dep, trusted_client=trusted_github_client)
+    github_routes.register(app, d, github, verify_principal_dep, trusted_client=trusted_github_client)
     routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
                           scan_view=find_scan, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret,
                           audit_denied=audit_denied, gateway=model_gateway, engine=engine, verify_principal_dep=verify_principal_dep,
