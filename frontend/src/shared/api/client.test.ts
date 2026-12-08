@@ -130,4 +130,27 @@ describe("ApiClient", () => {
     await expect(createApiClient(fetch).get("/v1/projects", controller.signal)).rejects.toMatchObject({ name: "AbortError" });
     expect(requestSignal?.aborted).toBe(true);
   });
+  it("keeps the server's error code, message and request id on a document download", async () => {
+    const f = vi.fn().mockResolvedValue(
+      res(409, { code: "report_not_ready", message: "The report is still being written.", request_id: "req-9" }),
+    );
+    const c = createApiClient(f);
+    await expect(c.getDocument("/v1/projects/p/scans/s/export")).rejects.toMatchObject({
+      status: 409,
+      code: "report_not_ready",
+      message: "The report is still being written.",
+      requestId: "req-9",
+    });
+  });
+
+  it("falls back to the export copy when the failure body is not the error shape", async () => {
+    const f = vi.fn().mockResolvedValue(new Response("not json", { status: 500 }));
+    const c = createApiClient(f);
+    await expect(c.getDocument("/v1/projects/p/scans/s/export")).rejects.toMatchObject({
+      status: 500,
+      code: "export_failed",
+      message: "The report could not be downloaded.",
+    });
+  });
+
 });
