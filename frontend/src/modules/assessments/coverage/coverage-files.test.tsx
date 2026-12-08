@@ -40,6 +40,14 @@ const inventory = {
   ],
 };
 
+it("sends a review with no published coverage to its status instead of retrying the report", async () => {
+  setup("/projects/p1/coverage?review=s1", {
+    "GET /v1/projects/p1/scans/s1/report": json(409, { code: "no_report" }),
+  });
+  expect(await screen.findByRole("link", { name: "Open review status" })).toHaveAttribute("href", "/projects/p1/scans/s1");
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+});
+
 function setup(path: string, handlers: Record<string, Handler | Response>) {
   const calls: string[] = [];
   const f = vi.fn(async (url: string, init: RequestInit) => {
