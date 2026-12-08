@@ -1,6 +1,28 @@
 {
   "components": {
     "schemas": {
+      "AccountModel": {
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "model_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id",
+          "model_id"
+        ],
+        "title": "AccountModel",
+        "type": "object"
+      },
       "AccountOut": {
         "properties": {
           "avatar_url": {
@@ -14,6 +36,20 @@
             ],
             "title": "Avatar Url"
           },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "default_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -25,13 +61,27 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
           }
         },
         "required": [
           "id",
           "name",
           "email",
-          "avatar_url"
+          "avatar_url",
+          "username",
+          "created_at",
+          "default_model"
         ],
         "title": "AccountOut",
         "type": "object"
@@ -774,6 +824,25 @@
         "title": "CoverageRecordOut",
         "type": "object"
       },
+      "DefaultModelIn": {
+        "properties": {
+          "preference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "preference"
+        ],
+        "title": "DefaultModelIn",
+        "type": "object"
+      },
       "EvidenceListOut": {
         "properties": {
           "items": {
@@ -1312,9 +1381,28 @@
       "LoginIn": {
         "properties": {
           "email": {
-            "maxLength": 254,
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "identifier": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identifier"
           },
           "password": {
             "maxLength": 1024,
@@ -1323,7 +1411,6 @@
           }
         },
         "required": [
-          "email",
           "password"
         ],
         "title": "LoginIn",
@@ -1331,6 +1418,13 @@
       },
       "ModelListOut": {
         "properties": {
+          "free_items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Free Items",
+            "type": "array"
+          },
           "items": {
             "items": {
               "type": "string"
@@ -1340,7 +1434,8 @@
           }
         },
         "required": [
-          "items"
+          "items",
+          "free_items"
         ],
         "title": "ModelListOut",
         "type": "object"
@@ -1412,6 +1507,27 @@
           "applies_from"
         ],
         "title": "OverrideOut",
+        "type": "object"
+      },
+      "ProfileIn": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "username"
+        ],
+        "title": "ProfileIn",
         "type": "object"
       },
       "ProjectDeletingOut": {
@@ -1566,6 +1682,18 @@
             "maxLength": 1024,
             "title": "Password",
             "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
           }
         },
         "required": [
@@ -1747,6 +1875,19 @@
               }
             ],
             "title": "Model Connection Id"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
           }
         },
         "required": [
@@ -2304,7 +2445,7 @@
     },
     "/v1/account": {
       "get": {
-        "description": "The caller's own name, email and avatar.\n\nA display name is optional and sign-up does not ask for one, so the name falls back to the part of the email\nbefore the @: a screen with a blank heading reads as a broken account, and this is the one thing the account\nalready knows.",
+        "description": "Read the caller's profile and default review model.",
         "operationId": "account_v1_account_get",
         "responses": {
           "200": {
@@ -2319,6 +2460,42 @@
           }
         },
         "summary": "Account"
+      },
+      "patch": {
+        "operationId": "edit_profile_v1_account_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Profile"
       }
     },
     "/v1/account/code-sharing": {
@@ -2374,6 +2551,44 @@
           }
         },
         "summary": "Set Code Sharing"
+      }
+    },
+    "/v1/account/default-model": {
+      "put": {
+        "operationId": "set_default_model_v1_account_default_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default Model"
       }
     },
     "/v1/github/available-installations": {
@@ -2437,6 +2652,40 @@
                 }
               ],
               "title": "Installation Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
             }
           }
         ],
