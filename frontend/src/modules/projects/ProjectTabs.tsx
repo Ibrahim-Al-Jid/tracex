@@ -1,24 +1,33 @@
 // Owner 2, M2: the sections of one project, in one nav shared by every project screen, so the way between them is the
 // same on all of them and the address always says where you are.
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { cn } from "../../shared/utilities/utils";
-import { newestReview } from "../assessments/history/ReviewSelector";
+import { newestReview, reviewLabel } from "../assessments/history/ReviewSelector";
 import { useScans } from "../assessments/execution/hooks";
 
 /** The sections a project has today. A section is added here once, and every project screen shows it. */
 const SECTIONS = [
   { key: "overview", label: "Overview" },
   { key: "input", label: "Input" },
-  { key: "reviews", label: "Reviews" },
-  { key: "results", label: "Results" },
+  { key: "reviews", label: "Assessments" },
+  { key: "results", label: "Findings" },
   { key: "evidence", label: "Evidence" },
-  { key: "coverage", label: "Coverage and files" },
+  { key: "coverage", label: "Coverage" },
+  { key: "settings", label: "Project settings" },
 ] as const;
 
 export function ProjectTabs({ projectId }: { projectId: string }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const { scanId } = useParams();
   const base = `/projects/${projectId}`;
   const scans = useScans(projectId);
+  const named = new URLSearchParams(search).get("review");
+  const items = scans.data?.items ?? [];
+  const namedIndex = items.findIndex((review) => review.scan_id === named);
+  const selected = scanId ?? (named && (!scans.isSuccess || namedIndex >= 0) ? named : null);
+  const context = selected ? `?review=${encodeURIComponent(selected)}` : "";
+  const selectedIndex = items.findIndex((review) => review.scan_id === selected);
+  const selectedReview = items[selectedIndex];
 
   /**
    * Where a section's link goes. Results has no page of its own: it is the newest review's results, so the link names
@@ -26,7 +35,8 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
    * is still the answer, and a project with no review yet is sent to the reviews list, which is where /results ends up.
    */
   const hrefFor = (key: string): string => {
-    if (key !== "results") return `${base}/${key}`;
+    if (key !== "results") return `${base}/${key}${context}`;
+    if (selected) return `${base}/reviews/${encodeURIComponent(selected)}`;
     if (!scans.isSuccess) return `${base}/results`;
     const newest = newestReview(scans.data.items);
     return newest ? `${base}/reviews/${newest.scan_id}` : `${base}/reviews`;
@@ -40,7 +50,7 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
   const isActive = (key: string): boolean => {
     // Results are one review's report and findings; the history of reviews is its own section.
     if (key === "results") {
-      return pathname === `${base}/results` || pathname.startsWith(`${base}/reviews/`) || pathname.startsWith(`${base}/findings/`);
+      return pathname === `${base}/results` || pathname === `${base}/findings` || pathname.startsWith(`${base}/reviews/`) || pathname.startsWith(`${base}/findings/`);
     }
     if (key === "reviews") return pathname === `${base}/reviews` || pathname.startsWith(`${base}/scans/`);
     if (key === "input" && pathname === `${base}/intake`) return true;
@@ -68,6 +78,9 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
           );
         })}
       </ul>
+      {selectedReview && [`${base}/overview`, `${base}/settings`, `${base}/input`, `${base}/intake`].includes(pathname) && (
+        <p className="py-2 text-xs text-fg-muted">Selected assessment · {reviewLabel(selectedReview, selectedIndex)}</p>
+      )}
     </nav>
   );
 }

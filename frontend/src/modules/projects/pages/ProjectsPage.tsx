@@ -1,82 +1,72 @@
-import { ArrowRight, FileCode, Folder, GitBranch, Layers } from "lucide-react";
-import { Link } from "react-router";
-import { useAccount } from "../../account/hooks";
-import { useProjects } from "../hooks";
+import { Label, ListBox, Select } from "@heroui/react";
+import { Folder, Plus, Search } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { PageHeader } from "../../../shared/components/page-header";
+import { EmptyState } from "../../../shared/ui/feedback/empty-state";
+import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
+import { Button } from "../../../shared/ui/forms/button";
+import { Input } from "../../../shared/ui/forms/input";
 import { formatDate } from "../../../shared/utilities/date";
-import "./workspace-home.css";
+import { describeError } from "../../../shared/utilities/errors";
+import { useProjects } from "../hooks";
 
-const inputs = [
-  { kind: "source", title: "Scan source code", description: "Upload a ZIP archive of your codebase.", icon: FileCode },
-  { kind: "github", title: "GitHub repository", description: "Import a repository from your connected account.", icon: GitBranch },
-] as const;
-
-export function WorkspaceHomePage() {
-  const { data: account } = useAccount();
+export function ProjectsPage() {
   const projects = useProjects();
-  const email = account?.email?.trim().toLowerCase();
-  const displayName = account?.name?.trim();
-  const displayNameKey = displayName?.toLowerCase();
-  const name = account?.username?.trim() || (
-    displayName && !displayName.includes("@") && displayNameKey !== email?.split("@")[0] ? displayName : null
-  );
-  const recent = (projects.data?.items ?? []).filter((project) => project.state === "active")
-    .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
+  const [params, setParams] = useSearchParams();
+  const filter = params.get("q") ?? "";
+  const sort = params.get("sort") === "name" ? "name" : "recent";
+  const all = (projects.data?.items ?? []).filter((project) => project.state === "active");
+  const visible = all.filter((project) => project.name.toLowerCase().includes(filter.trim().toLowerCase()))
+    .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : b.created_at.localeCompare(a.created_at));
+
+  function setOption(name: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next, { replace: true });
+  }
 
   return (
-    <section className="space-y-8 sm:space-y-10" aria-labelledby="workspace-home-h">
-      <header className="tx-home-welcome relative isolate overflow-hidden rounded-2xl px-5 py-12 text-center sm:py-16">
-        <h1 id="workspace-home-h" className="text-balance break-words text-3xl font-semibold tracking-tight sm:text-5xl">
-          {name ? <>Welcome, <span className="text-accent">{name}</span></> : <>Welcome to <span className="text-accent">TraceX</span></>}
-        </h1>
-        <p className="mx-auto mt-3 max-w-lg text-sm text-fg-muted sm:text-base">Evidence-backed security reviews for your source code.</p>
-      </header>
-
-      <section aria-labelledby="scan-target-h" className="space-y-4">
-        <div className="border-s-2 border-accent ps-3">
-          <h2 id="scan-target-h" className="text-xl font-semibold tracking-tight">Scan target</h2>
-          <p className="mt-1 text-sm text-fg-muted">Choose the source you want to review.</p>
+    <section aria-labelledby="projects-h">
+      <PageHeader title="Projects" titleId="projects-h" actions={
+        <Button asChild><Link to="?new=source"><Plus size={16} aria-hidden="true" /> New project</Link></Button>
+      } />
+      <div className="mt-5 flex flex-wrap items-end gap-3">
+        <div className="relative min-w-0 flex-1 basis-52">
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-2.5 z-10 text-fg-subtle" />
+          <Input type="search" aria-label="Search projects" value={filter} placeholder="Search projects" className="pl-9"
+            onChange={(event) => setOption("q", event.target.value)} />
         </div>
-        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
-          {inputs.map(({ kind, title, description, icon: Icon }) => (
-            <Link key={kind} to={`/home?new=${kind}`} className="tx-panel tx-interactive tx-home-input flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
-              <span className="tx-icon-tile size-11 sm:size-14"><Icon size={20} aria-hidden="true" /></span>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-semibold sm:text-lg">{title}</h3>
-                <p className="mt-1 text-sm text-fg-muted">{description}</p>
-              </div>
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent sm:size-10">
-                <ArrowRight size={16} aria-hidden="true" />
-              </span>
-            </Link>
+        <Select value={sort} onChange={(value) => setOption("sort", value === "name" ? "name" : "")} className="w-full sm:w-48">
+          <Label className="sr-only">Sort projects</Label>
+          <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              <ListBox.Item id="recent" textValue="Newest first">Newest first</ListBox.Item>
+              <ListBox.Item id="name" textValue="Name A–Z">Name A–Z</ListBox.Item>
+            </ListBox>
+          </Select.Popover>
+        </Select>
+      </div>
+      {projects.isPending && <LoadingBlock label="Loading projects…" className="mt-5" />}
+      {projects.isError && <p role="alert" className="mt-5 text-danger">{describeError(projects.error)}</p>}
+      {projects.isSuccess && visible.length === 0 && (
+        <div className="tx-panel mt-5"><EmptyState icon={<Folder size={20} />} title={all.length ? "No matching projects" : "No projects yet"}
+          line={all.length ? "Try a different project name." : "Create a project to review a ZIP archive or GitHub repository."} /></div>
+      )}
+      {visible.length > 0 && (
+        <ul className="tx-panel mt-5 divide-y divide-border" aria-label="Active projects">
+          {visible.map((project) => (
+            <li key={project.id}>
+              <Link to={`/projects/${project.id}/overview`} className="flex min-h-14 items-center gap-3 rounded-md p-3 hover:bg-surface-hover">
+                <span className="tx-icon-tile size-9"><Folder size={16} aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1 break-words text-sm font-semibold">{project.name}</span>
+                <time dateTime={project.created_at} className="shrink-0 text-xs text-fg-subtle">{formatDate(project.created_at)}</time>
+              </Link>
+            </li>
           ))}
-        </div>
-      </section>
-
-      <section aria-labelledby="recent-projects-h" className="border-t border-border pt-5 sm:pt-6">
-        <h2 id="recent-projects-h" className="flex items-center gap-2 text-lg font-semibold">
-          <Layers size={16} className="text-accent" aria-hidden="true" /> Recent projects
-        </h2>
-        {projects.isPending && <p role="status" className="mt-3 text-sm text-fg-muted">Loading recent projects…</p>}
-        {projects.isError && <p role="alert" className="mt-3 text-sm text-danger">Recent projects could not be loaded.</p>}
-        {projects.isSuccess && recent.length === 0 && <p className="mt-3 text-sm text-fg-muted">No projects yet.</p>}
-        {recent.length > 0 && (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {recent.map((project) => (
-              <li key={project.id} className="min-w-0">
-                <Link to={`/projects/${project.id}/overview`} aria-label={project.name}
-                  className="tx-panel tx-interactive flex h-full items-center gap-3 p-4">
-                  <span className="tx-icon-tile size-9"><Folder size={16} aria-hidden="true" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{project.name}</span>
-                    <time dateTime={project.created_at} className="mt-1 block text-xs text-fg-muted">{formatDate(project.created_at)}</time>
-                  </span>
-                  <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-accent" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </ul>
+      )}
     </section>
   );
 }

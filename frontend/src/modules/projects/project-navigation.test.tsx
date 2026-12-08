@@ -46,10 +46,10 @@ describe("project navigation", () => {
     const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/projects/p1/overview");
     // No review yet, so there is nothing for Results to open and it goes where /results used to end up.
-    await waitFor(() => expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/projects/p1/reviews"));
+    await waitFor(() => expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("href", "/projects/p1/reviews"));
     expect(sections.getByRole("link", { name: "Evidence" })).toHaveAttribute("href", "/projects/p1/evidence");
     expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-    expect(sections.getByRole("link", { name: "Results" })).not.toHaveAttribute("aria-current");
+    expect(sections.getByRole("link", { name: "Findings" })).not.toHaveAttribute("aria-current");
   });
 
   it("points Results straight at the newest finished review, with no redirect in between", async () => {
@@ -68,7 +68,7 @@ describe("project navigation", () => {
 
     const sections = within(await screen.findByRole("navigation", { name: "Project sections" }));
     // s3 is still running and has nothing to read, so the newest one that finished is s2.
-    await waitFor(() => expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/projects/p1/reviews/s2"));
+    await waitFor(() => expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("href", "/projects/p1/reviews/s2"));
   });
 
   it("says the project could not be read", async () => {
@@ -93,7 +93,7 @@ describe("project navigation", () => {
     // The results screen itself is drawn, not only its place in the nav, so removing it would fail here.
     expect(await screen.findByRole("heading", { level: 1, name: "Review results" })).toBeInTheDocument();
     const sections = within(screen.getByRole("navigation", { name: "Project sections" }));
-    expect(sections.getByRole("link", { name: "Results" })).toHaveAttribute("aria-current", "page");
+    expect(sections.getByRole("link", { name: "Findings" })).toHaveAttribute("aria-current", "page");
     expect(sections.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 
@@ -107,11 +107,11 @@ describe("project navigation", () => {
     expect(router.state.location.pathname).toBe("/projects/p1/overview");
   });
 
-  it("moves project actions from the overview into the project row", async () => {
+  it("opens project settings from the section tabs and the project row", async () => {
     setup("/projects/p1/overview", shell);
-    expect(within(await screen.findByRole("main")).queryByRole("link", { name: "Project settings" })).toBeNull();
+    expect(await within(await screen.findByRole("main")).findByRole("link", { name: "Project settings" })).toHaveAttribute("href", "/projects/p1/settings");
     await userEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
-    expect(screen.getByRole("link", { name: "Project settings" })).toHaveAttribute("href", "/projects/p1/settings");
-    expect(screen.getByRole("link", { name: "Import from GitHub" })).toHaveAttribute("href", "/projects/p1/intake");
+    expect(within(screen.getByRole("region", { name: "Projects" })).getByRole("link", { name: "Project settings" })).toHaveAttribute("href", "/projects/p1/settings");
+    expect(within(screen.getByRole("region", { name: "Projects" })).getByRole("link", { name: "Import from GitHub" })).toHaveAttribute("href", "/projects/p1/intake");
   });
 });
