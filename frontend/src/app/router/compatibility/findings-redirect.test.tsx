@@ -1,10 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../../modules/authentication/api";
 import { AppProviders, createQueryClient } from "../../providers/providers";
 import { createTestRouter } from "../router.eager";
-import { findingsRedirectTarget } from "./FindingsRedirectPage";
+import { reviewWorkspaceTarget } from "./review-workspace-target";
 
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
@@ -26,7 +26,7 @@ function renderAt(path: string, scans: unknown[], calls: string[] = []) {
     if (key.startsWith("GET /v1/projects/p1/scans/") && key.endsWith("/report")) return json(200, report);
     throw new Error(`unexpected request ${key}`);
   };
-  const client = new ApiClient(fetchFn as unknown as typeof fetch);
+  const client = createApiClient(fetchFn as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   render(
     <AppProviders client={client} queryClient={queryClient}>
@@ -38,10 +38,10 @@ function renderAt(path: string, scans: unknown[], calls: string[] = []) {
 
 describe("the findings address", () => {
   it("builds a target that carries the query and the fragment the link came with", () => {
-    expect(findingsRedirectTarget("p1", "s1", "", "")).toBe("/projects/p1/reviews/s1");
-    expect(findingsRedirectTarget("p1", "s1", "?show=needs_review", "")).toBe("/projects/p1/reviews/s1?show=needs_review");
-    expect(findingsRedirectTarget("p1", "s1", "", "#coverage")).toBe("/projects/p1/reviews/s1#coverage");
-    expect(findingsRedirectTarget("p1", "s1", "?show=needs_review", "#coverage")).toBe(
+    expect(reviewWorkspaceTarget("p1", "s1", "", "")).toBe("/projects/p1/reviews/s1");
+    expect(reviewWorkspaceTarget("p1", "s1", "?show=needs_review", "")).toBe("/projects/p1/reviews/s1?show=needs_review");
+    expect(reviewWorkspaceTarget("p1", "s1", "", "#coverage")).toBe("/projects/p1/reviews/s1#coverage");
+    expect(reviewWorkspaceTarget("p1", "s1", "?show=needs_review", "#coverage")).toBe(
       "/projects/p1/reviews/s1?show=needs_review#coverage",
     );
   });

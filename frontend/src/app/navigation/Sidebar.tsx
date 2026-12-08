@@ -1,6 +1,6 @@
 import { Ellipsis, Folder, FolderKanban, GitBranch, House, PanelLeftClose, PanelLeftOpen, Pin, Plus, Settings2, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
-import type { Project } from "../../shared/api/client";
+import type { Project } from "../../modules/projects/api";
 import { Link, NavLink, useMatch } from "react-router";
 import { BrandMark } from "../../shared/components/BrandMark";
 import { AccountMenu } from "../../modules/account/AccountMenu";

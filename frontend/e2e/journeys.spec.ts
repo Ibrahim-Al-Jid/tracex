@@ -57,10 +57,25 @@ test("signs in with a username and lands on Home", async ({ page }) => {
 
 test("creates a project and switches to it with the keyboard", async ({ page }) => {
   await signedIn(page);
+  const beta = { ...project, id: "p2", name: "Beta" };
+  let created = false;
+  await page.route("**/v1/projects", async (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ name: "Beta" });
+      created = true;
+      await route.fulfill(json(201, beta));
+      return;
+    }
+    await route.fulfill(json(200, { items: created ? [project, beta] : [project], next_cursor: null }));
+  });
+  await page.route("**/v1/projects/p2", (route) => route.fulfill(json(200, beta)));
+  await page.route("**/v1/projects/p2/assets", (route) => route.fulfill(json(200, { items: [], next_cursor: null })));
   await page.goto("/projects");
+  await expect(page).toHaveURL(/\/home$/);
   await page.getByRole("button", { name: "Add project" }).click();
   await page.getByLabel("Project name").fill("Beta");
   await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(/\/projects\/p2\/input$/);
   await expect(page.getByRole("heading", { name: "Input" })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");

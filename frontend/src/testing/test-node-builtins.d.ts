@@ -7,4 +7,8 @@ declare module "node:fs" {
   export function readFileSync(path: string, encoding: "utf8"): string;
 }
 
-declare const process: { cwd(): string };
+declare module "node:child_process" {
+  export function execFileSync(file: string, args: string[]): unknown;
+}
+
+declare const process: { cwd(): string; execPath: string };

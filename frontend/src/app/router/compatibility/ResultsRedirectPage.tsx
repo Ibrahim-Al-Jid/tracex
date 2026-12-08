@@ -3,6 +3,8 @@
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { useSelectedReview } from "../../../modules/assessments/history/ReviewSelector";
 
+import { reviewWorkspaceTarget } from "./review-workspace-target";
+
 export function ResultsRedirectPage() {
   const { projectId = "" } = useParams();
   const { search, hash } = useLocation();
@@ -10,9 +12,9 @@ export function ResultsRedirectPage() {
   const named = params.get("review") ?? "";
   const { scanId, scans } = useSelectedReview(projectId);
 
-  if (named !== "") return <Navigate to={`/projects/${projectId}/reviews/${named}${search}${hash}`} replace />;
+  if (named !== "") return <Navigate to={reviewWorkspaceTarget(projectId, named, search, hash)} replace />;
   // Wait for the list before deciding a project has no review: while it loads, every project looks empty.
   if (scans.isPending) return <p role="status" className="mt-6 text-sm text-fg-muted">Finding the newest review…</p>;
   if (scanId === "") return <Navigate to={`/projects/${projectId}/reviews`} replace />;
-  return <Navigate to={`/projects/${projectId}/reviews/${scanId}${search}${hash}`} replace />;
+  return <Navigate to={reviewWorkspaceTarget(projectId, scanId, search, hash)} replace />;
 }

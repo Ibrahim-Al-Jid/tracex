@@ -65,7 +65,7 @@ test("with motion on, the same control carries its transition", async ({ page })
 test("a surface that opens something looks clickable, and a panel that does nothing does not", async ({ page }) => {
   await answered(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/projects/p1/overview");
+  await page.goto("/projects/p1/input");
 
   // The dropzone is a label around the file input, so the whole panel is the target.
   const dropzone = page.locator(".tx-dropzone").first();
