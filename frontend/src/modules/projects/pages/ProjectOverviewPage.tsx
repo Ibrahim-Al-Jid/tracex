@@ -1,10 +1,10 @@
-import { ChevronRight } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { ChevronRight, FileArchive, FolderKanban, PlayCircle } from "lucide-react";
+import { Link, useLocation, useParams } from "react-router";
 import { Workspace } from "../../../app/layouts/Workspace";
 import { ApiError } from "../../../shared/api/errors";
-import { PageHeader } from "../../../shared/components/page-header";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
+import { Button } from "../../../shared/ui/forms/button";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
 import { useScans } from "../../assessments/execution/hooks";
@@ -24,6 +24,7 @@ export function ProjectOverviewPage() {
 }
 
 function ProjectOverview({ projectId }: { projectId: string }) {
+  const { search } = useLocation();
   const project = useProject(projectId);
   const artifacts = useArtifacts(projectId);
   const scans = useScans(projectId);
@@ -58,6 +59,8 @@ function ProjectOverview({ projectId }: { projectId: string }) {
   const uploads = artifacts.data?.items ?? [];
   const declaredAssets = assets.data?.items ?? [];
   const sources = latestSources(uploads);
+  const sourceStatus = artifacts.isError ? "Sources unavailable"
+    : artifacts.isSuccess ? (sources.size > 0 ? "Source ready" : "Source needed") : null;
   return (
     <section aria-labelledby="overview-h">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
@@ -66,17 +69,33 @@ function ProjectOverview({ projectId }: { projectId: string }) {
         <span aria-current="page" className="text-fg-muted">{p.name}</span>
       </nav>
 
-      <PageHeader
-        title={p.name}
-        titleId="overview-h"
-        meta={
-          <>
-            {/* An active project is the normal case, so it says nothing; a project on its way out has to say so. */}
-            {p.state !== "active" && <Badge tone="warn">{p.state}</Badge>}
+      <header className="tx-panel mt-3 flex flex-wrap items-center gap-4 bg-linear-to-br from-accent-soft to-surface p-4 sm:p-6">
+        <span className="tx-icon-tile size-11 shrink-0"><FolderKanban size={22} aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1 basis-40">
+          <h1 id="overview-h" className="tx-page-title">{p.name}</h1>
+          <div className="tx-page-meta mt-2">
             <span>Created {formatDate(p.created_at)}</span>
-          </>
-        }
-      />
+            {p.state !== "active" && <Badge tone="warn">{p.state}</Badge>}
+            {sourceStatus && <Badge tone={sources.size > 0 && !artifacts.isError ? "ok" : "neutral"}>{sourceStatus}</Badge>}
+          </div>
+        </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          {p.state === "active" && (
+            <Button variant={sources.size > 0 ? "outline" : "default"} asChild>
+              <Link to={{ pathname: `/projects/${projectId}/input`, search }}>
+                <FileArchive size={16} aria-hidden="true" /> Add source
+              </Link>
+            </Button>
+          )}
+          {p.state === "active" && sources.size > 0 && (
+            <Button asChild>
+              <Link to={{ search, hash: "#start-h" }}>
+                <PlayCircle size={16} aria-hidden="true" /> Configure review
+              </Link>
+            </Button>
+          )}
+        </div>
+      </header>
 
       <ProjectTabs projectId={projectId} />
 
