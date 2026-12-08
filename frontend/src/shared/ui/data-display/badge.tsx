@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "../../lib/utils";
+import { cn } from "../../utilities/utils";
 
 const tones = {
   neutral: "border-border bg-surface-raised text-fg-muted",

@@ -1,5 +1,5 @@
 /** API client: same-origin, CSRF header on mutations, structured errors. No tokens are kept in browser storage. */
-import type { components } from "../generated/schema";
+import type { components } from "../../generated/schema";
 
 export class ApiError extends Error {
   constructor(

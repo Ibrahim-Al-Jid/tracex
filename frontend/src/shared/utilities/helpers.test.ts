@@ -3,7 +3,7 @@ import { cn } from "./utils";
 import { formatDate } from "./date";
 import { sha256Hex } from "./digest";
 import { describeError } from "./errors";
-import { formatBytes, MAX_ARCHIVE_BYTES, validateArchive } from "./upload-validation";
+import { formatBytes, MAX_ARCHIVE_BYTES, validateArchive } from "../../modules/intake/validation/upload-validation";
 
 const fileOf = (name: string, size: number) => {
   const f = new File(["x"], name);
