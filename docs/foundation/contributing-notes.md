@@ -17,6 +17,10 @@ the ADRs and [structure.md](../architecture.md).
 - The generated contract files (`contracts/openapi/tracex.openapi.json` and `frontend/src/generated/schema.d.ts`)
   are committed and checked by CI. Regenerate them in the same commit as the change that moves them; never resolve a
   conflict in them by hand.
+- The public security catalogue (`frontend/src/generated/security-catalog.ts`) is generated from
+  `engine/weaknesses/` and `engine/checks/` and committed. Regenerate it in the same change that moves either:
+  `node frontend/scripts/generate-security-catalog.mjs`. The `security-catalog` CI job fails when it is stale, and it
+  runs on a backend change as well as a frontend one, because the registry is under `engine/`.
 - Stage by path, never with `git add -A` or `git add .`: a leftover untracked directory goes in with it. Look at
   `git status` and `git diff --cached --stat` before every commit. CI fails a pull request that adds more than 500
   files or 5 MiB (`scripts/check_change_size.py`); a change that is large on purpose takes the `large-change` label.

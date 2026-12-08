@@ -437,6 +437,40 @@ jobs:
       # (contract, types) is proved in one place instead of one half here and one half there.
       - run: npm test
       - run: npm run build
+  # The security catalogue is a projection, not a source: engine/weaknesses/*.json and engine/checks/*/check.json are
+  # what a change edits, and frontend/src/generated/security-catalog.ts is the checked-in result the web build reads.
+  # `web` runs only on a frontend change, so a pull request that added or edited a check under engine/ left the
+  # projection stale on a green run: the half of the area filter that owns the source never reached the job that reads
+  # the result. Node only, with no install, because the script imports nothing but node builtins. It verifies rather
+  # than writes: --check compares and exits 1, so the file it is checking is never rewritten.
+  # It has no `if`, on purpose, for the reason the contract job below gives: a job that skips leaves the gate guessing
+  # whether it was not needed or did not happen. This one always runs, says which case it is in its own output, and
+  # does the check only when a change can have moved the projection.
+  security-catalog:
+    needs: [changes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Say whether the registry or its projection can have moved
+        id: scope
+        env:
+          BACKEND: ${{ needs.changes.outputs.backend }}
+          FRONTEND: ${{ needs.changes.outputs.frontend }}
+        run: |
+          if [ "$BACKEND" = "true" ] || [ "$FRONTEND" = "true" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            echo "checked: backend=$BACKEND frontend=$FRONTEND, so the registry and the projection generated from it are read"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "not needed: neither backend/ nor frontend/ changed, so the projection cannot have moved"
+          fi
+      - if: steps.scope.outputs.needed == 'true'
+        uses: actions/checkout@v7
+      - if: steps.scope.outputs.needed == 'true'
+        uses: actions/setup-node@v7
+        with: {node-version: "22"}
+      - if: steps.scope.outputs.needed == 'true'
+        run: node frontend/scripts/generate-security-catalog.mjs --check
   # The contract and the types generated from it are one chain: the app produces contracts/openapi/tracex.openapi.json,
   # and openapi-typescript produces frontend/src/generated/schema.d.ts from that file. `backend-static` checks the first
   # half with export_openapi.py --check, where the Python environment already is. This job checks the second half, and
@@ -902,8 +936,9 @@ jobs:
   # check that can leave a pull request waiting forever for a report that will never come.
   ci-required:
     if: always()
-    needs: [changes, backend, backend-static, contract, tool-e2e, tool-e2e-cover, web, web-e2e, web-e2e-real, isolation,
-            docker, secret-scan, coverage-matrix, change-size, docs-paths, migration-rollback, traceability]
+    needs: [changes, backend, backend-static, contract, security-catalog, tool-e2e, tool-e2e-cover, web, web-e2e,
+            web-e2e-real, isolation, docker, secret-scan, coverage-matrix, change-size, docs-paths, migration-rollback,
+            traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -936,6 +971,13 @@ jobs:
           if needs.get("contract", {}).get("result") == "skipped":
               print("::error title=ci-required::the contract job was skipped: it has no condition, so a skip means it "
                     "did not happen, not that the check was unnecessary")
+              sys.exit(1)
+          # security-catalog has no `if` either, for the same reason: it runs, says whether the check was needed,
+          # and succeeds either way. A skip therefore means the job did not happen, not that the projection could not
+          # have moved, and the generic rule above would read that skip as "not needed for this change".
+          if needs.get("security-catalog", {}).get("result") == "skipped":
+              print("::error title=ci-required::the security-catalog job was skipped: it has no condition, so a skip "
+                    "means it did not happen, not that the check was unnecessary")
               sys.exit(1)
           # backend-static is in the needs list above so a failure reaches this gate, which means a skip reaches it
           # too, and the rule above would read that skip as "not needed". For a dependency change it is needed: that
