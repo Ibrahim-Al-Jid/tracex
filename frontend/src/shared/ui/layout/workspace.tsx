@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "./workspace.css";
 
 /**
  * The workspace: the thing you are reading, and the facts that are not the page.
