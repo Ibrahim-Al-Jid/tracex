@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMatch, useNavigate } from "react-router";
-import { Dialog } from "../../components/ui/dialog";
-import { Input } from "../../components/ui/input";
-import { cn } from "../../lib/utils";
-import { newestReview, reviewLabel } from "../findings/ReviewSelector";
-import { useFindings } from "../findings/hooks";
-import { useProjects } from "../projects/hooks";
-import { useReport } from "../reports/hooks";
-import { checkLabel, ruleTitle } from "../reviews/rule-names";
-import { useScans } from "../scans/hooks";
-import { deriveCheckCoverage } from "../uploads/inventory-extras";
-import { useInventory } from "../uploads/hooks";
+import { Dialog } from "../../shared/ui/overlays/dialog";
+import { Input } from "../../shared/ui/forms/input";
+import { cn } from "../../shared/utilities/utils";
+import { newestReview, reviewLabel } from "../../modules/assessments/history/ReviewSelector";
+import { useFindings } from "../../modules/assessments/findings/hooks";
+import { useProjects } from "../../modules/projects/hooks";
+import { useReport } from "../../modules/assessments/reports/hooks";
+import { checkLabel, ruleTitle } from "../../modules/assessments/findings/rule-names";
+import { useScans } from "../../modules/assessments/execution/hooks";
+import { deriveCheckCoverage } from "../../modules/assessments/coverage/inventory-extras";
+import { useInventory } from "../../modules/intake/archive/hooks";
 
 /**
  * Cmd/Ctrl+K. One field for everything a reader looks for in a review tool: the projects, the reviews of the project

@@ -1,11 +1,11 @@
 import { Ellipsis, Folder, FolderKanban, GitBranch, House, PanelLeftClose, PanelLeftOpen, Pin, Plus, Settings2, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
-import type { Project } from "../api/client";
+import type { Project } from "../../shared/api/client";
 import { Link, NavLink, useMatch } from "react-router";
-import { BrandMark } from "../components/BrandMark";
-import { AccountMenu } from "../features/account/AccountMenu";
-import { useProjects } from "../features/projects/hooks";
-import { cn } from "../lib/utils";
+import { BrandMark } from "../../shared/components/BrandMark";
+import { AccountMenu } from "../../modules/account/AccountMenu";
+import { useProjects } from "../../modules/projects/hooks";
+import { cn } from "../../shared/utilities/utils";
 
 function NavRow({
   to,

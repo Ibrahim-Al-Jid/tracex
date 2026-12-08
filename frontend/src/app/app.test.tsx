@@ -2,9 +2,9 @@ import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../api/client";
-import { AppProviders, createQueryClient } from "./providers";
-import { createTestRouter } from "./router.eager";
+import { ApiClient } from "../shared/api/client";
+import { AppProviders, createQueryClient } from "./providers/providers";
+import { createTestRouter } from "./router/router.eager";
 
 type Handler = (init: RequestInit) => Response;
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });

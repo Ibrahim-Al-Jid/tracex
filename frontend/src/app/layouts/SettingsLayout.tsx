@@ -1,8 +1,8 @@
 // Owner 2, B4: settings is three things, each at its own address, so a link can point at one of them and the back
 // button means what it says. The nav here is the same shape as the project's, because it is the same idea.
 import { Link, Outlet, useLocation } from "react-router";
-import { PageHeader } from "../components/ui/page-header";
-import { cn } from "../lib/utils";
+import { PageHeader } from "../../shared/components/page-header";
+import { cn } from "../../shared/utilities/utils";
 
 const SECTIONS = [
   { key: "github", label: "GitHub" },
