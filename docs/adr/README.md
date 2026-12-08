@@ -56,3 +56,4 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [047 A catalogue model may be called without a pinned upstream](047-a-catalogue-model-may-be-called-without-a-pinned-upstream.md)
 - [048 The model list comes from the provider, not from the registry](048-the-model-list-comes-from-the-provider.md)
 - [049 An account is named by a username, and it signs in with either](049-an-account-is-named-by-a-username-and-signs-in-with-either.md)
+- [050 The report body stays a versioned document, not a contract component, for R1](050-the-report-body-stays-a-versioned-document-for-r1.md)
