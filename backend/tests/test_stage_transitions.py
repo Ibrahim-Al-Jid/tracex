@@ -1,0 +1,130 @@
+"""A stage moves only where the transition table allows, and a finished stage keeps its own ending.
+
+The two writers of ``stage_runs`` are in different processes: the API queues and cancels, the worker moves and closes.
+Before the table, a move the row did not allow was a silent no-op, so a caller that had lost track of a run looked
+exactly like one that had succeeded. These tests hold the rule and the refusal.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import text
+from tests.test_worker_attempts import T0, _queued, env  # noqa: F401
+
+from tracex.modules.reviews import stages
+
+
+def _row(eng, job, stage_id: str):  # type: ignore[no-untyped-def]
+    with eng.begin() as c:  # type: ignore[union-attr]
+        return c.execute(
+            text("SELECT state, reason, started_at, ended_at FROM stage_runs "
+                 "WHERE project_id=:p AND run_id=:r AND stage_id=:g"),
+            {"p": job.project_id, "r": job.run_id, "g": stage_id}).one()
+
+
+def _move(eng, job, stage_id: str, state: str, at=None, reason: str | None = None) -> None:  # type: ignore[no-untyped-def]
+    with eng.begin() as c:  # type: ignore[union-attr]
+        stages.move(c, job.project_id, job.run_id, stage_id, state, at or T0, reason)
+
+
+def test_the_table_covers_every_persisted_state() -> None:
+    """A state with no row in the table would be a state nothing can move into or out of, silently."""
+    assert set(stages.STAGE_TRANSITIONS) == set(stages.STAGE_STATES)
+    for targets in stages.STAGE_TRANSITIONS.values():
+        assert targets <= set(stages.STAGE_STATES)
+    for state in stages.TERMINAL_STAGE_STATES:
+        assert stages.STAGE_TRANSITIONS[state] == frozenset(), state
+
+
+def test_a_stage_runs_and_then_ends(env) -> None:  # noqa: F811
+    eng, job = _queued(env)
+    _move(eng, job, "ingest", "running")
+    assert _row(eng, job, "ingest").state == "running"
+    assert _row(eng, job, "ingest").started_at is not None
+    _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=5))
+    row = _row(eng, job, "ingest")
+    assert row.state == "completed"
+    assert row.ended_at is not None
+
+
+def test_a_running_stage_cannot_go_back_to_queued(env) -> None:  # noqa: F811
+    eng, job = _queued(env)
+    _move(eng, job, "ingest", "running")
+    with pytest.raises(stages.IllegalTransition):
+        _move(eng, job, "ingest", "queued")
+    assert _row(eng, job, "ingest").state == "running"
+
+
+def test_a_queued_stage_ends_in_the_commit_that_writes_it(env) -> None:  # noqa: F811
+    """The report stage is written in the transaction that publishes it, so it ends without a running interval.
+
+    That is the one move from `queued` straight to a terminal state the table allows, and it stays allowed because
+    giving the stage a running interval would change what the status view shows for a finished scan.
+    """
+    eng, job = _queued(env)
+    _move(eng, job, "report", "completed", T0 + timedelta(seconds=5))
+    row = _row(eng, job, "report")
+    assert row.state == "completed"
+    # Both ends land on the instant it was written: there is no interval in which the stage was running.
+    assert row.started_at == row.ended_at
+
+
+def test_a_finished_stage_keeps_its_own_ending(env) -> None:  # noqa: F811
+    """A retry that ends the same stage again is safe; a different ending is refused."""
+    eng, job = _queued(env)
+    _move(eng, job, "ingest", "running")
+    _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=5), "static_checks_failed")
+    first = _row(eng, job, "ingest")
+
+    _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=60), "something_else")
+    again = _row(eng, job, "ingest")
+    assert again.ended_at == first.ended_at
+    assert again.reason == "static_checks_failed"
+
+    with pytest.raises(stages.IllegalTransition):
+        _move(eng, job, "ingest", "failed", T0 + timedelta(seconds=90), "too_late")
+    assert _row(eng, job, "ingest").state == "completed"
+
+
+def test_a_resumed_attempt_re_enters_a_finished_stage_without_rewriting_it(env) -> None:  # noqa: F811
+    """A second attempt walks the same stages; the ones a previous attempt committed keep their ending."""
+    eng, job = _queued(env)
+    _move(eng, job, "ingest", "running")
+    _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=5))
+    first = _row(eng, job, "ingest")
+    _move(eng, job, "ingest", "running", T0 + timedelta(seconds=60))
+    assert _row(eng, job, "ingest") == first
+
+
+def test_an_unknown_state_or_stage_is_refused(env) -> None:  # noqa: F811
+    eng, job = _queued(env)
+    with pytest.raises(stages.IllegalTransition):
+        _move(eng, job, "ingest", "finished")
+    with pytest.raises(stages.IllegalTransition):
+        _move(eng, job, "no_such_stage", "running")
+
+
+def test_skip_open_closes_only_what_is_still_open(env) -> None:  # noqa: F811
+    """The backstop after a failure must not rewrite the stages that already did their work."""
+    eng, job = _queued(env)
+    _move(eng, job, "ingest", "running")
+    _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=5))
+    _move(eng, job, "static_analysis", "running")
+    with eng.begin() as c:  # type: ignore[union-attr]
+        stages.skip_open(c, job.project_id, job.run_id, T0 + timedelta(seconds=9), "upstream_failed")
+    assert _row(eng, job, "ingest").state == "completed"
+    assert _row(eng, job, "static_analysis").state == "skipped"
+    assert _row(eng, job, "report").state == "skipped"
+    assert _row(eng, job, "report").reason == "upstream_failed"
+
+
+def test_cancelling_a_run_cancels_only_what_is_still_open(env) -> None:  # noqa: F811
+    eng, job = _queued(env)
+    _move(eng, job, "ingest", "running")
+    _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=5))
+    with eng.begin() as c:  # type: ignore[union-attr]
+        stages.cancel_open(c, job.project_id, job.run_id, T0 + timedelta(seconds=9))
+    assert _row(eng, job, "ingest").state == "completed"
+    assert _row(eng, job, "static_analysis").state == "cancelled"
