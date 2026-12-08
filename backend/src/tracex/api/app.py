@@ -17,10 +17,9 @@ from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from tracex import __version__
-from tracex.api import routes_extra
 from tracex.api.deps import Deps
 from tracex.api.errors import status_for
-from tracex.api.routes import account, auth, health, inventory, model_connections, projects, scans, uploads
+from tracex.api.routes import account, auth, evidence, findings, health, inventory, model_connections, projects, reports, scans, uploads
 from tracex.api.routes import github as github_routes
 from tracex.core.errors import (
     CommitOnError,
@@ -45,7 +44,6 @@ from tracex.modules.github_intake.client import DisabledGitHubClient, GitHubClie
 from tracex.modules.identity import sessions
 from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
 from tracex.modules.model_connections import service as model_connections_service
-from tracex.modules.reviews.service import find_scan
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
 from tracex.security.rate_limit import DEFAULT_RULES, Limiter, PostgresRateLimiter
@@ -200,7 +198,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     github_routes.register(app, d, github, verify_principal_dep, trusted_client=trusted_github_client)
     model_connections.register(app, d, gateway=model_gateway, secrets=secrets,
                                check_verify_rate=lambda p: limiter.check("model_connection", str(p.account_id)))
-    routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
-                          scan_view=find_scan, limits=limits, cursor_secret=secret, secret=secret,
-                          audit_denied=audit_denied)
+    findings.register(app, d)
+    evidence.register(app, d)
+    reports.register(app, d)
     return app
