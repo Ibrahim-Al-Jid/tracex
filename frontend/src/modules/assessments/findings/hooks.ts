@@ -2,13 +2,13 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { getFinding, listFindings, overrideFinding, type Finding, type OverrideBody } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication/session";
+import { scanKey } from "../../../shared/lib/query-keys";
 
 /** Keys carry the account and the review, so one review's findings can never answer for another's. */
 const findingKeys = {
-  list: (account: string, projectId: string, scanId: string) =>
-    ["account", account, "projects", projectId, "scans", scanId, "findings"] as const,
+  list: (account: string, projectId: string, scanId: string) => [...scanKey(account, projectId, scanId), "findings"] as const,
   one: (account: string, projectId: string, scanId: string, findingId: string) =>
-    ["account", account, "projects", projectId, "scans", scanId, "findings", findingId] as const,
+    [...scanKey(account, projectId, scanId), "findings", findingId] as const,
 
 };
 
