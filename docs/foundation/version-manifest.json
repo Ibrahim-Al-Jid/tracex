@@ -1427,14 +1427,6 @@
       "license": "Apache-2.0",
       "version": "1.45.3"
     },
-    "opentelemetry-sdk": {
-      "license": "Apache-2.0",
-      "version": "1.45.3"
-    },
-    "opentelemetry-semantic-conventions": {
-      "license": "Apache-2.0",
-      "version": "0.66b3"
-    },
     "packaging": {
       "license": "Apache-2.0 OR BSD-2-Clause",
       "version": "26.4"
