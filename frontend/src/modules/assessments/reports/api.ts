@@ -70,7 +70,7 @@ export const getReport = (c: ApiClient, projectId: string, scanId: string, signa
 /** Download the JSON export for this review through the same session-scoped transport. */
 export async function exportReport(client: ApiClient, projectId: string, scanId: string): Promise<void> {
   const blob = await client.getDocument(`/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/export`);
-  saveDocument(blob, `tracex-${scanId}.json`);
+  saveDocument(blob, `tracex-${scanId.replace(/[^a-zA-Z0-9_-]/g, "_")}.json`);
 }
 
 /** The report API renders this PDF from the saved review. */
@@ -80,5 +80,5 @@ export async function exportReportPdf(client: ApiClient, projectId: string, scan
     "application/pdf",
   );
   if (blob.type.split(";", 1)[0] !== "application/pdf") throw new Error("invalid_pdf_response");
-  saveDocument(blob, `tracex-${scanId}.pdf`);
+  saveDocument(blob, `tracex-${scanId.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`);
 }
