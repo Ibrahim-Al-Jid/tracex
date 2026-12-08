@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import signal
 import socket
 import threading
 import time
@@ -28,6 +29,16 @@ from tracex.modules.reviews import pipeline
 from tracex.modules.reviews.analysis import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
+
+# Asked for by SIGTERM. A worker that has one is on its way out: it claims nothing new, and the job in its hands is
+# allowed to finish, because its lease is what hands that job to another worker if this process does not get there.
+_shutdown = threading.Event()
+
+
+def request_shutdown(signum: int, _frame: object) -> None:
+    """SIGTERM: stop claiming, finish the run in hand, and leave the lease to decide the rest."""
+    log.info("shutdown requested", extra={"fields": {"signal": signum}})
+    _shutdown.set()
 
 
 class SeamFactory:
@@ -129,6 +140,31 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
         request_id_var.set("-")
         stop.set()
         beat_thread.join(timeout=5.0)
+        if beat_thread.is_alive():
+            # The thread is a daemon and stops renewing as soon as it returns from the call it is in, so this is a
+            # slow database call, not a lease that outlives the run. Said out loud because it is the one way a
+            # heartbeat can outlive the attempt that started it.
+            log.warning("the heartbeat for job %s did not stop within 5s", job.job_id)
+
+
+def serve(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
+          seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
+          once: Callable[..., str | None] = run_once) -> None:
+    """Claim and run jobs until a shutdown is asked for.
+
+    The idle wait is the shutdown event's own, so an idle worker stops the moment it is asked to instead of after the
+    current sleep. A stop that arrives during a run takes effect at the next claim, which is what the plan's graceful
+    SIGTERM asks for: the heartbeat is stopped and joined by ``run_once``'s ``finally``, and the lease covers a process
+    that does not reach its next claim.
+    """
+    while not _shutdown.is_set():
+        try:
+            if once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:
+                _shutdown.wait(2.0)
+        except Exception:  # noqa: BLE001 - one bad iteration must not stop the worker
+            log.error("worker iteration failed", exc_info=True)
+            _shutdown.wait(5.0)
+    log.info("worker stopped", extra={"fields": {"worker_id": worker_id}})
 
 
 def main() -> None:
@@ -144,13 +180,8 @@ def main() -> None:
     limits, worker_id = load_limits(), f"{socket.gethostname()}"
     # The model layer is wired here, once: every scan this worker runs dispatches through its own pinned connection.
     seam_for = SeamFactory(engine, wiring.build_gateway(engine, settings, limits))
-    while True:
-        try:
-            if run_once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:
-                time.sleep(2.0)
-        except Exception:  # noqa: BLE001
-            log.error("worker iteration failed", exc_info=True)
-            time.sleep(5.0)
+    signal.signal(signal.SIGTERM, request_shutdown)
+    serve(engine, settings, limits, store, worker_id, seam_for=seam_for)
 
 
 if __name__ == "__main__":
