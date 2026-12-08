@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
 
@@ -19,7 +19,7 @@ function setup() {
     if (key === "GET /v1/projects/p1/scans/s2/status") return new Promise<Response>(() => {});
     throw new Error(`unexpected request ${key}`);
   });
-  const client = new ApiClient(f as unknown as typeof fetch);
+  const client = createApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   render(<AppProviders client={client} queryClient={queryClient}><RouterProvider router={createTestRouter("/projects/p1/scans/s2")} /></AppProviders>);
 }

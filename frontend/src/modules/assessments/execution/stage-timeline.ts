@@ -1,4 +1,4 @@
-import type { Stage } from "../../../shared/api/client";
+import type { Stage } from "./api";
 
 /**
  * How long a stage took, from what the review recorded rather than from a clock in the browser. A stage that has not

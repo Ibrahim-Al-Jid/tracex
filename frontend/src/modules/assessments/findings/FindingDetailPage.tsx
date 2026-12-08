@@ -3,8 +3,8 @@
 // points at it rather than pretending it does not exist.
 import { ChevronRight, FileCode2 } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { ApiError } from "../../../shared/api/client";
-import { Badge, type BadgeTone } from "../../../shared/ui/data-display/badge";
+import { ApiError } from "../../../shared/api/errors";
+import { PriorityBadge, SeverityBadge, ValidationBadge } from "./FindingBadges";
 import { Button } from "../../../shared/ui/forms/button";
 import { PageHeader } from "../../../shared/components/page-header";
 import { useSelectedReview } from "../history/ReviewSelector";
@@ -14,18 +14,12 @@ import { CodeBlock } from "../evidence/CodeBlock";
 import { useProject } from "../../projects/hooks";
 import { useReport } from "../reports/hooks";
 import { FindingTitle } from "./FindingTitle";
-import { groupEvidenceByLocation } from "../evidence/evidence-groups";
+import { FindingEvidence } from "./FindingEvidence";
 import { locatorText } from "../evidence/locator";
 import { formatDate } from "../../../shared/utilities/date";
 import { ruleMeaning, ruleTitle } from "./rule-names";
 import { describeError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects/ProjectTabs";
-
-const severityTone: Record<string, BadgeTone> = {
-  critical: "danger", high: "danger", medium: "warn", low: "info", informational: "neutral", unassessed: "neutral",
-};
-const priorityTone: Record<string, BadgeTone> = { P0: "danger", P1: "danger", P2: "warn", P3: "neutral", excluded: "neutral" };
-const validationTone: Record<string, BadgeTone> = { validated: "ok", needs_review: "warn", rejected: "neutral" };
 
 export function FindingDetailPage() {
   const { projectId = "", findingId = "" } = useParams();
@@ -40,7 +34,6 @@ export function FindingDetailPage() {
   // The first evidence row's locator is where the check looked; every row is listed further down.
   const first = finding.data?.evidence[0];
   const where = first === undefined ? null : locatorText(first.locator);
-  const groups = groupEvidenceByLocation(finding.data?.evidence ?? []);
   const reported = report.data?.findings.find((f) => f.finding_id === findingId);
   const suggested = reported?.suggested_resolution ?? null;
   // The report's own words about the blocks it could not keep, shown as written rather than counted here.
@@ -67,11 +60,9 @@ export function FindingDetailPage() {
         meta={
           finding.isSuccess && (
             <>
-              <Badge tone={severityTone[finding.data.severity] ?? "neutral"}>{finding.data.severity}</Badge>
-              <Badge tone={priorityTone[finding.data.priority] ?? "neutral"}>{finding.data.priority}</Badge>
-              <Badge tone={validationTone[finding.data.validation_state] ?? "neutral"}>
-                {finding.data.validation_state === "needs_review" ? "Needs review" : finding.data.validation_state}
-              </Badge>
+              <SeverityBadge value={finding.data.severity} />
+              <PriorityBadge value={finding.data.priority} />
+              <ValidationBadge value={finding.data.validation_state} />
               <span className="font-mono text-xs text-fg-subtle">{finding.data.weakness_id}</span>
             </>
           )
@@ -169,49 +160,7 @@ export function FindingDetailPage() {
             </dl>
           </details>
 
-          <section aria-labelledby="evidence-h" className="mt-6">
-            <h2 id="evidence-h" className="text-base font-semibold">Evidence</h2>
-            <p className="mt-0.5 max-w-prose text-xs text-fg-subtle">
-              Where the check looked, and a digest of exactly what it read. The code around the line is in the Code
-              section above whenever the report carries it.
-            </p>
-
-            {groups.length === 0 ? (
-              <p className="mt-3 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
-                This finding carries no evidence rows, so there is no location to check. Treat it as unproven.
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-2">
-                {groups.map((group) => (
-                  <li key={group.location} className="tx-panel p-4">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <FileCode2 size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
-                      <span className="min-w-0 break-all font-mono text-xs text-fg-muted">{group.location}</span>
-                      <span className="ml-auto text-xs text-fg-subtle">
-                        {group.rows.length} {group.rows.length === 1 ? "observation" : "observations"} at this location
-                      </span>
-                    </p>
-                    <ul className="mt-2 space-y-1.5 border-t border-border pt-2">
-                      {group.rows.map((e) => (
-                        <li key={e.id} className="flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
-                          <span className="font-mono">{e.source_kind}</span>
-                          {/* One digest, one presentation: twelve characters and an ellipsis, the whole value on hover. */}
-                          <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
-                          {/* The record itself, one action away, on this review. */}
-                          <Link
-                            to={`/projects/${projectId}/evidence?review=${encodeURIComponent(scanId)}&evidence=${encodeURIComponent(e.id)}`}
-                            className="ml-auto inline-flex min-h-6 items-center text-accent underline hover:opacity-80"
-                          >
-                            Open this evidence record
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <FindingEvidence evidence={finding.data.evidence} projectId={projectId} scanId={scanId} />
         </>
       )}
     </section>

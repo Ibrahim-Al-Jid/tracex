@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { cancelScan, createScan, getScanStatus, listScans, type ScanBody, type ScanList } from "../../../shared/api/client";
+import { cancelScan, createScan, getScanStatus, listScans, type ScanBody, type ScanList } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { readEveryPage } from "../../../shared/utilities/pages";
+import { readEveryPage } from "../../../shared/api/pagination";
 import { useSession } from "../../authentication/session";
 
 export const scanKeys = {
@@ -22,8 +22,9 @@ export function useScans(projectId: string) {
   const { account_id } = useSession();
   return useQuery({
     queryKey: scanKeys.list(account_id, projectId),
-    queryFn: async () => {
-      const items = await readEveryPage((cursor) => listScans(client, projectId, { cursor }));
+    enabled: projectId !== "",
+    queryFn: async ({ signal }) => {
+      const items = await readEveryPage((cursor) => listScans(client, projectId, { cursor }, signal));
       return { items: items.reverse(), next_cursor: null };
     },
   });
@@ -36,7 +37,7 @@ export function useScanStatus(projectId: string, scanId: string) {
   const qc = useQueryClient();
   const status = useQuery({
     queryKey: scanKeys.status(account_id, projectId, scanId),
-    queryFn: () => getScanStatus(client, projectId, scanId),
+    queryFn: ({ signal }) => getScanStatus(client, projectId, scanId, signal),
     // Same guard as the report: a screen that has not got a review yet asks for nothing rather than for `/scans//`.
     enabled: projectId !== "" && scanId !== "",
     refetchInterval: (query) => (query.state.data && LIVE.has(query.state.data.state) ? 2000 : false),

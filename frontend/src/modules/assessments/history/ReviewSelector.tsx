@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router";
-import type { Scan } from "../../../shared/api/client";
+import type { Scan } from "../execution/api";
 import { Label } from "../../../shared/ui/forms/label";
 import { formatDate } from "../../../shared/utilities/date";
 import { useScans } from "../execution/hooks";

@@ -1,7 +1,7 @@
 // One review row, wherever a review is listed: the project overview's panel and the reviews page draw the same row, so a
 // review is named the same way, opens the same screen, and offers the same two actions in both places.
 import { Link, useNavigate } from "react-router";
-import type { Scan } from "../../../shared/api/client";
+import type { Scan } from "../execution/api";
 import { Badge, type BadgeTone } from "../../../shared/ui/data-display/badge";
 import { formatDate } from "../../../shared/utilities/date";
 

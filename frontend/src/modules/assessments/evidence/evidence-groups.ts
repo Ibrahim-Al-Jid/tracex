@@ -3,7 +3,7 @@
  * records and stay two records: the group says how many there are, and each one keeps its own id, source kind and
  * digest, because merging them on screen would hide that the review observed the place more than once.
  */
-import type { EvidenceEntry } from "../../../shared/api/client";
+import type { EvidenceEntry } from "../reports/api";
 import { locatorText } from "./locator";
 
 export interface EvidenceGroup {

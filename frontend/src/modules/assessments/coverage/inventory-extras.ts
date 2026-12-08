@@ -1,15 +1,8 @@
-// What a snapshot held and the review left out, and the checks each file was eligible for. Both ride on the inventory
-// answer, and neither is in the generated schema yet (known gap P1-003), so they are read here rather than in
-// `src/generated/schema.d.ts`, which is not edited by hand.
-//
-// The shape is Zeinab's, as published for this API:
-//   - `exclusions`, top level, an array of `{path: string, reason: string}`, where reason is one of the three machine
-//     codes below; the array is always present and sorted by path, with a snapshot's nested-archive entries after it;
-//   - `items[].eligible_capabilities`, a flat array of check ids such as `CAP-WK-002-npm-lockfile`.
-// There is no per-capability state or reason on the inventory: those live in the review report's coverage records. An
-// answer that does not carry either field reads as empty and the screen shows nothing extra, which is what it did
-// before the fields existed. When the contract carries them, this file goes away and the page reads the answer type.
-export type InventoryExclusion = { path: string; reason: string };
+// Current inventory responses include exclusions and eligible capabilities. Older payloads can omit them.
+// Preserve the empty-list fallback and the API's order when displaying a stored review.
+import type { components } from "../../../generated/schema";
+
+export type InventoryExclusion = components["schemas"]["ExclusionOut"];
 
 const asRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;

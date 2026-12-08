@@ -5,7 +5,7 @@ import { ChevronRight, Download } from "lucide-react";
 import { useState } from "react";
 import { ProjectTabs } from "../../projects/ProjectTabs";
 import { Link, useParams } from "react-router";
-import { ApiError } from "../../../shared/api/client";
+import { ApiError } from "../../../shared/api/errors";
 import { Badge, type BadgeTone } from "../../../shared/ui/data-display/badge";
 import { Button } from "../../../shared/ui/forms/button";
 import { PageHeader } from "../../../shared/components/page-header";
@@ -13,7 +13,8 @@ import { useProject } from "../../projects/hooks";
 import { useReport } from "../reports/hooks";
 import { ReviewResults } from "./ReviewResults";
 import { formatDate } from "../../../shared/utilities/date";
-import { downloadDocument } from "../../../shared/utilities/download";
+import { exportReport } from "../reports/api";
+import { useApiClient } from "../../../shared/api/useApiClient";
 import { describeError } from "../../../shared/utilities/errors";
 
 const statusTone: Record<string, BadgeTone> = {
@@ -22,6 +23,7 @@ const statusTone: Record<string, BadgeTone> = {
 
 export function ReviewWorkspacePage() {
   const { projectId = "", scanId = "" } = useParams();
+  const client = useApiClient();
   const project = useProject(projectId);
   const q = useReport(projectId, scanId);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -98,7 +100,7 @@ export function ReviewWorkspacePage() {
             onClick={() => {
               setExportError(null);
               setExporting(true);
-              downloadDocument(`/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/export`, `tracex-${scanId}.json`)
+              exportReport(client, projectId, scanId)
                 .catch(() => setExportError("The export could not be downloaded. Try again."))
                 .finally(() => setExporting(false));
             }}
@@ -119,6 +121,10 @@ export function ReviewWorkspacePage() {
           <div className="flex gap-2 sm:col-span-2">
             <dt>Source version</dt>
             <dd className="font-mono break-all">{r.artifact_version_id ?? "not recorded by this report"}</dd>
+          </div>
+          <div className="flex gap-2 sm:col-span-2">
+            <dt>Check names</dt>
+            <dd>Names come from this version of TraceX. This report stores check identifiers.</dd>
           </div>
           <div className="flex gap-2 sm:col-span-2">
             <dt>Snapshot digest</dt>

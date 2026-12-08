@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { ApiClient } from "../../../shared/api/client";
+import { createApiClient } from "../../authentication/api";
 import { RequireSession } from "../../authentication/session";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { ModelConnectionPicker } from "./ModelConnectionPicker";
@@ -30,7 +30,7 @@ function setup(handlers: Record<string, Handler | Response>) {
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
-  const client = new ApiClient(f as unknown as typeof fetch);
+  const client = createApiClient(f as unknown as typeof fetch);
   const queryClient: QueryClient = createQueryClient();
   // The picker reads the session, so it is rendered the way a page renders it: inside the session guard.
   const router = createMemoryRouter(

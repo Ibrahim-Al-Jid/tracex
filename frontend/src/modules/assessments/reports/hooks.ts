@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getReport } from "../../../shared/api/client";
+import { getReport } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication/session";
 
@@ -13,7 +13,7 @@ export function useReport(projectId: string, scanId: string) {
   const { account_id } = useSession();
   return useQuery({
     queryKey: ["account", account_id, "projects", projectId, "scans", scanId, "report"],
-    queryFn: () => getReport(client, projectId, scanId),
+    queryFn: ({ signal }) => getReport(client, projectId, scanId, signal),
     enabled: projectId !== "" && scanId !== "",
     retry: false,
   });

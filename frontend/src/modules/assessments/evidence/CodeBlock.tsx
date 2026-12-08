@@ -2,7 +2,7 @@
 // stores a block only when its bytes hashed to the digest the scan recorded, so what this shows is the code that was
 // scanned, and a block it could not prove is absent with a reason rather than replaced by something a reader would take
 // for the code.
-import type { ReportSnippet } from "../../../shared/api/client";
+import type { ReportSnippet } from "../reports/api";
 
 /** Why a finding has no block, in the report's own vocabulary. An unknown code is printed as it came, never guessed. */
 const REASONS: Record<string, string> = {
@@ -26,6 +26,11 @@ export function CodeBlock({ snippet, status }: { snippet: ReportSnippet | null |
       </p>
     );
   }
+  if (snippet.verification !== "digest_verified") {
+    return <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+      Code is unavailable because the report could not verify the block against the scan.
+    </p>;
+  }
   return (
     <figure className="mt-2 overflow-hidden rounded-lg border border-border bg-canvas">
       <figcaption className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-xs text-fg-subtle">
@@ -33,7 +38,7 @@ export function CodeBlock({ snippet, status }: { snippet: ReportSnippet | null |
         <span>
           lines {snippet.start_line}-{snippet.end_line}
         </span>
-        <span>{snippet.verification === "digest_verified" ? "digest-verified against the scan" : snippet.verification}</span>
+        <span>digest-verified against the scan</span>
         {/* A masked line is said, not left as a gap a reader would take for the code. */}
         {snippet.masked_lines > 0 && (
           <span>

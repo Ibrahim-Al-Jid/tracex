@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getEvidence, getFinding, listEvidence, listFindings, overrideFinding, type Finding, type OverrideBody } from "../../../shared/api/client";
+import { getFinding, listFindings, overrideFinding, type Finding, type OverrideBody } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication/session";
 
@@ -9,10 +9,7 @@ export const findingKeys = {
     ["account", account, "projects", projectId, "scans", scanId, "findings"] as const,
   one: (account: string, projectId: string, scanId: string, findingId: string) =>
     ["account", account, "projects", projectId, "scans", scanId, "findings", findingId] as const,
-  evidence: (account: string, projectId: string, scanId: string) =>
-    ["account", account, "projects", projectId, "scans", scanId, "evidence"] as const,
-  evidenceOne: (account: string, projectId: string, scanId: string, evidenceId: string) =>
-    ["account", account, "projects", projectId, "scans", scanId, "evidence", evidenceId] as const,
+
 };
 
 /**
@@ -24,7 +21,7 @@ export function useFindings(projectId: string, scanId: string) {
   const { account_id } = useSession();
   return useInfiniteQuery({
     queryKey: findingKeys.list(account_id, projectId, scanId),
-    queryFn: ({ pageParam }) => listFindings(client, projectId, scanId, { cursor: pageParam }),
+    queryFn: ({ pageParam, signal }) => listFindings(client, projectId, scanId, { cursor: pageParam }, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     enabled: projectId !== "" && scanId !== "",
@@ -37,33 +34,8 @@ export function useFinding(projectId: string, scanId: string, findingId: string)
   const { account_id } = useSession();
   return useQuery({
     queryKey: findingKeys.one(account_id, projectId, scanId, findingId),
-    queryFn: () => getFinding(client, projectId, scanId, findingId),
+    queryFn: ({ signal }) => getFinding(client, projectId, scanId, findingId, signal),
     enabled: projectId !== "" && scanId !== "" && findingId !== "",
-    retry: false,
-  });
-}
-
-/** Every evidence row the review stored, one page at a time: locators and digests. The snippet is in the report body. */
-export function useEvidenceRows(projectId: string, scanId: string) {
-  const client = useApiClient();
-  const { account_id } = useSession();
-  return useInfiniteQuery({
-    queryKey: findingKeys.evidence(account_id, projectId, scanId),
-    queryFn: ({ pageParam }) => listEvidence(client, projectId, scanId, { cursor: pageParam }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.next_cursor,
-    enabled: projectId !== "" && scanId !== "",
-    retry: false,
-  });
-}
-
-export function useEvidenceRow(projectId: string, scanId: string, evidenceId: string) {
-  const client = useApiClient();
-  const { account_id } = useSession();
-  return useQuery({
-    queryKey: findingKeys.evidenceOne(account_id, projectId, scanId, evidenceId),
-    queryFn: () => getEvidence(client, projectId, scanId, evidenceId),
-    enabled: projectId !== "" && scanId !== "" && evidenceId !== "",
     retry: false,
   });
 }
@@ -92,7 +64,7 @@ export function useOverrideFinding(projectId: string, scanId: string, findingId:
       return { before };
     },
     onError: (_error, _body, context) => {
-      if (context?.before !== undefined) qc.setQueryData<Finding>(key, context.before);
+      if (context?.before !== undefined && qc.getQueryData(key) !== undefined) qc.setQueryData<Finding>(key, context.before);
     },
     onSuccess: (result) => {
       const current = qc.getQueryData<Finding>(key);

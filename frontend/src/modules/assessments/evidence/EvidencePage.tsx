@@ -1,17 +1,16 @@
 // Owner 2, B3: the evidence explorer of one review (REQ-010). Every row is a locator and a content digest the review
 // stored; opening one reads it back from its own route, so what is shown is what was stored, not a re-render of it.
-import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
-import { ChevronRight, FileCode2, Fingerprint } from "lucide-react";
+import { ChevronRight, Fingerprint } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError } from "../../../shared/api/client";
 import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { useToast } from "../../../shared/ui/feedback/toast";
 import { PageHeader } from "../../../shared/components/page-header";
 import { ReviewSelector, reviewLabel, useSelectedReview } from "../history/ReviewSelector";
-import { useEvidenceRow, useEvidenceRows } from "../findings/hooks";
-import { locatorText } from "./locator";
+import { useEvidenceRow, useEvidenceRows } from "./hooks";
+import { EvidenceDetails } from "./EvidenceDetails";
+import { EvidenceRecords } from "./EvidenceRecords";
 import { useProject } from "../../projects/hooks";
 import { describeError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects/ProjectTabs";
@@ -30,8 +29,8 @@ export function EvidencePage() {
   const selected = params.get("evidence") ?? "";
   const detail = useEvidenceRow(projectId, scanId, selected);
   const showingDetail = selected !== "" && scanId !== "";
+  const loaded = rows.data?.pages.flatMap((page) => page.items) ?? [];
 
-  const loaded = rows.data?.pages.flatMap((p) => p.items) ?? [];
   // One review, one name: this line names the review with the same words the selector offers, so the screen never calls
   // the review being read two different things.
   const chosenIndex = items.findIndex((s) => s.scan_id === scanId);
@@ -117,116 +116,11 @@ export function EvidencePage() {
       )}
 
       <div className="tx-evidence-grid" data-detail={showingDetail}>
-        {showingDetail && (
-          <section id="selected-evidence" aria-labelledby="selected-evidence-h" className="tx-panel tx-evidence-detail p-5">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <h2 id="selected-evidence-h" ref={panelRef} tabIndex={-1} className="flex items-center gap-2 text-base font-semibold">
-                <Fingerprint size={16} aria-hidden="true" className="text-accent" /> Selected evidence
-              </h2>
-              <Button variant="ghost" size="sm" onClick={() => select("")}>Close</Button>
-            </div>
-            {detail.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Loading evidence…</p>}
-            {detail.error instanceof ApiError && detail.error.status === 404 && (
-              <p role="alert" className="mt-2 text-sm text-fg-muted">This evidence row does not belong to this review.</p>
-            )}
-            {detail.isError && !(detail.error instanceof ApiError && detail.error.status === 404) && (
-              <p role="alert" className="mt-2 text-sm text-danger">{describeError(detail.error)}</p>
-            )}
-            {detail.isSuccess && (
-              <dl className="mt-3 space-y-3 rounded-lg bg-canvas p-4 text-xs">
-                <div>
-                  <dt className="text-fg-subtle">Source</dt>
-                  <dd className="mt-0.5 font-mono text-fg-muted">{detail.data.source_kind}</dd>
-                </div>
-                <div>
-                  <dt className="text-fg-subtle">Locator</dt>
-                  <dd className="mt-0.5 font-mono break-all text-fg-muted">{locatorText(detail.data.locator)}</dd>
-                </div>
-                <div>
-                  <dt className="text-fg-subtle">Content digest</dt>
-                  <dd className="mt-0.5 font-mono break-all text-fg-muted">{detail.data.content_digest}</dd>
-                </div>
-                <div>
-                  <dt className="text-fg-subtle">Evidence id</dt>
-                  <dd className="mt-0.5 font-mono break-all text-fg-muted">{detail.data.id}</dd>
-                </div>
-              </dl>
-            )}
-            {detail.isSuccess && (
-              <div className="mt-3">
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={() => void copy(locatorText(detail.data.locator), "locator")}>
-                    Copy locator
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => void copy(detail.data.content_digest, "digest")}>
-                    Copy digest
-                  </Button>
-                </div>
-                {/* Said once, plainly: there is no code pane because no route returns source lines, not because this
-                    screen chose not to show them. */}
-                <p className="mt-2 text-xs text-fg-subtle">
-                  The review kept this location and a digest of what it read, not the source text, so there is no code to show here.
-                </p>
-              </div>
-            )}
-          </section>
-        )}
-
+        {showingDetail && <EvidenceDetails detail={detail} panelRef={panelRef} onClose={() => select("")} copy={copy} />}
         {scanId !== "" && (
-          <div className="min-w-0">
-            {rows.isPending && <LoadingBlock label="Loading the evidence…" rows={5} />}
-
-            {rows.isError && (
-              <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-                <p>{describeError(rows.error)}</p>
-                <Button variant="outline" size="sm" className="mt-3" onClick={() => void rows.refetch()}>Try again</Button>
-              </div>
-            )}
-
-            {rows.isSuccess && loaded.length === 0 && (
-              <p className="tx-panel p-4 text-sm text-fg-muted">This review stored no evidence rows.</p>
-            )}
-
-            {loaded.length > 0 && (
-              <ul aria-label="Evidence records" className="tx-panel p-1">
-                {loaded.map((e) => (
-                  <li key={e.id} className="tx-project-row flex flex-wrap items-center gap-3 rounded-lg px-3 py-3" data-selected={selected === e.id}>
-                    <span aria-hidden="true" className="tx-icon-tile size-8"><FileCode2 size={16} /></span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-mono text-xs break-all text-fg">{locatorText(e.locator)}</p>
-                      <p className="mt-1 text-xs text-fg-subtle">
-                        <span>{e.source_kind}</span> · <span className="font-mono" title={e.content_digest}>{e.content_digest.slice(0, 12)}…</span>
-                      </p>
-                    </div>
-                    <Button
-                      ref={(el) => {
-                        rowRefs.current[e.id] = el;
-                      }}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => select(e.id)}
-                      aria-label={`Open evidence ${e.id}`}
-                      aria-expanded={selected === e.id}
-                      aria-controls={selected === e.id ? "selected-evidence" : undefined}
-                    >
-                      Open
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {rows.hasNextPage && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-4"
-                disabled={rows.isFetchingNextPage}
-                onClick={() => void rows.fetchNextPage()}
-              >
-                {rows.isFetchingNextPage ? "Loading…" : "Load more evidence"}
-              </Button>
-            )}
-          </div>
+          <EvidenceRecords rows={rows} selected={selected} select={select} registerRow={(id, element) => {
+            rowRefs.current[id] = element;
+          }} />
         )}
       </div>
     </section>
