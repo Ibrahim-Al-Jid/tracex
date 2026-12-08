@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import signal
+import socket
 import threading
 import time
 
@@ -51,3 +52,11 @@ def test_an_idle_worker_stops_without_waiting_out_its_sleep() -> None:
     timer.cancel()
     assert time.monotonic() - started < 1.5, "an idle worker slept through the request to stop"
     worker._shutdown.clear()
+
+
+def test_the_worker_that_holds_a_claim_is_the_process_not_just_its_host() -> None:
+    """``jobs.leased_by`` has to tell two workers on one host apart."""
+    identity = worker.worker_identity()
+    assert identity.startswith(socket.gethostname())
+    assert identity.endswith(f":{os.getpid()}")
+    assert identity != socket.gethostname()
