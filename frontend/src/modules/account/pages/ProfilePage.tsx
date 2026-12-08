@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import type { Account } from "../../../shared/api/client";
+import type { Account } from "../api";
 import { Button } from "../../../shared/ui/forms/button";
 import { Input } from "../../../shared/ui/forms/input";
 import { Label } from "../../../shared/ui/forms/label";
