@@ -833,6 +833,8 @@ def _publish(engine, job, ctx, snap, reg: Registry, now: datetime, index: CodeIn
             {"p": p, "a": ctx.av_id, "d": snap.normalized_digest,
              "x": json.dumps(plan.exclusions + list(snap.exclusions))}).scalar_one()
         persist_index(c, p, snapshot_id, index)
+        c.execute(text("UPDATE run_scopes SET snapshot_id=:snapshot WHERE project_id=:p AND run_id=:r AND id=:s"),
+                  {"snapshot": snapshot_id, "p": p, "r": r, "s": scope})
         files = {f.path: f for f in snap.files}
         # Clusters and decisions come from the analysis stage (D5), computed over the committed static-analysis
         # rows plus any agent candidates; tool observations were committed with their unit (D6) and are never
