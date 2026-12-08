@@ -3,8 +3,8 @@ import type { ApiClient } from "../../../shared/api/client";
 import { pageQuery, type PageQuery } from "../../../shared/api/pagination";
 
 export type Artifact = components["schemas"]["ArtifactOut"];
-export type ArtifactList = components["schemas"]["ArtifactListOut"];
-export type UploadIntent = components["schemas"]["UploadIntentOut"];
+type ArtifactList = components["schemas"]["ArtifactListOut"];
+type UploadIntent = components["schemas"]["UploadIntentOut"];
 export type FinalizedArtifact = components["schemas"]["FinalizedArtifactOut"];
 
 export const listArtifacts = (c: ApiClient, projectId: string, page: PageQuery = {}, signal?: AbortSignal) =>

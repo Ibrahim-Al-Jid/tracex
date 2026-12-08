@@ -7,7 +7,7 @@ import { useSession } from "../authentication/session";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
 
 /** Query keys carry the account so a switched identity can never read another account's cache. */
-export const projectKeys = {
+const projectKeys = {
   all: (account: string) => ["account", account, "projects"] as const,
   one: (account: string, id: string) => ["account", account, "projects", id] as const,
 };

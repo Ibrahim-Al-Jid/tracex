@@ -3,8 +3,8 @@
 // itself so a screen is never left with a message nobody dismissed.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-export type ToastAction = { label: string; run: () => void };
-export type ToastInput = { message: string; action?: ToastAction; timeoutMs?: number };
+type ToastAction = { label: string; run: () => void };
+type ToastInput = { message: string; action?: ToastAction; timeoutMs?: number };
 type Toast = ToastInput & { id: number };
 
 const ToastContext = createContext<{ show: (toast: ToastInput) => void } | null>(null);

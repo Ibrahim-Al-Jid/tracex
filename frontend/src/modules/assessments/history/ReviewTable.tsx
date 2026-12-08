@@ -15,7 +15,7 @@ export const runTone: Record<string, BadgeTone> = {
 };
 
 /** A finished review opens its results; one that is still going or stopped opens its own screen. */
-export function reviewOpens(projectId: string, scan: Scan): string {
+function reviewOpens(projectId: string, scan: Scan): string {
   const finished = scan.state === "completed" || scan.state === "partial";
   return finished ? `/projects/${projectId}/reviews/${scan.scan_id}` : `/projects/${projectId}/scans/${scan.scan_id}`;
 }

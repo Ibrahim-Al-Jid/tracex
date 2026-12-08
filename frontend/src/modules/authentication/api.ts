@@ -2,10 +2,10 @@ import type { components } from "../../generated/schema";
 import { ApiClient } from "../../shared/api/client";
 import { ApiError } from "../../shared/api/errors";
 
-export type LoginBody = components["schemas"]["LoginIn"];
-export type ResetRequestBody = components["schemas"]["ResetRequestIn"];
-export type ResetConfirmBody = components["schemas"]["ResetConfirmIn"];
-export type RegisterBody = components["schemas"]["RegisterIn"];
+type LoginBody = components["schemas"]["LoginIn"];
+type ResetRequestBody = components["schemas"]["ResetRequestIn"];
+type ResetConfirmBody = components["schemas"]["ResetConfirmIn"];
+type RegisterBody = components["schemas"]["RegisterIn"];
 /** The session endpoint declares an open object. The backend supplies these session fields. */
 export interface Session { account_id: string; csrf_token: string }
 const identities = new WeakMap<ApiClient, string>();

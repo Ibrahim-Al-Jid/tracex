@@ -7,7 +7,7 @@ export const FINDING_FILTERS = [
   { value: "validated", label: "Validated" },
   { value: "rejected", label: "Rejected" },
 ] as const;
-export type FindingFilter = (typeof FINDING_FILTERS)[number]["value"];
+type FindingFilter = (typeof FINDING_FILTERS)[number]["value"];
 
 export function FindingsFilters({ filter, severity, check, file, severities, checks, narrowed, setParam, resetFilters }: {
   filter: FindingFilter;

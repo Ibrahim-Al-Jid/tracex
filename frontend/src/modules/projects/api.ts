@@ -1,9 +1,9 @@
 import type { components } from "../../generated/schema";
 import type { ApiClient } from "../../shared/api/client";
 
-export type ProjectBody = components["schemas"]["ProjectIn"];
+type ProjectBody = components["schemas"]["ProjectIn"];
 export type Project = components["schemas"]["ProjectOut"];
-export type ProjectList = components["schemas"]["ProjectListOut"];
+type ProjectList = components["schemas"]["ProjectListOut"];
 
 export const listProjects = (c: ApiClient, cursor?: string | null, signal?: AbortSignal) =>
   c.get<ProjectList>(cursor ? `/v1/projects?cursor=${encodeURIComponent(cursor)}` : "/v1/projects", signal);

@@ -35,7 +35,7 @@ type ButtonStyleProps = VariantProps<typeof buttonVariants> & { className?: stri
 type ActionButtonProps = Omit<React.ComponentPropsWithoutRef<typeof HeroButton>, "size" | "variant" | "className" | "isDisabled">
   & ButtonStyleProps & { disabled?: boolean; asChild?: false };
 type LinkButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & ButtonStyleProps & { asChild: true };
-export type ButtonProps = ActionButtonProps | LinkButtonProps;
+type ButtonProps = ActionButtonProps | LinkButtonProps;
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>((props, ref) => {
   if (props.asChild) {
