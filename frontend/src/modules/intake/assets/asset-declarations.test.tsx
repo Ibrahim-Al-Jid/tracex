@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { ApiClient } from "../../api/client";
-import { AppProviders, createQueryClient } from "../../app/providers";
-import { RequireSession } from "../auth/session";
+import { ApiClient } from "../../../shared/api/client";
+import { AppProviders, createQueryClient } from "../../../app/providers/providers";
+import { RequireSession } from "../../authentication/session";
 import { AssetDeclarations } from "./AssetDeclarations";
 
 type Handler = (init: RequestInit) => Response | Promise<Response>;

@@ -1,14 +1,14 @@
 // Owner 2, G1 (Phase 1): read one granted repository at one commit into the project (docs/foundation/github-intake.md).
-import { LoadingBlock } from "../components/ui/loading-block";
+import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { ChevronRight, FolderGit2, GitBranch, Lock, PlayCircle, ShieldCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
-import { ApiError } from "../api/client";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { Label } from "../components/ui/label";
-import { PageHeader } from "../components/ui/page-header";
+import { ApiError } from "../../../shared/api/client";
+import { Badge } from "../../../shared/ui/data-display/badge";
+import { Button } from "../../../shared/ui/forms/button";
+import { Label } from "../../../shared/ui/forms/label";
+import { PageHeader } from "../../../shared/components/page-header";
 import {
   isAccessRevoked,
   githubErrorMessage,
@@ -19,15 +19,15 @@ import {
   useGitHubRepositories,
   useResolvedGitHubRef,
   useImportRepository,
-} from "../features/github/hooks";
-import { useSession } from "../features/auth/session";
-import { useProject } from "../features/projects/hooks";
-import { ProjectTabs } from "../features/projects/ProjectTabs";
-import { UploadPanel } from "../features/uploads/UploadPanel";
-import { useAssets } from "../features/uploads/hooks";
-import { cn } from "../lib/utils";
-import { formatDate } from "../lib/date";
-import { describeError } from "../lib/errors";
+} from "./hooks";
+import { useSession } from "../../authentication/session";
+import { useProject } from "../../projects/hooks";
+import { ProjectTabs } from "../../projects/ProjectTabs";
+import { UploadPanel } from "../archive/UploadPanel";
+import { useAssets } from "../archive/hooks";
+import { cn } from "../../../shared/utilities/utils";
+import { formatDate } from "../../../shared/utilities/date";
+import { describeError } from "../../../shared/utilities/errors";
 
 const selectClass =
   "block h-9 w-full rounded-md border border-border-control bg-surface px-2 text-sm text-fg focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";

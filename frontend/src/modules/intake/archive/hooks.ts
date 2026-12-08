@@ -1,9 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, createAsset, createUploadIntent, declareAsset, finalizeUpload, getInventory, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../api/client";
-import { useApiClient } from "../../hooks/useApiClient";
-import { readEveryPage } from "../../lib/pages";
-import { useSession } from "../auth/session";
-import { sha256Hex } from "../../lib/digest";
+import { ApiError, createAsset, createUploadIntent, declareAsset, finalizeUpload, getInventory, listArtifacts, listAssets, type Asset, type AssetDeclarationBody, type FinalizedArtifact } from "../../../shared/api/client";
+import { useApiClient } from "../../../shared/api/useApiClient";
+import { readEveryPage } from "../../../shared/utilities/pages";
+import { useSession } from "../../authentication/session";
+import { sha256Hex } from "../../../shared/utilities/digest";
 
 export function artifactKeys(account: string, projectId: string) {
   return ["account", account, "projects", projectId, "artifacts"] as const;

@@ -3,10 +3,10 @@
 import { Package } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { Button } from "../../components/ui/button";
-import { EmptyState } from "../../components/ui/empty-state";
-import { describeError } from "../../lib/errors";
-import { useAssets, useDeclareAsset } from "./hooks";
+import { Button } from "../../../shared/ui/forms/button";
+import { EmptyState } from "../../../shared/ui/feedback/empty-state";
+import { describeError } from "../../../shared/utilities/errors";
+import { useAssets, useDeclareAsset } from "../archive/hooks";
 
 type Field = "exposure" | "criticality";
 
