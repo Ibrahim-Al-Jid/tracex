@@ -1,7 +1,6 @@
 import { Suspense, type ComponentType } from "react";
 import { Navigate, useLocation, type RouteObject } from "react-router";
 import { RequireSession } from "../../modules/authentication/session";
-import { AppLayout } from "../layouts/AppLayout";
 import { SettingsLayout } from "../layouts/SettingsLayout";
 import { RouteTransition } from "../layouts/RouteTransition";
 
@@ -64,16 +63,17 @@ function LegacyProjects() {
   return <Navigate to={`/home${search}`} replace />;
 }
 
-export function buildRoutes(pages: Pages): RouteObject[] {
+export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element" | "lazy">): RouteObject[] {
   return [
     { path: "/", element: page(pages.home) },
     { path: "/login", element: page(pages.login) },
     { path: "/reset/confirm", element: page(pages.reset) },
     {
       element: <RequireSession />,
+      hydrateFallbackElement: <p role="status">Loading…</p>,
       children: [
         {
-          element: <AppLayout />,
+          ...workspace,
           children: [
             { path: "/home", element: page(pages.workspaceHome, { transition: true }) },
             { path: "/home/projects", element: page(pages.workspaceProjects, { transition: true }) },
