@@ -11,6 +11,7 @@ import { ProjectTabs } from "../ProjectTabs";
 import { RenameProjectDialog } from "../RenameProjectDialog";
 import { AssetDeclarations } from "../../intake/assets/AssetDeclarations";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function ProjectSettingsPage() {
   const { projectId = "" } = useParams();
@@ -19,7 +20,7 @@ export function ProjectSettingsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   if (project.isPending) return <p role="status">Loading this project…</p>;
-  if (project.isError) return <p role="alert">{describeError(project.error)}</p>;
+  if (project.isError) return <ErrorNotice message={describeError(project.error)} />;
   const p = project.data;
 
   return (

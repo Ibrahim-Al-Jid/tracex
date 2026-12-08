@@ -14,6 +14,7 @@ import { AgentActivity, runTone } from "./AgentActivity";
 import { ScanProgress } from "./ScanProgress";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function ScanDetailPage() {
   const { projectId = "", scanId = "" } = useParams();
@@ -47,9 +48,9 @@ export function ScanDetailPage() {
     );
   }
   if (q.error instanceof ApiError && q.error.status === 404) {
-    return <p role="alert">This scan does not exist or you do not have access.</p>;
+    return <ErrorNotice message="This scan does not exist or you do not have access." />;
   }
-  if (q.isError) return <p role="alert">{describeError(q.error)}</p>;
+  if (q.isError) return <ErrorNotice message={describeError(q.error)} />;
 
   const s = q.data;
   const failureCode = s.failure?.code ?? s.failure?.reason_code;

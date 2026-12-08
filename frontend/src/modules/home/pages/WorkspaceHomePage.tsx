@@ -4,6 +4,7 @@ import { useAccount } from "../../account/hooks";
 import { useProjects } from "../../projects/hooks";
 import { formatDate } from "../../../shared/utilities/date";
 import "./workspace-home.css";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const inputs = [
   { kind: "source", title: "Scan source code", description: "Upload a ZIP archive of your codebase.", detail: "ZIP · up to 50 MiB", icon: FileArchive },
@@ -66,7 +67,7 @@ export function WorkspaceHomePage() {
           </Link>
         </div>
         {projects.isPending && <p role="status" className="mt-3 text-sm text-fg-muted">Loading recent projects…</p>}
-        {projects.isError && <p role="alert" className="mt-3 text-sm text-danger">Recent projects could not be loaded.</p>}
+        {projects.isError && <ErrorNotice className="mt-3 text-sm" message="Recent projects could not be loaded." />}
         {projects.isSuccess && recent.length === 0 && <p className="mt-3 text-sm text-fg-muted">No projects yet.</p>}
         {recent.length > 0 && (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

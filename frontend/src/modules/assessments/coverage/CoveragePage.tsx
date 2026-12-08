@@ -79,7 +79,7 @@ export function CoveragePage() {
         </div>
       )}
       {report.isError && !missingReport && !pendingReport && (
-        <ErrorNotice className="mt-6" message={describeError(report.error)} onRetry={() => void report.refetch()} />
+        <ErrorNotice variant="banner" className="mt-6" message={describeError(report.error)} onRetry={() => void report.refetch()} />
       )}
 
       {report.isSuccess && (

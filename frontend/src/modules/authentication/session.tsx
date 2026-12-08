@@ -5,6 +5,7 @@ import { Navigate, Outlet } from "react-router";
 import { ApiError } from "../../shared/api/errors";
 import { getSession, type Session } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
+import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -22,7 +23,7 @@ export function RequireSession() {
   if (q.error instanceof ApiError && q.error.status === 401) return <Navigate to="/login" replace />;
   if (q.isError) {
     const ref = q.error instanceof ApiError ? ` (ref ${q.error.requestId ?? "n/a"})` : "";
-    return <p role="alert">Something went wrong{ref}.</p>;
+    return <ErrorNotice message={`Something went wrong${ref}.`} />;
   }
   return (
     <SessionContext.Provider value={q.data}>

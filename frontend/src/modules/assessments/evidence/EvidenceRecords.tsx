@@ -18,7 +18,7 @@ export function EvidenceRecords({ rows, selected, registerRow, select }: {
       {rows.isPending && <LoadingBlock label="Loading the evidence…" rows={5} />}
 
       {rows.isError && (
-        <ErrorNotice className="mt-4" message={describeError(rows.error)} onRetry={() => void rows.refetch()} />
+        <ErrorNotice variant="banner" className="mt-4" message={describeError(rows.error)} onRetry={() => void rows.refetch()} />
       )}
 
       {rows.isSuccess && loaded.length === 0 && (

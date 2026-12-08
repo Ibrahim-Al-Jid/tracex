@@ -7,6 +7,7 @@ import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
 import type { ScanState } from "../../assessments/execution/api";
 import type { useScans } from "../../assessments/execution/hooks";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const labels: Record<ScanState, string> = {
   queued: "Queued", running: "Running", completed: "Finished", partial: "Partial", failed: "Failed", cancelled: "Cancelled",
@@ -30,7 +31,7 @@ export function LatestProjectReview({ projectId, scans }: { projectId: string; s
         )}
       </div>
       {scans.isPending && <LoadingBlock label="Loading the reviews…" rows={2} className="px-4 py-3" />}
-      {scans.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(scans.error)}</p>}
+      {scans.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeError(scans.error)} />}
       {scans.isSuccess && latest === null && (
         <EmptyState
           icon={<PlayCircle size={20} />}

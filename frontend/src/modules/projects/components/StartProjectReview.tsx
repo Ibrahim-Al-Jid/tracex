@@ -13,6 +13,7 @@ import type { Asset } from "../../intake/assets/api";
 import { ModelCatalogue } from "../../models/ModelCatalogue";
 import { preferredModel } from "../../models/preference";
 import { useCodeSharing } from "../../settings/privacy/hooks";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const selectClass =
   "tx-native-select block h-9 w-full px-2 text-sm focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
@@ -82,7 +83,7 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
         <h3 className="text-sm font-semibold">Review settings</h3>
 
         {artifacts.isPending && <LoadingBlock label="Loading the uploads…" rows={2} className="py-3" />}
-        {artifacts.isError && <p role="alert" className="py-3 text-sm text-danger">{describeError(artifacts.error)}</p>}
+        {artifacts.isError && <ErrorNotice className="py-3 text-sm" message={describeError(artifacts.error)} />}
         {artifacts.isSuccess && sources.size === 0 && (
           <p className="pt-3 text-sm text-fg-muted">
             Nothing uploaded yet. <Link className="text-accent underline" to={`/projects/${projectId}/input`}>Add input</Link>
@@ -148,7 +149,7 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
                 </Button>
               </div>
             )}
-            {startScan.isError && <p role="alert" className="text-xs text-danger">{describeError(startScan.error)}</p>}
+            {startScan.isError && <ErrorNotice className="text-xs" message={describeError(startScan.error)} />}
           </div>
         )}
       </div>

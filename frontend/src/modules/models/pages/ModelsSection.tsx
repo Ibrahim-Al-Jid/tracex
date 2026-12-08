@@ -13,6 +13,7 @@ import { useConnectionMutations, useConnections } from "../hooks";
 import { useAccount } from "../../account/hooks";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const statusTone: Record<string, BadgeTone> = {
   ready: "ok",
@@ -59,7 +60,7 @@ export function ModelsSection() {
         </h2>
 
         {q.isPending && <LoadingBlock label="Loading the model connections…" rows={3} className="px-4 py-3" />}
-        {q.isError && <p role="alert" className="px-4 py-3 text-sm text-danger">{describeError(q.error)}</p>}
+        {q.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeError(q.error)} />}
         {q.isSuccess && q.data.items.length === 0 && <p className="px-4 py-4 text-sm text-fg-muted">No model connections.</p>}
 
         {q.isSuccess && q.data.items.length > 0 && (
@@ -125,7 +126,7 @@ export function ModelsSection() {
                       <Button type="submit" size="sm" disabled={rotate.isPending}>Save and verify</Button>
                       <Button type="button" size="sm" variant="ghost" disabled={rotate.isPending}
                         onClick={() => { setRotatingId(null); setRotationError(null); }}>Cancel</Button>
-                      {rotationError && <p role="alert" className="text-xs text-danger">{rotationError}</p>}
+                      {rotationError && <ErrorNotice className="text-xs" message={rotationError} />}
                       {live && <p role="status" className="text-xs text-fg-muted">Verifying…</p>}
                     </form>
                   )}
@@ -135,8 +136,8 @@ export function ModelsSection() {
           </ul>
         )}
 
-        {verify.isError && <p role="alert" className="px-4 py-2 text-xs text-danger">{describeError(verify.error)}</p>}
-        {revoke.isError && <p role="alert" className="px-4 py-2 text-xs text-danger">{describeError(revoke.error)}</p>}
+        {verify.isError && <ErrorNotice className="px-4 py-2 text-xs" message={describeError(verify.error)} />}
+        {revoke.isError && <ErrorNotice className="px-4 py-2 text-xs" message={describeError(revoke.error)} />}
       </section>
 
       <section aria-labelledby="add-connection-h" className="tx-panel p-5">

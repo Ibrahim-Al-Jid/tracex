@@ -3,6 +3,7 @@ import { Ban, CheckCircle2, CircleDashed, Loader2, MinusCircle, XCircle } from "
 import { describeError } from "../../../shared/utilities/errors";
 import type { ScanStatus, StageState } from "./api";
 import { formatDuration, stageDurationMs } from "./stage-timeline";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const stageIcon: Record<StageState, typeof CheckCircle2> = {
   queued: CircleDashed, running: Loader2, completed: CheckCircle2, skipped: MinusCircle, failed: XCircle, cancelled: Ban,
@@ -42,7 +43,7 @@ export function ScanProgress({ scan: s, live, cancellationError }: { scan: ScanS
         <p role="status" className="mt-3 max-w-prose text-sm text-fg-muted">
           {current ? `${current.label}: ${current.message ?? current.state}${currentMs === null ? "" : ` · ${formatDuration(currentMs)}`}` : s.message}
         </p>
-        {cancellationError !== null && <p role="alert" className="mt-2 text-xs text-danger">{describeError(cancellationError)}</p>}
+        {cancellationError !== null && <ErrorNotice className="mt-2 text-xs" message={describeError(cancellationError)} />}
       </section>
 
       <details className="tx-panel mt-4" open={!live}>

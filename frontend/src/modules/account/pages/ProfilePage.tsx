@@ -7,6 +7,7 @@ import { PageHeader } from "../../../shared/components/page-header";
 import { useAccount, useAccountMutations } from "../hooks";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 function EditProfile({ account }: { account: Account }) {
   const id = useId();
@@ -37,7 +38,7 @@ function EditProfile({ account }: { account: Account }) {
         <div><dt className="text-fg-muted">Email</dt><dd className="break-all">{account.email}</dd></div>
         <div><dt className="text-fg-muted">Member since</dt><dd>{formatDate(account.created_at)}</dd></div>
       </dl>
-      {profile.isError && <p role="alert" className="text-sm text-danger">{describeError(profile.error)}</p>}
+      {profile.isError && <ErrorNotice className="text-sm" message={describeError(profile.error)} />}
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={profile.isPending}>Save profile</Button>
         {profile.isSuccess && <span role="status" className="text-sm text-ok">Profile saved.</span>}
@@ -52,7 +53,7 @@ export function ProfilePage() {
     <section aria-labelledby="profile-h">
       <PageHeader title="Profile" titleId="profile-h" />
       {account.isPending && <p role="status">Loading profile…</p>}
-      {account.isError && <p role="alert">{describeError(account.error)}</p>}
+      {account.isError && <ErrorNotice message={describeError(account.error)} />}
       {account.isSuccess && <EditProfile key={account.data.id} account={account.data} />}
     </section>
   );

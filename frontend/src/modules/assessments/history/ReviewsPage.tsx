@@ -50,7 +50,7 @@ export function ReviewsPage() {
       {scans.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading reviews…</p>}
 
       {scans.isError && (
-        <ErrorNotice className="mt-4" message={describeError(scans.error)} onRetry={() => void scans.refetch()} />
+        <ErrorNotice variant="banner" className="mt-4" message={describeError(scans.error)} onRetry={() => void scans.refetch()} />
       )}
 
       {scans.isSuccess && reviews.length === 0 && (

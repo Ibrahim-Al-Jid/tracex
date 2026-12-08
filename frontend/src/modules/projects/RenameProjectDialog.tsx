@@ -7,6 +7,7 @@ import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
 import { describeError } from "../../shared/utilities/errors";
 import { useRenameProject } from "./hooks";
+import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
 export function RenameProjectDialog({
   projectId,
@@ -74,9 +75,9 @@ export function RenameProjectDialog({
             aria-invalid={touched && invalid ? true : undefined}
             aria-describedby={touched && invalid ? "rename-project-error" : undefined}
           />
-          {touched && empty && <p id="rename-project-error" role="alert" className="mt-1 text-xs text-danger">Enter a project name.</p>}
-          {touched && tooLong && <p id="rename-project-error" role="alert" className="mt-1 text-xs text-danger">Use at most 120 characters.</p>}
-          {rename.isError && <p role="alert" className="mt-1 text-xs text-danger">{describeError(rename.error)}</p>}
+          {touched && empty && <ErrorNotice id="rename-project-error" className="mt-1 text-xs" message="Enter a project name." />}
+          {touched && tooLong && <ErrorNotice id="rename-project-error" className="mt-1 text-xs" message="Use at most 120 characters." />}
+          {rename.isError && <ErrorNotice className="mt-1 text-xs" message={describeError(rename.error)} />}
         </div>
         <div className="mt-4 flex items-center justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>

@@ -5,6 +5,7 @@ import { Badge } from "../../../shared/ui/data-display/badge";
 import { Label } from "../../../shared/ui/forms/label";
 import { describeError } from "../../../shared/utilities/errors";
 import { useCodeSharing, useCodeSharingMutation } from "./hooks";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 /**
  * Off by default, and the worker reads it on every run rather than remembering it on the run: turning it off takes
@@ -47,8 +48,8 @@ export function CodeSharingToggle() {
 
       {setting.isPending && <p role="status" className="mt-2 text-xs text-fg-muted">Loading the current value…</p>}
       {update.isPending && <p role="status" className="mt-2 text-xs text-fg-muted">Saving…</p>}
-      {setting.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(setting.error)}</p>}
-      {update.isError && <p role="alert" className="mt-2 text-xs text-danger">{describeError(update.error)}</p>}
+      {setting.isError && <ErrorNotice className="mt-2 text-xs" message={describeError(setting.error)} />}
+      {update.isError && <ErrorNotice className="mt-2 text-xs" message={describeError(update.error)} />}
     </section>
   );
 }
