@@ -217,7 +217,3 @@ def configure_logging(level: str = "INFO", stream: Any = None) -> None:
         server = logging.getLogger(name)
         server.handlers[:] = []
         server.propagate = True
-
-
-def log_event(logger: logging.Logger, msg: str, **fields: Any) -> None:
-    logger.info(msg, extra={"fields": fields})
