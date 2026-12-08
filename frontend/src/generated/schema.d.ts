@@ -1549,6 +1549,16 @@ export interface components {
             /** State */
             state: string;
         };
+        /**
+         * SessionOut
+         * @description What the session carries: the caller's account id and the CSRF token the web client echoes on writes (CTR-001).
+         */
+        SessionOut: {
+            /** Account Id */
+            account_id: string;
+            /** Csrf Token */
+            csrf_token: string;
+        };
         /** SnapshotOut */
         SnapshotOut: {
             /** Created At */
@@ -3492,9 +3502,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
         };

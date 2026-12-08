@@ -6,8 +6,7 @@ type LoginBody = components["schemas"]["LoginIn"];
 type ResetRequestBody = components["schemas"]["ResetRequestIn"];
 type ResetConfirmBody = components["schemas"]["ResetConfirmIn"];
 type RegisterBody = components["schemas"]["RegisterIn"];
-/** The session endpoint declares an open object. The backend supplies these session fields. */
-export interface Session { account_id: string; csrf_token: string }
+export type Session = components["schemas"]["SessionOut"];
 const identities = new WeakMap<ApiClient, string>();
 
 export async function getSession(client: ApiClient, signal?: AbortSignal): Promise<Session> {

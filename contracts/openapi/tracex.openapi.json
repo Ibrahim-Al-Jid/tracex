@@ -1959,6 +1959,25 @@
         "title": "ScanOut",
         "type": "object"
       },
+      "SessionOut": {
+        "description": "What the session carries: the caller's account id and the CSRF token the web client echoes on writes (CTR-001).",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "csrf_token": {
+            "title": "Csrf Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "csrf_token"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
       "SnapshotOut": {
         "properties": {
           "created_at": {
@@ -5169,9 +5188,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Session V1 Session Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SessionOut"
                 }
               }
             },
