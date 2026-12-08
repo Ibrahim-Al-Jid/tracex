@@ -70,7 +70,17 @@ export class ApiClient {
     signal.throwIfAborted();
     if (!res.ok) {
       if (res.status === 401) this.csrf = null;
-      throw new ApiError(res.status, "export_failed", "The report could not be downloaded.", null, false);
+      // The failure body is the API's own error shape even on a binary route, so the screen keeps the server's code,
+      // message and request id instead of a generic line that hides all three.
+      const payload: unknown = await res.json().catch(() => null);
+      const p = (payload ?? {}) as Record<string, unknown>;
+      throw new ApiError(
+        res.status,
+        typeof p.code === "string" ? p.code : "export_failed",
+        typeof p.message === "string" ? p.message : "The report could not be downloaded.",
+        typeof p.request_id === "string" ? p.request_id : res.headers.get("X-Request-Id"),
+        p.retryable === true,
+      );
     }
     const blob = await res.blob();
     signal.throwIfAborted();
