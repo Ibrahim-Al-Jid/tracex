@@ -111,7 +111,7 @@ named here are the two suite runs described in the previous sections, plus the n
 - [ ] No screen reader session was run on the new screens, and no automatic accessibility check runs (both out of scope by the earlier decision, unchanged here).
 - [x] The inventory view (`/projects/:projectId/inventory`) is on this branch: unit tests in `src/features/uploads/inventory.test.tsx`, a mocked journey in `e2e/inventory.spec.ts`, and its row in the accessibility record.
 - [ ] The rename, delete and restore journeys run against a mocked API only; there is no real-backend twin for them, because the delete path in a real stack needs a purged project to be cleaned up afterwards and this branch does not add that fixture.
-- [ ] Restore is reachable only from the tab that deleted the project. The delete notes the restore window in that tab (`frontend/src/features/projects/restore-window.ts`), because a deleted project answers 404 to every read and the API cannot list one. After a reload, in another tab, or on another machine the project is out of reach until it is purged; this is a limit of the app, not an oversight in the delete screen.
+- [ ] Restore is reachable only from the tab that deleted the project. The delete notes the restore window in that tab (`frontend/src/modules/projects/restore-window.ts`), because a deleted project answers 404 to every read and the API cannot list one. After a reload, in another tab, or on another machine the project is out of reach until it is purged; this is a limit of the app, not an oversight in the delete screen.
 
 ## Web accessibility: the manual audit
 
@@ -162,7 +162,7 @@ Colour and geometry were read from the rendered page rather than from the token 
 2. **Form control borders at 1.3:1.** A control's boundary has to be identifiable at 3:1, and the shared hairline border was not. Fixed with `--color-border-control`, used by `Input`.
 3. **The report screen scrolled sideways at 320px** by 31px: the evidence locator is JSON and had no break opportunity. Fixed by letting it wrap.
 4. **Breadcrumb links and the sign-in switches were 16px tall.** Fixed with a 24px hit area.
-5. **The project switcher had no combobox role.** The arrow keys moved a visual highlight that a screen reader could not follow. Fixed, and covered by `frontend/src/features/search/palette.test.tsx`, which is where the switcher's test lives now that the switcher is the command palette.
+5. **The project switcher had no combobox role.** The arrow keys moved a visual highlight that a screen reader could not follow. Fixed, and covered by `frontend/src/app/navigation/palette.test.tsx`, which is where the switcher's test lives now that the switcher is the command palette.
 
 ### Screens added after this audit (5 December 2026)
 
