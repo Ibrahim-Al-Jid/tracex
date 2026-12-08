@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from fastapi import Depends, FastAPI, Request, Response
 from pydantic import BaseModel, Field
@@ -51,6 +50,13 @@ class CodeSharingIn(BaseModel):
 
 class CodeSharingOut(BaseModel):
     share_code_with_models: bool
+
+
+class SessionOut(BaseModel):
+    """What the session carries: the caller's account id and the CSRF token the web client echoes on writes (CTR-001)."""
+
+    account_id: str
+    csrf_token: str
 
 
 def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
@@ -119,9 +125,9 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
             raise Malformed("Reset token is invalid or expired.", code="invalid_reset_token")
         return Response(status_code=204)
 
-    @app.get("/v1/session")
-    def get_session(p: Principal = Depends(principal_dep)) -> dict[str, Any]:
-        return {"account_id": str(p.account_id), "csrf_token": csrf_for(secret, p.token_hash)}
+    @app.get("/v1/session", response_model=SessionOut)
+    def get_session(p: Principal = Depends(principal_dep)) -> SessionOut:
+        return SessionOut(account_id=str(p.account_id), csrf_token=csrf_for(secret, p.token_hash))
 
     @app.get("/v1/account/code-sharing", response_model=CodeSharingOut)
     def get_code_sharing(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, bool]:
