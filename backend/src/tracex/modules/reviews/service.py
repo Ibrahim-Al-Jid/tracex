@@ -118,7 +118,8 @@ def page(conn: Connection, *, project_id: Any, size: int, cursor: str | None, se
 
 
 def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any, limits: Limits, limiter: Any,
-           digest: str, key: str, model_connection_id: str | None = None) -> Any:
+           digest: str, key: str, model_connection_id: str | None = None,
+           selected_model: dict[str, Any] | None = None) -> Any:
     """Start a scan of one asset and return the review id. The caller has already locked the account and checked the key.
 
     ``digest`` is the idempotency digest of the request, recorded on the review so a retry with the same key and a
@@ -150,8 +151,10 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
     if rid is None:  # defensive: the account lock above already serialises this key
         raise Conflict("A request with this Idempotency-Key is in progress.")
     run = conn.execute(
-        text("INSERT INTO review_runs(project_id,review_id,model_connection_id) VALUES (:p,:r,:m) RETURNING id"),
-        {"p": project_id, "r": rid, "m": pinned.connection_id if pinned is not None else None}).scalar_one()
+        text("INSERT INTO review_runs(project_id,review_id,model_connection_id,selected_model) "
+             "VALUES (:p,:r,:m,CAST(:selected AS jsonb)) RETURNING id"),
+        {"p": project_id, "r": rid, "m": pinned.connection_id if pinned is not None else None,
+         "selected": json.dumps(selected_model) if selected_model is not None else None}).scalar_one()
     # The manifest records the configuration this request applied: the limits digest here, and the rule-pack and
     # tool-version digest of each tool run in tool_runs.config_digest (blueprint 03). The run points at its manifest
     # (review_runs.manifest_id) and the report carries it.

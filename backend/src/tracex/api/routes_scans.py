@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime
@@ -10,13 +11,16 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Connection
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
+from tracex.core.errors import Unprocessable
 from tracex.core.pagination import page_size
+from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
 from tracex.modules.assets import service as assets
+from tracex.modules.model_connections.verification import owned_connection
 from tracex.modules.reviews import service
 from tracex.security.authorization import Principal
 
@@ -27,6 +31,7 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 class ScanIn(BaseModel):
     asset_id: str
     model_connection_id: str | None = None  # opt in to model analysis with one of the caller's ready connections
+    model_id: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class StageOut(BaseModel):
@@ -134,7 +139,7 @@ def _iso(v: datetime | None) -> str | None:
     return v.isoformat() if v else None
 
 
-def register(app: FastAPI, d: Deps) -> None:
+def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
     limits, now, limiter, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.project_for, d.principal_dep, d.conn_dep
     secret = d.secret
 
@@ -145,12 +150,25 @@ def register(app: FastAPI, d: Deps) -> None:
         asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
         service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.create",
-                                 key=idempotency_key, project_id=proj.id, payload={"asset_id": str(asset.asset_id), "model_connection_id": body.model_connection_id})
+                                 key=idempotency_key, project_id=proj.id, payload={
+                                     "asset_id": str(asset.asset_id), "model_connection_id": body.model_connection_id,
+                                     **({"model_id": body.model_id} if body.model_id is not None else {}),
+                                 })
         if (stored := done.stored()) is not None:
             return done.replay(stored)
+        selected = None
+        if body.model_id is not None:
+            if body.model_connection_id is None:
+                raise Unprocessable("Select a model connection first.")
+            row = owned_connection(conn, p.account_id, body.model_connection_id)
+            connection = ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+            profile = asyncio.run(gateway.catalogue(connection)).get(body.model_id)
+            if profile is None:
+                raise Unprocessable("This model is no longer available for the connection.")
+            selected = {"id": body.model_id, "profile": profile.model_dump(mode="json")}
         rid = service.create(conn, account_id=p.account_id, project_id=proj.id, asset_id=asset.asset_id, limits=limits,
                              limiter=limiter, digest=done.digest, key=idempotency_key,
-                             model_connection_id=body.model_connection_id)
+                             model_connection_id=body.model_connection_id, selected_model=selected)
         view = ScanCreatedOut(scan_id=str(rid))
         done.record(status_code=202, body=view.model_dump())
         return view

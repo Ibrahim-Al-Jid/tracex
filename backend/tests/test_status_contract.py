@@ -1,6 +1,7 @@
 """A6: run and stage states, safe messages, coverage, and the export built only from the stored report."""
 from __future__ import annotations
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -195,8 +196,30 @@ def test_clean_run_skips_static_analysis_with_a_reason_or_completes(env):  # noq
 
 
 def test_export_is_a_pure_function_of_the_stored_report():
-    body = '{"a":1}'
-    assert build_export(body, "d" * 64) == {"format": "tracex-export-3", "report_digest": "d" * 64, "report": {"a": 1}}
+    source_location = {"path": "src/settings.py", "start_line": 3, "end_line": 5}
+    package_location = {"path": "package-lock.json", "package": "example", "version": "1.0", "advisory_id": "TEST-1"}
+    evidence = [{"id": "e1", "locator": source_location, "content_digest": "a" * 64}]
+    stored = {
+        "scan_id": "s1", "status": "partial", "partial": True, "project": {"id": "p1", "name": "مشروع"},
+        "findings": [
+            {"finding_id": "dep", "weakness_id": "DEP-1", "severity": "medium", "locator": package_location},
+            {"finding_id": "src", "weakness_name": "Unsafe setting", "severity": "high", "locator": source_location,
+             "validation_state": "needs_review", "evidence": evidence, "suggested_resolution": "Use the safe setting."},
+        ],
+        "coverage": {"counts": {"executed": 2, "skipped": 1}}, "limitations": ["One check was skipped."],
+    }
+    document = build_export(json.dumps(stored), "d" * 64)
+    assert document["format"] == "tracex-export-3" and document["report_digest"] == "d" * 64
+    assert document["report"] == stored
+    assert document["scan"]["id"] == "s1" and document["scan"]["partial"] is True
+    assert document["summary"] == {"total_findings": 2, "by_severity": {"high": 1, "medium": 1},
+                                   "by_validation_state": {"needs_review": 1, "unknown": 1},
+                                   "checks_by_state": {"executed": 2, "skipped": 1}}
+    first, second = document["findings"]
+    assert first["location"] == source_location and first["evidence"] == evidence
+    assert first["remediation"] == "Use the safe setting."
+    assert second["location"] == package_location and second["title"] == "DEP-1"
+    assert document["limitations"] == stored["limitations"]
 
 
 def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
@@ -205,7 +228,11 @@ def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
         run = c.execute(text("SELECT id FROM review_runs LIMIT 1")).scalar_one()
         c.execute(text("UPDATE review_runs SET state='completed', ended_at=now() WHERE id=:r"), {"r": run})
         seed_report(c, pid, run, {"schema_version": "report-1", "scan_id": sid, "findings": []})
-    assert a.get(f"/v1/projects/{pid}/scans/{sid}/export").status_code == 200
+    exported = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
+    assert exported.status_code == 200 and exported.headers["content-type"] == "application/json"
+    assert exported.headers["content-disposition"].startswith("attachment;")
+    assert '\n  "summary": {' in exported.text and exported.text.endswith("\n")
+    assert exported.json()["summary"]["total_findings"] == 0
     with eng.begin() as c:
         c.execute(text("ALTER TABLE reports DISABLE TRIGGER USER"))
         c.execute(text("UPDATE reports SET payload_ref='inline:{\"findings\":[1]}'"))

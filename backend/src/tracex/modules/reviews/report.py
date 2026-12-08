@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -22,6 +23,8 @@ from tracex.security import audit
 
 EXPORT_FORMAT = "tracex-export-3"
 _PREFIX = "inline:"
+_SEVERITIES = ("critical", "high", "medium", "low", "info", "none")
+_SEVERITY_ORDER = {severity: rank for rank, severity in enumerate(_SEVERITIES)}
 
 
 class ReportIntegrity(DomainError):
@@ -97,5 +100,45 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:
-    """The export document. No database access: it wraps the stored report as it is."""
-    return {"format": EXPORT_FORMAT, "report_digest": digest, "report": json.loads(body)}
+    """Project the stored report into a quick read and retain the original for existing consumers."""
+    stored = json.loads(body)
+    findings = [
+        {
+            "id": entry.get("finding_id"),
+            "title": entry.get("weakness_name") or entry.get("weakness_id"),
+            "weakness_id": entry.get("weakness_id"),
+            "severity": entry.get("severity") or "unknown",
+            "priority": entry.get("priority"),
+            "confidence": entry.get("confidence"),
+            "validation_state": entry.get("validation_state"),
+            "location": entry.get("locator") or None,
+            "remediation": entry.get("suggested_resolution"),
+            "evidence": entry.get("evidence") or [],
+        }
+        for entry in stored.get("findings") or []
+    ]
+    findings.sort(key=lambda finding: _SEVERITY_ORDER.get(finding["severity"], len(_SEVERITIES)))
+    return {
+        "format": EXPORT_FORMAT,
+        "report_digest": digest,
+        "scan": {
+            "id": stored.get("scan_id"),
+            "run_id": stored.get("run_id"),
+            "status": stored.get("status"),
+            "generated_at": stored.get("generated_at"),
+            "partial": stored.get("partial"),
+            "project": stored.get("project"),
+            "asset": stored.get("asset"),
+            "artifact_version_id": stored.get("artifact_version_id"),
+            "snapshot_digest": stored.get("snapshot_digest"),
+        },
+        "summary": {
+            "total_findings": len(findings),
+            "by_severity": dict(Counter(finding["severity"] for finding in findings)),
+            "by_validation_state": dict(Counter(finding["validation_state"] or "unknown" for finding in findings)),
+            "checks_by_state": (stored.get("coverage") or {}).get("counts") or {},
+        },
+        "findings": findings,
+        "limitations": stored.get("limitations") or [],
+        "report": stored,
+    }

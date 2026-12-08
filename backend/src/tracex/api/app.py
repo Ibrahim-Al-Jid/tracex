@@ -203,19 +203,20 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
 
 
     d = Deps(engine, settings, limits, now, limiter, secret, store, audit_denied, project_for, principal_dep, conn_dep)
-    routes_account.register(app, d)
+    routes_account.register(app, d, model_gateway)
     routes_auth.register(app, d, reset_delivery or delivery_from_settings(settings))
     routes_projects.register(app, d)
     routes_uploads.register(app, d)
-    routes_scans.register(app, d)
+    routes_scans.register(app, d, model_gateway)
     routes_inventory.register(app, d)
+    trusted_github_client = github is not None
     if github is None:
         if settings.github_enabled:
             key_ref = settings.require_github_key_ref()
             github = LazyKeyGitHubClient(settings.github_app_id, lambda: secrets.get(key_ref), settings.github_timeout_seconds)
         else:
             github = DisabledGitHubClient()
-    routes_github.register(app, d, github, verify_principal_dep)
+    routes_github.register(app, d, github, verify_principal_dep, trusted_client=trusted_github_client)
     routes_extra.register(app, principal_dep=principal_dep, conn_dep=conn_dep, project_for=project_for,
                           scan_view=find_scan, secrets=secrets, limits=limits, cursor_secret=secret, secret=secret,
                           audit_denied=audit_denied, gateway=model_gateway, engine=engine, verify_principal_dep=verify_principal_dep,
