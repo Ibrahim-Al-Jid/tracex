@@ -1,7 +1,7 @@
-"""The request envelope: one request id, the security headers, the metrics and the error mapping.
+"""The request envelope: one request id, the security headers, the body bound, the metrics and the error mapping.
 
-Every answer leaves through here, including the ones no route sees: a body over the size its header announces, a pool
-timeout, a statement timeout, an exception nothing mapped. The request id and the security headers are added to all of them, so an early
+Every answer leaves through here, including the ones no route sees: a body over the bound, a pool timeout, a statement
+timeout, an exception nothing mapped. The request id and the security headers are added to all of them, so an early
 rejection cannot be told apart from an ordinary answer by which headers it carries.
 """
 
@@ -19,6 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tracex.api.errors import status_for
 from tracex.core.errors import DomainError, Malformed, Unavailable, Unprocessable
@@ -29,6 +30,10 @@ from tracex.infrastructure.observability.logging import request_id_var
 
 log = logging.getLogger("tracex.api")
 REQUEST_ID_RE = re.compile(r"[A-Za-z0-9_.-]{8,64}")
+#: Set on the scope when the counting receive has refused a body. FastAPI turns an exception raised while it parses a
+#: body into its own 400, so the flag is what the envelope reads to answer the refusal as the 413 it is.
+BODY_TOO_LARGE = "tracex.body_too_large"
+
 #: The streaming upload path carries its own bound, the size its intent declared, so it is not counted here. nginx
 #: keeps its proxy limit for it as well.
 UPLOAD_PATH_SUFFIX = "/content"
@@ -42,6 +47,43 @@ SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
     ("Cache-Control", "no-store"),
     ("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"),
 )
+
+
+class BodyTooLarge(Exception):
+    """Raised by the counting receive when a request body passes the bound before the route has read it all."""
+
+
+class BodyLimitMiddleware:
+    """Bound the bytes an ordinary request may carry, whatever its Content-Length says.
+
+    The header check alone trusts the caller: a chunked body, or a header that understates the body it announces,
+    reached the JSON parser unbounded. This counts what actually arrives and stops the request at the bound. It is an
+    ASGI middleware rather than a header test because the bytes are the thing being bounded, and the bound is applied
+    while the route reads the body, so a body nothing reads costs nothing.
+    """
+
+    def __init__(self, app: ASGIApp, *, max_bytes: int, exempt_suffix: str = UPLOAD_PATH_SUFFIX) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+        self.exempt_suffix = exempt_suffix
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"].endswith(self.exempt_suffix):
+            await self.app(scope, receive, send)
+            return
+        received = 0
+
+        async def counted() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    scope[BODY_TOO_LARGE] = True
+                    raise BodyTooLarge()
+            return message
+
+        await self.app(scope, counted, send)
 
 
 def _err(status: int, code: str, message: str, retryable: bool = False) -> JSONResponse:
@@ -58,6 +100,8 @@ async def _answer(request: Request, call_next: Callable[[Request], Awaitable[Any
         return _err(413, "limit_exceeded", "Request body is too large.")
     try:
         return await call_next(request)
+    except BodyTooLarge:
+        return _err(413, "limit_exceeded", "Request body is too large.")
     except DomainError as exc:  # raised inside dependencies/middleware-level code
         return _err(status_for(exc), exc.code, exc.message, exc.retryable)
     except PoolTimeout:  # no connection came free within pool_timeout: a service condition, not a bug
@@ -73,6 +117,9 @@ async def _answer(request: Request, call_next: Callable[[Request], Awaitable[Any
 
 def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
     """Put the envelope around every route, and the error mapping behind it."""
+    # Added before the envelope, so the envelope is the outer one and sees what the bound raises.
+    app.add_middleware(BodyLimitMiddleware, max_bytes=limits.max_json_body_bytes)
+
     @app.middleware("http")
     async def envelope(request: Request, call_next: Callable[[Request], Awaitable[Any]]) -> Any:
         # A well-formed id from the edge proxy is kept, so one id follows a request from the browser's proxy through
@@ -82,6 +129,10 @@ def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
         request_id_var.set(rid)
         started = time.monotonic()
         response = await _answer(request, call_next, limits)
+        if request.scope.get(BODY_TOO_LARGE):
+            # The body passed the bound while the route was reading it. The route's own answer to a body it could not
+            # finish reading is not the answer to give: the request is over the bound, and that is what it is told.
+            response = _err(413, "limit_exceeded", "Request body is too large.")
         metrics.observe("http_request_seconds", time.monotonic() - started, method=request.method,
                         status_class=f"{response.status_code // 100}xx")
         response.headers["X-Request-Id"] = rid
