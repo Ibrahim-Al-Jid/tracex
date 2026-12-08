@@ -1,3 +1,4 @@
+import { Chip } from "@heroui/react";
 import * as React from "react";
 import { cn } from "../../utilities/utils";
 
@@ -14,8 +15,8 @@ export type BadgeTone = keyof typeof tones;
 /** A status chip. Text carries the meaning; colour only reinforces it (WCAG 1.4.1). */
 export function Badge({ tone = "neutral", className, children }: { tone?: BadgeTone; className?: string; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium tracking-wide uppercase", tones[tone], className)}>
-      {children}
-    </span>
+    <Chip size="sm" data-tone={tone} className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium tracking-wide uppercase", tones[tone], className)}>
+      <Chip.Label>{children}</Chip.Label>
+    </Chip>
   );
 }
