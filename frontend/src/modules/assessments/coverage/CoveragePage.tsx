@@ -18,6 +18,7 @@ import { useReport } from "../reports/hooks";
 import { coverageSentence } from "./coverage-summary";
 import { checkLabel } from "../findings/rule-names";
 import { describeError } from "../../../shared/utilities/errors";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 export function CoveragePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
@@ -78,10 +79,7 @@ export function CoveragePage() {
         </div>
       )}
       {report.isError && !missingReport && !pendingReport && (
-        <div role="alert" className="mt-6 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          <p>{describeError(report.error)}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => void report.refetch()}>Try again</Button>
-        </div>
+        <ErrorNotice className="mt-6" message={describeError(report.error)} onRetry={() => void report.refetch()} />
       )}
 
       {report.isSuccess && (

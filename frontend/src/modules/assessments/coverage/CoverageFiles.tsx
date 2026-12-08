@@ -8,6 +8,7 @@ import type { useInventory } from "../../intake/archive/hooks";
 import { checkLabel } from "../findings/rule-names";
 import type { TracexReport } from "../reports/api";
 import { exclusionReasonText, readEligibleCapabilities, readExclusions } from "./inventory-extras";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function CoverageFiles({ report, inventory }: {
   report: Pick<TracexReport, "artifact_version_id" | "snapshot_digest">;
@@ -33,10 +34,7 @@ export function CoverageFiles({ report, inventory }: {
 
       {versionId !== "" && inventory.isPending && <LoadingBlock label="Loading the files…" rows={4} className="mt-2" />}
       {inventory.isError && (
-        <div role="alert" className="mt-2 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          <p>{describeError(inventory.error)}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => void inventory.refetch()}>Try again</Button>
-        </div>
+        <ErrorNotice className="mt-2" message={describeError(inventory.error)} onRetry={() => void inventory.refetch()} />
       )}
       {versionId !== "" && inventory.isSuccess && files.length === 0 && (
         <EmptyState

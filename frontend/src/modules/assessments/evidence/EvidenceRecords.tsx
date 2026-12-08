@@ -4,6 +4,7 @@ import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { describeError } from "../../../shared/utilities/errors";
 import type { useEvidenceRows } from "./hooks";
 import { locatorText } from "./locator";
+import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function EvidenceRecords({ rows, selected, registerRow, select }: {
   rows: ReturnType<typeof useEvidenceRows>;
@@ -17,10 +18,7 @@ export function EvidenceRecords({ rows, selected, registerRow, select }: {
       {rows.isPending && <LoadingBlock label="Loading the evidence…" rows={5} />}
 
       {rows.isError && (
-        <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          <p>{describeError(rows.error)}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => void rows.refetch()}>Try again</Button>
-        </div>
+        <ErrorNotice className="mt-4" message={describeError(rows.error)} onRetry={() => void rows.refetch()} />
       )}
 
       {rows.isSuccess && loaded.length === 0 && (
