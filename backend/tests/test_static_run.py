@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from tracex.intelligence.tools.failure import ToolCancelled
-from tracex.modules.reviews.static_run import run_tools
+from tracex.engine.static_run import run_tools
 
 
 def test_results_come_back_in_the_order_the_tools_were_given():

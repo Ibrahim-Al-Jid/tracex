@@ -57,7 +57,7 @@ from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specia
 from tracex.modules.reviews.coverage import compute_coverage
 from tracex.engine.recovery import RunCancelled
 from tracex.modules.reviews.snippets import attach_snippets
-from tracex.modules.reviews.static_run import run_tools
+from tracex.engine.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
 from tracex.deterministic.adjudicate.risk import POLICY_VERSION as POLICY_VERSION_RISK
@@ -216,7 +216,7 @@ def process_job(attempt: Attempt) -> str:
     orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
-    static-analysis tools may run at once; 1 is the serial baseline (``static_run``). ``tool_cache`` turns on the
+    static-analysis tools may run at once; 1 is the serial baseline (``engine.static_run``). ``tool_cache`` turns on the
     per-project cache of tool results (``tool_cache``, ADR-038). The worker passes ``Settings.tool_cache_enabled``, which
     is on by default; a caller that builds an ``Attempt`` and does not pass it gets False, a cold run. A ``None`` job is
     refused with :class:`leases.StaleLease`: nothing was claimed, so there is no run to move and no stage to close.

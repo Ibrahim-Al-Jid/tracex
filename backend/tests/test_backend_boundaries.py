@@ -54,7 +54,7 @@ DRIVER = (
     "tracex.modules.reviews.pipeline",
     "tracex.modules.reviews.analysis",
     "tracex.modules.reviews.stages",
-    "tracex.modules.reviews.static_run",
+    "tracex.engine.static_run",
     "tracex.engine.checkpoints",
     "tracex.engine.recovery",
 )
