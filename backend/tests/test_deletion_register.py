@@ -27,6 +27,10 @@ CLASSIFICATIONS = {"production-dead", "unreachable", "superseded", "plan-drift"}
 PROBES = {"definition", "file", "text"}
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
+#: The one shape an approving cell takes: a decision, named by the side that took it, with its date. A cell that says
+#: `not requested` is the other legal value, because a row that removes nothing asks nobody for anything.
+APPROVAL = re.compile(r"^Ibrahim's side, \d{1,2} [A-Z][a-z]{2} \d{4}$")
+
 #: Prose that can only be true while the table records no removal. The first group speaks about the register as a
 #: whole; the second describes a row that has not been removed yet, so it is only read when no row is still pending.
 #: A sentence written for an empty register outlived two removals once, which is why the prose is read at all.
@@ -149,6 +153,18 @@ def test_every_row_is_complete_and_in_vocabulary() -> None:
         assert row["Probe"] in PROBES, f"{label}: probe {row['Probe']!r}"
         for column in ("File and line", "Reference evidence", "Regression test", "Approving side"):
             assert row[column], f"{label}: {column} is empty"
+
+
+def test_every_approving_cell_is_a_recorded_decision_or_says_none_was_asked_for() -> None:
+    """The column records who decided and when, in one shape, or states that nothing was requested.
+
+    It once carried an internal role name and a second date in the same cell, which is not a record of a decision and
+    does not belong in an artifact the other side reads. One shape means a reader can tell a decision from prose.
+    """
+    for row in _rows():
+        cell = row["Approving side"]
+        assert cell == "not requested" or APPROVAL.match(cell), (
+            f"row {row['#']}: approving side {cell!r} is neither 'not requested' nor 'Ibrahim's side, <date>'")
 
 
 def test_every_regression_test_the_register_names_exists() -> None:
