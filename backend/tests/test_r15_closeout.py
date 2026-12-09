@@ -45,7 +45,16 @@ def _run_zip(env, data, script, key, *, seam_kw=None, seen=None):  # noqa: F811
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     seam = SpecialistSeam(_generate_for(script, seen), RunModel("fake", "m"), share_code=True, **(seam_kw or {}))
-    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
+    state = process_job(Attempt(
+                            engine=eng,
+                            job=job,
+                            store=store,
+                            reg=load_registry(),
+                            limits=load_limits(),
+                            tool_root=Path("/tmp/sg"),
+                            now=NOW,
+                            specialists=seam,
+                        ))
     return eng, a, pid, sid, state
 
 
@@ -146,7 +155,16 @@ def _seam(script, calls: Counter, *, raise_for=None, share_code=True):
 
 
 def _run(eng, job, store, seam):
-    return process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, specialists=seam))
+    return process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                           specialists=seam,
+                       ))
 
 
 def _stop_after(monkeypatch, allowed: int) -> list[int]:

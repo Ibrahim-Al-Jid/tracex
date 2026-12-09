@@ -20,7 +20,15 @@ pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or 
 
 def test_each_tool_run_leaves_one_resource_usage_row_and_stats_reports_it(fresh_db_url, tmp_path):
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                       )) == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT task_id, tool_calls, elapsed_ms, bytes FROM resource_usage ORDER BY task_id")).all()
         # one row per tool that ran: gitleaks reads every file, semgrep reads the JavaScript (PR 3)
