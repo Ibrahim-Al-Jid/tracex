@@ -1025,3 +1025,22 @@ the run is reported as partial rather than complete.
 ZIP/GitHub snapshot → inventory/index → deterministic planner → applicable static tools → observations/evidence → scoped specialists → conditional review → validation, identity and risk → persisted report. The deterministic-only path remains available. The model cannot replace authorization, evidence checks or scope enforcement.
 
 Test with a source fixture and npm lockfile that activate both specialists, valid structured reviewer output, then verify persisted activity, evidence links, one report and truthful coverage. Also inject malformed responses, rate limits, recoverable tool failure and cancellation; preserve valid results where safe and report exclusions. These are functional scenarios to run, not claimed results. See [project status](status.md).
+
+## Deploying it: three notes the matrices above do not cover
+
+The authorization matrix and the coverage matrix are generated from the routes and the check registry, so they say what a
+route allows and what a check proves, and nothing about how a deployment's own shape changes either. Three findings from
+the stage-1 re-read of the auth and identity path belong here. The instructions for each are in
+[operations](operations.md), under "Deployment notes".
+
+- **The caller's address.** uvicorn rewrites `request.client` from `X-Forwarded-For` when its socket peer is loopback,
+  before `client_key` reads it. A deployment behind a same-host proxy therefore has to start uvicorn with
+  `--no-proxy-headers`, or the per-caller rate limits key on an address the caller chose. The compose stack here is not
+  exposed: nginx is a separate container on the network `TRACEX_TRUSTED_PROXIES` names.
+- **Registration enumerates.** `/auth/register` answers `409 email_taken` for an address that exists, while login and
+  password reset do not. Accepted as a signup tradeoff, and ADR-049 already records it as an existing channel.
+- **Password reset is a timing oracle.** The body is the same for a known and an unknown address; the work is not, since
+  only the known path writes a token and an audit row. Accepted and recorded with that reason.
+
+None of the three is a code change, and none weakens a row above: the first is a deployment prerequisite, and the other
+two are answers the product chose to give.
