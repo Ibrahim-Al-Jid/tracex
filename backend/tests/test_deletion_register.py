@@ -1,0 +1,144 @@
+"""The deletion register is a checked artifact (BE-04.03).
+
+`tests/evidence/deletion-register.md` is parsed here, row by row, and the build fails when a row stops being true:
+
+* a row that records a removing commit whose symbol is still in the tree;
+* a row still `pending` whose symbol is already gone, which is a removal that landed without recording its commit;
+* a plan-drift row whose absent file, or absent literal, has come back;
+* a row whose classification, probe, approving side or regression test is missing or outside the vocabulary.
+
+The register exists because a removal and the test that justifies it drift apart silently. This is the same shape as
+the `KNOWN_OPEN` check: the artifact is data, the test is the gate.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+BACKEND = Path(__file__).resolve().parents[1]
+REPO = BACKEND.parent
+REGISTER = BACKEND / "tests" / "evidence" / "deletion-register.md"
+SRC = BACKEND / "src"
+
+CLASSIFICATIONS = {"production-dead", "unreachable", "superseded", "plan-drift"}
+PROBES = {"definition", "file", "text"}
+COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _removal_commit(row: dict[str, str]) -> str:
+    """The commit that removed the row's symbols, found in history rather than typed into the table."""
+    symbols = [s.strip().strip("`") for s in row["Symbol"].split(",")]
+    for symbol in symbols:
+        found = subprocess.run(
+            ["git", "-C", str(REPO), "log", "-1", "--format=%H", f"-S{symbol}", "--",
+             str(_path_of(row).relative_to(REPO))],
+            capture_output=True, text=True, check=False).stdout.strip()
+        if not COMMIT.match(found):
+            return ""
+    return found
+
+COLUMNS = ("File and line", "Symbol", "Classification", "Probe", "Reference evidence", "Regression test",
+           "Approving side", "Removing commit")
+
+
+def _rows() -> list[dict[str, str]]:
+    """Every data row of the register's table, keyed by column name."""
+    lines = [line for line in REGISTER.read_text(encoding="utf-8").splitlines() if line.startswith("|")]
+    if len(lines) < 3:
+        pytest.fail(f"{REGISTER}: the register holds no table rows")
+    header = [cell.strip() for cell in lines[0].strip("|").split("|")]
+    assert header[1:] == list(COLUMNS), f"unexpected header: {header}"
+    out = []
+    for line in lines[2:]:
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        assert len(cells) == len(header), f"row has {len(cells)} cells, header has {len(header)}: {line[:80]}"
+        out.append(dict(zip(header, cells)))
+    return out
+
+
+def _defined_names() -> dict[str, list[str]]:
+    """Module-level assignment and def names under backend/src, mapped to the file that defines them."""
+    names: dict[str, list[str]] = {}
+    for path in sorted(SRC.rglob("*.py")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for name in re.findall(r"^(?:def |class )?([A-Za-z_][A-Za-z0-9_]*)", text, re.MULTILINE):
+            names.setdefault(name, []).append(str(path.relative_to(REPO)))
+        for name in re.findall(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^=]+)?=", text, re.MULTILINE):
+            names.setdefault(name, []).append(str(path.relative_to(REPO)))
+    return names
+
+
+def _path_of(row: dict[str, str]) -> Path:
+    """The repository path a row names, from its backticked file cell."""
+    match = re.search(r"`([^`]+)`", row["File and line"])
+    assert match, f"row names no path: {row['File and line']}"
+    return REPO / match.group(1).split(":")[0]
+
+
+def _present(row: dict[str, str], defined: dict[str, list[str]]) -> bool:
+    """Whether the thing the row records is still in the tree."""
+    probe = row["Probe"]
+    if probe == "definition":
+        symbols = [s.strip().strip("`") for s in row["Symbol"].split(",")]
+        return any(symbol in defined for symbol in symbols)
+    if probe == "file":
+        return _path_of(row).exists()
+    if probe == "text":
+        path = _path_of(row)
+        if not path.exists():
+            return False
+        return row["Symbol"].strip("`") in path.read_text(encoding="utf-8", errors="replace")
+    pytest.fail(f"unknown probe {probe!r} in row {row['#']}")
+
+
+def test_every_row_is_complete_and_in_vocabulary() -> None:
+    rows = _rows()
+    assert rows, "the register holds no rows"
+    for row in rows:
+        label = f"row {row['#']}"
+        assert row["Classification"] in CLASSIFICATIONS, f"{label}: {row['Classification']!r}"
+        assert row["Probe"] in PROBES, f"{label}: probe {row['Probe']!r}"
+        for column in ("File and line", "Reference evidence", "Regression test", "Approving side"):
+            assert row[column], f"{label}: {column} is empty"
+
+
+def test_every_regression_test_the_register_names_exists() -> None:
+    for row in _rows():
+        reference = row["Regression test"].strip("`")
+        path_part, _, name = reference.partition("::")
+        path = BACKEND / path_part
+        assert path.is_file(), f"row {row['#']}: {path_part} does not exist"
+        if name:
+            assert name in path.read_text(encoding="utf-8"), f"row {row['#']}: {path_part} has no {name}"
+
+
+def test_no_row_is_stale() -> None:
+    """The two failure directions: removed but present, or pending but already gone."""
+    defined = _defined_names()
+    for row in _rows():
+        label = f"row {row['#']} ({row['Symbol']})"
+        commit = row["Removing commit"].strip()
+        present = _present(row, defined)
+        if row["Classification"] == "plan-drift":
+            assert commit.startswith("n/a"), f"{label}: a plan-drift row carries a removing commit"
+            assert not present, f"{label}: the plan-drift item is back in the tree; the row is stale"
+            continue
+        if commit == "pending":
+            assert present, (f"{label}: marked pending but the symbol is gone; record the removing commit "
+                             "and flip the row")
+            continue
+        if commit == "git:removal":
+            assert not present, f"{label}: marked removed in history but the symbol is still in the tree"
+            resolved = _removal_commit(row)
+            assert resolved, f"{label}: no commit in history removes it, so the row records no removing commit"
+            continue
+        assert COMMIT.match(commit), f"{label}: removing commit {commit!r} is neither pending, git:removal nor a SHA"
+        assert not present, f"{label}: marked removed at {commit} but the symbol is still in the tree"
+
+
+def test_the_register_lives_beside_the_endpoint_matrix() -> None:
+    assert REGISTER.is_file()
+    assert (REGISTER.parent / "endpoint-family-matrix.md").is_file()
