@@ -175,7 +175,7 @@ Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. W
 
 - [x] Two defects found by the earlier axe audit were fixed in code and stay fixed: the Rotate key button name (2.5.3) and the keyboard-unreachable coverage table scroll region (2.1.1).
 - `e2e/a11y-tree.spec.ts` (landmarks, headings, control names) was removed by Ibrahim Hamdy's decision on 4 Dec 2026: it stood in for a screen reader check, which is out of scope.
-- No automatic accessibility check (axe) runs. Ibrahim Hamdy decided on 4 Dec 2026 that it is not run, and it was removed.
+- No automatic accessibility check runs in the unit suite: the axe check there was removed on 4 Dec 2026 by Ibrahim Hamdy's decision. The browser suite runs one: `frontend/e2e/a11y.spec.ts` reads 12 screens in both themes with axe-core 4.14.1, and a serious or critical violation fails it.
 
 ### Real-model journey
 
@@ -210,7 +210,7 @@ named here are the two suite runs described in the previous sections, plus the n
 
 ## Web accessibility: the manual audit
 
-This audit was written when an automated axe check ran over the four signed-in screens in the unit suite (`a11y.test.tsx`). That check was removed on 4 Dec 2026 by Ibrahim Hamdy's decision, so no automatic accessibility check runs now and this manual pass is the only accessibility evidence. It could not judge colour, target size, focus order or keyboard behaviour even when it ran.
+This audit was written when an automated axe check ran over the four signed-in screens in the unit suite (`a11y.test.tsx`). That check was removed on 4 Dec 2026 by Ibrahim Hamdy's decision, so the unit suite no longer runs one; the browser suite added later (`frontend/e2e/a11y.spec.ts`) covers serious and critical violations on 12 screens in both themes, and this manual pass remains the evidence for everything an automated check cannot judge. It could not judge colour, target size, focus order or keyboard behaviour even when it ran.
 
 Audited on 4 December 2026 against `main` at 7c67cd8 plus the fixes merged in the same pull request as this document. A headless Chrome build on Linux, at whatever version that machine reported at the time (it was not recorded, and this page does not name one; the `web-e2e` job now prints its browser version into its log and step summary), against the app served by `vite` with the demo API. Six screens: sign in, projects, project workspace, scan, report, settings. Viewports: 1440x900 and 1280x900, then 640px and 320px for reflow, in both colour schemes.
 
@@ -287,7 +287,7 @@ automatic check were used, for the reasons given below.
 
 - **No assistive-technology pass.** No NVDA, JAWS or VoiceOver session was run, so the reading order and announcements are judged from the accessibility tree, not from a screen reader's speech. That is the largest remaining gap.
 - **No third-party audit.** WCAG 2.2 AA has evidence behind it, not certification.
-- **No automatic accessibility check.** The axe suite was removed on 4 Dec 2026 by Ibrahim Hamdy's decision; the scan and report screens are covered by this manual pass and by unit tests only.
+- **No automatic accessibility check in the unit suite.** The unit-suite axe check was removed on 4 Dec 2026 by Ibrahim Hamdy's decision. `frontend/e2e/a11y.spec.ts` runs axe-core 4.14.1 over 12 screens in both themes and fails on a serious or critical violation; the scan and report screens are covered by this manual pass as well.
 - **Empty, loading and error states** were exercised where the demo data produced them, not each one systematically.
 - **No cognitive or reading-level review**, and no test with browser zoom on a physical mobile device.
 
