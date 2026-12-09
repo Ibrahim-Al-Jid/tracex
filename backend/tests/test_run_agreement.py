@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import json
+from collections import Counter
 import os
 import re
 import shutil
@@ -105,14 +106,28 @@ def _scan(database_url: str, tmp_path: Path, name: str) -> tuple[Engine, dict]:
 
 
 def _answers(agent: str, body: str) -> str:
-    """What a plausible model says: every candidate it is shown is a candidate, and the reviewer cannot tell."""
+    """What a plausible model says: one candidate of its own, and the reviewer cannot tell.
+
+    The specialist proposes a second reading of the session line, citing the rule observation's evidence and claiming
+    the line that evidence sits on, which is what makes the policy place an agent-only claim at E1, needs_review. It has
+    to be a candidate the seam actually adds to the report: with a shape that produces none, the comparison below passes
+    by comparing two runs the agent never contributed a finding to, and a promotion on the seam path goes unseen.
+    """
     if agent == "AGT-003":
         return json.dumps({"verdict": "uncertain", "rationale": "cannot tell from the shown lines"})
     refs = sorted(set(re.findall(r"E-[0-9a-f]{12}", body)))
     return json.dumps(
         {
             "disposition": "candidates",
-            "interpretations": [{"evidence_ref": ref, "text": "looks like a real setting in this file"} for ref in refs],
+            "candidates": [
+                {
+                    "weakness_id": "WK-001",
+                    "claim": "another session option",
+                    "evidence_refs": refs[:1],
+                    "locator": {"path": "app.js", "start_line": 4, "end_line": 4},
+                    "rationale": "a similar setting on the same line",
+                }
+            ],
         }
     )
 
@@ -148,6 +163,7 @@ def _observations(engine: Engine, world: dict) -> dict:
         # comparing the rendered form keeps the test from depending on which of its keys the report carries today.
         findings = sorted(
             (
+                f.get("origin", "rule"),
                 f["weakness_id"],
                 json.dumps(f.get("locator") or {}, sort_keys=True),
                 f["validation_state"],
@@ -195,7 +211,16 @@ def test_the_agent_side_changes_no_deterministic_answer(pg_admin_url, tmp_path):
 
     assert off["state"] == on["state"] == "completed"
     assert off["report_findings"] > 0, "a snapshot with no findings would make this comparison pass by being empty"
-    assert on["findings"] == off["findings"]
+    # The deterministic findings only: the agent side adds a finding of its own, which is the seam doing its work
+    # rather than a change to what the checks found.
+    assert [f for f in on["findings"] if f[0] == "rule"] == [f for f in off["findings"] if f[0] == "rule"]
+    # And the seam really contributed, so the comparison above cannot pass over a report the agent never touched.
+    # These two assertions are what stop this test going vacuous again: delete the agent-only candidate from
+    # `_answers` above and they fail, rather than the comparison quietly comparing two runs the seam never reached.
+    agent_on = [f for f in on["findings"] if f[0] == "agent"]
+    assert agent_on, "the seam added no finding of its own"
+    assert {f[3] for f in agent_on} == {"needs_review"}, agent_on
+    assert not any(f[0] == "agent" for f in off["findings"]), off["findings"]
     # The deterministic coverage only: the agent side records its own rows under an `agent:` prefix, and those are the
     # seam doing its work rather than a change to what the checks did.
     deterministic = {check: state for check, state in on["coverage"].items() if not check.startswith("agent:")}
@@ -203,14 +228,18 @@ def test_the_agent_side_changes_no_deterministic_answer(pg_admin_url, tmp_path):
     # And the seam was really on: two runs that both had no seam would agree trivially.
     assert not any(check.startswith("agent:") for check in off["coverage"]), off["coverage"]
     assert any(check.startswith("agent:") for check in on["coverage"]), "the seam-on run recorded no agent coverage"
-    assert on["risk"] == off["risk"]
+    # Every assessment the seam-off run made is still made, and the only additions are the seam's own: one per finding
+    # it contributed. A count comparison, because the risk rows carry no origin of their own.
+    assert Counter(off["risk"]) <= Counter(on["risk"])
+    assert sum((Counter(on["risk"]) - Counter(off["risk"])).values()) == len(agent_on)
 
 
 def test_an_agent_opinion_promotes_nothing(pg_admin_url, tmp_path):
     """The other half of the property: a seam that calls every candidate a candidate still leaves the states alone."""
     on = _run(_new_database(pg_admin_url), tmp_path, "seam-on", _seam())
-    states = {finding[2] for finding in on["findings"]}
+    states = {finding[3] for finding in on["findings"]}
     assert states, on["findings"]
+    assert {finding[3] for finding in on["findings"] if finding[0] == "agent"} == {"needs_review"}, on["findings"]
     # The agent side cannot move a finding to validated: only a supported capability can, and the answer does not.
     assert states <= {"validated", "needs_review", "rejected"}, states
     assert "rejected" not in states, on["findings"]
