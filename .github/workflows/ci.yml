@@ -664,6 +664,43 @@ jobs:
           if-no-files-found: warn
       - if: failure()
         run: tail -n 100 /tmp/api.log /tmp/worker.log
+      # The hundred lines above are for a reader skimming the job; an ERROR record is what a reader is actually looking
+      # for, and it lives in the artifact, which is a second click away. The API writes one JSON object per line, and
+      # since the traceback was kept in the record an unhandled exception carries its scrubbed stack, so the records are
+      # printed into the run's summary, where a person looks first. A log that is not JSON is skipped rather than
+      # guessed at.
+      - if: failure()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+
+          for name in ("/tmp/api.log", "/tmp/worker.log"):
+              try:
+                  lines = open(name, encoding="utf-8", errors="replace").read().splitlines()
+              except OSError:
+                  continue
+              for line in lines:
+                  try:
+                      record = json.loads(line)
+                  except ValueError:
+                      try:
+                          record = json.loads(line.split(" ", 1)[1])
+                      except (ValueError, IndexError):
+                          continue
+                  if not isinstance(record, dict) or record.get("level") != "ERROR":
+                      continue
+                  print(f"### ERROR in `{name}`")
+                  print("")
+                  print(f"- logger: `{record.get('logger')}`")
+                  print(f"- request: `{record.get('request_id')}`")
+                  print(f"- message: {str(record.get('msg', '')).strip()}")
+                  if record.get("traceback"):
+                      print("")
+                      print("```")
+                      print(str(record["traceback"]).rstrip())
+                      print("```")
+                  print("")
+          PY
 
   isolation:
     needs: [changes]
