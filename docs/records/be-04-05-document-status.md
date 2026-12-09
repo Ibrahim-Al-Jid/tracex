@@ -48,3 +48,20 @@ Counted from the 12 rows: 4 state both an owner role and a gate (isolation, back
 an owner and no gate (the run-state vocabulary); 7 state no owner role (the verification message and the `generate_for`
 helper name a work item only, and the five declared limits, the licence gate, the script renaming, the manifest read
 endpoint and the two settings name nothing). The integration owners decide whether to fill any of the 7.
+
+## Items carried to BE-CLEAN, 9 December 2026
+
+Named here because no other list exists in the tree. None is changed in this stage.
+
+| Item | Where | Disposition |
+|---|---|---|
+| `check_skips.py` files one credential skip under "other" because its pattern list lacks the wording | `scripts/check_skips.py`; evidence `docs/testing/skip-guards.md` and `test_the_report_and_the_gate_differ_on_exactly_one_known_reason` in `backend/tests/test_report_skips.py` | fix the gate with approval; held |
+| Duplicate: the same cancelled-run query and raise | `backend/src/tracex/modules/reviews/recovery.py:42` `require_not_cancelled` and `backend/src/tracex/intelligence/orchestration/units.py:97` `_check_run_open` | consolidate in BE-CLEAN; crosses both lanes |
+| Duplicate: `file_sha256` defined twice | `backend/src/tracex/modules/reviews/snippets.py:66` and `backend/src/tracex/intelligence/tools/registry.py:217` | consolidate in BE-CLEAN; crosses both lanes |
+| Write-only attribute `_header_height` | `backend/src/tracex/modules/reviews/report_pdf.py:705, 716, 730` | named finding, no change |
+| Dataclass field `raw_state` that nothing reads | `backend/src/tracex/modules/reviews/service.py:43` | named finding, no change |
+| Unused loop variable `plan_entry` | `backend/src/tracex/modules/reviews/checkpoints.py:129` | named finding, no change |
+
+Left alone on purpose: `mtime_ns` in `backend/src/tracex/modules/reviews/tool_cache.py:64`, an `lru_cache` key argument that the
+comment on the line explains. `_stop_asked` in `reviews/analysis.py` and `intelligence/tools/execution.py` are the async and
+sync forms of one rule, not a duplicate.
