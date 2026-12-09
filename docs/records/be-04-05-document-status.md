@@ -63,6 +63,6 @@ in `7a4cc5f`.
 | Dataclass field `raw_state` that nothing reads | `backend/src/tracex/modules/reviews/service.py:43` | named finding, no change |
 | Unused loop variable `plan_entry` | `backend/src/tracex/engine/checkpoints.py:129` | named finding, no change |
 
-Left alone on purpose: `mtime_ns` in `backend/src/tracex/modules/reviews/tool_cache.py:64`, an `lru_cache` key argument that the
-comment on the line explains. `_stop_asked` in `reviews/analysis.py` and `backend/src/tracex/deterministic/dispatch/execution.py` are the async and
+Left alone on purpose: `mtime_ns` in `backend/src/tracex/deterministic/dispatch/tool_cache.py:64`, an `lru_cache` key argument that the
+comment on the line explains. `_stop_asked` in `backend/src/tracex/engine/analysis.py` and `backend/src/tracex/deterministic/dispatch/execution.py` are the async and
 sync forms of one rule, not a duplicate.

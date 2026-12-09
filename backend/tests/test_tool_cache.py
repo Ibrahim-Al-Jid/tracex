@@ -21,7 +21,8 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.deterministic.dispatch.execution import ToolResult
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.projects.purge import purge_project
-from tracex.modules.reviews import pipeline, tool_cache
+from tracex.modules.reviews import pipeline
+from tracex.deterministic.dispatch import tool_cache
 from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.reviews.stages import REPORT
 
@@ -365,7 +366,7 @@ def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
 
 def test_the_code_digest_covers_the_packages_below_the_top_level(tmp_path: Path) -> None:
     """A module in a subpackage is code the analyzers run, so it belongs in the key that decides a cache hit."""
-    from tracex.modules.reviews import tool_cache
+from tracex.deterministic.dispatch import tool_cache
 
     runner = tmp_path / "sandbox" / "runner"
     (runner / "nested").mkdir(parents=True)
