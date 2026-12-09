@@ -21,11 +21,11 @@ from tracex.deterministic.dispatch import cache
 from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.engine.run import Attempt, process_job
 from tracex.engine.stages import static as static_stage
-from tracex.engine.state import REPORT
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import stats
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.projects.purge import purge_project
+from tracex.modules.reviews.stages import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 PROJECT = uuid.UUID("11111111-1111-1111-1111-111111111111")

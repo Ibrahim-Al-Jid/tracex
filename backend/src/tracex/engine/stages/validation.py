@@ -46,11 +46,12 @@ from tracex.engine.stages.specialist import (
     per_call,
     run_specialists,
 )
-from tracex.engine.state import VALIDATION, commit_outcome, load_committed, record_agent_run, record_skip
+from tracex.engine.state import commit_outcome, load_committed, record_agent_run, record_skip
 from tracex.infrastructure.jobs import leases
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.ingestion.snapshot import SnapshotFile
+from tracex.modules.reviews.stages import VALIDATION
 from tracex.seam import SpecialistSeam as SpecialistSeam
 
 

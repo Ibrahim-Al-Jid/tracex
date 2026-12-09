@@ -11,8 +11,8 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
 from tracex.engine.run import process_job
-from tracex.engine.state import REPORT
 from tracex.infrastructure.observability import stats
+from tracex.modules.reviews.stages import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,

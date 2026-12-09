@@ -22,7 +22,6 @@ from tracex.deterministic.adjudicate.risk import assess
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine import recovery
-from tracex.engine import state as stage_state
 from tracex.engine.stages.validation import Analysis
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
@@ -30,6 +29,7 @@ from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.findings import lifecycle, service
 from tracex.modules.reviews import projection
+from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews.coverage import compute_coverage
 from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.risk import overrides as risk_overrides
@@ -336,11 +336,11 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
         # an empty static-analysis stage into a completed one.
         # static_analysis and specialist_analysis were made terminal by their own stages, before this one began
-        move_stage(c, job, stage_state.VALIDATION, "completed", now, None)
+        move_stage(c, job, stage_rows.VALIDATION, "completed", now, None)
         # An agent row still open now belongs to a dead generation; a published run shows none of them as running (H2).
         c.execute(text("UPDATE agent_runs SET state='failed', reason='internal_error', ended_at=:n, updated_at=:n "
                        "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"), {"n": now, "p": p, "r": r})
-        move_stage(c, job, stage_state.REPORT, "completed", now, None)
+        move_stage(c, job, stage_rows.REPORT, "completed", now, None)
         # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
         # this body and never recomputes it from live tables. The named inapplicable checks are kept from report-0 next
         # to the coverage records: a consumer that only wants to know what was not checked should not have to filter them

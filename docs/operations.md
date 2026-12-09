@@ -376,7 +376,7 @@ crossover to watch, not a reason to change the route today.
 
 Three reads, in this order (this is the poll as it was measured; the status route has since gained two more, see below):
 
-1. `backend/src/tracex/engine/state.py` `rows` — the stage rows of the run.
+1. `backend/src/tracex/modules/reviews/stages.py` `rows` — the stage rows of the run.
 2. `SELECT 1 FROM reports WHERE run_id=… AND project_id=…` — whether a report exists at all (`report_available`).
 3. `modules/reviews/report.py:load_report` — the stored body and its digest, then `sha256` over the whole body and
    `json.loads` of it, to read `coverage`.

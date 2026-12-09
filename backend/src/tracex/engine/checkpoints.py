@@ -23,9 +23,9 @@ from sqlalchemy import Connection, Engine, text
 from tracex.deterministic.catalog import Registry, config_digest
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine import recovery
-from tracex.engine import state as stage_state
 from tracex.infrastructure.jobs import leases
 from tracex.modules.ingestion.snapshot import SnapshotFile
+from tracex.modules.reviews import stages as stage_rows
 
 
 @dataclass(frozen=True)
@@ -119,7 +119,7 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
         leases.require_current(c, job)
         recovery.require_not_cancelled(c, job)
         stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
-                          {"p": job.project_id, "r": job.run_id, "s": stage_state.STATIC_ANALYSIS}).scalar_one()
+                          {"p": job.project_id, "r": job.run_id, "s": stage_rows.STATIC_ANALYSIS}).scalar_one()
         scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
                           {"p": job.project_id, "r": job.run_id}).scalar_one()
         for res in results:

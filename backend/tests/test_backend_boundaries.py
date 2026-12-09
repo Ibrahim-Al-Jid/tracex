@@ -76,18 +76,11 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # policy to deterministic/adjudicate and the edge follows it there, because the contract has to move with the
         # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.
         ("deterministic->agents", "tracex.deterministic.adjudicate.validation", "tracex.agents.contracts"),
-        # The stage vocabulary is the driver's, and the two feature modules that report a run's progress read it from there.
-        # Both lines stay through phase 3, which is a correction to the plan rather than an oversight: reaching zero here
-        # would mean taking stage queueing out of the scan-creation path, and that is a behaviour change, not a move. The
-        # plan moves the driver's SQL behind the services that own those tables in phase 4, so phase 3 closes with these
-        # four and phase 4 closes the last two.
-        ("module->driver", "tracex.modules.reviews.service", "tracex.engine.state"),
-        ("module->driver", "tracex.modules.reviews.status", "tracex.engine.state"),
     }
 )
 
 #: Pinned so the allowlist cannot grow by editing a set: raising this number is a decision someone has to defend.
-ALLOWLIST_SIZE = 4
+ALLOWLIST_SIZE = 2
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150
