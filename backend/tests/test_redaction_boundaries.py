@@ -20,7 +20,7 @@ BOUNDARIES = (
     "agents/context.py",
     "agents/runtime.py",
     "modules/reviews/snippets.py",
-    "deterministic/adjudicate/policy.py",
+    "deterministic/adjudicate/validation.py",
 )
 
 #: The names the shared redactor answers to: its functions and the marker it leaves behind.

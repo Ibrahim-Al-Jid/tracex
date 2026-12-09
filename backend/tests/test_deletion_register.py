@@ -68,7 +68,12 @@ def _removal_commit(row: dict[str, str]) -> str:
     symbols = [s.strip().strip("`") for s in row["Symbol"].split(",")]
     found = ""
     for symbol in symbols:
-        found = _git("log", "-1", "--format=%H", f"-S{symbol}", "--", str(_path_of(row).relative_to(REPO)))
+        path = str(_path_of(row).relative_to(REPO))
+        found = _git("log", "-1", "--format=%H", f"-S{symbol}", "--", path)
+        if not COMMIT.match(found):
+            # The row names the module where it lives now, and the removal may predate a move. Follow the file's own
+            # renames back through history before calling the row unresolvable: a rename is not evidence of anything.
+            found = _git("log", "-1", "--format=%H", "--follow", f"-S{symbol}", "--", path)
         if not COMMIT.match(found):
             return ""
     return found
