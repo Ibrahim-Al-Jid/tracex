@@ -19,6 +19,27 @@ Fixes are separate commits on the BE-CLEAN pull request, each with the test that
 | backend record suite | backend, one core | recorded in the pull request, not here |
 | Playwright suites (mocked and real), container build, isolation suite, migration ladder from 0026, live providers | not run on this host | cannot verify locally; hosted CI is the evidence for the first four |
 
+## Which lane each finding sits in
+
+Named by stage or pull request, not by person, so the record stays readable without the roster.
+
+| Finding | File | Lane |
+|---|---|---|
+| F1 | `api/routes/auth.py`, `reset_request` | our side: the line predates the four stages; BE-01.03 moved the file into `api/routes/` and left its behaviour alone |
+| F2 | `modules/github_intake/oauth.py` | #290's backend adapter commit; list item 10, which was handed to Owner 1's area |
+| F3 | `assessments/execution/AgentActivity.tsx`, `models/api.ts`, `assessments/evidence/api.ts`, `e2e/real/journeys.real.spec.ts` | #290 and #291, frontend |
+| F4 | `intelligence/models/catalogue.py` | #290's backend adapter commit; list item 12, Owner 1's area |
+| F5 | `accounts.username` in `schema.py` and migration `0028` | #290's account migration; list item 36, Owner 1's area. The column is there and the check was never written, so the gap is in the handover, not in the frontend work |
+| D2 | migrations `0028`, `0029` | `0028` from #290 (item 8); `0029` our side (item 9) |
+| D3 | `api/deps.py` `conn_dep`, `api/routes/account.py`, `api/routes/scans.py` | the transaction scope is BE-01.02's dependency; the callers are #290's account route (item 6) and our scan route (item 7) |
+| D4 | the scan listing (BE-01.04, B10) | BE-01, deferred by the plan's own wording until the contract is decided |
+| D5 | `intelligence/agents/redaction.py` | our side; predates the four stages |
+| D6 | `backend/pyproject.toml` | our side |
+| D7 | `modules/reviews/report_pdf.py`, `intelligence/models/gateway.py` | `report_pdf` is in the BE-02 lane's module and `gateway` is our side |
+| D8, D9 | the vite chunk split, the two module barrels | frontend, items 2 and 1 |
+
+Of the five fixes, F1 and F5 sit in files the backend stages touched (F1's file was moved by BE-01.03, F5's column and migration came from #290), F2, F3 and F4 sit in #290's files, and no fix touches a BE-02 file. The suite and the checks are the same for every commit on this pull request: one organized commit per theme, each with the test or check that shows it.
+
 ## Fixed in this pull request
 
 | ID | Problem | Evidence | Severity |
