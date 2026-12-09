@@ -20,7 +20,7 @@ from tests.test_api_flow import zip_bytes
 from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401  the API world these tests drive
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import dispatcher
+from tracex.intelligence.tools import dispatcher, execution
 from tracex.modules.reviews import pipeline
 
 SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"
@@ -107,23 +107,23 @@ def test_a_stop_check_that_fails_is_not_a_stop_and_the_tool_is_still_stopped(mon
     """Fails if should_stop() is called without a try: the pipeline's check is a database read, so a transient error
     used to leave this loop as an exception with the sandbox still running to its own wall limit."""
     stops: list[object] = []
-    monkeypatch.setattr(dispatcher, "_stop", lambda proc: stops.append(proc))
+    monkeypatch.setattr(execution, "_stop", lambda proc: stops.append(proc))
 
     def should_stop():
         raise RuntimeError("the database answered badly")
 
     proc = _FakeProc(subprocess.TimeoutExpired("runner", 1))
     with pytest.raises(subprocess.TimeoutExpired):  # the deadline decides, not the failed check
-        dispatcher._poll_process(proc, should_stop, "semgrep", time.monotonic() - 1, 150)
+        execution._poll_process(proc, should_stop, "semgrep", time.monotonic() - 1, 150)
     assert proc in stops, "the sandbox was left running"
 
 
 def test_a_wait_that_fails_stops_the_sandbox_before_the_exception_goes_on(monkeypatch) -> None:
     stops: list[object] = []
-    monkeypatch.setattr(dispatcher, "_stop", lambda proc: stops.append(proc))
+    monkeypatch.setattr(execution, "_stop", lambda proc: stops.append(proc))
     proc = _FakeProc(OSError("the pipe broke"))
     with pytest.raises(OSError, match="the pipe broke"):
-        dispatcher._poll_process(proc, lambda: False, "semgrep", time.monotonic() + 60, 150)
+        execution._poll_process(proc, lambda: False, "semgrep", time.monotonic() + 60, 150)
     assert proc in stops, "an exception left the sandbox running"
 
 

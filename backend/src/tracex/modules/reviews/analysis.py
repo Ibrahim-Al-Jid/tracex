@@ -363,7 +363,7 @@ async def _stop_asked(should_stop: Callable[[], bool]) -> bool:
     The pipeline's check is a database read on a pooled connection, so a transient error there used to kill the watcher
     task, and the ``finally`` that awaits it then re-raised into a model answer that had already come back. A check that
     cannot answer keeps the call running and says so in the log, the same way the tool path treats it
-    (``dispatcher._stop_asked``). The read runs on a thread so a slow one cannot hold the event loop a model call needs.
+    (``execution._stop_asked``). The read runs on a thread so a slow one cannot hold the event loop a model call needs.
     """
     try:
         return await asyncio.to_thread(should_stop)
