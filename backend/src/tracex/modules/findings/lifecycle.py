@@ -21,9 +21,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import text
-from sqlalchemy.engine import Connection
+from sqlalchemy import Connection, bindparam, text
 
+#: The terminal states whose findings are worth comparing with this run's: a run that completed, or finished partial,
+#: has findings to read, and a failed or cancelled one does not. Two of the schema's four terminal states, so this is
+#: its own decision rather than a copy of ``schema.RUN_TERMINAL``, and it has to stay inside that vocabulary: a state
+#: the schema renames is a state this set no longer names, and the test beside it fails rather than the query going
+#: quiet. Both queries below bind it, so the two states are written here once.
 FINISHED = ("completed", "partial")
 
 
@@ -45,12 +49,16 @@ def load_history(conn: Connection, project_id: Any, asset_id: Any, run_id: Any) 
              "JOIN findings f ON f.project_id=o.project_id AND f.id=o.finding_id "
              "JOIN review_runs r ON r.project_id=o.project_id AND r.id=o.run_id "
              "JOIN run_scopes s ON s.project_id=o.project_id AND s.run_id=o.run_id AND s.id=o.scope_id "
-             "WHERE o.project_id=:p AND s.asset_id=:a AND r.id<>:r AND r.state IN ('completed','partial') "
-             "ORDER BY r.ended_at, o.created_at, o.id"), {"p": project_id, "a": asset_id, "r": run_id}).all()
+             "WHERE o.project_id=:p AND s.asset_id=:a AND r.id<>:r AND r.state IN :finished "
+             "ORDER BY r.ended_at, o.created_at, o.id")
+        .bindparams(bindparam("finished", expanding=True)),
+        {"p": project_id, "a": asset_id, "r": run_id, "finished": list(FINISHED)}).all()
     last_run = conn.execute(
         text("SELECT r.id FROM review_runs r JOIN run_scopes s ON s.project_id=r.project_id AND s.run_id=r.id "
-             "WHERE r.project_id=:p AND s.asset_id=:a AND r.id<>:r AND r.state IN ('completed','partial') "
-             "ORDER BY r.ended_at DESC, r.id DESC LIMIT 1"), {"p": project_id, "a": asset_id, "r": run_id}).scalar()
+             "WHERE r.project_id=:p AND s.asset_id=:a AND r.id<>:r AND r.state IN :finished "
+             "ORDER BY r.ended_at DESC, r.id DESC LIMIT 1")
+        .bindparams(bindparam("finished", expanding=True)),
+        {"p": project_id, "a": asset_id, "r": run_id, "finished": list(FINISHED)}).scalar()
     latest: dict[str, Any] = {}
     for row in rows:
         latest[row.fingerprint] = row

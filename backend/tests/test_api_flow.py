@@ -146,6 +146,24 @@ def test_scan_idempotency_and_cancel(env):
     assert cl.get(f"/v1/projects/{pid}/scans/{sid}/report").status_code == 409
 
 
+def test_cancel_asks_the_terminal_tuple_rather_than_its_own_copy(env, monkeypatch):
+    """Mutation: write the four terminal states back into cancel's own ``if`` and a queued scan is cancelled anyway.
+
+    The route reads the schema's terminal tuple through ``runs.TERMINAL``. A state the tuple names is a finished run,
+    whatever the state is called, so adding a scratch state to the tuple has to change what cancel refuses.
+    """
+    from tracex.modules.reviews import runs
+
+    _, _, login = env
+    cl, h = login("a")
+    pid, aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid},
+                  headers={**h, "Idempotency-Key": "key-0000002"}).json()["scan_id"]
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "queued"
+    monkeypatch.setattr(runs, "TERMINAL", (*runs.TERMINAL, "queued"))
+    assert cl.post(f"/v1/projects/{pid}/scans/{sid}/cancel", headers=h).status_code == 409
+
+
 def test_scan_without_artifact_rejected(env):
     _, _, login = env
     cl, h = login("a")

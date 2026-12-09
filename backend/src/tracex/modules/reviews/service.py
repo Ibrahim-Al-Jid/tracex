@@ -26,6 +26,7 @@ from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.modules.model_connections import selection
+from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import ReportIntegrity, load_report
@@ -228,6 +229,11 @@ def find_evidence(conn: Connection, *, project_id: Any, scan: Scan, evidence_id:
                     source_kind=row.source_kind)
 
 
+def run_finished(state: str) -> bool:
+    """Whether a run has finished. The schema's terminal tuple is the one list of those states, through `runs`."""
+    return state in runs.TERMINAL
+
+
 def cancel(conn: Connection, *, project_id: Any, scan: Scan, now: datetime, actor_id: Any) -> None:
     """Cancel a scan that has not finished. A finished scan is a ``Conflict``: it cannot be un-finished.
 
@@ -235,7 +241,7 @@ def cancel(conn: Connection, *, project_id: Any, scan: Scan, now: datetime, acto
     stages are closed in the same transaction as the run.
     """
     locked = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": scan.run_id}).scalar_one()
-    if locked in ("completed", "partial", "failed", "cancelled"):
+    if run_finished(locked):
         raise Conflict("The scan already finished.")
     conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"),
                  {"n": now, "r": scan.run_id})

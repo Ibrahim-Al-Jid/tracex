@@ -14,11 +14,14 @@ from __future__ import annotations
 from typing import Any
 
 from tracex.core.model_contracts import GATEWAY_ERROR_MESSAGES
+from tracex.modules.reviews import runs
 from tracex.modules.reviews.stages import STAGE_LABELS, STAGE_STATES
 
 # Run states a customer sees. Internal preparing/validating/publishing are all "running".
-PUBLIC_RUN_STATES = ("queued", "running", "completed", "partial", "failed", "cancelled")
-TERMINAL_PUBLIC = ("completed", "partial", "failed", "cancelled")
+#
+# The terminal half is the schema's own tuple, through `runs.TERMINAL`, which is that tuple itself: a state added to
+# `RUN_TERMINAL` is a state a customer sees end, with no second edit here and no way for the two to drift.
+PUBLIC_RUN_STATES = ("queued", "running", *runs.TERMINAL)
 
 RUN_MESSAGES = {
     "queued": "Waiting to start.",
@@ -97,7 +100,7 @@ _RAW_TO_REASON = {
 
 def public_run_state(raw: str) -> str:
     """Map any stored run state to the six a customer sees. An unknown value is never passed through."""
-    if raw in ("completed", "partial", "failed", "cancelled", "queued"):
+    if raw == "queued" or raw in runs.TERMINAL:
         return raw
     if raw in ("preparing", "running", "validating", "publishing"):
         return "running"
