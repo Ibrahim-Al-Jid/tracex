@@ -179,12 +179,13 @@ def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None
 def runner_limits(limits: Limits) -> dict[str, int]:
     """The limits one run hands the sandbox, named the way the runner reads them.
 
-    The runner also reads ``scratch_bytes`` and ``max_output_bytes``; neither is sent here, so the runner falls back to
-    its own default for both. That is the gap recorded in the BE-03 report rather than a decision made here: sending
-    them would enforce a cap the current runs do not have, which is a change in what a scan can do.
+    All five are the configured limits, so a value in ``configs/limits.json`` is the value the sandbox enforces. The
+    runner reports ``output_too_large`` when a result file passes ``max_output_bytes`` or the scratch space passes
+    ``scratch_bytes``, and that status becomes a refusal naming the limit rather than a scan that read nothing.
     """
     return {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
-            "max_processes": limits.analyzer_max_processes}
+            "max_processes": limits.analyzer_max_processes, "scratch_bytes": limits.analyzer_scratch_bytes,
+            "max_output_bytes": limits.analyzer_max_output_bytes}
 
 
 def run_registered_tool(
