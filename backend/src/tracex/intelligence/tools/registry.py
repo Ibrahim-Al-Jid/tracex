@@ -355,7 +355,7 @@ def validate_catalog(reg: Registry, root: Path) -> None:
             reg.errors.append(f"{cap['id']}: {owner['id']} does not list it in capability_refs")
         for kind in ("positive", "clean"):
             if kind not in cap.get("fixtures", {}):
-                pass
+                reg.errors.append(f"{cap['id']}: no {kind} fixture declared")
             else:
                 d = root / cap["fixtures"][kind]
                 if d.is_dir() and not any(p.is_file() for p in d.rglob("*")):
