@@ -15,13 +15,14 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
+from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks, request_id_var
-from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
+from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.models import wiring
 from tracex.intelligence.models.gateway import ModelGateway
 from tracex.intelligence.orchestration import seam
@@ -200,7 +201,7 @@ def main() -> None:
         statement_timeout_ms=settings.statement_timeout_ms,
         idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms,
     )
-    store = LocalObjectStore(settings.object_store_dir)
+    store = build_store(settings)
     limits, worker_id = load_limits(), worker_identity()
     # The model layer is wired here, once: every scan this worker runs dispatches through its own pinned connection.
     seam_for = SeamFactory(engine, wiring.build_gateway(engine, settings, limits))

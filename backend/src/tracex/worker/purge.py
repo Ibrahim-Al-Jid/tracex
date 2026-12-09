@@ -10,15 +10,15 @@ from __future__ import annotations
 import argparse
 import logging
 from datetime import UTC, datetime
-from pathlib import Path
 
 from sqlalchemy import Engine
 
+from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
-from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStore
+from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.projects.purge import purge_due_projects
 
 
@@ -45,7 +45,7 @@ def main() -> None:
         statement_timeout_ms=settings.statement_timeout_ms,
         idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms,
     )
-    store = LocalObjectStore(Path(settings.object_store_dir))
+    store = build_store(settings)
     projects, rows, objects = run_pass(engine, store, load_limits(), datetime.now(UTC), limit=args.limit)
     logging.getLogger("tracex.purge").info(
         "purge pass finished: %d projects, %d rows, %d object versions", projects, rows, objects
