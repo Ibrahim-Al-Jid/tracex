@@ -104,13 +104,22 @@ def _deterministic(subject: Subject) -> Predicate:
                      "a reviewed check produced an observation" if ok else "no reviewed check observed this; a model proposed it")
 
 
-def _supported(subject: Subject) -> Predicate:
-    caps = [o["capability"] for o in subject.tool_observations if o.get("capability")]
-    if not caps:
+def capability_supported(capabilities: Sequence[Mapping[str, Any]]) -> Predicate:
+    """Whether the capabilities behind a candidate can back a validated finding: the one place that rule is written.
+
+    The adjudicator asks it about the capabilities a candidate's observations name, and the coverage page asks it about
+    each capability record, so the page's "can validate" column is this verdict rather than a second copy of it: a
+    support state that stops being enough here stops reading as "yes" there in the same commit.
+    """
+    if not capabilities:
         return Predicate("capability_supported", "unknown", "no capability stands behind this candidate")
-    weak = sorted({c["id"] for c in caps if c.get("support_state") != "supported"})
+    weak = sorted({str(c["id"]) for c in capabilities if c.get("support_state") != "supported"})
     return Predicate("capability_supported", "fail" if weak else "pass",
                      f"{', '.join(weak)} is not supported yet" if weak else "every capability behind it is supported")
+
+
+def _supported(subject: Subject) -> Predicate:
+    return capability_supported([o["capability"] for o in subject.tool_observations if o.get("capability")])
 
 
 def _rule_matched(subject: Subject) -> Predicate:

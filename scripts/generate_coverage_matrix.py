@@ -43,6 +43,7 @@ CLOSE_MARKER = f"<!-- /generated: {SECTION} -->"
 # The registry imports the backend package; a plain checkout has it under backend/src rather than installed.
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 try:
+    from tracex.deterministic.adjudicate.validation import capability_supported
     from tracex.deterministic.catalog import Registry, load_registry
 except ModuleNotFoundError as error:  # pragma: no cover - the message is the point
     raise SystemExit(f"cannot import the registry ({error}). Install the backend first: pip install --no-deps -e backend") from error
@@ -59,7 +60,9 @@ The rows are the registry `load_registry()` builds and validates. It refuses a c
 tool version is missing or disagrees with the record, so a row here is a validated declaration and not a proof that the
 check finds anything: that is what the fixtures are for, and `backend/tests/test_fixture_suite.py` runs every positive and
 clean fixture. A `supported` capability can back a finding that reaches `validated`; an `implemented` one cannot yet, and a
-finding from it needs review (`docs/foundation/validation-ceiling.md`).
+finding from it needs review (`docs/foundation/validation-ceiling.md`). The "Can validate" column is the validation
+policy's own verdict on the record beside it, not this page's reading of the support state, so the page cannot promise
+more than the policy that decides `validated` allows.
 
 The Python code index reads Python's abstract syntax tree to record symbols, local imports and direct Flask and Django
 route and handler links (`backend/src/tracex/modules/code_intelligence/python_index.py`).
@@ -72,6 +75,21 @@ def _cells(values: list[str]) -> str:
 
 def _count(number: int, singular: str, plural: str) -> str:
     return f"{number} {singular if number == 1 else plural}"
+
+
+#: How a predicate state reads in the column: the policy answers yes or no, and "unknown" says nothing stands behind it.
+_CAN_VALIDATE = {"pass": "yes", "fail": "no", "unknown": "unknown"}
+
+
+def _can_validate(check: dict) -> str:
+    """Whether this capability can back a finding that reaches ``validated``, asked of the validation policy itself.
+
+    The column used to restate the rule here, so a capability recorded as anything other than ``supported`` read as
+    "no" because this file said so, not because the policy that decides ``validated`` said so. It asks
+    ``capability_supported`` now: the predicate the adjudicator runs against a candidate, given the record behind the
+    row, so the page cannot say a capability can validate while the policy that promotes findings refuses it.
+    """
+    return _CAN_VALIDATE[capability_supported([check]).state]
 
 
 def _ecosystem_of(check: dict) -> str:
@@ -130,7 +148,7 @@ def render(registry: Registry) -> str:
         lines.append("| {id} | {weakness} | {languages} | {frameworks} | {tool} | {state} | {validates} | {evidence} |".format(
             id=check["id"], weakness=check["weakness_id"], languages=_cells(check["languages"]),
             frameworks=_cells(check.get("frameworks", [])), tool=f"{check['tool_id']} {version}".strip(),
-            state=check["support_state"], validates="yes" if check["support_state"] == "supported" else "no",
+            state=check["support_state"], validates=_can_validate(check),
             evidence=_cells(check.get("evidence_requirements", []))))
     lines.append("")
     lines.append("### Limitations")

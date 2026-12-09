@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import Registry, load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -90,10 +91,30 @@ def test_a_row_says_whether_it_can_produce_a_validated_finding() -> None:
     page = matrix.render(_registry())
     rows = [line for line in page.splitlines() if line.startswith("| CAP-")]
     assert rows
-    for row in rows:
-        cells = [cell.strip() for cell in row.strip("|").split("|")]
-        state, validates = cells[5], cells[6]
-        assert validates == ("yes" if state == "supported" else "no"), row
+    by_id = {row.split("|")[1].strip(): row for row in rows}
+    assert "| supported | yes |" in by_id["CAP-WK-001-z"]
+    assert "| implemented | no |" in by_id["CAP-WK-001-a"]
+
+
+def test_the_can_validate_column_is_the_policy_verdict_and_not_a_second_copy_of_the_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The column asks the validation policy, so it cannot promise more than the policy that decides ``validated`` allows.
+
+    A capability recorded as ``supported`` reads "yes" because ``capability_supported`` says pass, not because this
+    script compared the support state to a string. Change the policy's verdict and the page changes with it: that is the
+    mutation this test exists to catch, and a generator that restated the rule here would keep printing "yes".
+    """
+    assert matrix.capability_supported is validation.capability_supported
+    assert "| supported | yes |" in matrix.render(_registry())
+
+    def refuses(capabilities: list[dict]) -> validation.Predicate:
+        return validation.Predicate("capability_supported", "fail", "the policy says no")
+
+    monkeypatch.setattr(matrix, "capability_supported", refuses)
+    page = matrix.render(_registry())
+    assert "| supported | no |" in page
+    assert "| supported | yes |" not in page
 
 
 def test_rendering_twice_gives_the_same_bytes() -> None:

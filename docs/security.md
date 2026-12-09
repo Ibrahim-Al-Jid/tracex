@@ -152,7 +152,9 @@ The rows are the registry `load_registry()` builds and validates. It refuses a c
 tool version is missing or disagrees with the record, so a row here is a validated declaration and not a proof that the
 check finds anything: that is what the fixtures are for, and `backend/tests/test_fixture_suite.py` runs every positive and
 clean fixture. A `supported` capability can back a finding that reaches `validated`; an `implemented` one cannot yet, and a
-finding from it needs review (`docs/foundation/validation-ceiling.md`).
+finding from it needs review (`docs/foundation/validation-ceiling.md`). The "Can validate" column is the validation
+policy's own verdict on the record beside it, not this page's reading of the support state, so the page cannot promise
+more than the policy that decides `validated` allows.
 
 The Python code index reads Python's abstract syntax tree to record symbols, local imports and direct Flask and Django
 route and handler links (`backend/src/tracex/modules/code_intelligence/python_index.py`).
