@@ -130,8 +130,8 @@ def clamped_share(budget: ReviewBudget, share_calls: int, share_tokens: int) -> 
 log = logging.getLogger(__name__)
 
 async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, model: Any, generate: Any,
-                       stop: StopSignal | None) -> TaskOutcome:
-    """Run one task with an event that is set when the run is stopped.
+                       stop_signal: StopSignal | None) -> TaskOutcome:
+    """Run one task with the event the gateway races the call against, set when the run is stopped.
 
     ``run_task`` takes an ``asyncio.Event`` and hands it to the gateway, which checks it before every dispatch and
     races the call against it. Each call site used to pass a fresh ``Event()`` that nobody ever set, so a cancel during
@@ -141,15 +141,15 @@ async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, mode
     cancelled with the task. A caller that passes no signal gets no watcher: the call runs to its own end and the stop
     is seen at the next boundary.
     """
-    cancelled = asyncio.Event()
+    stop_event = asyncio.Event()
 
     async def watch(signal: StopSignal) -> None:
         await signal.wait()
-        cancelled.set()
+        stop_event.set()
 
-    watcher = asyncio.create_task(watch(stop)) if stop is not None else None
+    watcher = asyncio.create_task(watch(stop_signal)) if stop_signal is not None else None
     try:
-        return await run_task(profile, task, ctx, user_suffix, model, generate, cancelled)
+        return await run_task(profile, task, ctx, user_suffix, model, generate, stop_event)
     finally:
         if watcher is not None:
             watcher.cancel()
@@ -159,7 +159,7 @@ async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, mode
 def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
                     limits: Limits, *, reg: Registry, plan: ScanPlan, snap_root: Path, files: Mapping[str, SnapshotFile],
                     index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime,
-                    stop: StopSignal | None, profiles: Mapping[str, AgentProfile] | None = None) -> SpecialistStage:
+                    stop_signal: StopSignal | None, profiles: Mapping[str, AgentProfile] | None = None) -> SpecialistStage:
     """Stage ``specialist_analysis``: plan the tasks, run or reload each one, and collect what survived the gates."""
     profs = dict(profiles or load_profiles())
     agents: list[AgentRecord] = []
@@ -188,7 +188,7 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
         if loaded is not None:
             outcome = loaded[0]
         else:
-            if cancelled or (stop is not None and stop.stopped):
+            if cancelled or (stop_signal is not None and stop_signal.stopped):
                 cancelled = True
                 break
             calls, toks = clamped_share(budget, *shares.next_share())
@@ -201,7 +201,7 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
                 outcome = TaskOutcome("failed", R_BUDGET, "budget_limited", eligible=len(task.items), shown=len(ctx.included_refs))
             else:
                 outcome = asyncio.run(_watched_run(prof, task, ctx, "", seam.model, seam.generate_for(rid, budget),
-                                                   stop))
+                                                   stop_signal))
             if outcome.state == "cancelled":
                 record_agent_run(engine, job, "", "", "", "", {}, "cancelled", now, rid, None, usage_for(outcome, budget), ended=True)
                 cancelled = True

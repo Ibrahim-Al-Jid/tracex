@@ -86,7 +86,7 @@ def _line_counts(root: Path, paths: set[str]) -> dict[str, int]:
 
 def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
              limits: Limits, spec: SpecialistStage, *, reg: Registry, snap_root: Path, files: Mapping[str, SnapshotFile],
-             index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime, stop: StopSignal | None,
+             index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime, stop_signal: StopSignal | None,
              eligible_paths: frozenset[str], profiles: Mapping[str, AgentProfile] | None = None) -> Analysis:
     """Stage ``validation``: cluster, decide with the policy, and let the conditional reviewer see what is unresolved."""
     profs = dict(profiles or load_profiles())
@@ -105,7 +105,7 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
     cancelled = False
     if seam is not None and budget is not None and spec.shares is not None:
         final, rev_agents, rev_limits, rev_partial, cancelled = _review(
-            engine, job, seam, budget, profs, reg, snap_root, files, index, limits, now, stop, clusters, subjects,
+            engine, job, seam, budget, profs, reg, snap_root, files, index, limits, now, stop_signal, clusters, subjects,
             first, spec.shares, spec.specialist_unavailable)
         agents += rev_agents
         limitations += rev_limits
@@ -117,15 +117,15 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
 
 def analyse(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None, limits: Limits,
             *, reg: Registry, plan: ScanPlan, snap_root: Path, files: Mapping[str, SnapshotFile], index: CodeIndex | None,
-            known_obs: Sequence[dict[str, Any]], now: datetime, stop: StopSignal | None,
+            known_obs: Sequence[dict[str, Any]], now: datetime, stop_signal: StopSignal | None,
             eligible_paths: frozenset[str], profiles: Mapping[str, AgentProfile] | None = None) -> Analysis:
     """Both stages in one call, for callers that do not need a stage row between them."""
     spec = run_specialists(engine, job, seam, budget, limits, reg=reg, plan=plan, snap_root=snap_root, files=files,
-                           index=index, known_obs=known_obs, now=now, stop=stop, profiles=profiles)
+                           index=index, known_obs=known_obs, now=now, stop_signal=stop_signal, profiles=profiles)
     if spec.cancelled:
         return Analysis([], {}, {}, spec.agents, {}, "completed", None, spec.limitations, spec.partial, cancelled=True)
     return validate(engine, job, seam, budget, limits, spec, reg=reg, snap_root=snap_root, files=files, index=index,
-                    known_obs=known_obs, now=now, stop=stop, eligible_paths=eligible_paths, profiles=profiles)
+                    known_obs=known_obs, now=now, stop_signal=stop_signal, eligible_paths=eligible_paths, profiles=profiles)
 
 def _reviewer_coverage(eligible: int, reviewed: int, reasons: list[str]) -> tuple[str, str | None]:
     """The reviewer's coverage state and reason from what it actually reviewed (M5)."""
@@ -138,7 +138,7 @@ def _reviewer_coverage(eligible: int, reviewed: int, reasons: list[str]) -> tupl
 
 def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget: ReviewBudget,
             profs: Mapping[str, AgentProfile], reg: Registry, root: Path, files: Mapping[str, SnapshotFile],
-            index: CodeIndex | None, limits: Limits, now: datetime, stop: StopSignal | None, clusters: list[Cluster],
+            index: CodeIndex | None, limits: Limits, now: datetime, stop_signal: StopSignal | None, clusters: list[Cluster],
             subjects: Mapping[str, validation.Subject], first: Mapping[str, validation.Decision], shares: BudgetShares,
             specialists_unavailable: bool,
             ) -> tuple[dict[str, validation.Decision], list[AgentRecord], list[str], bool, bool]:
@@ -173,7 +173,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
         if loaded is not None:
             outcome = loaded[0]
         else:
-            if cancelled or (stop is not None and stop.stopped):
+            if cancelled or (stop_signal is not None and stop_signal.stopped):
                 cancelled = True
                 reasons.append(R_CANCELLED)
                 continue  # counted as not reviewed
@@ -188,7 +188,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
             summary = "POLICY RESULT (computed by the application): " + "; ".join(
                 f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)
             outcome = asyncio.run(_watched_run(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget),
-                                               stop))
+                                               stop_signal))
             if outcome.state == "cancelled":
                 cancelled = True
                 reasons.append(R_CANCELLED)

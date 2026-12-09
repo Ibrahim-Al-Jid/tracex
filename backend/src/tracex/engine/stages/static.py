@@ -58,7 +58,7 @@ class StaticStage:
 
 def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, *, reg: Registry, limits: Limits,
         plan: ScanPlan, snap: Snapshot, index: CodeIndex, tool_root: Path, parallelism: int, tool_cache: bool,
-        checkpoint: Any, cancelled: Callable[[], bool], now: datetime,
+        checkpoint: Any, stop_requested: Callable[[], bool], now: datetime,
         clock: Callable[[], datetime]) -> StaticStage:
     """Run the static-analysis unit, or reload the one a committed attempt already ran.
 
@@ -66,7 +66,7 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
     transaction, or a committed checkpoint is reloaded and verified against its digest and no tool runs again. A
     committed unit is never re-executed, so a resumed attempt analyses exactly what a fresh one would have.
 
-    ``cancelled`` is the driver's stop check, asked while a tool runs so a cancel stops the analysis instead of waiting
+    ``stop_requested`` is the driver's stop check, asked while a tool runs so a cancel stops the analysis instead of waiting
     out its wall clock; ``clock`` is the same clock the review's wall clock is read against, used to stamp a cached
     result's age.
     """
@@ -116,7 +116,7 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
             return result
 
         try:
-            results = run_tools(tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
+            results = run_tools(tools_to_run(reg, snap.files), run_one, stop_requested, parallelism)
         except ToolCancelled:
             raise RunCancelled() from None
         scanned = {pth for res in results for pth in res.scanned_paths}

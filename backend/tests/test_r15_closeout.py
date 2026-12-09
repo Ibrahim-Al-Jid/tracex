@@ -164,7 +164,7 @@ def _seam(script, calls: Counter, *, raise_for=None, share_code=True, after_call
 
 
 def _run(eng, job, store, seam, stop=None):
-    return process_job(run_attempt(eng, job, store, specialists=seam, stop=stop))
+    return process_job(run_attempt(eng, job, store, specialists=seam, stop_signal=stop))
 
 
 class _StopAfter(StopSignal):

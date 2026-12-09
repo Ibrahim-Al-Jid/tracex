@@ -47,7 +47,7 @@ def _rows(eng, run_id=None):
 
 
 def _run(eng, job, store, seam, stop=None):
-    return process_job(run_attempt(eng, job, store, specialists=seam, stop=stop))
+    return process_job(run_attempt(eng, job, store, specialists=seam, stop_signal=stop))
 
 
 @NEEDS_TOOLS

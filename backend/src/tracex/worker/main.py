@@ -153,8 +153,8 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
                                           seam_for=seam_for,
                                           parallelism=settings.analyzer_parallelism,
                                           tool_cache=settings.tool_cache_enabled,
-                                          should_stop=lost.is_set,
-                                          stop=cancel,
+                                          claim_lost=lost.is_set,
+                                          stop_signal=cancel,
                                       ))
         outcome = "done"
         return result

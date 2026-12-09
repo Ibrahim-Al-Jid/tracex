@@ -59,7 +59,7 @@ def test_a_lost_claim_stops_the_attempt_and_writes_nothing_after_it(env) -> None
     eng, store, job = _queued(env)
     at_loss: list[dict[str, object]] = []
 
-    def should_stop() -> bool:
+    def claim_lost() -> bool:
         # What the worker's heartbeat sets. The first tool is about to run when this is first asked.
         at_loss.append(_state(eng, job))
         return True
@@ -73,7 +73,7 @@ def test_a_lost_claim_stops_the_attempt_and_writes_nothing_after_it(env) -> None
                         limits=load_limits(),
                         tool_root=Path("/tmp/sg"),
                         now=NOW,
-                        should_stop=should_stop,
+                        claim_lost=claim_lost,
                     ))
 
     assert at_loss, "the attempt never asked whether it still held the claim"
