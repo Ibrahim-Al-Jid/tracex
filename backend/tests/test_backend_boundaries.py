@@ -81,8 +81,10 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.
         ("deterministic->agents", "tracex.deterministic.adjudicate.validation", "tracex.intelligence.agents.contracts"),
         # The stage vocabulary is the driver's, and the two feature modules that report a run's progress read it from there.
-        # Both lines go in phase 3, where `stages.py` becomes `engine/state.py`: one phase, not two, because the edge is
-        # about which part owns the vocabulary, not about who imports it.
+        # Both lines stay through phase 3, which is a correction to the plan rather than an oversight: reaching zero here
+        # would mean taking stage queueing out of the scan-creation path, and that is a behaviour change, not a move. The
+        # plan moves the driver's SQL behind the services that own those tables in phase 4, so phase 3 closes with these
+        # four and phase 4 closes the last two.
         ("module->driver", "tracex.modules.reviews.service", "tracex.engine.state"),
         ("module->driver", "tracex.modules.reviews.status", "tracex.engine.state"),
     }
