@@ -13,6 +13,7 @@ from alembic import command
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
 from tests.helpers import make_world
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
@@ -23,7 +24,7 @@ from tracex.modules.reviews.pipeline import Attempt, process_job
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 TOOL_ROOT = Path("/tmp/sg")
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                reason="needs semgrep at /tmp/sg (see docs/foundation) and bubblewrap")
+                                reason=tool_reason("semgrep", bubblewrap=True))
 
 
 def _zip_dir(d: Path) -> bytes:

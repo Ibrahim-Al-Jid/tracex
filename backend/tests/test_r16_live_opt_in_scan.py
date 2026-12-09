@@ -45,6 +45,7 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 from tests.test_api_flow import ORIGIN, SECRET, env, fixture_zip, setup_project  # noqa: F401  (env is a fixture)
+from tests.tool_requirements import live_reason
 
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
@@ -68,7 +69,7 @@ def _live_provider() -> tuple[str, str] | None:
 LIVE = _live_provider()
 pytestmark = pytest.mark.skipif(
     LIVE is None or not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-    reason="needs a TRACEX_TEST_<PROVIDER>_API_KEY, semgrep at the analyzer tool root and bubblewrap",
+    reason=live_reason(LIVE, "TRACEX_TEST_<PROVIDER>_API_KEY", "semgrep", bubblewrap=True, root=TOOL_ROOT),
 )
 
 

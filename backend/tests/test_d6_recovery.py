@@ -20,6 +20,7 @@ from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
@@ -38,12 +39,12 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
 LATER = NOW + timedelta(seconds=3600)
 CANARY = "synthetic-provider-key-998877"
 NEEDS_TOOLS = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                 reason="needs semgrep at /tmp/sg and bubblewrap")
+                                 reason=tool_reason("semgrep", bubblewrap=True))
 # The dependency specialist (AGT-002) only has input when the real osv-scanner ran: a test that needs it to be planned
 # is skipped without it, never green on a run where "AGT-002 did not run" holds for want of a tool.
 NEEDS_OSV_TOOLS = pytest.mark.skipif(
     not (TOOL_ROOT / "bin" / "semgrep").exists() or not (TOOL_ROOT / "bin" / "osv-scanner").exists() or shutil.which("bwrap") is None,
-    reason="needs semgrep and osv-scanner at /tmp/sg and bubblewrap")
+    reason=tool_reason("semgrep", "osv-scanner", bubblewrap=True))
 
 
 class Crash(BaseException):
