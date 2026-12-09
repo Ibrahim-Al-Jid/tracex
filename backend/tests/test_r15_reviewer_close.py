@@ -15,11 +15,11 @@ from tests.test_d6_recovery import _reclaim as _claim_later
 from tests.test_foundation_units import NOW
 from tests.test_pipeline_e2e import _setup
 from tests.test_r15_closeout import _two_files
-from tests.test_r15_restore_floor import pipeline
 from tests.test_status_contract import SEMGREP, _scan
 
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
+from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel
