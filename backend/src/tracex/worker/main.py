@@ -129,11 +129,11 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     started = time.monotonic()
     outcome = "error"
     try:
-        result = pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root),
+        result = pipeline.process_job(pipeline.Attempt(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root),
                                       now(), specialists=specialists, clock=now, seam_for=seam_for,
                                       parallelism=settings.analyzer_parallelism,
                                       tool_cache=settings.tool_cache_enabled,
-                                      should_stop=lost.is_set)
+                                      should_stop=lost.is_set))
         outcome = "done"
         return result
     finally:

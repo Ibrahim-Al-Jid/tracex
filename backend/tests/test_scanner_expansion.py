@@ -107,7 +107,8 @@ def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_d
         return real_tool(reg, tool_id, *args, **kwargs)
 
     monkeypatch.setattr(pipeline, "run_registered_tool", fail_internal)
-    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=2) == "partial"
+    attempt = pipeline.Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=2)
+    assert pipeline.process_job(attempt) == "partial"
     report = _report(eng)
     assert [f["weakness_id"] for f in report["findings"]] == ["WK-001"]
     assert report["coverage"]["counts"]["failed"] == 3

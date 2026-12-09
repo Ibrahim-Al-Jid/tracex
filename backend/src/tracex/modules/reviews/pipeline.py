@@ -187,15 +187,33 @@ def tool_parallelism(requested: int, limits: Limits) -> int:
     return max(1, min(requested, limits.analyzer_tasks_per_review))
 
 
-def process_job(
-    engine: Engine, job: leases.ClaimedJob, store: ObjectStore, reg: Registry, limits: Limits, tool_root: Path,
-    now: datetime, model_units: Sequence[ModelUnit] = (), specialists: SpecialistSeam | None = None,
-    clock: Callable[[], datetime] | None = None,
-    seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
-    parallelism: int = 1,
-    tool_cache: bool = False,
-    should_stop: Callable[[], bool] | None = None,
-) -> str:
+@dataclass(frozen=True)
+class Attempt:
+    """One worker's pass at one claimed job.
+
+    The seven things an attempt cannot start without - where the database is, whose claim this is, where objects and
+    rules live, and when it began - were the first seven of fourteen positional parameters, and every caller passed the
+    same seven in the same order. They are named here instead, so a call site says what each one is and the pipeline's
+    signature says what an attempt needs rather than how many things it happens to touch.
+    """
+
+    engine: Engine
+    job: leases.ClaimedJob
+    store: ObjectStore
+    reg: Registry
+    limits: Limits
+    tool_root: Path
+    now: datetime
+    model_units: Sequence[ModelUnit] = ()
+    specialists: SpecialistSeam | None = None
+    clock: Callable[[], datetime] | None = None
+    seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None
+    parallelism: int = 1
+    tool_cache: bool = False
+    should_stop: Callable[[], bool] | None = None
+
+
+def process_job(attempt: Attempt) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
     ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is
@@ -211,6 +229,13 @@ def process_job(
     per-project cache of tool results (``tool_cache``, ADR-038); it is off unless the caller asks. A ``None`` job is
     refused with :class:`leases.StaleLease`: nothing was claimed, so there is no run to move and no stage to close.
     """
+    # The names the body was written with, so the signature above is the only thing that changed.
+    engine, job, store, reg, limits, tool_root, now = (
+        attempt.engine, attempt.job, attempt.store, attempt.reg, attempt.limits, attempt.tool_root, attempt.now)
+    model_units, specialists, clock = attempt.model_units, attempt.specialists, attempt.clock
+    seam_for, parallelism, tool_cache = attempt.seam_for, attempt.parallelism, attempt.tool_cache
+    should_stop = attempt.should_stop
+
     if job is None:
         # A claim that answered nothing is not a job. Raised here rather than left to fail on `job.job_id` later: the
         # worker's loop already treats StaleLease as "this claim is not usable", and the caller then learns what it
