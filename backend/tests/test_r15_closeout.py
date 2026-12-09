@@ -19,6 +19,7 @@ from tests.test_status_contract import SEMGREP, _scan
 
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GATEWAY_ERROR_MESSAGES, OUTAGE_CODES
 from tracex.deterministic.catalog import load_registry
 from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt, process_job
@@ -296,13 +297,13 @@ def test_l2_reviewer_not_available_is_emitted_when_every_specialist_ended_becaus
         fresh_db_url, tmp_path):
     """Mutation: in analysis.validate pass ``False`` instead of ``spec.specialist_unavailable`` to ``_review``: the
     reviewer then tries the unreachable model itself and its row is failed, not skipped with reviewer_not_available."""
-    from tests.test_d6_recovery import _response
+    from tests.helpers import gateway_response
 
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
 
     def make(_rid, _budget):
         async def gen(request, _rid2, _cancel):
-            return _response(code="unavailable", outage=True)
+            return gateway_response(code="unavailable", outage=True)
         return gen
     seam = SpecialistSeam(make, RunModel("fake", "m"), share_code=True)
     state = _run(eng, job, store, seam)
@@ -317,6 +318,15 @@ def test_l2_reviewer_not_available_is_emitted_when_every_specialist_ended_becaus
     assert cov["agent:AGT-003"]["eligible_count"] == 1 and cov["agent:AGT-003"]["reviewed_count"] == 0
     assert any("AGT-003 did not run" in x for x in rep["limitations"])
     assert rep["findings"], "the deterministic finding stands"
+    # The specialist that hit the outage is named in the report's own fallbacks block, with the fixed words for the
+    # reason and the degraded flag a reader needs. This is the surviving path's non-empty fallbacks assertion: the one
+    # that covered it lived in the model-unit tests, and every other assertion in the suite checks an empty list.
+    fallbacks = rep["fallbacks"]
+    assert [f["unit"] for f in fallbacks] == ["agent:AGT-001"], fallbacks
+    entry = fallbacks[0]
+    assert entry["reason"] == "unavailable" and entry["degraded"] is True, entry
+    assert entry["message"] == GATEWAY_ERROR_MESSAGES["unavailable"][0], entry
+    assert entry["reason"] in OUTAGE_CODES and entry["model_calls"] >= 1 and entry["charged_tokens"] >= 0, entry
 
 
 @NEEDS_TOOLS
