@@ -34,11 +34,11 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from tracex.infrastructure.observability.logging import scrub
-from tracex.intelligence.agents.context import BuiltContext
-from tracex.intelligence.agents.contracts import AgentCandidate, Interpretation, ReviewerOutput, SpecialistOutput
-from tracex.intelligence.agents.profiles import AgentProfile
-from tracex.intelligence.agents.tasks import AgentTask
-from tracex.intelligence.models.contracts import GenerationRequest, GenerationResponse, Message, StaticFallback
+from tracex.agents.context import BuiltContext
+from tracex.agents.contracts import AgentCandidate, Interpretation, ReviewerOutput, SpecialistOutput
+from tracex.agents.profiles import AgentProfile
+from tracex.agents.tasks import AgentTask
+from tracex.agents.models.contracts import GenerationRequest, GenerationResponse, Message, StaticFallback
 
 GenerateFn = Callable[[GenerationRequest, uuid.UUID, asyncio.Event | None], Awaitable[GenerationResponse]]
 _NS = uuid.UUID("6f1f0d6e-4d0a-5d0e-9d0b-7a5c8c1c5a11")

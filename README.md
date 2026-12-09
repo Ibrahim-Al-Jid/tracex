@@ -170,7 +170,7 @@ For the local encrypted store, with the API already running, import a PEM from a
 
 ```powershell
 Get-Content -Raw -LiteralPath $env:TRACEX_GITHUB_PEM_PATH |
-  docker compose exec -T api python -c 'import sys; from tracex.core.settings import Settings; from tracex.intelligence.models.wiring import secret_store; print(secret_store(Settings()).put(sys.stdin.read()))'
+  docker compose exec -T api python -c 'import sys; from tracex.core.settings import Settings; from tracex.agents.models.wiring import secret_store; print(secret_store(Settings()).put(sys.stdin.read()))'
 ```
 
 Put the printed reference in `.env`, run `docker compose up -d api`, then run `docker compose restart web`.

@@ -22,7 +22,7 @@ import os
 import httpx
 import pytest
 
-from tracex.intelligence.models.selector import ModelSelector
+from tracex.agents.models.selector import ModelSelector
 
 KEY_ENV = {
     "openai": "TRACEX_TEST_OPENAI_API_KEY",

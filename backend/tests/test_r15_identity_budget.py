@@ -6,8 +6,8 @@ import copy
 import pytest
 
 from tracex.engine.stages.specialist import clamped_share
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.orchestration.lead import BudgetShares
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.lead import BudgetShares
 from tracex.modules.findings.identity import cluster_candidates_apart, cluster_observations
 
 

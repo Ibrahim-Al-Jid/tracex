@@ -25,10 +25,10 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks, request_id_var
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.intelligence.models import wiring
-from tracex.intelligence.models.gateway import ModelGateway
-from tracex.intelligence.orchestration import seam
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents.models import wiring
+from tracex.agents.models.gateway import ModelGateway
+from tracex import seam
+from tracex.seam import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
 

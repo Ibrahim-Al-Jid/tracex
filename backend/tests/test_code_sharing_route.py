@@ -6,7 +6,7 @@ from sqlalchemy import text
 from tests.test_api_flow import env  # noqa: F401
 from tests.test_github_intake import world  # noqa: F401
 
-from tracex.intelligence.orchestration import seam
+from tracex import seam
 
 
 def test_the_choice_is_off_until_the_owner_turns_it_on_and_can_be_turned_off(world):  # noqa: F811

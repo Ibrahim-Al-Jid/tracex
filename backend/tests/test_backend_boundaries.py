@@ -43,11 +43,7 @@ PACKAGE = SRC / "tracex"
 #: The three parts, as the plan maps them: the names are the folders today, and phase 3 moves them to the packages the
 #: plan names. The prefixes stay readable while the tree moves, which is what makes this test the instrument phase 3 is
 #: measured against rather than a list that has to be rewritten with it.
-AGENTS = (
-    "tracex.intelligence.agents",
-    "tracex.intelligence.models",
-    "tracex.intelligence.orchestration",
-)
+AGENTS = ("tracex.agents",)
 DETERMINISTIC = (
     "tracex.deterministic",
     "tracex.deterministic.vocabulary",
@@ -75,11 +71,11 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # The duplicate unit runner: it drives its own pass through the run's tables and imports the run's recovery rules to
         # do it. Phase 3 moves the module unchanged and phase 4 collapses it onto the surviving resume path, which is the
         # commit that removes this edge.
-        ("agents->driver", "tracex.intelligence.orchestration.units", "tracex.engine.recovery"),
+        ("agents->driver", "tracex.agents.units", "tracex.engine.recovery"),
         # The validation policy reads the reviewer's output contract to evaluate predicates over it. Phase 3 moves the
         # policy to deterministic/adjudicate and the edge follows it there, because the contract has to move with the
         # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.
-        ("deterministic->agents", "tracex.deterministic.adjudicate.validation", "tracex.intelligence.agents.contracts"),
+        ("deterministic->agents", "tracex.deterministic.adjudicate.validation", "tracex.agents.contracts"),
         # The stage vocabulary is the driver's, and the two feature modules that report a run's progress read it from there.
         # Both lines stay through phase 3, which is a correction to the plan rather than an oversight: reaching zero here
         # would mean taking stage queueing out of the scan-creation path, and that is a behaviour change, not a move. The
@@ -165,7 +161,7 @@ def test_the_graph_covers_the_backend() -> None:
     """A resolver that found nothing would pass every rule below, so the size of the graph is asserted first."""
     assert len(MODULES) >= MINIMUM_MODULES, f"only {len(MODULES)} modules found under {PACKAGE}"
     assert "tracex.engine.run" in MODULES
-    assert "tracex.intelligence.orchestration.units" in MODULES
+    assert "tracex.agents.units" in MODULES
 
 
 def test_no_new_edge_breaks_a_rule() -> None:

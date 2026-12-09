@@ -11,7 +11,7 @@ import asyncio
 import time
 
 from tracex.engine.stages import specialist as analysis
-from tracex.intelligence.agents.runtime import TaskOutcome
+from tracex.agents.runtime import TaskOutcome
 
 
 class _BlockingTask:

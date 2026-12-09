@@ -26,13 +26,13 @@ from tracex.engine.stages import specialist
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import REDACTED
-from tracex.intelligence.agents import context as ctxmod
-from tracex.intelligence.agents import profiles as prof
-from tracex.intelligence.agents import runtime as rt
-from tracex.intelligence.agents.contracts import AgentCandidate, SpecialistOutput
-from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem, evidence_ref
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents import context as ctxmod
+from tracex.agents import profiles as prof
+from tracex.agents import runtime as rt
+from tracex.agents.contracts import AgentCandidate, SpecialistOutput
+from tracex.agents.tasks import AgentTask, EvidenceItem, evidence_ref
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
+from tracex.seam import SpecialistSeam
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews import status as pub
 
@@ -456,7 +456,7 @@ def _dep_obs(cap):
 
 
 def test_lead_assigns_advisory_matches_to_the_dependency_specialist_and_skips_the_other_with_a_reason():
-    from tracex.intelligence.orchestration.lead import plan_tasks
+    from tracex.agents.lead import plan_tasks
     reg = load_registry()
     lead = plan_tasks("r", "s", PROFILES, [_dep_obs(_dep_caps(reg)[0])], None, reg.capabilities, total_calls=12, total_tokens=24000)
     assert [t.agent_id for t in lead.tasks] == ["AGT-002"] and [s.agent_id for s in lead.skips] == ["AGT-001"]
@@ -465,7 +465,7 @@ def test_lead_assigns_advisory_matches_to_the_dependency_specialist_and_skips_th
 
 def test_lead_skips_the_dependency_specialist_when_the_plan_declared_no_lockfile_or_no_matches():
     from tracex.deterministic.plan import CapabilityPlan, ScanPlan
-    from tracex.intelligence.orchestration.lead import plan_tasks
+    from tracex.agents.lead import plan_tasks
     reg = load_registry()
     caps = _dep_caps(reg)
     no_lock = ScanPlan(capabilities={c["id"]: CapabilityPlan(c["id"], "skipped", "no lockfile in the snapshot", ()) for c in caps})

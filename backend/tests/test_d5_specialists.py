@@ -21,12 +21,12 @@ from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents import profiles as prof
-from tracex.intelligence.agents.contracts import ReviewerOutput
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.models.contracts import GenerationResponse
-from tracex.intelligence.orchestration.lead import plan_tasks
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents import profiles as prof
+from tracex.agents.contracts import ReviewerOutput
+from tracex.agents.runtime import RunModel
+from tracex.agents.models.contracts import GenerationResponse
+from tracex.agents.lead import plan_tasks
+from tracex.seam import SpecialistSeam
 
 # ---------- profiles ----------
 

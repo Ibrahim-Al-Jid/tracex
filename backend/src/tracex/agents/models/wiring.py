@@ -19,8 +19,8 @@ from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStore
-from tracex.intelligence.models.gateway import ModelGateway, create_gateway
-from tracex.intelligence.models.selector import ModelSelector, ProviderProfile
+from tracex.agents.models.gateway import ModelGateway, create_gateway
+from tracex.agents.models.selector import ModelSelector, ProviderProfile
 from tracex.modules.model_connections.verification import is_current_ready
 
 

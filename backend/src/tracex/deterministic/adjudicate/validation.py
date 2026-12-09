@@ -30,7 +30,7 @@ from typing import Any, Literal
 
 from tracex.core.limits import repo_root
 from tracex.infrastructure.observability.logging import scrub
-from tracex.intelligence.agents.contracts import ReviewerOutput
+from tracex.agents.contracts import ReviewerOutput
 
 POLICY_VERSION = "validation-policy-2"
 PredicateState = Literal["pass", "fail", "unknown"]

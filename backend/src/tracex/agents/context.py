@@ -1,7 +1,7 @@
 """Build the bounded context one task sends to a model (Blueprint 04, "Code indexing and retrieval lifecycle").
 
 The context holds exactly what the profile may read: observation facts, the weakness record, and source spans around the
-observations. Nothing else reaches a provider. A span is read only through ``intelligence/models/scope.py``, the one
+observations. Nothing else reaches a provider. A span is read only through ``agents/models/scope.py``, the one
 door between a snapshot and a model request: its file
 
 * is in the run's snapshot (a path the model or a tool named is never opened unless the snapshot holds it),
@@ -29,9 +29,9 @@ from pathlib import Path
 from typing import Any
 
 from tracex.infrastructure.observability.logging import scrub
-from tracex.intelligence.agents.profiles import AgentProfile
-from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem
-from tracex.intelligence.models import scope
+from tracex.agents.profiles import AgentProfile
+from tracex.agents.tasks import AgentTask, EvidenceItem
+from tracex.agents.models import scope
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
 

@@ -13,8 +13,8 @@ from tracex.core.errors import Conflict, NotFound
 from tracex.core.ids import parse_id
 from tracex.infrastructure.database.schema import model_connection_verification_history as history
 from tracex.infrastructure.database.schema import model_connections as connections
-from tracex.intelligence.models.contracts import VerificationResult
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.contracts import VerificationResult
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.security import audit
 
 

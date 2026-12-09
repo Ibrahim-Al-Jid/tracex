@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from tracex.intelligence.models import scope
-from tracex.intelligence.models.scope import (
+from tracex.agents.models import scope
+from tracex.agents.models.scope import (
     MODEL_LANGUAGES,
     UNSUPPORTED_LANGUAGE,
     load_model_languages,

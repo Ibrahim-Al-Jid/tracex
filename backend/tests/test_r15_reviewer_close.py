@@ -22,9 +22,9 @@ from tracex.deterministic.catalog import load_registry
 from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents.runtime import RunModel
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse
+from tracex.seam import SpecialistSeam
 
 #: A WK-014 fixture (httpOnly: false). Its capability is still `implemented`, so its finding stays
 #: `needs_review` and the reviewer has candidates; a WK-001 one would now be validated and skipped.

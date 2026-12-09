@@ -20,7 +20,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from tracex.intelligence.models.contracts import Contract
+from tracex.agents.models.contracts import Contract
 
 PROFILES_DIR = Path(__file__).resolve().parent / "profiles"
 

@@ -28,8 +28,8 @@ from __future__ import annotations
 
 from typing import TypeGuard
 
-from tracex.intelligence.models.contracts import OUTAGE_CODES, ErrorCode, GenerationResponse, OutageCode, StaticFallback
-from tracex.intelligence.models.providers import error_for
+from tracex.agents.models.contracts import OUTAGE_CODES, ErrorCode, GenerationResponse, OutageCode, StaticFallback
+from tracex.agents.models.providers import error_for
 
 
 def is_outage(code: ErrorCode | None) -> TypeGuard[OutageCode]:

@@ -9,7 +9,7 @@ from typing import Literal, Self
 from pydantic import Field, TypeAdapter, model_validator
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.models.contracts import Contract, GenerationRequest
+from tracex.agents.models.contracts import Contract, GenerationRequest
 
 
 class ModelProfile(Contract):

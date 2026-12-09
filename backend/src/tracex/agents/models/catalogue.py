@@ -5,7 +5,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from tracex.intelligence.models.providers import (
+from tracex.agents.models.providers import (
     AnthropicProvider,
     GeminiProvider,
     MalformedResponse,
@@ -13,7 +13,7 @@ from tracex.intelligence.models.providers import (
     OpenRouterProvider,
     Provider,
 )
-from tracex.intelligence.models.selector import ModelProfile
+from tracex.agents.models.selector import ModelProfile
 
 log = logging.getLogger(__name__)
 

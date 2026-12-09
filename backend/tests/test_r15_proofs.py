@@ -14,9 +14,9 @@ from tests.test_pipeline_e2e import _setup
 from tests.test_r15_resume import _run
 
 from tracex.engine import run as pipeline
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.models.contracts import GenerationResponse
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents.runtime import RunModel
+from tracex.agents.models.contracts import GenerationResponse
+from tracex.seam import SpecialistSeam
 
 
 @NEEDS_TOOLS
@@ -159,7 +159,7 @@ def test_m10_a_third_party_logger_with_its_own_non_propagating_handler_is_scrubb
 
 # --- L6: the call-limit clause of ReviewBudget.reserve ------------------------------------------------------------
 
-from tracex.intelligence.models.budget import ReviewBudget  # noqa: E402
+from tracex.agents.models.budget import ReviewBudget  # noqa: E402
 
 
 def test_l6_reserve_refuses_on_the_call_limit_even_when_tokens_are_left_and_says_why():

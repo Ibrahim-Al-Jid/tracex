@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from tracex.intelligence.agents.contracts import AgentCandidate, SpanLocator
+from tracex.agents.contracts import AgentCandidate, SpanLocator
 
 
 def _candidate(**extra: object) -> dict[str, object]:

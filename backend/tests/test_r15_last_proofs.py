@@ -133,11 +133,11 @@ from unittest.mock import AsyncMock  # noqa: E402
 from tests.test_d5_specialists import _proposing  # noqa: E402
 from tests.test_model_usage import CONNECTION, _gateway  # noqa: E402
 
-from tracex.intelligence.agents.runtime import RunModel  # noqa: E402
-from tracex.intelligence.models.contracts import Usage  # noqa: E402
-from tracex.intelligence.models.providers import ProviderOutput  # noqa: E402
-from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile  # noqa: E402
-from tracex.intelligence.orchestration.seam import SpecialistSeam  # noqa: E402
+from tracex.agents.runtime import RunModel  # noqa: E402
+from tracex.agents.models.contracts import Usage  # noqa: E402
+from tracex.agents.models.providers import ProviderOutput  # noqa: E402
+from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile  # noqa: E402
+from tracex.seam import SpecialistSeam  # noqa: E402
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope  # noqa: E402
 
 PRICED = ModelSelector({"openai": ProviderProfile(models={"gpt-5.4-mini": ModelProfile(

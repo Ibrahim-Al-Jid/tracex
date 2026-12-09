@@ -40,8 +40,8 @@ from sqlalchemy import Connection, Engine, text
 from tracex.engine import recovery
 from tracex.engine.recovery import RunCancelled
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import (
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import (
     GATEWAY_ERROR_MESSAGES,
     OUTAGE_CODES,
     ErrorCode,
@@ -49,7 +49,7 @@ from tracex.intelligence.models.contracts import (
     OutageCode,
     StaticFallback,
 )
-from tracex.intelligence.models.gateway import ModelUsageRecord
+from tracex.agents.models.gateway import ModelUsageRecord
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 
 log = logging.getLogger(__name__)

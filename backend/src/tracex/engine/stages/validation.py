@@ -42,13 +42,13 @@ from tracex.engine.stages.specialist import (
 )
 from tracex.engine.state import VALIDATION, commit_outcome, load_committed, record_agent_run, record_skip
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents.context import build_context
-from tracex.intelligence.agents.profiles import AgentProfile, load_profiles
-from tracex.intelligence.agents.runtime import R_BUDGET
-from tracex.intelligence.agents.tasks import AgentTask
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.orchestration.lead import BudgetShares, evidence_item
-from tracex.intelligence.orchestration.seam import SpecialistSeam as SpecialistSeam
+from tracex.agents.context import build_context
+from tracex.agents.profiles import AgentProfile, load_profiles
+from tracex.agents.runtime import R_BUDGET
+from tracex.agents.tasks import AgentTask
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.lead import BudgetShares, evidence_item
+from tracex.seam import SpecialistSeam as SpecialistSeam
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.ingestion.snapshot import SnapshotFile

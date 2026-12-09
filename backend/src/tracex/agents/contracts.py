@@ -13,7 +13,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, Field, model_validator
 
-from tracex.intelligence.models.contracts import Contract
+from tracex.agents.models.contracts import Contract
 
 REF_PATTERN = r"^E-[0-9a-f]{12}$"
 WEAKNESS_PATTERN = r"^WK-\d{3}$"

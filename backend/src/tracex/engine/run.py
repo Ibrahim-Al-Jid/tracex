@@ -9,7 +9,7 @@ locators and digests, never source snippets.
 D6 added persisted activity and partial recovery on top of the spike flow: the static-analysis unit
 commits its tool runs and observations with an immutable checkpoint, a reclaimed job resumes from
 committed checkpoints instead of re-running the tools, model units (Phase 1, handed in by the caller) run
-through ``intelligence/orchestration/units.py`` with persisted activity and a static fallback, and the
+through ``agents/units.py`` with persisted activity and a static fallback, and the
 published report's coverage says exactly what ran, including the units that did not.
 
 The five stages themselves live in :mod:`tracex.engine.stages`: ``ingest`` fetches, extracts and plans the snapshot,
@@ -45,10 +45,10 @@ from tracex.engine.stages import validation as validation_stage
 from tracex.engine.stages.publish import Publication
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
-from tracex.intelligence.orchestration import units as orchestration
-from tracex.intelligence.orchestration.seam import SpecialistSeam
-from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
+from tracex.agents.models.budget import ReviewBudget, SharedReviewBudget
+from tracex.agents import units as orchestration
+from tracex.seam import SpecialistSeam
+from tracex.agents.units import ModelUnit, UnitOutcome
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
@@ -166,7 +166,7 @@ def process_job(attempt: Attempt) -> str:
 
     ``specialists`` turns model analysis on (D5). Without it the specialist stage is skipped and validation is
     deterministic. ``seam_for`` is the production form of the same thing: the worker passes a callable that builds the
-    seam from the connection this run pinned (``intelligence/orchestration/seam.py``), because the connection belongs
+    seam from the connection this run pinned (``seam.py``), because the connection belongs
     to the run and cannot be known before the job is claimed. The two are one seam: a run is handed at most one, and
     ``specialists`` wins when a caller passes both, so the existing tests and any direct caller keep working.
     ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
@@ -364,7 +364,7 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> 
 
     The budget itself lives in ``review_budgets`` and ``model_requests``, so the ceilings and the
     duplicate guard hold across processes and not only inside this one; see
-    :class:`tracex.intelligence.models.budget.SharedReviewBudget`.
+    :class:`tracex.agents.models.budget.SharedReviewBudget`.
 
     Built from ``limits.model_calls_per_review`` and ``limits.total_tokens_per_review`` and nothing a caller supplies.
     The ``model_usage`` rows are the account of dispatched calls (one row per call). Three things on top of them keep

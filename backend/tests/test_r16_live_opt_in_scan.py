@@ -50,7 +50,7 @@ from tests.tool_requirements import live_reason
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.models import wiring
+from tracex.agents.models import wiring
 from tracex.worker import main as worker_main
 
 PROVIDERS = ("openai", "anthropic", "gemini", "openrouter")

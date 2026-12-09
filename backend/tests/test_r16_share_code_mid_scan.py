@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 from tracex.core.limits import load_limits
 from tracex.engine.stages import specialist as analysis
-from tracex.intelligence.agents.runtime import AgentTask, RunModel, TaskOutcome
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents.runtime import AgentTask, RunModel, TaskOutcome
+from tracex.agents.models.budget import ReviewBudget
+from tracex.seam import SpecialistSeam
 
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 LIMITS = load_limits()

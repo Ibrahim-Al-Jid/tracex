@@ -1,6 +1,6 @@
 # ADR-047: A catalogue model may be called without a pinned upstream
 
-Status: **accepted** (8 Dec 2026). `intelligence/models/providers.py`, `intelligence/models/catalogue.py`.
+Status: **accepted** (8 Dec 2026). `agents/models/providers.py`, `agents/models/catalogue.py`.
 
 ## Context
 An OpenRouter profile in the registry names the upstream it must go through, and `generate` used to raise when it did

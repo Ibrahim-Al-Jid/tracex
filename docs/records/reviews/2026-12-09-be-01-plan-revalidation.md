@@ -16,7 +16,7 @@ re-checked. Every line number is a line at `90bbe47`.
   `opentelemetry` package.
 - `SessionOut` is declared at `backend/src/tracex/api/routes_auth.py:55` and is in the contract.
 - Every hotspot line count matches: `backend/src/tracex/engine/run.py` 1129, `report_pdf.py` 896,
-  `code_intelligence/indexer.py` 764, `infrastructure/database/schema.py` 680, `intelligence/models/gateway.py` 656,
+  `code_intelligence/indexer.py` 764, `infrastructure/database/schema.py` 680, `agents/models/gateway.py` 656,
   `reviews/analysis.py` 627, `tools/dispatcher.py` 617, `github_intake/client.py` 506, `models/providers.py` 461,
   `models/budget.py` 448, `tools/registry.py` 390, `api/routes_extra.py` 393, `api/routes_github.py` 349.
 - `EvidenceOut` is declared twice, at `backend/src/tracex/api/routes_scans.py:127` and

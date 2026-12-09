@@ -18,12 +18,12 @@ from sqlalchemy import Engine, text
 from helpers import make_world
 from tracex.core.limits import load_limits
 from tracex.engine import state as stage_state
-from tracex.intelligence.models.budget import SharedReviewBudget
-from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
-from tracex.intelligence.models.providers import ProviderInput, ProviderOutput
-from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
-from tracex.intelligence.orchestration import seam
+from tracex.agents.models.budget import SharedReviewBudget
+from tracex.agents.models.contracts import GenerationRequest, Message, Usage
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.providers import ProviderInput, ProviderOutput
+from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex import seam
 
 LIMITS = load_limits()
 

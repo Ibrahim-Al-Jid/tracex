@@ -21,8 +21,8 @@ from tracex.deterministic.catalog import load_registry
 from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents.runtime import RunModel
+from tracex.seam import SpecialistSeam
 
 CANARY = "TXCANARY-model-echo-9271"
 
@@ -116,7 +116,7 @@ HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 from tracex.engine import checkpoints  # noqa: E402
 from tracex.engine.stages import validation as validation_stage  # noqa: E402
 from tracex.engine.stages.validation import validate  # noqa: E402
-from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
+from tracex.agents.models.contracts import GenerationResponse  # noqa: E402
 
 
 def _two_files(tmp_path: Path) -> Path:
@@ -341,13 +341,13 @@ def test_m6_specialist_coverage_records_what_was_eligible_and_what_was_shown_end
 
 
 def _ctx(included, omissions=()):
-    from tracex.intelligence.agents.context import BuiltContext, Omission
+    from tracex.agents.context import BuiltContext, Omission
 
     return BuiltContext("ctx", (), tuple(included), tuple(Omission(p, r) for p, r in omissions), bool(omissions))
 
 
 def _items(n):
-    from tracex.intelligence.orchestration.lead import evidence_item
+    from tracex.agents.lead import evidence_item
 
     return tuple(evidence_item({"kind": "rule_match", "rule_id": f"r{i}", "weakness_id": "WK-001",
                                 "locator": {"path": f"f{i}.js", "start_line": 1, "end_line": 1}, "payload": {},
@@ -360,9 +360,9 @@ def test_m6_spans_omitted_or_truncated_are_recorded_and_the_agent_record_says_pa
     import asyncio
 
     from tracex.engine.stages.specialist import _agent_record
-    from tracex.intelligence.agents.profiles import load_profiles
-    from tracex.intelligence.agents.runtime import run_task
-    from tracex.intelligence.agents.tasks import AgentTask
+    from tracex.agents.profiles import load_profiles
+    from tracex.agents.runtime import run_task
+    from tracex.agents.tasks import AgentTask
 
     prof = load_profiles()["AGT-001"]
     items = _items(3)
@@ -421,8 +421,8 @@ def _semgrep_obs(path="a.js", rule="r1"):
 def test_l5_the_reviewer_reserve_is_a_third_of_the_budget_and_specialists_split_the_rest():
     """Mutation: in lead.split_budget use ``total_calls // 2`` for the reviewer's calls (or tokens): the reserve is
     no longer a third and the specialists' share changes with it."""
-    from tracex.intelligence.agents.profiles import load_profiles
-    from tracex.intelligence.orchestration.lead import plan_tasks, split_budget
+    from tracex.agents.profiles import load_profiles
+    from tracex.agents.lead import plan_tasks, split_budget
 
     assert split_budget(12, 24000, 1) == (8, 16000, 4, 8000)
     assert split_budget(12, 24000, 2) == (4, 8000, 4, 8000)
@@ -433,8 +433,8 @@ def test_l5_the_reviewer_reserve_is_a_third_of_the_budget_and_specialists_split_
 
 def test_l5_the_same_observation_is_handed_over_once():
     """Mutation: remove ``items = list({i.ref: i for i in items}.values())`` in lead.plan_tasks."""
-    from tracex.intelligence.agents.profiles import load_profiles
-    from tracex.intelligence.orchestration.lead import plan_tasks
+    from tracex.agents.profiles import load_profiles
+    from tracex.agents.lead import plan_tasks
 
     obs = [_semgrep_obs(), _semgrep_obs(), _semgrep_obs(path="b.js")]
     plan = plan_tasks("run", "source", load_profiles(), obs, None, {}, total_calls=12, total_tokens=24000)
@@ -443,7 +443,7 @@ def test_l5_the_same_observation_is_handed_over_once():
 
 def test_l5_unused_share_carries_to_the_next_task_then_to_the_reviewer_and_an_overshoot_comes_out_of_the_reserve():
     """Mutation: BudgetShares.record stops adding to ``spent_*`` (nothing carries) or reviewer_pool clips at zero."""
-    from tracex.intelligence.orchestration.lead import BudgetShares
+    from tracex.agents.lead import BudgetShares
 
     s = BudgetShares(pool_calls=8, pool_tokens=16000, tasks_left=2, reviewer_calls=4, reviewer_tokens=8000)
     assert s.next_share() == (4, 8000)

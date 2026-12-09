@@ -30,11 +30,11 @@ from tracex.engine.run import Attempt, _publish, process_job
 from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, Usage
-from tracex.intelligence.models.gateway import ModelUsageRecord
-from tracex.intelligence.models.outage import fallback
-from tracex.intelligence.orchestration.units import ModelUnit
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, Usage
+from tracex.agents.models.gateway import ModelUsageRecord
+from tracex.agents.models.outage import fallback
+from tracex.agents.units import ModelUnit
 from tracex.modules.reviews import status as pub
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

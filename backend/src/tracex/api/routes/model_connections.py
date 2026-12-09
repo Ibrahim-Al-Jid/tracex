@@ -23,8 +23,8 @@ from tracex.core.errors import Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.secrets.store import SecretStore
-from tracex.intelligence.models.contracts import VerificationResult, verification_message
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.contracts import VerificationResult, verification_message
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.modules.model_connections import service
 from tracex.modules.model_connections.verification import ConnectionVerificationService, owned_connection
 from tracex.security.authorization import Principal

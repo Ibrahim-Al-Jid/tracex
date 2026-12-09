@@ -29,7 +29,7 @@ The status route projects these rows into an `activity` block (unit, label, stat
 message, attempts), so the persisted agent names and states survive a reload (TRX-05). Messages come
 from the gateway's fixed table, never from provider text (TRX-04).
 
-**Model units run through an injected seam** (`intelligence/orchestration/units.py`). A `ModelUnit`
+**Model units run through an injected seam** (`agents/units.py`). A `ModelUnit`
 carries a stable key, a profile version label, the plan's required/optional flag and an `execute`
 callable that runs one logical request through the model gateway with the shared review budget and
 the attempt's usage sink. Which specialists exist and how the planner chooses them is D5's decision

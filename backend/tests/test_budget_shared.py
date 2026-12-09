@@ -20,7 +20,7 @@ import pytest
 
 from helpers import make_world
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.models.budget import Reservation, ReviewBudget, SharedReviewBudget
+from tracex.agents.models.budget import Reservation, ReviewBudget, SharedReviewBudget
 
 
 @pytest.fixture(params=["process", "shared"])

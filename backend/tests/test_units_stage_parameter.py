@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from tracex.engine import state as stage_state
-from tracex.intelligence.orchestration import units
+from tracex.agents import units
 
 
 class _Reached(Exception):

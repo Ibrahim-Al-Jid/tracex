@@ -18,9 +18,9 @@ from tracex.core.errors import Unavailable, Unprocessable
 from tracex.core.limits import Limits
 from tracex.infrastructure.observability.logging import protect
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
-from tracex.intelligence.models.budget import Reservation, ReviewBudget
-from tracex.intelligence.models.catalogue import discover
-from tracex.intelligence.models.contracts import (
+from tracex.agents.models.budget import Reservation, ReviewBudget
+from tracex.agents.models.catalogue import discover
+from tracex.agents.models.contracts import (
     ErrorCode,
     GatewayError,
     GenerationRequest,
@@ -31,8 +31,8 @@ from tracex.intelligence.models.contracts import (
     VerificationStatus,
     verification_message,
 )
-from tracex.intelligence.models.outage import fallback, is_outage
-from tracex.intelligence.models.providers import (
+from tracex.agents.models.outage import fallback, is_outage
+from tracex.agents.models.providers import (
     AnthropicProvider,
     FakeProvider,
     GeminiProvider,
@@ -46,7 +46,7 @@ from tracex.intelligence.models.providers import (
     normalize_error,
     retry_after,
 )
-from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
 
 log = logging.getLogger(__name__)
 

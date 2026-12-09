@@ -18,17 +18,17 @@ from pydantic import ValidationError
 from tests.test_model_gateway import CANARY, CONNECTION, gateway, request, response_error
 
 from tracex.infrastructure.secrets.store import SecretStoreUnavailable
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import (
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import (
     GATEWAY_ERROR_MESSAGES,
     GatewayError,
     GenerationResponse,
     StaticFallback,
     Usage,
 )
-from tracex.intelligence.models.outage import fallback as build_fallback
-from tracex.intelligence.models.outage import fallback_for, is_outage
-from tracex.intelligence.models.providers import ProviderOutput, error_for
+from tracex.agents.models.outage import fallback as build_fallback
+from tracex.agents.models.outage import fallback_for, is_outage
+from tracex.agents.models.providers import ProviderOutput, error_for
 
 ANSWER = ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))
 
@@ -276,7 +276,7 @@ def test_a_retry_delay_equal_to_the_remaining_time_ends_the_request(monkeypatch)
     limited.response.headers["retry-after"] = "1"
     model_gateway, adapter = gateway(generate=AsyncMock(side_effect=limited))
     # A frozen clock makes the remaining time exactly the request timeout, so delay == remaining.
-    monkeypatch.setattr("tracex.intelligence.models.gateway.monotonic", lambda: 1000.0)
+    monkeypatch.setattr("tracex.agents.models.gateway.monotonic", lambda: 1000.0)
     result = asyncio.run(model_gateway.generate(
         CONNECTION, request(timeout_seconds=1), model_gateway.new_budget(), uuid4()))
     assert result.error.code == "rate_limited"
@@ -291,7 +291,7 @@ def test_a_cancel_that_lands_between_attempts_ends_the_request_as_cancelled(monk
     returns. The clock is moved past the deadline at the same moment, which is what makes the guard
     observable: without it the next iteration would answer `timeout`, and a cancel is not a timeout.
     """
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     class Clock:
         now = 1000.0
@@ -359,7 +359,7 @@ def test_a_deadline_that_passes_during_the_readiness_check_dispatches_nothing(mo
     There is one guard, not two: the dispatched flag sees that the call never went out and returns the
     reservation, so a deadline that passes here costs no call slot and no tokens.
     """
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     class Clock:
         now = 1000.0
@@ -393,7 +393,7 @@ def test_a_deadline_that_passes_during_the_readiness_check_dispatches_nothing(mo
 
 def test_a_call_that_never_went_out_is_not_charged(monkeypatch):
     """The window between the re-check and the dispatch: a call the provider never saw costs nothing."""
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     real_run = gateway_module._run
 
@@ -416,7 +416,7 @@ def test_a_call_that_never_went_out_is_not_charged(monkeypatch):
 
 def test_the_deadline_starts_when_the_request_starts_not_after_the_count(monkeypatch):
     """A slow secret read or count must eat the request's own time, not extend it."""
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     class Clock:
         now = 1000.0
@@ -525,7 +525,7 @@ def test_the_sdk_loggers_are_pinned_above_critical(caplog):
     assert CANARY not in caplog.text
 
 def test_a_cancel_before_the_dispatch_spends_no_call_slot(monkeypatch):
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     real_run = gateway_module._run
 
@@ -545,7 +545,7 @@ def test_a_cancel_before_the_dispatch_spends_no_call_slot(monkeypatch):
 
 def test_the_gateway_validates_the_fallback_it_attaches(monkeypatch):
     """answer() rebuilds the response through validation, so a bad fallback cannot slip in via model_copy."""
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     wrong = build_fallback("timeout", model_calls=1, charged_tokens=0).model_copy(update={"message": "x"})
     monkeypatch.setattr(gateway_module, "fallback", lambda *_args, **_kwargs: wrong)
@@ -623,7 +623,7 @@ def test_a_cancel_that_lands_with_the_last_retryable_failure_ends_as_cancelled()
 
 def test_a_count_that_outlives_the_deadline_is_the_deadline_not_a_provider_timeout(monkeypatch):
     """The count request follows the secret read's rule: past the deadline is our clock, earlier is a timeout."""
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     class Clock:
         now = 1000.0
@@ -751,7 +751,7 @@ def test_a_refusal_below_500_releases_the_reservation_but_keeps_the_slot(status)
 
 
 def test_reported_zero_usage_beside_an_answer_is_unknown_and_keeps_the_reservation():
-    from tracex.intelligence.models.contracts import Usage
+    from tracex.agents.models.contracts import Usage
 
     output = ProviderOutput("an answer", Usage(input_tokens=0, output_tokens=0, total_tokens=0))
     model_gateway, _ = gateway(generate=AsyncMock(return_value=output))
@@ -763,7 +763,7 @@ def test_reported_zero_usage_beside_an_answer_is_unknown_and_keeps_the_reservati
 
 @pytest.mark.parametrize("content", ["", "   \n"])
 def test_zero_reported_usage_with_an_empty_answer_is_unknown_too(content):
-    from tracex.intelligence.models.contracts import Usage
+    from tracex.agents.models.contracts import Usage
 
     output = ProviderOutput(content, Usage(input_tokens=0, output_tokens=0, total_tokens=0))
     model_gateway, _ = gateway(generate=AsyncMock(return_value=output))
@@ -956,7 +956,7 @@ def test_a_cancel_during_the_row_writes_still_writes_them_and_lets_the_same_id_r
         time.sleep(0.3)
         records.append(record)
 
-    from tracex.intelligence.models.contracts import Usage
+    from tracex.agents.models.contracts import Usage
 
     ok = ProviderOutput("answer", Usage(input_tokens=4, output_tokens=4, total_tokens=8))
     # Two dispatched attempts, so two rows have to be written even though the caller cancels in the first.

@@ -29,10 +29,10 @@ from sqlalchemy import Connection, Engine, text
 # ``recovery`` is imported inside the two functions that need it: it reads this module's stage vocabulary at
 # import time (``UNIT_STATIC_ANALYSIS``), so a module-level import here would close the cycle.
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents.contracts import AgentCandidate, Interpretation, ReviewerOutput, SpecialistOutput
-from tracex.intelligence.agents.runtime import TaskOutcome
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import StaticFallback
+from tracex.agents.contracts import AgentCandidate, Interpretation, ReviewerOutput, SpecialistOutput
+from tracex.agents.runtime import TaskOutcome
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import StaticFallback
 
 # Fixed R1 source-review stages, in order. The ids are stored in stage_runs.stage_id.
 # The stage ids as names, so no other module spells one as a string literal.

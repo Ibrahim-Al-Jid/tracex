@@ -29,12 +29,12 @@ from tests.test_r15_resume import _run
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import logging as obslog
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.models.contracts import Usage
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
-from tracex.intelligence.models.providers import ProviderOutput
-from tracex.intelligence.models.selector import ModelProfile, ModelSelector
-from tracex.intelligence.orchestration.seam import SpecialistSeam
+from tracex.agents.runtime import RunModel
+from tracex.agents.models.contracts import Usage
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.providers import ProviderOutput
+from tracex.agents.models.selector import ModelProfile, ModelSelector
+from tracex.seam import SpecialistSeam
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 
 KEY = "gaps-b-provider-key-5d2e81c7"  # matches no secret pattern on purpose
@@ -186,8 +186,8 @@ def test_m10_the_worker_start_up_scrubs_a_third_party_logger_that_keeps_its_own_
     import uuid  # noqa: PLC0415
 
     from tracex.core.settings import get_settings  # noqa: PLC0415
-    from tracex.intelligence.models.budget import ReviewBudget  # noqa: PLC0415
-    from tracex.intelligence.models.contracts import GenerationRequest  # noqa: PLC0415
+    from tracex.agents.models.budget import ReviewBudget  # noqa: PLC0415
+    from tracex.agents.models.contracts import GenerationRequest  # noqa: PLC0415
     from tracex.worker import main as worker_main  # noqa: PLC0415
 
     prompt = "Judge this handler: app.get('/admin', (q, r) => r.send(process.env.GAPS_B_PROMPT_CANARY_4417))"

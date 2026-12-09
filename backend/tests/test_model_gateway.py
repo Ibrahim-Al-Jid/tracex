@@ -22,11 +22,11 @@ from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
-from tracex.intelligence.models import wiring
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
-from tracex.intelligence.models.providers import (
+from tracex.agents.models import wiring
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import GenerationRequest, Message, Usage
+from tracex.agents.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
+from tracex.agents.models.providers import (
     AnthropicProvider,
     GeminiProvider,
     ModelNotAvailable,
@@ -34,7 +34,7 @@ from tracex.intelligence.models.providers import (
     OpenRouterProvider,
     ProviderOutput,
 )
-from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
 
 CANARY = "synthetic-private-value-654321"
 CONNECTION = ModelConnection("openai", "secret://test", "ready")
@@ -900,7 +900,7 @@ def test_an_unexpected_fault_after_the_reservation_leaves_the_request_retryable(
         raise RuntimeError("accounting bug")
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr("tracex.intelligence.models.gateway._complete", boom)
+        patch.setattr("tracex.agents.models.gateway._complete", boom)
         with pytest.raises(RuntimeError):
             asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
     # The call went out, so its slot stays spent and its row is written; the request is retryable again.
@@ -965,7 +965,7 @@ def test_a_fault_between_the_reservation_and_the_call_gives_the_slot_back():
     fault in `_run`'s own setup escapes with the slot and the tokens held. Nothing reached the provider, so
     both go back and no usage row is written, and the request stays retryable.
     """
-    from tracex.intelligence.models import gateway as gateway_module
+    from tracex.agents.models import gateway as gateway_module
 
     records: list[ModelUsageRecord] = []
     model_gateway, adapter = gateway(usage_sink=records.append)

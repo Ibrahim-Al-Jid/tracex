@@ -25,7 +25,7 @@ from tracex.engine import state as stage_state
 from tracex.engine.stages.validation import Analysis
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.orchestration.units import UnitOutcome
+from tracex.agents.units import UnitOutcome
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.findings import lifecycle, service

@@ -1,7 +1,7 @@
 """The languages TraceX reads, as data: the extensions each one owns and which of them the scanner analyses.
 
 One file for the scanner side of the language vocabulary, ``catalog/languages.json``, the same file
-``intelligence/models/scope.py`` reads for the model side. Two flags answer two different questions and neither
+``agents/models/scope.py`` reads for the model side. Two flags answer two different questions and neither
 implies the other: ``model_visible`` says whether a model request may contain a language, ``analysed`` says whether a
 file in that language is planned into a scan. A language can be read, inventoried and handed to the deterministic
 tools without being analysed as source (json today), and a language can be analysed without being sent to a model.

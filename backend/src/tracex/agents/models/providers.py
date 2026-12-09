@@ -18,8 +18,8 @@ from google import genai
 from google.genai import errors as google_errors
 from google.genai import types as google_types
 
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, ErrorCode, GatewayError, Message, Usage
-from tracex.intelligence.models.selector import ModelProfile
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, ErrorCode, GatewayError, Message, Usage
+from tracex.agents.models.selector import ModelProfile
 
 # SDK debug traces can contain request payloads or authorization headers.
 for sdk_logger in ("openai", "anthropic", "google_genai", "google.genai", "httpx", "httpcore", "httpx2", "httpcore2"):

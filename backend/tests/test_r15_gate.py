@@ -6,9 +6,9 @@ import dataclasses
 import pytest
 from tests.test_d5_units import SRC, _item, _task, _world
 
-from tracex.intelligence.agents import context as ctxmod
-from tracex.intelligence.agents import runtime as rt
-from tracex.intelligence.agents.contracts import AgentCandidate, Interpretation, SpecialistOutput
+from tracex.agents import context as ctxmod
+from tracex.agents import runtime as rt
+from tracex.agents.contracts import AgentCandidate, Interpretation, SpecialistOutput
 
 
 def _cand(ref, *, wk="WK-001", path="app.js", start=3, end=3):

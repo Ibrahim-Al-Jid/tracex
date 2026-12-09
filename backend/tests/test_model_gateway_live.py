@@ -36,25 +36,25 @@ from uuid import uuid4
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.models.contracts import (
+from tracex.agents.models.contracts import (
     GATEWAY_ERROR_MESSAGES,
     OUTAGE_CODES,
     GenerationRequest,
     GenerationResponse,
 )
-from tracex.intelligence.models.gateway import (
+from tracex.agents.models.gateway import (
     ModelConnection,
     ModelGateway,
     ModelUsageRecord,
     create_gateway,
 )
-from tracex.intelligence.models.providers import (
+from tracex.agents.models.providers import (
     AnthropicProvider,
     GeminiProvider,
     OpenAIProvider,
     OpenRouterProvider,
 )
-from tracex.intelligence.models.selector import ModelSelector, ProviderProfile
+from tracex.agents.models.selector import ModelSelector, ProviderProfile
 
 KEY_ENV = {
     "openai": "TRACEX_TEST_OPENAI_API_KEY",
