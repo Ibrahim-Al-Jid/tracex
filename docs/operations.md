@@ -28,7 +28,7 @@ These two are the queue-age and worker-heartbeat signals, and neither is a metri
 The compose file runs it as the `alerts` service (`python -m tracex.worker.alerts --watch`). It checks every `alert_interval_seconds` (60). It prints one JSON line when an alert starts firing, again every `alert_repeat_seconds` (900) while it keeps firing, and when it clears, so a stuck queue is one line and not one per minute. A check that fails (for example the database is down) is logged and retried; it does not stop the service.
 - **Chosen path: the container log** (`docker compose logs alerts`). It costs nothing and always works, but nobody is paged by it. Whoever runs the stack must watch it or forward it.
 - **Optional webhook:** set `TRACEX_ALERT_WEBHOOK_URL` and each event is also posted there as JSON. It must be `https`, or `http` to localhost. The URL is treated as a secret (it often carries a token) and is never logged; a failed post is logged without it.
-- **No pager is chosen.** A paid pager is a product-owner decision and nothing was assumed. The one-shot form (`python -m tracex.worker.alerts`, exit 1 when anything fires) still works from any external scheduler.
+- **No pager is chosen.** A paid pager is a product-owner decision and nothing was assumed. The one-shot form (`python -m tracex.worker.alerts`, exit 1 when anything fires) still works from any external scheduler; it builds no tracker, so it keeps no state and prints every firing alert on every run, unlike the watcher above.
 - Tested without Docker: the watch loop, repeat and clear behaviour, the webhook against a local receiver, and a dead database. Not tested: the `alerts` compose service starting in a real stack.
 
 ### Metrics
