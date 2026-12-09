@@ -239,8 +239,9 @@ jobs:
   # skip by matching the reason against a hand-written list of tool names, so a skip for a tool the list does not name is
   # counted and passes (docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md). scripts/report_skips.py prints
   # the real set instead: every skip with its file, line and reason, in a class, and anything nothing matches as
-  # unexplained. The four shards' lists are the input. The two tool jobs' credential skips are not included: they upload
-  # no skip list, and adding one would change a job that gates.
+  # unexplained. It is told how many shard lists to expect, so a shard that died before uploading is named as missing
+  # rather than leaving a short set that reads as the whole set. The four shards' lists are the input. The two tool jobs'
+  # credential skips are not included: they upload no skip list, and adding one would change a job that gates.
   skip-report:
     needs: [changes, backend-tests]
     if: always() && needs.changes.outputs.backend == 'true'
@@ -257,8 +258,9 @@ jobs:
         with:
           path: /tmp/ids
           pattern: "shard-ids-*"
+      # The 4 is the shard matrix above, as the aggregate job's own check says it too.
       - name: Every skip, with its class
-        run: python scripts/report_skips.py /tmp/ids
+        run: python scripts/report_skips.py --expect 4 /tmp/ids
   # A test that skips because a tool is missing is a test that did not run. The shards install Semgrep and
   # OSV-Scanner and gate on a tool skip (scripts/check_skips.py), but that gate named only those two, so gitleaks and
   # trivy arrived outside it: their end-to-end tests skipped for a missing binary in every job, and three defects read
