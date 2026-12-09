@@ -344,6 +344,16 @@
       "weakness_id": "WK-028",
       "start_line": 2,
       "end_line": 2
+    },
+    {
+      "path": "app/views/render_env.py",
+      "source": "seeded-wk-041-template-autoescape-off.py",
+      "kind": "problem",
+      "phase": "phase-1",
+      "capability_id": "CAP-WK-041-template-autoescape-off",
+      "weakness_id": "WK-041",
+      "start_line": 5,
+      "end_line": 5
     }
   ]
 }

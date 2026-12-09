@@ -161,12 +161,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 40 concepts, 55 capabilities, 5 supported capabilities.
-- 55 checks over 40 weaknesses, using 5 tools.
-- Support states: implemented 50, supported 5.
-- Languages: any 2, dockerfile 1, javascript 8, json 7, python 33, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 43 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 40, trivy 1.
+- 41 concepts, 56 capabilities, 5 supported capabilities.
+- 56 checks over 41 weaknesses, using 5 tools.
+- Support states: implemented 51, supported 5.
+- Languages: any 2, dockerfile 1, javascript 8, json 7, python 34, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 44 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 41, trivy 1.
 
 ### Checks
 
@@ -227,6 +227,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-038-sqlalchemy-text-from-a-value | WK-038 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-039-flask-secret-key-literal | WK-039 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-040-committed-basic-auth | WK-040 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-041-template-autoescape-off | WK-041 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -462,6 +463,10 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-040-committed-basic-auth
 
 - Only an auth argument whose username and password are both string literals in the same call is detected. A credential assembled from parts, or passed through a session object, is outside this check.
+
+#### CAP-WK-041-template-autoescape-off
+
+- Only an environment built with the literal autoescape=False keyword is detected. Autoescaping turned off per template, or by a framework setting elsewhere, is outside this check.
 
 <!-- /generated: coverage-matrix -->
 

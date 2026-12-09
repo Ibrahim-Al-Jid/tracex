@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-041.template-autoescape-off
+    languages: [python]
+    severity: WARNING
+    message: "A template environment is built with autoescaping off, so every value it renders reaches the page unescaped. (WK-041, CWE-79)."
+    metadata:
+      weakness_id: WK-041
+      cwe: ["CWE-79"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: '$E(autoescape=False, ...)'
+      - pattern: 'Environment(..., autoescape=False, ...)'

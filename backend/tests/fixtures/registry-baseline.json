@@ -635,6 +635,8 @@
     "CAP-WK-012-committed-secret-key": {
       "applicability": {
         "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
           "**/settings.py",
           "**/settings_*.py",
           "**/settings/*.py",
@@ -666,7 +668,7 @@
         "Only a SECRET_KEY assigned a string literal in a settings-shaped file is detected. A key committed in a .env file, in another variable name, or composed from parts is outside this check."
       ],
       "rule_files": {
-        "wk-012-committed-secret-key.yml": "beace9faab5f9bbde5fb1343a156eb8e2c9077a94091b8da1281a81ebdd12276"
+        "wk-012-committed-secret-key.yml": "11d1fb23d63008714de93e21f5ba5a820539bbc45f1f753549b5e682fe4984bc"
       },
       "rule_id": "tracex.wk-012.committed-secret-key",
       "support_state": "implemented",
@@ -678,6 +680,8 @@
     "CAP-WK-013-allowed-hosts-wildcard": {
       "applicability": {
         "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
           "**/settings.py",
           "**/settings_*.py",
           "**/settings/*.py",
@@ -709,7 +713,7 @@
         "Only an ALLOWED_HOSTS list that contains the wildcard entry in a settings-shaped file is detected. A wildcard appended at runtime, or a framework other than the one whose settings shape this reads, is outside this check."
       ],
       "rule_files": {
-        "wk-013-allowed-hosts-wildcard.yml": "5cd0011a4aad5c75ba9a2de7ff86ef2d7e73c9b62b7a422cd860d9eec9a8af11"
+        "wk-013-allowed-hosts-wildcard.yml": "65fbae106ad6e615f3147e05cc6fdccc7cffaca4b4d707f098e4151c967ebb9d"
       },
       "rule_id": "tracex.wk-013.allowed-hosts-wildcard",
       "support_state": "implemented",
@@ -1769,6 +1773,8 @@
     "CAP-WK-028-database-password-literal": {
       "applicability": {
         "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
           "**/settings.py",
           "**/settings_*.py",
           "**/settings/*.py",
@@ -1800,7 +1806,7 @@
         "Only a PASSWORD key assigned a string literal inside a settings-shaped file is detected. A password held in a URL, under another key name, or in a file this check does not read is outside it."
       ],
       "rule_files": {
-        "wk-028-database-password-literal.yml": "238afecbbc06c45be42478c24f2af0c0d0eedead270bbd587fc5a6e01bb21638"
+        "wk-028-database-password-literal.yml": "44b43d602ba8e7d695e3b6f96d1b6041f794ece0329f87b491b47515ddd443ea"
       },
       "rule_id": "tracex.wk-028.database-password-literal",
       "support_state": "implemented",
@@ -2300,6 +2306,47 @@
       "tool_version": "1.187.0",
       "version": "1",
       "weakness_id": "WK-040"
+    },
+    "CAP-WK-041-template-autoescape-off": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "render.py": "74214c9bf5cd286edb153347a177e4b592aa3973942b32bb734d8ae0822aa5b4"
+        },
+        "positive": {
+          "render.py": "c253acfc708984f2458177e96ee7c92da109b76d65c284e83a1d2f375c8f3e00"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-041-template-autoescape-off",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only an environment built with the literal autoescape=False keyword is detected. Autoescaping turned off per template, or by a framework setting elsewhere, is outside this check."
+      ],
+      "rule_files": {
+        "wk-041-template-autoescape-off.yml": "47b082eebd262dc5d6b8f93da584c8db0df2ecd8da6b118845e19f6ae85603dd"
+      },
+      "rule_id": "tracex.wk-041.template-autoescape-off",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-041"
     }
   },
   "rules": {
@@ -2796,6 +2843,15 @@
       "rule_pack": "configuration",
       "rule_version": "1",
       "weakness_id": "WK-040"
+    },
+    "tracex.wk-041.template-autoescape-off": {
+      "builtin": false,
+      "cwe": [
+        "CWE-79"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-041"
     },
     "trivy.dockerfile-root-user": {
       "builtin": true,
@@ -4000,6 +4056,30 @@
       "remediation": "Read the credential from the environment or a secret store, and rotate one that has been committed.",
       "rule_refs": [
         "tracex.wk-040.committed-basic-auth"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-041": {
+      "capability_refs": [
+        "CAP-WK-041-template-autoescape-off"
+      ],
+      "cwe": [
+        "CWE-79"
+      ],
+      "default_severity": "high",
+      "description": "A template environment is built with autoescaping off, so every value it renders reaches the page unescaped.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-041",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Template environment built with autoescaping off",
+      "remediation": "Build the environment with autoescaping on and mark the few templates that need raw markup explicitly.",
+      "rule_refs": [
+        "tracex.wk-041.template-autoescape-off"
       ],
       "source_version": "phase5-1"
     }

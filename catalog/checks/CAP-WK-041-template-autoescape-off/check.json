@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-041-template-autoescape-off",
+  "version": "1",
+  "weakness_id": "WK-041",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-041-template-autoescape-off.yml": "sha256:47b082eebd262dc5d6b8f93da584c8db0df2ecd8da6b118845e19f6ae85603dd"
+  },
+  "rule_id": "tracex.wk-041.template-autoescape-off",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only an environment built with the literal autoescape=False keyword is detected. Autoescaping turned off per template, or by a framework setting elsewhere, is outside this check."
+  ]
+}

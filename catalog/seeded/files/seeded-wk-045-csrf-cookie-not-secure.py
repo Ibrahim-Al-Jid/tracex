@@ -1,0 +1,3 @@
+DEBUG = False
+
+CSRF_COOKIE_SECURE = False

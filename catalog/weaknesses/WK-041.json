@@ -1,0 +1,24 @@
+{
+  "id": "WK-041",
+  "name": "Template environment built with autoescaping off",
+  "cwe": [
+    "CWE-79"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A template environment is built with autoescaping off, so every value it renders reaches the page unescaped.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-041.template-autoescape-off"
+  ],
+  "capability_refs": [
+    "CAP-WK-041-template-autoescape-off"
+  ],
+  "remediation": "Build the environment with autoescaping on and mark the few templates that need raw markup explicitly.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}
