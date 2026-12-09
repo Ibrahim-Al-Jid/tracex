@@ -230,7 +230,7 @@ def evaluate(subject: Subject) -> Decision:
         level = "E3"
     else:
         level = "E2"
-    state: State = "rejected" if level == "E0" else "validated"
+    state: State = "rejected" if level == "E0" else "validated" if level == "E3" else "needs_review"
     open_ = [p.name for p in predicates if p.state != "pass"]
     why = {
         "E0": "a locator does not resolve inside the checked scope: " + "; ".join(p.detail for p in predicates[:2] if p.state != "pass"),
