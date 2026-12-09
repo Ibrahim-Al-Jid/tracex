@@ -780,7 +780,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   "output_file": "internal-checks.json",
   "extra_ro_binds": [
     [
-      "analyzer-runtime/checks/internal_checks.py",
+      "sandbox/checks/internal_checks.py",
       "/work/checks/internal_checks.py"
     ]
   ],

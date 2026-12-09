@@ -106,7 +106,7 @@ tracex/
     languages.json              # the language vocabulary, and whether a model request may contain each one
     ecosystems.json             # the ecosystems, their lockfile names and formats, and the directories to skip
     checks/<check-id>/          # one folder per check: check.json, its rules/ and its fixtures/
-  analyzer-runtime/{checks,profiles,runner,tests}/
+  sandbox/{checks,profiles,runner,tests}/
   contracts/openapi/  configs/  scripts/  loadtest/  .github/workflows/
   compose.yaml  .env.example  .gitignore  Makefile
 ```
@@ -188,9 +188,9 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | engine/checks/<check-id> | one folder per check: `check.json` is its manifest, beside its `rules/` and `fixtures/` | AppSec |
 | engine/ecosystems.json | the ecosystems, the lockfile names each writes and the format each is read as, and the directories the reader skips | security analysis |
 | configs | limits, licence policy and model profiles | relevant owning specification |
-| analyzer-runtime/checks | the internal checks, run inside the sandbox rather than in the worker | platform |
-| analyzer-runtime/runner | bounded execution, resource enforcement, output collection | platform |
-| analyzer-runtime/profiles | distinct static-offline and authorized live profiles | platform/security |
+| sandbox/checks | the internal checks, run inside the sandbox rather than in the worker | platform |
+| sandbox/runner | bounded execution, resource enforcement, output collection | platform |
+| sandbox/profiles | distinct static-offline and authorized live profiles | platform/security |
 | contracts/openapi | the committed OpenAPI document that CI verifies against the app | backend |
 | compose.yaml | the local stack: web, API, worker, PostgreSQL, object store and the maintenance service | operations |
 | scripts | reviewed generation and validation commands, including the checks CI runs | engineering |

@@ -6,7 +6,7 @@ happened, not on how the sandbox was configured. Hosts without bubblewrap/user n
 the ``isolation`` marker is required to pass in CI.
 
 The same tests run against the rootless Podman backend when ``TRACEX_TEST_BACKEND=podman`` and
-``TRACEX_ANALYZER_IMAGE`` names an image with ``/usr/bin/python3`` (analyzer-runtime/tests/Containerfile.probe).
+``TRACEX_ANALYZER_IMAGE`` names an image with ``/usr/bin/python3`` (sandbox/tests/Containerfile.probe).
 """
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-RUNNER = REPO / "analyzer-runtime" / "runner" / "runner.py"
-TEST_TOOLS = REPO / "analyzer-runtime" / "tests" / "tool-definitions"
+RUNNER = REPO / "sandbox" / "runner" / "runner.py"
+TEST_TOOLS = REPO / "sandbox" / "tests" / "tool-definitions"
 
 pytestmark = pytest.mark.isolation
 BACKEND = os.environ.get("TRACEX_TEST_BACKEND", "bwrap")

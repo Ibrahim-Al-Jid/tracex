@@ -128,7 +128,7 @@ the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the
 |---|---|
 | `backend/` | FastAPI API, review worker, persistence and the deterministic pipeline |
 | `frontend/` | React single-page app, served same-origin behind nginx in the Docker stack |
-| `analyzer-runtime/` | the runner and the check adapters that execute inside the sandbox |
+| `sandbox/` | the runner and the check adapters that execute inside the sandbox |
 | `engine/` | the detection knowledge: `checks/<check id>/` with a record, rules and fixtures per check, then `tools/`, `weaknesses/`, `advisories/`, and the vocabulary files `languages.json`, `families.json` and `ecosystems.json` |
 | `contracts/`, `configs/` | the OpenAPI contract the web types are generated from; limits, licence policy and model profiles |
 | `scripts/`, `loadtest/` | repository checks and operational utilities; load tests |

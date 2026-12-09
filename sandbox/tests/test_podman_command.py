@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("runner", REPO / "analyzer-runtime" / "runner" / "runner.py")
+spec = importlib.util.spec_from_file_location("runner", REPO / "sandbox" / "runner" / "runner.py")
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
@@ -85,7 +85,7 @@ def run_with(monkeypatch, tmp_path, backend, image=None):
     (tmp_path / "src").mkdir(exist_ok=True)
     (tmp_path / "out").mkdir(exist_ok=True)
     return runner.run({"profile": "static-offline", "tool_id": "isolation-probe",
-                       "tool_dir": str(REPO / "analyzer-runtime/tests/tool-definitions"),
+                       "tool_dir": str(REPO / "sandbox/tests/tool-definitions"),
                        "source_dir": str(tmp_path / "src"), "output_dir": str(tmp_path / "out")})
 
 
@@ -111,7 +111,7 @@ def test_the_request_cannot_choose_the_backend(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("TRACEX_ANALYZER_BACKEND", "podman")
     monkeypatch.setattr(runner.shutil, "which", lambda name: None)
     req = {"backend": "bwrap", "profile": "static-offline", "tool_id": "isolation-probe",
-           "tool_dir": str(REPO / "analyzer-runtime/tests/tool-definitions"),
+           "tool_dir": str(REPO / "sandbox/tests/tool-definitions"),
            "source_dir": str(tmp_path), "output_dir": str(tmp_path)}
     with pytest.raises(runner.RunnerError, match="podman"):
         runner.run(req)

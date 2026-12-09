@@ -89,7 +89,7 @@ def _code_digest(repo: Path) -> str:
     cached before the move would still look current. The path is in the key as well as the content, because two files
     can share a name in different subpackages.
     """
-    roots = (repo / "analyzer-runtime" / "runner", repo / "backend" / "src" / "tracex" / "intelligence" / "tools")
+    roots = (repo / "sandbox" / "runner", repo / "backend" / "src" / "tracex" / "intelligence" / "tools")
     files = sorted(p for root in roots for p in root.rglob("*.py"))
     return _sha(_canon([[p.relative_to(repo).as_posix(), _sha(p.read_bytes())] for p in files]))
 

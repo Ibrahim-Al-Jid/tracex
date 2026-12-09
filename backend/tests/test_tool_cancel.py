@@ -34,7 +34,7 @@ print(json.dumps({"status": "ok", "tool_version": "1.0", "elapsed_ms": 1, "cpu_m
 
 
 def _repo_with_runner(tmp_path: Path, source: str) -> Path:
-    runner = tmp_path / "analyzer-runtime" / "runner"
+    runner = tmp_path / "sandbox" / "runner"
     runner.mkdir(parents=True)
     (runner / "runner.py").write_text(source)
     return tmp_path

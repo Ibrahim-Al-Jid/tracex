@@ -38,8 +38,8 @@ def fake_repo(tmp_path: Path) -> Path:
     (root / "engine" / "advisories" / "osv-snapshot").mkdir(parents=True)
     (root / "engine" / "advisories" / "osv-snapshot" / "SNAPSHOT.json").write_text('{"records":["GHSA-1"]}')
     (root / "engine" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
-    (root / "analyzer-runtime" / "runner").mkdir(parents=True)
-    (root / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v1\n")
+    (root / "sandbox" / "runner").mkdir(parents=True)
+    (root / "sandbox" / "runner" / "runner.py").write_text("# runner v1\n")
     # The vocabulary the key digests, and the one input a test can edit to prove an edit misses.
     shutil.copy(real / "engine" / "ecosystems.json", root / "engine" / "ecosystems.json")
     shutil.copytree(real / "backend" / "src" / "tracex" / "intelligence" / "tools",
@@ -125,7 +125,7 @@ def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
         r = copy.deepcopy(reg)
         r.tools["semgrep"]["argv"] = [*r.tools["semgrep"]["argv"], "--extra"]
     elif what == "runner":
-        (fake_repo / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v2\n")
+        (fake_repo / "sandbox" / "runner" / "runner.py").write_text("# runner v2\n")
     elif what == "dispatcher":
         (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "execution.py").write_text("# changed\n")
     assert _key(r, fake_repo, tool="semgrep", **over) != base
@@ -367,7 +367,7 @@ def test_the_code_digest_covers_the_packages_below_the_top_level(tmp_path: Path)
     """A module in a subpackage is code the analyzers run, so it belongs in the key that decides a cache hit."""
     from tracex.modules.reviews import tool_cache
 
-    runner = tmp_path / "analyzer-runtime" / "runner"
+    runner = tmp_path / "sandbox" / "runner"
     (runner / "nested").mkdir(parents=True)
     (runner / "runner.py").write_text("print('a')\n")
     (runner / "nested" / "helper.py").write_text("print('b')\n")

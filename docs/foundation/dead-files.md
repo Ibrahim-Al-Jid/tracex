@@ -61,8 +61,8 @@ that is used through a loader stays, and is written down here so the next scan d
 | File | Why it is not dead |
 | --- | --- |
 | `capabilities/*.json`, `engine/weaknesses/*.json`, `engine/tools/*.json` | At the time of this scan `load_registry` read each directory and loaded every file in it, so a capability or weakness that nothing names by filename was still loaded, validated and used. The capability folder and the rule packs have since been deleted; `engine/weaknesses/` and `engine/tools/` are still read the same way. |
-| `analyzer-runtime/profiles/live-gated.json`, `static-offline.json` | The runner reads `profiles/<name>.json` from the profile a tool definition names, not by a literal path. |
-| `analyzer-runtime/tests/tool-definitions/isolation-probe.json`, `isolation-probe-db.json` | Loaded by `analyzer-runtime/tests/test_isolation.py` from its `TEST_TOOLS` directory. |
+| `sandbox/profiles/live-gated.json`, `static-offline.json` | The runner reads `profiles/<name>.json` from the profile a tool definition names, not by a literal path. |
+| `sandbox/tests/tool-definitions/isolation-probe.json`, `isolation-probe-db.json` | Loaded by `sandbox/tests/test_isolation.py` from its `TEST_TOOLS` directory. |
 | `frontend/src/api/client.test.ts`, `frontend/src/app/app.test.tsx` | vitest collects them by pattern; nothing imports a test file. |
 | `backend/migrations/script.py.mako` | Alembic's template for `alembic revision`; referenced by configuration, not by code. |
 | `start.ps1`, `stop.ps1` | Windows equivalents of `start.sh` and `stop.sh`; unused on this machine, not unused in the project. |

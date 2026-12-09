@@ -9,7 +9,7 @@ Backends: bubblewrap (rootless Linux namespaces, the default) and rootless Podma
 without root, ADR-040). The operator picks one with TRACEX_ANALYZER_BACKEND ("bwrap" or "podman"); a request
 cannot choose. Both take the same registered tool, profile and limits and return the same result.
 
-Isolation applied (each is verified by analyzer-runtime/tests/test_isolation.py):
+Isolation applied (each is verified by sandbox/tests/test_isolation.py):
   * new user, pid, ipc, uts, cgroup and network namespaces; no network interface but loopback-less lo
   * read-only root (only selected system dirs are bound), read-only source and rules
   * private tmpfs for /tmp and $HOME; one writable scratch dir for outputs

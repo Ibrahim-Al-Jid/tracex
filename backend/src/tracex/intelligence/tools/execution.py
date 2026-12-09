@@ -156,7 +156,7 @@ def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None
 
     The path it returns is inside the sandbox, not in the repository. ``/work/rules`` is the mount:
     ``applicability.assemble_rule_dir`` copies each covered check's rules into ``<dest>/<check_id>/``, and
-    ``analyzer-runtime/runner/runner.py`` read-only binds that dest at ``/work/rules``, so what the tool opens is that
+    ``sandbox/runner/runner.py`` read-only binds that dest at ``/work/rules``, so what the tool opens is that
     check's own copy of the file.
     """
     name = tool.get("config_file")
@@ -214,7 +214,7 @@ def run_registered_tool(
     config_check, config_path = "", ""
     if tool.get("config_file"):
         config_check, config_path = resolve_config(reg, tool, checks)
-    runner = repo / "analyzer-runtime" / "runner" / "runner.py"
+    runner = repo / "sandbox" / "runner" / "runner.py"
     with ExitStack() as stack:
         out_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="tx-out-"))
         req = stack.enter_context(tempfile.NamedTemporaryFile("w", suffix=".json"))

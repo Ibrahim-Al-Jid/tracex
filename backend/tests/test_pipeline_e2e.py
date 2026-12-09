@@ -204,7 +204,7 @@ def test_semgrep_memory_starvation_is_reported_with_its_cause(tmp_path) -> None:
         "rules_dir": str(repo / "engine/checks/CAP-WK-001-express-session/rules"), "output_dir": str(out),
         "tool_root": str(TOOL_ROOT),
         "targets": ["app.js"], "limits": {"memory_bytes": 1_073_741_824}}))
-    proc = subprocess.run([sys.executable, str(repo / "analyzer-runtime/runner/runner.py"), "--request", str(req)],
+    proc = subprocess.run([sys.executable, str(repo / "sandbox/runner/runner.py"), "--request", str(req)],
                           capture_output=True, text=True, check=False, timeout=120)
     res = json.loads(proc.stdout.strip().splitlines()[-1])
     assert res["status"] == "failed" and res["exit_code"] == 2

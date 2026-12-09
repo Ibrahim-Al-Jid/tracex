@@ -158,7 +158,7 @@ def test_a_marked_paragraph_does_not_exempt_the_next_one(tree: Path) -> None:
 
 
 def test_a_design_chapter_names_the_intended_layout(tree: Path) -> None:
-    write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `analyzer-runtime/images/` and `engine/checks/`.\n")
+    write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `sandbox/images/` and `engine/checks/`.\n")
     assert run(tree) == 0
 
 

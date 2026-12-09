@@ -60,7 +60,7 @@ ROOT = Path(__file__).resolve().parents[1]
 #: A reference is checked when its first segment is one of these. The list holds the roots a document may name, not the
 #: ones that exist today: `apps` and `frontend` are both here so the rename cannot leave either half stale.
 ROOTS = frozenset({
-    ".github", "analyzer-runtime", "apps", "backend", "capabilities", "configs", "contracts", "docs", "engine",
+    ".github", "sandbox", "apps", "backend", "capabilities", "configs", "contracts", "docs", "engine",
     "frontend", "knowledge", "loadtest", "rules", "scripts", "tests", "tool-definitions", "TraceX_Blueprint", "work",
 })
 
@@ -96,7 +96,7 @@ LINK_DEFINITION = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.MUL
 FENCE = re.compile(r"^\s*(```|~~~)")
 #: A document path written in prose, with no markup: `docs/foundation/docker.md`. Only a `.md` path that starts at a
 #: repository root is read, which is the shape a page uses when it tells the reader where to look next.
-BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|engine|scripts|configs|contracts|loadtest|analyzer-runtime)/[\w./-]+\.md)(?![\w/])")
+BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|engine|scripts|configs|contracts|loadtest|sandbox)/[\w./-]+\.md)(?![\w/])")
 
 
 class Problem:

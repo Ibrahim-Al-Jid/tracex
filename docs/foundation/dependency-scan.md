@@ -28,7 +28,7 @@ The rows below describe the original npm integration.
 | Lockfile inventory: package-lock v1-v3, yarn.lock classic and Berry, pnpm-lock v5-v9, and the Python lockfiles | `backend/src/tracex/modules/dependencies/lockfiles.py`, with the file names, the format each is parsed as and the directories to skip read from `engine/ecosystems.json` | written and unit-tested |
 | Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | tested with the real binary: yarn classic, yarn Berry and pnpm v9 vulnerable cases, and a patched yarn clean case |
 | Per-tool normalizer map | `NORMALIZERS` in `intelligence/tools/normalizers/__init__.py` | tested; a registered tool without one fails with `no_normalizer` |
-| Second deterministic tool (TOOL-003 internal checks) | `engine/tools/internal-checks.json`, `analyzer-runtime/checks/internal_checks.py` | ten checks, five on npm packaging and five on PyPI packaging, each with positive and clean fixtures, tested through the sandbox |
+| Second deterministic tool (TOOL-003 internal checks) | `engine/tools/internal-checks.json`, `sandbox/checks/internal_checks.py` | ten checks, five on npm packaging and five on PyPI packaging, each with positive and clean fixtures, tested through the sandbox |
 | Weaknesses and capabilities | WK-002 for advisories, and the packaging weaknesses WK-003 and WK-017 to WK-023; every check's record is in its own folder under `engine/checks/` | the PyPI lockfile check is promoted to supported, the npm one and the packaging checks are implemented |
 
 ## Offline support check (Blueprint 04: "verify the chosen scanner version supports that mode or block the integration")

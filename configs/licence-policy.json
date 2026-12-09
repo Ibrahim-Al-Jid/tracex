@@ -37,7 +37,7 @@
       "source": "https://github.com/google/osv-scanner/blob/main/LICENSE"
     },
     "internal-checks": {
-      "licence": "TraceX-authored (analyzer-runtime/checks/internal_checks.py)",
+      "licence": "TraceX-authored (sandbox/checks/internal_checks.py)",
       "used_as": "standard-library Python script run in the sandbox",
       "source": "this repository"
     },

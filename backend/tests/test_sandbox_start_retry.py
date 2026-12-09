@@ -19,7 +19,7 @@ from tracex.intelligence.tools import execution
 from tracex.intelligence.tools.failure import ToolFailure
 from tracex.intelligence.tools.registry import load_registry
 
-RUNNER = repo_root() / "analyzer-runtime" / "runner" / "runner.py"
+RUNNER = repo_root() / "sandbox" / "runner" / "runner.py"
 
 
 class FakeProcess:

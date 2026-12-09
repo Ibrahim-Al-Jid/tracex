@@ -29,7 +29,7 @@ from tracex.modules.reviews.pipeline import Attempt, process_job
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason=tool_reason("semgrep", bubblewrap=True))
 
-_spec = importlib.util.spec_from_file_location("tx_runner", repo_root() / "analyzer-runtime" / "runner" / "runner.py")
+_spec = importlib.util.spec_from_file_location("tx_runner", repo_root() / "sandbox" / "runner" / "runner.py")
 runner = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
 _spec.loader.exec_module(runner)  # type: ignore[union-attr]
 

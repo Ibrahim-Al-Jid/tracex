@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-RUNNER = REPO / "analyzer-runtime" / "runner" / "runner.py"
+RUNNER = REPO / "sandbox" / "runner" / "runner.py"
 
 pytestmark = [pytest.mark.isolation, pytest.mark.skipif(
     os.environ.get("TRACEX_TEST_BACKEND") != "podman" or not os.environ.get("TRACEX_TEST_TOOL_IMAGE"),
