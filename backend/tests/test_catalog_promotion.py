@@ -9,10 +9,11 @@ outcome, so the checks that keep it honest are written before the growth rather 
    capabilities that are proved by identical input are a merge waiting to happen.
 3. Every capability record names a support state from the ladder, so a typo cannot pass as a promotion.
 
-The next rung is deliberately not asserted here. `integrated`, `functionally_verified` and `supported` are earned with
-a real scan, a `fixed` fixture and a `near_miss` fixture, and those two fixture kinds do not exist yet: requiring them
-now would fail the five records that are supported today, which is the phase 5 promotion rule and not this test. What
-this file does assert is that no record claims a state it has no fixtures for at all.
+4. A state above `implemented` is earned, rung by rung, and the evidence each rung claims is named in one table:
+   `integrated` needs a real run of the pipeline (tests/catalog_evidence.py), `functionally_verified` needs the positive
+   tree repaired, `supported` needs a tree that resembles the defect without being it. A record that claims a rung the
+   tree does not earn fails naming the record and the artifact it is missing, which is the point: the state is a claim
+   about files, and a claim is only reviewable when the file it is missing can be named.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ from __future__ import annotations
 import hashlib
 from collections import defaultdict
 from pathlib import Path
+
+from tests.catalog_evidence import PIPELINE_PROVEN
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.catalog import SUPPORT_STATES, load_registry
@@ -90,6 +93,55 @@ def test_no_two_positive_fixtures_are_the_same() -> None:
     assert not new, "capabilities whose positive fixtures are the same files:\n" + "\n".join(f"  {' = '.join(group)}" for group in new)
     stale = sorted(sorted(group) for group in DUPLICATE_ALLOWLIST - found)
     assert not stale, f"allowlisted duplicates that no longer exist, delete them: {stale}"
+
+
+#: What each rung above `implemented` is earned with, and nothing else. `pipeline_run` is the set in
+#: tests/catalog_evidence.py; the other two are fixture kinds, so a rung names the file that would have to exist for the
+#: claim to be reviewable. A rung is a claim about artifacts on disk, not a stronger word for the one below it.
+RUNG_EVIDENCE: dict[str, tuple[str, ...]] = {
+    "integrated": ("pipeline_run",),
+    "functionally_verified": ("pipeline_run", "fixed"),
+    "supported": ("pipeline_run", "fixed", "near_miss"),
+}
+
+#: The states that claim nothing about a check being written, so no evidence is owed for them.
+CLAIMS_NOTHING = frozenset({"planned", "unsupported"})
+
+
+def _missing_evidence(capability: dict) -> list[str]:
+    """The evidence this record's state claims and the tree does not hold, one name per missing artifact."""
+    missing = []
+    for need in RUNG_EVIDENCE[capability["support_state"]]:
+        if need == "pipeline_run":
+            if capability["id"] not in PIPELINE_PROVEN:
+                missing.append("a run of the pipeline (its id is not in tests/catalog_evidence.py)")
+        elif not _fixture_files(capability, need):
+            missing.append(f"a {need} fixture")
+    return missing
+
+
+def test_a_state_above_implemented_has_the_evidence_it_claims() -> None:
+    """The gate for every rung above `implemented`, naming the record and the artifact it is missing."""
+    claimed = [c for c in REGISTRY.capabilities.values() if c["support_state"] in RUNG_EVIDENCE]
+    assert claimed, "no record claims a state above `implemented`, so there is nothing here to check"
+    unearned = {capability["id"]: _missing_evidence(capability) for capability in claimed}
+    unearned = {cap_id: missing for cap_id, missing in unearned.items() if missing}
+    assert not unearned, "records claiming a state the tree does not earn:\n" + "\n".join(
+        f"  {cap_id} ({REGISTRY.capabilities[cap_id]['support_state']}) is missing {', '.join(missing)}"
+        for cap_id, missing in sorted(unearned.items())
+    )
+
+
+def test_every_state_above_implemented_is_described_by_that_table() -> None:
+    """A state added to the ladder without a line here is a promotion nobody can earn, so the table is closed too."""
+    described = CLAIMS_NOTHING | {"implemented"} | set(RUNG_EVIDENCE)
+    assert set(SUPPORT_STATES) == described, sorted(set(SUPPORT_STATES) ^ described)
+
+
+def test_the_pipeline_proven_set_names_records_that_exist() -> None:
+    """A stale id in the set would let a deleted record keep a proof, and a typo would let a record be promoted on it."""
+    unknown = sorted(PIPELINE_PROVEN - set(REGISTRY.capabilities))
+    assert not unknown, f"listed as pipeline-proven with no record: {unknown}"
 
 
 def test_every_record_names_a_state_on_the_ladder() -> None:

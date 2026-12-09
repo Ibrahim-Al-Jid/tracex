@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
+from tests.catalog_evidence import PIPELINE_PROVEN
 from tests.conftest import _swap_db, alembic_config, run_attempt
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
@@ -133,6 +134,14 @@ def test_every_capability_has_both_fixtures():
         assert {"positive", "clean"} <= set(cap.get("fixtures", {})), f"{cap['id']} needs a positive and a clean fixture"
 
 
+def test_every_capability_the_pipeline_proved_is_one_this_suite_runs():
+    """The set a promotion reads is the set this suite runs, so an id added there cannot be a claim with nothing behind
+    it: a capability in the set has to be in the registry with the two fixtures the run needs."""
+    for cap_id in sorted(PIPELINE_PROVEN):
+        assert cap_id in REGISTRY.capabilities, f"{cap_id} is listed as pipeline-proven and is not a record"
+        assert {"positive", "clean"} <= set(REGISTRY.capabilities[cap_id].get("fixtures", {})), cap_id
+
+
 def test_every_kind_the_suite_runs_is_a_kind_a_record_may_declare():
     """A kind this suite runs and the loader refuses is a tree nobody can ship; a kind it does not run is a tree nobody
     looked at, so the run list is held to the loader's closed vocabulary here rather than discovered at a promotion."""
@@ -143,11 +152,10 @@ def test_every_kind_the_suite_runs_is_a_kind_a_record_may_declare():
 #: nothing for the advisory check to resolve, osv-scanner says so by exiting 128, and the run reports that as a failed
 #: check rather than a skip: a security scanner does not call an unchecked dependency scan completed. The run stays
 #: partial, and the reason has to be named in the report, not just the state.
-#: The capabilities whose `supported` state this suite proves end to end: their positive fixture has to publish a
-#: `validated` finding at E3. A promotion adds its id here in the same change, which is what makes the claim testable.
-E3_PROVEN = {"CAP-WK-001-express-session", "CAP-WK-002-pypi-lockfile",
-             "CAP-WK-025-aws-access-token", "CAP-WK-017-npm-non-registry-dependency",
-             "CAP-WK-016-cors-any-origin-credentials"}
+#: The capabilities this suite proves end to end: their positive fixture has to publish a `validated` finding at E3.
+#: The set lives in tests/catalog_evidence.py because the promotion test reads it too: a record above `implemented` is
+#: refused unless its id is here, so the proof and the claim are the same list rather than two that agree today.
+E3_PROVEN = PIPELINE_PROVEN
 
 PARTIAL_BY_DESIGN = {
     ("CAP-WK-023-pypi-non-registry-dependency", "positive"): (
