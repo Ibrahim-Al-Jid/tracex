@@ -194,7 +194,8 @@ def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_n
     assert state == "completed" and rep["findings"] == []
     # a repository with no JavaScript: the Semgrep checks have nothing in a supported language, the package.json
     # check has no package.json, and the dependency task is skipped for want of a lockfile (R1.2 C3/C4, C6).
-    # gitleaks reads every file whatever the language, so the two secrets checks execute on this tree as well.
+    # gitleaks reads every file whatever the language, so the two secrets checks execute on this tree as well, and the
+    # phase-5 checks that read Python files execute on it too: their applicability is the language, and this tree is in it.
     expected = {
         "CAP-WK-001-express-session": "not_applicable",
         "CAP-WK-014-express-session-httponly": "not_applicable",
@@ -208,6 +209,28 @@ def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_n
         "CAP-WK-019-npm-insecure-npmrc": "not_applicable",
         "CAP-WK-025-aws-access-token": "executed",
         "CAP-WK-025-generic-api-key": "executed",
+        "CAP-WK-004-tls-verification-disabled": "executed",
+        "CAP-WK-005-sql-built-from-strings": "executed",
+        "CAP-WK-006-shell-command-from-strings": "executed",
+        "CAP-WK-007-unsafe-deserialisation": "executed",
+        "CAP-WK-008-weak-hash-for-password": "executed",
+        "CAP-WK-009-jwt-signature-not-verified": "executed",
+        "CAP-WK-010-predictable-temporary-file": "executed",
+        "CAP-WK-011-xml-external-entities": "executed",
+        "CAP-WK-024-dynamic-code-evaluation": "executed",
+        "CAP-WK-027-world-writable-path": "executed",
+        "CAP-WK-029-template-from-a-value": "executed",
+        "CAP-WK-030-html-marked-safe": "executed",
+        "CAP-WK-031-csrf-protection-disabled": "executed",
+        "CAP-WK-032-deprecated-tls-wrapper": "executed",
+        "CAP-WK-033-server-bound-to-all-interfaces": "executed",
+        "CAP-WK-034-redirect-to-request-value": "executed",
+        "CAP-WK-035-weak-tls-protocol": "executed",
+        "CAP-WK-036-assert-as-a-check": "executed",
+        "CAP-WK-037-file-opened-from-request-value": "executed",
+        "CAP-WK-038-sqlalchemy-text-from-a-value": "executed",
+        "CAP-WK-039-flask-secret-key-literal": "executed",
+        "CAP-WK-040-committed-basic-auth": "executed",
     }
     assert {cid: cov[cid][0] for cid in expected} == expected
     assert all(v[0] == "not_applicable" for cid, v in cov.items() if cid not in expected)

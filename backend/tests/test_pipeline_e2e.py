@@ -111,9 +111,11 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         # the fixture imports express-session and nothing else: both session-cookie checks ran, and the checks for the
         # other middleware are not applicable, each with the package it would need named in the reason (R1.2 C6).
         # The two secrets checks apply to every file and gitleaks reads the whole tree, so they run here too (PR 3).
+        # The shell-command check reads JavaScript as well as Python, so it applies to this fixture and runs (phase 5).
         executed = {check for check, (state, _) in cov.items() if state == "executed"}
         assert executed == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly",
-                           "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"}
+                           "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key",
+                           "CAP-WK-006-shell-command-from-strings"}
         assert cov["CAP-WK-001-express-session"] == ("executed", None)
         assert cov["CAP-WK-015-errorhandler-unconditional"][0] == "not_applicable"
         assert "errorhandler" in cov["CAP-WK-015-errorhandler-unconditional"][1]
