@@ -1,5 +1,6 @@
 """Discover text models with the account's provider credentials."""
 
+import logging
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -13,6 +14,8 @@ from tracex.intelligence.models.providers import (
     Provider,
 )
 from tracex.intelligence.models.selector import ModelProfile
+
+log = logging.getLogger(__name__)
 
 
 async def discover(adapter: Provider, key: str, timeout: float, defaults: ModelProfile) -> dict[str, ModelProfile] | None:
@@ -39,7 +42,7 @@ async def discover(adapter: Provider, key: str, timeout: float, defaults: ModelP
                     or "text" not in (architecture.get("output_modalities") or [])
                     or model in {"openrouter/auto", "openrouter/free"}):
                 continue
-            profiles[model] = priced(base, item.get("pricing"))
+            profiles[model] = priced(base, item.get("pricing"), model)
         return profiles
     if isinstance(adapter, OpenAIProvider):
         async with adapter.client(key, timeout) as client:
@@ -60,7 +63,13 @@ async def discover(adapter: Provider, key: str, timeout: float, defaults: ModelP
     return {model: base for model in models if 0 < len(model) <= 200}
 
 
-def priced(profile: ModelProfile, pricing: Any) -> ModelProfile:
+def priced(profile: ModelProfile, pricing: Any, model: str = "") -> ModelProfile:
+    """The profile with the provider's own per-token rates, or the unpriced profile when the listing cannot be trusted.
+
+    A listing that names a charge per request, a negative or non-finite rate, or no usable rate leaves the model
+    unpriced, so its calls record no cost. A listing that carried pricing and was refused says so in the log: the
+    model is still offered, and a reader of the usage table should be able to find out why it shows no cost.
+    """
     if not isinstance(pricing, dict):
         return profile
     try:
@@ -68,8 +77,13 @@ def priced(profile: ModelProfile, pricing: Any) -> ModelProfile:
         completion = Decimal(str(pricing["completion"]))
         request = Decimal(str(pricing.get("request", 0)))
     except (KeyError, InvalidOperation):
+        log.warning("Model %s is left unpriced: its listing has no readable prompt and completion rates", model)
         return profile
-    if not all(price.is_finite() and price >= 0 for price in (prompt, completion, request)) or request != 0:
+    if not all(price.is_finite() and price >= 0 for price in (prompt, completion, request)):
+        log.warning("Model %s is left unpriced: its listing carries a negative or non-finite rate", model)
+        return profile
+    if request != 0:
+        log.warning("Model %s is left unpriced: its listing charges per request, which the cost record does not carry", model)
         return profile
     return profile.model_copy(update={"input_cost_per_million_tokens": prompt * 1_000_000,
                                       "output_cost_per_million_tokens": completion * 1_000_000})
