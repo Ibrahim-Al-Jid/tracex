@@ -7,7 +7,8 @@ remain were invisible to it. It is now one rule table over nine layers (core, se
 deterministic, modules, agents, engine, and the api/bootstrap/worker edge), each with the prefixes it may import, and
 every number in it is the AST walk's number on this tree: core, seam, security and infrastructure make no forbidden edge
 at all (Count A is zero), and the rest are named one pair at a time with a reason and a fix, pinned by size at 16
-engine-to-agents pairs across 4 files, 5 modules-to-agents, 5 agents-to-modules and 3 deterministic-to-modules. The
+engine-to-agents pairs across 4 files (the plan wrote 20 and the measurement before the model types moved was 18;
+the ten names that moved to core took two of those pairs with them, so the pin follows the walk), 5 modules-to-agents, 5 agents-to-modules and 3 deterministic-to-modules. The
 engine's reach into the agent side is reported rather than allowed, which is what makes the seam's job measurable.
 `tracex.modules.risk` counts as deterministic by code, so the risk policy is placed rather than excepted.
 

@@ -157,6 +157,11 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
 }
 
 #: Pinned sizes, one per rule, so an exception cannot be added by editing a set: the number is what review reads.
+#:
+#: The engine-to-agents entry is 16 and that is the number to keep. The plan wrote 20, and the measurement before the
+#: model types moved was 18; the ten names in `tracex.core.model_contracts` took two of those pairs with them, because
+#: `engine/state.py` and `engine/stages/specialist.py` read `StaticFallback` from the agent side and read it from core
+#: now. A number the instrument reproduces beats a number the plan wrote, so the pin follows the walk.
 COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 5, "agents->modules": 5, "deterministic->modules": 3}
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
