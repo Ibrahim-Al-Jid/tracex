@@ -136,10 +136,8 @@ shares one bucket.
 
 <!-- /generated: authorization-matrix -->
 
-## Coverage matrix
-
-Generated from the engine and owned by the evidence work: its generator writes between the two markers and nothing
-between them is edited by hand.
+The coverage matrix below is generated from the engine and owned by the evidence work: its generator writes between
+the two markers and nothing between them is edited by hand.
 
 <!-- generated: coverage-matrix -->
 ## Coverage matrix
