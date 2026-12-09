@@ -11,12 +11,15 @@ function NavRow({
   to,
   icon: Icon,
   children,
+  name,
   collapsed,
   onNavigate,
 }: {
   to: string;
   icon: typeof FolderKanban;
   children: string;
+  /** The accessible name, when the visible label alone would repeat another link's name. */
+  name?: string;
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
@@ -27,6 +30,7 @@ function NavRow({
   return (
     <Link
       to={to}
+      aria-label={name}
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
       title={collapsed ? children : undefined}
@@ -89,7 +93,7 @@ export function SidebarContent({
         <NavRow to="/home" icon={House} collapsed={collapsed} onNavigate={onNavigate}>Home</NavRow>
         <NavRow to="/home/projects" icon={FolderKanban} collapsed={collapsed} onNavigate={onNavigate}>Projects</NavRow>
         <NavRow to="/models" icon={Network} collapsed={collapsed} onNavigate={onNavigate}>Models</NavRow>
-        <NavRow to="/settings" icon={Settings2} collapsed={collapsed} onNavigate={onNavigate}>Settings</NavRow>
+        <NavRow to="/settings" icon={Settings2} name="Account settings" collapsed={collapsed} onNavigate={onNavigate}>Settings</NavRow>
       </nav>
 
       <section aria-label="Projects" className="mt-5 flex min-h-0 flex-1 flex-col">
