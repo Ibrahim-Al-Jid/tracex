@@ -114,4 +114,14 @@ describe("project navigation", () => {
     expect(within(screen.getByRole("region", { name: "Projects" })).getByRole("link", { name: "Project settings" })).toHaveAttribute("href", "/projects/p1/settings");
     expect(within(screen.getByRole("region", { name: "Projects" })).getByRole("link", { name: "Import from GitHub" })).toHaveAttribute("href", "/projects/p1/intake");
   });
+
+  it("gives the rail's settings link a name of its own", async () => {
+    setup("/projects/p1/overview", shell);
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Alpha" }));
+    const rail = within(screen.getByRole("navigation", { name: "Primary" }));
+    expect(rail.getByRole("link", { name: "Account settings" })).toHaveAttribute("href", "/settings");
+    expect(within(screen.getByRole("region", { name: "Projects" })).getByRole("link", { name: "Project settings" })).toHaveAttribute("href", "/projects/p1/settings");
+    // A short "Settings" would read as the start of "Project settings" in a link list, for a screen reader as much as a locator.
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+  });
 });

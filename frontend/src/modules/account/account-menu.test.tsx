@@ -86,7 +86,8 @@ describe("the account menu", () => {
   it("provides Settings in both navigation and the account menu", async () => {
     setup();
     await accountButton();
-    expect(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+    // The rail link is the account's settings; the visible label stays short, the name says whose.
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name: "Account settings" })).toHaveAttribute("href", "/settings");
     await userEvent.click(await accountButton());
     expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
   });
