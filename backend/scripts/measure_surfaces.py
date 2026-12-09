@@ -28,7 +28,7 @@ import uuid
 import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +43,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, event, text
-from sqlalchemy.engine import make_url
 
 BACKEND = Path(__file__).resolve().parents[1]
 ORIGIN = "https://localhost"
@@ -90,7 +89,7 @@ class Counter:
     def tables(self) -> dict[str, int]:
         counts: dict[str, int] = {}
         for statement in self.statements:
-            for word, following in zip(statement.lower().split(), statement.lower().split()[1:]):
+            for word, following in zip(statement.lower().split(), statement.lower().split()[1:], strict=False):
                 if word in ("from", "into", "update", "join") and following[:1].isalpha():
                     name = following.strip('"(),;')
                     counts[name] = counts.get(name, 0) + 1
@@ -256,15 +255,15 @@ def run(args: argparse.Namespace) -> list[dict[str, Any]]:
                 return lambda: client.put(path, content=content, headers={**headers,
                                                                          "Idempotency-Key": uuid.uuid4().hex})
 
-            rows.append(_measure("project list (50 per page, %d projects)" % args.projects,
+            rows.append(_measure(f"project list (50 per page, {args.projects} projects)",
                                  get("/v1/projects?limit=50"), 30, counter))
             rows.append(_measure("scan list (50 per page)", get(f"/v1/projects/{project}/scans?limit=50"), 30, counter))
             rows.append(_measure("scan status", get(f"/v1/projects/{project}/scans/{scan}/status"), 30, counter))
-            rows.append(_measure("findings page (50 per page, %d findings in the run)" % args.findings,
+            rows.append(_measure(f"findings page (50 per page, {args.findings} findings in the run)",
                                  get(f"/v1/projects/{project}/scans/{scan}/findings?limit=50"), 30, counter))
-            rows.append(_measure("evidence page (50 per page, %d evidence rows in the run)" % args.evidence,
+            rows.append(_measure(f"evidence page (50 per page, {args.evidence} evidence rows in the run)",
                                  get(f"/v1/projects/{project}/scans/{scan}/evidence?limit=50"), 30, counter))
-            rows.append(_measure("inventory page (50 per page, %d files in the snapshot)" % args.files,
+            rows.append(_measure(f"inventory page (50 per page, {args.files} files in the snapshot)",
                                  get(f"/v1/projects/{project}/artifacts/{version}/inventory?limit=50"), 30, counter))
             rows.append(_measure("inventory page (5 per page, same snapshot)",
                                  get(f"/v1/projects/{project}/artifacts/{version}/inventory?limit=5"), 20, counter))
@@ -309,7 +308,6 @@ def _first_asset(engine: Engine, project: str) -> str:
 
 def _claim(engine: Engine, leases: Any, ids: dict[str, Any]) -> None:
     """One queued job, claimed once: the statement a worker runs when it asks for work."""
-    from tracex.modules.reviews import service as reviews
 
     with engine.begin() as c:
         run = c.execute(text("SELECT id, project_id, review_id FROM review_runs ORDER BY id LIMIT 1")).one()
@@ -332,8 +330,8 @@ def _environment(url: str, args: argparse.Namespace) -> list[tuple[str, str]]:
         ("Pool", "SQLAlchemy default (pool_size 5, max_overflow 10)"),
         ("Volume", f"{args.projects} projects, {args.runs} runs each, {args.findings} findings and {args.evidence} "
                    f"evidence rows per run, {args.files} files per snapshot"),
-        ("Method", f"in-process TestClient, sequential, median of the iterations column; statements counted with a "
-                   f"SQLAlchemy before_cursor_execute listener on the same engine"),
+        ("Method", "in-process TestClient, sequential, median of the iterations column; statements counted with a "
+                   "SQLAlchemy before_cursor_execute listener on the same engine"),
     ]
 
 
