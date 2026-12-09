@@ -176,6 +176,17 @@ def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None
     return check_id, f"/work/rules/{check_id}/{name}"
 
 
+def runner_limits(limits: Limits) -> dict[str, int]:
+    """The limits one run hands the sandbox, named the way the runner reads them.
+
+    The runner also reads ``scratch_bytes`` and ``max_output_bytes``; neither is sent here, so the runner falls back to
+    its own default for both. That is the gap recorded in the BE-03 report rather than a decision made here: sending
+    them would enforce a cap the current runs do not have, which is a change in what a scan can do.
+    """
+    return {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
+            "max_processes": limits.analyzer_max_processes}
+
+
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
@@ -232,8 +243,7 @@ def run_registered_tool(
                 # The one config this run hands the tool, resolved from the checks it covers. The runner substitutes it
                 # into argv; a definition asking for a placeholder the runner does not know fails when it is loaded.
                 "args": {"{config}": config_path} if config_path else {},
-                "limits": {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
-                           "max_processes": limits.analyzer_max_processes},
+                "limits": runner_limits(limits),
             },
             req,
         )
