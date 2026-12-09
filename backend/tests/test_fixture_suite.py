@@ -29,7 +29,7 @@ from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import repo_root
-from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.catalog import FIXTURE_KINDS, load_registry
 from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
@@ -45,8 +45,13 @@ if (os.environ.get("TRACEX_REQUIRE_SEMGREP") == "1" or os.environ.get("CI") == "
 pytestmark = pytest.mark.skipif(not HAVE_TOOLS, reason=tool_reason("semgrep", bubblewrap=True))
 
 REGISTRY = load_registry()
+#: The kinds the suite runs, and what each one must produce: a positive fixture must report, and every other kind here
+#: must stay quiet. `fixed` and `near_miss` are the two that make a support state earned rather than typed - the repair
+#: of the positive tree, and a lookalike that is not the defect - so they are run as trees the check must not fire on.
+QUIET_KINDS = ("clean", "fixed", "near_miss")
+RUN_KINDS = ("positive", *QUIET_KINDS)
 CASES = [(cap["id"], kind, cap["fixtures"][kind]) for cap in sorted(REGISTRY.capabilities.values(), key=lambda c: c["id"])
-         for kind in ("positive", "clean") if kind in cap.get("fixtures", {})]
+         for kind in RUN_KINDS if kind in cap.get("fixtures", {})]
 
 
 def _zip_dir(d: Path) -> bytes:
@@ -128,6 +133,12 @@ def test_every_capability_has_both_fixtures():
         assert {"positive", "clean"} <= set(cap.get("fixtures", {})), f"{cap['id']} needs a positive and a clean fixture"
 
 
+def test_every_kind_the_suite_runs_is_a_kind_a_record_may_declare():
+    """A kind this suite runs and the loader refuses is a tree nobody can ship; a kind it does not run is a tree nobody
+    looked at, so the run list is held to the loader's closed vocabulary here rather than discovered at a promotion."""
+    assert set(RUN_KINDS) <= set(FIXTURE_KINDS), sorted(set(RUN_KINDS) - set(FIXTURE_KINDS))
+
+
 #: The one fixture whose run cannot complete, and why. A Python project whose requirements file pins no version has
 #: nothing for the advisory check to resolve, osv-scanner says so by exiting 128, and the run reports that as a failed
 #: check rather than a skip: a security scanner does not call an unchecked dependency scan completed. The run stays
@@ -172,7 +183,7 @@ def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, f
                 f"{cap_id} is listed as proving E3, so its positive fixture has to publish a `validated` finding: "
                 + repr([(f["weakness_id"], f["validation_state"]) for f in mine]))
     else:
-        assert not mine, f"{cap_id}: clean fixture produced {len(mine)} finding(s)"
+        assert not mine, f"{cap_id}: {kind} fixture produced {len(mine)} finding(s)"
     assert payload["code_index"]["files"] >= 1  # an empty result always comes with an inventory
 
 

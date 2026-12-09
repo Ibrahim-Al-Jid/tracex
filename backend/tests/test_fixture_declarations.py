@@ -24,6 +24,15 @@ def test_an_unknown_fixture_kind_is_an_error(tmp_path: Path) -> None:
     assert "partial" in FIXTURE_KINDS
 
 
+def test_the_two_earned_kinds_are_kinds_the_loader_knows() -> None:
+    """`fixed` and `near_miss` are what a state above `implemented` is earned with, so the loader has to accept them.
+
+    A kind the loader rejects is a fixture nobody can declare, and a kind the suite never runs is a tree nobody looked
+    at. The two lists are checked against each other in the suite, where the kinds it runs are named.
+    """
+    assert {"fixed", "near_miss"} <= set(FIXTURE_KINDS)
+
+
 def test_a_fixture_path_that_climbs_out_of_the_check_folder_is_an_error(tmp_path: Path) -> None:
     folder = tree(tmp_path)
     elsewhere = tmp_path / "catalog" / "checks" / "CAP-WK-001-other" / "fixtures" / "clean"
