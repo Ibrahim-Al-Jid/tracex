@@ -57,6 +57,9 @@ cd backend && python -m pytest tests -q           # backend suite
 cd ../frontend && npm test && npm run build       # web suite and build
 ```
 
+The backend suite is run as `python -m pytest`, not as `pytest`: the tests import from `tests.*`, which resolves only
+when the working directory is on the path. [docs/quality.md](docs/quality.md) has the detail.
+
 Some test modules run the real analyser in the sandbox. They need bubblewrap and Semgrep 1.187.0 and are skipped, not
 failed, without them, so a fresh clone is green on a machine that has neither:
 

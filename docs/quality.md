@@ -40,6 +40,15 @@ runs. The tool tests are split the other way, by file, because each part pays th
 selection is `grep -rlE 'needs_tools|importorskip|shutil\.which' tests/*.py`, so a new file that mentions any of those
 three joins that job whether or not it needs a binary.
 
+### Running the suite locally
+
+The suite is run as `python -m pytest` from `backend/`, not as the `pytest` console script. 101 of the files import
+from `tests.*` (`test_api_flow` 42 times, `helpers` 38, `conftest` 30, `test_foundation_units` 29,
+`test_pipeline_e2e` 18), and `tests` is a PEP 420 namespace package with no `__init__.py`, so it resolves only because
+`python -m pytest` puts the working directory on the path. Run the console script instead and collection fails with
+`ModuleNotFoundError: No module named 'tests'`. Both were measured on `895622f`. The rest of the command, including
+the analyzer binaries that some modules want, is in the [README](../README.md).
+
 ### What a green run does not prove
 
 - **A skip is only as good as the gate that reads it.** `scripts/check_skips.py` fails a shard when a skip reason names
@@ -57,11 +66,6 @@ three joins that job whether or not it needs a binary.
 - **A local run is not the CI environment.** Without the analyzer binaries a local run skips 201 tests across the twenty
   files that ask for one (178 of them for a missing semgrep or bubblewrap, 23 for a missing credential), where CI runs
   the first group. Numbers from a local run and numbers from CI are only comparable when the tools are installed.
-- **The suite only collects under `python -m pytest` from `backend/`.** 101 of the files import from `tests.*`
-  (`test_api_flow` 42 times, `helpers` 38, `conftest` 30, `test_foundation_units` 29, `test_pipeline_e2e` 18), and
-  `tests` is a namespace package that resolves only because `python -m pytest` puts the working directory on the path.
-  Running the `pytest` console script instead fails at collection: `ModuleNotFoundError: No module named 'tests'`.
-  Both were measured on `895622f`.
 
 ## Grouping the test suite by domain: the plan, with the moves held
 
