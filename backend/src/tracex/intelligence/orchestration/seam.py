@@ -35,9 +35,9 @@ from tracex.intelligence.agents.runtime import GenerateFn, RunModel
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, GenerationResponse
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
+from tracex.intelligence.orchestration.contracts import SpecialistSeam
 from tracex.modules.model_connections import selection
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
-from tracex.modules.reviews.analysis import SpecialistSeam
 
 
 def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnection, *, project_id: Any, run_id: Any,
