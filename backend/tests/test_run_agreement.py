@@ -36,8 +36,8 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.agents.runtime import GenerationResponse, RunModel
-from tracex.intelligence.orchestration.contracts import SpecialistSeam
 from tracex.intelligence.tools.registry import load_registry
+from tracex.modules.reviews.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
