@@ -53,7 +53,7 @@ DETERMINISTIC = (
 DRIVER = (
     "tracex.modules.reviews.pipeline",
     "tracex.engine.analysis",
-    "tracex.modules.reviews.stages",
+    "tracex.engine.state",
     "tracex.engine.static_run",
     "tracex.engine.checkpoints",
     "tracex.engine.recovery",
@@ -79,8 +79,8 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # The stage vocabulary is the driver's, and the two feature modules that report a run's progress read it from there.
         # Both lines go in phase 3, where `stages.py` becomes `engine/state.py`: one phase, not two, because the edge is
         # about which part owns the vocabulary, not about who imports it.
-        ("module->driver", "tracex.modules.reviews.service", "tracex.modules.reviews.stages"),
-        ("module->driver", "tracex.modules.reviews.status", "tracex.modules.reviews.stages"),
+        ("module->driver", "tracex.modules.reviews.service", "tracex.engine.state"),
+        ("module->driver", "tracex.modules.reviews.status", "tracex.engine.state"),
     }
 )
 

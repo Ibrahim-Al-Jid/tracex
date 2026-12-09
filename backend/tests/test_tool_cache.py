@@ -24,7 +24,7 @@ from tracex.modules.projects.purge import purge_project
 from tracex.modules.reviews import pipeline
 from tracex.deterministic.dispatch import tool_cache
 from tracex.modules.reviews.pipeline import Attempt, process_job
-from tracex.modules.reviews.stages import REPORT
+from tracex.engine.state import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 PROJECT = uuid.UUID("11111111-1111-1111-1111-111111111111")

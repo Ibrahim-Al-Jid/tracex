@@ -13,7 +13,8 @@ import pytest
 from sqlalchemy import text
 from tests.test_worker_attempts import T0, _queued, env  # noqa: F401
 
-from tracex.modules.reviews import pipeline, stages
+from tracex.modules.reviews import pipeline
+from tracex.engine import state
 
 
 def _row(eng, job, stage_id: str):  # type: ignore[no-untyped-def]
@@ -26,16 +27,16 @@ def _row(eng, job, stage_id: str):  # type: ignore[no-untyped-def]
 
 def _move(eng, job, stage_id: str, state: str, at=None, reason: str | None = None) -> None:  # type: ignore[no-untyped-def]
     with eng.begin() as c:  # type: ignore[union-attr]
-        stages.move(c, job.project_id, job.run_id, stage_id, state, at or T0, reason)
+        state.move(c, job.project_id, job.run_id, stage_id, state, at or T0, reason)
 
 
 def test_the_table_covers_every_persisted_state() -> None:
     """A state with no row in the table would be a state nothing can move into or out of, silently."""
-    assert set(stages.STAGE_TRANSITIONS) == set(stages.STAGE_STATES)
-    for targets in stages.STAGE_TRANSITIONS.values():
-        assert targets <= set(stages.STAGE_STATES)
-    for state in stages.TERMINAL_STAGE_STATES:
-        assert stages.STAGE_TRANSITIONS[state] == frozenset(), state
+    assert set(state.STAGE_TRANSITIONS) == set(state.STAGE_STATES)
+    for targets in state.STAGE_TRANSITIONS.values():
+        assert targets <= set(state.STAGE_STATES)
+    for state in state.TERMINAL_STAGE_STATES:
+        assert state.STAGE_TRANSITIONS[state] == frozenset(), state
 
 
 def test_a_stage_runs_and_then_ends(env) -> None:  # noqa: F811
@@ -52,7 +53,7 @@ def test_a_stage_runs_and_then_ends(env) -> None:  # noqa: F811
 def test_a_running_stage_cannot_go_back_to_queued(env) -> None:  # noqa: F811
     eng, job = _queued(env)
     _move(eng, job, "ingest", "running")
-    with pytest.raises(stages.IllegalTransition):
+    with pytest.raises(state.IllegalTransition):
         _move(eng, job, "ingest", "queued")
     assert _row(eng, job, "ingest").state == "running"
 
@@ -83,7 +84,7 @@ def test_a_finished_stage_keeps_its_own_ending(env) -> None:  # noqa: F811
     assert again.ended_at == first.ended_at
     assert again.reason == "static_checks_failed"
 
-    with pytest.raises(stages.IllegalTransition):
+    with pytest.raises(state.IllegalTransition):
         _move(eng, job, "ingest", "failed", T0 + timedelta(seconds=90), "too_late")
     assert _row(eng, job, "ingest").state == "completed"
 
@@ -100,9 +101,9 @@ def test_a_resumed_attempt_re_enters_a_finished_stage_without_rewriting_it(env) 
 
 def test_an_unknown_state_or_stage_is_refused(env) -> None:  # noqa: F811
     eng, job = _queued(env)
-    with pytest.raises(stages.IllegalTransition):
+    with pytest.raises(state.IllegalTransition):
         _move(eng, job, "ingest", "finished")
-    with pytest.raises(stages.IllegalTransition):
+    with pytest.raises(state.IllegalTransition):
         _move(eng, job, "no_such_stage", "running")
 
 
@@ -113,7 +114,7 @@ def test_skip_open_closes_only_what_is_still_open(env) -> None:  # noqa: F811
     _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=5))
     _move(eng, job, "static_analysis", "running")
     with eng.begin() as c:  # type: ignore[union-attr]
-        stages.skip_open(c, job.project_id, job.run_id, T0 + timedelta(seconds=9), "upstream_failed")
+        state.skip_open(c, job.project_id, job.run_id, T0 + timedelta(seconds=9), "upstream_failed")
     assert _row(eng, job, "ingest").state == "completed"
     assert _row(eng, job, "static_analysis").state == "skipped"
     assert _row(eng, job, "report").state == "skipped"
@@ -125,12 +126,12 @@ def test_cancelling_a_run_cancels_only_what_is_still_open(env) -> None:  # noqa:
     _move(eng, job, "ingest", "running")
     _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=5))
     with eng.begin() as c:  # type: ignore[union-attr]
-        stages.cancel_open(c, job.project_id, job.run_id, T0 + timedelta(seconds=9))
+        state.cancel_open(c, job.project_id, job.run_id, T0 + timedelta(seconds=9))
     assert _row(eng, job, "ingest").state == "completed"
     assert _row(eng, job, "static_analysis").state == "cancelled"
 
 
-_ALLOWED_EDGES = sorted((was, now) for was, targets in stages.STAGE_TRANSITIONS.items() for now in targets)
+_ALLOWED_EDGES = sorted((was, now) for was, targets in state.STAGE_TRANSITIONS.items() for now in targets)
 
 
 @pytest.mark.parametrize(("was", "now"), _ALLOWED_EDGES)
@@ -144,7 +145,7 @@ def test_every_edge_the_table_allows_moves_the_row(env, was: str, now: str) -> N
     _move(eng, job, "ingest", now)
     row = _row(eng, job, "ingest")
     assert row.state == now
-    if now in stages.TERMINAL_STAGE_STATES:
+    if now in state.TERMINAL_STAGE_STATES:
         assert row.ended_at is not None
 
 
@@ -161,7 +162,7 @@ def test_a_failure_in_a_stage_that_already_ended_leaves_it_as_it_ended(env) -> N
     _move(eng, job, "static_analysis", "completed", T0 + timedelta(seconds=5))
     before = _row(eng, job, "static_analysis")
     with eng.begin() as c:  # type: ignore[union-attr]
-        stages.fail_and_skip(c, job.project_id, job.run_id, "static_analysis", T0 + timedelta(seconds=9),
+        state.fail_and_skip(c, job.project_id, job.run_id, "static_analysis", T0 + timedelta(seconds=9),
                              "checkpoint_mismatch")
     assert _row(eng, job, "static_analysis") == before, "a finished stage was rewritten by a failure it did not cause"
     assert _row(eng, job, "report").state == "skipped", "the stages after the failure were not closed"

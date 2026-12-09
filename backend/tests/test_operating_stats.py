@@ -8,7 +8,7 @@ from sqlalchemy import text
 from tests.helpers import make_world
 
 from tracex.infrastructure.observability.stats import collect
-from tracex.modules.reviews.stages import REPORT
+from tracex.engine.state import REPORT
 
 NOW = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
 

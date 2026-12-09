@@ -1,4 +1,4 @@
-"""Every write to ``stage_runs`` comes from ``modules/reviews/stages.py``, and the words it writes are that module's.
+"""Every write to ``stage_runs`` comes from ``backend/src/tracex/engine/state.py``, and the words it writes are that module's.
 
 Stage state is written by two processes: the API queues the stages when a scan is created and cancels them, and the
 worker moves them and closes them. If one of those writers keeps its own copy of the vocabulary, changing what a stage
@@ -22,7 +22,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.worker.main import run_once
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "tracex"
-STAGES_MODULE = "modules/reviews/stages.py"
+STAGES_MODULE = "backend/src/tracex/engine/state.py"
 WRITE = re.compile(r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+stage_runs\b", re.IGNORECASE)
 
 

@@ -13,7 +13,7 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import stats
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews.pipeline import Attempt, process_job
-from tracex.modules.reviews.stages import REPORT
+from tracex.engine.state import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,

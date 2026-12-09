@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from tracex.infrastructure.observability import stats
-from tracex.modules.reviews.stages import REPORT
+from tracex.engine.state import REPORT
 
 
 class _Result:

@@ -14,13 +14,13 @@ from tests.test_foundation_units import NOW
 from conftest import alembic_config
 from helpers import make_world
 from tracex.infrastructure.jobs import leases
-from tracex.modules.reviews import stages
+from tracex.engine import state
 from tracex.modules.reviews import status as pub
 
 
 def _row(engine, job, stage_id, *, agent_id=None, unit_id=None, attempt=1, state="completed", reason=None, usage="{}"):
     with engine.begin() as c:
-        stages.ensure(c, job.project_id, job.run_id)
+        state.ensure(c, job.project_id, job.run_id)
         stage = c.execute(text("SELECT id FROM stage_runs WHERE run_id=:r AND stage_id=:s"), {"r": job.run_id, "s": stage_id}).scalar_one()
         c.execute(text("INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,state,reason,usage,agent_id,"
                        "task_key,unit_id,attempt) VALUES (:p,:r,:s,'prof-v1','{}'::jsonb,:st,:re,CAST(:u AS jsonb),:a,:k,:un,:at)"),
