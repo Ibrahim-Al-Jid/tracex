@@ -7,7 +7,6 @@ import logging
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import ExitStack
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
 from time import monotonic
@@ -22,10 +21,6 @@ from tracex.agents.models.contracts import (
     GenerationRequest,
     GenerationResponse,
     Usage,
-    VerificationErrorCode,
-    VerificationResult,
-    VerificationStatus,
-    verification_message,
 )
 from tracex.agents.models.outage import fallback, is_outage
 from tracex.agents.models.providers import (
@@ -43,23 +38,14 @@ from tracex.agents.models.providers import (
     retry_after,
 )
 from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.agents.models.verify import ConnectionVerification
 from tracex.core.errors import Unavailable, Unprocessable
 from tracex.core.limits import Limits
 from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied
 
 log = logging.getLogger(__name__)
 
-VERIFICATION_FAILURES: dict[ErrorCode, tuple[VerificationStatus, VerificationErrorCode]] = {
-    "invalid": ("invalid", "authentication_failed"),
-    "credential_expired": ("invalid", "credential_expired"),
-    "revoked": ("revoked", "credential_revoked"),
-    "rate_limited": ("rate_limited", "rate_limited"),
-    "unavailable": ("unavailable", "provider_unavailable"),
-    "timeout": ("timeout", "verification_timeout"),
-    "malformed_response": ("malformed_response", "malformed_response"),
-    "model_not_available": ("model_not_available", "model_not_available"),
-}
 
 
 #: A usage row is written this many times before the review's budget is stopped.
@@ -111,7 +97,7 @@ class _Dispatch:
     attempts: list[ModelUsageRecord]
 
 
-class ModelGateway:
+class ModelGateway(ConnectionVerification):
     def __init__(self, selector: ModelSelector, secrets: SecretStore, limits: Limits, providers: Iterable[Provider], *,
                  verification_timeout: float = 10, is_current_ready: Callable[[ModelConnection], bool] | None = None,
                  usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> None:
@@ -149,72 +135,6 @@ class ModelGateway:
 
     def new_budget(self) -> ReviewBudget:
         return ReviewBudget(self.limits.model_calls_per_review, self.limits.total_tokens_per_review)
-
-    async def verify(self, connection: ModelConnection) -> VerificationResult:
-        # The key is protected in the log scrubber from the moment it is read until the check ends, so a value
-        # that no pattern knows still cannot reach a log line through a provider's error text.
-        with ExitStack() as guard:
-            return await self._verify(connection, guard)
-
-    async def _verify(self, connection: ModelConnection, guard: ExitStack) -> VerificationResult:
-        started = monotonic()
-
-        def result(status: VerificationStatus, code: VerificationErrorCode | None = None) -> VerificationResult:
-            return VerificationResult(
-                provider=connection.provider, status=status, verified_at=datetime.now(UTC), error_code=code,
-                message=verification_message(status, code), duration_ms=int((monotonic() - started) * 1000),
-            )
-
-        if connection.status == "revoked":
-            return result("revoked", "credential_revoked")
-        profile = self.profile(connection.provider)
-        if profile is None:
-            return result("error", "unsupported_provider")
-        model, settings = next(iter(profile.models.items()))
-        deadline = started + min(self.verification_timeout, settings.timeout_seconds)
-        try:
-            key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, None)
-        except TimeoutError:
-            return result("timeout", "verification_timeout")
-        except KeyError:
-            # The secret is gone or cannot be read: permanent, the key has to be replaced (the same answer the
-            # generation path gives), so the code says so and the message does not promise a retry will help.
-            return result("unavailable", "credential_unavailable")
-        except SecretStoreDenied:
-            # The store refused the deployment's own permission: permanent, nothing wrong with the key, and no retry
-            # can grant access, so it is not the store-outage answer and never carries the key's fault.
-            return result("error", "secret_store_denied")
-        except (OSError, SecretStoreUnavailable):
-            # The store did not answer: transient, and nothing is wrong with the key, so it carries no key fault.
-            return result("unavailable")
-        except Exception as exc:
-            # Everything above covers the store's own answers. What is left came from reading the store too: no
-            # request reached the provider and nothing has shown the key to be wrong, so verification_failed would
-            # claim a verification that never ran and send the user to replace a key that may be fine. The retry
-            # answer is the true one, and the adapter's own failures below are what verification_failed is for.
-            log.warning("Credential read failed during verification: %s", type(exc).__name__)
-            return result("unavailable")
-        guard.enter_context(protect(key))
-
-        adapter = self.providers[connection.provider]
-        for attempt in range(3):
-            try:
-                await _run(lambda: adapter.verify(key, model, deadline - monotonic()), deadline, None)
-            except Exception as exc:
-                error = normalize_error(exc)
-                status, code = VERIFICATION_FAILURES.get(error.code, ("error", "verification_failed"))
-                if status not in {"rate_limited", "unavailable"} or attempt == 2:
-                    return result(status, code)
-                delay = max(0.25 * 2 ** attempt, retry_after(exc))
-                if delay >= deadline - monotonic():
-                    return result(status, code)
-                try:
-                    await _run(partial(asyncio.sleep, delay), deadline, None)
-                except TimeoutError:
-                    return result("timeout", "verification_timeout")
-            else:
-                return result("ready")
-        raise AssertionError("The final verification attempt must return.")
 
     async def _current_ready(self, connection: ModelConnection, deadline: float, cancelled: asyncio.Event | None) -> bool:
         policy = self.is_current_ready
