@@ -28,17 +28,32 @@ PROBES = {"definition", "file", "text"}
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
 
+def _git(*args: str) -> str:
+    """A git command's stdout, or an empty string when git cannot answer."""
+    try:
+        done = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True, check=False)
+    except OSError:
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
 def _removal_commit(row: dict[str, str]) -> str:
-    """The commit that removed the row's symbols, found in history rather than typed into the table."""
+    """The commit that removed the row's symbols, found in history rather than typed into the table.
+
+    Fails closed: a shallow clone, a git that cannot answer, or a search that finds nothing all return an empty
+    string, and the caller treats that as a row it cannot resolve. A row is never allowed to pass because the check
+    could not look.
+    """
+    if _git("rev-parse", "--is-shallow-repository") != "false":
+        return ""
     symbols = [s.strip().strip("`") for s in row["Symbol"].split(",")]
+    found = ""
     for symbol in symbols:
-        found = subprocess.run(
-            ["git", "-C", str(REPO), "log", "-1", "--format=%H", f"-S{symbol}", "--",
-             str(_path_of(row).relative_to(REPO))],
-            capture_output=True, text=True, check=False).stdout.strip()
+        found = _git("log", "-1", "--format=%H", f"-S{symbol}", "--", str(_path_of(row).relative_to(REPO)))
         if not COMMIT.match(found):
             return ""
     return found
+
 
 COLUMNS = ("File and line", "Symbol", "Classification", "Probe", "Reference evidence", "Regression test",
            "Approving side", "Removing commit")
@@ -133,7 +148,8 @@ def test_no_row_is_stale() -> None:
         if commit == "git:removal":
             assert not present, f"{label}: marked removed in history but the symbol is still in the tree"
             resolved = _removal_commit(row)
-            assert resolved, f"{label}: no commit in history removes it, so the row records no removing commit"
+            assert resolved, (f"{label}: cannot resolve the removing commit (shallow history, git unavailable, or "
+                              "no commit in history removes it)")
             continue
         assert COMMIT.match(commit), f"{label}: removing commit {commit!r} is neither pending, git:removal nor a SHA"
         assert not present, f"{label}: marked removed at {commit} but the symbol is still in the tree"
