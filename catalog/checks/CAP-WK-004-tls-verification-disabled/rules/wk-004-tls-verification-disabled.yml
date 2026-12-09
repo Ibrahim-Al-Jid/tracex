@@ -1,0 +1,14 @@
+rules:
+  - id: tracex.wk-004.tls-verification-disabled
+    languages: [python]
+    severity: WARNING
+    message: "An HTTP client is configured to skip certificate verification, so any certificate is accepted. (WK-004, CWE-295)."
+    metadata:
+      weakness_id: WK-004
+      cwe: ["CWE-295"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: $REQ.get(..., verify=False, ...)
+      - pattern: $REQ.post(..., verify=False, ...)
+      - pattern: $REQ.request(..., verify=False, ...)

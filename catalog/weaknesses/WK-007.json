@@ -1,0 +1,24 @@
+{
+  "id": "WK-007",
+  "name": "Untrusted data deserialised with an unsafe loader",
+  "cwe": [
+    "CWE-502"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A deserialiser that can construct arbitrary objects is given data, so the data can decide what runs.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-007.unsafe-deserialisation"
+  ],
+  "capability_refs": [
+    "CAP-WK-007-unsafe-deserialisation"
+  ],
+  "remediation": "Use a safe loader: yaml.safe_load, or a format that cannot construct objects such as json.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

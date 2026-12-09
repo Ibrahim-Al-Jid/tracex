@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-005-sql-built-from-strings",
+  "version": "1",
+  "weakness_id": "WK-005",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-005-sql-built-from-strings.yml": "sha256:92a7d259314ea1ea93f80043ce25f79c6dbcfa37bb022020b65ce1ac6d5b4b9c"
+  },
+  "rule_id": "tracex.wk-005.sql-built-from-strings",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a call named execute on a cursor-like object is read, and only when the statement is built in that call's own arguments. A statement built in a variable and passed in, or a driver that names the method differently, is outside this check."
+  ]
+}

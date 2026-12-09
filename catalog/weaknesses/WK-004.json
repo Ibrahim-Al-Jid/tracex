@@ -1,0 +1,24 @@
+{
+  "id": "WK-004",
+  "name": "TLS certificate verification disabled",
+  "cwe": [
+    "CWE-295"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "An HTTP client is configured to skip certificate verification, so any certificate is accepted.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-004.tls-verification-disabled"
+  ],
+  "capability_refs": [
+    "CAP-WK-004-tls-verification-disabled"
+  ],
+  "remediation": "Leave certificate verification on and fix the trust store or the certificate instead.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

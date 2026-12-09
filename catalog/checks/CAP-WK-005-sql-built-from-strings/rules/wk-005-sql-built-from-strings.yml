@@ -1,0 +1,14 @@
+rules:
+  - id: tracex.wk-005.sql-built-from-strings
+    languages: [python]
+    severity: WARNING
+    message: "A SQL statement is assembled with string formatting or concatenation and executed, so input can change its structure. (WK-005, CWE-89)."
+    metadata:
+      weakness_id: WK-005
+      cwe: ["CWE-89"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: $CUR.execute("..." % $X, ...)
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.execute(f"...{$X}...", ...)

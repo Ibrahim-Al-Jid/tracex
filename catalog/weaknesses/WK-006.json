@@ -1,0 +1,24 @@
+{
+  "id": "WK-006",
+  "name": "Shell command run from a built string",
+  "cwe": [
+    "CWE-78"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A command is run through a shell, or a shell string is built from values, so the values can add commands.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-006.shell-command-from-strings"
+  ],
+  "capability_refs": [
+    "CAP-WK-006-shell-command-from-strings"
+  ],
+  "remediation": "Run the program with an argument list and no shell, and validate the values you pass.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

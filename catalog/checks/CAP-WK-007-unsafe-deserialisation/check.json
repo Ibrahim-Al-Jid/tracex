@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-007-unsafe-deserialisation",
+  "version": "1",
+  "weakness_id": "WK-007",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-007-unsafe-deserialisation.yml": "sha256:986d56a3841e57ba13887196d42dfe92776ed6f19ec423d6bd0f34487eca525d"
+  },
+  "rule_id": "tracex.wk-007.unsafe-deserialisation",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "**/*.py",
+      "*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only yaml.load without a safe loader and pickle.loads are detected. Another unsafe loader, or a deserialiser reached through an alias, is outside this check."
+  ]
+}

@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-007.unsafe-deserialisation
+    languages: [python]
+    severity: WARNING
+    message: "A deserialiser that can construct arbitrary objects is given data, so the data can decide what runs. (WK-007, CWE-502)."
+    metadata:
+      weakness_id: WK-007
+      cwe: ["CWE-502"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: yaml.load($X)
+      - pattern: yaml.load($X, Loader=yaml.Loader)
+      - pattern: yaml.load($X, Loader=yaml.UnsafeLoader)
+      - pattern: pickle.loads($X)

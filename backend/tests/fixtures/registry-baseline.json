@@ -298,6 +298,176 @@
       "version": "1",
       "weakness_id": "WK-003"
     },
+    "CAP-WK-004-tls-verification-disabled": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "client.py": "f675a2ec8cd1cef4082dd683ecf98ddaaa3ce0c08dd11b22a29a0c4e29396efd"
+        },
+        "positive": {
+          "client.py": "1897e11bad11b5d9136ded9aa8c4ae9fbbaeba14b7375891553cb88021d48981"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-004-tls-verification-disabled",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a requests call that passes the literal verify=False keyword is detected. Verification turned off on a session object, or through a client other than requests, is outside this check."
+      ],
+      "rule_files": {
+        "wk-004-tls-verification-disabled.yml": "4960c63c5bdd02cd297d708db47be7e9f6111af70d97510bd37b495738618360"
+      },
+      "rule_id": "tracex.wk-004.tls-verification-disabled",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-004"
+    },
+    "CAP-WK-005-sql-built-from-strings": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "query.py": "79a78caa1714795c52739108c76d61f1299ff175b0c7808182b613b42a0cd0b4"
+        },
+        "positive": {
+          "query.py": "7e5436b5a95a7669188409ca9bc2051785e0f95316bfa130773bbc41b04ff367"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-005-sql-built-from-strings",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a call named execute on a cursor-like object is read, and only when the statement is built in that call's own arguments. A statement built in a variable and passed in, or a driver that names the method differently, is outside this check."
+      ],
+      "rule_files": {
+        "wk-005-sql-built-from-strings.yml": "92a7d259314ea1ea93f80043ce25f79c6dbcfa37bb022020b65ce1ac6d5b4b9c"
+      },
+      "rule_id": "tracex.wk-005.sql-built-from-strings",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-005"
+    },
+    "CAP-WK-006-shell-command-from-strings": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "**/*.js",
+          "**/*.py",
+          "*.js",
+          "*.py"
+        ],
+        "requires_languages": [
+          "python",
+          "javascript"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "run.js": "4d9581f20fcbafb039975e663653a3e2de6bae1886827ee4e82a7a9d5e18258d",
+          "run.py": "23b8a991aad92aa9e9e1adaca3b2a008cf9deb0ae006bcdf01d6b72dc2e77c86"
+        },
+        "positive": {
+          "run.js": "5e3ceb36295e326308ecd14e1710f535c19e6b87f32595f73038cd6ceadff243",
+          "run.py": "51b7218dc2eb03b2d44c85e3e1bf24aaa85c593d04b42faad520e613bfce641d"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-006-shell-command-from-strings",
+      "languages": [
+        "python",
+        "javascript"
+      ],
+      "limitations": [
+        "Only subprocess calls that pass shell=True, os.system, and child_process exec and execSync are detected. A shell reached through another wrapper, or a command built in a variable before the call, is outside this check."
+      ],
+      "rule_files": {
+        "wk-006-shell-command-from-strings.yml": "6fea421eee63f708d88e798c36463184bf2de9f3e71e4a63a541da8f39680197"
+      },
+      "rule_id": "tracex.wk-006.shell-command-from-strings",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-006"
+    },
+    "CAP-WK-007-unsafe-deserialisation": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "**/*.py",
+          "*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "load.py": "bb5688fffc0056869c898375d6fc4b0d4e796b73808b314f746ec5bfb0c34d8d"
+        },
+        "positive": {
+          "load.py": "8ffbeec62667734bf8fd4ffd8ecca67a2c06df1f694db98ab374c6180d5cb6c1"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-007-unsafe-deserialisation",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only yaml.load without a safe loader and pickle.loads are detected. Another unsafe loader, or a deserialiser reached through an alias, is outside this check."
+      ],
+      "rule_files": {
+        "wk-007-unsafe-deserialisation.yml": "986d56a3841e57ba13887196d42dfe92776ed6f19ec423d6bd0f34487eca525d"
+      },
+      "rule_id": "tracex.wk-007.unsafe-deserialisation",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-007"
+    },
     "CAP-WK-014-django-cookie-httponly": {
       "applicability": {
         "requires_any_path_matching": [
@@ -1427,6 +1597,42 @@
       "rule_version": "1",
       "weakness_id": "WK-001"
     },
+    "tracex.wk-004.tls-verification-disabled": {
+      "builtin": false,
+      "cwe": [
+        "CWE-295"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-004"
+    },
+    "tracex.wk-005.sql-built-from-strings": {
+      "builtin": false,
+      "cwe": [
+        "CWE-89"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-005"
+    },
+    "tracex.wk-006.shell-command-from-strings": {
+      "builtin": false,
+      "cwe": [
+        "CWE-78"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-006"
+    },
+    "tracex.wk-007.unsafe-deserialisation": {
+      "builtin": false,
+      "cwe": [
+        "CWE-502"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-007"
+    },
     "tracex.wk-014.django-cookie-httponly": {
       "builtin": false,
       "cwe": [
@@ -1826,6 +2032,102 @@
         "ic.npm.unpinned-dependency-range"
       ],
       "source_version": "internal-checks-1"
+    },
+    "WK-004": {
+      "capability_refs": [
+        "CAP-WK-004-tls-verification-disabled"
+      ],
+      "cwe": [
+        "CWE-295"
+      ],
+      "default_severity": "high",
+      "description": "An HTTP client is configured to skip certificate verification, so any certificate is accepted.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-004",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "TLS certificate verification disabled",
+      "remediation": "Leave certificate verification on and fix the trust store or the certificate instead.",
+      "rule_refs": [
+        "tracex.wk-004.tls-verification-disabled"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-005": {
+      "capability_refs": [
+        "CAP-WK-005-sql-built-from-strings"
+      ],
+      "cwe": [
+        "CWE-89"
+      ],
+      "default_severity": "high",
+      "description": "A SQL statement is assembled with string formatting or concatenation and executed, so input can change its structure.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-005",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "SQL statement built from strings",
+      "remediation": "Use a parameterised statement: pass the values as the driver's parameters instead of building the text.",
+      "rule_refs": [
+        "tracex.wk-005.sql-built-from-strings"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-006": {
+      "capability_refs": [
+        "CAP-WK-006-shell-command-from-strings"
+      ],
+      "cwe": [
+        "CWE-78"
+      ],
+      "default_severity": "high",
+      "description": "A command is run through a shell, or a shell string is built from values, so the values can add commands.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-006",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Shell command run from a built string",
+      "remediation": "Run the program with an argument list and no shell, and validate the values you pass.",
+      "rule_refs": [
+        "tracex.wk-006.shell-command-from-strings"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-007": {
+      "capability_refs": [
+        "CAP-WK-007-unsafe-deserialisation"
+      ],
+      "cwe": [
+        "CWE-502"
+      ],
+      "default_severity": "high",
+      "description": "A deserialiser that can construct arbitrary objects is given data, so the data can decide what runs.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-007",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Untrusted data deserialised with an unsafe loader",
+      "remediation": "Use a safe loader: yaml.safe_load, or a format that cannot construct objects such as json.",
+      "rule_refs": [
+        "tracex.wk-007.unsafe-deserialisation"
+      ],
+      "source_version": "phase5-1"
     },
     "WK-014": {
       "capability_refs": [

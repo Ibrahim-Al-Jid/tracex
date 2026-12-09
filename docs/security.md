@@ -161,12 +161,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 15 concepts, 30 capabilities, 5 supported capabilities.
-- 30 checks over 15 weaknesses, using 5 tools.
-- Support states: implemented 25, supported 5.
-- Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 18 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
+- 19 concepts, 34 capabilities, 5 supported capabilities.
+- 34 checks over 19 weaknesses, using 5 tools.
+- Support states: implemented 29, supported 5.
+- Languages: any 2, dockerfile 1, javascript 8, json 7, python 12, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 22 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 19, trivy 1.
 
 ### Checks
 
@@ -179,6 +179,10 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-002-pypi-lockfile | WK-002 | text, json, toml | pypi | osv-scanner 2.7.1 | supported | yes | lockfile_path_package_version_advisory_id |
 | CAP-WK-003-npm-lifecycle-script | WK-003 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
 | CAP-WK-003-npm-unpinned-range | WK-003 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-004-tls-verification-disabled | WK-004 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-005-sql-built-from-strings | WK-005 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-006-shell-command-from-strings | WK-006 | python, javascript | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-007-unsafe-deserialisation | WK-007 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-django-cookie-httponly | WK-014 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-express-session-httponly | WK-014 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-flask-cookie-httponly | WK-014 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
@@ -236,6 +240,22 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-003-npm-unpinned-range
 
 - No limitation is recorded for this check.
+
+#### CAP-WK-004-tls-verification-disabled
+
+- Only a requests call that passes the literal verify=False keyword is detected. Verification turned off on a session object, or through a client other than requests, is outside this check.
+
+#### CAP-WK-005-sql-built-from-strings
+
+- Only a call named execute on a cursor-like object is read, and only when the statement is built in that call's own arguments. A statement built in a variable and passed in, or a driver that names the method differently, is outside this check.
+
+#### CAP-WK-006-shell-command-from-strings
+
+- Only subprocess calls that pass shell=True, os.system, and child_process exec and execSync are detected. A shell reached through another wrapper, or a command built in a variable before the call, is outside this check.
+
+#### CAP-WK-007-unsafe-deserialisation
+
+- Only yaml.load without a safe loader and pickle.loads are detected. Another unsafe loader, or a deserialiser reached through an alias, is outside this check.
 
 #### CAP-WK-014-django-cookie-httponly
 

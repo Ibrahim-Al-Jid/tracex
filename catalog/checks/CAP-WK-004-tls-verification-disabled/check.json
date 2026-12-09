@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-004-tls-verification-disabled",
+  "version": "1",
+  "weakness_id": "WK-004",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-004-tls-verification-disabled.yml": "sha256:4960c63c5bdd02cd297d708db47be7e9f6111af70d97510bd37b495738618360"
+  },
+  "rule_id": "tracex.wk-004.tls-verification-disabled",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a requests call that passes the literal verify=False keyword is detected. Verification turned off on a session object, or through a client other than requests, is outside this check."
+  ]
+}

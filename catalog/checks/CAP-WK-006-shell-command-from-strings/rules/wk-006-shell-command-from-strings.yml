@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-006.shell-command-from-strings
+    languages: [python, javascript]
+    severity: WARNING
+    message: "A command is run through a shell, or a shell string is built from values, so the values can add commands. (WK-006, CWE-78)."
+    metadata:
+      weakness_id: WK-006
+      cwe: ["CWE-78"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: child_process.exec(...)
+      - pattern: child_process.execSync(...)

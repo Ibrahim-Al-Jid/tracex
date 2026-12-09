@@ -1,0 +1,41 @@
+{
+  "id": "CAP-WK-006-shell-command-from-strings",
+  "version": "1",
+  "weakness_id": "WK-006",
+  "languages": [
+    "python",
+    "javascript"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-006-shell-command-from-strings.yml": "sha256:6fea421eee63f708d88e798c36463184bf2de9f3e71e4a63a541da8f39680197"
+  },
+  "rule_id": "tracex.wk-006.shell-command-from-strings",
+  "applicability": {
+    "requires_languages": [
+      "python",
+      "javascript"
+    ],
+    "requires_any_file_matching": [
+      "**/*.js",
+      "**/*.py",
+      "*.js",
+      "*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only subprocess calls that pass shell=True, os.system, and child_process exec and execSync are detected. A shell reached through another wrapper, or a command built in a variable before the call, is outside this check."
+  ]
+}
