@@ -68,3 +68,13 @@ tool that asks for `{config}` without a plain file name and one that declares a 
 path is exercised rather than inert. What is still outstanding is the control run the ADR asks for: the same scan with
 the config removed, showing the result changes. That is issue #268 and it belongs to the pull request that brings the
 next config-reading check, not to this note.
+
+## Update (9 December 2026, phase 5): the fixture vocabulary is seven kinds, not four
+
+The Consequences above name four kinds, which was the closed set when they were written. The set now also holds
+`fixed` (the positive tree with the defect repaired, which the check must stay quiet on) and `near_miss` (a tree that
+resembles the defect without being it, which the check must stay quiet on), because a support state above `implemented`
+is supposed to be earned from artifacts on disk and there was nowhere to put those two artifacts. `unmapped` had also
+arrived by then. The vocabulary lives in `backend/src/tracex/deterministic/catalog.py` and the fixture suite runs every
+kind except `positive` as a tree the check must stay quiet on, so the list in this ADR is the record of what was decided
+in December, not the current set.

@@ -38,7 +38,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only the literal origin: true with credentials: true is detected, inside one cors(...) call or in an options object declared in the same file and passed to cors(options). Options built elsewhere, in another file or by a function, and compiled output such as (0, cors_1.default)(...) are not detected."

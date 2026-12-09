@@ -1,0 +1,11 @@
+{
+  "name": "fixture-wk-017-near-miss",
+  "version": "1.0.0",
+  "dependencies": {
+    "https-proxy-agent": "^7.0.5",
+    "git-url-parse": "^15.0.0",
+    "file-type": "^19.6.0",
+    "github-slugger": "^2.0.0",
+    "alias": "npm:express@4.21.2"
+  }
+}

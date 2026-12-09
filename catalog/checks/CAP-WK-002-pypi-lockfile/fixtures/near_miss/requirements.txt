@@ -1,0 +1,4 @@
+# The release that carried the advisory, named in a comment and not installed. A check that reads the comment instead
+# of the pin fires here, on a tree that installs nothing vulnerable.
+# Django==1.11.0
+click==8.1.7

@@ -1,0 +1,4 @@
+# The positive tree with the release that carried the advisory replaced by a release that carries none: the same
+# dependency file, repaired. No Django release in the pinned snapshot is advisory-free, so the repair is a real release
+# of a real package rather than a Django bump that would still match another advisory.
+click==8.1.7
