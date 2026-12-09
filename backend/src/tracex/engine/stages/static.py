@@ -70,6 +70,9 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
     out its wall clock; ``clock`` is the same clock the review's wall clock is read against, used to stamp a cached
     result's age.
     """
+    # A resumed unit may have recorded no per-tool mapping at all, and coverage answers that case differently from an
+    # empty one: the absence is carried, not flattened.
+    tool_scanned: dict[str, list[str]] | None
     if checkpoint is None:
         provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
 
