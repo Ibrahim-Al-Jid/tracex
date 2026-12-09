@@ -62,6 +62,10 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "edge": ("tracex.api", "tracex.bootstrap", "tracex.worker"),
 }
 
+#: The driver, as a set of modules rather than a folder: the engine package and the tool dispatcher, which runs a
+#: job's tools and is the engine's own work filed under the deterministic side. A layer below may not import any of it.
+DRIVER = ("tracex.engine", "tracex.deterministic.dispatch.run_all")
+
 #: What each layer may import. The engine is the only layer allowed to reach the agent side, and that reach is pinned
 #: in `COUNT_B` rather than allowed: the rule below still reports every such edge.
 ALLOWED: dict[str, tuple[str, ...]] = {
@@ -227,6 +231,9 @@ def _violations() -> set[tuple[str, str, str]]:
             if _is(target, allowed):
                 continue
             found.add((f"{layer}->{_layer_of(target)}", importer, target))
+        for target in _imported_names(path, importer):
+            if target in MODULES and _is(target, DRIVER) and layer != "engine" and not _is(importer, DRIVER):
+                found.add((f"{layer}->driver", importer, target))
     return found
 
 
@@ -274,6 +281,31 @@ def test_every_count_b_entry_names_its_reason_and_what_removes_it() -> None:
     """An exception without a stated reason and a stated fix is a permanent one nobody agreed to."""
     for edge, (why, removes) in COUNT_B.items():
         assert why.strip() and removes.strip(), edge
+
+
+#: The package root holds the version string and nothing else, so it is in no layer: every layer's rule is about code
+#: that can import something.
+NO_LAYER = ("tracex.__init__",)
+
+
+def test_every_module_is_in_exactly_one_layer() -> None:
+    """A module in no layer is a module no rule covers, which is how a fresh `engine/units.py` stayed invisible."""
+    unplaced = sorted(name for name in MODULES if name not in NO_LAYER and _layer_of(name) is None)
+    assert not unplaced, f"modules in no layer, place them in LAYERS: {unplaced}"
+    doubled = sorted(name for name in MODULES if sum(1 for layer in LAYERS if _is(name, LAYERS[layer])) > 1)
+    risk = sorted(name for name in doubled if _is(name, ("tracex.modules.risk",)))
+    assert risk == doubled, (
+        f"modules in more than one layer: {doubled}; the only package allowed to sit in two is tracex.modules.risk, "
+        "which the deterministic layer claims by code")
+    empty = sorted(layer for layer, prefixes in LAYERS.items() if not any(_is(name, prefixes) for name in MODULES))
+    assert not empty, f"layers with no module, the rule would pass without covering anything: {empty}"
+
+
+def test_no_layer_below_the_engine_imports_the_driver() -> None:
+    """The driver is every module under tracex.engine plus the tool dispatcher, and nothing below it may import it."""
+    broke = sorted(edge for edge in VIOLATIONS if edge[0].endswith("->driver"))
+    assert not broke, "a layer below the engine imports the driver:\n" + "\n".join(
+        f"  {rule}: {src} -> {dst}" for rule, src, dst in broke)
 
 
 def test_the_seam_is_usable_from_both_sides() -> None:
