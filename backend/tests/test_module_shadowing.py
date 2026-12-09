@@ -6,10 +6,10 @@ scratch directory in a local called ``runner``, and the local quietly won: the c
 module. The same shape appeared twice more in this restructure, once with a local named ``state`` and once with a module
 imported as an object.
 
-The rule here is narrow on purpose: a scope that binds a name by something other than an import, where the file imports a
-module under that name, and the same scope reads an attribute on it. Reading an attribute is how a module is used, so a
-scope that does it against a local of the same name is either dead code or a live defect. A local that merely shares a
-module's name and is only passed around is not reported; ruff's F401 and F821 cover the rest.
+The rule is: a scope that binds a name by something other than an import, where the file imports a module under that
+name, and the same scope also uses that name. Reading an attribute is the usual way a module is used, but passing the
+name on is enough to be wrong, so both count. The blind spot left is a local that shares a module's name and is never
+used in the scope that binds it; ruff's F401 and F821 cover that shape.
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ class _Scope:
         self.node, self.label = node, label
         self.imports: dict[str, tuple[int, str]] = {}
         self.bound: dict[str, int] = {}
-        self.attrs: dict[str, int] = {}
+        self.uses: dict[str, int] = {}
         self.children: list[_Scope] = []
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             args = node.args
@@ -57,10 +57,13 @@ class _Scope:
 
 
 def _record(node: ast.AST, scope: _Scope) -> None:
-    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-        scope.bound.setdefault(node.id, node.lineno)
+    if isinstance(node, ast.Name):
+        if isinstance(node.ctx, ast.Store):
+            scope.bound.setdefault(node.id, node.lineno)
+        else:
+            scope.uses.setdefault(node.id, node.lineno)
     elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-        scope.attrs.setdefault(node.value.id, node.lineno)
+        scope.uses.setdefault(node.value.id, node.lineno)
     elif isinstance(node, ast.Import):
         for alias in node.names:
             scope.imports.setdefault(alias.asname or alias.name.split(".")[0], (node.lineno, alias.name))
@@ -85,8 +88,8 @@ def _walk(node: ast.AST, scope: _Scope) -> None:
 
 
 def _shadow_sites(source: str, cache: dict | None = None) -> list[str]:
-    """Every place in ``source`` where a scope binds a name and then reads an attribute on it, while the file imports a
-    module of that name."""
+    """Every place in ``source`` where a scope binds a name that is not an import and then uses it, while the file
+    imports a module of that name."""
     cache = {} if cache is None else cache
     tree = ast.parse(source)
     module = _Scope(tree, "<module>")
@@ -105,9 +108,9 @@ def _shadow_sites(source: str, cache: dict | None = None) -> list[str]:
     sites = []
     for scope in scopes:
         for name, line in sorted(scope.bound.items()):
-            if name in modules and name in scope.attrs:
-                sites.append(f"line {line} in {scope.label}() binds {name!r} and reads {name}.<attr> at line "
-                             f"{scope.attrs[name]}; the file imports the module {modules[name]} as that name")
+            if name in modules and name in scope.uses:
+                sites.append(f"line {line} in {scope.label}() binds {name!r} and uses it at line "
+                             f"{scope.uses[name]}; the file imports the module {modules[name]} as that name")
     return sites
 
 
@@ -126,8 +129,23 @@ def test_the_detector_reports_a_local_that_hides_the_module_it_reads() -> None:
     assert "binds 'json'" in sites[0]
 
 
+def test_the_detector_reports_a_local_that_hides_the_module_and_is_only_passed_on() -> None:
+    """Reading an attribute is the common use, not the only one: handing the name on is already the wrong object."""
+    source = (
+        "import json\n"
+        "\n"
+        "\n"
+        "def helper(value, sink):\n"
+        "    json = {'a': 1}\n"
+        "    sink.append(json)\n"
+    )
+    sites = _shadow_sites(source)
+    assert len(sites) == 1, sites
+    assert "binds 'json'" in sites[0]
+
+
 def test_no_scope_binds_a_local_named_after_a_module_it_reads() -> None:
-    """Mutation: give a local the name of a module the file imports and read an attribute on it, and this fails."""
+    """Mutation: give a local the name of a module the file imports and use it, and this fails."""
     cache: dict = {}
     offenders = []
     for root in ROOTS:
