@@ -1,6 +1,6 @@
 # ADR-038: A per-project cache of deterministic tool results
 
-Status: **proposed** (2026-12-04), Phase 1.6. Default off.
+Status: **accepted** (2026-12-09), Phase 1.6. Default off.
 
 ## Context
 A scan runs every deterministic tool (Semgrep, OSV-Scanner and the rest) from scratch, even when the archive, the rules
@@ -49,9 +49,12 @@ in the key; the list above is the review checklist when a tool gains a new input
 
 ## Update (9 December 2026)
 
-The cache this ADR describes is built and wired, and the status line above is left as it was because accepting a record
-is a decision rather than a state of the code. What the tree holds: `modules/reviews/tool_cache.py` (the key, the
-lookup, the write and the expiry), the pipeline's `tool_cache` switch, `TRACEX_TOOL_CACHE_ENABLED` in
-`core/settings.py` (default `false`), the maintenance pass deleting expired entries, the purge removing a project's
-entries and objects, and `tests/test_tool_cache.py`. The one thing this note cannot settle is whether the ADR is
-accepted, which is the product owner's call.
+Accepted on 9 December 2026, which is the date in the status line. The record is no longer a proposal: the cache it
+describes is built, wired and shipped dark. `modules/reviews/tool_cache.py` holds the key, the lookup, the write and the
+expiry; the pipeline takes a `tool_cache` switch; `TRACEX_TOOL_CACHE_ENABLED` in `core/settings.py` turns it on and
+defaults to `false`; the maintenance pass deletes expired entries and the project purge removes a project's entries and
+objects; `tests/test_tool_cache.py` covers the key, a hit, a miss on a changed input and an altered object.
+
+The limit the ADR already carries stays, and it is the reason this is not a bigger claim: off by default means no
+production scan has exercised it yet. The first scans that turn it on are the proof, and the hit rate the stats report
+records is where that will show.
