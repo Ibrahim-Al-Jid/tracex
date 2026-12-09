@@ -1,6 +1,17 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: a tool that writes too much is refused, not read in full (owner 5)
+The sandbox was told three limits. The runner also reads `scratch_bytes` and `max_output_bytes`, and fell back to its own
+default for both: the scratch allowance happened to be the same number, and the per-file bound defaulted to the size of
+the file it had just read, so a result file had no cap at all while `configs/limits.json` declared 10 MiB. Both are sent
+now, and the runner's own word for either overflow, `output_too_large`, gets a public reason of its own,
+`tool_output_limit`, instead of falling through to `internal_error`, which told a customer something went wrong on our
+side. A tool invocation whose result file passes 10 MiB, or whose scratch space passes 256 MiB, now fails the check
+with a refusal naming the bound rather than being read in full. Covered by tests that pin the keys sent against the keys
+the runner is parsed for, that read both numbers in the message from `configs/limits.json`, and that the overflow
+reaches the pipeline as a failure naming the tool.
+
 ## Unreleased: a 204 goes out with no body (owner 1)
 `POST /auth/login` answered `JSONResponse(status_code=204, content=None)`, which renders the body `b"null"` and sets no
 content-length. uvicorn treats a 204 as a zero-length response and raised `RuntimeError: Response content longer than
