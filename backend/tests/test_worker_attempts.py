@@ -17,7 +17,7 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import Attempt, abandon, process_job
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -42,7 +42,7 @@ def test_a_job_that_used_its_attempts_is_failed_instead_of_reclaimed(env):  # no
     with eng.begin() as c:
         exhausted = leases.claim_next(c, "w2", later, 1)
         assert isinstance(exhausted, leases.Exhausted)  # the queue says what it found; the caller closes it
-        pipeline.abandon(c, exhausted, later)
+        abandon(c, exhausted, later)
     with eng.connect() as c:
         state = c.execute(text("SELECT state FROM jobs WHERE id=:id"), {"id": job.job_id}).scalar_one()
         run = c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one()
@@ -62,7 +62,7 @@ def test_a_registry_failure_fails_the_run_instead_of_escaping(env, monkeypatch, 
         raise RegistryInvalid("capability digest mismatch")
 
     monkeypatch.setattr(pipeline, "require_valid", boom)
-    result = pipeline.process_job(pipeline.Attempt(
+    result = process_job(Attempt(
                                       engine=eng,
                                       job=job,
                                       store=LocalObjectStore(tmp_path),

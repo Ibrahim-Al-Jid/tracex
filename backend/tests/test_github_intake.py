@@ -33,7 +33,7 @@ from tracex.modules.github_intake.client import (
 )
 from tracex.modules.identity import sessions
 from tracex.modules.ingestion.snapshot import extract_zip
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 SHA = "a" * 40

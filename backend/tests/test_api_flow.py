@@ -24,7 +24,7 @@ from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.deterministic.catalog import config_digest, load_registry
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 TOOL_ROOT = Path("/tmp/sg")

@@ -17,7 +17,7 @@ from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason=tool_reason("semgrep", bubblewrap=True))

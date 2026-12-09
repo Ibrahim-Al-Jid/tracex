@@ -12,7 +12,7 @@ from tests.tool_requirements import tool_reason
 from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import stats
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.engine.state import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

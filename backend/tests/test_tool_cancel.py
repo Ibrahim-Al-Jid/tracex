@@ -21,7 +21,7 @@ from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401 
 
 from tracex.core.limits import load_limits
 from tracex.deterministic.dispatch import runner, failure
-from tracex.modules.reviews import pipeline
+from tracex.engine import run as pipeline
 
 SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"
 ANSWER_RUNNER = """

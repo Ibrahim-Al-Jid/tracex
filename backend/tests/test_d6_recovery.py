@@ -31,9 +31,9 @@ from tracex.intelligence.models.gateway import ModelUsageRecord
 from tracex.intelligence.models.outage import fallback
 from tracex.intelligence.orchestration.units import ModelUnit
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import _publish, run_registered_tool
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 LATER = NOW + timedelta(seconds=3600)
@@ -244,19 +244,19 @@ def test_a_committed_unit_is_never_re_dispatched_on_resume(fresh_db_url, tmp_pat
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
     seen: list = []
     units = [_unit("source-review", _response(), record=seen)]
-    real_publish = pipeline._publish
+    real_publish = _publish
 
     def crashing_publish(*args, **kwargs):
         raise Crash()
 
-    pipeline._publish = crashing_publish
+    _publish = crashing_publish
     try:
         with pytest.raises(Crash):
             attempt = Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),
                               tool_root=TOOL_ROOT, now=NOW, model_units=units)
             process_job(attempt)
     finally:
-        pipeline._publish = real_publish
+        _publish = real_publish
     assert len(seen) == 1
     job2 = _reclaim(eng)
     state = process_job(Attempt(
@@ -279,7 +279,7 @@ def test_a_committed_unit_is_never_re_dispatched_on_resume(fresh_db_url, tmp_pat
 def test_a_resumed_attempt_cannot_respend_what_a_crashed_attempt_charged(fresh_db_url, tmp_path):
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
     _crash_first_publish_once = {"crashed": False}
-    real_publish = pipeline._publish
+    real_publish = _publish
 
     def crashing_publish(*args, **kwargs):
         if not _crash_first_publish_once["crashed"]:
@@ -302,14 +302,14 @@ def test_a_resumed_attempt_cannot_respend_what_a_crashed_attempt_charged(fresh_d
         return _response()
 
     committed = ModelUnit(key="source-review", profile="d6-test-profile-v1", required=True, execute=charge_one_call)
-    pipeline._publish = crashing_publish
+    _publish = crashing_publish
     try:
         with pytest.raises(Crash):
             attempt = Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),
                               tool_root=TOOL_ROOT, now=NOW, model_units=[committed])
             process_job(attempt)
     finally:
-        pipeline._publish = real_publish
+        _publish = real_publish
     job2 = _reclaim(eng)
     resumed = ModelUnit(key="framework-review", profile="d6-test-profile-v1", required=True, execute=record_budget)
     state = process_job(Attempt(
@@ -416,7 +416,7 @@ def test_the_status_projection_shows_persisted_unit_activity(fresh_db_url, tmp_p
 
 
 def _crash_first_publish(monkeypatch):
-    real = pipeline._publish
+    real = _publish
     state = {"crashed": False}
 
     def crashing(*args, **kwargs):
@@ -432,7 +432,7 @@ def _crash_first_publish(monkeypatch):
 def test_a_reclaimed_run_resumes_from_the_committed_unit_without_re_running_the_tools(fresh_db_url, tmp_path, monkeypatch):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     calls = {"n": 0}
-    real_tool = pipeline.run_registered_tool
+    real_tool = run_registered_tool
 
     def counting(*args, **kwargs):
         calls["n"] += 1

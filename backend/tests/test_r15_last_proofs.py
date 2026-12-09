@@ -17,7 +17,7 @@ from tests.test_r15_proofs import _dead_row, _job
 from tests.test_r15_resume import _run
 
 from tracex.core.limits import load_limits
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import _restored_budget
 
 REPO = Path(__file__).resolve().parents[2]
 DEP_POSITIVE = REPO / "engine" / "checks" / "CAP-WK-002-npm-lockfile" / "fixtures" / "positive"
@@ -59,7 +59,7 @@ def test_the_restored_budget_carries_the_cost_of_the_calls_an_earlier_attempt_ma
     _usage_row(engine, job, rid, cost=Decimal("0.1234"))
     _usage_row(engine, job, rid, cost=Decimal("0.0500"))
     _usage_row(engine, job, rid, cost=None)
-    usage = pipeline._restored_budget(engine, job, load_limits()).usage
+    usage = _restored_budget(engine, job, load_limits()).usage
     assert usage.cost == Decimal("0.1734"), "the two priced calls are summed; the unpriced one adds nothing"
     assert usage.calls == 3 and usage.charged_tokens == 300
 
@@ -69,7 +69,7 @@ def test_a_restore_where_no_call_was_priced_reports_no_cost_rather_than_zero(eng
     job = _job(engine)
     _dead_row(engine, job, state="failed", usage={"attempt_calls": 1, "attempt_tokens": 100})
     _usage_row(engine, job, _agent_run_id(engine, job), cost=None)
-    assert pipeline._restored_budget(engine, job, load_limits()).usage.cost is None
+    assert _restored_budget(engine, job, load_limits()).usage.cost is None
 
 
 def _assert_agt002_would_have_run(eng):

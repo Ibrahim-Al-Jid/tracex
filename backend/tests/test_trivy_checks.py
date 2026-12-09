@@ -18,7 +18,7 @@ from tracex.deterministic.dispatch.runner import ToolResult, run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews.pipeline import _unmapped_findings
+from tracex.engine.run import _unmapped_findings
 
 REPO = repo_root()
 TOOL = load_registry(REPO).tools["trivy"]

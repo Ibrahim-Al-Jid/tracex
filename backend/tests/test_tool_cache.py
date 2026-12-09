@@ -21,9 +21,9 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.projects.purge import purge_project
-from tracex.modules.reviews import pipeline
+from tracex.engine import run as pipeline
 from tracex.deterministic.dispatch import cache
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.engine.state import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

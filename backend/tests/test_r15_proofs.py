@@ -60,7 +60,7 @@ from tests.test_foundation_units import NOW  # noqa: E402
 
 from tracex.core.limits import load_limits  # noqa: E402
 from tracex.infrastructure.jobs import leases  # noqa: E402
-from tracex.modules.reviews import pipeline  # noqa: E402
+from tracex.engine.run import _restored_budget  # noqa: E402
 from tracex.engine import state  # noqa: E402
 
 
@@ -87,7 +87,7 @@ def test_m9_a_dead_open_row_with_no_usage_row_is_presumed_to_have_made_one_call_
     limits = load_limits()
     share = limits.total_tokens_per_review // limits.model_calls_per_review
     _dead_row(engine, job, state="running", restore_tokens=share)
-    usage = pipeline._restored_budget(engine, job, limits).usage
+    usage = _restored_budget(engine, job, limits).usage
     assert usage.calls == 1, "one dispatched call is presumed, not zero and not the whole pool"
     assert usage.charged_tokens == share, "charged at one call's share of the review, not the whole remaining pool"
 
@@ -96,7 +96,7 @@ def test_m9_a_row_that_ended_without_a_usage_row_charges_nothing_on_restore(engi
     """The presumption is only for a row left open by a dead worker: a row that ended cleanly made no call."""
     job = _job(engine)
     _dead_row(engine, job, state="failed", restore_tokens=500)
-    usage = pipeline._restored_budget(engine, job, load_limits()).usage
+    usage = _restored_budget(engine, job, load_limits()).usage
     assert (usage.calls, usage.charged_tokens) == (0, 0)
 
 
@@ -208,7 +208,7 @@ def test_m5_a_partial_review_never_reports_a_full_one():
 from tests.test_d6_recovery import _plain_world  # noqa: E402
 
 from tracex.deterministic.catalog import load_registry  # noqa: E402
-from tracex.modules.reviews.pipeline import Attempt, process_job  # noqa: E402
+from tracex.engine.run import Attempt, process_job  # noqa: E402
 
 
 def _stage_states(eng):

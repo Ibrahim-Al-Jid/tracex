@@ -10,7 +10,7 @@ from __future__ import annotations
 from sqlalchemy import Engine, text
 
 from helpers import make_world
-from tracex.modules.reviews.pipeline import _model_summary
+from tracex.engine.run import _model_summary
 
 
 def _connection(engine: Engine, account_id) -> object:

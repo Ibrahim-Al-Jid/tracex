@@ -25,7 +25,7 @@ from tracex.intelligence.models.contracts import GenerationResponse
 from tracex.intelligence.orchestration.lead import plan_tasks
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.deterministic.adjudicate import validation
 
 # ---------- profiles ----------

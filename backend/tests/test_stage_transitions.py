@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 from tests.test_worker_attempts import T0, _queued, env  # noqa: F401
 
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import _close_open_stages
 from tracex.engine import state
 
 
@@ -178,7 +178,7 @@ def test_a_run_whose_failing_stage_had_already_ended_still_ends_failed(env) -> N
     before = _row(eng, job, "static_analysis")
     with eng.begin() as c:  # type: ignore[union-attr]
         c.execute(text("UPDATE review_runs SET state='failed', ended_at=:n WHERE id=:r"), {"n": T0, "r": job.run_id})
-        pipeline._close_open_stages(c, job, T0, "static_analysis", "checkpoint_mismatch")
+        _close_open_stages(c, job, T0, "static_analysis", "checkpoint_mismatch")
     with eng.connect() as c:  # type: ignore[union-attr]
         assert c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one() == "failed"
     assert _row(eng, job, "static_analysis") == before

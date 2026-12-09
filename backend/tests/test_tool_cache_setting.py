@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tracex.core.settings import Settings
-from tracex.modules.reviews.pipeline import Attempt
+from tracex.engine.run import Attempt
 
 SECRET = "x" * 40
 

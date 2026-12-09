@@ -18,7 +18,7 @@ from tracex.deterministic.dispatch import runner, failure, normalizers
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
 from tracex.modules.findings.identity import cluster_observations
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 REPO = repo_root()
 # Advisories in the pinned snapshot that cover lodash 4.17.20 (ranges read from the records, see SNAPSHOT.json)

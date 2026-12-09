@@ -36,7 +36,7 @@ from tracex.intelligence.models.providers import ProviderOutput
 from tracex.intelligence.models.selector import ModelSelector
 from tracex.deterministic.dispatch.failure import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import Attempt, process_job
 
 KEY = "unshaped-provider-key-7f3a9c21"  # matches no secret pattern on purpose
 PROMPT = "Review this handler: app.get('/admin', (req, res) => res.send(process.env.INTERNAL_TOKEN_VALUE_5521))"
@@ -293,7 +293,7 @@ def test_a_failed_run_logs_the_tool_status_and_never_the_tool_output(env, caplog
             raise ToolFailure("tool_failed", f"semgrep: syntax error near {SOURCE}")
 
     with caplog.at_level(logging.DEBUG):
-        result = pipeline.process_job(pipeline.Attempt(
+        result = process_job(Attempt(
                                           engine=eng,
                                           job=job,
                                           store=QuotingStore(),
@@ -336,7 +336,7 @@ def test_a_failed_run_logs_the_runner_numbers_and_still_no_text(env, caplog) -> 
             raise ToolFailure("failed", f"semgrep: {SOURCE}", facts)
 
     with caplog.at_level(logging.DEBUG):
-        pipeline.process_job(pipeline.Attempt(
+        process_job(Attempt(
                                  engine=eng,
                                  job=job,
                                  store=FailingStore(),
@@ -419,7 +419,7 @@ def test_a_planted_secret_in_source_reaches_no_log_row_report_or_status(fresh_db
                   {"p": world["project_id"], "a": art, "k": key, "v": stored.version, "d": stored.digest, "s": stored.size})
         job = leases.claim_next(c, "w1", now, 60)
     with caplog.at_level(logging.DEBUG):
-        state = pipeline.process_job(pipeline.Attempt(
+        state = process_job(Attempt(
                                          engine=eng,
                                          job=job,
                                          store=store,

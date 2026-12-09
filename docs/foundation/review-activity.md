@@ -9,7 +9,7 @@ done conditions.
 
 ## What a run now records
 
-**The static-analysis unit commits once** (`modules/reviews/pipeline.py` `_commit_tool_results`).
+**The static-analysis unit commits once** (`backend/src/tracex/engine/run.py` `_commit_tool_results`).
 Tool runs, publishable observations and the unit's checkpoint land in one fenced transaction. A
 crash either leaves the whole unit committed or leaves nothing. The checkpoint's payload carries the
 scanned-path set, the one product of the tool runs that has no table of its own and that coverage

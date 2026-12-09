@@ -51,7 +51,7 @@ DETERMINISTIC = (
     "tracex.modules.risk",
 )
 DRIVER = (
-    "tracex.modules.reviews.pipeline",
+    "tracex.engine.run",
     "tracex.engine.analysis",
     "tracex.engine.state",
     "tracex.deterministic.dispatch.run_all",
@@ -158,7 +158,7 @@ VIOLATIONS = _violations()
 def test_the_graph_covers_the_backend() -> None:
     """A resolver that found nothing would pass every rule below, so the size of the graph is asserted first."""
     assert len(MODULES) >= MINIMUM_MODULES, f"only {len(MODULES)} modules found under {PACKAGE}"
-    assert "tracex.modules.reviews.pipeline" in MODULES
+    assert "tracex.engine.run" in MODULES
     assert "tracex.intelligence.orchestration.units" in MODULES
 
 

@@ -19,7 +19,7 @@ from tests.test_api_flow import NOW, env, fixture_zip, setup_project  # noqa: F4
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.worker.main import keep_the_lease
 
 _COUNTS = (

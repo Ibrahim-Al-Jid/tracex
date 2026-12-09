@@ -27,7 +27,7 @@ from tracex.intelligence.models import wiring
 from tracex.intelligence.models.gateway import ModelGateway
 from tracex.intelligence.orchestration import seam
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import Attempt, abandon, process_job
 from tracex.engine.analysis import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
@@ -99,7 +99,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     with engine.begin() as conn:
         claimed = leases.claim_next(conn, worker_id, claimed_at, limits.lease_seconds)
         if isinstance(claimed, leases.Exhausted):
-            pipeline.abandon(conn, claimed, now())
+            abandon(conn, claimed, now())
             return None
     job = claimed
     if job is None:
@@ -130,7 +130,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     started = time.monotonic()
     outcome = "error"
     try:
-        result = pipeline.process_job(pipeline.Attempt(
+        result = process_job(Attempt(
                                           engine=engine,
                                           job=job,
                                           store=store,

@@ -189,7 +189,7 @@ def test_a_seam_sends_no_source_unless_the_account_allows_it(engine: Engine) -> 
 
 def test_the_report_summary_says_what_the_model_layer_did(engine: Engine) -> None:
     """The report's model block comes from the run's own rows: the connection, the models and the review's spend."""
-    from tracex.modules.reviews.pipeline import _model_summary
+    from tracex.engine.run import _model_summary
 
     world = make_world(engine)
     with engine.begin() as c:

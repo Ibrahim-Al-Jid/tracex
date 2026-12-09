@@ -1,7 +1,7 @@
 # ADR-032: Persisted review activity, checkpoints and partial recovery
 
 Status: **accepted** (2026-12-03), Phase 1.4 (D6). Checked against `backend/src/tracex/engine/recovery.py`,
-`intelligence/orchestration/units.py`, `modules/reviews/pipeline.py`, migration 0015 and
+`intelligence/orchestration/units.py`, `backend/src/tracex/engine/run.py`, migration 0015 and
 `tests/test_d6_recovery.py`.
 
 ## Context

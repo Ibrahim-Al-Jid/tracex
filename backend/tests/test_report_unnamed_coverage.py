@@ -16,7 +16,7 @@ def _rec(check_id: str, state: str, reason: str | None = None) -> dict[str, Any]
 
 
 def test_a_coverage_record_no_limitation_names_gets_a_line():
-    from tracex.modules.reviews.pipeline import _unnamed_coverage
+    from tracex.engine.run import _unnamed_coverage
 
     lines = _unnamed_coverage([_rec("secret_scan", "failed", "timeout"), _rec("sast", "executed")],
                               ["no model analysis: deterministic rules only"])
@@ -24,7 +24,7 @@ def test_a_coverage_record_no_limitation_names_gets_a_line():
 
 
 def test_a_record_that_a_limitation_already_names_is_not_repeated():
-    from tracex.modules.reviews.pipeline import _unnamed_coverage
+    from tracex.engine.run import _unnamed_coverage
 
     lines = _unnamed_coverage([_rec("dependency_audit", "skipped", "no lockfile")],
                               ["check dependency_audit skipped: no lockfile"])
@@ -32,13 +32,13 @@ def test_a_record_that_a_limitation_already_names_is_not_repeated():
 
 
 def test_not_applicable_records_stay_out_because_the_report_lists_them_separately():
-    from tracex.modules.reviews.pipeline import _unnamed_coverage
+    from tracex.engine.run import _unnamed_coverage
 
     assert _unnamed_coverage([_rec("iac_scan", "not_applicable", "no IaC files")], []) == []
 
 
 def test_a_record_with_no_reason_still_says_which_state_it_stopped_in():
-    from tracex.modules.reviews.pipeline import _unnamed_coverage
+    from tracex.engine.run import _unnamed_coverage
 
     assert _unnamed_coverage([_rec("dast", "budget_limited")], []) == [
         "check dast was not reviewed: budget_limited"]

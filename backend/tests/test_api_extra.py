@@ -21,7 +21,7 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.models.providers import OpenAIProvider, OpenRouterProvider
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 KEY = "TXCANARY-abcdef123456"
 

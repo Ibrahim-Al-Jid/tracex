@@ -21,7 +21,7 @@ from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 #: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
 #: reviewer has two units to resume through, which is what this file is about.

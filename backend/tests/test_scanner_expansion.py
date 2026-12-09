@@ -17,7 +17,7 @@ from tracex.deterministic.catalog import load_registry
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import Attempt, process_job, run_registered_tool
 
 
 @pytest.mark.parametrize(("filename", "content"), [
@@ -101,7 +101,7 @@ def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_d
     (fixture / "app.js").write_bytes(source.read_bytes())
     (fixture / "package.json").write_text('{"dependencies":{"express-session":"1.18.2"}}')
     eng, _worker, store, job = _setup(fresh_db_url, tmp_path, fixture)
-    real_tool = pipeline.run_registered_tool
+    real_tool = run_registered_tool
 
     def fail_internal(reg, tool_id, *args, **kwargs):
         if tool_id == "internal-checks":
@@ -109,7 +109,7 @@ def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_d
         return real_tool(reg, tool_id, *args, **kwargs)
 
     monkeypatch.setattr(pipeline, "run_registered_tool", fail_internal)
-    attempt = pipeline.Attempt(
+    attempt = Attempt(
                   engine=eng,
                   job=job,
                   store=store,
@@ -119,7 +119,7 @@ def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_d
                   now=NOW,
                   parallelism=2,
               )
-    assert pipeline.process_job(attempt) == "partial"
+    assert process_job(attempt) == "partial"
     report = _report(eng)
     assert [f["weakness_id"] for f in report["findings"]] == ["WK-001"]
     assert report["coverage"]["counts"]["failed"] == 3

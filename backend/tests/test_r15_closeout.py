@@ -21,7 +21,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 CANARY = "TXCANARY-model-echo-9271"
 
@@ -113,7 +113,7 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
-from tracex.modules.reviews import pipeline  # noqa: E402
+from tracex.engine.run import _is_cancelled, _publish, process_job, validate  # noqa: E402
 from tracex.engine import checkpoints  # noqa: E402
 
 
@@ -216,7 +216,7 @@ def test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
     calls: Counter = Counter()
     captured: list = []
-    real_validate = pipeline.validate
+    real_validate = validate
 
     def spy(*a, **k):
         out = real_validate(*a, **k)
@@ -242,7 +242,7 @@ def test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_
 
 @NEEDS_TOOLS
 def test_m1_validation_is_running_while_the_reviewer_runs_and_a_resumed_attempt_leaves_no_stage_open(fresh_db_url, tmp_path):
-    """Mutation (first half): in pipeline.process_job drop ``_stage(c, job, "validation", "running", now)``: the
+    """Mutation (first half): in process_job drop ``_stage(c, job, "validation", "running", now)``: the
     stage is queued while the policy and reviewer run. Mutation (second half): drop the ``_close_open_stages`` call
     in the failure path / the terminal ``_stage(c, job, "validation", "completed", now)`` in _publish."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
@@ -388,7 +388,7 @@ def test_l1_a_model_only_claim_validation_rejects_is_recorded_but_never_becomes_
     state rejected) now assert the opposite; test_d5_specialists.py::test_reviewer_contradiction_rejects_... is the
     report-level one. This is the storage-level one.
 
-    Mutation: in pipeline._publish remove the ``continue`` after ``rejected_claims += 1``: a finding, occurrence and
+    Mutation: in _publish remove the ``continue`` after ``rejected_claims += 1``: a finding, occurrence and
     risk row for the rejected claim appear and the report lists it."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     calls: Counter = Counter()
@@ -496,7 +496,7 @@ def _cancel_run(eng):
 
 @NEEDS_TOOLS
 def test_l6_a_cancel_that_lands_before_publication_wins_and_no_report_is_written(fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove ``_check_not_cancelled(c, job)  # last check before publication`` from pipeline._publish."""
+    """Mutation: remove ``_check_not_cancelled(c, job)  # last check before publication`` from _publish."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     _wrap(monkeypatch, "_publish", _cancel_run(eng))
     assert _run(eng, job, store, _seam(_interp, Counter())) == "cancelled"
@@ -505,7 +505,7 @@ def test_l6_a_cancel_that_lands_before_publication_wins_and_no_report_is_written
 
 @NEEDS_TOOLS
 def test_l6_a_stale_worker_cannot_publish(fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove ``leases.require_current(c, job)`` from the head of pipeline._publish."""
+    """Mutation: remove ``leases.require_current(c, job)`` from the head of _publish."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     taken: list = []
     _wrap(monkeypatch, "_publish", lambda: taken.append(_reclaim(eng)))
@@ -561,7 +561,7 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
     A stop that lands inside a call is caught by the commit after it; the loop's own check is only reached by a stop
     that lands between two reviews, so the stop is written exactly there: when the loop looks up the second unit.
     Mutation: remove the ``if cancelled or should_stop():`` check in analysis._review: the second candidate is dispatched.
-    Mutation: make ``pipeline._is_cancelled`` return False: the same."""
+    Mutation: make ``_is_cancelled`` return False: the same."""
     from tracex.engine import analysis  # noqa: PLC0415
 
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
@@ -613,7 +613,7 @@ def _report(eng):
 
 @NEEDS_TOOLS
 def test_an_agent_claim_the_policy_rejects_at_e0_is_stored_but_never_published(fresh_db_url, tmp_path, monkeypatch):
-    """Kills deleting the ``continue`` after ``rejected_claims += 1`` in pipeline._publish, and narrowing the condition to the
+    """Kills deleting the ``continue`` after ``rejected_claims += 1`` in _publish, and narrowing the condition to the
     reviewer's method: the E0 route (no reviewer call, method deterministic_policy) must hold the same line as the
     reviewer-contradiction route. Unmutated: candidate stored rejected, one occurrence, the report lists the rule finding only."""
     _force_e0(monkeypatch, "agent")

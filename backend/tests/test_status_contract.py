@@ -16,9 +16,9 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews import pipeline
+from tracex.engine import run as pipeline
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.modules.reviews.report import build_export
 
 SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")

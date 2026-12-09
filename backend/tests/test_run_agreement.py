@@ -38,7 +38,7 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.agents.runtime import GenerationResponse, RunModel
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 #: The same variable the other tool-backed tests read, so a root that moved fails this test instead of tripping the

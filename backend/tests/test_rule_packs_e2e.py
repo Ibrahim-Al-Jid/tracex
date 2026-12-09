@@ -24,7 +24,7 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.deterministic.plan import assemble_rule_dir
 from tracex.deterministic.dispatch.runner import run_registered_tool
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason=tool_reason("semgrep", bubblewrap=True))

@@ -69,7 +69,7 @@ def test_the_stage_is_required() -> None:
 def test_the_pipeline_passes_the_static_analysis_stage() -> None:
     import inspect
 
-    from tracex.modules.reviews import pipeline
+    from tracex.engine.run import _run_model_units
 
-    assert "stage_id=state.STATIC_ANALYSIS" in inspect.getsource(pipeline._run_model_units)
+    assert "stage_id=state.STATIC_ANALYSIS" in inspect.getsource(_run_model_units)
     assert state.STATIC_ANALYSIS == "static_analysis"

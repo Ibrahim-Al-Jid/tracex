@@ -19,7 +19,7 @@ that omits a field, carries one the record does not, or disagrees on a value fai
 the region are the original capability inventory the same page keeps as it was written, so they are not read as claims
 about today's records.
 
-A bare ``modules/reviews/pipeline.py`` is relative to the package the document is describing, a route like
+A bare ``backend/src/tracex/engine/run.py`` is relative to the package the document is describing, a route like
 ``/auth/login`` and a model id like ``openai/gpt-5.4-mini`` are not paths in this repository at all, so none of them is
 read: a check that failed on those would be switched off within a week. What is checked is the repository's own layout,
 which is the thing that moves.

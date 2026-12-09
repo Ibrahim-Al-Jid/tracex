@@ -20,7 +20,7 @@ from tests.tool_requirements import tool_reason
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.deterministic.catalog import load_registry
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.deterministic.dispatch.run_all import MAX_PARALLELISM, bounded, run_tools
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

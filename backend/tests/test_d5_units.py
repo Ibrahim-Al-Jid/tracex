@@ -31,10 +31,10 @@ from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, Gateway
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.engine import analysis
-from tracex.modules.reviews import pipeline
+from tracex.engine.run import _close_open_stages, _ensure_stages
 from tracex.modules.reviews import status as pub
 from tracex.engine.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 
 PROFILES = prof.load_profiles()
 SRC = PROFILES["AGT-001"]
@@ -330,7 +330,7 @@ def _claimed(env):  # noqa: F811
     a.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**ha, "Idempotency-Key": "key-d5-close"})
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-        pipeline._ensure_stages(c, job)
+        _ensure_stages(c, job)
     return eng, job
 
 
@@ -350,7 +350,7 @@ def test_cancel_cancels_running_agents_and_leaves_finished_ones(env):  # noqa: F
     eng, job = _claimed(env)
     _two_agents(eng, job)
     with eng.begin() as c:
-        pipeline._close_open_stages(c, job, datetime.now(UTC), None, None)
+        _close_open_stages(c, job, datetime.now(UTC), None, None)
     assert [(r.agent_id, r.state) for r in _states(eng, job)] == [("AGT-001", "cancelled"), ("AGT-002", "completed")]
 
 
@@ -358,7 +358,7 @@ def test_failure_fails_running_agents_with_the_run_reason(env):  # noqa: F811
     eng, job = _claimed(env)
     _two_agents(eng, job)
     with eng.begin() as c:
-        pipeline._close_open_stages(c, job, datetime.now(UTC), "specialist_analysis", "internal_error")
+        _close_open_stages(c, job, datetime.now(UTC), "specialist_analysis", "internal_error")
     rows = _states(eng, job)
     assert (rows[0].state, rows[0].reason, rows[1].state) == ("failed", "internal_error", "completed")
 

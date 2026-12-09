@@ -27,7 +27,7 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.findings.lifecycle import Last, decide_missing, state_of
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.engine.run import Attempt, process_job
 from tracex.modules.risk import overrides, signals
 from tracex.deterministic.adjudicate.risk import POLICY_VERSION, Override, assess
 from tracex.modules.risk.signals import Signal
