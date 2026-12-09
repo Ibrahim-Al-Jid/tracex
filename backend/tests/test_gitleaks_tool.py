@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import dispatcher
+from tracex.intelligence.tools import execution
 from tracex.intelligence.tools.dispatcher import NORMALIZERS, ToolFailure, run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
 
@@ -69,7 +69,7 @@ def test_output_that_is_not_a_list_of_findings_is_a_tool_failure() -> None:
 def test_a_source_tree_tool_is_not_started_on_an_empty_snapshot(tmp_path: Path, monkeypatch) -> None:
     reg = load_registry(ROOT)
     started: list[str] = []
-    monkeypatch.setattr(dispatcher, "_start_runner", lambda *a, **k: started.append("runner"))
+    monkeypatch.setattr(execution, "_start_runner", lambda *a, **k: started.append("runner"))
     result = run_registered_tool(reg, "gitleaks", tmp_path, tmp_path / "tools", load_limits())
     assert result.status == "no_targets"
     assert started == []  # nothing was run for a tree with no files
