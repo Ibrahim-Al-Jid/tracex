@@ -16,13 +16,13 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.agents.units import UnitOutcome
 from tracex.deterministic.adjudicate.risk import POLICY_VERSION as POLICY_VERSION_RISK
 from tracex.deterministic.adjudicate.risk import assess
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine import recovery
 from tracex.engine.stages.validation import Analysis
+from tracex.engine.units import UnitOutcome
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
 from tracex.modules.code_intelligence.model import CodeIndex

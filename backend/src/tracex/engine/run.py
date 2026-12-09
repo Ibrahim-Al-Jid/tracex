@@ -9,7 +9,7 @@ locators and digests, never source snippets.
 D6 added persisted activity and partial recovery on top of the spike flow: the static-analysis unit
 commits its tool runs and observations with an immutable checkpoint, a reclaimed job resumes from
 committed checkpoints instead of re-running the tools, model units (Phase 1, handed in by the caller) run
-through ``agents/units.py`` with persisted activity and a static fallback, and the
+through ``engine/units.py`` with persisted activity and a static fallback, and the
 published report's coverage says exactly what ran, including the units that did not.
 
 The five stages themselves live in :mod:`tracex.engine.stages`: ``ingest`` fetches, extracts and plans the snapshot,
@@ -33,18 +33,18 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.agents import units as orchestration
 from tracex.agents.models.budget import ReviewBudget, SharedReviewBudget
-from tracex.agents.units import ModelUnit, UnitOutcome
 from tracex.core.limits import Limits
 from tracex.deterministic.catalog import Registry, require_valid
 from tracex.deterministic.dispatch.failure import ToolCancelled
 from tracex.engine import checkpoints, recovery
+from tracex.engine import units as orchestration
 from tracex.engine.recovery import RunCancelled
 from tracex.engine.stages import failure_reason, ingest, publish, specialist
 from tracex.engine.stages import static as static_stage
 from tracex.engine.stages import validation as validation_stage
 from tracex.engine.stages.publish import Publication
+from tracex.engine.units import ModelUnit, UnitOutcome
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.reviews import stages as stage_rows

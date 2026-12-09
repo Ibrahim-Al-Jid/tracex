@@ -10,7 +10,8 @@ The three rules, and the sentence each one keeps true:
 * deterministic may not import agents. The deterministic side is the floor the agent side stands on; a rule engine that
   needs a reviewer's contract to answer has stopped being the thing that can run with no model at all.
 * agents may not import the driver. The agents return typed answers; the engine decides what to persist. An agent module
-  that reaches into the run's bookkeeping is a second engine, which is what `orchestration/units.py` is.
+  that reaches into the run's bookkeeping is a second engine, which is what `orchestration/units.py` was before the
+  engine absorbed it.
 * a feature module may not import the driver. The driver drives features; a feature that imports the driver makes the
   dependency circular the moment the driver is extracted.
 * deterministic may not import the driver either. The deterministic side runs with no model and no run around it; a
@@ -19,8 +20,8 @@ The three rules, and the sentence each one keeps true:
 
 The allowlist below is the set of edges that break a rule today, frozen so that the only way to change it is a visible
 edit in review. It may shrink. It may not grow: `ALLOWLIST_SIZE` is pinned, so adding an entry fails two tests at once,
-and removing a violation without removing its entry fails the stale-entry test. Every entry is a named defect in the
-plan and is fixed by phase 2 or 3, at which point its line here goes.
+and removing a violation without removing its entry fails the stale-entry test. It is empty now: the four edges phases 2
+to 4 carried are closed, and the last one went when the engine absorbed the duplicate unit runner.
 
 The graph resolves `from package import submodule` to the submodule as well as to the package, because that is where
 this tree's real coupling hides: two of the four entries below are visible only in that form, and a resolver that
@@ -66,17 +67,10 @@ RULES = {
 }
 
 #: Edges that break a rule today, one line each, with the reason it is there and what removes it.
-ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
-    {
-        # The duplicate unit runner: it drives its own pass through the run's tables and imports the run's recovery rules to
-        # do it. Phase 3 moves the module unchanged and phase 4 collapses it onto the surviving resume path, which is the
-        # commit that removes this edge.
-        ("agents->driver", "tracex.agents.units", "tracex.engine.recovery"),
-    }
-)
+ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset()
 
 #: Pinned so the allowlist cannot grow by editing a set: raising this number is a decision someone has to defend.
-ALLOWLIST_SIZE = 1
+ALLOWLIST_SIZE = 0
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150
@@ -150,7 +144,7 @@ def test_the_graph_covers_the_backend() -> None:
     """A resolver that found nothing would pass every rule below, so the size of the graph is asserted first."""
     assert len(MODULES) >= MINIMUM_MODULES, f"only {len(MODULES)} modules found under {PACKAGE}"
     assert "tracex.engine.run" in MODULES
-    assert "tracex.agents.units" in MODULES
+    assert "tracex.engine.units" in MODULES
 
 
 def test_no_new_edge_breaks_a_rule() -> None:
