@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import os
 import tempfile
 import uuid
@@ -28,8 +29,44 @@ def alembic_config(url: str) -> Config:
     return cfg
 
 
+#: The pgdata directory of the embedded server this session started, so the cleanup guard can look for it.
+_PG_STATE: dict[str, str] = {}
+
+
+def postgres_processes(pgdata: Path) -> list[int]:
+    """PIDs of live postgres processes serving this pgdata directory.
+
+    A server started by ``pg_ctl`` is not a child of this process, so the check looks at each process's command line
+    for the pgdata path instead of at parentage. It returns [] once the server is stopped, which is the condition the
+    guard and the fixture below assert.
+    """
+    marker = str(pgdata)
+    found = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            cmdline = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            continue
+        if "postgres" in cmdline and marker in cmdline:
+            found.append(int(entry.name))
+    return found
+
+
 @pytest.fixture(scope="session")
-def pg_admin_url() -> Iterator[str]:
+def _postgres_cleanup_guard() -> Iterator[None]:
+    """Runs last: the server the session started must be gone by the time the interpreter shuts down."""
+    yield
+    pgdata = _PG_STATE.get("pgdata")
+    if pgdata is None:
+        return
+    left = postgres_processes(Path(pgdata))
+    assert left == [], f"postgres still running after the session fixture finished: {left}"
+
+
+@pytest.fixture(scope="session")
+def pg_admin_url(_postgres_cleanup_guard: None) -> Iterator[str]:
     """SQLAlchemy URL of an admin database. TRACEX_TEST_DATABASE_URL wins (CI service container)."""
     external = os.environ.get("TRACEX_TEST_DATABASE_URL")
     if external:
@@ -39,9 +76,16 @@ def pg_admin_url() -> Iterator[str]:
 
     tmp = tempfile.mkdtemp(prefix="tracex-pg-")
     server = pgserver.get_server(Path(tmp), cleanup_mode="stop")
+    _PG_STATE["pgdata"] = str(server.pgdata)
     uri = server.get_uri()
-    yield uri.replace("postgresql://", "postgresql+psycopg://", 1)
-    server.cleanup()
+    try:
+        yield uri.replace("postgresql://", "postgresql+psycopg://", 1)
+    finally:
+        # Stop the server while the log stream is still open, and drop the shutdown hook: pgserver only unregisters
+        # it in its "delete" mode, so in "stop" mode the hook runs again at interpreter exit and logs to a closed
+        # stream, which raises during shutdown and swallows the test session's summary line.
+        server.cleanup()
+        atexit.unregister(server._cleanup)
 
 
 def _swap_db(url: str, name: str) -> str:
