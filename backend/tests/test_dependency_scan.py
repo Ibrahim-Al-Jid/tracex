@@ -14,7 +14,7 @@ from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
-from tracex.intelligence.tools import dispatcher
+from tracex.intelligence.tools import execution, failure, normalizers
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
 from tracex.modules.findings.identity import cluster_observations
@@ -65,7 +65,7 @@ def test_registry_knows_both_new_tools_and_is_valid():
     # a builtin rule belongs to the pack its tool runs, so the manifest and the capability name the same pack
     assert reg.rules["osv.npm.advisory-match"]["pack"] == "builtin:osv-scanner"  # the tool declares it; no pack folder
     assert reg.rules["ic.npm.lifecycle-script"]["pack"] == "builtin:internal-checks"
-    assert set(reg.tools) == set(dispatcher.NORMALIZERS)  # every registered tool has a normalizer
+    assert set(reg.tools) == set(normalizers.NORMALIZERS)  # every registered tool has a normalizer
 
 
 def test_dangling_builtin_rule_is_detected(tmp_path):
@@ -75,7 +75,7 @@ def test_dangling_builtin_rule_is_detected(tmp_path):
 
 
 def test_tool_without_normalizer_fails_loudly(monkeypatch, tmp_path):
-    monkeypatch.delitem(dispatcher.NORMALIZERS, "internal-checks")
+    monkeypatch.delitem(normalizers.NORMALIZERS, "internal-checks")
     src = REPO / "engine/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean"
     if shutil.which("bwrap") is None:
         pytest.skip("needs bubblewrap")
@@ -83,8 +83,8 @@ def test_tool_without_normalizer_fails_loudly(monkeypatch, tmp_path):
     # to bind. An empty temp dir keeps this test off the /tmp/sg install the semgrep and osv-scanner tests need.
     tool_root = tmp_path / "tool-root"
     tool_root.mkdir()
-    with pytest.raises(dispatcher.ToolFailure) as exc:
-        dispatcher.run_registered_tool(load_registry(), "internal-checks", src, tool_root, load_limits())
+    with pytest.raises(failure.ToolFailure) as exc:
+        execution.run_registered_tool(load_registry(), "internal-checks", src, tool_root, load_limits())
     assert exc.value.status == "no_normalizer"
 
 
@@ -94,7 +94,7 @@ def test_osv_normalizer_groups_aliases_and_skips_vendored_lockfiles():
            "groups": [{"ids": ["GHSA-b", "GHSA-a"], "aliases": ["CVE-1", "GHSA-a", "GHSA-b"], "max_severity": "7.2"}]}
     data = {"results": [{"source": {"path": "/work/src/package-lock.json"}, "packages": [pkg]},
                         {"source": {"path": "/work/src/node_modules/x/package-lock.json"}, "packages": [pkg]}]}
-    obs, scanned = dispatcher.NORMALIZERS["osv-scanner"](data, load_registry().tools["osv-scanner"])
+    obs, scanned = normalizers.NORMALIZERS["osv-scanner"](data, load_registry().tools["osv-scanner"])
     assert scanned == ["package-lock.json"] and len(obs) == 1
     assert obs[0]["locator"] == {"path": "package-lock.json", "package": "lodash", "version": "4.17.20",
                                  "ecosystem": "npm", "advisory_id": "GHSA-a"}

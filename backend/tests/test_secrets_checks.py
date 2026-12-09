@@ -14,7 +14,7 @@ from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.intelligence.tools import execution
-from tracex.intelligence.tools.dispatcher import run_registered_tool
+from tracex.intelligence.tools.execution import run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
 
 REPO = repo_root()

@@ -36,17 +36,3 @@ def require_project(conn: Connection, principal: Principal, project_id: str, *, 
                          target_id=project_id[:64])
         raise NotFound()
     return row
-
-
-def require_account_owned(conn: Connection, principal: Principal, table: str, object_id: str) -> Any:
-    if table not in {"model_connections", "github_connections"}:
-        raise ValueError("table is not account-scoped")
-    oid = parse_id(object_id)
-    row = None
-    if oid is not None:
-        row = conn.execute(
-            text(f"SELECT * FROM {table} WHERE id=:i AND account_id=:a"), {"i": oid, "a": principal.account_id}  # noqa: S608
-        ).first()
-    if row is None:
-        raise NotFound()
-    return row

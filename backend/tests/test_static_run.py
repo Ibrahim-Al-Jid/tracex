@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from tracex.intelligence.tools.dispatcher import ToolCancelled
+from tracex.intelligence.tools.failure import ToolCancelled
 from tracex.modules.reviews.static_run import run_tools
 
 

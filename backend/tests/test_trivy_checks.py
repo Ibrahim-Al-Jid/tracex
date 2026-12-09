@@ -14,7 +14,9 @@ from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.intelligence.tools import execution
-from tracex.intelligence.tools.dispatcher import NORMALIZERS, ToolFailure, ToolResult, run_registered_tool
+from tracex.intelligence.tools.execution import ToolResult, run_registered_tool
+from tracex.intelligence.tools.failure import ToolFailure
+from tracex.intelligence.tools.normalizers import NORMALIZERS
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.pipeline import _unmapped_findings
 

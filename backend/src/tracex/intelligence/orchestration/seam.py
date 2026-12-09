@@ -17,6 +17,10 @@ D5's specialist and reviewer work never ran outside a test. The seam was the mis
   records it and the review finishes with the deterministic findings standing (D4). Only a fault in our own code
   propagates.
 
+The two types a caller supplies (``SpecialistSeam``, and ``SeamRefused`` for a budget request above the limits) are
+defined here, next to the builder that fills them, so the orchestration side and ``modules/reviews/analysis.py`` name
+one seam. ``analysis`` re-exports both names for the callers that already use them.
+
 The seam carries no key. ``secret_ref`` is resolved by the gateway at dispatch and protected in the log scrubber while
 the request is in flight, so a seam can be built, logged and asserted on without the secret being near it.
 """
@@ -25,19 +29,71 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Engine, text
 
+from tracex.core.limits import Limits
 from tracex.intelligence.agents.runtime import GenerateFn, RunModel
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, GenerationResponse
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
-from tracex.intelligence.orchestration.contracts import SpecialistSeam
 from tracex.modules.model_connections import selection
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
+
+
+class SeamRefused(Exception):  # noqa: N818 - a refusal, named for what it is
+    """The caller asked for more model budget than the review's limits allow."""
+
+
+@dataclass(frozen=True)
+class SpecialistSeam:
+    """What a caller supplies to turn model analysis on: how to call a pinned model.
+
+    The review's budget is not the caller's to set: ``process_job`` builds one ``ReviewBudget`` from
+    ``limits.model_calls_per_review`` and ``limits.total_tokens_per_review`` and hands it to ``generate_for``, which
+    must dispatch every call through it. ``request_calls`` and ``request_tokens`` can only ask for less: a value
+    above the limit is refused with ``SeamRefused`` before any work starts, a lower one lowers the shares.
+
+    ``generate_for`` receives the id of the ``agent_runs`` row a call belongs to, so usage can be recorded under it,
+    and the review's budget. The seam never carries a key: the gateway behind ``generate_for`` resolves credentials.
+    ``share_code`` is the account's code-sharing choice (``accounts.share_code_with_models``) as it stood when the seam
+    was built; it is only the starting value, and callers ask ``sharing_now()`` so a setting turned off mid-run is
+    honoured. ``False`` sends no source.
+    """
+
+    generate_for: Callable[[UUID, ReviewBudget], GenerateFn]
+    model: RunModel
+    share_code: bool = False
+    share_code_source: Callable[[], bool] | None = None
+    request_calls: int | None = None
+    request_tokens: int | None = None
+
+    def sharing_now(self) -> bool:
+        """Whether source may be sent right now: the live source when the seam has one, else the fixed ``share_code``.
+
+        A privacy setting has to mean off the moment it is turned off, so the task loop asks this before it builds each
+        task's context and never keeps an answer from earlier in the run. A source that cannot answer counts as off:
+        a failure to read the choice never sends source.
+        """
+        if self.share_code_source is None:
+            return self.share_code
+        try:
+            return bool(self.share_code_source())
+        except Exception:  # noqa: BLE001 - the safe answer to "may I send source?" is no, whatever went wrong
+            return False
+
+    def totals(self, limits: Limits) -> tuple[int, int]:
+        """The call and token totals the shares are cut from: the limits, or less when the caller asked for less."""
+        calls, tokens = limits.model_calls_per_review, limits.total_tokens_per_review
+        if (self.request_calls is not None and self.request_calls > calls) or (
+                self.request_tokens is not None and self.request_tokens > tokens):
+            raise SeamRefused("the specialist seam asked for more model budget than the review limits allow")
+        return (min(calls, self.request_calls) if self.request_calls is not None else calls,
+                min(tokens, self.request_tokens) if self.request_tokens is not None else tokens)
 
 
 def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnection, *, project_id: Any, run_id: Any,

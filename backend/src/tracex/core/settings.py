@@ -70,9 +70,9 @@ class Settings(BaseSettings):
     # How many static-analysis tools one review may run at once (R1.7, F3). 1 is the serial baseline. Each tool is a
     # sandboxed process with its own memory limit, so the host needs room for this many.
     analyzer_parallelism: int = Field(default=1, ge=1, le=8)
-    # Reuse a project's earlier tool result when every input is the same (R1.7, F3, ADR-037). Off until the gate
-    # evidence says otherwise: a cold run is the baseline.
-    tool_cache_enabled: bool = False
+    # Reuse a project's earlier tool result when every input is the same (R1.7, F3, ADR-038). On by default since the
+    # phase 2 change; TRACEX_TOOL_CACHE_ENABLED=false gives the cold baseline back.
+    tool_cache_enabled: bool = True
 
     log_level: str = "INFO"
     # Production unless said otherwise: a deployment that forgets the variable gets the strict behaviour (no dev-only

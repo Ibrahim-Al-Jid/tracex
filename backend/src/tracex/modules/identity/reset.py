@@ -28,13 +28,6 @@ class ResetDelivery(Protocol):
     def deliver(self, email: str, token: str) -> None: ...
 
 
-class NullResetDelivery:
-    """Placeholder: discards the token. A real channel must replace it before password reset can work for users."""
-
-    def deliver(self, email: str, token: str) -> None:
-        return None
-
-
 class DevLogResetDelivery:
     """DEVELOPMENT ONLY: can write the token to the server log so a developer can finish a reset without a relay.
 

@@ -19,12 +19,18 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 # Fixed R1 source-review stages, in order. The ids are stored in stage_runs.stage_id.
+# The stage ids as names, so no other module spells one as a string literal.
+INGEST = "ingest"
+STATIC_ANALYSIS = "static_analysis"
+SPECIALIST_ANALYSIS = "specialist_analysis"
+VALIDATION = "validation"
+REPORT = "report"
 STAGES: tuple[tuple[str, str], ...] = (
-    ("ingest", "Prepare source"),
-    ("static_analysis", "Static analysis"),
-    ("specialist_analysis", "Specialist analysis"),
-    ("validation", "Validating findings"),
-    ("report", "Publish report"),
+    (INGEST, "Prepare source"),
+    (STATIC_ANALYSIS, "Static analysis"),
+    (SPECIALIST_ANALYSIS, "Specialist analysis"),
+    (VALIDATION, "Validating findings"),
+    (REPORT, "Publish report"),
 )
 STAGE_IDS = tuple(s for s, _ in STAGES)
 STAGE_LABELS = dict(STAGES)

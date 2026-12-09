@@ -14,7 +14,8 @@ from tests.test_r15_last_proofs import _both
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, classify_failure
+from tracex.intelligence.tools.execution import ToolResult
+from tracex.intelligence.tools.failure import ToolCancelled, ToolFailure, classify_failure
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 

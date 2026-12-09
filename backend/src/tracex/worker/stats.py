@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from tracex.core.settings import get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.observability.stats import collect
+from tracex.modules.reviews.stages import REPORT
 
 
 def main(argv: list[str]) -> int:
@@ -20,7 +21,7 @@ def main(argv: list[str]) -> int:
     engine = make_engine(settings.database_url, statement_timeout_ms=settings.statement_timeout_ms,
                          idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms)
     with engine.connect() as conn:
-        print(json.dumps(collect(conn, datetime.now(UTC), timedelta(hours=hours)), indent=2, sort_keys=True))
+        print(json.dumps(collect(conn, datetime.now(UTC), timedelta(hours=hours), first_result_stage=REPORT), indent=2, sort_keys=True))
     return 0
 
 

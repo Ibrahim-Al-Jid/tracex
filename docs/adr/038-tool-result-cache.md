@@ -35,7 +35,7 @@ purged removes its own object.
 **Reporting.** A hit writes a `cache_hit:<tool>` usage row with zero cost. A miss writes the normal row and a
 `cache_miss:<tool>` row. The stats report has a `cache` section with hits, misses and hit rate per tool.
 
-**Setting.** `TRACEX_TOOL_CACHE_ENABLED`, default `false`.
+**Setting.** `TRACEX_TOOL_CACHE_ENABLED`, default `true` (it was `false` until the phase 2 change, see Update below).
 
 ## Limits
 - The tool binary is identified by the version pinned in its definition, not hashed.
@@ -58,3 +58,15 @@ objects; `tests/test_tool_cache.py` covers the key, a hit, a miss on a changed i
 The limit the ADR already carries stays, and it is the reason this is not a bigger claim: off by default means no
 production scan has exercised it yet. The first scans that turn it on are the proof, and the hit rate the stats report
 records is where that will show.
+
+## Update (phase 2 of the hybrid plan)
+
+The default of `TRACEX_TOOL_CACHE_ENABLED` is now `true` in `core/settings.py`. Setting it to `false` restores the cold
+baseline, and the pipeline's own `Attempt.tool_cache` field still defaults to `false`, so a caller that builds an
+`Attempt` without the setting (the tests do) is unchanged. The worker passes the setting through (`worker/main.py:145`),
+so this changes what a deployed worker does, not what the library does by itself.
+
+What has and has not been shown: `tests/test_tool_cache_setting.py` pins the default and the override. The claim that a
+run with the cache on yields the same findings as a cold run is covered by `test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_same`
+in `tests/test_tool_cache.py`, which needs a database and the real tool binaries. It was not run by the author of this
+change. The first scans with the cache on, and the hit rate the stats report records, are still the live proof.

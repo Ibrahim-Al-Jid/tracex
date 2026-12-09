@@ -13,6 +13,7 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import stats
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.modules.reviews.stages import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
@@ -38,5 +39,5 @@ def test_each_tool_run_leaves_one_resource_usage_row_and_stats_reports_it(fresh_
         runs = c.execute(text("SELECT count(*) FROM tool_runs")).scalar_one()
         assert runs == 2
     with create_engine(fresh_db_url).connect() as c:
-        report = stats.collect(c, datetime.now(UTC))
+        report = stats.collect(c, datetime.now(UTC), first_result_stage=REPORT)
     assert [(a["task"], a["count"]) for a in report["analyzers"]] == [("gitleaks", 1), ("semgrep", 1)]

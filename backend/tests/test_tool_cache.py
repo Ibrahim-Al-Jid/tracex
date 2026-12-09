@@ -18,11 +18,12 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import stats
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.dispatcher import ToolResult
+from tracex.intelligence.tools.execution import ToolResult
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.projects.purge import purge_project
 from tracex.modules.reviews import pipeline, tool_cache
 from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.modules.reviews.stages import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 PROJECT = uuid.UUID("11111111-1111-1111-1111-111111111111")
@@ -126,7 +127,7 @@ def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
     elif what == "runner":
         (fake_repo / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v2\n")
     elif what == "dispatcher":
-        (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "dispatcher.py").write_text("# changed\n")
+        (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "execution.py").write_text("# changed\n")
     assert _key(r, fake_repo, tool="semgrep", **over) != base
 
 
@@ -316,7 +317,7 @@ def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_s
                      ("cache_miss:gitleaks", True), ("cache_miss:semgrep", True),
                      ("gitleaks", True), ("semgrep", True)]
     with create_engine(fresh_db_url).connect() as c:
-        report = stats.collect(c, NOW + timedelta(minutes=6), timedelta(days=1))
+        report = stats.collect(c, NOW + timedelta(minutes=6), timedelta(days=1), first_result_stage=REPORT)
     assert report["cache"] == [{"tool": "gitleaks", "hits": 1, "misses": 1, "hit_rate": 0.5},
                                {"tool": "semgrep", "hits": 1, "misses": 1, "hit_rate": 0.5}]
 

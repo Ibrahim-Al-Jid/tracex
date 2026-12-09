@@ -24,7 +24,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.tools.applicability import ScanPlan
 from tracex.intelligence.tools.registry import Registry, config_digest
 from tracex.modules.ingestion.snapshot import SnapshotFile
-from tracex.modules.reviews import recovery
+from tracex.modules.reviews import recovery, stages
 
 
 @dataclass(frozen=True)
@@ -117,8 +117,8 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
     with engine.begin() as c:
         leases.require_current(c, job)
         recovery.require_not_cancelled(c, job)
-        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
-                          {"p": job.project_id, "r": job.run_id}).scalar_one()
+        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
+                          {"p": job.project_id, "r": job.run_id, "s": stages.STATIC_ANALYSIS}).scalar_one()
         scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
                           {"p": job.project_id, "r": job.run_id}).scalar_one()
         for res in results:

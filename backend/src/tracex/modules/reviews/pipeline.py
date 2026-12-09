@@ -30,6 +30,7 @@ from typing import Any
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import IntegrityError
 
+from tracex.core.constraints import unique_violation
 from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
@@ -37,8 +38,9 @@ from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
-from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
-from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, run_registered_tool
+from tracex.intelligence.tools.applicability import ScanPlan, assemble_rule_dir, plan_scan, rule_checks, tools_to_run
+from tracex.intelligence.tools.execution import ToolResult, run_registered_tool
+from tracex.intelligence.tools.failure import ToolCancelled, ToolFailure
 from tracex.intelligence.tools.registry import Registry, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
@@ -47,7 +49,7 @@ from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles,
 from tracex.modules.findings import lifecycle, service
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
-from tracex.modules.reviews import checkpoints, planning, projection, recovery, stages
+from tracex.modules.reviews import checkpoints, projection, recovery, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
@@ -150,29 +152,17 @@ def abandon(conn: Connection, exhausted: leases.Exhausted, now: datetime) -> Non
     stages.fail_open(conn, exhausted.project_id, exhausted.run_id, now)
 
 
+# The ordinal is taken as max+1 under a project row lock, so the unique index on (project_id, report_date, ordinal)
+# should never fire. If it does, a publish got past that lock (a deploy still running without it, or a writer that does
+# not take it) and the honest answer is that two publishes raced for one number, not that something unexplained went wrong.
 ORDINAL_CONSTRAINT = "uq_reports_project_date_ordinal"
-
-
-def _unique_violation(exc: IntegrityError) -> str | None:
-    """The constraint a unique violation named, or ``None`` when this is not one.
-
-    The ordinal is taken as ``max+1`` under a project row lock, so the unique index on
-    ``(project_id, report_date, ordinal)`` should never fire; if it does, a publish got past that lock (a deploy still
-    running without it, or a writer that does not take it) and the honest answer is that two publishes raced for one
-    number, not that something unexplained went wrong.
-    """
-    diag = getattr(getattr(exc, "orig", None), "diag", None)
-    if diag is None or getattr(diag, "sqlstate", None) != "23505":
-        return None
-    name = diag.constraint_name
-    return name if isinstance(name, str) else None
 
 
 def failure_reason(exc: BaseException) -> str:
     """Public reason code for an exception. Only allowlisted codes come out; exception text never does."""
     if isinstance(exc, ArchiveRejected):
         return "archive_rejected"
-    if isinstance(exc, IntegrityError) and _unique_violation(exc) == ORDINAL_CONSTRAINT:
+    if isinstance(exc, IntegrityError) and unique_violation(exc) == ORDINAL_CONSTRAINT:
         return "ordinal_conflict"
     return pub.reason_code(getattr(exc, "status", None) or getattr(exc, "code", None))
 
@@ -226,7 +216,8 @@ def process_job(attempt: Attempt) -> str:
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
     static-analysis tools may run at once; 1 is the serial baseline (``static_run``). ``tool_cache`` turns on the
-    per-project cache of tool results (``tool_cache``, ADR-038); it is off unless the caller asks. A ``None`` job is
+    per-project cache of tool results (``tool_cache``, ADR-038). The worker passes ``Settings.tool_cache_enabled``, which
+    is on by default; a caller that builds an ``Attempt`` and does not pass it gets False, a cold run. A ``None`` job is
     refused with :class:`leases.StaleLease`: nothing was claimed, so there is no run to move and no stage to close.
     """
     # The names the body was written with, so the signature above is the only thing that changed.
@@ -243,7 +234,7 @@ def process_job(attempt: Attempt) -> str:
         raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
     clock = clock or (lambda: now)
     parallelism = tool_parallelism(parallelism, limits)
-    stage = "ingest"
+    stage = stages.INGEST
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
         # the run as failed. Raised from outside, it escaped the worker's loop and the job came back for ever.
@@ -259,7 +250,7 @@ def process_job(attempt: Attempt) -> str:
             recovery.require_not_cancelled(c, job)
             _set_run(c, job, "running", now)
             _ensure_stages(c, job)
-            _stage(c, job, "ingest", "running", now)
+            _stage(c, job, stages.INGEST, "running", now)
             ctx = c.execute(
                 text("SELECT s.id AS scope_id, s.asset_id, av.id AS av_id, av.object_key, av.object_version, av.digest "
                      "FROM run_scopes s JOIN artifacts a ON a.asset_id=s.asset_id AND a.project_id=s.project_id "
@@ -284,10 +275,10 @@ def process_job(attempt: Attempt) -> str:
             with engine.begin() as c:
                 leases.require_current(c, job)
                 recovery.require_not_cancelled(c, job)
-                _stage(c, job, "ingest", "completed", now)
-                _stage(c, job, "static_analysis", "running", now)
+                _stage(c, job, stages.INGEST, "completed", now)
+                _stage(c, job, stages.STATIC_ANALYSIS, "running", now)
                 checkpoint = recovery.committed(c, job, recovery.UNIT_STATIC_ANALYSIS)
-            stage = "static_analysis"  # the stage a failure inside this block is recorded against
+            stage = stages.STATIC_ANALYSIS  # the stage a failure inside this block is recorded against
 
             def cancelled() -> bool:
                 """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock."""
@@ -313,7 +304,7 @@ def process_job(attempt: Attempt) -> str:
                                           if reg.capabilities[cap_id]["tool_id"] == tool_id for path in check.eligible})
                     doc = (tool_cache_mod.inputs(reg, tool_id, project_id=job.project_id, artifact_digest=ctx.digest,
                                                  limits=limits, targets=targets,
-                                                 checks=planning.rule_checks(reg, plan, tool_id))
+                                                 checks=rule_checks(reg, plan, tool_id))
                            if tool_cache else None)
                     if doc is not None:
                         hit = tool_cache_mod.lookup(engine, store, job.project_id, doc, clock())
@@ -322,11 +313,11 @@ def process_job(attempt: Attempt) -> str:
                             return hit
                     try:
                         with tempfile.TemporaryDirectory(prefix="tx-rules-") as rules:
-                            covered = planning.rule_checks(reg, plan, tool_id)
+                            covered = rule_checks(reg, plan, tool_id)
                             result = run_registered_tool(
                                 reg, tool_id, snap.root, tool_root, limits, targets=targets,
                                 should_stop=stop, checks=covered,
-                                rules_dir=planning.assemble_rule_dir(reg, covered, Path(rules)))
+                                rules_dir=assemble_rule_dir(reg, covered, Path(rules)))
                     except ToolFailure as exc:
                         code = failure_reason(exc)
                         message = pub.reason_message(code) if code != "internal_error" else pub.reason_message("tool_failed")
@@ -343,7 +334,7 @@ def process_job(attempt: Attempt) -> str:
                     return result
 
                 try:
-                    results = run_tools(planning.tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
+                    results = run_tools(tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}
@@ -373,11 +364,11 @@ def process_job(attempt: Attempt) -> str:
                 recovery.require_not_cancelled(c, job)
                 # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
                 # later in the run can never leave it "running".
-                _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
+                _stage(c, job, stages.STATIC_ANALYSIS, "skipped" if no_files else "completed", now,
                        "no_applicable_files" if no_files else "static_checks_failed" if tool_failures else None)
-                _stage(c, job, "specialist_analysis", "running" if specialists else "skipped", now,
+                _stage(c, job, stages.SPECIALIST_ANALYSIS, "running" if specialists else "skipped", now,
                        None if specialists else "model_not_configured")
-            stage = "specialist_analysis"
+            stage = stages.SPECIALIST_ANALYSIS
             _require_claim(should_stop)  # a claim lost during the static stage stops before the model work starts
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
@@ -390,9 +381,9 @@ def process_job(attempt: Attempt) -> str:
             with engine.begin() as c:
                 leases.require_current(c, job)
                 recovery.require_not_cancelled(c, job)
-                _stage(c, job, "specialist_analysis", spec.stage_state, now, spec.stage_reason)
-                _stage(c, job, "validation", "running", now)
-            stage = "validation"  # the policy, the reviewer and the model units run here: their failures belong to it
+                _stage(c, job, stages.SPECIALIST_ANALYSIS, spec.stage_state, now, spec.stage_reason)
+                _stage(c, job, stages.VALIDATION, "running", now)
+            stage = stages.VALIDATION  # the policy, the reviewer and the model units run here: their failures belong to it
             analysis = validate(engine, job, specialists, budget, limits, spec, reg=reg, snap_root=snap.root, files=files,
                                 index=index, known_obs=known_obs, now=now, should_stop=stop, eligible_paths=eligible)
             if analysis.cancelled:
@@ -578,7 +569,8 @@ def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, mode
     """
     if not model_units or budget is None:
         return []
-    return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now) for unit in model_units]
+    return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now, stage_id=stages.STATIC_ANALYSIS)
+            for unit in model_units]
 
 
 def _unmapped_findings(results: list[Any], reg: Registry) -> list[str]:
@@ -889,11 +881,11 @@ def _publish(engine: Engine, job: leases.ClaimedJob, pub: Publication) -> str:
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
         # an empty static-analysis stage into a completed one.
         # static_analysis and specialist_analysis were made terminal by their own stages, before this one began
-        _stage(c, job, "validation", "completed", now)
+        _stage(c, job, stages.VALIDATION, "completed", now)
         # An agent row still open now belongs to a dead generation; a published run shows none of them as running (H2).
         c.execute(text("UPDATE agent_runs SET state='failed', reason='internal_error', ended_at=:n, updated_at=:n "
                        "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"), {"n": now, "p": p, "r": r})
-        _stage(c, job, "report", "completed", now)
+        _stage(c, job, stages.REPORT, "completed", now)
         # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
         # this body and never recomputes it from live tables. The named inapplicable checks are kept from report-0 next
         # to the coverage records: a consumer that only wants to know what was not checked should not have to filter them

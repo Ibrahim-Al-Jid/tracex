@@ -19,7 +19,6 @@ BOUNDARIES = (
     "intelligence/models/scope.py",
     "intelligence/agents/context.py",
     "intelligence/agents/runtime.py",
-    "intelligence/agents/redaction.py",
     "modules/reviews/snippets.py",
     "modules/validation/policy.py",
 )

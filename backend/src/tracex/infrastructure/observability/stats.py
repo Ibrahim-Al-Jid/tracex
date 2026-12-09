@@ -49,7 +49,7 @@ SELECT count(*) AS n,
        percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM s.ended_at - r.created_at)) AS p50,
        percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM s.ended_at - r.created_at)) AS p95
 FROM review_runs r JOIN stage_runs s ON s.project_id = r.project_id AND s.run_id = r.id
-WHERE s.stage_id = 'report' AND s.state = 'completed' AND s.ended_at IS NOT NULL AND s.ended_at >= :since
+WHERE s.stage_id = :stage AND s.state = 'completed' AND s.ended_at IS NOT NULL AND s.ended_at >= :since
   AND r.state IN ('completed', 'partial')
 """
 _MODELS = """
@@ -71,10 +71,16 @@ def _num(v: Any) -> float | None:
     return None if v is None else round(float(v), 3)
 
 
-def collect(conn: Connection, now: datetime, window: timedelta = timedelta(hours=24)) -> dict[str, Any]:
+def collect(conn: Connection, now: datetime, window: timedelta = timedelta(hours=24), *,
+            first_result_stage: str) -> dict[str, Any]:
+    """The operating report. ``first_result_stage`` is the stage whose completion ends "time to first usable result".
+
+    The caller names it (the worker passes the report stage from ``modules.reviews.stages``) because this module sits in
+    the infrastructure layer and does not import the review modules that own the stage vocabulary.
+    """
     since = now - window
     q = conn.execute(text(_QUEUE)).one()
-    first = conn.execute(text(_FIRST_RESULT), {"since": since}).one()
+    first = conn.execute(text(_FIRST_RESULT), {"since": since, "stage": first_result_stage}).one()
     return {
         "window_seconds": int(window.total_seconds()),
         "queue": {

@@ -160,7 +160,7 @@ Paths below are relative to `backend/src/tracex/` unless stated otherwise. They 
 | intelligence/orchestration | workflow.py, state_machine.py, scheduler.py, recovery.py | task DAG, transitions, retries and fenced publication |
 | intelligence/planning | planner.py, applicability.py, task_graph.py, capability_registry.py, budget.py | deterministic selection and explicit exclusions |
 | intelligence/agents | registry.py, runtime.py, context_builder.py, response_parser.py, communication.py, profiles/, specialists/, reviewers/, assistants/ | bounded inference, typed handoffs, profile ownership |
-| intelligence/tools | registry.py, dispatcher.py, applicability.py | approved-adapter selection and the registry validation; the adapters themselves run inside the analyzer runtime, which is the boundary that keeps them off the worker's network and credentials |
+| intelligence/tools | registry.py, execution.py, failure.py, normalizers/, applicability.py | approved-adapter selection and the registry validation; the adapters themselves run inside the analyzer runtime, which is the boundary that keeps them off the worker's network and credentials |
 | intelligence/models | gateway.py, registry.py, capabilities.py, usage.py, retry.py, providers/ | provider I/O and cost accounting |
 | intelligence/memory | working.py, checkpoints.py, retrieval.py, project_context.py, cache.py, retention.py | scoped context and recovery; no duplicate finding history |
 | intelligence/correlation | fingerprint.py, grouping.py, cross_artifact.py, conflicts.py | candidate grouping; never mutates historical report |

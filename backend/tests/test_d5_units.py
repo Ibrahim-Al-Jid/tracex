@@ -20,11 +20,12 @@ from tests.test_status_contract import SEMGREP
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.observability.logging import scrub
+from tracex.infrastructure.observability.redaction import REDACTED
 from tracex.intelligence.agents import context as ctxmod
 from tracex.intelligence.agents import profiles as prof
 from tracex.intelligence.agents import runtime as rt
 from tracex.intelligence.agents.contracts import AgentCandidate, SpecialistOutput
-from tracex.intelligence.agents.redaction import REDACTED, redact
 from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem, evidence_ref
 from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
 from tracex.intelligence.tools.registry import load_registry
@@ -284,14 +285,14 @@ def test_contracts_are_strict_bounded_and_refuse_control_characters():
     "-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "AKIAABCDEFGHIJKLMNOP",
     "ghp_" + "a" * 36, "sk-" + "b" * 24, "Bearer " + "c" * 24, 'api_key = "abcdef123456"', "password: 'hunter2hunter2'"])
 def test_redaction_removes_common_secret_shapes(secret):
-    out = redact(f"before {secret} after")
+    out = scrub(f"before {secret} after")
     assert REDACTED in out and "before" in out and "after" in out
     assert not re.search(r"hunter2hunter2|abcdef123456|AKIAABCDEFGHIJKLMNOP|ghp_a{36}", out)
 
 
 def test_redaction_leaves_ordinary_code_alone():
     code = "app.use(session({ cookie: { secure: false } }));"
-    assert redact(code) == code
+    assert scrub(code) == code
 
 
 # ---------- public agent messages ----------

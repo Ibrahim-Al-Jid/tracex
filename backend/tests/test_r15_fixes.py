@@ -10,9 +10,9 @@ from tests.test_d5_units import SRC, _item, _task, _world
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import logging as obslog
+from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import SENSITIVE_KEYS, redact_shapes
 from tracex.intelligence.agents import context as ctxmod
-from tracex.intelligence.agents.redaction import redact
 from tracex.intelligence.models import scope
 from tracex.modules.reviews.analysis import SeamRefused, SpecialistSeam
 
@@ -25,7 +25,7 @@ def test_h6_multi_line_pem_is_redacted_as_one_block_and_keeps_its_line_count():
     assert count == 1, "one block, one redaction"
     assert out == "a\n[REDACTED]\n\n\n\nb", "the whole block collapses to one marker and keeps its four newlines"
     assert out.count("\n") == text.count("\n")
-    assert "MIIEow" not in redact(text)
+    assert "MIIEow" not in scrub(text)
 
 
 def test_h6_unterminated_pem_does_not_leak_its_body():

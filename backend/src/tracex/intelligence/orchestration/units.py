@@ -146,13 +146,16 @@ def _mark_cancelled(conn: Connection, job: leases.ClaimedJob, agent_run_id: Any,
 
 
 def run_model_unit(engine: Engine, job: leases.ClaimedJob, scope_id: Any, unit: ModelUnit,
-                   budget: ReviewBudget, now: datetime) -> UnitOutcome:
+                   budget: ReviewBudget, now: datetime, *, stage_id: str) -> UnitOutcome:
     """Dispatch one model unit, persist its activity and outcome, and never re-dispatch a committed one.
 
     Returns the recorded outcome for every typed gateway answer. Raises ``RunCancelled`` when the run
     was cancelled (before, during or after the call) and lets any other exception propagate after
     recording the unit as failed with ``internal_error``: a fault in our own code fails the run, it is
     never dressed up as a model outage.
+
+    ``stage_id`` is the stage row the unit's activity is filed under. The caller names it, so this module does not
+    import the stage vocabulary it does not own.
     """
     # One stable request id per (run, unit): a crashed attempt retried under a new lease reuses it, so
     # the gateway's duplicate guard and the model_usage rows reconcile across attempts.
@@ -191,8 +194,8 @@ def run_model_unit(engine: Engine, job: leases.ClaimedJob, scope_id: Any, unit: 
         agent_run_id = conn.execute(
             text("INSERT INTO agent_runs(project_id,run_id,stage_run_id,unit_id,attempt,profile_version,budget,state) "
                  "SELECT :p,:r,s.id,:u,:a,:pr,CAST(:b AS jsonb),'running' FROM stage_runs s "
-                 "WHERE s.project_id=:p AND s.run_id=:r AND s.stage_id='static_analysis' RETURNING id"),
-            {"p": job.project_id, "r": job.run_id, "u": unit.key, "a": attempt, "pr": unit.profile,
+                 "WHERE s.project_id=:p AND s.run_id=:r AND s.stage_id=:s RETURNING id"),
+            {"p": job.project_id, "r": job.run_id, "s": stage_id, "u": unit.key, "a": attempt, "pr": unit.profile,
              "b": json.dumps({"call_limit": budget.call_limit, "token_limit": budget.token_limit,
                              # what a crash during this attempt's call is presumed to have charged: the per-call average
                              "restore_tokens": budget.token_limit // max(1, budget.call_limit)}, sort_keys=True)},

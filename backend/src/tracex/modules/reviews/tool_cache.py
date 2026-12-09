@@ -16,7 +16,7 @@ result, and the inputs are also stored in ``cache_entries.versions`` so an entry
 * the knowledge the tool reads: every file under the tool's read-only binds, by digest (the advisory snapshot);
 * the ecosystem vocabulary: the lockfile names, formats and dependency directories the planner reads, by digest, so a
   vocabulary edit cannot be answered from a run made under the old one;
-* the code that runs and reads the tool: the runner and the dispatcher with its normalizers;
+* the code that runs and reads the tool: the runner, the tool execution and failure modules, and the normalizers;
 * the analyzer limits that decide whether a run succeeds;
 * the explicit file targets the run was given;
 * a format number, bumped when this module changes what an entry means.
@@ -41,7 +41,7 @@ from sqlalchemy.exc import IntegrityError
 
 from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
-from tracex.intelligence.tools.dispatcher import ToolResult
+from tracex.intelligence.tools.execution import ToolResult
 from tracex.intelligence.tools.registry import Registry, capability_digest
 from tracex.intelligence.tools.vocabulary import VocabularyError, ecosystems
 

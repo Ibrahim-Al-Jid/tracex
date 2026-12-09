@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 from tests.rule_integrity_tree import RULE, TOML, digest, tree
 
-from tracex.intelligence.tools.dispatcher import ToolFailure, resolve_config
+from tracex.intelligence.tools.execution import resolve_config
+from tracex.intelligence.tools.failure import ToolFailure
 from tracex.intelligence.tools.registry import load_registry
 
 

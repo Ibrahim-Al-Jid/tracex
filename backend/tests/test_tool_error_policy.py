@@ -12,8 +12,9 @@ from types import SimpleNamespace
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import dispatcher
-from tracex.intelligence.tools.dispatcher import ToolFailure, _tool_error_notes
+from tracex.intelligence.tools import execution
+from tracex.intelligence.tools.failure import ToolFailure
+from tracex.intelligence.tools.normalizers import _tool_error_notes
 
 RUNNER = """
 import json, pathlib, sys
@@ -31,7 +32,7 @@ def _run(tmp_path: Path, errors: list, outcome: dict):
     (runner / "runner.py").write_text(RUNNER.replace("ERRORS", repr(errors)).replace("STATUS", repr(outcome)))
     reg = SimpleNamespace(tools={"semgrep": {"profile": "semgrep-json", "rule_pack": "configuration",
                                              "output_file": "out.json"}})
-    return dispatcher.run_registered_tool(reg, "semgrep", tmp_path, tmp_path, load_limits(), repo=tmp_path,
+    return execution.run_registered_tool(reg, "semgrep", tmp_path, tmp_path, load_limits(), repo=tmp_path,
                                           targets=["a.js"], should_stop=lambda: False)
 
 
