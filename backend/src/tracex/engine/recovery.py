@@ -37,9 +37,10 @@ UNIT_STATIC_ANALYSIS = stage_rows.STATIC_ANALYSIS
 REF_VERSION = "v1"
 
 
-class RunCancelled(runs.RunCancelled):
-    """Kept as the name this module's callers import; the type itself is the run row's, in ``modules.reviews.runs``."""
-    """The run was cancelled; shared by the pipeline and the model-unit runner so a cancel is one event."""
+#: The row's own class, re-exported under the name this module's callers already import. It used to be a subclass, and
+#: the subclass is why ``except RunCancelled`` in the pipeline missed the cancel that ``runs.require_not_cancelled``
+#: raised: the parent was raised and the child was caught, so the run fell through to ``failed:internal_error``.
+RunCancelled = runs.RunCancelled
 
 
 class CheckpointMismatch(Exception):

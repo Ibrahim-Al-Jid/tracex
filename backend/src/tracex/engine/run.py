@@ -350,8 +350,12 @@ def _stop_signal_for(signal: StopSignal | None, engine: Engine, job: leases.Clai
 
     The worker passes its own, set by the lease heartbeat: that thread already reads and writes the database on a
     timer, so a cancel costs it one statement and no stage queries at all. A caller that passes none gets the same
-    signal filled here by a watcher thread, which is the cadence the model-call watcher used to poll at; it ends when
-    the signal is set or the run's row stops saying ``running``.
+    signal filled here by a watcher thread, which is the cadence the model-call watcher used to poll at.
+
+    The watcher asks whether the run has ended, not whether it has started: it stops the signal on a terminal state and
+    on nothing else. Reading "not running" as "stopped" cancelled every run a caller started without a signal, because a
+    scan's row is ``queued`` when the attempt begins and only becomes ``running`` a few statements later, inside the
+    attempt. The worker passes its own signal, so production never took that path; every test did.
     """
     if signal is not None:
         return signal
@@ -365,7 +369,7 @@ def _stop_signal_for(signal: StopSignal | None, engine: Engine, job: leases.Clai
             except Exception:  # noqa: BLE001 - a read that cannot answer is not a stop
                 log.warning("the stop check failed during a run; treating it as not stopped", exc_info=True)
             else:
-                if state != "running":  # cancelled, or ended some other way: either way this watcher is done
+                if state in runs.TERMINAL:  # the run ended: cancelled, failed or finished, either way this is done
                     signal.stop()
                     return
             time.sleep(STOP_CHECK_SECONDS)

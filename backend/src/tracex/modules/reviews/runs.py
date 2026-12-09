@@ -24,9 +24,13 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
+#: The states a run never leaves. The engine's fallback stop watcher reads this, so it lives with the row's own
+#: vocabulary rather than in the driver: a run that has ended is one of these, and a run that has not started yet is not.
+TERMINAL = ("completed", "partial", "failed", "cancelled")
+
 
 class RunCancelled(Exception):
-    """The run was cancelled; shared by the pipeline and the model-unit runner so a cancel is one event."""
+    """The run was cancelled. One class, defined here where the row is read and raised: the engine imports this one."""
 
 
 def start(conn: Connection, run_id: Any, now: datetime) -> None:
