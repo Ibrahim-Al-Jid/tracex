@@ -22,9 +22,9 @@ from tracex.agents import context as ctxmod
 from tracex.agents import profiles as prof
 from tracex.agents import runtime as rt
 from tracex.agents.contracts import AgentCandidate, SpecialistOutput
-from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
 from tracex.agents.tasks import AgentTask, EvidenceItem, evidence_ref
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
 from tracex.deterministic.catalog import load_registry
 from tracex.engine import state as agent_rows
 from tracex.engine.run import Attempt, _close_open_stages, _ensure_stages, process_job

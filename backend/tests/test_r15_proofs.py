@@ -13,8 +13,8 @@ from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_pipeline_e2e import _setup
 from tests.test_r15_resume import _run
 
-from tracex.agents.models.contracts import GenerationResponse
 from tracex.agents.runtime import RunModel
+from tracex.core.model_contracts import GenerationResponse
 from tracex.engine import run as pipeline
 from tracex.seam import SpecialistSeam
 

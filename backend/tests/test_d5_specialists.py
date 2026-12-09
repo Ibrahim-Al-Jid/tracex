@@ -18,9 +18,9 @@ from tests.test_status_contract import SEMGREP, _scan
 
 from tracex.agents import profiles as prof
 from tracex.agents.lead import plan_tasks
-from tracex.agents.models.contracts import GenerationResponse
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationResponse
 from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, process_job

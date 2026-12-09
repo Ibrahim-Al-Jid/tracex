@@ -16,9 +16,9 @@ from tests.test_d5_specialists import _interp, _proposing
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_pipeline_e2e import _setup
 
-from tracex.agents.models.contracts import GenerationResponse
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationResponse
 from tracex.engine.run import process_job
 from tracex.seam import SpecialistSeam
 

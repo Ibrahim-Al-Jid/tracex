@@ -114,7 +114,7 @@ from tests.test_pipeline_e2e import _setup  # noqa: E402
 #: the finding stays `needs_review` and the reviewer paths below keep a candidate to work on.
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
-from tracex.agents.models.contracts import GenerationResponse  # noqa: E402
+from tracex.core.model_contracts import GenerationResponse  # noqa: E402
 from tracex.engine import checkpoints  # noqa: E402
 from tracex.engine.stages import validation as validation_stage  # noqa: E402
 from tracex.engine.stages.validation import validate  # noqa: E402

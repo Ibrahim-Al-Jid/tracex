@@ -17,12 +17,12 @@ from sqlalchemy import Engine, text
 
 from helpers import make_world
 from tracex.agents.models.budget import SharedReviewBudget
-from tracex.agents.models.contracts import GenerationRequest, Message, Usage
 from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.agents.models.providers import ProviderInput, ProviderOutput
 from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
 from tracex.bootstrap import model_seam as seam
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationRequest, Message, Usage
 from tracex.modules.reviews import stages as stage_rows
 
 LIMITS = load_limits()
