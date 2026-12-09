@@ -18,6 +18,7 @@ from tests.test_d5_specialists import _generate_for, _interp
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP
 
+from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import scrub

@@ -61,7 +61,7 @@ from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.engine import recovery
-from tracex.engine import state
+from tracex.engine import state as stage_rows
 from tracex.deterministic.adjudicate import validation
 
 AGENT_RULE_PREFIX = "agent:"
@@ -190,7 +190,7 @@ def _record_skip(engine: Engine, job: leases.ClaimedJob, agent: str, version: st
     with engine.begin() as c:
         leases.require_current(c, job)
         stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
-                          {"p": job.project_id, "r": job.run_id, "s": state.SPECIALIST_ANALYSIS}).scalar_one()
+                          {"p": job.project_id, "r": job.run_id, "s": stage_rows.SPECIALIST_ANALYSIS}).scalar_one()
         c.execute(text("INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,state,usage,agent_id,task_key,"
                        "reason,started_at,ended_at,unit_id,attempt) VALUES (:p,:r,:s,:v,'{}'::jsonb,'skipped','{}'::jsonb,:a,:k,"
                        ":re,:n,:n,:un,1) ON CONFLICT (run_id,unit_id,attempt) WHERE unit_id IS NOT NULL DO NOTHING"),
@@ -388,7 +388,7 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
                 break
             calls, toks = _clamped_share(budget, *shares.next_share())
             task = AgentTask(task.task_id, task.agent_id, task.items, task.allowed_capabilities, calls, toks)
-            rid = _record_run(engine, job, state.SPECIALIST_ANALYSIS, task.agent_id, task.task_id, prof.profile_version,
+            rid = _record_run(engine, job, stage_rows.SPECIALIST_ANALYSIS, task.agent_id, task.task_id, prof.profile_version,
                               {"max_calls": calls, "max_tokens": toks, "restore_tokens": _per_call(budget)}, "running", now, unit_id=unit)
             ctx = build_context(prof, task, root=snap_root, files=files, index=index, weaknesses=reg.weaknesses,
                                 max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
@@ -504,7 +504,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
         return (final, [AgentRecord(REVIEWER_ID, "skipped", R_REVIEWER_UNAVAILABLE, "skipped", eligible=len(todo))],
                 [f"{REVIEWER_ID} did not run: the model could not be reached, so {len(todo)} candidate(s) keep their "
                  "deterministic decisions"], True, False)
-    rid = _record_run(engine, job, state.VALIDATION, REVIEWER_ID, f"{job.run_id}:{REVIEWER_ID}", prof.profile_version,
+    rid = _record_run(engine, job, stage_rows.VALIDATION, REVIEWER_ID, f"{job.run_id}:{REVIEWER_ID}", prof.profile_version,
                       {"max_calls": pool_calls, "max_tokens": pool_tokens, "restore_tokens": _per_call(budget)}, "running", now,
                       unit_id=REVIEW_UNIT)
     used_calls = used_tokens = fresh_calls = fresh_tokens = 0

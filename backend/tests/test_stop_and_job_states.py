@@ -12,6 +12,7 @@ from sqlalchemy import text
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
 from tests.test_r15_last_proofs import _both
 
+from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.deterministic.dispatch.runner import ToolResult

@@ -16,6 +16,7 @@ from tests.test_d5_specialists import _generate_for, _interp, _proposing
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
 
+from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel

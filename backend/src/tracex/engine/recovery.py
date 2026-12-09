@@ -25,13 +25,13 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from tracex.infrastructure.jobs import leases
-from tracex.engine import state
+from tracex.engine import state as stage_state
 
 log = logging.getLogger(__name__)
 
 #: Unit ids stored in ``run_checkpoints.stage_id`` (the physical schema named the column before the
 #: unit vocabulary existed). Specialist units carry ``specialist:<key>`` from the orchestration module.
-UNIT_STATIC_ANALYSIS = state.STATIC_ANALYSIS
+UNIT_STATIC_ANALYSIS = stage_state.STATIC_ANALYSIS
 
 REF_VERSION = "v1"
 

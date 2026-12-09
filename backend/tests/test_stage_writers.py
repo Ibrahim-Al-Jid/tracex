@@ -22,7 +22,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.worker.main import run_once
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "tracex"
-STAGES_MODULE = "backend/src/tracex/engine/state.py"
+STAGES_MODULE = "engine/state.py"
 WRITE = re.compile(r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+stage_runs\b", re.IGNORECASE)
 
 

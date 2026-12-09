@@ -13,6 +13,7 @@ from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_pipeline_e2e import _setup
 from tests.test_r15_resume import _run
 
+from tracex.engine import run as pipeline
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
 from tracex.engine.analysis import SpecialistSeam
@@ -61,12 +62,12 @@ from tests.test_foundation_units import NOW  # noqa: E402
 from tracex.core.limits import load_limits  # noqa: E402
 from tracex.infrastructure.jobs import leases  # noqa: E402
 from tracex.engine.run import _restored_budget  # noqa: E402
-from tracex.engine import state  # noqa: E402
+from tracex.engine import state as stage_state  # noqa: E402
 
 
 def _dead_row(engine, job, *, state, usage=None, restore_tokens=0, unit="d5:AGT-003:review"):
     with engine.begin() as c:
-        state.ensure(c, job.project_id, job.run_id)
+        stage_state.ensure(c, job.project_id, job.run_id)
         stage = c.execute(text("SELECT id FROM stage_runs WHERE run_id=:r AND stage_id='validation'"), {"r": job.run_id}).scalar_one()
         c.execute(text("INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,state,usage,agent_id,task_key,"
                        "unit_id,attempt) VALUES (:p,:r,:s,'v1',CAST(:b AS jsonb),:st,CAST(:u AS jsonb),'AGT-003','review',:un,1)"),
@@ -236,7 +237,7 @@ def test_m1_a_completed_run_on_the_empty_tools_path_has_no_open_stage(fresh_db_u
                         ))
     assert state == "completed"
     states = _stage_states(eng)
-    assert set(states) == set(state.STAGE_IDS)
+    assert set(states) == set(stage_state.STAGE_IDS)
     assert not {s for s, v in states.items() if v in ("queued", "running")}, states
     assert states["validation"] == "completed" and states["report"] == "completed"
 

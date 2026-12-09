@@ -17,6 +17,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from helpers import make_world
+from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases

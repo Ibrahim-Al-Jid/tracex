@@ -17,6 +17,7 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed API fixture)
 
+from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases

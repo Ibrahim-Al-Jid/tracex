@@ -22,6 +22,7 @@ from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
+from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore

@@ -8,6 +8,7 @@ from sqlalchemy import text
 from tests.test_dependency_scan import REPO, TOOL_ROOT, _coverage, _report, needs_tools
 from tests.test_pipeline_e2e import NOW, _setup
 
+from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.deterministic import plan
 from tracex.deterministic.plan import plan_scan

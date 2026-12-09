@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from tracex.intelligence.orchestration import units
-from tracex.engine import state
+from tracex.engine import state as stage_state
 
 
 class _Reached(Exception):
@@ -71,5 +71,5 @@ def test_the_pipeline_passes_the_static_analysis_stage() -> None:
 
     from tracex.engine.run import _run_model_units
 
-    assert "stage_id=state.STATIC_ANALYSIS" in inspect.getsource(_run_model_units)
-    assert state.STATIC_ANALYSIS == "static_analysis"
+    assert "stage_id=stage_state.STATIC_ANALYSIS" in inspect.getsource(_run_model_units)
+    assert stage_state.STATIC_ANALYSIS == "static_analysis"
