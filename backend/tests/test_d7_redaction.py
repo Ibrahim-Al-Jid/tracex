@@ -21,6 +21,9 @@ from tests.test_api_flow import env  # noqa: F401
 from tests.test_worker_attempts import T0, _queued  # noqa: F401
 
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.failure import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import (
     JsonFormatter,
@@ -34,9 +37,6 @@ from tracex.intelligence.models.contracts import GenerationRequest, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord
 from tracex.intelligence.models.providers import ProviderOutput
 from tracex.intelligence.models.selector import ModelSelector
-from tracex.deterministic.dispatch.failure import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, process_job
 
 KEY = "unshaped-provider-key-7f3a9c21"  # matches no secret pattern on purpose
 PROMPT = "Review this handler: app.get('/admin', (req, res) => res.send(process.env.INTERNAL_TOKEN_VALUE_5521))"

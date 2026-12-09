@@ -13,9 +13,9 @@ from sqlalchemy import text
 from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
+from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch import runner as execution
 from tracex.deterministic.dispatch.runner import run_registered_tool
-from tracex.deterministic.catalog import load_registry
 
 REPO = repo_root()
 

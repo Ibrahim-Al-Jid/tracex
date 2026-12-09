@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tracex.deterministic.catalog import SUPPORT_STATES, load_registry
 from tracex.deterministic.adjudicate import validation
+from tracex.deterministic.catalog import SUPPORT_STATES, load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 

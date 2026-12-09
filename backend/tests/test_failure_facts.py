@@ -77,8 +77,8 @@ def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkey
     import pytest
 
     from tracex.core.limits import load_limits, repo_root
-    from tracex.deterministic.dispatch.failure import ToolFailure
     from tracex.deterministic.catalog import load_registry
+    from tracex.deterministic.dispatch.failure import ToolFailure
 
     class _Proc:
         returncode = 0

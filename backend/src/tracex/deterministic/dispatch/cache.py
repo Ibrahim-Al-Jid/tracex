@@ -40,10 +40,10 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
 from tracex.core.limits import Limits, repo_root
-from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
-from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.deterministic.catalog import Registry, capability_digest
+from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.deterministic.vocabulary import VocabularyError, ecosystems
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 
 log = logging.getLogger("tracex.tool_cache")
 

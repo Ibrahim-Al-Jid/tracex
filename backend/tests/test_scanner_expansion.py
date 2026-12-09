@@ -13,9 +13,8 @@ from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.runner import run_registered_tool
 from tracex.deterministic.plan import assemble_rule_dir, plan_scan
-from tracex.engine import run as pipeline
-from tracex.engine.stages import static as static_stage
 from tracex.engine.run import Attempt, process_job
+from tracex.engine.stages import static as static_stage
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile

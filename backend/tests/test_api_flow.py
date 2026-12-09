@@ -19,12 +19,12 @@ from tests.tool_requirements import tool_reason
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
 from tracex.core.settings import Settings
+from tracex.deterministic.catalog import config_digest, load_registry
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.deterministic.catalog import config_digest, load_registry
 from tracex.modules.identity import sessions
-from tracex.engine.run import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 TOOL_ROOT = Path("/tmp/sg")

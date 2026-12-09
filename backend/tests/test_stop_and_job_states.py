@@ -12,14 +12,13 @@ from sqlalchemy import text
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
 from tests.test_r15_last_proofs import _both
 
-from tracex.engine import run as pipeline
-from tracex.engine.stages import static as static_stage
 from tracex.core.limits import load_limits
-from tracex.infrastructure.jobs import leases
-from tracex.deterministic.dispatch.runner import ToolResult
-from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure, classify_failure
 from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure, classify_failure
+from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.engine.run import Attempt, _finish_cancelled, process_job
+from tracex.engine.stages import static as static_stage
+from tracex.infrastructure.jobs import leases
 
 # The shape of the runner's report that the flake produced: exit code 2, about 25 s, a small peak, the memory limit
 # it ran under, and no stderr text. The numbers are the CI run's own facts (2026-12-04, backend-tests (1)).

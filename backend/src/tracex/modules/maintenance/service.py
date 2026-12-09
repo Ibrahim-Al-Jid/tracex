@@ -25,9 +25,9 @@ from typing import Any
 from sqlalchemy import Engine, text
 
 from tracex.core.limits import Limits
+from tracex.deterministic.dispatch.cache import sweep_expired
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.projects.purge import purge_due_projects
-from tracex.deterministic.dispatch.cache import sweep_expired
 
 log = logging.getLogger("tracex.maintenance")
 

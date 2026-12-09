@@ -14,10 +14,9 @@ from tests.test_r15_last_proofs import _usage_row
 from tests.test_r15_proofs import _job
 from tests.test_r15_usage import _Sink
 
-from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
-from tracex.engine.run import _restored_budget
 from tracex.engine import state as stage_state
+from tracex.engine.run import _restored_budget
 
 
 def _agent_row(engine, job, *, agent_id="AGT-003", task_key="review", unit="d5:AGT-003:review", state="failed", usage=None):

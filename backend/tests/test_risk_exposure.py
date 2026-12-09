@@ -22,11 +22,11 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
-from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.deterministic.catalog import load_registry
-from tracex.modules.identity import sessions
-from tracex.engine.run import Attempt, process_job
 from tracex.deterministic.adjudicate.risk import Override, assess
+from tracex.deterministic.catalog import load_registry
+from tracex.engine.run import Attempt, process_job
+from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.modules.identity import sessions
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 WK = {"default_severity": "medium"}  # a medium weakness: P2 when validated

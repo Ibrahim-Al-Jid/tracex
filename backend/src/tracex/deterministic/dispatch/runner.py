@@ -21,13 +21,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tracex.core.limits import Limits, repo_root
+from tracex.deterministic.catalog import Registry
 from tracex.deterministic.dispatch.failure import (
     ToolCancelled,
     ToolFailure,
     classify_failure,
 )
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS, _tool_error_notes
-from tracex.deterministic.catalog import Registry
 from tracex.modules.dependencies.lockfiles import is_lockfile
 
 # How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is

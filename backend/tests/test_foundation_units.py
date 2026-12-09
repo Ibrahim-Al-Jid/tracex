@@ -14,10 +14,10 @@ from tests.helpers import make_world
 
 from tracex.core.errors import QuotaExceeded
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import JsonFormatter
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStoreError
-from tracex.deterministic.catalog import load_registry
 from tracex.modules.identity import sessions
 from tracex.modules.ingestion.snapshot import extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip

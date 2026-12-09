@@ -14,11 +14,11 @@ from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
-from tracex.deterministic.dispatch import runner, failure, normalizers
 from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch import failure, normalizers, runner
+from tracex.engine.run import Attempt, process_job
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
 from tracex.modules.findings.identity import cluster_observations
-from tracex.engine.run import Attempt, process_job
 
 REPO = repo_root()
 # Advisories in the pinned snapshot that cover lodash 4.17.20 (ranges read from the records, see SNAPSHOT.json)

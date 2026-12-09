@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pytest
 
+from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.findings.service import record_candidate
-from tracex.deterministic.adjudicate import validation
 
 
 def _records() -> dict[str, dict]:

@@ -13,13 +13,12 @@ from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # no
 from tests.test_foundation_units import NOW
 
 from tracex.core.limits import load_limits
-from tracex.infrastructure.jobs import leases
-from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.catalog import load_registry
-from tracex.engine import run as pipeline
-from tracex.engine.stages import static as static_stage
-from tracex.modules.reviews import status as pub
+from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.engine.run import Attempt, process_job
+from tracex.engine.stages import static as static_stage
+from tracex.infrastructure.jobs import leases
+from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import build_export
 
 SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")

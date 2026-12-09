@@ -37,6 +37,8 @@ from typing import Any, cast
 
 from sqlalchemy import Connection, Engine, text
 
+from tracex.engine import recovery
+from tracex.engine.recovery import RunCancelled
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import (
@@ -49,8 +51,6 @@ from tracex.intelligence.models.contracts import (
 )
 from tracex.intelligence.models.gateway import ModelUsageRecord
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
-from tracex.engine import recovery
-from tracex.engine.recovery import RunCancelled
 
 log = logging.getLogger(__name__)
 

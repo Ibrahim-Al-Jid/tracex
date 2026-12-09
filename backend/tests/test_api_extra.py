@@ -18,10 +18,10 @@ from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # no
 from tests.test_foundation_units import NOW
 
 from tracex.core.limits import load_limits
-from tracex.infrastructure.jobs import leases
-from tracex.intelligence.models.providers import OpenAIProvider, OpenRouterProvider
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, process_job
+from tracex.infrastructure.jobs import leases
+from tracex.intelligence.models.providers import OpenAIProvider, OpenRouterProvider
 
 KEY = "TXCANARY-abcdef123456"
 

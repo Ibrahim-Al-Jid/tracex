@@ -13,12 +13,12 @@ from pathlib import Path
 from sqlalchemy import text
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401
 
-from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.engine import run as pipeline
+from tracex.engine.run import Attempt, abandon, process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, abandon, process_job
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

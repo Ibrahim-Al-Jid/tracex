@@ -24,8 +24,8 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
-from tracex.infrastructure.jobs import leases
 from tracex.engine import state as stage_state
+from tracex.infrastructure.jobs import leases
 
 log = logging.getLogger(__name__)
 

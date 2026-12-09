@@ -11,8 +11,8 @@ import re
 from pathlib import Path
 
 from tracex.core.limits import load_limits
-from tracex.deterministic.dispatch.runner import runner_limits
 from tracex.deterministic.dispatch.failure import ToolFailure, classify_failure
+from tracex.deterministic.dispatch.runner import runner_limits
 from tracex.modules.reviews import status
 
 ROOT = Path(__file__).resolve().parents[2]

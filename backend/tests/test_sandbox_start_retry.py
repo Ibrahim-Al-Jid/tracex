@@ -15,9 +15,9 @@ from typing import Any
 import pytest
 
 from tracex.core.limits import load_limits, repo_root
+from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch import runner
 from tracex.deterministic.dispatch.failure import ToolFailure
-from tracex.deterministic.catalog import load_registry
 
 RUNNER = repo_root() / "sandbox" / "runner" / "runner.py"
 

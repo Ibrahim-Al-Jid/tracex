@@ -13,8 +13,8 @@ import pytest
 from sqlalchemy import text
 from tests.test_worker_attempts import T0, _queued, env  # noqa: F401
 
-from tracex.engine.run import _close_open_stages
 from tracex.engine import state as stage_state
+from tracex.engine.run import _close_open_stages
 
 
 def _row(eng, job, stage_id: str):  # type: ignore[no-untyped-def]
