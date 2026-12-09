@@ -47,3 +47,11 @@ specialist failure alone not partial), L6 (cancel check and lease fence on the s
 omission list stamped by `run_task`, `partial_source_shown` in the agent record).
 Not provable by mutation: the lease fence at the head of `_publish` (`leases.finish` at its end fences the same
 transaction and rolls it back, so the line is redundant in outcome; the test pins the outcome).
+
+## Update (9 December 2026)
+
+The "Not done, on purpose" line that calls `agents/redaction.py` a thin wrapper of the one redactor describes a file that
+is gone: phase 2 of the hybrid plan deleted it, and the two tests that imported it now call `scrub` from
+`infrastructure/observability/logging.py` and `REDACTED` from `infrastructure/observability/redaction.py`. The decision
+itself holds: there is one redactor, `infrastructure/observability/redaction.py` (ADR-033), and
+`tests/test_redaction_boundaries.py` still checks that every boundary names it. The body above is left as it was written.
