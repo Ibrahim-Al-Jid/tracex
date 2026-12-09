@@ -171,7 +171,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | Check | Weakness | Languages | Frameworks | Tool | Support state | Can validate | Evidence required |
 |---|---|---|---|---|---|---|---|
 | CAP-WK-001-django-cookie-secure | WK-001 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-001-express-session | WK-001 | javascript, typescript | express | semgrep 1.187.0 | supported | no | file_and_line_locator |
+| CAP-WK-001-express-session | WK-001 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-001-flask-cookie-secure | WK-001 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-002-npm-lockfile | WK-002 | json | npm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-pypi-lockfile | WK-002 | text, json, toml | pypi | osv-scanner 2.7.1 | supported | yes | lockfile_path_package_version_advisory_id |
