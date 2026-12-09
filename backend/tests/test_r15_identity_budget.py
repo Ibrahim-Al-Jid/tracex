@@ -5,10 +5,10 @@ import copy
 
 import pytest
 
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.orchestration.lead import BudgetShares
+from tracex.agents.lead import BudgetShares
+from tracex.agents.models.budget import ReviewBudget
+from tracex.engine.stages.specialist import clamped_share
 from tracex.modules.findings.identity import cluster_candidates_apart, cluster_observations
-from tracex.modules.reviews.analysis import _clamped_share
 
 
 def _o(start, end, rule="r1", wk="WK-001", path="app.js", origin="rule"):
@@ -60,11 +60,11 @@ def test_h3_specialist_overshoot_comes_out_of_the_reviewer_reserve():
 
 def test_h3_a_share_is_clamped_to_what_the_one_review_budget_still_holds():
     b = ReviewBudget(12, 24000)
-    assert _clamped_share(b, 50, 90000) == (12, 24000)
+    assert clamped_share(b, 50, 90000) == (12, 24000)
     r = b.reserve(5000)
     assert r is not None
     b.settle(r, 5000)
     calls_left = 12 - b.usage.calls
-    assert _clamped_share(b, 50, 90000) == (calls_left, b.remaining_tokens)
+    assert clamped_share(b, 50, 90000) == (calls_left, b.remaining_tokens)
     b.stop()
-    assert _clamped_share(b, 5, 5) == (0, 0)
+    assert clamped_share(b, 5, 5) == (0, 0)

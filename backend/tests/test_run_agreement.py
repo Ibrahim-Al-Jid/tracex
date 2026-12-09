@@ -28,17 +28,16 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import Engine, create_engine, text
-from tests.conftest import _swap_db, alembic_config
+from tests.conftest import _swap_db, alembic_config, run_attempt
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
-from tracex.core.limits import load_limits, repo_root
+from tracex.agents.runtime import GenerationResponse, RunModel
+from tracex.core.limits import repo_root
+from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.agents.runtime import GenerationResponse, RunModel
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.seam import SpecialistSeam
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 #: The same variable the other tool-backed tests read, so a root that moved fails this test instead of tripping the
@@ -52,7 +51,7 @@ pytestmark = pytest.mark.skipif(
 #: A snapshot that produces deterministic findings on both sides of the seam: the session cookie check is supported, so
 #: its finding can reach validated, and the two secret checks run over every file. A snapshot with no findings would
 #: make the comparison pass by being empty.
-SNAPSHOT = repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
+SNAPSHOT = repo_root() / "catalog" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
 
 
 def _zip_dir(directory: Path) -> bytes:
@@ -186,16 +185,7 @@ def _observations(engine: Engine, world: dict) -> dict:
 def _run(database_url: str, tmp_path: Path, name: str, seam: SpecialistSeam | None) -> dict:
     engine, world = _scan(database_url, tmp_path, name)
     world["state"] = process_job(
-        Attempt(
-            engine=engine,
-            job=world["job"],
-            store=world["store"],
-            reg=load_registry(),
-            limits=load_limits(),
-            tool_root=TOOL_ROOT,
-            now=NOW,
-            specialists=seam,
-        )
+        run_attempt(engine, world['job'], world['store'], specialists=seam)
     )
     return _observations(engine, world)
 

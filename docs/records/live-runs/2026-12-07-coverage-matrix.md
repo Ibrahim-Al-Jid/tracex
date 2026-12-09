@@ -39,10 +39,10 @@ matrix and the capability inventory around it stay whoever wrote them.
 
 - No CI run of this branch when the record was written: the `coverage-matrix` job and the rest of the suite start with
   the push that opens the pull request. Read the Actions run for the branch head.
-- The section is generated from `capabilities/`, `rules/` and `engine/weaknesses/` today. The engine move landed on 7
-  December and moved the weakness records, the tool definitions and the advisory data into `engine/`; the check records
+- The section is generated from `capabilities/`, `rules/` and `catalog/weaknesses/` today. The engine move landed on 7
+  December and moved the weakness records, the tool definitions and the advisory data into `catalog/`; the check records
   themselves are still in `capabilities/`, and the registry reads the engine folder first and falls back to the old one.
-  Once the last check moves, `load_registry()` reads `engine/checks/<id>/check.json` and this script does not change.
+  Once the last check moves, `load_registry()` reads `catalog/checks/<id>/check.json` and this script does not change.
 - No model call: no provider key exists here.
 
 ## After the record was written

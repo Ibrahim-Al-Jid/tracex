@@ -16,11 +16,11 @@ REDACTION = SRC / "infrastructure" / "observability" / "redaction.py"
 #: Every boundary that carries text from the source, the tools, a provider or a customer into a place that keeps it.
 BOUNDARIES = (
     "infrastructure/observability/logging.py",
-    "intelligence/models/scope.py",
-    "intelligence/agents/context.py",
-    "intelligence/agents/runtime.py",
+    "agents/models/scope.py",
+    "agents/context.py",
+    "agents/runtime.py",
     "modules/reviews/snippets.py",
-    "modules/validation/policy.py",
+    "deterministic/adjudicate/validation.py",
 )
 
 #: The names the shared redactor answers to: its functions and the marker it leaves behind.

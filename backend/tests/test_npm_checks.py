@@ -12,10 +12,10 @@ import pytest
 from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 REPO = repo_root()
-spec = importlib.util.spec_from_file_location("internal_checks", REPO / "analyzer-runtime/checks/internal_checks.py")
+spec = importlib.util.spec_from_file_location("internal_checks", REPO / "sandbox/checks/internal_checks.py")
 ic = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
 spec.loader.exec_module(ic)  # type: ignore[union-attr]
 
@@ -126,7 +126,7 @@ def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, t
                                                                  expected_state):
     check = {"wk-017": "CAP-WK-017-npm-non-registry-dependency", "wk-018": "CAP-WK-018-npm-insecure-lockfile-source",
              "wk-019": "CAP-WK-019-npm-insecure-npmrc"}[fixture]
-    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "engine/checks" / check / "fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "catalog/checks" / check / "fixtures/positive")
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == wk]
     assert len(findings) >= 1 and findings[0]["locator"]["path"] == path and findings[0]["locator"]["start_line"] == line
@@ -136,7 +136,7 @@ def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, t
 
 @needs_tools
 def test_capability_without_its_file_is_not_applicable_with_a_reason(fresh_db_url, tmp_path):
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "catalog/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean")
     cov = _coverage(eng)
     state_, reason = cov["CAP-WK-019-npm-insecure-npmrc"]
     assert state_ == "not_applicable" and "no .npmrc" in reason

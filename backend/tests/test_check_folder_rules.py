@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 RULE = """rules:
   - id: tracex.wk-001.test-rule
@@ -39,16 +39,16 @@ def _digest(path: Path) -> str:
 
 def _tree(root: Path) -> Path:
     """One check folder holding a YAML rule and a TOML config, and the records it needs to validate."""
-    (root / "engine" / "weaknesses").mkdir(parents=True)
-    (root / "engine" / "tools").mkdir(parents=True)
-    (root / "engine" / "weaknesses" / "WK-001.json").write_text(json.dumps({
+    (root / "catalog" / "weaknesses").mkdir(parents=True)
+    (root / "catalog" / "tools").mkdir(parents=True)
+    (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
         "id": "WK-001", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
         "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"]}), encoding="utf-8")
-    (root / "engine" / "tools" / "semgrep.json").write_text(json.dumps({
+    (root / "catalog" / "tools" / "semgrep.json").write_text(json.dumps({
         "id": "semgrep", "version": "1.187.0", "profile": "static-offline", "argv": ["semgrep", "scan"]}),
         encoding="utf-8")
 
-    folder = root / "engine" / "checks" / "CAP-WK-001-test"
+    folder = root / "catalog" / "checks" / "CAP-WK-001-test"
     (folder / "rules").mkdir(parents=True)
     (folder / "rules" / "test-rule.yml").write_text(RULE, encoding="utf-8")
     (folder / "rules" / "gitleaks.toml").write_text(TOML, encoding="utf-8")

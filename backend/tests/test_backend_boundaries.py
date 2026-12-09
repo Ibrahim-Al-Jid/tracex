@@ -13,6 +13,9 @@ The three rules, and the sentence each one keeps true:
   that reaches into the run's bookkeeping is a second engine, which is what `orchestration/units.py` is.
 * a feature module may not import the driver. The driver drives features; a feature that imports the driver makes the
   dependency circular the moment the driver is extracted.
+* deterministic may not import the driver either. The deterministic side runs with no model and no run around it; a
+  catalogue rule that reads the driver's bookkeeping has stopped being runnable on its own, and the driver is the one part
+  of the tree that is allowed to change shape in phase 4.
 
 The allowlist below is the set of edges that break a rule today, frozen so that the only way to change it is a visible
 edit in review. It may shrink. It may not grow: `ALLOWLIST_SIZE` is pinned, so adding an entry fails two tests at once,
@@ -40,27 +43,24 @@ PACKAGE = SRC / "tracex"
 #: The three parts, as the plan maps them: the names are the folders today, and phase 3 moves them to the packages the
 #: plan names. The prefixes stay readable while the tree moves, which is what makes this test the instrument phase 3 is
 #: measured against rather than a list that has to be rewritten with it.
-AGENTS = (
-    "tracex.intelligence.agents",
-    "tracex.intelligence.models",
-    "tracex.intelligence.orchestration",
-)
+AGENTS = ("tracex.agents",)
 DETERMINISTIC = (
-    "tracex.intelligence.tools",
-    "tracex.modules.validation",
+    "tracex.deterministic",
+    "tracex.deterministic.vocabulary",
     "tracex.modules.risk",
 )
 DRIVER = (
-    "tracex.modules.reviews.pipeline",
-    "tracex.modules.reviews.analysis",
-    "tracex.modules.reviews.stages",
-    "tracex.modules.reviews.static_run",
-    "tracex.modules.reviews.checkpoints",
-    "tracex.modules.reviews.recovery",
+    "tracex.engine.run",
+    "tracex.engine.stages",
+    "tracex.engine.state",
+    "tracex.deterministic.dispatch.run_all",
+    "tracex.engine.checkpoints",
+    "tracex.engine.recovery",
 )
 
 RULES = {
     "deterministic->agents": (DETERMINISTIC, AGENTS),
+    "deterministic->driver": (DETERMINISTIC, DRIVER),
     "agents->driver": (AGENTS, DRIVER),
     "module->driver": (("tracex.modules",), DRIVER),
 }
@@ -71,16 +71,18 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # The duplicate unit runner: it drives its own pass through the run's tables and imports the run's recovery rules to
         # do it. Phase 3 moves the module unchanged and phase 4 collapses it onto the surviving resume path, which is the
         # commit that removes this edge.
-        ("agents->driver", "tracex.intelligence.orchestration.units", "tracex.modules.reviews.recovery"),
+        ("agents->driver", "tracex.agents.units", "tracex.engine.recovery"),
         # The validation policy reads the reviewer's output contract to evaluate predicates over it. Phase 3 moves the
         # policy to deterministic/adjudicate and the edge follows it there, because the contract has to move with the
         # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.
-        ("deterministic->agents", "tracex.modules.validation.policy", "tracex.intelligence.agents.contracts"),
+        ("deterministic->agents", "tracex.deterministic.adjudicate.validation", "tracex.agents.contracts"),
         # The stage vocabulary is the driver's, and the two feature modules that report a run's progress read it from there.
-        # Both lines go in phase 3, where `stages.py` becomes `engine/state.py`: one phase, not two, because the edge is
-        # about which part owns the vocabulary, not about who imports it.
-        ("module->driver", "tracex.modules.reviews.service", "tracex.modules.reviews.stages"),
-        ("module->driver", "tracex.modules.reviews.status", "tracex.modules.reviews.stages"),
+        # Both lines stay through phase 3, which is a correction to the plan rather than an oversight: reaching zero here
+        # would mean taking stage queueing out of the scan-creation path, and that is a behaviour change, not a move. The
+        # plan moves the driver's SQL behind the services that own those tables in phase 4, so phase 3 closes with these
+        # four and phase 4 closes the last two.
+        ("module->driver", "tracex.modules.reviews.service", "tracex.engine.state"),
+        ("module->driver", "tracex.modules.reviews.status", "tracex.engine.state"),
     }
 )
 
@@ -158,8 +160,8 @@ VIOLATIONS = _violations()
 def test_the_graph_covers_the_backend() -> None:
     """A resolver that found nothing would pass every rule below, so the size of the graph is asserted first."""
     assert len(MODULES) >= MINIMUM_MODULES, f"only {len(MODULES)} modules found under {PACKAGE}"
-    assert "tracex.modules.reviews.pipeline" in MODULES
-    assert "tracex.intelligence.orchestration.units" in MODULES
+    assert "tracex.engine.run" in MODULES
+    assert "tracex.agents.units" in MODULES
 
 
 def test_no_new_edge_breaks_a_rule() -> None:

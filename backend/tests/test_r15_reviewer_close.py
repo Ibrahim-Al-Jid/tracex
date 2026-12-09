@@ -15,16 +15,16 @@ from tests.test_d6_recovery import _reclaim as _claim_later
 from tests.test_foundation_units import NOW
 from tests.test_pipeline_e2e import _setup
 from tests.test_r15_closeout import _two_files
-from tests.test_r15_restore_floor import pipeline
 from tests.test_status_contract import SEMGREP, _scan
 
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse
+from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.engine import run as pipeline
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.seam import SpecialistSeam
 
 #: A WK-014 fixture (httpOnly: false). Its capability is still `implemented`, so its finding stays
 #: `needs_review` and the reviewer has candidates; a WK-001 one would now be validated and skipped.

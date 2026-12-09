@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 from tests.rule_integrity_tree import RULE, TOML, digest, tree
 
-from tracex.intelligence.tools.execution import resolve_config
-from tracex.intelligence.tools.failure import ToolFailure
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.dispatch.runner import resolve_config
 
 
 def test_an_argv_placeholder_the_runner_does_not_supply_fails_the_registry(tmp_path: Path) -> None:
@@ -46,7 +46,7 @@ def _registry_with_two_checks(root: Path, first: str, second: str) -> object:
     record["rules"]["gitleaks.toml"] = digest(folder / "rules" / "gitleaks.toml")
     (folder / "check.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
 
-    other = root / "engine" / "checks" / "CAP-WK-001-test-two"
+    other = root / "catalog" / "checks" / "CAP-WK-001-test-two"
     (other / "rules").mkdir(parents=True)
     (other / "rules" / "gitleaks.toml").write_text(second, encoding="utf-8")
     (other / "rules" / "test-rule-two.yml").write_text(RULE.replace("test-rule", "test-rule-two"), encoding="utf-8")
@@ -62,7 +62,7 @@ def _registry_with_two_checks(root: Path, first: str, second: str) -> object:
         "rules": {"gitleaks.toml": digest(other / "rules" / "gitleaks.toml"),
                   "test-rule-two.yml": digest(other / "rules" / "test-rule-two.yml")},
         "fixtures": {"positive": "fixtures/positive", "clean": "fixtures/clean"}}, indent=2), encoding="utf-8")
-    (root / "engine" / "weaknesses" / "WK-001.json").write_text(json.dumps({
+    (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
         "id": "WK-001", "source_version": "test-1",
         "capability_refs": ["CAP-WK-001-test", "CAP-WK-001-test-two"],
         "rule_refs": ["tracex.wk-001.test-rule", "tracex.wk-001.test-rule-two"], "cwe": ["CWE-614"]}),
@@ -91,7 +91,7 @@ def test_two_checks_that_ship_different_configs_refuse_and_name_both(tmp_path: P
     assert "CAP-WK-001-test" in caught.value.detail and "CAP-WK-001-test-two" in caught.value.detail
     # The detail names each check and the digest it ships, so a person can see what disagreed without re-deriving it.
     assert caught.value.detail.count("=") == 2
-    first_digest = digest(Path(tmp_path) / "engine" / "checks" / "CAP-WK-001-test" / "rules" / "gitleaks.toml")
+    first_digest = digest(Path(tmp_path) / "catalog" / "checks" / "CAP-WK-001-test" / "rules" / "gitleaks.toml")
     assert first_digest in caught.value.detail
 
 

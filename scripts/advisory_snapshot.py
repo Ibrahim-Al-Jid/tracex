@@ -3,7 +3,7 @@ pinned for offline analysis').
 
 build   NETWORK, run by a person, never by the worker or CI. Downloads the OSV export for the npm ecosystem, keeps every
         GitHub-reviewed advisory (ids starting GHSA-) that is not withdrawn, and writes
-        engine/advisories/osv-snapshot/ (a deterministic all.zip plus SNAPSHOT.json). The result is reviewed and
+        catalog/advisories/osv-snapshot/ (a deterministic all.zip plus SNAPSHOT.json). The result is reviewed and
         committed like any other change.
 verify  Offline. Fails when the committed zip no longer matches the digest and record list in SNAPSHOT.json.
 
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SNAP_DIR = ROOT / "engine" / "advisories" / "osv-snapshot"
+SNAP_DIR = ROOT / "catalog" / "advisories" / "osv-snapshot"
 META = SNAP_DIR / "SNAPSHOT.json"
 ECOSYSTEM = "npm"
 ZIP = SNAP_DIR / "osv-scalibr" / ECOSYSTEM / "all.zip"

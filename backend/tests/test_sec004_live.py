@@ -17,10 +17,10 @@ from tests.test_api_flow import ORIGIN, SECRET, env, setup_project, zip_bytes  #
 from tests.test_r16_live_opt_in_scan import _run_to_the_end
 from tests.tool_requirements import live_reason
 
+from tracex.agents.models import wiring
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.models import wiring
 from tracex.worker import main as worker_main
 
 KEY = os.environ.get("TRACEX_TEST_OPENROUTER_API_KEY")

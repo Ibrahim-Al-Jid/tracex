@@ -15,7 +15,7 @@ from typing import Any
 
 from tracex.core.limits import repo_root
 
-DEFAULT_PATH = repo_root() / "engine" / "advisories" / "exploit-signals" / "SIGNALS.json"
+DEFAULT_PATH = repo_root() / "catalog" / "advisories" / "exploit-signals" / "SIGNALS.json"
 
 
 @dataclass(frozen=True)

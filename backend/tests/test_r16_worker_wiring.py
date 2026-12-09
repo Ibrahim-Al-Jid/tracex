@@ -17,12 +17,12 @@ import pytest
 from sqlalchemy import Engine, text
 
 from helpers import make_world
+from tracex import seam as seam_module
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
+from tracex.engine.run import Attempt
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.orchestration import seam as seam_module
-from tracex.modules.reviews import pipeline
 from tracex.worker import main as worker_main
 
 LIMITS = load_limits()
@@ -105,12 +105,13 @@ def test_run_once_hands_the_factory_to_the_pipeline(engine: Engine, tmp_path: Pa
     make_world(engine, with_job=True)
     seen: dict[str, object] = {}
 
-    def capture(attempt: pipeline.Attempt) -> str:
+    def capture(attempt: Attempt) -> str:
         # What the pipeline is handed, read off the attempt: the two seams are what this pins, not how they travel.
         seen.update({"seam_for": attempt.seam_for, "specialists": attempt.specialists})
         return "completed"
 
-    monkeypatch.setattr(pipeline, "process_job", capture)
+    # The worker imported process_job by name, so the binding to replace is the one in the worker's namespace.
+    monkeypatch.setattr(worker_main, "process_job", capture)
     factory = Mock(name="seam_for")
     settings = Settings(session_secret="s" * 40, analyzer_tool_root=Path("/tmp/sg"))
     state = worker_main.run_once(engine, settings, LIMITS, LocalObjectStore(tmp_path / "obj"), "w1",

@@ -16,6 +16,7 @@ import json
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import text
+from tests.conftest import run_attempt
 from tests.helpers import KeyedClient
 from tests.test_api_flow import ORIGIN, SECRET, TOOL_ROOT, env, needs_semgrep, setup_project, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
@@ -23,15 +24,14 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
 from tracex.core.settings import Settings
+from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.github_intake.client import Repository, StubGitHubClient
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 SHA = "b" * 40
-POSITIVE = repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
+POSITIVE = repo_root() / "catalog" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
 COMPARED = ("status", "snapshot_digest", "findings", "not_applicable", "exclusions", "partial", "code_index")
 
 
@@ -88,15 +88,7 @@ def _scan_and_run(eng, store, client, headers, pid, aid) -> str:
                       headers={**headers, "Idempotency-Key": f"parity-{pid}"}).json()["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     body = client.get(f"/v1/projects/{pid}/scans/{sid}/report")
     assert body.status_code == 200, body.text
     return body.text

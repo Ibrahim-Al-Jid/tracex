@@ -16,14 +16,14 @@ import httpx
 from sqlalchemy import Engine, text
 
 from helpers import make_world
+from tracex import seam
+from tracex.agents.models.budget import SharedReviewBudget
+from tracex.agents.models.contracts import GenerationRequest, Message, Usage
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.providers import ProviderInput, ProviderOutput
+from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
 from tracex.core.limits import load_limits
-from tracex.intelligence.models.budget import SharedReviewBudget
-from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
-from tracex.intelligence.models.providers import ProviderInput, ProviderOutput
-from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
-from tracex.intelligence.orchestration import seam
-from tracex.modules.reviews import stages
+from tracex.engine import state as stage_state
 
 LIMITS = load_limits()
 
@@ -74,7 +74,7 @@ def _request() -> GenerationRequest:
 
 def _agent_row(engine: Engine, world: dict[str, Any]) -> uuid.UUID:
     with engine.begin() as c:
-        stages.queue(c, world["project_id"], world["run_id"])
+        stage_state.queue(c, world["project_id"], world["run_id"])
         stage_id = c.execute(
             text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
             {"p": world["project_id"], "r": world["run_id"]},
@@ -189,7 +189,7 @@ def test_a_seam_sends_no_source_unless_the_account_allows_it(engine: Engine) -> 
 
 def test_the_report_summary_says_what_the_model_layer_did(engine: Engine) -> None:
     """The report's model block comes from the run's own rows: the connection, the models and the review's spend."""
-    from tracex.modules.reviews.pipeline import _model_summary
+    from tracex.engine.stages.publish import _model_summary
 
     world = make_world(engine)
     with engine.begin() as c:

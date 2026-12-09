@@ -1,0 +1,208 @@
+"""Stage ``static_analysis``: run the registered tools, or reload what a committed attempt already ran.
+
+The unit is the whole stage: either every tool's result is committed with an immutable checkpoint in one transaction, or
+a committed checkpoint is reloaded and verified against its digest and no tool runs again. The parallel fan-out and the
+per-project result cache are here because they are how this stage does its work, not what the driver decides: the driver
+hands in the parallelism it was given and whether the cache is on.
+
+The notes this stage adds - an unmapped finding, an advisory snapshot version, what the dependency inventory read - are
+collected here because they are the stage's own account of what it did, and the report's limitations quote them.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Engine
+
+from tracex.core.limits import Limits, repo_root
+from tracex.deterministic.catalog import Registry
+from tracex.deterministic.dispatch import cache as tool_cache_mod
+from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure
+from tracex.deterministic.dispatch.run_all import run_tools
+from tracex.deterministic.dispatch.runner import ToolResult, run_registered_tool
+from tracex.deterministic.plan import ScanPlan, assemble_rule_dir, rule_checks, tools_to_run
+from tracex.engine import checkpoints
+from tracex.engine.recovery import RunCancelled
+from tracex.engine.stages import failure_reason
+from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.modules.code_intelligence.model import CodeIndex
+from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
+from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
+from tracex.modules.reviews import status as pub
+from tracex.modules.reviews.coverage import compute_coverage
+
+log = logging.getLogger(__name__)
+
+@dataclass(frozen=True)
+class StaticStage:
+    """What the static stage produced, as values: what the specialist stage and publication read from it."""
+
+    scanned: set[str]
+    tool_notes: list[str]
+    tool_scanned: dict[str, list[str]] | None
+    tool_failures: dict[str, str] | None
+    tool_configs: dict[str, str] | None
+    advisory_notes: list[str]
+    inventory_note: str | None
+    no_files: bool
+
+
+def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, *, reg: Registry, limits: Limits,
+        plan: ScanPlan, snap: Snapshot, index: CodeIndex, tool_root: Path, parallelism: int, tool_cache: bool,
+        checkpoint: Any, cancelled: Callable[[], bool], now: datetime,
+        clock: Callable[[], datetime]) -> StaticStage:
+    """Run the static-analysis unit, or reload the one a committed attempt already ran.
+
+    The unit is the whole stage: either every tool's result is committed with an immutable checkpoint in one fenced
+    transaction, or a committed checkpoint is reloaded and verified against its digest and no tool runs again. A
+    committed unit is never re-executed, so a resumed attempt analyses exactly what a fresh one would have.
+
+    ``cancelled`` is the driver's stop check, asked while a tool runs so a cancel stops the analysis instead of waiting
+    out its wall clock; ``clock`` is the same clock the review's wall clock is read against, used to stamp a cached
+    result's age.
+    """
+    # A resumed unit may have recorded no per-tool mapping at all, and coverage answers that case differently from an
+    # empty one: the absence is carried, not flattened.
+    tool_scanned: dict[str, list[str]] | None
+    if checkpoint is None:
+        provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
+
+        def run_one(tool_id: str, stop: Callable[[], bool]) -> ToolResult:
+            if stop():
+                raise ToolCancelled()
+            mode = reg.tools[tool_id].get("target_mode")
+            targets = plan.targets if mode == "explicit_files" else None
+            if mode == "lockfiles":
+                targets = sorted({path for cap_id, check in plan.capabilities.items()
+                                  if reg.capabilities[cap_id]["tool_id"] == tool_id for path in check.eligible})
+            doc = (tool_cache_mod.inputs(reg, tool_id, project_id=job.project_id, artifact_digest=scope.digest,
+                                         limits=limits, targets=targets,
+                                         checks=rule_checks(reg, plan, tool_id))
+                   if tool_cache else None)
+            if doc is not None:
+                hit = tool_cache_mod.lookup(engine, store, job.project_id, doc, clock())
+                if hit is not None:
+                    provenance[tool_id] = "hit"
+                    return hit
+            try:
+                with tempfile.TemporaryDirectory(prefix="tx-rules-") as rules:
+                    covered = rule_checks(reg, plan, tool_id)
+                    result = run_registered_tool(
+                        reg, tool_id, snap.root, tool_root, limits, targets=targets,
+                        should_stop=stop, checks=covered,
+                        rules_dir=assemble_rule_dir(reg, covered, Path(rules)))
+            except ToolFailure as exc:
+                code = failure_reason(exc)
+                message = pub.reason_message(code) if code != "internal_error" else pub.reason_message("tool_failed")
+                if exc.facts.get("stderr_class") == 6:
+                    message = "The analysis tool could not find a required file or executable."
+                log.error("static tool incomplete: tool=%s code=%s facts=%s", tool_id, code, exc.facts)
+                return ToolResult(tool_id, reg.tools[tool_id]["version"], "failed",
+                                  exc.facts.get("elapsed_ms", 0), 0, 0,
+                                  failure_reason=f"{tool_id}: {message}" +
+                                  (f" (exit {exc.facts['exit_code']})" if "exit_code" in exc.facts else ""))
+            if doc is not None:
+                provenance[tool_id] = "miss"
+                tool_cache_mod.store_result(engine, store, job.project_id, doc, result, clock())
+            return result
+
+        try:
+            results = run_tools(tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
+        except ToolCancelled:
+            raise RunCancelled() from None
+        scanned = {pth for res in results for pth in res.scanned_paths}
+        tool_scanned = {res.tool_id: res.scanned_paths for res in results}
+        tool_failures = {res.tool_id: res.failure_reason for res in results if res.failure_reason is not None}
+        # Which config file each tool resolved, so the coverage record can say what shaped a verdict.
+        tool_configs = {res.tool_id: res.config_path for res in results if res.config_path}
+        tool_notes = sorted({n for res in results for n in res.notes})
+        tool_notes += _unmapped_findings(results, reg)
+        advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
+        checkpoints.commit(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
+                           advisory_notes)
+    else:
+        # A committed unit is never re-executed: reload what the committed attempt stored, verified
+        # against the checkpoint's digest. The tools do not run again on this attempt.
+        (scanned, tool_notes, tool_scanned, tool_failures, tool_configs,
+         advisory_notes) = checkpoints.resume(engine, job, checkpoint)
+    inventory_note = _inventory_note(snap)
+    no_files = _no_applicable_files(reg, snap, scanned, plan, index)
+    return StaticStage(scanned, tool_notes, tool_scanned, tool_failures, tool_configs, advisory_notes, inventory_note,
+                       no_files)
+
+def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile]) -> list[dict[str, Any]]:  # type: ignore[no-untyped-def]
+    """Registered, planned observations only; an unknown rule or a file the check did not cover is never published."""
+    out: list[dict[str, Any]] = []
+    for res, obs in ((tr, o) for tr in results for o in tr.observations):
+        cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"] and x["tool_id"] == res.tool_id), None)
+        if cap is None or obs["locator"]["path"] not in files:
+            continue
+        planned = plan.capabilities.get(cap["id"])
+        if planned is not None and obs["locator"]["path"] not in planned.eligible:
+            continue
+        out.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap, "tool_id": res.tool_id})
+    return out
+
+def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
+    """What the dependency task read, from our own parser: a count, no package contents in the report."""
+    paths = find_lockfiles([f.path for f in snap.files])
+    if not paths:
+        return None
+    total, bad = 0, 0
+    for path in paths:
+        try:
+            total += len(parse_lockfile(path, (snap.root / path).read_text(encoding="utf-8", errors="replace")).packages)
+        except (LockfileError, RecursionError):
+            bad += 1
+    note = f"dependency inventory: {total} resolved packages from {len(paths) - bad} lockfile(s)"
+    return note + (f"; {bad} lockfile(s) could not be parsed" if bad else "")
+
+def _advisory_snapshot_notes(plan: ScanPlan, scanned_paths: list[str]) -> list[str]:
+    root = repo_root() / "catalog" / "advisories" / "osv-snapshot"
+    manifests = {"CAP-WK-002-npm-lockfile": "SNAPSHOT.json", "CAP-WK-002-pypi-lockfile": "SNAPSHOT-PyPI.json"}
+    scanned = set(scanned_paths)
+    notes = []
+    for check_id, filename in manifests.items():
+        check = plan.capabilities.get(check_id)
+        if check is None or not scanned.intersection(check.eligible):
+            continue
+        try:
+            manifest = json.loads((root / filename).read_text(encoding="utf-8"))
+            notes.append(f"{manifest['ecosystem']} advisory snapshot: {manifest['version']} "
+                         f"(OSV export last modified {manifest['export_last_modified']}; SHA-256 {manifest['zip_sha256']})")
+        except (OSError, ValueError, KeyError, TypeError):
+            notes.append(f"{check_id}: advisory snapshot metadata was unavailable.")
+    return notes
+
+def _no_applicable_files(reg: Registry, snap: Any, scanned: set[str], plan: ScanPlan, index: CodeIndex) -> bool:
+    """True when nothing had anything to run on: every registered check was not applicable or declared its own skip."""
+    records = compute_coverage(reg.capabilities, snap.files, scanned, plan, {str(m["specifier"]) for m in index.external_modules})
+    return all(rec.state == "not_applicable" or rec.declared for rec in records if not rec.check_id.startswith("framework:"))
+
+def _unmapped_findings(results: list[Any], reg: Registry) -> list[str]:
+    """One line per tool that reported findings no registered capability owns: the count and the check ids.
+
+    A tool with bundled checks finds things we have no capability for, and the registry boundary drops those
+    observations. Dropping them silently would leave the run reading complete while the tool saw something the report
+    does not print, so the run says so: how many, and which checks. Nothing else about them is disclosed, because an
+    unregistered check has no reviewed weakness record, no severity policy and no remediation behind it.
+    """
+    lines: list[str] = []
+    for res in results:
+        registered = {cap["rule_id"] for cap in reg.capabilities.values() if cap.get("tool_id") == res.tool_id}
+        stray = [o for o in res.observations if o.get("rule_id") not in registered]
+        if not stray:
+            continue
+        ids = sorted({str((o.get("payload") or {}).get("check") or o.get("rule_id")) for o in stray})
+        lines.append(f"{res.tool_id} reported {len(stray)} finding(s) outside registered capabilities "
+                     f"({', '.join(ids)}); they are not published, and nothing about them is reviewed")
+    return lines

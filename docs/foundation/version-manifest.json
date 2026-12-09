@@ -1591,7 +1591,7 @@
       "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check"
     },
     "internal-checks": {
-      "licence": "TraceX-authored (analyzer-runtime/checks/internal_checks.py)",
+      "licence": "TraceX-authored (sandbox/checks/internal_checks.py)",
       "source": "this repository",
       "used_as": "standard-library Python script run in the sandbox"
     },

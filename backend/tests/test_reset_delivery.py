@@ -113,7 +113,7 @@ def test_smtp_channel_wins_over_the_development_log():
     assert isinstance(delivery_from_settings(_settings(2525, environment="development")), SmtpResetDelivery)
 
 
-def _logged_by(delivery, email="dev@example.com"):
+def _logged_by(delivery, address="dev@example.com"):
     from tracex.core.ids import new_token  # noqa: PLC0415
 
     token = new_token(32)  # a real one: it has no known secret shape, so no scrubber can be what hides it
@@ -127,24 +127,24 @@ def _logged_by(delivery, email="dev@example.com"):
     saved, level = list(root.handlers), root.level
     try:
         obslog.configure_logging(stream=buf)
-        delivery.deliver(email, token)
+        delivery.deliver(address, token)
     finally:
         root.handlers[:] = saved
         root.setLevel(level)
-    return buf.getvalue(), token, email
+    return buf.getvalue(), token, address
 
 
 def test_the_development_channel_does_not_log_the_reset_token_unless_asked_to():
     """Kills logging the token unconditionally (the reset token is a live credential for the account)."""
-    out, token, email = _logged_by(delivery_from_settings(Settings(session_secret=SECRET, environment="development")))
+    out, token, address = _logged_by(delivery_from_settings(Settings(session_secret=SECRET, environment="development")))
     assert token not in out
-    assert email in out and "not logged" in out
+    assert address in out and "not logged" in out
 
 
 def test_the_development_channel_logs_the_token_when_the_flag_is_set():
-    out, token, email = _logged_by(delivery_from_settings(
+    out, token, address = _logged_by(delivery_from_settings(
         Settings(session_secret=SECRET, environment="development", dev_log_reset_token=True)))
-    assert token in out and email in out
+    assert token in out and address in out
 
 
 def test_the_flag_defaults_off_and_is_read_from_the_environment(monkeypatch):

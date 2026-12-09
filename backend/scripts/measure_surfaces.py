@@ -165,7 +165,7 @@ def _seeded(url: str, projects: int, runs: int, findings: int, evidence: int, fi
                          "report_date,ordinal) VALUES (:p,:r,1,:d,:ref,:rd,:o)"),
                     {"p": project, "r": run, "d": hashlib.sha256(encoded.encode()).hexdigest(),
                      "ref": "inline:" + encoded, "rd": NOW.date(), "o": r + 1})
-    ids["engine"] = engine
+    ids["catalog"] = engine
     try:
         yield ids
     finally:
@@ -234,7 +234,7 @@ def run(args: argparse.Namespace) -> list[dict[str, Any]]:
     url, server = _server(tmp)
     try:
         with _seeded(url, args.projects, args.runs, args.findings, args.evidence, args.files) as ids:
-            engine: Engine = ids["engine"]
+            engine: Engine = ids["catalog"]
             app = _app(engine, tmp)
             client, headers = _signed_in(app, engine, ids["account"])
             counter = Counter(engine)

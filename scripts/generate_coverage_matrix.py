@@ -14,7 +14,7 @@ outside the two markers belongs to whoever wrote it and is left alone.
 It reads the registry through `load_registry()`, the same call the pipeline makes, so the page is generated from the
 records the registry validates rather than from a second reader of the same files: a check whose rule, fixtures, weakness
 or tool version is missing fails here for the same reason it fails in the pipeline. Once the engine move lands, the
-loader reads `engine/checks/<id>/check.json` and this script does not change.
+loader reads `catalog/checks/<id>/check.json` and this script does not change.
 
 The output is deterministic - sorted by weakness, then check id, with no dates, commit ids or environment in it - so
 `--check` can compare the committed section byte for byte in CI.
@@ -36,14 +36,14 @@ OPEN_MARKER = f"<!-- generated: {SECTION} -->"
 
 #: The ecosystems the catalogue is written against, read from the file that defines them, so a new one is one edit there.
 ECOSYSTEMS = frozenset(
-    entry["id"] for entry in json.loads((ROOT / "engine" / "ecosystems.json").read_text(encoding="utf-8"))["ecosystems"]
+    entry["id"] for entry in json.loads((ROOT / "catalog" / "ecosystems.json").read_text(encoding="utf-8"))["ecosystems"]
 )
 CLOSE_MARKER = f"<!-- /generated: {SECTION} -->"
 
 # The registry imports the backend package; a plain checkout has it under backend/src rather than installed.
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 try:
-    from tracex.intelligence.tools.registry import Registry, load_registry
+    from tracex.deterministic.catalog import Registry, load_registry
 except ModuleNotFoundError as error:  # pragma: no cover - the message is the point
     raise SystemExit(f"cannot import the registry ({error}). Install the backend first: pip install --no-deps -e backend") from error
 

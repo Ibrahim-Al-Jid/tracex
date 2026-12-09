@@ -16,17 +16,17 @@ from tests.test_api_flow import env, fixture_zip  # noqa: F401
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
 
+from tracex.agents import profiles as prof
+from tracex.agents.contracts import ReviewerOutput
+from tracex.agents.lead import plan_tasks
+from tracex.agents.models.contracts import GenerationResponse
+from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.deterministic.adjudicate import validation
+from tracex.deterministic.catalog import load_registry
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents import profiles as prof
-from tracex.intelligence.agents.contracts import ReviewerOutput
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.models.contracts import GenerationResponse
-from tracex.intelligence.orchestration.lead import plan_tasks
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
-from tracex.modules.validation import policy
+from tracex.seam import SpecialistSeam
 
 # ---------- profiles ----------
 
@@ -75,37 +75,37 @@ def _obs(kind="rule_match", supported=False, rule="r1"):
 
 
 def _subject(obs, wk="WK-001", paths=("app.js",)):
-    return policy.Subject(wk, tuple(obs), {"app.js": 10}, frozenset(paths), frozenset({"r1"}))
+    return validation.Subject(wk, tuple(obs), {"app.js": 10}, frozenset(paths), frozenset({"r1"}))
 
 
 def test_implemented_capability_stays_needs_review_at_e2():
-    d = policy.evaluate(_subject([_obs()]))
+    d = validation.evaluate(_subject([_obs()]))
     assert (d.state, d.level) == ("needs_review", "E2")
 
 
 def test_supported_capability_with_all_predicates_is_validated_at_e3():
-    d = policy.evaluate(_subject([_obs(supported=True)]))
+    d = validation.evaluate(_subject([_obs(supported=True)]))
     assert (d.state, d.level) == ("validated", "E3")
 
 
 def test_family_without_predicates_cannot_reach_e3():
     o = _obs(supported=True)
     o["weakness_id"] = "WK-999"
-    assert policy.evaluate(_subject([o], wk="WK-999")).state == "needs_review"
+    assert validation.evaluate(_subject([o], wk="WK-999")).state == "needs_review"
 
 
 def test_unresolvable_locator_is_rejected_at_e0():
     o = _obs(supported=True)
     o["locator"] = {"path": "app.js", "start_line": 50, "end_line": 50}
-    assert (policy.evaluate(_subject([o])).state, policy.evaluate(_subject([o])).level) == ("rejected", "E0")
+    assert (validation.evaluate(_subject([o])).state, validation.evaluate(_subject([o])).level) == ("rejected", "E0")
 
 
 def test_file_outside_the_checked_scope_is_rejected():
-    assert policy.evaluate(_subject([_obs(supported=True)], paths=("other.js",))).state == "rejected"
+    assert validation.evaluate(_subject([_obs(supported=True)], paths=("other.js",))).state == "rejected"
 
 
 def test_model_only_candidate_is_e1_needs_review():
-    d = policy.evaluate(_subject([_obs("agent_candidate", rule="agent:AGT-001")]))
+    d = validation.evaluate(_subject([_obs("agent_candidate", rule="agent:AGT-001")]))
     assert (d.state, d.level) == ("needs_review", "E1")
 
 
@@ -117,30 +117,30 @@ def _review(verdict, preds=()):
 def test_reviewer_can_never_promote_to_validated(verdict):
     for obs in ([_obs()], [_obs("agent_candidate", rule="agent:AGT-001")]):
         s = _subject(obs)
-        base = policy.evaluate(s)
-        out = policy.apply_review(base, s, _review(verdict))
+        base = validation.evaluate(s)
+        out = validation.apply_review(base, s, _review(verdict))
         # both halves must hold: never validated, and the level of the evidence is never moved by a reviewer
         assert out.state != "validated" and out.level == base.level
 
 
 def test_reviewer_contradiction_rejects_a_model_only_claim_but_not_a_rule_backed_one():
     ai = _subject([_obs("agent_candidate", rule="agent:AGT-001")])
-    rejected = policy.apply_review(policy.evaluate(ai), ai, _review("contradicts"))
+    rejected = validation.apply_review(validation.evaluate(ai), ai, _review("contradicts"))
     assert (rejected.state, rejected.level) == ("rejected", "E1"), "the level is the evidence's (E1), only the state changes"
     rule = _subject([_obs()])
-    out = policy.apply_review(policy.evaluate(rule), rule, _review("contradicts"))
+    out = validation.apply_review(validation.evaluate(rule), rule, _review("contradicts"))
     assert (out.state, out.level) == ("needs_review", "E2") and out.contradictions
 
 
 def test_reviewer_contradiction_demotes_a_validated_candidate():
     s = _subject([_obs(supported=True)])
-    out = policy.apply_review(policy.evaluate(s), s, _review("contradicts"))
+    out = validation.apply_review(validation.evaluate(s), s, _review("contradicts"))
     assert (out.state, out.level) == ("needs_review", "E2") and out.contradictions
 
 
 def test_reviewer_assessment_that_disagrees_with_a_computed_predicate_is_recorded_not_applied():
     s = _subject([_obs()])
-    out = policy.apply_review(policy.evaluate(s), s, _review(
+    out = validation.apply_review(validation.evaluate(s), s, _review(
         "supports", [{"predicate": "capability_supported", "assessment": "pass", "note": "x"}]))
     assert (out.state, out.level) == ("needs_review", "E2") and any("capability_supported" in c for c in out.contradictions)
 

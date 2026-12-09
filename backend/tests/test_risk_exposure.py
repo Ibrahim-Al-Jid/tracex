@@ -15,18 +15,17 @@ from alembic import command
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, run_attempt
 from tests.test_api_flow import NOW, ORIGIN, SECRET
-from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+from tests.test_pipeline_e2e import _setup
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
+from tracex.deterministic.adjudicate.risk import Override, assess
+from tracex.engine.run import process_job
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import Attempt, process_job
-from tracex.modules.risk.policy import Override, assess
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 WK = {"default_severity": "medium"}  # a medium weakness: P2 when validated
@@ -195,15 +194,7 @@ def test_a_run_records_the_declaration_it_read_and_does_not_escalate_needs_revie
     with eng.begin() as c:
         c.execute(text("UPDATE assets SET exposure='internet', criticality='critical' WHERE id=:a"),
                   {"a": w["asset_id"]})
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT policy_version, priority, exposure, asset_criticality, rationale "
                               "FROM risk_assessments")).all()
@@ -218,15 +209,7 @@ def test_a_run_records_the_declaration_it_read_and_does_not_escalate_needs_revie
 
 def test_an_undeclared_asset_records_unknown_and_claims_nothing(fresh_db_url, tmp_path):
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, NEEDS_REVIEW_FIXTURE)
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT exposure, asset_criticality, rationale FROM risk_assessments")).all()
     assert rows and all((r.exposure, r.asset_criticality) == ("unknown", "unknown") for r in rows)
@@ -241,15 +224,7 @@ def test_a_validated_finding_is_escalated_by_the_declared_exposure(fresh_db_url,
     with eng.begin() as c:
         c.execute(text("UPDATE assets SET exposure='internet', criticality='critical' WHERE id=:a"),
                   {"a": w["asset_id"]})
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT priority, rationale FROM risk_assessments")).all()
     assert rows

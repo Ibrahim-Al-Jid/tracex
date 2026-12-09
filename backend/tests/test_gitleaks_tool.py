@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import execution
-from tracex.intelligence.tools.execution import run_registered_tool
-from tracex.intelligence.tools.failure import ToolFailure
-from tracex.intelligence.tools.normalizers import NORMALIZERS
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch import runner as execution
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.dispatch.normalizers import NORMALIZERS
+from tracex.deterministic.dispatch.runner import run_registered_tool
 
 ROOT = Path(__file__).resolve().parents[2]
 

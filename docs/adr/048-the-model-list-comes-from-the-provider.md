@@ -1,6 +1,6 @@
 # ADR-048: The model list comes from the provider, not from the registry
 
-Status: **accepted** (8 Dec 2026). `intelligence/models/catalogue.py`, `api/routes/model_connections.py`, `api/routes/scans.py`,
+Status: **accepted** (8 Dec 2026). `agents/models/catalogue.py`, `api/routes/model_connections.py`, `api/routes/scans.py`,
 `api/routes/account.py`.
 
 ## Context

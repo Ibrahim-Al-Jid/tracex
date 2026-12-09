@@ -22,7 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.registry import SUPPORT_STATES, load_registry
+from tracex.deterministic.catalog import SUPPORT_STATES, load_registry
 
 REGISTRY = load_registry()
 ROOT = repo_root()

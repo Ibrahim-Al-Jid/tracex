@@ -12,7 +12,7 @@ on the snapshot with no target list, and an empty snapshot is reported as no tar
 `--redact` keeps the tool's own report free of values, and the normaliser keeps only path, rule and line range.
 
 The binary is installed in the existing worker image (`backend/Dockerfile.worker`) at the version and digest recorded
-in `engine/tools/gitleaks.json`, so the record and the image cannot drift apart. A dedicated analyzer image is the
+in `catalog/tools/gitleaks.json`, so the record and the image cannot drift apart. A dedicated analyzer image is the
 target, not this change: the tools run in-process through the dispatcher today, and a separate image would mean a new
 service with its own compose wiring, queue and network. That is Ibrahim Hamdy's stated reason and it is recorded in
 `docs/gaps.md`.

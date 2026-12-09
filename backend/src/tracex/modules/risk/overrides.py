@@ -14,7 +14,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from tracex.modules.risk.policy import OVERRIDE_PRIORITIES, Override
+from tracex.deterministic.adjudicate.risk import OVERRIDE_PRIORITIES, Override
 from tracex.security import audit
 
 

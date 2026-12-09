@@ -6,7 +6,7 @@ import ast
 from io import StringIO
 from pathlib import PurePosixPath
 
-from tracex.intelligence.tools.vocabulary import ecosystems
+from tracex.deterministic.vocabulary import ecosystems
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedEdge, IndexedFile, IndexedSymbol
 from tracex.modules.ingestion.snapshot import Snapshot
 

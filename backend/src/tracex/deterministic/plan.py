@@ -1,0 +1,216 @@
+"""Which checks apply to a snapshot, which files are analysed, and why anything is left out.
+
+Deterministic and offline. Every inapplicable check and every excluded file gets a stable reason code, so a
+report says what was not looked at instead of implying a clean result (Blueprint 04 'Planning and capability
+registry', REQ-025). The scanner never decides this: targets are named explicitly to the tool, so a
+``.semgrepignore`` or a ``nosemgrep`` comment inside the uploaded repository cannot change the outcome.
+
+Framework detection here reads package.json files and import statements. R1.2's code index can replace it with
+indexed imports later; the reason codes and the plan shape are meant to stay.
+
+The second half of the module turns the plan into what one tool run receives: which tools run, which checks they carry,
+and the rule files for each. That is preparation, not authority: the engine registry decides what a check is and which
+files it can read, the plan above decides what is applicable for this snapshot, and the functions at the end only join
+those two answers. They sit here so they can be read and tested without a job, a lease or a transaction.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from fnmatch import fnmatch
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from tracex.core.limits import repo_root
+from tracex.deterministic.catalog import ANY_LANGUAGE, Registry
+from tracex.deterministic.vocabulary import ecosystems
+from tracex.modules.ingestion.languages import languages
+from tracex.modules.ingestion.snapshot import SnapshotFile
+
+MAX_READ_BYTES = 2 * 1024 * 1024  # a larger source file is still analysed; it is just not read for import detection
+MINIFIED = re.compile(r"\.min\.(js|mjs|cjs)$", re.IGNORECASE)
+
+# reason codes: stable, machine-readable, shown in coverage and exclusions
+EXCL_DEPENDENCY_DIR = "dependency_directory"
+EXCL_MINIFIED = "minified_bundle"
+NA_NO_LANGUAGE = "no files in a supported language"
+
+
+@dataclass(frozen=True)
+class CapabilityPlan:
+    capability_id: str
+    state: str  # "applicable", "not_applicable" or "skipped" (a documented skip, e.g. no lockfile)
+    reason: str | None
+    eligible: tuple[str, ...]  # paths this check should read
+
+
+@dataclass
+class ScanPlan:
+    targets: list[str] = field(default_factory=list)
+    exclusions: list[dict[str, str]] = field(default_factory=list)  # {"path", "reason"}, sorted by path
+    capabilities: dict[str, CapabilityPlan] = field(default_factory=dict)
+
+
+def exclusion_reason(path: str) -> str | None:
+    pure = PurePosixPath(path)
+    if ecosystems().dependency_dirs.intersection(pure.parts[:-1]):
+        return EXCL_DEPENDENCY_DIR
+    if MINIFIED.search(pure.name):
+        return EXCL_MINIFIED
+    return None
+
+
+def file_matches(capability: dict[str, Any], file: Any) -> bool:
+    path = PurePosixPath(file.path)
+    if exclusion_reason(file.path) is not None:
+        return False
+    applicability = capability.get("applicability", {})
+    names = applicability.get("requires_any_file_named", [])
+    if names:
+        return path.name in names
+    languages = applicability.get("requires_languages", capability.get("languages", []))
+    globs = applicability.get("requires_any_file_matching", [])
+    path_globs = applicability.get("requires_any_path_matching", [])
+    # ANY_LANGUAGE is the token a check that reads every file uses (a secrets or misconfiguration scanner). It is a
+    # language list entry, so it is honoured here rather than spelled around in each capability: a check that means
+    # "every file" and a planner that only knows language names would silently never apply, which is the worst of both.
+    # The token itself is declared, and checked, where a capability record's shape is defined: the registry.
+    any_language = ANY_LANGUAGE in languages
+    return ((any_language or file.language in languages)
+            and (not globs or any(fnmatch(path.name, glob) for glob in globs))
+            and (not path_globs or any(fnmatch(file.path, glob) or fnmatch(file.path, "*/" + glob) for glob in path_globs)))
+
+
+def _declared_packages(root: Path, paths: list[str]) -> set[str]:
+    found: set[str] = set()
+    for p in paths:
+        if PurePosixPath(p).name != "package.json":
+            continue
+        try:
+            doc = json.loads((root / p).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue  # unreadable or malformed package.json declares nothing
+        if isinstance(doc, dict):
+            for key in ecosystems().dependency_keys:
+                if isinstance(doc.get(key), dict):
+                    found.update(str(k) for k in doc[key])
+    return found
+
+
+def _imported(root: Path, path: str, modules: set[str]) -> set[str]:
+    try:
+        with (root / path).open("rb") as fh:
+            text = fh.read(MAX_READ_BYTES).decode("utf-8", "replace")
+    except OSError:
+        return set()
+    hits = set()
+    for m in modules:
+        q = re.escape(m)
+        if re.search(rf"""(require\(\s*|from\s+|import\s+)(['"]){q}\2""", text):
+            hits.add(m)
+    return hits
+
+
+def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | None = None) -> ScanPlan:
+    """``files`` are snapshot files (path, language). Returns targets, exclusions and per-capability dispositions."""
+    plan = ScanPlan()
+    analysable: list[Any] = []
+    for f in sorted(files, key=lambda x: x.path):
+        if f.language not in languages().analysed:
+            continue  # not a source language TraceX analyses: out of scope, not an exclusion
+        why = exclusion_reason(f.path)
+        if why:
+            plan.exclusions.append({"path": f.path, "reason": why})
+        else:
+            analysable.append(f)
+    declared = _declared_packages(root, [f.path for f in files if exclusion_reason(f.path) is None])
+    wanted = {d for c in reg.capabilities.values() for d in c.get("applicability", {}).get("requires_any_dependency", [])}
+    imported = {specifier.split(".", 1)[0] for specifier in modules or ()}
+    for f in analysable:
+        if f.language != "python" and wanted - imported:
+            imported |= _imported(root, f.path, wanted - imported)
+    targets: set[str] = set()
+    for cap_id, cap in sorted(reg.capabilities.items()):
+        app = cap.get("applicability", {})
+        named = app.get("requires_any_file_named", [])
+        candidates = files if named else analysable
+        eligible = tuple(file.path for file in candidates if file_matches(cap, file))
+        deps = app.get("requires_any_dependency", [])
+        missing = app.get("when_missing", {})
+        if not eligible:
+            if missing.get("state") == "skipped":
+                plan.capabilities[cap_id] = CapabilityPlan(cap_id, "skipped", missing["reason"], ())
+            else:
+                plan.capabilities[cap_id] = CapabilityPlan(
+                    cap_id, "not_applicable", app.get("not_applicable_reason", NA_NO_LANGUAGE), ())
+        elif deps and not any(d in declared or d in imported for d in deps):
+            plan.capabilities[cap_id] = CapabilityPlan(
+                cap_id, "not_applicable", f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file", ())
+        else:
+            plan.capabilities[cap_id] = CapabilityPlan(cap_id, "applicable", None, eligible)
+            if cap.get("tool_id") == "semgrep":
+                targets.update(eligible)  # the source scanner's explicit targets; other tools read the files themselves
+    plan.targets = sorted(targets)
+    return plan
+
+
+def assemble_rule_dir(reg: Registry, check_ids: Sequence[str], dest: Path, repo: Path | None = None) -> Path:
+    """The rule directory one tool run receives: one folder per check, holding the rules that check owns.
+
+    A check owns its rule files now (``catalog/checks/<id>/rules/``), so a run gets exactly the rules it can use
+    instead of a whole pack. The set comes from the plan, so the same applicable checks always produce the same
+    directory, and a rule that changes is the only file that changes in it.
+    """
+    repo = repo or repo_root()
+    dest.mkdir(parents=True, exist_ok=True)
+    for check_id in sorted(set(check_ids)):
+        cap = reg.capabilities.get(check_id)
+        if cap is None:
+            continue
+        target = dest / check_id
+        declared = cap.get("rules") or {}
+        if declared:
+            # A moved check declares every file it owns, config included, and the folder it sits in holds them. The
+            # record is the list: whatever the check ships is what the run receives, so a config file reaches the tool
+            # the same way a rule does instead of living in a directory that outlives the check.
+            for name in sorted(declared):
+                source = repo / "catalog" / "checks" / check_id / "rules" / name
+                if not source.is_file():
+                    continue
+                target.mkdir(exist_ok=True)
+                shutil.copyfile(source, target / name)
+            continue
+        owned = [rule for rule in reg.rules.values() if rule.get("check") == check_id and not rule.get("builtin")]
+        if not owned:  # a check that has not moved yet: the one rule file its record names
+            rule = reg.rules.get(cap.get("rule_id") or "")
+            owned = [] if rule is None or rule.get("builtin") else [rule]
+        for rule in owned:
+            target.mkdir(exist_ok=True)
+            shutil.copyfile(repo / rule["file"], target / Path(rule["file"]).name)
+    return dest
+
+
+def rule_checks(reg: Registry, plan: ScanPlan, tool_id: str) -> list[str]:
+    """The checks whose rules this tool run needs: those the plan calls applicable, all of the tool's when none is."""
+    applicable = [cid for cid, check in plan.capabilities.items()
+                  if check.state == "applicable" and reg.capabilities[cid]["tool_id"] == tool_id]
+    if applicable:
+        return sorted(applicable)
+    # Nothing applied, but the tool still runs (its other checks, or the source scan itself): give it the rules of
+    # every check it runs, so a rule is never dropped from a run because the plan had nothing eligible for it.
+    return sorted(cid for cid, cap in reg.capabilities.items() if cap["tool_id"] == tool_id)
+
+
+def tools_to_run(reg: Registry, files: list[SnapshotFile]) -> list[str]:
+    """A tool runs when at least one of its capabilities has a file it could check; never run for nothing.
+
+    The scan plan decides what each check reports. It must not decide whether a tool reads the tree at all: a
+    capability whose files are there but whose dependency is not declared still leaves the scanner with work
+    (its other checks, and the source scan itself). Selecting on the plan state instead skipped the source
+    scan for any project without a manifest, which is a coverage loss, so selection is by file eligibility.
+    """
+    return sorted({cap["tool_id"] for cap in reg.capabilities.values() if any(file_matches(cap, file) for file in files)})

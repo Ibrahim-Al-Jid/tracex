@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tracex.core.settings import Settings
-from tracex.modules.reviews.pipeline import Attempt
+from tracex.engine.run import Attempt
 
 SECRET = "x" * 40
 
@@ -49,7 +49,7 @@ def _attempt_the_worker_builds(monkeypatch: pytest.MonkeyPatch, settings: Settin
     monkeypatch.setattr(worker.leases, "claim_next", lambda *_a, **_k: job)
     monkeypatch.setattr(worker, "keep_the_lease", lambda *_a, **_k: None)
     monkeypatch.setattr(worker, "load_registry", lambda: SimpleNamespace())
-    monkeypatch.setattr(worker.pipeline, "process_job", lambda attempt: seen.append(attempt) or "done")
+    monkeypatch.setattr(worker, "process_job", lambda attempt: seen.append(attempt) or "done")
     limits = SimpleNamespace(lease_seconds=60, heartbeat_stale_seconds=60, queue_age_alert_seconds=10_000)
     worker.run_once(SimpleNamespace(begin=begin), settings, limits, SimpleNamespace(), "w", now=lambda: now)  # type: ignore[arg-type]
     assert len(seen) == 1

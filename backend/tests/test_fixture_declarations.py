@@ -11,7 +11,7 @@ from pathlib import Path
 
 from tests.rule_integrity_tree import tree
 
-from tracex.intelligence.tools.registry import FIXTURE_KINDS, load_registry
+from tracex.deterministic.catalog import FIXTURE_KINDS, load_registry
 
 
 def test_an_unknown_fixture_kind_is_an_error(tmp_path: Path) -> None:
@@ -26,7 +26,7 @@ def test_an_unknown_fixture_kind_is_an_error(tmp_path: Path) -> None:
 
 def test_a_fixture_path_that_climbs_out_of_the_check_folder_is_an_error(tmp_path: Path) -> None:
     folder = tree(tmp_path)
-    elsewhere = tmp_path / "engine" / "checks" / "CAP-WK-001-other" / "fixtures" / "clean"
+    elsewhere = tmp_path / "catalog" / "checks" / "CAP-WK-001-other" / "fixtures" / "clean"
     elsewhere.mkdir(parents=True)
     (elsewhere / "app.js").write_text("const app = 2;\n", encoding="utf-8")
     record = json.loads((folder / "check.json").read_text(encoding="utf-8"))

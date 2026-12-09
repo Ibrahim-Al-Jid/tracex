@@ -13,12 +13,12 @@ from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # no
 from tests.test_foundation_units import NOW
 
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.engine.run import Attempt, process_job
+from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.failure import ToolFailure
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews import pipeline
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.reviews.report import build_export
 
 SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
@@ -128,7 +128,7 @@ def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch):  # noqa:
     """
     eng, store, a, ha, pid, sid = _scan(env, fixture_zip("positive"), "key-st-0005")
     job, run = _work(eng, store)
-    monkeypatch.setattr(pipeline, "run_registered_tool", lambda *a_, **k: (_ for _ in ()).throw(ToolFailure("timeout", SECRET_TEXT)))
+    monkeypatch.setattr(static_stage, "run_registered_tool", lambda *a_, **k: (_ for _ in ()).throw(ToolFailure("timeout", SECRET_TEXT)))
     assert run() == "partial"
     st = _status(a, pid, sid)
     states = {s["stage"]: s for s in st["stages"]}

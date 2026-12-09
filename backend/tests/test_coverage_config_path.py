@@ -12,14 +12,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tracex.intelligence.tools.registry import load_registry, record_path
+from tracex.deterministic.catalog import load_registry, record_path
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.coverage import compute_coverage
 
 ROOT = Path(__file__).parents[2]
 CAP = json.loads(record_path(ROOT, "CAP-WK-001-express-session").read_text())
 FILES = [SnapshotFile("app.js", "0" * 64, 1, "javascript")]
-CONFIG = "engine/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml"
+CONFIG = "catalog/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml"
 
 
 def test_a_check_whose_tool_runs_with_a_config_carries_its_path() -> None:

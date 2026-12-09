@@ -10,9 +10,9 @@ from fastapi import Depends, FastAPI
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.api.deps import Deps
 from tracex.core.errors import Unprocessable
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
 from tracex.modules.identity import service
 from tracex.modules.model_connections.verification import owned_connection
 from tracex.security.authorization import Principal

@@ -49,7 +49,7 @@ def check_folder_digests(check_dir: Path) -> tuple[dict[str, str], list[str]]:
 def main(argv: list[str]) -> int:
     stale = []
     undigested = []
-    for check_dir in sorted(p for p in (ROOT / "engine" / "checks").iterdir() if p.is_dir()):
+    for check_dir in sorted(p for p in (ROOT / "catalog" / "checks").iterdir() if p.is_dir()):
         record = check_dir / "check.json"
         if not record.is_file():
             continue
@@ -60,7 +60,7 @@ def main(argv: list[str]) -> int:
         doc = json.loads(record.read_text())
         if doc.get("rules", {}) != files:
             if "--check" in argv:
-                stale.append(f"engine/checks/{check_dir.name}")
+                stale.append(f"catalog/checks/{check_dir.name}")
             else:
                 doc["rules"] = files
                 record.write_text(json.dumps(doc, indent=2) + "\n")

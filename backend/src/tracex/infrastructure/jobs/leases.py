@@ -31,7 +31,7 @@ class Exhausted:
 
     Nothing is written for it here. The queue only says what it found; closing the job, its run and its stages is the
     caller's work, in the transaction that made this claim, so the three can never disagree about a job that will not
-    run again. :func:`tracex.modules.reviews.pipeline.abandon` is that caller.
+    run again. :func:`tracex.engine.run.abandon` is that caller.
     """
 
     job_id: uuid.UUID

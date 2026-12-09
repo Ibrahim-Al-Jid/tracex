@@ -17,23 +17,23 @@ from decimal import Decimal
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, run_attempt
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
-from tracex.core.limits import load_limits
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, Usage
+from tracex.agents.models.gateway import ModelUsageRecord
+from tracex.agents.models.outage import fallback
+from tracex.agents.units import ModelUnit
+from tracex.deterministic.dispatch.runner import run_registered_tool
+from tracex.engine import run as pipeline
+from tracex.engine.run import _publish, process_job
+from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, Usage
-from tracex.intelligence.models.gateway import ModelUsageRecord
-from tracex.intelligence.models.outage import fallback
-from tracex.intelligence.orchestration.units import ModelUnit
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews import pipeline
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.pipeline import Attempt, process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 LATER = NOW + timedelta(seconds=3600)
@@ -146,7 +146,7 @@ def test_checkpoints_are_immutable_attempt_records(engine):
     w = make_world(engine, with_job=True)
     with engine.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-        from tracex.modules.reviews import recovery
+        from tracex.engine import recovery
 
         recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS, recovery.digest_of([["a"]]), {"scanned": []})
     with engine.begin() as c:
@@ -171,8 +171,7 @@ def test_checkpoints_are_immutable_attempt_records(engine):
 
 def test_a_completed_unit_records_activity_coverage_and_an_empty_fallback_list(fresh_db_url, tmp_path):
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
-    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW,
-                        model_units=[_unit("source-review", _response())]))
+    state = process_job(run_attempt(eng, job, store, model_units=[_unit('source-review', _response())]))
     assert state == "completed"
     with eng.connect() as c:
         row = c.execute(text("SELECT state, reason, unit_id, attempt, profile_version FROM agent_runs")).one()
@@ -192,16 +191,7 @@ def test_an_outage_falls_back_the_static_results_stand_and_coverage_says_what_ra
     with pytest.raises(ValueError):
         GatewayError(code="unavailable", message=f"{message}: {CANARY}", retryable=retryable)
     with caplog.at_level("DEBUG"):
-        state = process_job(Attempt(
-                                engine=eng,
-                                job=job,
-                                store=store,
-                                reg=load_registry(),
-                                limits=load_limits(),
-                                tool_root=TOOL_ROOT,
-                                now=NOW,
-                                model_units=[_unit("source-review", _response(code="unavailable", outage=True))],
-                            ))
+        state = process_job(run_attempt(eng, job, store, model_units=[_unit('source-review', _response(code='unavailable', outage=True))]))
     assert state == "partial"
     with eng.connect() as c:
         assert c.execute(text("SELECT state, reason FROM agent_runs")).one() == ("failed", "unavailable")
@@ -220,8 +210,7 @@ def test_an_outage_falls_back_the_static_results_stand_and_coverage_says_what_ra
 
 def test_a_definitive_failure_records_the_unit_without_a_fallback(fresh_db_url, tmp_path):
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
-    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW,
-                        model_units=[_unit("source-review", _response(code="invalid"))]))
+    state = process_job(run_attempt(eng, job, store, model_units=[_unit('source-review', _response(code='invalid'))]))
     assert state == "partial"
     with eng.connect() as c:
         assert c.execute(text("SELECT state, reason FROM agent_runs")).one() == ("failed", "invalid")
@@ -232,8 +221,7 @@ def test_a_definitive_failure_records_the_unit_without_a_fallback(fresh_db_url, 
 
 def test_an_exhausted_budget_records_budget_limited_coverage(fresh_db_url, tmp_path):
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
-    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW,
-                        model_units=[_unit("source-review", _response(code="budget_exceeded"))]))
+    state = process_job(run_attempt(eng, job, store, model_units=[_unit('source-review', _response(code='budget_exceeded'))]))
     assert state == "partial"
     with eng.connect() as c:
         cov = c.execute(text("SELECT state, reason FROM coverage_records WHERE check_id='specialist:source-review'")).one()
@@ -252,23 +240,13 @@ def test_a_committed_unit_is_never_re_dispatched_on_resume(fresh_db_url, tmp_pat
     pipeline._publish = crashing_publish
     try:
         with pytest.raises(Crash):
-            attempt = Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),
-                              tool_root=TOOL_ROOT, now=NOW, model_units=units)
+            attempt = run_attempt(eng, job, store, model_units=units)
             process_job(attempt)
     finally:
         pipeline._publish = real_publish
     assert len(seen) == 1
     job2 = _reclaim(eng)
-    state = process_job(Attempt(
-                            engine=eng,
-                            job=job2,
-                            store=store,
-                            reg=load_registry(),
-                            limits=load_limits(),
-                            tool_root=TOOL_ROOT,
-                            now=NOW,
-                            model_units=units,
-                        ))
+    state = process_job(run_attempt(eng, job2, store, model_units=units))
     assert state == "completed"
     assert len(seen) == 1  # the unit's checkpoint committed, so the model was not called again
     with eng.connect() as c:
@@ -305,23 +283,13 @@ def test_a_resumed_attempt_cannot_respend_what_a_crashed_attempt_charged(fresh_d
     pipeline._publish = crashing_publish
     try:
         with pytest.raises(Crash):
-            attempt = Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),
-                              tool_root=TOOL_ROOT, now=NOW, model_units=[committed])
+            attempt = run_attempt(eng, job, store, model_units=[committed])
             process_job(attempt)
     finally:
         pipeline._publish = real_publish
     job2 = _reclaim(eng)
     resumed = ModelUnit(key="framework-review", profile="d6-test-profile-v1", required=True, execute=record_budget)
-    state = process_job(Attempt(
-                            engine=eng,
-                            job=job2,
-                            store=store,
-                            reg=load_registry(),
-                            limits=load_limits(),
-                            tool_root=TOOL_ROOT,
-                            now=NOW,
-                            model_units=[resumed],
-                        ))
+    state = process_job(run_attempt(eng, job2, store, model_units=[resumed]))
     assert state == "completed"
     # the resumed attempt's budget starts from the crashed attempt's durable model_usage: one call, 15 tokens
     assert charged == [(1, 15)]
@@ -337,27 +305,9 @@ def test_a_crash_mid_unit_redispatches_with_the_same_request_id_and_a_new_attemp
 
     units = [_unit("source-review", _response(), record=seen, before=die_on_first_dispatch)]
     with pytest.raises(Crash):
-        process_job(Attempt(
-                        engine=eng,
-                        job=job,
-                        store=store,
-                        reg=load_registry(),
-                        limits=load_limits(),
-                        tool_root=TOOL_ROOT,
-                        now=NOW,
-                        model_units=units,
-                    ))
+        process_job(run_attempt(eng, job, store, model_units=units))
     job2 = _reclaim(eng)
-    state = process_job(Attempt(
-                            engine=eng,
-                            job=job2,
-                            store=store,
-                            reg=load_registry(),
-                            limits=load_limits(),
-                            tool_root=TOOL_ROOT,
-                            now=NOW,
-                            model_units=units,
-                        ))
+    state = process_job(run_attempt(eng, job2, store, model_units=units))
     assert state == "completed"
     assert len(seen) == 2 and seen[0] == seen[1]  # one stable request id per (run, unit) across attempts
     with eng.connect() as c:
@@ -374,8 +324,7 @@ def test_a_cancel_during_a_unit_ends_the_run_cancelled_with_no_report(fresh_db_u
         with eng.begin() as c:
             c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
 
-    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW,
-                        model_units=[_unit("source-review", _response(), before=cancel_run)]))
+    state = process_job(run_attempt(eng, job, store, model_units=[_unit('source-review', _response(), before=cancel_run)]))
     assert state == "cancelled"
     with eng.connect() as c:
         assert c.execute(text("SELECT state FROM agent_runs")).scalar_one() == "cancelled"
@@ -390,8 +339,7 @@ def test_a_local_fault_in_a_unit_fails_the_run_and_never_falls_back(fresh_db_url
     def bug():
         raise KeyError("ours")
 
-    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW,
-                        model_units=[_unit("source-review", _response(), before=bug)]))
+    state = process_job(run_attempt(eng, job, store, model_units=[_unit('source-review', _response(), before=bug)]))
     assert state == "failed:internal_error"
     with eng.connect() as c:
         assert c.execute(text("SELECT state, reason FROM agent_runs")).one() == ("failed", "internal_error")
@@ -400,8 +348,7 @@ def test_a_local_fault_in_a_unit_fails_the_run_and_never_falls_back(fresh_db_url
 
 def test_the_status_projection_shows_persisted_unit_activity(fresh_db_url, tmp_path):
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
-    process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW,
-                model_units=[_unit("source-review", _response(code="unavailable", outage=True))]))
+    process_job(run_attempt(eng, job, store, model_units=[_unit('source-review', _response(code='unavailable', outage=True))]))
     with eng.connect() as c:
         rows = c.execute(text("SELECT unit_id, profile_version, state, reason, attempt, created_at, updated_at "
                               "FROM agent_runs WHERE unit_id IS NOT NULL ORDER BY unit_id, attempt")).all()
@@ -416,7 +363,7 @@ def test_the_status_projection_shows_persisted_unit_activity(fresh_db_url, tmp_p
 
 
 def _crash_first_publish(monkeypatch):
-    real = pipeline._publish
+    real = _publish
     state = {"crashed": False}
 
     def crashing(*args, **kwargs):
@@ -432,27 +379,19 @@ def _crash_first_publish(monkeypatch):
 def test_a_reclaimed_run_resumes_from_the_committed_unit_without_re_running_the_tools(fresh_db_url, tmp_path, monkeypatch):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     calls = {"n": 0}
-    real_tool = pipeline.run_registered_tool
+    real_tool = run_registered_tool
 
     def counting(*args, **kwargs):
         calls["n"] += 1
         return real_tool(*args, **kwargs)
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", counting)
+    monkeypatch.setattr(static_stage, "run_registered_tool", counting)
     _crash_first_publish(monkeypatch)
     with pytest.raises(Crash):
-        process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
+        process_job(run_attempt(eng, job, store))
     assert calls["n"] == 2  # one call per tool in the static unit: semgrep and gitleaks
     job2 = _reclaim(eng)
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job2,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job2, store)) == "completed"
     assert calls["n"] == 2  # the committed unit was reloaded, neither tool ran twice
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM tool_runs")).scalar_one() == 2
@@ -466,30 +405,14 @@ def test_a_reclaimed_run_resumes_from_the_committed_unit_without_re_running_the_
 def test_a_resumed_run_publishes_exactly_what_a_fresh_run_publishes(fresh_db_url, tmp_path, monkeypatch):
     # Two runs of the same fixture in one database: one fresh, one crashed after the commit and resumed.
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     eng2, w2, store2, job2 = _setup(fresh_db_url, tmp_path, "positive")
     _crash_first_publish(monkeypatch)
     with pytest.raises(Crash):
-        process_job(Attempt(engine=eng2, job=job2, store=store2, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
+        process_job(run_attempt(eng2, job2, store2))
     monkeypatch.undo()
     job2b = _reclaim(eng2, worker="w3")
-    assert process_job(Attempt(
-                           engine=eng2,
-                           job=job2b,
-                           store=store2,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng2, job2b, store2)) == "completed"
     with eng.connect() as c:
         bodies = c.execute(text("SELECT run_id, payload_ref FROM reports ORDER BY created_at")).all()
     assert len(bodies) == 2
@@ -521,13 +444,12 @@ def test_a_checkpoint_whose_committed_rows_changed_fails_loudly(fresh_db_url, tm
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     _crash_first_publish(monkeypatch)
     with pytest.raises(Crash):
-        process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
+        process_job(run_attempt(eng, job, store))
     monkeypatch.undo()
     with eng.begin() as c:  # corruption: the committed rows no longer match the checkpoint's digest
         c.execute(text("UPDATE observations SET rule_id='forged-rule'"))
     job2 = _reclaim(eng)
-    attempt = Attempt(engine=eng, job=job2, store=store, reg=load_registry(), limits=load_limits(),
-                      tool_root=TOOL_ROOT, now=NOW)
+    attempt = run_attempt(eng, job2, store)
     assert process_job(attempt) == "failed:internal_error"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 0

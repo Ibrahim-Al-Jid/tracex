@@ -128,8 +128,8 @@ the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the
 |---|---|
 | `backend/` | FastAPI API, review worker, persistence and the deterministic pipeline |
 | `frontend/` | React single-page app, served same-origin behind nginx in the Docker stack |
-| `analyzer-runtime/` | the runner and the check adapters that execute inside the sandbox |
-| `engine/` | the detection knowledge: `checks/<check id>/` with a record, rules and fixtures per check, then `tools/`, `weaknesses/`, `advisories/`, and the vocabulary files `languages.json`, `families.json` and `ecosystems.json` |
+| `sandbox/` | the runner and the check adapters that execute inside the sandbox |
+| `catalog/` | the detection knowledge: `checks/<check id>/` with a record, rules and fixtures per check, then `tools/`, `weaknesses/`, `advisories/`, and the vocabulary files `languages.json`, `families.json` and `ecosystems.json` |
 | `contracts/`, `configs/` | the OpenAPI contract the web types are generated from; limits, licence policy and model profiles |
 | `scripts/`, `loadtest/` | repository checks and operational utilities; load tests |
 | `docs/` | the engineering record, mapped in [docs/README.md](docs/README.md) |
@@ -137,7 +137,7 @@ the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the
 
 The engine is one layout. A check is a folder holding its record, its rules and its fixtures, and the folder is its
 manifest, so there is no second place a check can be declared: there is no separate rule-pack directory, and the loader
-reads `engine/` and nothing else.
+reads `catalog/` and nothing else.
 
 ## Documentation
 
@@ -170,7 +170,7 @@ For the local encrypted store, with the API already running, import a PEM from a
 
 ```powershell
 Get-Content -Raw -LiteralPath $env:TRACEX_GITHUB_PEM_PATH |
-  docker compose exec -T api python -c 'import sys; from tracex.core.settings import Settings; from tracex.intelligence.models.wiring import secret_store; print(secret_store(Settings()).put(sys.stdin.read()))'
+  docker compose exec -T api python -c 'import sys; from tracex.core.settings import Settings; from tracex.agents.models.wiring import secret_store; print(secret_store(Settings()).put(sys.stdin.read()))'
 ```
 
 Put the printed reference in `.env`, run `docker compose up -d api`, then run `docker compose restart web`.

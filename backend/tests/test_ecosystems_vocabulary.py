@@ -1,4 +1,4 @@
-"""The ecosystem vocabulary is data: engine/ecosystems.json decides which lockfiles exist, not a list in Python.
+"""The ecosystem vocabulary is data: catalog/ecosystems.json decides which lockfiles exist, not a list in Python.
 
 These tests hold the two halves together: the file the engine ships, the parsers that read what it names, and the
 refusal to start on a vocabulary that cannot be read. They also hold the move itself: the lockfile reader may not name
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.vocabulary import ECOSYSTEMS_FILE, VocabularyError, ecosystems
+from tracex.deterministic.vocabulary import ECOSYSTEMS_FILE, VocabularyError, ecosystems
 from tracex.modules.dependencies.lockfiles import PARSERS, is_lockfile
 
 DOCUMENT = {

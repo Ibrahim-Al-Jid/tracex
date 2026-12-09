@@ -204,7 +204,7 @@ def check() -> list[str]:
     if data.get("tool_licences") != policy["tools"]:
         errors.append("manifest tool licences differ from configs/licence-policy.json")
     errors += [f"tool {t} has no recorded licence" for t in data["tools"] if t not in policy["tools"]]
-    for tool_file in sorted((ROOT / "engine" / "tools").glob("*.json")):
+    for tool_file in sorted((ROOT / "catalog" / "tools").glob("*.json")):
         tool = json.loads(tool_file.read_text())
         if tool["id"] not in policy["tools"]:
             errors.append(f"tool definition {tool['id']} has no recorded licence in configs/licence-policy.json")

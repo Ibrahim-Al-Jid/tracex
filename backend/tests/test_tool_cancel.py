@@ -20,8 +20,9 @@ from tests.test_api_flow import zip_bytes
 from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401  the API world these tests drive
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import execution, failure
-from tracex.modules.reviews import pipeline
+from tracex.deterministic.dispatch import failure
+from tracex.deterministic.dispatch import runner as execution
+from tracex.engine.stages import static as static_stage
 
 SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"
 ANSWER_RUNNER = """
@@ -34,7 +35,7 @@ print(json.dumps({"status": "ok", "tool_version": "1.0", "elapsed_ms": 1, "cpu_m
 
 
 def _repo_with_runner(tmp_path: Path, source: str) -> Path:
-    runner = tmp_path / "analyzer-runtime" / "runner"
+    runner = tmp_path / "sandbox" / "runner"
     runner.mkdir(parents=True)
     (runner / "runner.py").write_text(source)
     return tmp_path
@@ -74,7 +75,7 @@ def test_a_cancel_while_the_tool_runs_ends_the_run_as_cancelled(env, monkeypatch
         assert kwargs["should_stop"]() is True  # and the pipeline asks the same question the dispatcher asks
         raise failure.ToolCancelled()
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", fake_tool)
+    monkeypatch.setattr(static_stage, "run_registered_tool", fake_tool)
     assert run() == "cancelled"
     st = _status(client, pid, sid)
     states = {s["stage"]: s["state"] for s in st["stages"]}

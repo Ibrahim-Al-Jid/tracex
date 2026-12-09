@@ -13,9 +13,10 @@ from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_pipeline_e2e import _setup
 from tests.test_r15_resume import _run
 
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.models.contracts import GenerationResponse
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.agents.models.contracts import GenerationResponse
+from tracex.agents.runtime import RunModel
+from tracex.engine import run as pipeline
+from tracex.seam import SpecialistSeam
 
 
 @NEEDS_TOOLS
@@ -59,13 +60,14 @@ from tests.helpers import make_world  # noqa: E402
 from tests.test_foundation_units import NOW  # noqa: E402
 
 from tracex.core.limits import load_limits  # noqa: E402
+from tracex.engine import state as stage_state  # noqa: E402
+from tracex.engine.run import _restored_budget  # noqa: E402
 from tracex.infrastructure.jobs import leases  # noqa: E402
-from tracex.modules.reviews import pipeline, stages  # noqa: E402
 
 
 def _dead_row(engine, job, *, state, usage=None, restore_tokens=0, unit="d5:AGT-003:review"):
     with engine.begin() as c:
-        stages.ensure(c, job.project_id, job.run_id)
+        stage_state.ensure(c, job.project_id, job.run_id)
         stage = c.execute(text("SELECT id FROM stage_runs WHERE run_id=:r AND stage_id='validation'"), {"r": job.run_id}).scalar_one()
         c.execute(text("INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,state,usage,agent_id,task_key,"
                        "unit_id,attempt) VALUES (:p,:r,:s,'v1',CAST(:b AS jsonb),:st,CAST(:u AS jsonb),'AGT-003','review',:un,1)"),
@@ -86,7 +88,7 @@ def test_m9_a_dead_open_row_with_no_usage_row_is_presumed_to_have_made_one_call_
     limits = load_limits()
     share = limits.total_tokens_per_review // limits.model_calls_per_review
     _dead_row(engine, job, state="running", restore_tokens=share)
-    usage = pipeline._restored_budget(engine, job, limits).usage
+    usage = _restored_budget(engine, job, limits).usage
     assert usage.calls == 1, "one dispatched call is presumed, not zero and not the whole pool"
     assert usage.charged_tokens == share, "charged at one call's share of the review, not the whole remaining pool"
 
@@ -95,7 +97,7 @@ def test_m9_a_row_that_ended_without_a_usage_row_charges_nothing_on_restore(engi
     """The presumption is only for a row left open by a dead worker: a row that ended cleanly made no call."""
     job = _job(engine)
     _dead_row(engine, job, state="failed", restore_tokens=500)
-    usage = pipeline._restored_budget(engine, job, load_limits()).usage
+    usage = _restored_budget(engine, job, load_limits()).usage
     assert (usage.calls, usage.charged_tokens) == (0, 0)
 
 
@@ -157,7 +159,7 @@ def test_m10_a_third_party_logger_with_its_own_non_propagating_handler_is_scrubb
 
 # --- L6: the call-limit clause of ReviewBudget.reserve ------------------------------------------------------------
 
-from tracex.intelligence.models.budget import ReviewBudget  # noqa: E402
+from tracex.agents.models.budget import ReviewBudget  # noqa: E402
 
 
 def test_l6_reserve_refuses_on_the_call_limit_even_when_tokens_are_left_and_says_why():
@@ -179,7 +181,7 @@ def test_l6_reserve_refuses_on_the_token_limit_and_a_stopped_budget():
 
 # --- M5: reviewer coverage says what was actually reviewed ---------------------------------------------------------
 
-from tracex.modules.reviews import analysis as an  # noqa: E402
+from tracex.engine.stages import validation as an  # noqa: E402
 
 
 def test_m5_everything_reviewed_is_executed_with_no_reason():
@@ -206,8 +208,8 @@ def test_m5_a_partial_review_never_reports_a_full_one():
 
 from tests.test_d6_recovery import _plain_world  # noqa: E402
 
-from tracex.intelligence.tools.registry import load_registry  # noqa: E402
-from tracex.modules.reviews.pipeline import Attempt, process_job  # noqa: E402
+from tracex.deterministic.catalog import load_registry  # noqa: E402
+from tracex.engine.run import Attempt, process_job  # noqa: E402
 
 
 def _stage_states(eng):
@@ -235,7 +237,7 @@ def test_m1_a_completed_run_on_the_empty_tools_path_has_no_open_stage(fresh_db_u
                         ))
     assert state == "completed"
     states = _stage_states(eng)
-    assert set(states) == set(stages.STAGE_IDS)
+    assert set(states) == set(stage_state.STAGE_IDS)
     assert not {s for s, v in states.items() if v in ("queued", "running")}, states
     assert states["validation"] == "completed" and states["report"] == "completed"
 

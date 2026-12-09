@@ -1,7 +1,7 @@
 # ADR-032: Persisted review activity, checkpoints and partial recovery
 
-Status: **accepted** (2026-12-03), Phase 1.4 (D6). Checked against `modules/reviews/recovery.py`,
-`intelligence/orchestration/units.py`, `modules/reviews/pipeline.py`, migration 0015 and
+Status: **accepted** (2026-12-03), Phase 1.4 (D6). Checked against `backend/src/tracex/engine/recovery.py`,
+`agents/units.py`, `backend/src/tracex/engine/run.py`, migration 0015 and
 `tests/test_d6_recovery.py`.
 
 ## Context
@@ -13,7 +13,7 @@ exactly what ran (TRX-05, TRX-18). The physical schema (migration 0001) already 
 `run_checkpoints` and `agent_runs` for this; nothing wrote or read them.
 
 ## Decision
-**Checkpoints are committed, immutable attempt records** (`modules/reviews/recovery.py`,
+**Checkpoints are committed, immutable attempt records** (`backend/src/tracex/engine/recovery.py`,
 migration 0015). `run_checkpoints` gains a `payload` column for the small in-memory products of a
 committed unit that a resuming attempt cannot recompute from tables alone (today: the set of paths
 the tools reported as read, which coverage needs). Rows become immutable with the same trigger and
@@ -35,7 +35,7 @@ state, reason, message), so the persisted stages, agent names and states survive
 A stale open attempt row from a crashed worker is closed as `internal_error` before a new attempt
 starts, so no unit shows as running forever.
 
-**Model units run through an injected seam** (`intelligence/orchestration/units.py`). A `ModelUnit`
+**Model units run through an injected seam** (`agents/units.py`). A `ModelUnit`
 carries a key, a profile version and an execute callable; the pipeline dispatches the units it is
 given through `run_model_unit`. Which specialists exist and how they are chosen is D5's decision and
 is not invented here. Nothing in the running app gives the worker a model connection (scan creation
@@ -63,9 +63,10 @@ are additive; no existing field changed.
   under a checkpoint is a loud failure, not a silent re-scan.
   thresholds from Phase 1.4 do not exist in this repository; nothing here invents them, and the seam is
   recorded as a gap in `docs/gaps.md`.
-- **Two seams, not one.** D6's `ModelUnit` seam (`intelligence/orchestration/units.py`) runs a whole unit that
+- **Two seams, not one.** D6's `ModelUnit` seam (`agents/units.py`) runs a whole unit that
   owns one call or a few. D5's specialists do not plug into it: they run through `SpecialistSeam`
-  (`modules/reviews/analysis.py`, ADR-031), which has its own per-task checkpoints (`d5:<agent>`,
+  (`backend/src/tracex/seam.py`, used by the specialist and validation stages, ADR-031),
+  which has its own per-task checkpoints (`d5:<agent>`,
   `d5:review:<fingerprint>`) and its own unit ids. An earlier version of this ADR said D5 plugs into the
   `ModelUnit` seam; that was wrong. Both seams share the review's one `ReviewBudget`, built once in
   `process_job` and restored from durable usage.

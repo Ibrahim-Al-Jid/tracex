@@ -1,0 +1,183 @@
+"""The static-analysis unit: what it commits, what a resumed attempt reloads, and how it proves it is the same unit.
+
+A tool run's durable output is not one table. It is a ``tool_runs`` row, the observations that run produced, the
+resource figures it cost, and one ``run_checkpoints`` row whose digest names the committed content. They are written in
+one fenced transaction, so a crash either leaves the whole unit committed or leaves nothing: the next attempt resumes
+from the checkpoint and never runs the tools twice.
+
+This module holds that unit's own rules, out of the pipeline, because committing and resuming are the same decisions
+read in two directions: what may be published, what the digest covers, and what a resumed attempt is allowed to
+believe. The checkpoint row itself, its verification and its immutability belong to
+:mod:`tracex.engine.recovery`.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Connection, Engine, text
+
+from tracex.deterministic.catalog import Registry, config_digest
+from tracex.deterministic.plan import ScanPlan
+from tracex.engine import recovery
+from tracex.engine import state as stage_state
+from tracex.infrastructure.jobs import leases
+from tracex.modules.ingestion.snapshot import SnapshotFile
+
+
+@dataclass(frozen=True)
+class ObsRow:
+    """One observation in the shape :func:`publishable_observations` filters, committed or fresh."""
+
+    id: Any
+    tool_run_id: Any
+    rule_id: str
+    locator: dict[str, Any]
+    tool_id: str
+    payload: dict[str, Any]
+    identity: str | None = None
+    #: What produced this observation. A dependency advisory is its own kind, and the advisory family's predicate reads
+    #: it: persisting every observation as a rule match made that predicate impossible to pass.
+    kind: str = "rule_match"
+
+
+def result_rows(conn: Connection, job: leases.ClaimedJob) -> list[Any]:
+    """Committed observations of the run, with the payload shape the publish filter expects."""
+    rows = conn.execute(
+        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, o.kind, t.tool_id "
+             "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
+             "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
+        {"p": job.project_id, "r": job.run_id},
+    ).all()
+    return [ObsRow(r.id, r.tool_run_id, r.rule_id, r.locator, r.tool_id,
+                   {k: v for k, v in dict(r.normalized_payload).items() if k not in ("weakness_id", "identity")},
+                   dict(r.normalized_payload).get("identity"), r.kind or "rule_match") for r in rows]
+
+
+def digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[Any]]:
+    """The canonical content of the committed static-analysis unit, for the checkpoint digest."""
+    tool_rows = conn.execute(
+        text("SELECT id, tool_id, tool_version, config_digest FROM tool_runs "
+             "WHERE project_id=:p AND run_id=:r ORDER BY created_at, id"),
+        {"p": job.project_id, "r": job.run_id},
+    ).all()
+    obs_rows = conn.execute(
+        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, t.tool_id "
+             "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
+             "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
+        {"p": job.project_id, "r": job.run_id},
+    ).all()
+    return (
+        [[str(t.id), t.tool_id, t.tool_version, t.config_digest] for t in tool_rows]
+        + [[str(o.id), str(o.tool_run_id), o.rule_id, dict(o.locator), dict(o.normalized_payload)] for o in obs_rows]
+    )
+
+
+def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile],
+                             rows: list[Any]) -> list[dict[str, Any]]:
+    """The observations that may be published: known rule, path inside the snapshot, eligible.
+
+    Each row needs ``rule_id``, ``tool_id``, ``locator``, ``payload`` and ``tool_run_id``; committed
+    rows also carry ``id``. The filter runs at commit time and again at publish time (fresh and
+    resumed rows take the same path), so a registry or plan that changed between attempts can only
+    narrow, never widen, what a report claims.
+    """
+    known: list[dict[str, Any]] = []
+    for row in rows:
+        cap = next((x for x in reg.capabilities.values()
+                    if x["rule_id"] == row.rule_id and x["tool_id"] == row.tool_id), None)
+        locator = dict(row.locator)
+        if cap is None or locator["path"] not in files:
+            continue  # unknown rule or path outside the snapshot: never publish
+        planned = plan.capabilities.get(cap["id"])
+        if planned is not None and locator["path"] not in planned.eligible:
+            continue  # the check was not applicable to this file (excluded or not eligible): never publish
+        known.append({"rule_id": row.rule_id, "locator": locator, "payload": dict(row.payload),
+                      "weakness_id": cap["weakness_id"], "capability": cap, "tool_run": row.tool_run_id,
+                      "tool_id": row.tool_id, "observation_id": getattr(row, "id", None),
+                      "kind": row.kind or "rule_match",
+                      **({"identity": row.identity} if row.identity else {})})
+    return known
+
+
+def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
+           scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
+           provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
+           advisory_notes: list[str] | None = None) -> None:
+    """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
+
+    One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
+    from it and the tools never run twice) or leaves nothing (the next attempt runs the tools again).
+    The checkpoint payload carries the scanned-path set, the one product of the tool runs that has no
+    table of its own and that coverage needs on resume.
+    """
+    files = {f.path: f for f in snap.files}
+    with engine.begin() as c:
+        leases.require_current(c, job)
+        recovery.require_not_cancelled(c, job)
+        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
+                          {"p": job.project_id, "r": job.run_id, "s": stage_state.STATIC_ANALYSIS}).scalar_one()
+        scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
+                          {"p": job.project_id, "r": job.run_id}).scalar_one()
+        for res in results:
+            # The config digest is the tool plus every check this run can report on, each by its own digest (C2): a
+            # check owns its rules, so a run is identified by its checks rather than by the folder they used to share.
+            # It is written for provenance and no endpoint reads it back yet; the run manifest read that will
+            # (blueprint 03, "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
+            checks_here = [cid for cid, plan_entry in plan.capabilities.items()
+                           if reg.capabilities.get(cid, {}).get("tool_id") == res.tool_id]
+            tool_run_id = c.execute(
+                text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
+                     "VALUES (:p,:r,:s,:t,:v,:cd,:state) RETURNING id"),
+                {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
+                 "cd": config_digest(reg, res.tool_id, checks_here), "state": "failed" if res.failure_reason else "completed"}).scalar_one()
+            # What the tool cost, for the operating stats (F2). Same transaction as the tool run, so a unit that is
+            # committed has its figures and a unit that is not has none.
+            # A cache hit did no analysis on this run, so it is counted as a hit and its stored figures are not
+            # reported again as time spent; a miss is counted next to the figures of the run that did the work.
+            served = (provenance or {}).get(res.tool_id)
+            usage = [("cache_hit:" + res.tool_id, 0, 0, 0)] if served == "hit" else [
+                (res.tool_id, res.cpu_ms, res.elapsed_ms, res.output_bytes)] + (
+                [("cache_miss:" + res.tool_id, 0, 0, 0)] if served == "miss" else [])
+            for task, cpu, ms, size in usage:
+                c.execute(
+                    text("INSERT INTO resource_usage(project_id,run_id,task_id,cpu_ms,elapsed_ms,bytes,tool_calls) "
+                         "VALUES (:p,:r,:t,:cpu,:ms,:b,1)"),
+                    {"p": job.project_id, "r": job.run_id, "t": task, "cpu": cpu, "ms": ms, "b": size})
+            fresh = [ObsRow(None, tool_run_id, o["rule_id"], o["locator"], res.tool_id, dict(o.get("payload", {})),
+                            o.get("identity"), o.get("kind") or "rule_match")
+                     for o in res.observations]
+            for obs in publishable_observations(reg, plan, files, fresh):
+                c.execute(
+                    text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,"
+                         "normalized_payload) VALUES (:p,:r,:s,:t,:k,:rule,CAST(:loc AS jsonb),"
+                         "CAST(:pl AS jsonb))"),
+                    {"p": job.project_id, "r": job.run_id, "s": scope, "t": tool_run_id, "k": obs["kind"],
+                     "rule": obs["rule_id"],
+                     "loc": json.dumps(obs["locator"]),
+                     # a dependency advisory's identity is persisted so a resumed attempt clusters it the same way
+                     "pl": json.dumps({"weakness_id": obs["weakness_id"], **obs["payload"],
+                                       **({"identity": obs["identity"]} if obs.get("identity") else {})})})
+        recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
+                       recovery.digest_of(digest_rows(c, job)),
+                       {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
+                        "advisory_notes": list(advisory_notes or []),
+                        "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
+                        "tool_configs": {res.tool_id: res.config_path for res in results if res.config_path},
+                        "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
+
+
+def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoint
+           ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
+                      dict[str, str], list[str]]:
+    """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
+    with engine.begin() as c:
+        leases.require_current(c, job)
+        recovery.verify(checkpoint, digest_rows(c, job))
+    payload = checkpoint.payload or {}
+    return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
+            payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
+            list(payload.get("advisory_notes", [])))

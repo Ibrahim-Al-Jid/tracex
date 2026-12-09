@@ -13,11 +13,11 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.runtime import AgentTask, RunModel, TaskOutcome
 from tracex.core.limits import load_limits
-from tracex.intelligence.agents.runtime import AgentTask, RunModel, TaskOutcome
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.modules.reviews import analysis
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.stages import specialist as analysis
+from tracex.seam import SpecialistSeam
 
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 LIMITS = load_limits()
@@ -46,9 +46,9 @@ def _run(monkeypatch, *, flip_after_first: bool, source_raises: bool = False) ->
         return state["on"]
 
     monkeypatch.setattr(analysis, "plan_tasks", lambda *a, **k: lead)
-    monkeypatch.setattr(analysis, "_load_committed", lambda *a, **k: None)
-    monkeypatch.setattr(analysis, "_record_run", lambda *a, **k: uuid.uuid4())
-    monkeypatch.setattr(analysis, "_commit_outcome", lambda *a, **k: None)
+    monkeypatch.setattr(analysis, "load_committed", lambda *a, **k: None)
+    monkeypatch.setattr(analysis, "record_agent_run", lambda *a, **k: uuid.uuid4())
+    monkeypatch.setattr(analysis, "commit_outcome", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "build_context", build_context)
     monkeypatch.setattr(analysis, "run_task", run_task)
     seam = SpecialistSeam(lambda _run_id, _budget: None, RunModel("fake", "m"),  # type: ignore[arg-type,return-value]

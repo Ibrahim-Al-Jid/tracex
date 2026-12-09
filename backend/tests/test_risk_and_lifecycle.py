@@ -14,22 +14,21 @@ import pytest
 from alembic import command
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, run_attempt
 from tests.helpers import KeyedClient
 from tests.test_dependency_scan import needs_tools
 from tests.test_foundation_units import NOW
-from tests.test_pipeline_e2e import TOOL_ROOT, _setup, _zip_dir
+from tests.test_pipeline_e2e import _setup, _zip_dir
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
+from tracex.deterministic.adjudicate.risk import POLICY_VERSION, Override, assess
+from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.findings.lifecycle import Last, decide_missing, state_of
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.risk import overrides, signals
-from tracex.modules.risk.policy import POLICY_VERSION, Override, assess
 from tracex.modules.risk.signals import Signal
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
@@ -163,7 +162,7 @@ def test_missing_finding_is_not_observed_only_when_the_run_could_have_seen_it():
 
 # ---- end to end -------------------------------------------------------------------------------------------------
 
-POSITIVE = REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/positive"
+POSITIVE = REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/positive"
 
 
 def _variant(tmp_path, name, version=None, lockfile=True):
@@ -200,15 +199,7 @@ def _next_run(eng, w, store, fixture):
 
 
 def _process(eng, store, job):
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
 
 
 def _report_of(eng, job):

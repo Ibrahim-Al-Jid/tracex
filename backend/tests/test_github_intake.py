@@ -17,8 +17,9 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
+from tracex.deterministic.catalog import load_registry
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.github_intake.archive import unwrap_and_normalise
 from tracex.modules.github_intake.client import (
     AccessRevoked,
@@ -33,7 +34,6 @@ from tracex.modules.github_intake.client import (
 )
 from tracex.modules.identity import sessions
 from tracex.modules.ingestion.snapshot import extract_zip
-from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 SHA = "a" * 40

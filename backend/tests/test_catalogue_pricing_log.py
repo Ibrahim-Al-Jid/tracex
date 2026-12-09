@@ -6,11 +6,11 @@ import logging
 
 import pytest
 
-from tracex.intelligence.models.catalogue import priced
-from tracex.intelligence.models.selector import ModelProfile
+from tracex.agents.models.catalogue import priced
+from tracex.agents.models.selector import ModelProfile
 
 BASE = ModelProfile(max_output_tokens=1000, timeout_seconds=30, allow_temperature=False)
-LOGGER = "tracex.intelligence.models.catalogue"
+LOGGER = "tracex.agents.models.catalogue"
 
 
 def test_a_usable_listing_is_priced_and_logs_nothing(caplog):

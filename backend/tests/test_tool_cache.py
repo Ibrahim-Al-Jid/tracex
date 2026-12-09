@@ -9,21 +9,23 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
+from tests.conftest import run_attempt
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.test_static_parallel_parity import _shape
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
+from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch import cache
+from tracex.deterministic.dispatch.runner import ToolResult
+from tracex.engine.run import Attempt, process_job
+from tracex.engine.stages import static as static_stage
+from tracex.engine.state import REPORT
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import stats
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.execution import ToolResult
-from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.projects.purge import purge_project
-from tracex.modules.reviews import pipeline, tool_cache
-from tracex.modules.reviews.pipeline import Attempt, process_job
-from tracex.modules.reviews.stages import REPORT
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 PROJECT = uuid.UUID("11111111-1111-1111-1111-111111111111")
@@ -35,24 +37,24 @@ def fake_repo(tmp_path: Path) -> Path:
     """A repository stand-in holding only what the key reads, so a test can change one input at a time."""
     real = repo_root()
     root = tmp_path / "repo"
-    (root / "engine" / "advisories" / "osv-snapshot").mkdir(parents=True)
-    (root / "engine" / "advisories" / "osv-snapshot" / "SNAPSHOT.json").write_text('{"records":["GHSA-1"]}')
-    (root / "engine" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
-    (root / "analyzer-runtime" / "runner").mkdir(parents=True)
-    (root / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v1\n")
+    (root / "catalog" / "advisories" / "osv-snapshot").mkdir(parents=True)
+    (root / "catalog" / "advisories" / "osv-snapshot" / "SNAPSHOT.json").write_text('{"records":["GHSA-1"]}')
+    (root / "catalog" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
+    (root / "sandbox" / "runner").mkdir(parents=True)
+    (root / "sandbox" / "runner" / "runner.py").write_text("# runner v1\n")
     # The vocabulary the key digests, and the one input a test can edit to prove an edit misses.
-    shutil.copy(real / "engine" / "ecosystems.json", root / "engine" / "ecosystems.json")
-    shutil.copytree(real / "backend" / "src" / "tracex" / "intelligence" / "tools",
-                    root / "backend" / "src" / "tracex" / "intelligence" / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(real / "catalog" / "ecosystems.json", root / "catalog" / "ecosystems.json")
+    shutil.copytree(real / "backend" / "src" / "tracex" / "deterministic",
+                    root / "backend" / "src" / "tracex" / "deterministic", ignore=shutil.ignore_patterns("__pycache__"))
     return root
 
 
 def _key(reg, repo, tool="osv-scanner", **over):
     args = {"project_id": PROJECT, "artifact_digest": DIGEST, "limits": load_limits(), "targets": None, "repo": repo}
     args.update(over)
-    doc = tool_cache.inputs(reg, tool, **args)
+    doc = cache.inputs(reg, tool, **args)
     assert doc is not None
-    return tool_cache.key_digest(doc)
+    return cache.key_digest(doc)
 
 
 def test_the_key_is_stable_and_ignores_limits_that_do_not_touch_a_tool(fake_repo):
@@ -88,7 +90,7 @@ def test_a_changed_vocabulary_misses(fake_repo: Path) -> None:
     """The lockfile names and formats decide which files a run reads, so an edit to them cannot reuse a result."""
     reg = load_registry()
     before = _key(reg, fake_repo)
-    path = fake_repo / "engine" / "ecosystems.json"
+    path = fake_repo / "catalog" / "ecosystems.json"
     path.write_text(path.read_text().replace('"id": "pypi"', '"id": "pypi", "note": "edited"'))
     assert _key(reg, fake_repo) != before
 
@@ -96,7 +98,7 @@ def test_a_changed_vocabulary_misses(fake_repo: Path) -> None:
 def test_a_changed_advisory_snapshot_misses(fake_repo):
     reg = load_registry()
     base = _key(reg, fake_repo)
-    snap = fake_repo / "engine" / "advisories" / "osv-snapshot"
+    snap = fake_repo / "catalog" / "advisories" / "osv-snapshot"
     (snap / "SNAPSHOT.json").write_text('{"records":["GHSA-1","GHSA-2"]}')
     after_manifest = _key(reg, fake_repo)
     assert after_manifest != base
@@ -104,7 +106,7 @@ def test_a_changed_advisory_snapshot_misses(fake_repo):
     assert _key(reg, fake_repo) not in {base, after_manifest}
 
 
-@pytest.mark.parametrize("what", ["artifact", "project", "limits", "targets", "tool_version", "argv", "runner", "dispatcher"])
+@pytest.mark.parametrize("what", ["artifact", "project", "limits", "targets", "tool_version", "argv", "runner", "dispatcher", "normalizer"])
 def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
     reg = load_registry()
     base = _key(reg, fake_repo, tool="semgrep")
@@ -125,9 +127,11 @@ def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
         r = copy.deepcopy(reg)
         r.tools["semgrep"]["argv"] = [*r.tools["semgrep"]["argv"], "--extra"]
     elif what == "runner":
-        (fake_repo / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v2\n")
+        (fake_repo / "sandbox" / "runner" / "runner.py").write_text("# runner v2\n")
     elif what == "dispatcher":
-        (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "execution.py").write_text("# changed\n")
+        (fake_repo / "backend" / "src" / "tracex" / "deterministic" / "dispatch" / "runner.py").write_text("# changed\n")
+    elif what == "normalizer":
+        (fake_repo / "backend" / "src" / "tracex" / "deterministic" / "dispatch" / "normalizers" / "semgrep.py").write_text("# changed\n")
     assert _key(r, fake_repo, tool="semgrep", **over) != base
 
 
@@ -139,10 +143,10 @@ def test_target_order_does_not_matter_but_the_set_does(fake_repo):
 
 def test_a_key_that_cannot_be_established_means_no_caching(fake_repo):
     reg = load_registry()
-    shutil.rmtree(fake_repo / "engine")
-    assert tool_cache.inputs(reg, "osv-scanner", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
+    shutil.rmtree(fake_repo / "catalog")
+    assert cache.inputs(reg, "osv-scanner", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
                              targets=None, repo=fake_repo) is None
-    assert tool_cache.inputs(reg, "no-such-tool", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
+    assert cache.inputs(reg, "no-such-tool", project_id=PROJECT, artifact_digest=DIGEST, limits=load_limits(),
                              targets=None, repo=fake_repo) is None
 
 
@@ -158,17 +162,17 @@ def world(fresh_db_url, tmp_path):
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     w = make_world(eng)
-    yield eng, w, LocalObjectStore(tmp_path / "obj"), tool_cache.inputs(
+    yield eng, w, LocalObjectStore(tmp_path / "obj"), cache.inputs(
         load_registry(), "semgrep", project_id=w["project_id"], artifact_digest=DIGEST, limits=load_limits(), targets=["a.js"])
     eng.dispose()
 
 
 def test_a_stored_result_comes_back_equal_and_only_for_the_same_inputs(world):
     eng, w, store, doc = world
-    assert tool_cache.lookup(eng, store, w["project_id"], doc, NOW) is None
-    assert tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
-    assert tool_cache.lookup(eng, store, w["project_id"], doc, NOW) == _result()
-    assert tool_cache.lookup(eng, store, w["project_id"], {**doc, "artifact_digest": "c" * 64}, NOW) is None
+    assert cache.lookup(eng, store, w["project_id"], doc, NOW) is None
+    assert cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    assert cache.lookup(eng, store, w["project_id"], doc, NOW) == _result()
+    assert cache.lookup(eng, store, w["project_id"], {**doc, "artifact_digest": "c" * 64}, NOW) is None
     with eng.connect() as c:
         row = c.execute(text("SELECT output_ref, versions FROM cache_entries")).one()
     assert row.output_ref.startswith(f"projects/{w['project_id']}/") and row.versions["tool_id"] == "semgrep"
@@ -177,17 +181,17 @@ def test_a_stored_result_comes_back_equal_and_only_for_the_same_inputs(world):
 
 def test_only_an_ok_result_is_stored(world):
     eng, w, store, doc = world
-    assert not tool_cache.store_result(eng, store, w["project_id"], doc, _result("no_targets"), NOW)
+    assert not cache.store_result(eng, store, w["project_id"], doc, _result("no_targets"), NOW)
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
 
 
 def test_an_expired_entry_is_a_miss_and_is_replaced_and_then_swept(world):
     eng, w, store, doc = world
-    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
-    late = NOW + timedelta(seconds=tool_cache.TTL_SECONDS + 1)
-    assert tool_cache.lookup(eng, store, w["project_id"], doc, late) is None
-    assert tool_cache.sweep_expired(eng, store, late) == 1
+    cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    late = NOW + timedelta(seconds=cache.TTL_SECONDS + 1)
+    assert cache.lookup(eng, store, w["project_id"], doc, late) is None
+    assert cache.sweep_expired(eng, store, late) == 1
     assert store.list_keys(f"projects/{w['project_id']}") == []
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
@@ -197,27 +201,27 @@ def test_the_maintenance_pass_sweeps_expired_entries(world):
     from tracex.modules.maintenance.service import run_pass
 
     eng, w, store, doc = world
-    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
     assert run_pass(eng, store, load_limits(), NOW).cache_entries == 0
-    late = NOW + timedelta(seconds=tool_cache.TTL_SECONDS + 1)
+    late = NOW + timedelta(seconds=cache.TTL_SECONDS + 1)
     assert run_pass(eng, store, load_limits(), late).cache_entries == 1
     assert run_pass(eng, store, load_limits(), late).cache_entries == 0
 
 
 def test_a_stored_object_that_was_altered_is_a_miss(world):
     eng, w, store, doc = world
-    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
     with eng.connect() as c:
         ref = c.execute(text("SELECT output_ref FROM cache_entries")).scalar_one()
     store.put(ref, b'{"tool_id":"semgrep"}')  # a new version under the same key, not the one the entry names
     with eng.begin() as c:
         c.execute(text("UPDATE cache_entries SET versions = jsonb_set(versions, '{object_sha256}', '\"00\"')"))
-    assert tool_cache.lookup(eng, store, w["project_id"], doc, NOW) is None
+    assert cache.lookup(eng, store, w["project_id"], doc, NOW) is None
 
 
 def test_the_entry_and_its_bytes_go_with_the_project(world):
     eng, w, store, doc = world
-    tool_cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
+    cache.store_result(eng, store, w["project_id"], doc, _result(), NOW)
     with eng.begin() as c:
         c.execute(text("UPDATE projects SET state='deleting', updated_at=:t WHERE id=:p"), {"t": NOW, "p": w["project_id"]})
     assert purge_project(eng, store, w["project_id"], NOW + timedelta(hours=49), grace_seconds=48 * 3600) is not None
@@ -229,7 +233,7 @@ def test_the_entry_and_its_bytes_go_with_the_project(world):
 def test_an_entry_cannot_be_written_for_a_project_that_no_longer_exists(world):
     eng, w, store, doc = world
     gone = uuid.uuid4()
-    assert not tool_cache.store_result(eng, store, gone, {**doc, "project_id": str(gone)}, _result(), NOW)
+    assert not cache.store_result(eng, store, gone, {**doc, "project_id": str(gone)}, _result(), NOW)
     assert store.list_keys(f"projects/{gone}") == []
 
 
@@ -286,7 +290,7 @@ def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_s
     def refuse(*a, **k):
         raise AssertionError("the tool ran although every input was the same")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", refuse)
+    monkeypatch.setattr(static_stage, "run_registered_tool", refuse)
     job2 = _second_run(eng, w, store)
     assert process_job(Attempt(
                            engine=eng,
@@ -342,35 +346,38 @@ def test_another_project_with_the_same_archive_does_not_reuse_it(fresh_db_url, t
         other = c.execute(text("SELECT count(*) FROM cache_entries WHERE project_id<>:p"), {"p": w["project_id"]}).scalar_one()
     assert entries == ["gitleaks", "semgrep"]  # one entry per tool that ran, and no entry belongs to another project
     assert other == 0
-    other_doc = tool_cache.inputs(reg, "semgrep", project_id=uuid.uuid4(), artifact_digest=DIGEST, limits=limits, targets=None)
-    assert other_doc is not None and tool_cache.lookup(eng, store, uuid.uuid4(), other_doc, NOW) is None
+    other_doc = cache.inputs(reg, "semgrep", project_id=uuid.uuid4(), artifact_digest=DIGEST, limits=limits, targets=None)
+    assert other_doc is not None and cache.lookup(eng, store, uuid.uuid4(), other_doc, NOW) is None
 
 
 @skip_real
 def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
         assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["gitleaks", "semgrep"]
 
 
-def test_the_code_digest_covers_the_packages_below_the_top_level(tmp_path: Path) -> None:
-    """A module in a subpackage is code the analyzers run, so it belongs in the key that decides a cache hit."""
-    from tracex.modules.reviews import tool_cache
+def test_the_code_digest_covers_both_roots_and_the_packages_below_them(tmp_path: Path) -> None:
+    """Both roots are code the analyzers run, so a change under either one belongs in the key that decides a cache hit.
 
-    runner = tmp_path / "analyzer-runtime" / "runner"
+    Asserted one root at a time, because a root that no longer exists is silently skipped by rglob: a digest that covered
+    only the sandbox would pass a test that changed a sandbox file and nothing else.
+    """
+    from tracex.deterministic.dispatch import cache
+
+    runner = tmp_path / "sandbox" / "runner"
     (runner / "nested").mkdir(parents=True)
     (runner / "runner.py").write_text("print('a')\n")
     (runner / "nested" / "helper.py").write_text("print('b')\n")
-    before = tool_cache._code_digest(tmp_path)
+    dispatch = tmp_path / "backend" / "src" / "tracex" / "deterministic" / "dispatch" / "normalizers"
+    dispatch.mkdir(parents=True)
+    (dispatch / "semgrep.py").write_text("print('s1')\n")
+
+    first = cache._code_digest(tmp_path)
     (runner / "nested" / "helper.py").write_text("print('c')\n")
-    assert tool_cache._code_digest(tmp_path) != before, "a change in a subpackage left the cache key alone"
+    second = cache._code_digest(tmp_path)
+    assert second != first, "a change under the sandbox root left the cache key alone"
+    (dispatch / "semgrep.py").write_text("print('s2')\n")
+    assert cache._code_digest(tmp_path) != second, "a change under the deterministic root left the cache key alone"

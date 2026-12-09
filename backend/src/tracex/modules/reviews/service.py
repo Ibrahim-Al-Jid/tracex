@@ -24,9 +24,9 @@ from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.engine import state as stage_state
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.modules.model_connections import selection
-from tracex.modules.reviews import stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import ReportIntegrity, load_report
 from tracex.security import audit
@@ -168,7 +168,7 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
                  {"m": manifest_id, "r": run, "p": project_id})
     conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
                  {"p": project_id, "r": run, "a": asset_id})
-    stages.queue(conn, project_id, run)  # every stage is visible as queued from the moment the scan exists
+    stage_state.queue(conn, project_id, run)  # every stage is visible as queued from the moment the scan exists
     # The id of the request that created the job, so the worker's log can name it (the default "-" means no request).
     origin = request_id_var.get()
     conn.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key,request_id) VALUES (:p,:r,:k,:q)"),
@@ -180,7 +180,7 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
 
 def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, actor_id: Any) -> ScanStatus:
     """The public activity projection: fixed vocabulary, allowlisted messages, no internal identifiers or raw output."""
-    views = [pub.stage_view(r) for r in stages.rows(conn, project_id, scan.run_id)]
+    views = [pub.stage_view(r) for r in stage_state.rows(conn, project_id, scan.run_id)]
     # Coverage comes from the same digest-checked body the report and export routes serve, never from live tables,
     # so status can never show numbers no other route would serve. load_report records the integrity denial.
     coverage = None
@@ -240,7 +240,7 @@ def cancel(conn: Connection, *, project_id: Any, scan: Scan, now: datetime, acto
     conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"),
                  {"n": now, "r": scan.run_id})
     # The stages say the same thing as the run: nothing that has not finished is left queued or running.
-    stages.cancel_open(conn, project_id, scan.run_id, now)
+    stage_state.cancel_open(conn, project_id, scan.run_id, now)
     audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(scan.review_id))
 

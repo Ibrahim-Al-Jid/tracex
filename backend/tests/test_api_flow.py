@@ -19,12 +19,12 @@ from tests.tool_requirements import tool_reason
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
 from tracex.core.settings import Settings
+from tracex.deterministic.catalog import config_digest, load_registry
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import config_digest, load_registry
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 TOOL_ROOT = Path("/tmp/sg")
@@ -87,7 +87,7 @@ def fixture_zip(name):
     A file, not a folder: walking a folder that had moved zipped nothing and the scan then ran over an empty archive,
     which is how this helper kept passing after the folder was deleted. Reading the file raises instead.
     """
-    f = repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / name / "app.js"
+    f = repo_root() / "catalog" / "checks" / "CAP-WK-001-express-session" / "fixtures" / name / "app.js"
     return zip_bytes({f.name: f.read_bytes()})
 
 

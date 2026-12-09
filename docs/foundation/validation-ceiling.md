@@ -11,27 +11,27 @@ This page records which one moved, why that one, and what is still outstanding.
 
 ## What moved
 
-`CAP-WK-001-express-session` went from `implemented` to `supported` (`engine/checks/CAP-WK-001-express-session/check.json`).
+`CAP-WK-001-express-session` went from `implemented` to `supported` (`catalog/checks/CAP-WK-001-express-session/check.json`).
 A rule-backed WK-001 candidate with a resolvable, in-scope, deterministic observation now reaches E3 and is published
 `validated`. Every other capability record was still `implemented` at that point, so its candidates stayed at
 E2/`needs_review`.
 
 On 7 December 2026 a second capability was promoted: `CAP-WK-002-pypi-lockfile` went from `implemented` to
 `supported`. Its evidence is the pinned PyPI snapshot already in the repository
-(`engine/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: 1,727 packages, 14,419 records, exported 6 December 2026),
+(`catalog/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: 1,727 packages, 14,419 records, exported 6 December 2026),
 a positive and a clean fixture pair, and the offline PyPI match in `test_scanner_expansion.py`. A PyPI advisory
 candidate with a resolvable, in-scope, deterministic observation now reaches E3. The npm lockfile capability stays
 `implemented`, so an npm advisory candidate still stops at E2, and the record now states that only the packages in
 the pinned snapshot are covered.
 
 That claim was recorded before it held. The advisory family's predicate reads the observation's kind, and every
-observation was written as `rule_match` (`backend/src/tracex/modules/reviews/pipeline.py`), so the kind the dependency
+observation was written as `rule_match` (`backend/src/tracex/engine/run.py`), so the kind the dependency
 tool declared never reached the predicate and no advisory candidate could pass it. The pipeline now writes the kind the
 tool declared, and the committed rows are read back with it, so the claim above is true and `test_fixture_suite.py`
 proves it: `CAP-WK-002-pypi-lockfile` is in `E3_PROVEN` and its positive fixture publishes a `validated` finding.
 
 On 7 December 2026, `CAP-WK-025-aws-access-token` was promoted from `implemented` to `supported`
-(`engine/checks/CAP-WK-025-aws-access-token/check.json`). Its evidence is a positive and a clean fixture pair, the
+(`catalog/checks/CAP-WK-025-aws-access-token/check.json`). Its evidence is a positive and a clean fixture pair, the
 recorded gitleaks run of 7 December (`docs/records/live-runs/2026-12-07-gitleaks-secrets-check.md`), where the positive
 fixture yields one finding with both the secret and the match redacted and the clean fixture yields nothing, and the
 tests that carry it through the pipeline (`test_secrets_checks.py`, `test_pipeline_e2e.py`, and the fixture suite, which
@@ -41,7 +41,7 @@ that rule's findings are published, because gitleaks runs its whole default rule
 counted in the report's limitations instead, and the scan reads the uploaded tree rather than its history.
 
 On 7 December 2026, `CAP-WK-017-npm-non-registry-dependency` was promoted from `implemented` to `supported`
-(`engine/checks/CAP-WK-017-npm-non-registry-dependency/check.json`). Its evidence is a positive and a clean fixture
+(`catalog/checks/CAP-WK-017-npm-non-registry-dependency/check.json`). Its evidence is a positive and a clean fixture
 pair: the positive `package.json` takes one dependency from `git+https://` and one from `file:`, and the check reports
 both lines, while the clean fixture reports nothing, and `test_npm_checks.py` runs it through the pipeline at the pinned
 tool version, `internal-checks` 3. A WK-017 candidate from that rule with a resolvable, in-scope, deterministic
@@ -49,7 +49,7 @@ observation now reaches E3. The record keeps its limitation: only the dependency
 lockfile that resolves a registry name to a git source is not.
 
 On 7 December 2026, `CAP-WK-016-cors-any-origin-credentials` was promoted from `implemented` to `supported`
-(`engine/checks/CAP-WK-016-cors-any-origin-credentials/check.json`). Its evidence is a positive and a clean fixture
+(`catalog/checks/CAP-WK-016-cors-any-origin-credentials/check.json`). Its evidence is a positive and a clean fixture
 pair, run at the pinned tool version: Semgrep 1.187.0 with the check's own rule reports three findings on the positive
 fixture, `app.js:4` and `server.ts:4` where `cors` is called with `origin: true` and `credentials: true` and
 `variable.js:8` where the options object is declared in the same file, and reports nothing on the clean fixture. A

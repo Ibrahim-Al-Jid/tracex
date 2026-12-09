@@ -7,8 +7,8 @@ rejection is exercised on `artifact_versions`, a table the trigger list and the 
 `make_world` populates; the other tables are covered at trigger level, because a row-level probe needs a row and a
 BEFORE UPDATE trigger does not fire on an empty table.
 
-Row 2 (the three `OMIT_*` aliases in `intelligence/agents/context.py`): the reason strings belong to
-`intelligence/models/scope.py`. This test proves the builder's emitted reasons are the scope module's own values, and
+Row 2 (the three `OMIT_*` aliases in `agents/context.py`): the reason strings belong to
+`agents/models/scope.py`. This test proves the builder's emitted reasons are the scope module's own values, and
 that the builder holds no literal copy of one, so no reason string can change when the aliases go.
 """
 from __future__ import annotations
@@ -24,13 +24,13 @@ from tests.test_d5_units import SRC as TASK_SRC
 from tests.test_d5_units import _item, _task, _world
 
 from helpers import make_world
+from tracex.agents import context as ctxmod
+from tracex.agents.models import scope
 from tracex.infrastructure.database import schema
-from tracex.intelligence.agents import context as ctxmod
-from tracex.intelligence.models import scope
 
 BACKEND = Path(__file__).resolve().parents[1]
 MIGRATION_0002 = BACKEND / "migrations" / "versions" / "0002_immutability_triggers.py"
-CONTEXT = BACKEND / "src" / "tracex" / "intelligence" / "agents" / "context.py"
+CONTEXT = BACKEND / "src" / "tracex" / "agents" / "context.py"
 
 
 def _migration_0002_tables() -> tuple[str, ...]:

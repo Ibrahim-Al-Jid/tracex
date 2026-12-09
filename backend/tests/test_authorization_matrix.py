@@ -349,7 +349,7 @@ def test_invalid_session_is_rejected_everywhere(world: World, policy: RoutePolic
 
 def test_the_provider_list_is_what_the_catalogue_defines(world: World) -> None:
     """The list a form offers and the list the gateway dispatches to are one list."""
-    from tracex.intelligence.models.selector import ModelSelector
+    from tracex.agents.models.selector import ModelSelector
 
     listed = _request(world, declared()[("GET", "/v1/model-connections/providers")], "a")
     assert listed.status_code == 200, listed.text

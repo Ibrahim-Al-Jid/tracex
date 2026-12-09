@@ -50,7 +50,7 @@ in the key; the list above is the review checklist when a tool gains a new input
 ## Update (9 December 2026)
 
 Accepted on 9 December 2026, which is the date in the status line. The record is no longer a proposal: the cache it
-describes is built, wired and shipped dark. `modules/reviews/tool_cache.py` holds the key, the lookup, the write and the
+describes is built, wired and shipped dark. `backend/src/tracex/deterministic/dispatch/cache.py` holds the key, the lookup, the write and the
 expiry; the pipeline takes a `tool_cache` switch; `TRACEX_TOOL_CACHE_ENABLED` in `core/settings.py` turns it on and
 defaults to `false`; the maintenance pass deletes expired entries and the project purge removes a project's entries and
 objects; `tests/test_tool_cache.py` covers the key, a hit, a miss on a changed input and an altered object.

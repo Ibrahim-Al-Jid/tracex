@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from tracex.modules.risk.policy import BANDS, assess
+from tracex.deterministic.adjudicate.risk import BANDS, assess
 
 DECLARED = {"exposure": "internet", "criticality": "critical"}
 

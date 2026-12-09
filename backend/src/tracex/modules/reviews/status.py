@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES
-from tracex.modules.reviews.stages import STAGE_LABELS, STAGE_STATES
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES
+from tracex.engine.state import STAGE_LABELS, STAGE_STATES
 
 # Run states a customer sees. Internal preparing/validating/publishing are all "running".
 PUBLIC_RUN_STATES = ("queued", "running", "completed", "partial", "failed", "cancelled")

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.agents.runtime import RunModel
+from tracex.seam import SpecialistSeam
 
 
 def _seam(**kw) -> SpecialistSeam:  # noqa: ANN003

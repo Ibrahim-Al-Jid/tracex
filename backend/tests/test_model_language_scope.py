@@ -1,7 +1,7 @@
 """Which languages a model request may contain, and where that answer lives.
 
 ``scope.py`` is the one door between a snapshot and a model request. Which languages may pass it used to be a constant
-in the module. It is now the ``model_visible`` flag on a language in ``engine/languages.json``, with the constant kept
+in the module. It is now the ``model_visible`` flag on a language in ``catalog/languages.json``, with the constant kept
 as the answer for a tree that does not carry the file, or carries it before the flag lands. These tests pin both halves:
 the data path, and one answer per language, so no language becomes visible to a model by accident.
 """
@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from tracex.intelligence.models import scope
-from tracex.intelligence.models.scope import (
+from tracex.agents.models import scope
+from tracex.agents.models.scope import (
     MODEL_LANGUAGES,
     UNSUPPORTED_LANGUAGE,
     load_model_languages,

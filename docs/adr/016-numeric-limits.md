@@ -41,7 +41,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Limit | State |
 | --- | --- |
 | zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, code_index_max_file_bytes, project_purge_grace_seconds | Enforced in code, and covered by tests. |
-| model_eligible_file_bytes | Enforced by the D5 model context builder (a larger file is left out of the model context with an omission reason, ADR-031) and where a model request is built (`intelligence/models/scope.py`, ADR-033, tested at and one byte over the cap). No running code builds a request yet, so neither path runs outside tests. |
+| model_eligible_file_bytes | Enforced by the D5 model context builder (a larger file is left out of the model context with an omission reason, ADR-031) and where a model request is built (`agents/models/scope.py`, ADR-033, tested at and one byte over the cap). No running code builds a request yet, so neither path runs outside tests. |
 | openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_records | **Declared, not enforced.** Nothing reads it yet. |
@@ -73,7 +73,7 @@ last column exists.
 | backup_retention_days | 35 days | Nothing reads it. Backups are a deployment concern today: no code takes or expires one. The value itself was set on 2026-12-05. | The deployment's backup policy, with the retention job's decision behind it. | Phase 6 |
 | model_calls_per_review | 12 | Enforced: the gateway charges every attempt to a shared review budget, and the 2026-12-06 live run spent one call of it (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. The budget is the enforcement, and the budget tests pin the refusal. | Phase 1, closed |
 | total_tokens_per_review | 24,000 | Enforced the same way: the gateway reserves tokens per attempt and reconciles against the provider's own usage, which the 2026-12-06 live run exercised (1,595 tokens charged). | Done. | Phase 1, closed |
-| model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`intelligence/models/scope.py`) and by the D5 context builder, and a live run has built one (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
+| model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`agents/models/scope.py`) and by the D5 context builder, and a live run has built one (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
 
 The three retention values were set by Ibrahim Hamdy on 2026-12-05: raw diagnostics 30 days, audit 365 days, backups 35
 days. The rows above record what still does not honour them: nothing expires raw diagnostics or backups, while the audit

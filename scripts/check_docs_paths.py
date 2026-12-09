@@ -7,19 +7,19 @@ tree holds. This is that check. It is strict: a stale reference fails the job, i
 Two kinds of reference are read, and only the ones that make a checkable claim:
 
 * a Markdown link with a relative target (``[text](foundation/known-gaps.md)``), resolved against the file it is in;
-* an inline code span that starts at a repository root (``docs/adr/README.md``, ``apps/web``, ``engine/tools``);
+* an inline code span that starts at a repository root (``docs/adr/README.md``, ``apps/web``, ``catalog/tools``);
 * a bare document path in prose, with no backticks around it (``see docs/foundation/docker.md``). A path a reader is
   told to open is a claim whether or not it was marked up as code, and the reference that was wrong when this rule was
   added was exactly that: a page pointing at a document that did not exist, in plain prose, which the first two kinds
   could not see. Only ``.md`` is read this way, so a sentence about a folder or a module is not turned into a claim.
 
 A third claim is read: a JSON block under a ``### CAP-<id>`` heading inside the ``<!-- record-blocks: current -->``
-region is that check's record as it stands, so it is parsed and compared with ``engine/checks/<id>/check.json``. A block
+region is that check's record as it stands, so it is parsed and compared with ``catalog/checks/<id>/check.json``. A block
 that omits a field, carries one the record does not, or disagrees on a value fails, named field by field. Blocks outside
 the region are the original capability inventory the same page keeps as it was written, so they are not read as claims
 about today's records.
 
-A bare ``modules/reviews/pipeline.py`` is relative to the package the document is describing, a route like
+A bare ``backend/src/tracex/engine/run.py`` is relative to the package the document is describing, a route like
 ``/auth/login`` and a model id like ``openai/gpt-5.4-mini`` are not paths in this repository at all, so none of them is
 read: a check that failed on those would be switched off within a week. What is checked is the repository's own layout,
 which is the thing that moves.
@@ -60,7 +60,7 @@ ROOT = Path(__file__).resolve().parents[1]
 #: A reference is checked when its first segment is one of these. The list holds the roots a document may name, not the
 #: ones that exist today: `apps` and `frontend` are both here so the rename cannot leave either half stale.
 ROOTS = frozenset({
-    ".github", "analyzer-runtime", "apps", "backend", "capabilities", "configs", "contracts", "docs", "engine",
+    ".github", "sandbox", "apps", "backend", "capabilities", "configs", "contracts", "docs", "catalog",
     "frontend", "knowledge", "loadtest", "rules", "scripts", "tests", "tool-definitions", "TraceX_Blueprint", "work",
 })
 
@@ -96,7 +96,7 @@ LINK_DEFINITION = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.MUL
 FENCE = re.compile(r"^\s*(```|~~~)")
 #: A document path written in prose, with no markup: `docs/foundation/docker.md`. Only a `.md` path that starts at a
 #: repository root is read, which is the shape a page uses when it tells the reader where to look next.
-BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|engine|scripts|configs|contracts|loadtest|analyzer-runtime)/[\w./-]+\.md)(?![\w/])")
+BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|catalog|scripts|configs|contracts|loadtest|sandbox)/[\w./-]+\.md)(?![\w/])")
 
 
 class Problem:
@@ -243,9 +243,9 @@ def record_problems(root: Path, rel: Path, text: str) -> list[Problem]:
         if not fence_line:
             out.append(Problem(rel, line, check_id, "the heading is not followed by a fenced block"))
             continue
-        record_path = root / "engine" / "checks" / check_id / "check.json"
+        record_path = root / "catalog" / "checks" / check_id / "check.json"
         if not record_path.is_file():
-            out.append(Problem(rel, line, check_id, "no record at engine/checks/<id>/check.json"))
+            out.append(Problem(rel, line, check_id, "no record at catalog/checks/<id>/check.json"))
             continue
         try:
             shown = json.loads(body)

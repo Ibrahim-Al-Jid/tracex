@@ -46,7 +46,7 @@ jobs:
           else:
               files = None  # a push to main: the images and the secret scan, nothing else (see below)
 
-          BACKEND = ("backend/", "engine/", "contracts/", "analyzer-runtime/", "scripts/", "loadtest/")
+          BACKEND = ("backend/", "catalog/", "contracts/", "sandbox/", "scripts/", "loadtest/")
           FRONTEND = ("frontend/",)
           DOCS = ("docs/",)
           WHOLE_PIPELINE = (".github/",)
@@ -312,7 +312,7 @@ jobs:
             /tmp/sg
             /tmp/dl
           key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1-gitleaks-8.30.1-trivy-0.77.0
-      # Every binary at the digest the product pins: the same numbers as engine/tools/*.json and
+      # Every binary at the digest the product pins: the same numbers as catalog/tools/*.json and
       # backend/Dockerfile.worker, so the scan in CI and the scan in the product are the same tools.
       - name: Install the analyzer binaries
         run: |
@@ -442,9 +442,9 @@ jobs:
       # (contract, types) is proved in one place instead of one half here and one half there.
       - run: npm test
       - run: npm run build
-  # The security catalogue is a projection, not a source: engine/weaknesses/*.json and engine/checks/*/check.json are
+  # The security catalogue is a projection, not a source: catalog/weaknesses/*.json and catalog/checks/*/check.json are
   # what a change edits, and frontend/src/generated/security-catalog.ts is the checked-in result the web build reads.
-  # `web` runs only on a frontend change, so a pull request that added or edited a check under engine/ left the
+  # `web` runs only on a frontend change, so a pull request that added or edited a check under catalog/ left the
   # projection stale on a green run: the half of the area filter that owns the source never reached the job that reads
   # the result. Node only, with no install, because the script imports nothing but node builtins. It verifies rather
   # than writes: --check compares and exits 1, so the file it is checking is never rewritten.
@@ -716,18 +716,18 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pip install pytest
-      - run: python -m pytest analyzer-runtime/tests -q
+      - run: python -m pytest sandbox/tests -q
       # The same isolation tests against the rootless Podman backend (ADR-040), as the runner user without root.
       - name: Podman backend, probe image
         run: |
           set -e
           podman --version
-          podman build -t tracex-probe -f analyzer-runtime/tests/Containerfile.probe analyzer-runtime/tests
+          podman build -t tracex-probe -f sandbox/tests/Containerfile.probe sandbox/tests
       - name: Podman backend, isolation tests
         env:
           TRACEX_TEST_BACKEND: podman
           TRACEX_ANALYZER_IMAGE: localhost/tracex-probe
-        run: python -m pytest analyzer-runtime/tests -q
+        run: python -m pytest sandbox/tests -q
       # A real Semgrep scan through Podman, with the worker image (built by Docker, loaded into Podman) as the tool image.
       - name: Podman backend, real scan with the worker image
         env:
@@ -742,7 +742,7 @@ jobs:
           export TRACEX_TEST_TOOL_IMAGE
           echo "tool image: $TRACEX_TEST_TOOL_IMAGE"
           # On failure, put the tail of the output into an annotation: the job log is not readable from outside Actions.
-          if ! python -m pytest analyzer-runtime/tests/test_podman_real_tool.py -q > /tmp/podman-real.txt 2>&1; then
+          if ! python -m pytest sandbox/tests/test_podman_real_tool.py -q > /tmp/podman-real.txt 2>&1; then
             body=$(tail -c 3500 /tmp/podman-real.txt | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
             echo "::error title=podman real scan failed::$body"
             exit 1

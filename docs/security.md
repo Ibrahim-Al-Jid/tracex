@@ -340,7 +340,7 @@ One entry per check, as its record states it. A limitation is what the check can
 
 ## Tool and capability coverage
 
-The current registry is in `engine/checks/`, one folder per check. In addition to Express and npm, it contains a PyPI advisory check
+The current registry is in `catalog/checks/`, one folder per check. In addition to Express and npm, it contains a PyPI advisory check
 for exact versions, Flask and Django checks for explicit Secure, HttpOnly, debug and CORS settings, and one
 credentialed CORS check each for Fastify, NestJS and Koa. These additions are `implemented` and findings based on
 them require review. The Python code index uses Python's AST to record symbols, local imports and direct
@@ -780,7 +780,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   "output_file": "internal-checks.json",
   "extra_ro_binds": [
     [
-      "analyzer-runtime/checks/internal_checks.py",
+      "sandbox/checks/internal_checks.py",
       "/work/checks/internal_checks.py"
     ]
   ],
@@ -829,7 +829,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   },
   "extra_ro_binds": [
     [
-      "engine/advisories/osv-snapshot",
+      "catalog/advisories/osv-snapshot",
       "/work/db"
     ]
   ],

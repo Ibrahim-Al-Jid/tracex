@@ -10,8 +10,8 @@ from __future__ import annotations
 import asyncio
 import time
 
-from tracex.intelligence.agents.runtime import TaskOutcome
-from tracex.modules.reviews import analysis
+from tracex.agents.runtime import TaskOutcome
+from tracex.engine.stages import specialist as analysis
 
 
 class _BlockingTask:

@@ -1,8 +1,0 @@
-{
-  "id": "isolation-probe-db",
-  "version": "1",
-  "argv": ["/usr/bin/python3", "-c", "import json,socket,os\nr={}\ntry:\n open('/work/db/osv-scalibr/npm/injected','w').write('x'); r['write_db']=True\nexcept OSError: r['write_db']=False\ntry:\n os.unlink('/work/db/osv-scalibr/npm/all.zip'); r['delete_db']=True\nexcept OSError: r['delete_db']=False\ntry:\n s=socket.socket(); s.settimeout(2); s.connect(('api.osv.dev',443)); r['net']=True\nexcept OSError: r['net']=False\nr['db_visible']=os.path.isfile('/work/db/osv-scalibr/npm/all.zip')\nr['db_env']=os.environ.get('OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY')\njson.dump(r,open('/work/out/probe-db.json','w'))"],
-  "fixed_env": {"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/work/db"},
-  "extra_ro_binds": [["engine/advisories/osv-snapshot", "/work/db"]],
-  "ok_exit_codes": [0]
-}

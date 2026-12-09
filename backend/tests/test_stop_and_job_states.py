@@ -9,15 +9,15 @@ from __future__ import annotations
 
 import pytest
 from sqlalchemy import text
-from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
+from tests.conftest import run_attempt
+from tests.test_pipeline_e2e import NOW, _setup
 from tests.test_r15_last_proofs import _both
 
-from tracex.core.limits import load_limits
+from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure, classify_failure
+from tracex.deterministic.dispatch.runner import ToolResult
+from tracex.engine.run import _finish_cancelled, process_job
+from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.execution import ToolResult
-from tracex.intelligence.tools.failure import ToolCancelled, ToolFailure, classify_failure
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews import pipeline
 
 # The shape of the runner's report that the flake produced: exit code 2, about 25 s, a small peak, the memory limit
 # it ran under, and no stderr text. The numbers are the CI run's own facts (2026-12-04, backend-tests (1)).
@@ -59,16 +59,8 @@ def test_a_stop_recorded_beside_a_recoverable_tool_failure_remains_cancelled(fre
             c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
         raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", stop_then_fail)
-    assert pipeline.process_job(pipeline.Attempt(
-                                    engine=eng,
-                                    job=job,
-                                    store=store,
-                                    reg=load_registry(),
-                                    limits=load_limits(),
-                                    tool_root=TOOL_ROOT,
-                                    now=NOW,
-                                )) == "cancelled"
+    monkeypatch.setattr(static_stage, "run_registered_tool", stop_then_fail)
+    assert process_job(run_attempt(eng, job, store)) == "cancelled"
     with eng.connect() as c:
         assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "cancelled"
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
@@ -85,16 +77,8 @@ def test_a_run_stopped_while_its_tool_was_cut_off_ends_cancelled(fresh_db_url, t
             c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
         raise ToolCancelled("semgrep")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", stop_then_cancel)
-    assert pipeline.process_job(pipeline.Attempt(
-                                    engine=eng,
-                                    job=job,
-                                    store=store,
-                                    reg=load_registry(),
-                                    limits=load_limits(),
-                                    tool_root=TOOL_ROOT,
-                                    now=NOW,
-                                )) == "cancelled"
+    monkeypatch.setattr(static_stage, "run_registered_tool", stop_then_cancel)
+    assert process_job(run_attempt(eng, job, store)) == "cancelled"
     with eng.connect() as c:
         assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "cancelled"
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
@@ -109,7 +93,7 @@ def test_the_cancel_path_writes_the_run_row_itself(fresh_db_url, tmp_path):
         state, ended = c.execute(text("SELECT state, ended_at FROM review_runs WHERE id=:r"), {"r": job.run_id}).one()
     assert (state, ended) == ("queued", None)  # claimed, nothing written to it yet
     with eng.begin() as c:
-        pipeline._finish_cancelled(c, job, NOW)
+        _finish_cancelled(c, job, NOW)
     with eng.connect() as c:
         state, ended = c.execute(text("SELECT state, ended_at FROM review_runs WHERE id=:r"), {"r": job.run_id}).one()
         assert (state, ended is not None) == ("cancelled", True)
@@ -123,16 +107,8 @@ def test_a_run_with_only_a_failed_tool_publishes_partial_coverage(fresh_db_url, 
     def fail(*_args, **_kwargs):
         raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", fail)
-    assert pipeline.process_job(pipeline.Attempt(
-                                    engine=eng,
-                                    job=job,
-                                    store=store,
-                                    reg=load_registry(),
-                                    limits=load_limits(),
-                                    tool_root=TOOL_ROOT,
-                                    now=NOW,
-                                )) == "partial"
+    monkeypatch.setattr(static_stage, "run_registered_tool", fail)
+    assert process_job(run_attempt(eng, job, store)) == "partial"
     with eng.connect() as c:
         assert c.execute(text("SELECT state FROM review_runs")).scalar_one() == "partial"
         assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 1
@@ -151,15 +127,7 @@ def test_a_worker_holding_no_claim_is_refused_with_a_stale_lease(engine):
 def test_process_job_refuses_a_job_that_was_never_claimed(engine):
     """Fails if the pipeline accepts ``None`` and discovers it later, inside a transaction, as an AttributeError."""
     with pytest.raises(leases.StaleLease, match="queue returned none"):
-        pipeline.process_job(pipeline.Attempt(
-                                 engine=engine,
-                                 job=None,
-                                 store=None,
-                                 reg=load_registry(),
-                                 limits=load_limits(),
-                                 tool_root=TOOL_ROOT,
-                                 now=NOW,
-                             ))  # type: ignore[arg-type]
+        process_job(run_attempt(engine, None, None))  # type: ignore[arg-type]
     with engine.connect() as c:  # nothing was written by the refusal
         assert c.execute(text("SELECT count(*) FROM jobs")).scalar_one() == 0
 
@@ -182,17 +150,8 @@ def test_a_parallel_tool_failure_keeps_its_sibling_running(fresh_db_url, tmp_pat
         return ToolResult(tool_id, reg.tools[tool_id]["version"], "ok", 0, 0, 0,
                           scanned_paths=["package-lock.json", "package.json"])
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", one_fails_one_completes)
-    result = pipeline.process_job(pipeline.Attempt(
-                                      engine=eng,
-                                      job=job,
-                                      store=store,
-                                      reg=load_registry(),
-                                      limits=load_limits(),
-                                      tool_root=TOOL_ROOT,
-                                      now=NOW,
-                                      parallelism=2,
-                                  ))
+    monkeypatch.setattr(static_stage, "run_registered_tool", one_fails_one_completes)
+    result = process_job(run_attempt(eng, job, store, parallelism=2))
     assert result == "partial"
     with eng.connect() as c:
         state, ended = c.execute(text("SELECT state, ended_at FROM review_runs")).one()

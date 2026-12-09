@@ -19,8 +19,8 @@ from typing import Any
 import pytest
 
 from helpers import make_world
+from tracex.agents.models.budget import Reservation, ReviewBudget, SharedReviewBudget
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.models.budget import Reservation, ReviewBudget, SharedReviewBudget
 
 
 @pytest.fixture(params=["process", "shared"])
@@ -249,7 +249,7 @@ def test_a_stopped_flag_survives_into_the_next_process(engine: Any) -> None:
 def test_the_worker_builds_the_shared_budget(engine: Any) -> None:
     """The review path uses the durable budget, not the process-local one: this is the wiring guard."""
     from tracex.core.limits import load_limits
-    from tracex.modules.reviews.pipeline import _restored_budget
+    from tracex.engine.run import _restored_budget
 
     make_world(engine, with_job=True)
     with engine.begin() as c:

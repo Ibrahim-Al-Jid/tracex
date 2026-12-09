@@ -13,23 +13,23 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, run_attempt
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
+from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.runner import run_registered_tool
+from tracex.deterministic.plan import assemble_rule_dir
+from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.applicability import assemble_rule_dir
-from tracex.intelligence.tools.execution import run_registered_tool
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import Attempt, process_job
 
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason=tool_reason("semgrep", bubblewrap=True))
 
-_spec = importlib.util.spec_from_file_location("tx_runner", repo_root() / "analyzer-runtime" / "runner" / "runner.py")
+_spec = importlib.util.spec_from_file_location("tx_runner", repo_root() / "sandbox" / "runner" / "runner.py")
 runner = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
 _spec.loader.exec_module(runner)  # type: ignore[union-attr]
 
@@ -60,7 +60,7 @@ def _run_zip(fresh_db_url, tmp_path, files: dict[str, str]):  # type: ignore[no-
                        "VALUES (:p,:a,:k,:v,:d,:s)"),
                   {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
         job = leases.claim_next(c, "w1", NOW, 60)
-    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
+    state = process_job(run_attempt(eng, job, store))
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
         cov = {r.check_id: (r.state, r.reason, r.eligible_count, r.reviewed_count)
@@ -71,7 +71,7 @@ def _run_zip(fresh_db_url, tmp_path, files: dict[str, str]):  # type: ignore[no-
 # ---- runner: explicit targets -------------------------------------------------------------------------------
 
 def test_runner_names_every_target_and_never_the_whole_tree() -> None:
-    tool = json.loads((repo_root() / "engine" / "tools" / "semgrep.json").read_text())
+    tool = json.loads((repo_root() / "catalog" / "tools" / "semgrep.json").read_text())
     argv = runner.expand_argv(tool["argv"], {"{tool_root}": "/t"}, ["a.js", "src/b.ts"])
     assert argv[-2:] == ["/work/src/a.js", "/work/src/src/b.ts"] and "/work/src" not in argv
     assert "--disable-nosem" in argv and "--no-git-ignore" in argv and "--metrics=off" in argv

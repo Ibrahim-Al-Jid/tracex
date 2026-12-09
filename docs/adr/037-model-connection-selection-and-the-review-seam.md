@@ -24,7 +24,7 @@ the caller's explicit choice.)
 
 **The worker builds the seam, once per process, one per run.** `worker/main.py` constructs the gateway with the same
 catalogue, secret store and readiness policy the API uses, and hands `process_job` a `seam_for(job)` callable
-(`intelligence/orchestration/seam.py`), because the connection belongs to the run and cannot be known before the job
+(`seam.py`), because the connection belongs to the run and cannot be known before the job
 is claimed. The seam carries no key: `secret_ref` is resolved by the gateway at dispatch and protected in the log
 scrubber while the request is in flight.
 

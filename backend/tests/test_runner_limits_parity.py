@@ -11,12 +11,12 @@ import re
 from pathlib import Path
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools.execution import runner_limits
-from tracex.intelligence.tools.failure import ToolFailure, classify_failure
+from tracex.deterministic.dispatch.failure import ToolFailure, classify_failure
+from tracex.deterministic.dispatch.runner import runner_limits
 from tracex.modules.reviews import status
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNNER = ROOT / "analyzer-runtime" / "runner" / "runner.py"
+RUNNER = ROOT / "sandbox" / "runner" / "runner.py"
 
 #: The limits the backend hands the sandbox. Changing this set changes what a scan is allowed to do, so it is pinned:
 #: a run that sends more, or stops sending one of these, has to say so here.

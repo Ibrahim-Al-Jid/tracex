@@ -14,13 +14,13 @@ import pytest
 from sqlalchemy import text
 from tests.helpers import make_world
 
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import GenerationRequest, Usage
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.providers import ProviderOutput
+from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
 from tracex.core.limits import load_limits
 from tracex.infrastructure.database.schema import model_usage
-from tracex.intelligence.models.budget import ReviewBudget
-from tracex.intelligence.models.contracts import GenerationRequest, Usage
-from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
-from tracex.intelligence.models.providers import ProviderOutput
-from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 
 CANARY = "synthetic-private-value-654321"

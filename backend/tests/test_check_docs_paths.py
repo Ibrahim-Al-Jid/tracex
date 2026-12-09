@@ -29,8 +29,8 @@ def tree(tmp_path: Path) -> Path:
     (tmp_path / "docs" / "adr" / "README.md").write_text("# decisions\n")
     (tmp_path / "backend" / "tests").mkdir(parents=True)
     (tmp_path / "backend" / "tests" / "test_api_flow.py").write_text("")
-    (tmp_path / "engine").mkdir()
-    (tmp_path / "engine" / "tools").mkdir()
+    (tmp_path / "catalog").mkdir()
+    (tmp_path / "catalog" / "tools").mkdir()
     return tmp_path
 
 
@@ -46,7 +46,7 @@ def run(tree: Path) -> int:
 
 
 def test_a_named_path_that_exists_passes(tree: Path) -> None:
-    write(tree, "docs/README.md", "The decisions are in `docs/adr/README.md` and the tools in `engine/tools`.\n")
+    write(tree, "docs/README.md", "The decisions are in `docs/adr/README.md` and the tools in `catalog/tools`.\n")
     assert run(tree) == 0
 
 
@@ -158,7 +158,7 @@ def test_a_marked_paragraph_does_not_exempt_the_next_one(tree: Path) -> None:
 
 
 def test_a_design_chapter_names_the_intended_layout(tree: Path) -> None:
-    write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `analyzer-runtime/images/` and `engine/checks/`.\n")
+    write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `sandbox/images/` and `catalog/checks/`.\n")
     assert run(tree) == 0
 
 
@@ -219,7 +219,7 @@ RECORD = {"id": "CAP-WK-999-example", "version": "1", "limitations": ["one"]}
 
 def record_doc(tree: Path, shown: str, record: dict | None = None) -> Path:
     """A document whose current-record region shows one check, and the record it claims to show."""
-    write(tree, "engine/checks/CAP-WK-999-example/check.json",
+    write(tree, "catalog/checks/CAP-WK-999-example/check.json",
           json.dumps(record if record is not None else RECORD, indent=2) + "\n")
     return write(tree, "docs/security.md",
                  "<!-- record-blocks: current -->\n\n### CAP-WK-999-example\n\n```json\n" + shown + "\n```\n\n"
@@ -252,7 +252,7 @@ def test_a_record_block_with_a_field_the_record_does_not_have_fails(tree: Path,
 
 
 def test_a_block_outside_the_region_is_not_read_as_the_record(tree: Path) -> None:
-    write(tree, "engine/checks/CAP-WK-999-example/check.json", json.dumps(RECORD, indent=2) + "\n")
+    write(tree, "catalog/checks/CAP-WK-999-example/check.json", json.dumps(RECORD, indent=2) + "\n")
     write(tree, "docs/security.md",
           "### CAP-WK-999-example\n\n```json\n{\"id\": \"CAP-WK-999-example\", \"rule_pack\": \"old\"}\n```\n")
     assert run(tree) == 0
@@ -263,7 +263,7 @@ def test_a_record_block_with_no_record_fails(tree: Path, capsys: pytest.CaptureF
           "<!-- record-blocks: current -->\n\n### CAP-WK-999-example\n\n```json\n{}\n```\n\n"
           "<!-- /record-blocks: current -->\n")
     assert run(tree) == 1
-    assert "no record at engine/checks/<id>/check.json" in capsys.readouterr().out
+    assert "no record at catalog/checks/<id>/check.json" in capsys.readouterr().out
 
 
 def test_a_region_that_never_closes_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:

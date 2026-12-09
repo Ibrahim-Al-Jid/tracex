@@ -18,22 +18,23 @@ from tests.test_d5_specialists import _generate_for, _interp
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP
 
+from tracex.agents import context as ctxmod
+from tracex.agents import profiles as prof
+from tracex.agents import runtime as rt
+from tracex.agents.contracts import AgentCandidate, SpecialistOutput
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
+from tracex.agents.tasks import AgentTask, EvidenceItem, evidence_ref
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.engine import state as agent_rows
+from tracex.engine.run import Attempt, _close_open_stages, _ensure_stages, process_job
+from tracex.engine.stages import specialist
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import REDACTED
-from tracex.intelligence.agents import context as ctxmod
-from tracex.intelligence.agents import profiles as prof
-from tracex.intelligence.agents import runtime as rt
-from tracex.intelligence.agents.contracts import AgentCandidate, SpecialistOutput
-from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem, evidence_ref
-from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
-from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
-from tracex.modules.reviews import analysis, pipeline
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.seam import SpecialistSeam
 
 PROFILES = prof.load_profiles()
 SRC = PROFILES["AGT-001"]
@@ -329,7 +330,7 @@ def _claimed(env):  # noqa: F811
     a.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**ha, "Idempotency-Key": "key-d5-close"})
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-        pipeline._ensure_stages(c, job)
+        _ensure_stages(c, job)
     return eng, job
 
 
@@ -340,16 +341,16 @@ def _states(eng, job):
 
 
 def _two_agents(eng, job):
-    analysis._record_run(eng, job, "specialist_analysis", "AGT-001", "t1", "1", {}, "running", NOW)
-    done = analysis._record_run(eng, job, "specialist_analysis", "AGT-002", "t2", "1", {}, "running", NOW)
-    analysis._record_run(eng, job, "", "", "", "", {}, "completed", NOW, done, None, {}, ended=True)
+    agent_rows.record_agent_run(eng, job, "specialist_analysis", "AGT-001", "t1", "1", {}, "running", NOW)
+    done = agent_rows.record_agent_run(eng, job, "specialist_analysis", "AGT-002", "t2", "1", {}, "running", NOW)
+    agent_rows.record_agent_run(eng, job, "", "", "", "", {}, "completed", NOW, done, None, {}, ended=True)
 
 
 def test_cancel_cancels_running_agents_and_leaves_finished_ones(env):  # noqa: F811
     eng, job = _claimed(env)
     _two_agents(eng, job)
     with eng.begin() as c:
-        pipeline._close_open_stages(c, job, datetime.now(UTC), None, None)
+        _close_open_stages(c, job, datetime.now(UTC), None, None)
     assert [(r.agent_id, r.state) for r in _states(eng, job)] == [("AGT-001", "cancelled"), ("AGT-002", "completed")]
 
 
@@ -357,7 +358,7 @@ def test_failure_fails_running_agents_with_the_run_reason(env):  # noqa: F811
     eng, job = _claimed(env)
     _two_agents(eng, job)
     with eng.begin() as c:
-        pipeline._close_open_stages(c, job, datetime.now(UTC), "specialist_analysis", "internal_error")
+        _close_open_stages(c, job, datetime.now(UTC), "specialist_analysis", "internal_error")
     rows = _states(eng, job)
     assert (rows[0].state, rows[0].reason, rows[1].state) == ("failed", "internal_error", "completed")
 
@@ -371,9 +372,9 @@ def test_a_failing_specialist_stage_closes_the_agent_row_and_fails_the_run(env, 
         job = leases.claim_next(c, "w1", NOW, 60)
 
     def boom(*a_, **k):
-        analysis._record_run(eng, job, "specialist_analysis", "AGT-001", "t", "1", {}, "running", NOW)
+        agent_rows.record_agent_run(eng, job, "specialist_analysis", "AGT-001", "t", "1", {}, "running", NOW)
         raise RuntimeError("secret detail TOKEN-1")
-    monkeypatch.setattr(pipeline, "run_specialists", boom)
+    monkeypatch.setattr(specialist, "run_specialists", boom)
     seam = SpecialistSeam(_generate_for(_interp), rt.RunModel("f"), share_code=True)
     state = process_job(Attempt(
                             engine=eng,
@@ -396,7 +397,7 @@ _DEP_FIXTURES = {"positive": "fixtures/positive", "clean": "fixtures/clean", "no
 
 
 def _dir_zip(name):
-    root = Path(__file__).resolve().parents[2] / "engine" / "checks" / "CAP-WK-002-npm-lockfile"
+    root = Path(__file__).resolve().parents[2] / "catalog" / "checks" / "CAP-WK-002-npm-lockfile"
     d = root / _DEP_FIXTURES[name]
     return zip_bytes({f.relative_to(d).as_posix(): f.read_bytes() for f in d.rglob("*") if f.is_file()})
 
@@ -455,7 +456,7 @@ def _dep_obs(cap):
 
 
 def test_lead_assigns_advisory_matches_to_the_dependency_specialist_and_skips_the_other_with_a_reason():
-    from tracex.intelligence.orchestration.lead import plan_tasks
+    from tracex.agents.lead import plan_tasks
     reg = load_registry()
     lead = plan_tasks("r", "s", PROFILES, [_dep_obs(_dep_caps(reg)[0])], None, reg.capabilities, total_calls=12, total_tokens=24000)
     assert [t.agent_id for t in lead.tasks] == ["AGT-002"] and [s.agent_id for s in lead.skips] == ["AGT-001"]
@@ -463,8 +464,8 @@ def test_lead_assigns_advisory_matches_to_the_dependency_specialist_and_skips_th
 
 
 def test_lead_skips_the_dependency_specialist_when_the_plan_declared_no_lockfile_or_no_matches():
-    from tracex.intelligence.orchestration.lead import plan_tasks
-    from tracex.intelligence.tools.applicability import CapabilityPlan, ScanPlan
+    from tracex.agents.lead import plan_tasks
+    from tracex.deterministic.plan import CapabilityPlan, ScanPlan
     reg = load_registry()
     caps = _dep_caps(reg)
     no_lock = ScanPlan(capabilities={c["id"]: CapabilityPlan(c["id"], "skipped", "no lockfile in the snapshot", ()) for c in caps})

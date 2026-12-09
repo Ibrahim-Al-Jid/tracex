@@ -10,27 +10,27 @@ import logging
 
 import pytest
 
+from tracex.agents import runtime as rt
+from tracex.agents.contracts import ReviewerOutput, SpecialistOutput
+from tracex.deterministic.adjudicate import validation
 from tracex.infrastructure.observability import logging as obslog
 from tracex.infrastructure.observability.redaction import redact_shapes
-from tracex.intelligence.agents import runtime as rt
-from tracex.intelligence.agents.contracts import ReviewerOutput, SpecialistOutput
-from tracex.modules.validation import policy
 
 CANARY = "TXCANARY-model-echo-9271"
 REF = "E-0123456789ab"
 
 
-# --- policy.apply_review scrubs the reviewer's text itself (policy.py `review = _scrubbed(review)`) ---------------------
+# --- validation.apply_review scrubs the reviewer's text itself (validation.py `review = _scrubbed(review)`) ---------------------
 
 def _decision(state="needs_review", level="E2"):
-    preds = (policy.Predicate("locator_resolves", "pass", "ok"), policy.Predicate("capability_supported", "fail", "implemented"))
-    return policy.Decision(state, level, "deterministic_rule", preds, (), "policy-v1: base")
+    preds = (validation.Predicate("locator_resolves", "pass", "ok"), validation.Predicate("capability_supported", "fail", "implemented"))
+    return validation.Decision(state, level, "deterministic_rule", preds, (), "policy-v1: base")
 
 
 def _subject(origin_agent=False):
     obs = {"kind": "agent_candidate" if origin_agent else "rule_match", "rule_id": "r1", "weakness_id": "WK-001",
            "locator": {"path": "a.js", "start_line": 1, "end_line": 1}, "payload": {}, "capability": None}
-    return policy.Subject("WK-001", (obs,), {"a.js": 3}, frozenset({"a.js"}), frozenset({"r1"}))
+    return validation.Subject("WK-001", (obs,), {"a.js": 3}, frozenset({"a.js"}), frozenset({"r1"}))
 
 
 def _review(verdict, *, rationale="plain rationale", limitations=(), note=""):
@@ -39,7 +39,7 @@ def _review(verdict, *, rationale="plain rationale", limitations=(), note=""):
         "predicate_assessments": [{"predicate": "locator_resolves", "assessment": "pass", "note": note}]})
 
 
-def _everything_stored(decision: policy.Decision) -> str:
+def _everything_stored(decision: validation.Decision) -> str:
     return json.dumps([decision.reviewer, list(decision.contradictions), decision.rationale], default=str)
 
 
@@ -50,26 +50,26 @@ def test_apply_review_scrubs_each_reviewer_text_field(field, verdict):
     kw = {"rationale": f"echo {CANARY} here", "limitations": (f"limit {CANARY}",), "note": f"note {CANARY}"}
     review = _review(verdict, **{field: kw[field]})
     for agent in (False, True):
-        out = policy.apply_review(_decision(), _subject(agent), review)
+        out = validation.apply_review(_decision(), _subject(agent), review)
         assert CANARY not in _everything_stored(out), (field, verdict, agent)
         assert out.reviewer is not None and out.reviewer["verdict"] == verdict
 
 
 def test_the_scrubbed_review_still_carries_the_rest_of_its_text():
-    out = policy.apply_review(_decision(), _subject(), _review("contradicts", rationale=f"line {CANARY} end"))
+    out = validation.apply_review(_decision(), _subject(), _review("contradicts", rationale=f"line {CANARY} end"))
     assert "[REDACTED]" in out.reviewer["rationale"] and out.reviewer["rationale"].startswith("line ")
     assert any(c.endswith("line [REDACTED] end") for c in out.contradictions)
 
 
-# --- the unlisted-predicate drop (policy.py `if a.predicate in listed`) -------------------------------------------------
+# --- the unlisted-predicate drop (validation.py `if a.predicate in listed`) -------------------------------------------------
 
 def test_an_assessment_of_a_predicate_the_policy_did_not_list_is_kept_out_of_the_stored_summary():
     review = ReviewerOutput.model_validate({"verdict": "supports", "rationale": "because", "predicate_assessments": [
         {"predicate": "invented_predicate", "assessment": "pass", "note": "n1"},
         {"predicate": "locator_resolves", "assessment": "pass", "note": "n2"}]})
-    out = policy.apply_review(_decision(), _subject(), review)
+    out = validation.apply_review(_decision(), _subject(), review)
     assert [a["predicate"] for a in out.reviewer["assessments"]] == ["locator_resolves"]
-    allowed = policy.apply_review(_decision(), _subject(), review, allowed_predicates=("invented_predicate",))
+    allowed = validation.apply_review(_decision(), _subject(), review, allowed_predicates=("invented_predicate",))
     assert [a["predicate"] for a in allowed.reviewer["assessments"]] == ["invented_predicate", "locator_resolves"]
 
 
@@ -82,7 +82,7 @@ def _obs(kind="rule_match", supported=False):
 
 
 def _real_subject(obs):
-    return policy.Subject("WK-001", (obs,), {"app.js": 10}, frozenset({"app.js"}), frozenset({"r1"}))
+    return validation.Subject("WK-001", (obs,), {"app.js": 10}, frozenset({"app.js"}), frozenset({"r1"}))
 
 
 @pytest.mark.parametrize(("obs", "start", "verdict", "expected"), [
@@ -100,9 +100,9 @@ def _real_subject(obs):
 def test_a_review_yields_exactly_these_state_and_level(obs, start, verdict, expected):
     """Replaces an `A and B or C` assertion that passed for any rejected result whatever its level."""
     s = _real_subject(obs)
-    base = policy.evaluate(s)
+    base = validation.evaluate(s)
     assert (base.state, base.level) == start
-    out = policy.apply_review(base, s, _review(verdict))
+    out = validation.apply_review(base, s, _review(verdict))
     assert (out.state, out.level) == expected
     assert out.method == "conditional_reviewer"
 

@@ -1,7 +1,7 @@
 # Bounded parallel static analysis (Phase 1.6, F3)
 
 A review runs its static-analysis tools (Semgrep, and OSV-Scanner when there is a lockfile) through
-`modules/reviews/static_run.py`. Two forms exist and they must give the same result.
+`backend/src/tracex/deterministic/dispatch/run_all.py`. Two forms exist and they must give the same result.
 
 - **Serial baseline (default).** `TRACEX_ANALYZER_PARALLELISM=1`. The tools run in order, in one thread, as they always did.
 - **Bounded parallel.** `TRACEX_ANALYZER_PARALLELISM=N`, 2 to 8. Up to N tools run at once; the cap is 8 and a value

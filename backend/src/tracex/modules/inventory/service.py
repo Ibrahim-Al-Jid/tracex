@@ -20,7 +20,7 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from tracex.core.pagination import decode_cursor, paginate
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.coverage import eligible_files
 

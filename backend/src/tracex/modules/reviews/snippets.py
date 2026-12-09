@@ -15,11 +15,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tracex.infrastructure.observability.redaction import REDACTED, redact_shapes
-
 # The digest is the registry module's function, not a second copy: a capability manifest and a snippet proof
 # must hash bytes the same way, and one implementation is how that stays true.
-from tracex.intelligence.tools.registry import file_sha256 as file_sha256
+from tracex.deterministic.catalog import file_sha256 as file_sha256
+from tracex.infrastructure.observability.redaction import REDACTED, redact_shapes
 
 SNIPPET_REDACTION_VERSION = "whole-file-1"
 

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import execution, failure
+from tracex.deterministic.dispatch import failure, runner
 
 LINKING_RUNNER = """
 import json, os, pathlib, sys
@@ -31,9 +31,9 @@ print(json.dumps({"status": "ok", "tool_version": "1.0", "elapsed_ms": 1, "cpu_m
 
 
 def _repo_with_runner(tmp_path: Path, source: str) -> Path:
-    runner = tmp_path / "analyzer-runtime" / "runner"
-    runner.mkdir(parents=True)
-    (runner / "runner.py").write_text(source)
+    runner_dir = tmp_path / "sandbox" / "runner"
+    runner_dir.mkdir(parents=True)
+    (runner_dir / "runner.py").write_text(source)
     return tmp_path
 
 
@@ -47,13 +47,13 @@ def test_a_link_in_place_of_the_output_is_refused(tmp_path: Path) -> None:
     tool's result."""
     repo = _repo_with_runner(tmp_path, LINKING_RUNNER)
     with pytest.raises(failure.ToolFailure) as exc:
-        execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
+        runner.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                        repo=repo, targets=["a.js"], should_stop=lambda: False)
     assert exc.value.status == "unsafe_output"
 
 
 def test_a_real_output_file_is_still_read(tmp_path: Path) -> None:
     repo = _repo_with_runner(tmp_path, HONEST_RUNNER)
-    result = execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
+    result = runner.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                             repo=repo, targets=["a.js"], should_stop=lambda: False)
     assert result.status == "ok"

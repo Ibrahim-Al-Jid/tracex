@@ -11,17 +11,19 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import run_attempt
 from tests.test_api_flow import env, fixture_zip, zip_bytes  # noqa: F401
 from tests.test_d5_specialists import _generate_for, _interp, _proposing
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
 
+from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.engine import run as pipeline
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.agents.runtime import RunModel
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.seam import SpecialistSeam
 
 CANARY = "TXCANARY-model-echo-9271"
 
@@ -32,7 +34,7 @@ def _positive_with(extra_line: str = "") -> bytes:
     One file, read by path: the express-session check's own app.js, which is what the old rules/configuration copy held.
     Its fixture folder also carries variable.js, and a second file would add a finding these tests do not count.
     """
-    f = (Path(__file__).resolve().parents[2] / "engine" / "checks" / "CAP-WK-001-express-session"
+    f = (Path(__file__).resolve().parents[2] / "catalog" / "checks" / "CAP-WK-001-express-session"
          / "fixtures" / "positive" / "app.js")
     files = {f.name: f.read_bytes()}
     if extra_line:
@@ -106,14 +108,16 @@ def test_h8_model_authored_text_is_scrubbed_in_the_stored_report_status_and_expo
 from collections import Counter  # noqa: E402
 
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim  # noqa: E402
-from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
+from tests.test_pipeline_e2e import _setup  # noqa: E402
 
 #: A fixture whose only finding is WK-014 (httpOnly: false). That capability is still `implemented`, so
 #: the finding stays `needs_review` and the reviewer paths below keep a candidate to work on.
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
-from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
-from tracex.modules.reviews import checkpoints, pipeline  # noqa: E402
+from tracex.agents.models.contracts import GenerationResponse  # noqa: E402
+from tracex.engine import checkpoints  # noqa: E402
+from tracex.engine.stages import validation as validation_stage  # noqa: E402
+from tracex.engine.stages.validation import validate  # noqa: E402
 
 
 def _two_files(tmp_path: Path) -> Path:
@@ -155,16 +159,7 @@ def _seam(script, calls: Counter, *, raise_for=None, share_code=True):
 
 
 def _run(eng, job, store, seam):
-    return process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                           specialists=seam,
-                       ))
+    return process_job(run_attempt(eng, job, store, specialists=seam))
 
 
 def _stop_after(monkeypatch, allowed: int) -> list[int]:
@@ -215,14 +210,14 @@ def test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
     calls: Counter = Counter()
     captured: list = []
-    real_validate = pipeline.validate
+    real_validate = validate
 
     def spy(*a, **k):
         out = real_validate(*a, **k)
         captured.append(out)
         return out
 
-    monkeypatch.setattr(pipeline, "validate", spy)
+    monkeypatch.setattr(validation_stage, "validate", spy)
     _stop_after(monkeypatch, 2)  # specialist task, then the first reviewer unit; the second reviewer unit is stopped
     assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
     assert calls["AGT-003"] == 1, "one review ran before the stop"
@@ -241,7 +236,7 @@ def test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_
 
 @NEEDS_TOOLS
 def test_m1_validation_is_running_while_the_reviewer_runs_and_a_resumed_attempt_leaves_no_stage_open(fresh_db_url, tmp_path):
-    """Mutation (first half): in pipeline.process_job drop ``_stage(c, job, "validation", "running", now)``: the
+    """Mutation (first half): in process_job drop ``_stage(c, job, "validation", "running", now)``: the
     stage is queued while the policy and reviewer run. Mutation (second half): drop the ``_close_open_stages`` call
     in the failure path / the terminal ``_stage(c, job, "validation", "completed", now)`` in _publish."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
@@ -338,13 +333,13 @@ def test_m6_specialist_coverage_records_what_was_eligible_and_what_was_shown_end
 
 
 def _ctx(included, omissions=()):
-    from tracex.intelligence.agents.context import BuiltContext, Omission
+    from tracex.agents.context import BuiltContext, Omission
 
     return BuiltContext("ctx", (), tuple(included), tuple(Omission(p, r) for p, r in omissions), bool(omissions))
 
 
 def _items(n):
-    from tracex.intelligence.orchestration.lead import evidence_item
+    from tracex.agents.lead import evidence_item
 
     return tuple(evidence_item({"kind": "rule_match", "rule_id": f"r{i}", "weakness_id": "WK-001",
                                 "locator": {"path": f"f{i}.js", "start_line": 1, "end_line": 1}, "payload": {},
@@ -356,10 +351,10 @@ def test_m6_spans_omitted_or_truncated_are_recorded_and_the_agent_record_says_pa
     drops the ``elif outcome.shown < outcome.eligible`` branch: a partly shown task reads as fully executed."""
     import asyncio
 
-    from tracex.intelligence.agents.profiles import load_profiles
-    from tracex.intelligence.agents.runtime import run_task
-    from tracex.intelligence.agents.tasks import AgentTask
-    from tracex.modules.reviews.analysis import _agent_record
+    from tracex.agents.profiles import load_profiles
+    from tracex.agents.runtime import run_task
+    from tracex.agents.tasks import AgentTask
+    from tracex.engine.stages.specialist import _agent_record
 
     prof = load_profiles()["AGT-001"]
     items = _items(3)
@@ -387,7 +382,7 @@ def test_l1_a_model_only_claim_validation_rejects_is_recorded_but_never_becomes_
     state rejected) now assert the opposite; test_d5_specialists.py::test_reviewer_contradiction_rejects_... is the
     report-level one. This is the storage-level one.
 
-    Mutation: in pipeline._publish remove the ``continue`` after ``rejected_claims += 1``: a finding, occurrence and
+    Mutation: in _publish remove the ``continue`` after ``rejected_claims += 1``: a finding, occurrence and
     risk row for the rejected claim appear and the report lists it."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     calls: Counter = Counter()
@@ -418,8 +413,8 @@ def _semgrep_obs(path="a.js", rule="r1"):
 def test_l5_the_reviewer_reserve_is_a_third_of_the_budget_and_specialists_split_the_rest():
     """Mutation: in lead.split_budget use ``total_calls // 2`` for the reviewer's calls (or tokens): the reserve is
     no longer a third and the specialists' share changes with it."""
-    from tracex.intelligence.agents.profiles import load_profiles
-    from tracex.intelligence.orchestration.lead import plan_tasks, split_budget
+    from tracex.agents.lead import plan_tasks, split_budget
+    from tracex.agents.profiles import load_profiles
 
     assert split_budget(12, 24000, 1) == (8, 16000, 4, 8000)
     assert split_budget(12, 24000, 2) == (4, 8000, 4, 8000)
@@ -430,8 +425,8 @@ def test_l5_the_reviewer_reserve_is_a_third_of_the_budget_and_specialists_split_
 
 def test_l5_the_same_observation_is_handed_over_once():
     """Mutation: remove ``items = list({i.ref: i for i in items}.values())`` in lead.plan_tasks."""
-    from tracex.intelligence.agents.profiles import load_profiles
-    from tracex.intelligence.orchestration.lead import plan_tasks
+    from tracex.agents.lead import plan_tasks
+    from tracex.agents.profiles import load_profiles
 
     obs = [_semgrep_obs(), _semgrep_obs(), _semgrep_obs(path="b.js")]
     plan = plan_tasks("run", "source", load_profiles(), obs, None, {}, total_calls=12, total_tokens=24000)
@@ -440,7 +435,7 @@ def test_l5_the_same_observation_is_handed_over_once():
 
 def test_l5_unused_share_carries_to_the_next_task_then_to_the_reviewer_and_an_overshoot_comes_out_of_the_reserve():
     """Mutation: BudgetShares.record stops adding to ``spent_*`` (nothing carries) or reviewer_pool clips at zero."""
-    from tracex.intelligence.orchestration.lead import BudgetShares
+    from tracex.agents.lead import BudgetShares
 
     s = BudgetShares(pool_calls=8, pool_tokens=16000, tasks_left=2, reviewer_calls=4, reviewer_tokens=8000)
     assert s.next_share() == (4, 8000)
@@ -495,7 +490,7 @@ def _cancel_run(eng):
 
 @NEEDS_TOOLS
 def test_l6_a_cancel_that_lands_before_publication_wins_and_no_report_is_written(fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove ``_check_not_cancelled(c, job)  # last check before publication`` from pipeline._publish."""
+    """Mutation: remove ``_check_not_cancelled(c, job)  # last check before publication`` from _publish."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     _wrap(monkeypatch, "_publish", _cancel_run(eng))
     assert _run(eng, job, store, _seam(_interp, Counter())) == "cancelled"
@@ -504,7 +499,7 @@ def test_l6_a_cancel_that_lands_before_publication_wins_and_no_report_is_written
 
 @NEEDS_TOOLS
 def test_l6_a_stale_worker_cannot_publish(fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove ``leases.require_current(c, job)`` from the head of pipeline._publish."""
+    """Mutation: remove ``leases.require_current(c, job)`` from the head of _publish."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     taken: list = []
     _wrap(monkeypatch, "_publish", lambda: taken.append(_reclaim(eng)))
@@ -560,12 +555,12 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
     A stop that lands inside a call is caught by the commit after it; the loop's own check is only reached by a stop
     that lands between two reviews, so the stop is written exactly there: when the loop looks up the second unit.
     Mutation: remove the ``if cancelled or should_stop():`` check in analysis._review: the second candidate is dispatched.
-    Mutation: make ``pipeline._is_cancelled`` return False: the same."""
-    from tracex.modules.reviews import analysis  # noqa: PLC0415
+    Mutation: make ``_is_cancelled`` return False: the same."""
+    from tracex.engine.stages import validation as analysis  # noqa: PLC0415
 
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
     calls: Counter = Counter()
-    real_load = analysis._load_committed
+    real_load = analysis.load_committed
     looked_up: list[str] = []
 
     def load_then_stop_before_the_second_review(engine, j, unit):
@@ -576,7 +571,7 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
                     c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
         return real_load(engine, j, unit)
 
-    monkeypatch.setattr(analysis, "_load_committed", load_then_stop_before_the_second_review)
+    monkeypatch.setattr(analysis, "load_committed", load_then_stop_before_the_second_review)
     assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
     assert len(looked_up) == 2
     assert calls["AGT-003"] == 1, "the second review was not dispatched after the stop"
@@ -592,17 +587,17 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
 
 def _force_e0(monkeypatch, origin: str):
     """Make the policy answer rejected/E0 for every subject of one origin, as a locator that does not resolve would."""
-    from tracex.modules.validation import policy  # noqa: PLC0415
+    from tracex.deterministic.adjudicate import validation  # noqa: PLC0415
 
-    real = policy.evaluate
+    real = validation.evaluate
 
     def evaluate(subject):
         d = real(subject)
         if subject.origin != origin:
             return d
-        return policy.Decision("rejected", "E0", "deterministic_policy", d.predicates, (), "policy: forced E0 for the test")
+        return validation.Decision("rejected", "E0", "deterministic_policy", d.predicates, (), "policy: forced E0 for the test")
 
-    monkeypatch.setattr(policy, "evaluate", evaluate)
+    monkeypatch.setattr(validation, "evaluate", evaluate)
 
 
 def _report(eng):
@@ -612,7 +607,7 @@ def _report(eng):
 
 @NEEDS_TOOLS
 def test_an_agent_claim_the_policy_rejects_at_e0_is_stored_but_never_published(fresh_db_url, tmp_path, monkeypatch):
-    """Kills deleting the ``continue`` after ``rejected_claims += 1`` in pipeline._publish, and narrowing the condition to the
+    """Kills deleting the ``continue`` after ``rejected_claims += 1`` in _publish, and narrowing the condition to the
     reviewer's method: the E0 route (no reviewer call, method deterministic_policy) must hold the same line as the
     reviewer-contradiction route. Unmutated: candidate stored rejected, one occurrence, the report lists the rule finding only."""
     _force_e0(monkeypatch, "agent")

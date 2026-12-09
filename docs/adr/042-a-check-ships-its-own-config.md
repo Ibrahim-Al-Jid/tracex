@@ -38,7 +38,7 @@ exactly gitleaks and trivy - so their config never reached the sandbox at all.
   old behaviour surviving invisibly.
 - The config a run used is recorded on the result (`config_path`, repository-relative), so a report can name the file
   that shaped a verdict.
-- `scripts/rules_manifest.py` covers `engine/checks/<id>/rules/` as well as the older `rules/<pack>/`, and refuses a
+- `scripts/rules_manifest.py` covers `catalog/checks/<id>/rules/` as well as the older `rules/<pack>/`, and refuses a
   check folder with a rules directory it cannot digest. The registry stays the structural gate in CI; the manifest is
   the integrity artifact.
 
@@ -59,12 +59,12 @@ checks, before it merges. Until then the rule is proved by the registry and disp
 
 ## Update (9 December 2026)
 
-The premise above no longer holds. Two tools on main read a config file: `engine/tools/gitleaks.json` declares
-`"config_file": "gitleaks.toml"` and `engine/tools/trivy.json` declares `".trivyignore"`, both reach argv through
+The premise above no longer holds. Two tools on main read a config file: `catalog/tools/gitleaks.json` declares
+`"config_file": "gitleaks.toml"` and `catalog/tools/trivy.json` declares `".trivyignore"`, both reach argv through
 `{config}`, and three checks ship those files in their own `rules/` directory
 (`CAP-WK-025-aws-access-token`, `CAP-WK-025-generic-api-key`, `CAP-WK-026-dockerfile-root-user`). The registry refuses a
 tool that asks for `{config}` without a plain file name and one that declares a config its argv never uses, and
-`intelligence/tools/execution.py` refuses a run whose covered checks do not declare it (`config_not_declared`), so the
+`backend/src/tracex/deterministic/dispatch/runner.py` refuses a run whose covered checks do not declare it (`config_not_declared`), so the
 path is exercised rather than inert. What is still outstanding is the control run the ADR asks for: the same scan with
 the config removed, showing the result changes. That is issue #268 and it belongs to the pull request that brings the
 next config-reading check, not to this note.

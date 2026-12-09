@@ -1,6 +1,6 @@
 """The language vocabulary the scanner reads: extensions, and which languages are analysed as source.
 
-``engine/languages.json`` was already the answer to "may a model request contain this language". The inventory and
+``catalog/languages.json`` was already the answer to "may a model request contain this language". The inventory and
 the scan plan asked the same file a different question - what language is this file, and is it source we analyse - and
 answered it with a dict and a tuple written in Python. A language added to the vocabulary therefore appeared in a
 snapshot's inventory or not depending on whether someone remembered to edit two modules.

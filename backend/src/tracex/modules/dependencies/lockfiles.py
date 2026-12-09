@@ -1,6 +1,6 @@
 """Lockfile detection and inventory for the ecosystems the engine names.
 
-Which file names exist is data: ``engine/ecosystems.json`` lists them per ecosystem, and this module reads that rather
+Which file names exist is data: ``catalog/ecosystems.json`` lists them per ecosystem, and this module reads that rather
 than a list of its own. It knows the formats, npm family (v1-v3), yarn classic and Berry, pnpm (v5-v9) and the PyPI
 formats, and it picks the parser by the ecosystem the file name belongs to.
 
@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from tracex.intelligence.tools.vocabulary import ecosystems
+from tracex.deterministic.vocabulary import ecosystems
 
 
 class LockfileError(ValueError):
@@ -35,7 +35,7 @@ class Inventory:
 def is_lockfile(path: str) -> bool:
     """A lockfile the engine knows, outside a directory that holds installed copies.
 
-    The names and the directories come from ``engine/ecosystems.json``: adding an ecosystem is an entry there, not a
+    The names and the directories come from ``catalog/ecosystems.json``: adding an ecosystem is an entry there, not a
     change to this module.
     """
     vocabulary = ecosystems()
@@ -222,7 +222,7 @@ def parse_pnpm_lock(path: str, text: str) -> Inventory:
     return Inventory(path, major, tuple(sorted(found)))
 
 
-#: One parser per format ``engine/ecosystems.json`` can name. A lockfile whose format has no parser here is a
+#: One parser per format ``catalog/ecosystems.json`` can name. A lockfile whose format has no parser here is a
 #: vocabulary the code cannot read, so this mapping is the contract between the data and the code, and a test holds the
 #: two together: every format the data names has a parser, and no parser is orphaned.
 PARSERS: dict[str, Callable[[str, str], Inventory]] = {

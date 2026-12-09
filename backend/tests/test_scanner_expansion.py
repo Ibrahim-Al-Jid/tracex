@@ -5,19 +5,20 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import run_attempt
 from tests.test_dependency_scan import REPO, TOOL_ROOT, _coverage, _report, needs_tools
-from tests.test_pipeline_e2e import NOW, _setup
+from tests.test_pipeline_e2e import _setup
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import applicability
-from tracex.intelligence.tools.applicability import plan_scan
-from tracex.intelligence.tools.execution import run_registered_tool
-from tracex.intelligence.tools.failure import ToolFailure
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.dispatch.runner import run_registered_tool
+from tracex.deterministic.plan import assemble_rule_dir, plan_scan
+from tracex.engine.run import process_job
+from tracex.engine.stages import static as static_stage
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
-from tracex.modules.reviews import pipeline
 
 
 @pytest.mark.parametrize(("filename", "content"), [
@@ -63,7 +64,7 @@ def test_registered_framework_fixtures_through_semgrep(tmp_path, state):
     with tempfile.TemporaryDirectory() as d:  # the rules of exactly these checks, as the pipeline assembles them
         scan = run_registered_tool(reg, "semgrep", tmp_path, TOOL_ROOT, load_limits(),
                                    targets=plan.targets,
-                                   rules_dir=applicability.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
+                                   rules_dir=assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
     assert not scan.notes
     assert {obs["rule_id"] for obs in scan.observations} == ({cap["rule_id"] for cap in caps} if state == "positive" else set())
 
@@ -97,29 +98,20 @@ def test_malformed_dependency_file_has_a_specific_failure_reason(tmp_path):
 def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_db_url, tmp_path, monkeypatch):
     fixture = tmp_path / "mixed"
     fixture.mkdir()
-    source = REPO / "engine/checks/CAP-WK-001-express-session/fixtures/positive/app.js"
+    source = REPO / "catalog/checks/CAP-WK-001-express-session/fixtures/positive/app.js"
     (fixture / "app.js").write_bytes(source.read_bytes())
     (fixture / "package.json").write_text('{"dependencies":{"express-session":"1.18.2"}}')
     eng, _worker, store, job = _setup(fresh_db_url, tmp_path, fixture)
-    real_tool = pipeline.run_registered_tool
+    real_tool = run_registered_tool
 
     def fail_internal(reg, tool_id, *args, **kwargs):
         if tool_id == "internal-checks":
             raise ToolFailure("failed", "do not expose raw diagnostics", {"exit_code": 1}, tool_id)
         return real_tool(reg, tool_id, *args, **kwargs)
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", fail_internal)
-    attempt = pipeline.Attempt(
-                  engine=eng,
-                  job=job,
-                  store=store,
-                  reg=load_registry(),
-                  limits=load_limits(),
-                  tool_root=TOOL_ROOT,
-                  now=NOW,
-                  parallelism=2,
-              )
-    assert pipeline.process_job(attempt) == "partial"
+    monkeypatch.setattr(static_stage, "run_registered_tool", fail_internal)
+    attempt = run_attempt(eng, job, store, parallelism=2)
+    assert process_job(attempt) == "partial"
     report = _report(eng)
     assert [f["weakness_id"] for f in report["findings"]] == ["WK-001"]
     assert report["coverage"]["counts"]["failed"] == 3

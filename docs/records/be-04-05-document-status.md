@@ -13,7 +13,7 @@ Nothing here is a new owner or a new gate.
 | `docs/quality.md` | updated | the CI job map, the way to run the suite, the skip report |
 | `docs/blueprint/04-intelligence.md` | updated | tool ownership and the two rules for an unregistered and an unowned observation (wording from the other lane's author, credited in the commits) |
 | `docs/testing/skip-guards.md` | added | the skips of one green run and the tests that guard skip handling |
-| `docs/architecture.md` | updated | the `intelligence/orchestration/` row and the order-of-work item said the package stays empty until a branch fills it for deletion; it holds `contracts.py`, `lead.py`, `seam.py` and `units.py`, imported by `worker/main.py`, `modules/reviews/pipeline.py` and `modules/reviews/recovery.py`. The rest of the page is dated design reasoning kept as written |
+| `docs/architecture.md` | updated | the `intelligence/orchestration/` row and the order-of-work item said the package stays empty until a branch fills it for deletion; it holds `contracts.py`, `lead.py`, `seam.py` and `units.py`, imported by `worker/main.py`, `backend/src/tracex/engine/run.py` and `modules/reviews/recovery.py`. The rest of the page is dated design reasoning kept as written |
 | `docs/status.md` | updated | one dated line added: 30 capability records, 25 `implemented` and 5 `supported`, counted from the files. Everything else is a dated snapshot that says its own date; migration head 0029 was checked against `backend/migrations/versions` (the newest file is `0029_independent_review_snapshots.py`) |
 | `docs/gaps.md` | updated | the `_known_observations` line (see below). The other entries are dated and were not re-verified one by one: NOT RUN |
 | `docs/requirements-traceability.md` | unchanged | `scripts/check_traceability.py` exit 0: 35 rows, 35 requirements, 0 problems, every named path exists. That proves rows and paths, not that each `proved` row is true; the proof claims were not re-run |
@@ -57,12 +57,12 @@ in `7a4cc5f`.
 | Item | Where | Disposition |
 |---|---|---|
 | `check_skips.py` files one credential skip under "other" because its pattern list lacks the wording | `scripts/check_skips.py`; evidence `docs/testing/skip-guards.md` and `test_the_report_and_the_gate_classify_every_reason_the_same_way` in `backend/tests/test_report_skips.py` | fixed in `7a4cc5f`: the gate asks `scripts/report_skips.py` for the class; before 22 credential / 0 tool / 1 other, after 23 / 0 / 0 |
-| Duplicate: the same cancelled-run query and raise | `backend/src/tracex/modules/reviews/recovery.py:42` `require_not_cancelled` and `backend/src/tracex/intelligence/orchestration/units.py:97` `_check_run_open` | consolidate in BE-CLEAN; crosses both lanes |
-| Duplicate: `file_sha256` defined twice | `backend/src/tracex/modules/reviews/snippets.py:66` and `backend/src/tracex/intelligence/tools/registry.py:217` | consolidate in BE-CLEAN; crosses both lanes |
+| Duplicate: the same cancelled-run query and raise | `backend/src/tracex/engine/recovery.py:42` `require_not_cancelled` and `backend/src/tracex/agents/units.py:97` `_check_run_open` | consolidate in BE-CLEAN; crosses both lanes |
+| Duplicate: `file_sha256` defined twice | `backend/src/tracex/modules/reviews/snippets.py:66` and `backend/src/tracex/deterministic/catalog.py:217` | consolidate in BE-CLEAN; crosses both lanes |
 | Write-only attribute `_header_height` | `backend/src/tracex/modules/reviews/report_pdf.py:705, 716, 730` | named finding, no change |
 | Dataclass field `raw_state` that nothing reads | `backend/src/tracex/modules/reviews/service.py:43` | named finding, no change |
-| Unused loop variable `plan_entry` | `backend/src/tracex/modules/reviews/checkpoints.py:129` | named finding, no change |
+| Unused loop variable `plan_entry` | `backend/src/tracex/engine/checkpoints.py:129` | named finding, no change |
 
-Left alone on purpose: `mtime_ns` in `backend/src/tracex/modules/reviews/tool_cache.py:64`, an `lru_cache` key argument that the
-comment on the line explains. `_stop_asked` in `reviews/analysis.py` and `intelligence/tools/execution.py` are the async and
+Left alone on purpose: `mtime_ns` in `backend/src/tracex/deterministic/dispatch/cache.py:64`, an `lru_cache` key argument that the
+comment on the line explains. `_stop_asked` in `backend/src/tracex/engine/stages/specialist.py` and `backend/src/tracex/deterministic/dispatch/runner.py` are the async and
 sync forms of one rule, not a duplicate.

@@ -15,20 +15,20 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
+from tracex import seam
+from tracex.agents.models import wiring
+from tracex.agents.models.gateway import ModelGateway
 from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
+from tracex.deterministic.catalog import load_registry
+from tracex.engine.run import Attempt, abandon, process_job
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks, request_id_var
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.intelligence.models import wiring
-from tracex.intelligence.models.gateway import ModelGateway
-from tracex.intelligence.orchestration import seam
-from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews import pipeline
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.seam import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
 
@@ -99,7 +99,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     with engine.begin() as conn:
         claimed = leases.claim_next(conn, worker_id, claimed_at, limits.lease_seconds)
         if isinstance(claimed, leases.Exhausted):
-            pipeline.abandon(conn, claimed, now())
+            abandon(conn, claimed, now())
             return None
     job = claimed
     if job is None:
@@ -130,7 +130,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     started = time.monotonic()
     outcome = "error"
     try:
-        result = pipeline.process_job(pipeline.Attempt(
+        result = process_job(Attempt(
                                           engine=engine,
                                           job=job,
                                           store=store,

@@ -16,7 +16,7 @@ from tracex.core.limits import Limits
 from tracex.modules.ingestion.languages import languages
 from tracex.modules.ingestion.validators.archive import STREAM_CHUNK, ValidatedArchive, validate_zip
 
-#: Extension to language, from ``engine/languages.json`` rather than from this module: a language the vocabulary names
+#: Extension to language, from ``catalog/languages.json`` rather than from this module: a language the vocabulary names
 #: is inventoried without a code change, and a tree whose vocabulary cannot be read does not start on a guess.
 LANGUAGES = languages().by_extension
 

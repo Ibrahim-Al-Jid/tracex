@@ -7,9 +7,9 @@ import sys
 from datetime import UTC, datetime, timedelta
 
 from tracex.core.settings import get_settings
+from tracex.engine.state import REPORT
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.observability.stats import collect
-from tracex.modules.reviews.stages import REPORT
 
 
 def main(argv: list[str]) -> int:

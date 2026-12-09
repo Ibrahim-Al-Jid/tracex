@@ -6,7 +6,7 @@ import uuid
 
 from tests.test_model_usage import CONNECTION, _gateway, _request
 
-from tracex.intelligence.models.budget import ReviewBudget
+from tracex.agents.models.budget import ReviewBudget
 
 
 class _Sink:

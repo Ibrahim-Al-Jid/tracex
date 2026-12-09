@@ -8,13 +8,13 @@ import sys
 import pytest
 from tests.test_d5_units import SRC, _item, _task, _world
 
+from tracex.agents import context as ctxmod
+from tracex.agents.models import scope
 from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import logging as obslog
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import SENSITIVE_KEYS, redact_shapes
-from tracex.intelligence.agents import context as ctxmod
-from tracex.intelligence.models import scope
-from tracex.modules.reviews.analysis import SeamRefused, SpecialistSeam
+from tracex.seam import SeamRefused, SpecialistSeam
 
 PEM = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234\nabcdefghijklmnop\n-----END RSA PRIVATE KEY-----"
 
@@ -133,7 +133,7 @@ def test_m4_line_split_is_newline_only():
 def test_h3_a_seam_cannot_ask_for_more_than_the_limits_and_may_ask_for_less():
     limits = load_limits()
     gen = lambda rid, budget: None  # noqa: E731
-    from tracex.intelligence.agents.runtime import RunModel  # noqa: PLC0415
+    from tracex.agents.runtime import RunModel  # noqa: PLC0415
     with pytest.raises(SeamRefused):
         SpecialistSeam(gen, RunModel("f"), request_calls=limits.model_calls_per_review + 1).totals(limits)
     with pytest.raises(SeamRefused):

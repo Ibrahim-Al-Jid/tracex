@@ -1,6 +1,6 @@
 """A layout-independent view of the registry, so a move can be proven not to change what it carries.
 
-The registry is read from ``engine/`` or from the older folders it replaces (see ``load_registry``). This module
+The registry is read from ``catalog/`` or from the older folders it replaces (see ``load_registry``). This module
 reduces whichever layout it was read from to the same shape: the weakness records, the tool definitions, the rules and,
 for every check, the fields that describe it plus the content of its rule files and its fixtures. Two layouts that carry
 the same detection knowledge reduce to the same document, which is what ``test_registry_equality.py`` compares against
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.registry import Registry, load_registry
+from tracex.deterministic.catalog import Registry, load_registry
 
 # The fields that describe a check. Everything else a record may carry (where its rules live, where its fixtures live,
 # which folder it used to be grouped by) is a property of the layout, not of the check.

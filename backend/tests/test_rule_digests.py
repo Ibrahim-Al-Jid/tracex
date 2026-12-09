@@ -11,7 +11,7 @@ from pathlib import Path
 
 from tests.rule_integrity_tree import digest, tree
 
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 
 def test_a_dotfile_config_is_digested_like_any_other(tmp_path: Path) -> None:
