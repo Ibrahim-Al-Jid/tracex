@@ -393,4 +393,3 @@ def capability_digest(reg: Registry, capability_id: str, root: Path | None = Non
     doc = {"capability": cap, "tool_id": tool["id"], "tool_version": tool.get("version"),
            "rule_digests": rule_digests, "weakness_source_version": wk.get("source_version")}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-

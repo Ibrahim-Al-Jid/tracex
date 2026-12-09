@@ -6,7 +6,7 @@ at the level a reviewer cares about: turn the agent side on and the deterministi
 deterministic finding is identical, nothing is promoted to validated by an agent's opinion, and nothing that ran is
 lost.
 
-Two runs of the same snapshot in the same database, each in its own project and run, so the comparison is of the
+Two runs of the same snapshot in two databases, each in its own project and run, so the comparison is of the
 pipeline and not of the storage: one with no seam, one with a seam whose model answers plausibly and marks every
 candidate it is shown as a candidate. The findings, their validation states, the coverage and the risk assessment are
 read back from the database the run wrote, not from what the pipeline returned.
