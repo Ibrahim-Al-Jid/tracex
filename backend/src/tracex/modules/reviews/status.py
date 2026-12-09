@@ -46,6 +46,8 @@ REASON_MESSAGES = {
     "review_wall_seconds_exceeded": "The review used its whole wall-clock limit and was stopped before it finished.",
     "tool_resource_limit": "The analysis tool stopped at its resource limit.",
     "tool_unavailable": "The analysis tool could not be started.",
+    "tool_output_limit": "The analysis tool wrote more than one run may produce (10 MiB for a result file, "
+                        "256 MiB in the scratch space), so the run stopped instead of reading it in full.",
     "tool_failed": "The analysis tool reported an error.",
     "static_checks_failed": "Some static checks failed. See Coverage in the report for details.",
     "dependency_file_unreadable": "OSV could not parse a selected dependency file. Check its format and try again.",
@@ -78,6 +80,9 @@ _RAW_TO_REASON = {
     "memory_limit": "tool_resource_limit",
     "resource_limit": "tool_resource_limit",
     "output_limit": "tool_resource_limit",
+    # The runner's own word for both output bounds. It used to fall through to internal_error, which told a
+    # customer something went wrong on our side when the tool had simply written too much.
+    "output_too_large": "tool_output_limit",
     "sandbox_unavailable": "tool_unavailable",
     "sandbox_failed": "tool_unavailable",
     "runner_protocol_error": "tool_unavailable",
