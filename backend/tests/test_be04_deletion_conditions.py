@@ -30,7 +30,7 @@ from tracex.infrastructure.database import schema
 
 BACKEND = Path(__file__).resolve().parents[1]
 MIGRATION_0002 = BACKEND / "migrations" / "versions" / "0002_immutability_triggers.py"
-CONTEXT = BACKEND / "src" / "tracex" / "intelligence" / "agents" / "context.py"
+CONTEXT = BACKEND / "src" / "tracex" / "agents" / "context.py"
 
 
 def _migration_0002_tables() -> tuple[str, ...]:
