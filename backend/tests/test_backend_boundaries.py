@@ -46,8 +46,8 @@ AGENTS = (
     "tracex.intelligence.orchestration",
 )
 DETERMINISTIC = (
-    "tracex.intelligence.tools",
-    "tracex.deterministic.adjudicate",
+    "tracex.deterministic",
+    "tracex.engine.vocabulary",
     "tracex.modules.risk",
 )
 DRIVER = (
