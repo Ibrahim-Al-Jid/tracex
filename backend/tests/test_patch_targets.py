@@ -6,10 +6,23 @@ time, and a dotted string like ``"tracex.agents.models.gateway._complete"`` fail
 renamed. The move of the driver out of the worker's namespace left three tests patching ``worker.pipeline``, which had
 not existed since the driver became engine/run.py.
 
-The rule: for every ``monkeypatch.setattr``, ``patch``, ``patch.object`` and ``patch.setattr`` call whose target is a
-module and an attribute name, the module must import and the attribute must be on it. Targets that are not modules (a
-fixture object, an instance, a class) are left alone, because whether their attribute exists is the test's own business
-and often the thing under test.
+The rule, stated as exactly as it can be kept: a target is checked when it names a module this file imports and an
+attribute on it, in one of these shapes:
+
+* ``monkeypatch.setattr(module, "name", value)``
+* ``patch.object(module, "name")``
+* ``patch.setattr(module, "name", value)``
+* ``patch("dotted.path.to.name")`` and ``patch.setattr("dotted.path", "name", value)``
+
+The module has to import and the attribute has to be on it. A dotted string resolves through its longest importable
+prefix, so ``tracex.agents.models.gateway._complete`` is checked even though ``tracex.agents.models.gateway`` is the last
+thing that imports.
+
+What it does not check, and why: a target whose base is not a module imported in that file, which covers a fixture
+object, an instance, a class and a ``SimpleNamespace``; and ``patch.dict``, ``delattr`` and ``setitem``, which name a
+mapping or delete rather than replace an attribute. Those targets are roughly seventy of the hundred and sixty-one patch
+calls in this tree. For them, whether the attribute exists is either the thing the test is checking or is proved by the
+test running; this guard is for the case where a module moved and the patch silently pointed at nothing.
 """
 from __future__ import annotations
 
@@ -81,12 +94,18 @@ def _dead_targets(source: str) -> list[str]:
         func = node.func
         name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
         target = None
-        if name == "setattr" and len(node.args) >= 2:
+        if name in {"setattr", "object"} and len(node.args) >= 2:
             base, attr = node.args[0], node.args[1]
-            if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
+            base_is_string = isinstance(base, ast.Constant) and isinstance(base.value, str)
+            attr_is_string = isinstance(attr, ast.Constant) and isinstance(attr.value, str)
+            if base_is_string and attr_is_string:
+                target = f"{base.value}.{attr.value}"          # patch.setattr("module.path", "name", value)
+            elif base_is_string and len(node.args) == 2:
+                target = base.value                            # patch.setattr("module.path.name", value)
+            elif attr_is_string and not base_is_string:
                 base_path = _dotted(base, aliases)
                 if base_path:
-                    target = f"{base_path}.{attr.value}"
+                    target = f"{base_path}.{attr.value}"       # monkeypatch.setattr(module, "name", value)
         elif name == "patch" and node.args:
             first = node.args[0]
             if isinstance(first, ast.Constant) and isinstance(first.value, str):
@@ -112,6 +131,22 @@ def test_the_checker_reports_a_target_that_is_not_there() -> None:
     dead = _dead_targets(source)
     assert len(dead) == 1, dead
     assert "tracex.worker.main.pipeline" in dead[0]
+
+
+def test_the_checker_reports_a_dead_patch_object_and_string_target() -> None:
+    """Mutation: name an attribute no module has, through patch.object or a dotted string, and this fails."""
+    source = (
+        "from unittest.mock import patch\n"
+        "from tracex.worker import main as worker\n"
+        "def test_x():\n"
+        "    with patch.object(worker, 'no_such_name'):\n"
+        "        pass\n"
+        "    with patch.setattr('tracex.worker.main', 'also_missing', 1):\n"
+        "        pass\n"
+    )
+    dead = _dead_targets(source)
+    assert len(dead) == 2, dead
+    assert any("no_such_name" in d for d in dead) and any("also_missing" in d for d in dead)
 
 
 def test_every_patch_target_in_the_tests_resolves() -> None:
