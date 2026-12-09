@@ -12,8 +12,20 @@ test("lists what a real review indexed out of the uploaded archive", async ({ pa
   const projectId = await createProject(page, "e2e-inventory");
 
   await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
-  await page.getByRole("button", { name: "Upload archive" }).click();
-  await expect(page.getByText(/Upload stored/)).toBeVisible({ timeout: 60_000 });
+  // "Upload stored" is a consequence of the API's finalize answer, so wait for that answer rather than for a fixed
+  // number of seconds: the panel says it only once the mutation has resolved, and a number chosen in advance either
+  // fails a slow run that was going to succeed or hides a hang behind the same message. No separate bound is needed,
+  // because the test's own timeout is the bound and its message names the request that did not come back.
+  const [finalized] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === `/v1/projects/${projectId}/artifacts/finalize`,
+      { timeout: 0 },
+    ),
+    page.getByRole("button", { name: "Upload archive" }).click(),
+  ]);
+  expect(finalized.ok(), `the finalize answered ${finalized.status()}`).toBe(true);
+  await expect(page.getByText(/Upload stored/)).toBeVisible();
   await page.getByRole("link", { name: "Go to review" }).click();
   await page.getByRole("button", { name: "Start review" }).click();
   await expect(page.getByRole("link", { name: /Open results/ })).toBeVisible({ timeout: 180_000 });
