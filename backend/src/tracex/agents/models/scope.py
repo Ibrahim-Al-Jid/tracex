@@ -36,9 +36,9 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from tracex.agents.models.contracts import GenerationRequest, Message
 from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.observability.redaction import redact_shapes
-from tracex.agents.models.contracts import GenerationRequest, Message
 from tracex.modules.code_intelligence.indexer import GENERATED_MARKERS
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
 

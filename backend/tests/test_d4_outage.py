@@ -17,7 +17,6 @@ import pytest
 from pydantic import ValidationError
 from tests.test_model_gateway import CANARY, CONNECTION, gateway, request, response_error
 
-from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.models.contracts import (
     GATEWAY_ERROR_MESSAGES,
@@ -29,6 +28,7 @@ from tracex.agents.models.contracts import (
 from tracex.agents.models.outage import fallback as build_fallback
 from tracex.agents.models.outage import fallback_for, is_outage
 from tracex.agents.models.providers import ProviderOutput, error_for
+from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 
 ANSWER = ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))
 

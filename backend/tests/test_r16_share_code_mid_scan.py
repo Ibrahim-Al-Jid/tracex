@@ -13,10 +13,10 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.runtime import AgentTask, RunModel, TaskOutcome
 from tracex.core.limits import load_limits
 from tracex.engine.stages import specialist as analysis
-from tracex.agents.runtime import AgentTask, RunModel, TaskOutcome
-from tracex.agents.models.budget import ReviewBudget
 from tracex.seam import SpecialistSeam
 
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)

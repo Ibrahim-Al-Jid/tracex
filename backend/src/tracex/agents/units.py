@@ -37,9 +37,6 @@ from typing import Any, cast
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.engine import recovery
-from tracex.engine.recovery import RunCancelled
-from tracex.infrastructure.jobs import leases
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.models.contracts import (
     GATEWAY_ERROR_MESSAGES,
@@ -50,6 +47,9 @@ from tracex.agents.models.contracts import (
     StaticFallback,
 )
 from tracex.agents.models.gateway import ModelUsageRecord
+from tracex.engine import recovery
+from tracex.engine.recovery import RunCancelled
+from tracex.infrastructure.jobs import leases
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 
 log = logging.getLogger(__name__)

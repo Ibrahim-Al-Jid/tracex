@@ -22,6 +22,11 @@ from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, Usage
+from tracex.agents.models.gateway import ModelUsageRecord
+from tracex.agents.models.outage import fallback
+from tracex.agents.units import ModelUnit
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.runner import run_registered_tool
@@ -30,11 +35,6 @@ from tracex.engine.run import Attempt, _publish, process_job
 from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, Usage
-from tracex.agents.models.gateway import ModelUsageRecord
-from tracex.agents.models.outage import fallback
-from tracex.agents.units import ModelUnit
 from tracex.modules.reviews import status as pub
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

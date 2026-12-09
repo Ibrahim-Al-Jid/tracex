@@ -10,13 +10,13 @@ from dataclasses import dataclass
 
 from sqlalchemy import Engine
 
+from tracex.agents.models import wiring
+from tracex.agents.models.gateway import ModelGateway
 from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.secrets.store import SecretStore
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.agents.models import wiring
-from tracex.agents.models.gateway import ModelGateway
 from tracex.modules.github_intake.client import DisabledGitHubClient, GitHubClient, LazyKeyGitHubClient
 from tracex.modules.identity.reset import ResetDelivery, delivery_from_settings
 from tracex.security.rate_limit import DEFAULT_RULES, Limiter, PostgresRateLimiter

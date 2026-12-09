@@ -18,6 +18,12 @@ from tests.test_d5_specialists import _generate_for, _interp
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP
 
+from tracex.agents import context as ctxmod
+from tracex.agents import profiles as prof
+from tracex.agents import runtime as rt
+from tracex.agents.contracts import AgentCandidate, SpecialistOutput
+from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
+from tracex.agents.tasks import AgentTask, EvidenceItem, evidence_ref
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.engine import state as agent_rows
@@ -26,15 +32,9 @@ from tracex.engine.stages import specialist
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import REDACTED
-from tracex.agents import context as ctxmod
-from tracex.agents import profiles as prof
-from tracex.agents import runtime as rt
-from tracex.agents.contracts import AgentCandidate, SpecialistOutput
-from tracex.agents.tasks import AgentTask, EvidenceItem, evidence_ref
-from tracex.agents.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
-from tracex.seam import SpecialistSeam
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews import status as pub
+from tracex.seam import SpecialistSeam
 
 PROFILES = prof.load_profiles()
 SRC = PROFILES["AGT-001"]
@@ -464,8 +464,8 @@ def test_lead_assigns_advisory_matches_to_the_dependency_specialist_and_skips_th
 
 
 def test_lead_skips_the_dependency_specialist_when_the_plan_declared_no_lockfile_or_no_matches():
-    from tracex.deterministic.plan import CapabilityPlan, ScanPlan
     from tracex.agents.lead import plan_tasks
+    from tracex.deterministic.plan import CapabilityPlan, ScanPlan
     reg = load_registry()
     caps = _dep_caps(reg)
     no_lock = ScanPlan(capabilities={c["id"]: CapabilityPlan(c["id"], "skipped", "no lockfile in the snapshot", ()) for c in caps})

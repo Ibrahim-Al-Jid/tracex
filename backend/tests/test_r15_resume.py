@@ -16,11 +16,11 @@ from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_foundation_units import NOW
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 
+from tracex.agents.models.contracts import GenerationResponse
+from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, process_job
-from tracex.agents.runtime import RunModel
-from tracex.agents.models.contracts import GenerationResponse
 from tracex.seam import SpecialistSeam
 
 #: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the

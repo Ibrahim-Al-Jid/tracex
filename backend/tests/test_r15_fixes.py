@@ -8,12 +8,12 @@ import sys
 import pytest
 from tests.test_d5_units import SRC, _item, _task, _world
 
+from tracex.agents import context as ctxmod
+from tracex.agents.models import scope
 from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import logging as obslog
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import SENSITIVE_KEYS, redact_shapes
-from tracex.agents import context as ctxmod
-from tracex.agents.models import scope
 from tracex.seam import SeamRefused, SpecialistSeam
 
 PEM = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234\nabcdefghijklmnop\n-----END RSA PRIVATE KEY-----"

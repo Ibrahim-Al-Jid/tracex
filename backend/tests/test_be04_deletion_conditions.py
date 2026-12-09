@@ -24,9 +24,9 @@ from tests.test_d5_units import SRC as TASK_SRC
 from tests.test_d5_units import _item, _task, _world
 
 from helpers import make_world
-from tracex.infrastructure.database import schema
 from tracex.agents import context as ctxmod
 from tracex.agents.models import scope
+from tracex.infrastructure.database import schema
 
 BACKEND = Path(__file__).resolve().parents[1]
 MIGRATION_0002 = BACKEND / "migrations" / "versions" / "0002_immutability_triggers.py"

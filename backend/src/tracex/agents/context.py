@@ -28,10 +28,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tracex.infrastructure.observability.logging import scrub
+from tracex.agents.models import scope
 from tracex.agents.profiles import AgentProfile
 from tracex.agents.tasks import AgentTask, EvidenceItem
-from tracex.agents.models import scope
+from tracex.infrastructure.observability.logging import scrub
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
 

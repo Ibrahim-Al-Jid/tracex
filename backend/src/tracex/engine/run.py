@@ -33,6 +33,9 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
+from tracex.agents import units as orchestration
+from tracex.agents.models.budget import ReviewBudget, SharedReviewBudget
+from tracex.agents.units import ModelUnit, UnitOutcome
 from tracex.core.limits import Limits
 from tracex.deterministic.catalog import Registry, require_valid
 from tracex.deterministic.dispatch.failure import ToolCancelled
@@ -45,10 +48,7 @@ from tracex.engine.stages import validation as validation_stage
 from tracex.engine.stages.publish import Publication
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.agents.models.budget import ReviewBudget, SharedReviewBudget
-from tracex.agents import units as orchestration
 from tracex.seam import SpecialistSeam
-from tracex.agents.units import ModelUnit, UnitOutcome
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"

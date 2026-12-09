@@ -32,12 +32,12 @@ from tests.conftest import _swap_db, alembic_config
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
+from tracex.agents.runtime import GenerationResponse, RunModel
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.agents.runtime import GenerationResponse, RunModel
 from tracex.seam import SpecialistSeam
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

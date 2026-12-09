@@ -24,7 +24,6 @@ from google.genai import errors as google_errors
 from google.genai import types as google_types
 from tests.test_api_flow import env  # noqa: F401  (shared PostgreSQL-backed API fixture)
 
-from tracex.core.limits import load_limits
 from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.agents.models.providers import (
     AnthropicProvider,
@@ -35,6 +34,7 @@ from tracex.agents.models.providers import (
     OpenRouterProvider,
 )
 from tracex.agents.models.selector import ModelSelector
+from tracex.core.limits import load_limits
 
 CANARY = "synthetic-private-value-654321"
 

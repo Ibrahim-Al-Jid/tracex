@@ -22,9 +22,9 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.core.errors import Unprocessable
 from tracex.agents.models.gateway import ModelConnection
 from tracex.agents.models.selector import ModelProfile
+from tracex.core.errors import Unprocessable
 from tracex.modules.model_connections.verification import owned_connection
 
 

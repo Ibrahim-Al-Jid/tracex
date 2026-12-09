@@ -35,7 +35,6 @@ from uuid import uuid4
 
 import pytest
 
-from tracex.core.limits import load_limits
 from tracex.agents.models.contracts import (
     GATEWAY_ERROR_MESSAGES,
     OUTAGE_CODES,
@@ -55,6 +54,7 @@ from tracex.agents.models.providers import (
     OpenRouterProvider,
 )
 from tracex.agents.models.selector import ModelSelector, ProviderProfile
+from tracex.core.limits import load_limits
 
 KEY_ENV = {
     "openai": "TRACEX_TEST_OPENAI_API_KEY",

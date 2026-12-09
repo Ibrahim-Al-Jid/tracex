@@ -15,6 +15,9 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
+from tracex import seam
+from tracex.agents.models import wiring
+from tracex.agents.models.gateway import ModelGateway
 from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
@@ -25,9 +28,6 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks, request_id_var
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.agents.models import wiring
-from tracex.agents.models.gateway import ModelGateway
-from tracex import seam
 from tracex.seam import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")

@@ -9,12 +9,12 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import Connection, Engine, Row, func, select, update
 
+from tracex.agents.models.contracts import VerificationResult
+from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.core.errors import Conflict, NotFound
 from tracex.core.ids import parse_id
 from tracex.infrastructure.database.schema import model_connection_verification_history as history
 from tracex.infrastructure.database.schema import model_connections as connections
-from tracex.agents.models.contracts import VerificationResult
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.security import audit
 
 

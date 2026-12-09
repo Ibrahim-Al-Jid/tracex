@@ -10,11 +10,11 @@ import logging
 
 import pytest
 
+from tracex.agents import runtime as rt
+from tracex.agents.contracts import ReviewerOutput, SpecialistOutput
 from tracex.deterministic.adjudicate import validation
 from tracex.infrastructure.observability import logging as obslog
 from tracex.infrastructure.observability.redaction import redact_shapes
-from tracex.agents import runtime as rt
-from tracex.agents.contracts import ReviewerOutput, SpecialistOutput
 
 CANARY = "TXCANARY-model-echo-9271"
 REF = "E-0123456789ab"

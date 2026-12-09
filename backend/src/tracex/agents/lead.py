@@ -21,9 +21,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from tracex.deterministic.plan import ScanPlan
 from tracex.agents.profiles import AgentProfile, owner_of_tool
 from tracex.agents.tasks import AgentTask, EvidenceItem, evidence_ref
+from tracex.deterministic.plan import ScanPlan
 
 SKIP_NOTHING = "nothing_to_review"
 SKIP_NO_INPUT = "no_supported_input"

@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from tracex.engine import state as stage_state
 from tracex.agents import units
+from tracex.engine import state as stage_state
 
 
 class _Reached(Exception):

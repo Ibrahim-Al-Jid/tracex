@@ -17,13 +17,13 @@ import pytest
 from sqlalchemy import Engine, text
 
 from helpers import make_world
+from tracex import seam as seam_module
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex import seam as seam_module
 from tracex.worker import main as worker_main
 
 LIMITS = load_limits()

@@ -14,10 +14,6 @@ from time import monotonic
 from typing import Literal
 from uuid import UUID
 
-from tracex.core.errors import Unavailable, Unprocessable
-from tracex.core.limits import Limits
-from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 from tracex.agents.models.budget import Reservation, ReviewBudget
 from tracex.agents.models.catalogue import discover
 from tracex.agents.models.contracts import (
@@ -47,6 +43,10 @@ from tracex.agents.models.providers import (
     retry_after,
 )
 from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.core.errors import Unavailable, Unprocessable
+from tracex.core.limits import Limits
+from tracex.infrastructure.observability.logging import protect
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 
 log = logging.getLogger(__name__)
 

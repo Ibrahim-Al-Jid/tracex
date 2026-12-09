@@ -18,10 +18,6 @@ from google import genai
 from google.genai import types as google_types
 from pydantic import ValidationError
 
-from tracex.core.limits import load_limits
-from tracex.core.settings import Settings
-from tracex.infrastructure.secrets.aws import AwsSecretStore
-from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
 from tracex.agents.models import wiring
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.models.contracts import GenerationRequest, Message, Usage
@@ -35,6 +31,10 @@ from tracex.agents.models.providers import (
     ProviderOutput,
 )
 from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.core.limits import load_limits
+from tracex.core.settings import Settings
+from tracex.infrastructure.secrets.aws import AwsSecretStore
+from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
 
 CANARY = "synthetic-private-value-654321"
 CONNECTION = ModelConnection("openai", "secret://test", "ready")

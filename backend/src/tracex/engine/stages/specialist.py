@@ -29,21 +29,21 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from tracex.agents.context import build_context
+from tracex.agents.lead import BudgetShares, LeadPlan, plan_tasks
+from tracex.agents.models.budget import ReviewBudget
+from tracex.agents.models.contracts import StaticFallback
+from tracex.agents.profiles import AgentProfile, load_profiles
+from tracex.agents.runtime import R_BUDGET, TaskOutcome, run_task
+from tracex.agents.tasks import AgentTask
 from tracex.core.limits import Limits
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine.state import SPECIALIST_ANALYSIS, commit_outcome, load_committed, record_agent_run, record_skip, usage_for
 from tracex.infrastructure.jobs import leases
-from tracex.agents.context import build_context
-from tracex.agents.profiles import AgentProfile, load_profiles
-from tracex.agents.runtime import R_BUDGET, TaskOutcome, run_task
-from tracex.agents.tasks import AgentTask
-from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import StaticFallback
-from tracex.agents.lead import BudgetShares, LeadPlan, plan_tasks
-from tracex.seam import SpecialistSeam as SpecialistSeam
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.ingestion.snapshot import SnapshotFile
+from tracex.seam import SpecialistSeam as SpecialistSeam
 
 AGENT_RULE_PREFIX = "agent:"
 

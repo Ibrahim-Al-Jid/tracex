@@ -16,12 +16,12 @@ from tests.test_d5_specialists import _generate_for, _interp, _proposing
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
 
+from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.agents.runtime import RunModel
 from tracex.seam import SpecialistSeam
 
 CANARY = "TXCANARY-model-echo-9271"
@@ -113,10 +113,10 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
 #: the finding stays `needs_review` and the reviewer paths below keep a candidate to work on.
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
+from tracex.agents.models.contracts import GenerationResponse  # noqa: E402
 from tracex.engine import checkpoints  # noqa: E402
 from tracex.engine.stages import validation as validation_stage  # noqa: E402
 from tracex.engine.stages.validation import validate  # noqa: E402
-from tracex.agents.models.contracts import GenerationResponse  # noqa: E402
 
 
 def _two_files(tmp_path: Path) -> Path:
@@ -359,10 +359,10 @@ def test_m6_spans_omitted_or_truncated_are_recorded_and_the_agent_record_says_pa
     drops the ``elif outcome.shown < outcome.eligible`` branch: a partly shown task reads as fully executed."""
     import asyncio
 
-    from tracex.engine.stages.specialist import _agent_record
     from tracex.agents.profiles import load_profiles
     from tracex.agents.runtime import run_task
     from tracex.agents.tasks import AgentTask
+    from tracex.engine.stages.specialist import _agent_record
 
     prof = load_profiles()["AGT-001"]
     items = _items(3)
@@ -421,8 +421,8 @@ def _semgrep_obs(path="a.js", rule="r1"):
 def test_l5_the_reviewer_reserve_is_a_third_of_the_budget_and_specialists_split_the_rest():
     """Mutation: in lead.split_budget use ``total_calls // 2`` for the reviewer's calls (or tokens): the reserve is
     no longer a third and the specialists' share changes with it."""
-    from tracex.agents.profiles import load_profiles
     from tracex.agents.lead import plan_tasks, split_budget
+    from tracex.agents.profiles import load_profiles
 
     assert split_budget(12, 24000, 1) == (8, 16000, 4, 8000)
     assert split_budget(12, 24000, 2) == (4, 8000, 4, 8000)
@@ -433,8 +433,8 @@ def test_l5_the_reviewer_reserve_is_a_third_of_the_budget_and_specialists_split_
 
 def test_l5_the_same_observation_is_handed_over_once():
     """Mutation: remove ``items = list({i.ref: i for i in items}.values())`` in lead.plan_tasks."""
-    from tracex.agents.profiles import load_profiles
     from tracex.agents.lead import plan_tasks
+    from tracex.agents.profiles import load_profiles
 
     obs = [_semgrep_obs(), _semgrep_obs(), _semgrep_obs(path="b.js")]
     plan = plan_tasks("run", "source", load_profiles(), obs, None, {}, total_calls=12, total_tokens=24000)

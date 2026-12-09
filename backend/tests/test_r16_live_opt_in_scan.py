@@ -47,10 +47,10 @@ from pydantic import SecretStr
 from tests.test_api_flow import ORIGIN, SECRET, env, fixture_zip, setup_project  # noqa: F401  (env is a fixture)
 from tests.tool_requirements import live_reason
 
+from tracex.agents.models import wiring
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.agents.models import wiring
 from tracex.worker import main as worker_main
 
 PROVIDERS = ("openai", "anthropic", "gemini", "openrouter")
