@@ -10,6 +10,89 @@ Canonical test families: [Blueprint testing](blueprint/07-testing.md). Use unit,
 
 Priority journeys: authentication and project isolation; ZIP/GitHub parity; source and dependency routing; deterministic and hybrid report flow; model opt-in and redaction; tool failure and partial results; cancellation and budget persistence; migration rollback and restore. See [security invariant map](quality.md) and [web checklist](quality.md).
 
+## CI: what runs, and what a green run does and does not prove
+
+`.github/workflows/ci.yml` has twenty jobs. `changes` decides which areas a pull request touches and every other job runs
+or skips on that answer; a change to `.github/workflows/` itself counts as "everything", so the whole pipeline runs.
+`ci-required` is the single check branch protection asks for: it asks every other job for its result, refuses a job that
+ran and did not succeed, refuses a run where every job was skipped, and refuses a skip by name for the two jobs that must
+not skip (`contract` has no condition, and `backend-static` has to run when the npm dependencies or the version manifest
+changed).
+
+| Job | What a green run proves |
+|---|---|
+| `backend-static` | ruff, mypy over `backend/src`, the OpenAPI export matches the app, the version manifest agrees with the lock files, the advisory snapshot is current, the compose file parses, the workflow and compose files lint, the shell scripts pass shellcheck |
+| `backend-tests` (four shards) | the backend suite, split by test id across four machines, with the pinned analyzer binaries and a real PostgreSQL |
+| `backend` | the static job and all four shards passed, and the shards together ran exactly the ids a full collection finds, each once |
+| `tool-e2e` (two parts) | every test file that asks for a real binary, with semgrep, osv-scanner, gitleaks and trivy at their pinned versions; a skip that does not name a credential fails the part |
+| `tool-e2e-cover` | the two parts add up to the whole selection, no file in both and none missing |
+| `web`, `contract`, `web-e2e`, `web-e2e-real` | the frontend's lint, types, unit tests and build; the generated types match the contract; the mocked and the real browser journeys |
+| `isolation` | the analyzer sandbox's own suite against bubblewrap and against rootless Podman, plus one real Semgrep scan through the container |
+| `docker` | the compose stack builds, cold-starts three times, passes the HTTP smoke test and one real scan, and survives a stop and start |
+| `secret-scan` | gitleaks over the commits a pull request adds (all of main on a push) and over the working tree, with the finding count on the job summary |
+| `coverage-matrix`, `change-size`, `docs-paths`, `migration-rollback`, `traceability` | the coverage page agrees with the registry; the change is not larger than the limit; every document names paths that exist; a migration upgrades, downgrades and upgrades again and a dump restores; every requirement row names something that exists |
+| `skip-report` | nothing: it prints every skip with its class and exits zero |
+
+The shard split is by test id, not by file. `backend/tests/conftest.py` sorts the collected ids and keeps every n-th one,
+and each shard writes the ids it ran to a file that the aggregate compares with its own full collection. A file can
+therefore be split across shards, and renaming or moving one changes which shard a test lands in without changing what
+runs. The tool tests are split the other way, by file, because each part pays the same fixed cost for the binaries: the
+selection is `grep -rlE 'needs_tools|importorskip|shutil\.which' tests/*.py`, so a new file that mentions any of those
+three joins that job whether or not it needs a binary.
+
+### What a green run does not prove
+
+- **A skip is only as good as the gate that reads it.** `scripts/check_skips.py` fails a shard when a skip reason names
+  semgrep, osv-scanner, bubblewrap, bwrap or `/tmp/sg`, and counts everything else without failing. An unconditional
+  skip, a platform skip, or a skip for a tool the list does not name passes the shard and the aggregate. That is the
+  failure recorded in [the CI record](records/ci-failures/2026-12-07-tool-tests-that-never-ran.md), and the
+  record's own reason for not fixing it by extending the list by hand is that a hand-written list of tools in the
+  workflow is the shape of the bug. Still open.
+- **`skip-report` is a report, not a gate.** It downloads the four shards' skip lists and runs
+  `scripts/report_skips.py`, which prints every skip with its file, line and reason and classifies each as credential,
+  platform, version, tool or unexplained. A reason nothing matches is printed as unexplained with its raw text rather
+  than folded into a neighbouring class. It is not in `ci-required`'s needs and it exits zero, so it cannot block a
+  merge. Its coverage is the four shards: the two `tool-e2e` parts upload no skip list, so their credential skips are
+  visible only in that job's own summary.
+- **A local run is not the CI environment.** Without the analyzer binaries a local run skips 201 tests across the twenty
+  files that ask for one (178 of them for a missing semgrep or bubblewrap, 23 for a missing credential), where CI runs
+  the first group. Numbers from a local run and numbers from CI are only comparable when the tools are installed.
+- **The suite only collects under `python -m pytest` from `backend/`.** 101 of the files import from `tests.*`
+  (`test_api_flow` 42 times, `helpers` 38, `conftest` 30, `test_foundation_units` 29, `test_pipeline_e2e` 18), and
+  `tests` is a namespace package that resolves only because `python -m pytest` puts the working directory on the path.
+  Running the `pytest` console script instead fails at collection: `ModuleNotFoundError: No module named 'tests'`.
+  Both were measured on `895622f`.
+
+## Grouping the test suite by domain: the plan, with the moves held
+
+The restructure's plan asks for the test files grouped by domain. This batch does not move them: BE-03 is adding files
+under `backend/tests/` at the same time and a move would collide with that branch. The plan a later batch runs follows.
+
+The eight domains are the plan's own: API, auth and authorization; limits, rate and pagination; intake and GitHub;
+runtime and worker; model and agent; report and security; persistence and retention; frontend integration (which lives in
+`frontend/e2e/`, not here).
+
+**Grouping by file name does not work.** A pass with name patterns put 81 of the 166 files in at least one domain and
+left 85 matching none. `test_r15_*` (14 files) is the R1.5 review work spread over every domain, `test_upload_*` is
+intake and limits at once, and `test_check_*.py` tests the scripts in `scripts/`. The mapping has to be built from what a
+file imports and exercises, file by file, with the eight domains as the only allowed answers.
+
+A move is safe only when all of these hold in the same change:
+
+1. **Discovery.** `python -m pytest tests` collects the same ids before and after, compared as a set rather than a count.
+2. **Imports.** 101 files import from `tests.*`, so a moved file breaks every importer by name; the move has to update
+   them in the same change, and the aggregate's collected-versus-ran comparison is what proves nothing was lost.
+3. **Fixtures.** `conftest.py` and `helpers.py` are imported as `tests.conftest` and `tests.helpers`; moving them
+   renames 68 import lines, and the `fixtures/` directory is found by path.
+4. **Sharding.** The split is by test id, so every moved file changes ids and therefore which shard a test lands in;
+   the comparison in the `backend` job is the evidence that the shards still add up to a full collection.
+5. **Tool selection.** The `tool-e2e` grep must still find every file that needs a binary, and must not gain one that
+   does not.
+6. **No `__init__.py`.** `backend/tests/` has none, and adding one changes every test id in the suite.
+
+Nothing in this batch depends on the grouping. The moves are the only part of it that can collide with BE-03, and they
+stay held until it lands.
+
 ## Security invariants and the tests that hold them
 
 Source of the invariants: `docs/blueprint/06-platform-security.md`, "Enforcement invariants" (SEC-001 to SEC-010) and its threat-control-verification matrix. Made by the agent by reading the test names and, where a name was not enough, the test body, then running the files listed (see the live-run note for what passed). The tests written for Z7 name their invariant in the file name and the docstring (`test_sec002_*`, `test_sec004_*`, `test_sec010_*`), but nothing in the code or CI enforces the link, so the rest of this map is still a reading. A "covered" row means a named test exercises the negative case in the third column; it does not mean the invariant is proven. A gap stays a gap.
