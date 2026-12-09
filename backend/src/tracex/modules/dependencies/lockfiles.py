@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from tracex.intelligence.tools.vocabulary import ecosystems
+from tracex.engine.vocabulary import ecosystems
 
 
 class LockfileError(ValueError):
