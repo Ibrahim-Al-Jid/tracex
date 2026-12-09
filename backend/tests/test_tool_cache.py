@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, text
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.test_static_parallel_parity import _shape
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
@@ -232,7 +233,7 @@ def test_an_entry_cannot_be_written_for_a_project_that_no_longer_exists(world):
 
 
 skip_real = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                               reason="needs semgrep at /tmp/sg and bubblewrap")
+                               reason=tool_reason("semgrep", bubblewrap=True))
 
 
 def _second_run(eng, w, store):

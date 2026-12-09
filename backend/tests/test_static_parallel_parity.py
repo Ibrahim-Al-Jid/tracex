@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from tests.conftest import _swap_db
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
@@ -111,7 +112,7 @@ def test_the_setting_defaults_to_the_serial_baseline_and_rejects_nonsense(monkey
 
 
 pytestmark_e2e = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                    reason="needs semgrep at /tmp/sg and bubblewrap")
+                                    reason=tool_reason("semgrep", bubblewrap=True))
 
 
 @pytest.fixture
