@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import repo_root
-from tracex.engine.vocabulary import ECOSYSTEMS_FILE, VocabularyError, ecosystems
+from tracex.deterministic.vocabulary import ECOSYSTEMS_FILE, VocabularyError, ecosystems
 from tracex.modules.dependencies.lockfiles import PARSERS, is_lockfile
 
 DOCUMENT = {

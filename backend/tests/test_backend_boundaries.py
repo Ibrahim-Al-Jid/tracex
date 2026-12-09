@@ -13,6 +13,9 @@ The three rules, and the sentence each one keeps true:
   that reaches into the run's bookkeeping is a second engine, which is what `orchestration/units.py` is.
 * a feature module may not import the driver. The driver drives features; a feature that imports the driver makes the
   dependency circular the moment the driver is extracted.
+* deterministic may not import the driver either. The deterministic side runs with no model and no run around it; a
+  catalogue rule that reads the driver's bookkeeping has stopped being runnable on its own, and the driver is the one part
+  of the tree that is allowed to change shape in phase 4.
 
 The allowlist below is the set of edges that break a rule today, frozen so that the only way to change it is a visible
 edit in review. It may shrink. It may not grow: `ALLOWLIST_SIZE` is pinned, so adding an entry fails two tests at once,
@@ -47,7 +50,7 @@ AGENTS = (
 )
 DETERMINISTIC = (
     "tracex.deterministic",
-    "tracex.engine.vocabulary",
+    "tracex.deterministic.vocabulary",
     "tracex.modules.risk",
 )
 DRIVER = (
@@ -61,6 +64,7 @@ DRIVER = (
 
 RULES = {
     "deterministic->agents": (DETERMINISTIC, AGENTS),
+    "deterministic->driver": (DETERMINISTIC, DRIVER),
     "agents->driver": (AGENTS, DRIVER),
     "module->driver": (("tracex.modules",), DRIVER),
 }

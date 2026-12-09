@@ -27,7 +27,7 @@ from typing import Any
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.catalog import ANY_LANGUAGE, Registry
-from tracex.engine.vocabulary import ecosystems
+from tracex.deterministic.vocabulary import ecosystems
 from tracex.modules.ingestion.languages import languages
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
