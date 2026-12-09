@@ -4,10 +4,9 @@ The static-analysis tests need the analyzer tool root (semgrep and osv-scanner i
 reasons used to say "needs semgrep at /tmp/sg and bubblewrap" whenever either was absent, which is wrong about the host
 when only one of them is: on a host with bubblewrap 0.6.1 and no tool root, the reason blamed bubblewrap.
 
-`scripts/check_skips.py` decides whether a skip fails the CI job by matching the reason against its own list of tool
-names (semgrep, osv-scanner, bubblewrap, bwrap, `/tmp/sg`), and counts anything it does not recognise without failing.
-Every reason below therefore still names the thing that is missing, and `test_tool_requirements.py` checks that with that
-script's own matcher rather than with a copy of it.
+`scripts/check_skips.py` decides whether a skip fails the CI job by asking `scripts/report_skips.py` for the reason's
+class, and a `tool` class fails it. Every reason below therefore still names the thing that is missing, and
+`test_tool_requirements.py` checks that with that script's own matcher rather than with a copy of it.
 """
 
 from __future__ import annotations

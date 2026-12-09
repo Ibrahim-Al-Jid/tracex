@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 SPEC = importlib.util.spec_from_file_location("check_skips", Path(__file__).resolve().parents[2] / "scripts" / "check_skips.py")
 assert SPEC and SPEC.loader
 check_skips = importlib.util.module_from_spec(SPEC)
@@ -30,6 +32,20 @@ def test_a_tool_and_key_skip_is_a_credential_skip(tmp_path: Path) -> None:
 def test_a_missing_tool_fails(tmp_path: Path) -> None:
     assert _run(tmp_path, "SKIPPED [4] tests/p.py:12: needs semgrep at /tmp/sg and bubblewrap\n") == 1
     assert _run(tmp_path, "SKIPPED [1] tests/d.py:3: needs osv-scanner at /tmp/sg/bin/osv-scanner and bubblewrap\n") == 1
+
+
+def test_the_gate_uses_the_reports_class_and_no_list_of_its_own(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # The credential reason the gate used to file under "other" because its own pattern list lacked TRACEX_LIVE_*.
+    assert _run(tmp_path, "SKIPPED [1] tests/g.py:52: needs TRACEX_LIVE_GITHUB_APP_ID, "
+                          "TRACEX_LIVE_GITHUB_INSTALLATION_ID and TRACEX_LIVE_GITHUB_KEY_FILE\n") == 0
+    assert "credential 1, tool 0, other 0" in capsys.readouterr().out
+    # A tool the old list did not name either (gitleaks, trivy) fails, because the report's tool pattern names it.
+    assert _run(tmp_path, "SKIPPED [2] tests/t.py:7: trivy is not installed\n") == 1
+    # platform, version and unexplained are counted as "other" and pass, as before.
+    assert _run(tmp_path, "SKIPPED [1] tests/w.py:1: requires Linux and a POSIX shell\n") == 0
+    assert "other 1" in capsys.readouterr().out
+    assert _run(tmp_path, "SKIPPED [1] tests/u.py:2: the fixture server was not reachable in time\n") == 0
+    assert "other 1" in capsys.readouterr().out
 
 
 def test_no_skips_and_an_unreadable_file(tmp_path: Path) -> None:

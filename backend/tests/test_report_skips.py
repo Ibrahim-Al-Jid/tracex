@@ -189,14 +189,15 @@ GREEN_RUN_REASONS = [
 ]
 
 
-def test_the_report_and_the_gate_differ_on_exactly_one_known_reason() -> None:
-    # Pins the difference, not the behaviour: check_skips.py keeps a hand-written list and does not match the
-    # TRACEX_LIVE_* wording, so it files that credential skip under "other" while report_skips.py classes it as a
-    # credential. If a second reason starts to differ, or this one stops differing, this fails and says which.
-    differing = {r for r in GREEN_RUN_REASONS if report_skips.classify(r) != check_skips.classify(r)}
-    assert differing == {
+def test_the_report_and_the_gate_classify_every_reason_the_same_way() -> None:
+    # The gate reads report_skips.classify, so there is nothing left for the two to disagree about. This used to pin one
+    # known difference: the gate kept its own pattern list and did not match the TRACEX_LIVE_* wording, so it filed that
+    # credential skip under "other" while the report called it a credential. If a second list ever comes back, or a
+    # pattern is edited in one place only, this fails and names the reason.
+    differing = {r: (report_skips.classify(r), check_skips.classify(r))
+                 for r in GREEN_RUN_REASONS
+                 if report_skips.classify(r) != check_skips.classify(r)}
+    assert differing == {}
+    assert check_skips.classify(
         "needs TRACEX_LIVE_GITHUB_APP_ID, TRACEX_LIVE_GITHUB_INSTALLATION_ID and TRACEX_LIVE_GITHUB_KEY_FILE"
-    }
-    only = next(iter(differing))
-    assert report_skips.classify(only) == "credential"
-    assert check_skips.classify(only) == "other"
+    ) == "credential"

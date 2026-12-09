@@ -11,12 +11,12 @@ list, and a report over the lists that did arrive would read as the whole set: w
 it read out of how many it expected and names the shards that are missing. Without it, the report says the count was not
 checked, so a short set is never presented as a complete one.
 
-Why a report and not a gate. `scripts/check_skips.py` is the gate, and it decides by matching the reason against a
-hand-written list of tool names (semgrep, osv-scanner, bubblewrap): a skip for a tool the list does not name is counted,
-put in the "other" bucket, and the job stays green. That is the failure
-`docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md` records, and the same record rejects widening the
-list by hand, because a hand-written list of tools in the workflow is the shape of the bug. A wider rule has to be
-written against the real skip set, so this prints that set: every skip, its file and line, its reason, and a class.
+Why a report and not a gate. `scripts/check_skips.py` is the gate, and it asks this module for the class of every reason
+rather than keeping a list of its own, so the two cannot read one skip two ways: that is how the gate came to file a
+credential skip under "other" while this report called it a credential (`docs/testing/skip-guards.md`). The gate still
+fails only on a `tool` class, and this module is where the real set is printed: every skip, its file and line, its
+reason, and a class, with anything nothing matches named as unexplained and its text shown rather than folded into a
+neighbouring class.
 
 The classes, tested in this order:
 
