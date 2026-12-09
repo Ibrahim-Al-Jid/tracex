@@ -128,3 +128,21 @@ def test_cancelling_a_run_cancels_only_what_is_still_open(env) -> None:  # noqa:
         stages.cancel_open(c, job.project_id, job.run_id, T0 + timedelta(seconds=9))
     assert _row(eng, job, "ingest").state == "completed"
     assert _row(eng, job, "static_analysis").state == "cancelled"
+
+
+_ALLOWED_EDGES = sorted((was, now) for was, targets in stages.STAGE_TRANSITIONS.items() for now in targets)
+
+
+@pytest.mark.parametrize(("was", "now"), _ALLOWED_EDGES)
+def test_every_edge_the_table_allows_moves_the_row(env, was: str, now: str) -> None:  # noqa: F811
+    """Driven from the table itself, so an edge cannot be added to it without something that exercises that edge."""
+    eng, job = _queued(env)
+    if was != "queued":
+        with eng.begin() as c:  # type: ignore[union-attr]
+            c.execute(text("UPDATE stage_runs SET state=:s WHERE project_id=:p AND run_id=:r AND stage_id='ingest'"),
+                      {"s": was, "p": job.project_id, "r": job.run_id})
+    _move(eng, job, "ingest", now)
+    row = _row(eng, job, "ingest")
+    assert row.state == now
+    if now in stages.TERMINAL_STAGE_STATES:
+        assert row.ended_at is not None
