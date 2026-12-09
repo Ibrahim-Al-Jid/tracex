@@ -1,3 +1,4 @@
+<!-- docs-paths: historical -->
 # Deletion register
 
 One row per removal from the lanes BE-04.03 covers, and one row per item the plan named that the tree does not
