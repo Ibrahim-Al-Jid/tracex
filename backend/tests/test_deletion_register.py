@@ -86,11 +86,27 @@ def _defined_names() -> dict[str, list[str]]:
     return names
 
 
-def _path_of(row: dict[str, str]) -> Path:
-    """The repository path a row names, from its backticked file cell."""
+def _row_targets(row: dict[str, str]) -> list[Path]:
+    """The repository paths a row's file cell names.
+
+    A row that records a file names its path in backticks. A plan-drift row names the module the plan called for
+    instead, because the file was never written, and a document that points at a path while saying it is absent is
+    itself a claim about a path the tree does not have. The module name is resolved here to the two places it would
+    live, so the absence is asserted by this test rather than by an exemption in the docs-path check.
+    """
     match = re.search(r"`([^`]+)`", row["File and line"])
-    assert match, f"row names no path: {row['File and line']}"
-    return REPO / match.group(1).split(":")[0]
+    assert match, f"row names no path or module: {row['File and line']}"
+    first = match.group(1).split(":")[0]
+    if "/" in first:
+        return [REPO / first]
+    parts = first.split(".")
+    assert len(parts) > 1, f"row {row['#']}: {first!r} is neither a path nor a dotted module name"
+    return [SRC.joinpath(*parts).with_suffix(".py"), SRC.joinpath(*parts, "__init__.py")]
+
+
+def _path_of(row: dict[str, str]) -> Path:
+    """The one repository path a row names, for the probe that reads a file's text and for history."""
+    return _row_targets(row)[0]
 
 
 def _present(row: dict[str, str], defined: dict[str, list[str]]) -> bool:
@@ -100,7 +116,7 @@ def _present(row: dict[str, str], defined: dict[str, list[str]]) -> bool:
         symbols = [s.strip().strip("`") for s in row["Symbol"].split(",")]
         return any(symbol in defined for symbol in symbols)
     if probe == "file":
-        return _path_of(row).exists()
+        return any(path.exists() for path in _row_targets(row))
     if probe == "text":
         path = _path_of(row)
         if not path.exists():
@@ -140,6 +156,12 @@ def test_no_row_is_stale() -> None:
         if row["Classification"] == "plan-drift":
             assert commit.startswith("n/a"), f"{label}: a plan-drift row carries a removing commit"
             assert not present, f"{label}: the plan-drift item is back in the tree; the row is stale"
+            if row["Probe"] == "file":
+                # The row names a module, so the name has to point at a package this tree really has; otherwise the
+                # absence would be true of a path nothing could ever have written.
+                package = _row_targets(row)[0].parent
+                assert package.is_dir(), (f"{label}: {package.relative_to(REPO)} does not exist, so the row names no "
+                                          "module this package could hold")
             continue
         if commit == "pending":
             assert present, (f"{label}: marked pending but the symbol is gone; record the removing commit "
