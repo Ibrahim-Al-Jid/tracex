@@ -1,0 +1,24 @@
+{
+  "id": "WK-024",
+  "name": "Code evaluated from a value",
+  "cwe": [
+    "CWE-95"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A value is passed to a code evaluator, so whatever the value contains is executed as code.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-024.dynamic-code-evaluation"
+  ],
+  "capability_refs": [
+    "CAP-WK-024-dynamic-code-evaluation"
+  ],
+  "remediation": "Parse the value with a format that carries no code, such as a literal parser or a schema, and never pass data to an evaluator.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

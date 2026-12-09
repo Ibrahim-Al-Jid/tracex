@@ -1,0 +1,24 @@
+{
+  "id": "WK-013",
+  "name": "Host header allowlist set to a wildcard",
+  "cwe": [
+    "CWE-16"
+  ],
+  "family": "configuration",
+  "default_severity": "medium",
+  "description": "A conventional settings file allows every host header, so the application answers to any host name pointed at it.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-013.allowed-hosts-wildcard"
+  ],
+  "capability_refs": [
+    "CAP-WK-013-allowed-hosts-wildcard"
+  ],
+  "remediation": "List the hosts the application is served under and keep the wildcard out of the allowlist.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

@@ -1,0 +1,12 @@
+rules:
+  - id: tracex.wk-024.dynamic-code-evaluation
+    languages: [python]
+    severity: WARNING
+    message: "A value is passed to a code evaluator, so whatever the value contains is executed as code. (WK-024, CWE-95)."
+    metadata:
+      weakness_id: WK-024
+      cwe: ["CWE-95"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'eval(...)'

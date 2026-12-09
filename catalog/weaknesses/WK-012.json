@@ -1,0 +1,24 @@
+{
+  "id": "WK-012",
+  "name": "Framework secret key committed as a literal",
+  "cwe": [
+    "CWE-798"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A conventional settings file assigns the framework signing key as a literal, so the key ships with the code.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-012.committed-secret-key"
+  ],
+  "capability_refs": [
+    "CAP-WK-012-committed-secret-key"
+  ],
+  "remediation": "Read the key from the environment or a secret store, and rotate a key that has been committed.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

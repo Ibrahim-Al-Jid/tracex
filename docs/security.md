@@ -161,12 +161,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 23 concepts, 38 capabilities, 5 supported capabilities.
-- 38 checks over 23 weaknesses, using 5 tools.
-- Support states: implemented 33, supported 5.
-- Languages: any 2, dockerfile 1, javascript 8, json 7, python 16, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 26 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 23, trivy 1.
+- 27 concepts, 42 capabilities, 5 supported capabilities.
+- 42 checks over 27 weaknesses, using 5 tools.
+- Support states: implemented 37, supported 5.
+- Languages: any 2, dockerfile 1, javascript 8, json 7, python 20, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 30 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 27, trivy 1.
 
 ### Checks
 
@@ -187,6 +187,8 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-009-jwt-signature-not-verified | WK-009 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-010-predictable-temporary-file | WK-010 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-011-xml-external-entities | WK-011 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-012-committed-secret-key | WK-012 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-013-allowed-hosts-wildcard | WK-013 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-django-cookie-httponly | WK-014 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-express-session-httponly | WK-014 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-flask-cookie-httponly | WK-014 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
@@ -207,9 +209,11 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-021-pypi-install-hook | WK-021 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
 | CAP-WK-022-pypi-unpinned-range | WK-022 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
 | CAP-WK-023-pypi-non-registry-dependency | WK-023 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-024-dynamic-code-evaluation | WK-024 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
 | CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-027-world-writable-path | WK-027 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -276,6 +280,14 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-011-xml-external-entities
 
 - Only an XMLParser built with resolve_entities or load_dtd set to True is detected. A parser configured elsewhere, or a standard-library parser left at its own default, is outside this check.
+
+#### CAP-WK-012-committed-secret-key
+
+- Only a SECRET_KEY assigned a string literal in a settings-shaped file is detected. A key committed in a .env file, in another variable name, or composed from parts is outside this check.
+
+#### CAP-WK-013-allowed-hosts-wildcard
+
+- Only an ALLOWED_HOSTS list that contains the wildcard entry in a settings-shaped file is detected. A wildcard appended at runtime, or a framework other than the one whose settings shape this reads, is outside this check.
 
 #### CAP-WK-014-django-cookie-httponly
 
@@ -363,6 +375,10 @@ One entry per check, as its record states it. A limitation is what the check can
 - A VCS or path source is sometimes intended. It is a prompt for review, not proof of a problem.
 - setup.py install_requires is not read.
 
+#### CAP-WK-024-dynamic-code-evaluation
+
+- Only a direct call to eval is detected. exec, compile and a call reached through an alias are outside this check, and a constant expression passed to eval is reported like any other.
+
 #### CAP-WK-025-aws-access-token
 
 - Only the aws-access-token rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
@@ -377,6 +393,10 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.
 - The check applies only when the snapshot holds a file named exactly Dockerfile. A Dockerfile under another name (a Containerfile, a Dockerfile.prod) is not checked: the check reports not applicable and trivy does not run, so a root user in such a file is neither reported nor counted.
+
+#### CAP-WK-027-world-writable-path
+
+- Only an os.chmod call whose mode argument is the literal 0o777 or 511 is detected. A mode computed from a variable, or a permission widened through a directory creation flag, is outside this check.
 
 <!-- /generated: coverage-matrix -->
 

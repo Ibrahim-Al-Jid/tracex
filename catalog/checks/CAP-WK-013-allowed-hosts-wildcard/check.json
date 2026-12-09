@@ -1,0 +1,39 @@
+{
+  "id": "CAP-WK-013-allowed-hosts-wildcard",
+  "version": "1",
+  "weakness_id": "WK-013",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-013-allowed-hosts-wildcard.yml": "sha256:5cd0011a4aad5c75ba9a2de7ff86ef2d7e73c9b62b7a422cd860d9eec9a8af11"
+  },
+  "rule_id": "tracex.wk-013.allowed-hosts-wildcard",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_path_matching": [
+      "**/settings.py",
+      "**/settings_*.py",
+      "**/settings/*.py",
+      "**/settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only an ALLOWED_HOSTS list that contains the wildcard entry in a settings-shaped file is detected. A wildcard appended at runtime, or a framework other than the one whose settings shape this reads, is outside this check."
+  ]
+}

@@ -1,0 +1,16 @@
+rules:
+  - id: tracex.wk-013.allowed-hosts-wildcard
+    languages: [python]
+    severity: WARNING
+    message: "A conventional settings file allows every host header, so the application answers to any host name pointed at it. (WK-013, CWE-16)."
+    metadata:
+      weakness_id: WK-013
+      cwe: ["CWE-16"]
+      rule_pack: configuration
+      rule_version: "1"
+    paths:
+      include: ["**/settings.py", "**/settings_*.py", "**/settings/*.py", "**/settings/**/*.py"]
+    pattern-either:
+      - pattern: 'ALLOWED_HOSTS = ["*"]'
+      - pattern: 'ALLOWED_HOSTS = [''*'']'
+      - pattern: 'ALLOWED_HOSTS = ["*", ...]'

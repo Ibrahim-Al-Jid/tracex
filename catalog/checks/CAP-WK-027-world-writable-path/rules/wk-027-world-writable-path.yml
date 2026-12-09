@@ -1,0 +1,14 @@
+rules:
+  - id: tracex.wk-027.world-writable-path
+    languages: [python]
+    severity: WARNING
+    message: "A path is given a mode that lets every user on the host write to it. (WK-027, CWE-732)."
+    metadata:
+      weakness_id: WK-027
+      cwe: ["CWE-732"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'os.chmod($P, 0o777, ...)'
+      - pattern: 'os.chmod($P, 0o777)'
+      - pattern: 'os.chmod($P, 511, ...)'

@@ -632,6 +632,92 @@
       "version": "1",
       "weakness_id": "WK-011"
     },
+    "CAP-WK-012-committed-secret-key": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "**/settings.py",
+          "**/settings_*.py",
+          "**/settings/*.py",
+          "**/settings/**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "2e6afaf3306b803715d9d924ca216295cde45a300a7dbf9456e298096a6bd8e3"
+        },
+        "positive": {
+          "settings.py": "809200520e0b300ff14baeca9521a7303bfeefead42c4b72deea422ef2d169fd"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-012-committed-secret-key",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a SECRET_KEY assigned a string literal in a settings-shaped file is detected. A key committed in a .env file, in another variable name, or composed from parts is outside this check."
+      ],
+      "rule_files": {
+        "wk-012-committed-secret-key.yml": "beace9faab5f9bbde5fb1343a156eb8e2c9077a94091b8da1281a81ebdd12276"
+      },
+      "rule_id": "tracex.wk-012.committed-secret-key",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-012"
+    },
+    "CAP-WK-013-allowed-hosts-wildcard": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "**/settings.py",
+          "**/settings_*.py",
+          "**/settings/*.py",
+          "**/settings/**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "5ffc5b88ad5ade623f966c0a88748686aee6bec1a55fdf9c7024d21a062dfb60"
+        },
+        "positive": {
+          "settings.py": "27befd6abec503855c6480c1d1290de519ed26896ce6cd147761f790fe9a8bbc"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-013-allowed-hosts-wildcard",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only an ALLOWED_HOSTS list that contains the wildcard entry in a settings-shaped file is detected. A wildcard appended at runtime, or a framework other than the one whose settings shape this reads, is outside this check."
+      ],
+      "rule_files": {
+        "wk-013-allowed-hosts-wildcard.yml": "5cd0011a4aad5c75ba9a2de7ff86ef2d7e73c9b62b7a422cd860d9eec9a8af11"
+      },
+      "rule_id": "tracex.wk-013.allowed-hosts-wildcard",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-013"
+    },
     "CAP-WK-014-django-cookie-httponly": {
       "applicability": {
         "requires_any_path_matching": [
@@ -1456,6 +1542,47 @@
       "version": "1",
       "weakness_id": "WK-023"
     },
+    "CAP-WK-024-dynamic-code-evaluation": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "rules.py": "9684967a2b60628b8055a914696210d0818aec74d2120a45f67c68573d01ccf8"
+        },
+        "positive": {
+          "rules.py": "b8bcfbc532ec7a7b8df0cf94d90b92cad3f4e759f3c18d0aff713c0f165dca7d"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-024-dynamic-code-evaluation",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a direct call to eval is detected. exec, compile and a call reached through an alias are outside this check, and a constant expression passed to eval is reported like any other."
+      ],
+      "rule_files": {
+        "wk-024-dynamic-code-evaluation.yml": "1566eb545b0ffefcdc92abe6b3f8b9afa140ad46ac5eeea9e71492c4f7d5328e"
+      },
+      "rule_id": "tracex.wk-024.dynamic-code-evaluation",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-024"
+    },
     "CAP-WK-025-aws-access-token": {
       "applicability": {
         "when_missing": {
@@ -1597,6 +1724,47 @@
       "tool_version": "0.77.0",
       "version": "1",
       "weakness_id": "WK-026"
+    },
+    "CAP-WK-027-world-writable-path": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "perms.py": "f909bd59b4f37e1f38618ab451cdf7edcc2a445a4b5ef64ac11bb3c1a8d8aa4e"
+        },
+        "positive": {
+          "perms.py": "a36912d6c55d2a810b3110a056c1e3bc778568e30d66eaffd4a1a32f65f6211f"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-027-world-writable-path",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only an os.chmod call whose mode argument is the literal 0o777 or 511 is detected. A mode computed from a variable, or a permission widened through a directory creation flag, is outside this check."
+      ],
+      "rule_files": {
+        "wk-027-world-writable-path.yml": "a156ab0179b29825b9c3f7acac46df4fdc4bcb1b2be7cbefc6085c25c8905e95"
+      },
+      "rule_id": "tracex.wk-027.world-writable-path",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-027"
     }
   },
   "rules": {
@@ -1833,6 +2001,24 @@
       "rule_version": "1",
       "weakness_id": "WK-011"
     },
+    "tracex.wk-012.committed-secret-key": {
+      "builtin": false,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-012"
+    },
+    "tracex.wk-013.allowed-hosts-wildcard": {
+      "builtin": false,
+      "cwe": [
+        "CWE-16"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-013"
+    },
     "tracex.wk-014.django-cookie-httponly": {
       "builtin": false,
       "cwe": [
@@ -1940,6 +2126,24 @@
       "rule_pack": "configuration",
       "rule_version": "1",
       "weakness_id": "WK-016"
+    },
+    "tracex.wk-024.dynamic-code-evaluation": {
+      "builtin": false,
+      "cwe": [
+        "CWE-95"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-024"
+    },
+    "tracex.wk-027.world-writable-path": {
+      "builtin": false,
+      "cwe": [
+        "CWE-732"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-027"
     },
     "trivy.dockerfile-root-user": {
       "builtin": true,
@@ -2425,6 +2629,54 @@
       ],
       "source_version": "phase5-1"
     },
+    "WK-012": {
+      "capability_refs": [
+        "CAP-WK-012-committed-secret-key"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "default_severity": "high",
+      "description": "A conventional settings file assigns the framework signing key as a literal, so the key ships with the code.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-012",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Framework secret key committed as a literal",
+      "remediation": "Read the key from the environment or a secret store, and rotate a key that has been committed.",
+      "rule_refs": [
+        "tracex.wk-012.committed-secret-key"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-013": {
+      "capability_refs": [
+        "CAP-WK-013-allowed-hosts-wildcard"
+      ],
+      "cwe": [
+        "CWE-16"
+      ],
+      "default_severity": "medium",
+      "description": "A conventional settings file allows every host header, so the application answers to any host name pointed at it.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-013",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Host header allowlist set to a wildcard",
+      "remediation": "List the hosts the application is served under and keep the wildcard out of the allowlist.",
+      "rule_refs": [
+        "tracex.wk-013.allowed-hosts-wildcard"
+      ],
+      "source_version": "phase5-1"
+    },
     "WK-014": {
       "capability_refs": [
         "CAP-WK-014-express-session-httponly",
@@ -2685,6 +2937,30 @@
       ],
       "source_version": "internal-checks-3"
     },
+    "WK-024": {
+      "capability_refs": [
+        "CAP-WK-024-dynamic-code-evaluation"
+      ],
+      "cwe": [
+        "CWE-95"
+      ],
+      "default_severity": "high",
+      "description": "A value is passed to a code evaluator, so whatever the value contains is executed as code.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-024",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Code evaluated from a value",
+      "remediation": "Parse the value with a format that carries no code, such as a literal parser or a schema, and never pass data to an evaluator.",
+      "rule_refs": [
+        "tracex.wk-024.dynamic-code-evaluation"
+      ],
+      "source_version": "phase5-1"
+    },
     "WK-025": {
       "capability_refs": [
         "CAP-WK-025-aws-access-token",
@@ -2738,6 +3014,30 @@
         "trivy.dockerfile-root-user"
       ],
       "source_version": "trivy-0.77.0"
+    },
+    "WK-027": {
+      "capability_refs": [
+        "CAP-WK-027-world-writable-path"
+      ],
+      "cwe": [
+        "CWE-732"
+      ],
+      "default_severity": "medium",
+      "description": "A path is given a mode that lets every user on the host write to it.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-027",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "File mode set to world writable",
+      "remediation": "Give the file or directory the narrowest mode that the application needs, and keep the write bit off for other users.",
+      "rule_refs": [
+        "tracex.wk-027.world-writable-path"
+      ],
+      "source_version": "phase5-1"
     }
   }
 }

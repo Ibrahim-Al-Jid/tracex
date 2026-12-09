@@ -1,0 +1,39 @@
+{
+  "id": "CAP-WK-012-committed-secret-key",
+  "version": "1",
+  "weakness_id": "WK-012",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-012-committed-secret-key.yml": "sha256:beace9faab5f9bbde5fb1343a156eb8e2c9077a94091b8da1281a81ebdd12276"
+  },
+  "rule_id": "tracex.wk-012.committed-secret-key",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_path_matching": [
+      "**/settings.py",
+      "**/settings_*.py",
+      "**/settings/*.py",
+      "**/settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a SECRET_KEY assigned a string literal in a settings-shaped file is detected. A key committed in a .env file, in another variable name, or composed from parts is outside this check."
+  ]
+}

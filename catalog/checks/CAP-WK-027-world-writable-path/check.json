@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-027-world-writable-path",
+  "version": "1",
+  "weakness_id": "WK-027",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-027-world-writable-path.yml": "sha256:a156ab0179b29825b9c3f7acac46df4fdc4bcb1b2be7cbefc6085c25c8905e95"
+  },
+  "rule_id": "tracex.wk-027.world-writable-path",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only an os.chmod call whose mode argument is the literal 0o777 or 511 is detected. A mode computed from a variable, or a permission widened through a directory creation flag, is outside this check."
+  ]
+}

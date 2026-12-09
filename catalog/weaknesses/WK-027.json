@@ -1,0 +1,24 @@
+{
+  "id": "WK-027",
+  "name": "File mode set to world writable",
+  "cwe": [
+    "CWE-732"
+  ],
+  "family": "configuration",
+  "default_severity": "medium",
+  "description": "A path is given a mode that lets every user on the host write to it.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-027.world-writable-path"
+  ],
+  "capability_refs": [
+    "CAP-WK-027-world-writable-path"
+  ],
+  "remediation": "Give the file or directory the narrowest mode that the application needs, and keep the write bit off for other users.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}
