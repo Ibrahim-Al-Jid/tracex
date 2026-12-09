@@ -23,7 +23,7 @@ from typing import Any
 
 from tracex.intelligence.agents.profiles import AgentProfile, owner_of_tool
 from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem, evidence_ref
-from tracex.intelligence.tools.applicability import ScanPlan
+from tracex.deterministic.plan import ScanPlan
 
 SKIP_NOTHING = "nothing_to_review"
 SKIP_NO_INPUT = "no_supported_input"

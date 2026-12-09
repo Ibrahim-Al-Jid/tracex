@@ -38,7 +38,7 @@ from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
-from tracex.intelligence.tools.applicability import ScanPlan, assemble_rule_dir, plan_scan, rule_checks, tools_to_run
+from tracex.deterministic.plan import ScanPlan, assemble_rule_dir, plan_scan, rule_checks, tools_to_run
 from tracex.deterministic.dispatch.execution import ToolResult, run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure
 from tracex.deterministic.catalog import Registry, require_valid

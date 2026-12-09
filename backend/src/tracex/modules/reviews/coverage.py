@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
-from tracex.intelligence.tools.applicability import file_matches
+from tracex.deterministic.plan import file_matches
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
 

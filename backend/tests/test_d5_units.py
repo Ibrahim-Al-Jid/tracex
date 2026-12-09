@@ -465,7 +465,7 @@ def test_lead_assigns_advisory_matches_to_the_dependency_specialist_and_skips_th
 
 def test_lead_skips_the_dependency_specialist_when_the_plan_declared_no_lockfile_or_no_matches():
     from tracex.intelligence.orchestration.lead import plan_tasks
-    from tracex.intelligence.tools.applicability import CapabilityPlan, ScanPlan
+    from tracex.deterministic.plan import CapabilityPlan, ScanPlan
     reg = load_registry()
     caps = _dep_caps(reg)
     no_lock = ScanPlan(capabilities={c["id"]: CapabilityPlan(c["id"], "skipped", "no lockfile in the snapshot", ()) for c in caps})

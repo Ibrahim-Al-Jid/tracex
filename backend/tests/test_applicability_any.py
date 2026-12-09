@@ -8,7 +8,7 @@ and never applied.
 from __future__ import annotations
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.applicability import file_matches
+from tracex.deterministic.plan import file_matches
 from tracex.deterministic.catalog import ANY_LANGUAGE, load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
