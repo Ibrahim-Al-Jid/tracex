@@ -38,7 +38,7 @@ from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
-from tracex.intelligence.tools.applicability import ScanPlan, plan_scan
+from tracex.intelligence.tools.applicability import ScanPlan, assemble_rule_dir, plan_scan, rule_checks, tools_to_run
 from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, run_registered_tool
 from tracex.intelligence.tools.registry import Registry, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
@@ -48,7 +48,7 @@ from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles,
 from tracex.modules.findings import lifecycle, service
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
-from tracex.modules.reviews import checkpoints, planning, projection, recovery, stages
+from tracex.modules.reviews import checkpoints, projection, recovery, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
@@ -302,7 +302,7 @@ def process_job(attempt: Attempt) -> str:
                                           if reg.capabilities[cap_id]["tool_id"] == tool_id for path in check.eligible})
                     doc = (tool_cache_mod.inputs(reg, tool_id, project_id=job.project_id, artifact_digest=ctx.digest,
                                                  limits=limits, targets=targets,
-                                                 checks=planning.rule_checks(reg, plan, tool_id))
+                                                 checks=rule_checks(reg, plan, tool_id))
                            if tool_cache else None)
                     if doc is not None:
                         hit = tool_cache_mod.lookup(engine, store, job.project_id, doc, clock())
@@ -311,11 +311,11 @@ def process_job(attempt: Attempt) -> str:
                             return hit
                     try:
                         with tempfile.TemporaryDirectory(prefix="tx-rules-") as rules:
-                            covered = planning.rule_checks(reg, plan, tool_id)
+                            covered = rule_checks(reg, plan, tool_id)
                             result = run_registered_tool(
                                 reg, tool_id, snap.root, tool_root, limits, targets=targets,
                                 should_stop=stop, checks=covered,
-                                rules_dir=planning.assemble_rule_dir(reg, covered, Path(rules)))
+                                rules_dir=assemble_rule_dir(reg, covered, Path(rules)))
                     except ToolFailure as exc:
                         code = failure_reason(exc)
                         message = pub.reason_message(code) if code != "internal_error" else pub.reason_message("tool_failed")
@@ -332,7 +332,7 @@ def process_job(attempt: Attempt) -> str:
                     return result
 
                 try:
-                    results = run_tools(planning.tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
+                    results = run_tools(tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
                 except ToolCancelled:
                     raise RunCancelled() from None
                 scanned = {pth for res in results for pth in res.scanned_paths}
