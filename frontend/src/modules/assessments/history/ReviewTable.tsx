@@ -2,17 +2,9 @@
 // review is named the same way, opens the same screen, and offers the same two actions in both places.
 import { Link, useNavigate } from "react-router";
 import type { Scan } from "../execution/api";
-import { Badge, type BadgeTone } from "../../../shared/ui/data-display/badge";
+import { Badge } from "../../../shared/ui/data-display/badge";
+import { runTone } from "../execution/AgentActivity";
 import { formatDate } from "../../../shared/utilities/date";
-
-export const runTone: Record<string, BadgeTone> = {
-  queued: "neutral",
-  running: "info",
-  completed: "ok",
-  partial: "warn",
-  failed: "danger",
-  cancelled: "neutral",
-};
 
 /** A finished review opens its results; one that is still going or stopped opens its own screen. */
 function reviewOpens(projectId: string, scan: Scan): string {

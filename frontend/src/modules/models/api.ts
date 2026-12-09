@@ -3,7 +3,7 @@ import type { ApiClient } from "../../shared/api/client";
 import { ApiError } from "../../shared/api/errors";
 
 export type ConnectionBody = components["schemas"]["ConnectionIn"];
-export type ConnectionVerification = components["schemas"]["ConnectionVerification"];
+type ConnectionVerification = components["schemas"]["ConnectionVerification"];
 export type RotateConnectionBody = components["schemas"]["RotateIn"];
 type ConnectionStatus = ConnectionVerification["status"];
 // ConnectionOut.state is an open string. Keep the verification result's fixed status vocabulary in the UI.

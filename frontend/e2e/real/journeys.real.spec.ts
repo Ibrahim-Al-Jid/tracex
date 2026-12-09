@@ -1,16 +1,13 @@
 import { type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, signInAs, test } from "./support";
+import { API, BASE, PASSWORD, expect, signInAs, test } from "./support";
 
 /**
  * Phase 1 journeys against a real API, a real database and a real worker. The mock suite in `e2e/journeys.spec.ts`
  * stays for fast feedback; this one proves the screens against the contracts the backend actually serves, including
  * the full path from an uploaded archive to the report it produced.
  */
-const BASE = "http://127.0.0.1:4173";
-const API = "http://127.0.0.1:8000";
-const PASSWORD = "a long enough password";
 const ARCHIVE = fileURLToPath(new URL("../fixtures/express-app.zip", import.meta.url));
 const FILE_INPUT = 'input[type="file"]';
 
