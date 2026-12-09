@@ -193,7 +193,15 @@ def test_a_scan_of_a_github_import_matches_a_scan_of_the_same_upload(world):
         sid = cl.post(f"/v1/projects/{project}/scans", json={"asset_id": asset}, headers={**h, "Idempotency-Key": key}).json()["scan_id"]
         with eng.begin() as c:
             job = leases.claim_next(c, "w1", NOW, 60)
-        assert process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW)) == "completed"
+        assert process_job(Attempt(
+                               engine=eng,
+                               job=job,
+                               store=store,
+                               reg=load_registry(),
+                               limits=load_limits(),
+                               tool_root=Path("/tmp/sg"),
+                               now=NOW,
+                           )) == "completed"
         rep = cl.get(f"/v1/projects/{project}/scans/{sid}/report").json()
         coverage = {entry["check_id"]: entry["state"] for entry in rep["coverage"]["records"]}
         assert coverage["CAP-WK-003-npm-lifecycle-script"] == "executed"

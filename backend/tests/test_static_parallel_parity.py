@@ -131,7 +131,16 @@ def second_db_url(pg_admin_url: str):
 
 def _report(url: str, tmp_path: Path, parallelism: int) -> tuple[str, dict]:
     eng, _w, store, job = _setup(url, tmp_path, "positive")
-    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=parallelism))
+    state = process_job(Attempt(
+                            engine=eng,
+                            job=job,
+                            store=store,
+                            reg=load_registry(),
+                            limits=load_limits(),
+                            tool_root=TOOL_ROOT,
+                            now=NOW,
+                            parallelism=parallelism,
+                        ))
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
     eng.dispose()

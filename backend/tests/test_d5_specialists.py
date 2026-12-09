@@ -187,7 +187,16 @@ def _run(env, script, key, seam_kw=None):  # noqa: F811
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     seam = SpecialistSeam(_generate_for(script), RunModel("fake", "m"), share_code=True, **(seam_kw or {}))
-    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
+    state = process_job(Attempt(
+                            engine=eng,
+                            job=job,
+                            store=store,
+                            reg=load_registry(),
+                            limits=load_limits(),
+                            tool_root=Path("/tmp/sg"),
+                            now=NOW,
+                            specialists=seam,
+                        ))
     return eng, a, pid, sid, state
 
 
@@ -246,7 +255,15 @@ def test_without_a_seam_the_specialist_stage_is_skipped_and_nothing_is_called(en
     eng, store, a, ha, pid, sid = _scan(env, fixture_zip("positive"), "key-d5-0004")
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW)) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=Path("/tmp/sg"),
+                           now=NOW,
+                       )) == "completed"
     st = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
     sp = next(s for s in st["stages"] if s["stage"] == "specialist_analysis")
     assert sp["state"] == "skipped" and sp["reason_code"] == "model_not_configured" and st["agents"] == []

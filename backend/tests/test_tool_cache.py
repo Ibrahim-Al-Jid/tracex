@@ -269,7 +269,16 @@ def _report(eng, run_id):
 def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_same(fresh_db_url, tmp_path, monkeypatch):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     reg, limits = load_registry(), load_limits()
-    assert process_job(Attempt(eng, job, store, reg, limits, TOOL_ROOT, NOW, tool_cache=True)) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=reg,
+                           limits=limits,
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                           tool_cache=True,
+                       )) == "completed"
     cold = _report(eng, job.run_id)
 
     def refuse(*a, **k):
@@ -277,7 +286,16 @@ def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_s
 
     monkeypatch.setattr(pipeline, "run_registered_tool", refuse)
     job2 = _second_run(eng, w, store)
-    assert process_job(Attempt(eng, job2, store, reg, limits, TOOL_ROOT, NOW + timedelta(minutes=5), tool_cache=True)) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job2,
+                           store=store,
+                           reg=reg,
+                           limits=limits,
+                           tool_root=TOOL_ROOT,
+                           now=NOW + timedelta(minutes=5),
+                           tool_cache=True,
+                       )) == "completed"
     warm = _report(eng, job2.run_id)
     assert cold["findings"]
     # What a second run legitimately changes: its ids and time, its scopes, its comparison with the first run, and each
@@ -306,7 +324,16 @@ def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_s
 def test_another_project_with_the_same_archive_does_not_reuse_it(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     reg, limits = load_registry(), load_limits()
-    assert process_job(Attempt(eng, job, store, reg, limits, TOOL_ROOT, NOW, tool_cache=True)) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=reg,
+                           limits=limits,
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                           tool_cache=True,
+                       )) == "completed"
     with eng.connect() as c:
         entries = c.execute(text("SELECT versions->>'tool_id' AS tool FROM cache_entries WHERE project_id=:p ORDER BY 1"),
                             {"p": w["project_id"]}).scalars().all()
@@ -320,7 +347,15 @@ def test_another_project_with_the_same_archive_does_not_reuse_it(fresh_db_url, t
 @skip_real
 def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                       )) == "completed"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
         assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["gitleaks", "semgrep"]
