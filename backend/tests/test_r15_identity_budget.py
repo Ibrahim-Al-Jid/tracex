@@ -8,7 +8,7 @@ import pytest
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.orchestration.lead import BudgetShares
 from tracex.modules.findings.identity import cluster_candidates_apart, cluster_observations
-from tracex.modules.reviews.analysis import _clamped_share
+from tracex.engine.analysis import _clamped_share
 
 
 def _o(start, end, rule="r1", wk="WK-001", path="app.js", origin="rule"):

@@ -15,7 +15,7 @@ from tests.test_r15_resume import _run
 
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 
 
 @NEEDS_TOOLS
@@ -179,7 +179,7 @@ def test_l6_reserve_refuses_on_the_token_limit_and_a_stopped_budget():
 
 # --- M5: reviewer coverage says what was actually reviewed ---------------------------------------------------------
 
-from tracex.modules.reviews import analysis as an  # noqa: E402
+from tracex.engine import analysis as an  # noqa: E402
 
 
 def test_m5_everything_reviewed_is_executed_with_no_reason():

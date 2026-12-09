@@ -11,7 +11,7 @@ import asyncio
 import time
 
 from tracex.intelligence.agents.runtime import TaskOutcome
-from tracex.modules.reviews import analysis
+from tracex.engine import analysis
 
 
 class _BlockingTask:

@@ -20,7 +20,7 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 CANARY = "TXCANARY-model-echo-9271"
@@ -360,7 +360,7 @@ def test_m6_spans_omitted_or_truncated_are_recorded_and_the_agent_record_says_pa
     from tracex.intelligence.agents.profiles import load_profiles
     from tracex.intelligence.agents.runtime import run_task
     from tracex.intelligence.agents.tasks import AgentTask
-    from tracex.modules.reviews.analysis import _agent_record
+    from tracex.engine.analysis import _agent_record
 
     prof = load_profiles()["AGT-001"]
     items = _items(3)
@@ -562,7 +562,7 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
     that lands between two reviews, so the stop is written exactly there: when the loop looks up the second unit.
     Mutation: remove the ``if cancelled or should_stop():`` check in analysis._review: the second candidate is dispatched.
     Mutation: make ``pipeline._is_cancelled`` return False: the same."""
-    from tracex.modules.reviews import analysis  # noqa: PLC0415
+    from tracex.engine import analysis  # noqa: PLC0415
 
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
     calls: Counter = Counter()

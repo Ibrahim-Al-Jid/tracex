@@ -28,7 +28,7 @@ from tracex.intelligence.models.gateway import ModelGateway
 from tracex.intelligence.orchestration import seam
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
 

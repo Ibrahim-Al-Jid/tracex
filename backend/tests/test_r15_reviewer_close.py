@@ -23,7 +23,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 #: A WK-014 fixture (httpOnly: false). Its capability is still `implemented`, so its finding stays

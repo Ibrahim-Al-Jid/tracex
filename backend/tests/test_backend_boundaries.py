@@ -52,7 +52,7 @@ DETERMINISTIC = (
 )
 DRIVER = (
     "tracex.modules.reviews.pipeline",
-    "tracex.modules.reviews.analysis",
+    "tracex.engine.analysis",
     "tracex.modules.reviews.stages",
     "tracex.engine.static_run",
     "tracex.engine.checkpoints",

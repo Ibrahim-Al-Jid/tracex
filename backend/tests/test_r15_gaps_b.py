@@ -35,7 +35,7 @@ from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
 from tracex.intelligence.models.providers import ProviderOutput
 from tracex.intelligence.models.selector import ModelProfile, ModelSelector
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 
 KEY = "gaps-b-provider-key-5d2e81c7"  # matches no secret pattern on purpose
 CONNECTION = ModelConnection("openai", "secret://test", "ready")

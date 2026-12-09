@@ -30,9 +30,10 @@ from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem, evidence_r
 from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
-from tracex.modules.reviews import analysis, pipeline
+from tracex.engine import analysis
+from tracex.modules.reviews import pipeline
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 PROFILES = prof.load_profiles()

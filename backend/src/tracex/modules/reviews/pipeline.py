@@ -53,7 +53,7 @@ from tracex.engine import checkpoints, recovery
 from tracex.modules.reviews import projection, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
-from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
+from tracex.engine.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage
 from tracex.engine.recovery import RunCancelled
 from tracex.modules.reviews.snippets import attach_snippets

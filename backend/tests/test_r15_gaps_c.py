@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tracex.modules.reviews import analysis
+from tracex.engine import analysis
 from tracex.deterministic.adjudicate import policy
 
 NOW = datetime(2026, 12, 3, tzinfo=UTC)

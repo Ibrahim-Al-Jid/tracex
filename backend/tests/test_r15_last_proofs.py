@@ -138,7 +138,7 @@ from tracex.intelligence.models.contracts import Usage  # noqa: E402
 from tracex.intelligence.models.providers import ProviderOutput  # noqa: E402
 from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile  # noqa: E402
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope  # noqa: E402
-from tracex.modules.reviews.analysis import SpecialistSeam  # noqa: E402
+from tracex.engine.analysis import SpecialistSeam  # noqa: E402
 
 PRICED = ModelSelector({"openai": ProviderProfile(models={"gpt-5.4-mini": ModelProfile(
     max_output_tokens=2048, timeout_seconds=30, allow_temperature=False,

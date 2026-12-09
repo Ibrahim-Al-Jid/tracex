@@ -18,7 +18,7 @@ D5's specialist and reviewer work never ran outside a test. The seam was the mis
   propagates.
 
 The two types a caller supplies (``SpecialistSeam``, and ``SeamRefused`` for a budget request above the limits) are
-defined here, next to the builder that fills them, so the orchestration side and ``modules/reviews/analysis.py`` name
+defined here, next to the builder that fills them, so the orchestration side and ``backend/src/tracex/engine/analysis.py`` name
 one seam. ``analysis`` re-exports both names for the callers that already use them.
 
 The seam carries no key. ``secret_ref`` is resolved by the gateway at dispatch and protected in the log scrubber while

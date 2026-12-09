@@ -65,7 +65,7 @@ are additive; no existing field changed.
   recorded as a gap in `docs/gaps.md`.
 - **Two seams, not one.** D6's `ModelUnit` seam (`intelligence/orchestration/units.py`) runs a whole unit that
   owns one call or a few. D5's specialists do not plug into it: they run through `SpecialistSeam`
-  (`modules/reviews/analysis.py`, ADR-031), which has its own per-task checkpoints (`d5:<agent>`,
+  (`backend/src/tracex/engine/analysis.py`, ADR-031), which has its own per-task checkpoints (`d5:<agent>`,
   `d5:review:<fingerprint>`) and its own unit ids. An earlier version of this ADR said D5 plugs into the
   `ModelUnit` seam; that was wrong. Both seams share the review's one `ReviewBudget`, built once in
   `process_job` and restored from durable usage.

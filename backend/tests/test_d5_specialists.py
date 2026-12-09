@@ -24,7 +24,7 @@ from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
 from tracex.intelligence.orchestration.lead import plan_tasks
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.deterministic.adjudicate import policy
 

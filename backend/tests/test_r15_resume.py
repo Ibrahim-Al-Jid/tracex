@@ -20,7 +20,7 @@ from tracex.core.limits import load_limits
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.analysis import SpecialistSeam
+from tracex.engine.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 #: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
