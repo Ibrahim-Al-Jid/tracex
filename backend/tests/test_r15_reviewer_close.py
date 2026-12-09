@@ -93,7 +93,16 @@ def _reclaim(eng):
 
 
 def _run(eng, job, store, seam):
-    return process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
+    return process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=Path("/tmp/sg"),
+                           now=NOW,
+                           specialists=seam,
+                       ))
 
 
 def _reviewer_rows(eng):
@@ -184,7 +193,16 @@ def _api_run(env, data, seam_factory, key):  # noqa: F811
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     seam = seam_factory()
-    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
+    state = process_job(Attempt(
+                            engine=eng,
+                            job=job,
+                            store=store,
+                            reg=load_registry(),
+                            limits=load_limits(),
+                            tool_root=Path("/tmp/sg"),
+                            now=NOW,
+                            specialists=seam,
+                        ))
     st = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
     rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     reviewer = next(x for x in st["agents"] if x["agent_id"] == "AGT-003")
