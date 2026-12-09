@@ -293,7 +293,7 @@ def test_a_failed_run_logs_the_tool_status_and_never_the_tool_output(env, caplog
             raise ToolFailure("tool_failed", f"semgrep: syntax error near {SOURCE}")
 
     with caplog.at_level(logging.DEBUG):
-        result = pipeline.process_job(eng, job, QuotingStore(), load_registry(), load_limits(), Path("/tmp"), T0)
+        result = pipeline.process_job(pipeline.Attempt(eng, job, QuotingStore(), load_registry(), load_limits(), Path("/tmp"), T0))
     assert result.startswith("failed:")
     failure = [r for r in caplog.records if r.getMessage().startswith("run failed")]
     assert failure and "tool_failed" in failure[0].getMessage()
@@ -328,7 +328,7 @@ def test_a_failed_run_logs_the_runner_numbers_and_still_no_text(env, caplog) -> 
             raise ToolFailure("failed", f"semgrep: {SOURCE}", facts)
 
     with caplog.at_level(logging.DEBUG):
-        pipeline.process_job(eng, job, FailingStore(), load_registry(), load_limits(), Path("/tmp"), T0)
+        pipeline.process_job(pipeline.Attempt(eng, job, FailingStore(), load_registry(), load_limits(), Path("/tmp"), T0))
     failure = [r for r in caplog.records if r.getMessage().startswith("run failed")]
     assert failure and "exit_code" in failure[0].getMessage() and "1234" in failure[0].getMessage()
     for record in caplog.records:
@@ -403,7 +403,7 @@ def test_a_planted_secret_in_source_reaches_no_log_row_report_or_status(fresh_db
                   {"p": world["project_id"], "a": art, "k": key, "v": stored.version, "d": stored.digest, "s": stored.size})
         job = leases.claim_next(c, "w1", now, 60)
     with caplog.at_level(logging.DEBUG):
-        state = pipeline.process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/no-tools"), now)
+        state = pipeline.process_job(pipeline.Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/no-tools"), now))
     # The secrets check reads every file now, so a run whose tool root has no binaries cannot be complete: the check
     # that should have run did not, and the report says so. That is the honest state; what this test guards is what
     # the planted value must never reach, and that assertion is unchanged below.

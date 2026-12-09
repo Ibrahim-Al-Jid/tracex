@@ -27,7 +27,7 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.findings.lifecycle import Last, decide_missing, state_of
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.risk import overrides, signals
 from tracex.modules.risk.policy import POLICY_VERSION, Override, assess
 from tracex.modules.risk.signals import Signal
@@ -200,7 +200,7 @@ def _next_run(eng, w, store, fixture):
 
 
 def _process(eng, store, job):
-    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    assert process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)) == "completed"
 
 
 def _report_of(eng, job):

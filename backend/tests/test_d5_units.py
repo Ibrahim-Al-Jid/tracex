@@ -32,7 +32,7 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews import analysis, pipeline
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 PROFILES = prof.load_profiles()
 SRC = PROFILES["AGT-001"]
@@ -199,7 +199,7 @@ def test_provider_rejection_preserves_the_static_report(env):  # noqa: F811
         return _resp(None, "error", _err("provider_error"))
 
     seam = SpecialistSeam(lambda _run, _budget: reject, rt.RunModel("f"), share_code=False)
-    state = process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam)
+    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
     assert state == "partial"
     base = f"/v1/projects/{project}/scans/{scan}"
     status = client.get(f"{base}/status").json()
@@ -365,7 +365,7 @@ def test_a_failing_specialist_stage_closes_the_agent_row_and_fails_the_run(env, 
         raise RuntimeError("secret detail TOKEN-1")
     monkeypatch.setattr(pipeline, "run_specialists", boom)
     seam = SpecialistSeam(_generate_for(_interp), rt.RunModel("f"), share_code=True)
-    state = process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam)
+    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
     assert state.startswith("failed")
     assert [(r.state, r.reason) for r in _states(eng, job)] == [("failed", "internal_error")]
 
@@ -390,7 +390,7 @@ def _run_dep(env, fixture, key):  # noqa: F811
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     seam = SpecialistSeam(_generate_for(_interp), rt.RunModel("f", "m"), share_code=True)
-    state = process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam)
+    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
     return state, {x["agent_id"]: x for x in a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["agents"]}, \
         a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
 

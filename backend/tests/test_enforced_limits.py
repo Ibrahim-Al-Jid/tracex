@@ -155,6 +155,6 @@ def test_a_run_asking_for_more_parallelism_runs_at_the_limit(env, monkeypatch) -
         raise pipeline.RunCancelled()  # the cap is what is under test; the tools themselves are not run here
 
     monkeypatch.setattr(pipeline, "run_tools", spy)
-    pipeline.process_job(eng, job, store, load_registry(), limits, Path("/tmp/sg"), NOW,
-                         parallelism=limits.analyzer_tasks_per_review + 7)
+    pipeline.process_job(pipeline.Attempt(eng, job, store, load_registry(), limits, Path("/tmp/sg"), NOW,
+                         parallelism=limits.analyzer_tasks_per_review + 7))
     assert seen == [limits.analyzer_tasks_per_review]

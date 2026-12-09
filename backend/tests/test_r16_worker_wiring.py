@@ -105,8 +105,9 @@ def test_run_once_hands_the_factory_to_the_pipeline(engine: Engine, tmp_path: Pa
     make_world(engine, with_job=True)
     seen: dict[str, object] = {}
 
-    def capture(*_args: object, **kwargs: object) -> str:
-        seen.update(kwargs)
+    def capture(attempt: pipeline.Attempt) -> str:
+        # What the pipeline is handed, read off the attempt: the two seams are what this pins, not how they travel.
+        seen.update({"seam_for": attempt.seam_for, "specialists": attempt.specialists})
         return "completed"
 
     monkeypatch.setattr(pipeline, "process_job", capture)

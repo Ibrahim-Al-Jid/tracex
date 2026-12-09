@@ -62,7 +62,7 @@ def test_a_registry_failure_fails_the_run_instead_of_escaping(env, monkeypatch, 
         raise RegistryInvalid("capability digest mismatch")
 
     monkeypatch.setattr(pipeline, "require_valid", boom)
-    result = pipeline.process_job(eng, job, LocalObjectStore(tmp_path), load_registry(), load_limits(), Path("/tmp"), T0)
+    result = pipeline.process_job(pipeline.Attempt(eng, job, LocalObjectStore(tmp_path), load_registry(), load_limits(), Path("/tmp"), T0))
     assert result == "failed:internal_error"
     with eng.connect() as c:
         job_state = c.execute(text("SELECT state FROM jobs WHERE id=:id"), {"id": job.job_id}).scalar_one()
