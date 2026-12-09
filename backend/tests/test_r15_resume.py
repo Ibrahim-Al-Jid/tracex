@@ -48,7 +48,16 @@ def _rows(eng, run_id=None):
 
 
 def _run(eng, job, store, seam):
-    return process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, specialists=seam))
+    return process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                           specialists=seam,
+                       ))
 
 
 @NEEDS_TOOLS

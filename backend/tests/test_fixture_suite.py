@@ -87,7 +87,7 @@ def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict
                        "VALUES (:p,:a,:k,:v,:d,:s)"),
                   {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
         job = leases.claim_next(c, "w1", NOW, 60)
-    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW))
+    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
     with eng.connect() as c:
         payload = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
     eng.dispose()

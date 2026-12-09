@@ -187,7 +187,7 @@ def tool_parallelism(requested: int, limits: Limits) -> int:
     return max(1, min(requested, limits.analyzer_tasks_per_review))
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Attempt:
     """One worker's pass at one claimed job.
 

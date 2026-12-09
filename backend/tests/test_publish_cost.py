@@ -43,7 +43,15 @@ def test_publishing_a_run_upserts_its_findings_in_one_statement(fresh_db_url, tm
     listener = lambda conn, cur, stmt, *_: seen.append(stmt)  # noqa: E731
     event.listen(eng, "before_cursor_execute", listener)
     try:
-        assert process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)) == "completed"
+        assert process_job(Attempt(
+                               engine=eng,
+                               job=job,
+                               store=store,
+                               reg=load_registry(),
+                               limits=load_limits(),
+                               tool_root=TOOL_ROOT,
+                               now=NOW,
+                           )) == "completed"
     finally:
         event.remove(eng, "before_cursor_execute", listener)
     with eng.connect() as c:
