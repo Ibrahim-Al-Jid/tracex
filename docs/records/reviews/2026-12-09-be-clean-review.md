@@ -27,6 +27,7 @@ Fixes are separate commits on the BE-CLEAN pull request, each with the test that
 | F2 | The GitHub install flow exchanged the OAuth code for a user token and never revoked it. | `modules/github_intake/oauth.py`; `test_github_oauth_revoke.py`, three of four cases fail without the change | medium |
 | F3 | `runTone` was written twice with the same six entries; the real-browser journeys spec redeclared three constants `support.ts` exports; four exports nothing imported. | `knip`, then the two definitions side by side | low |
 | F4 | A catalogue model whose listing charged per request, or had a negative, non-finite or unreadable rate, was offered unpriced with no trace. Behaviour is unchanged; the log now names the model and the reason. | `intelligence/models/catalogue.py`; `test_catalogue_pricing_log.py` | low |
+| F5 | `accounts.username` had no CHECK constraint; only the service validated it (list item 36). | migration `0030` adds `ck_accounts_username_shape`, NOT VALID then VALIDATE; three tests in `test_migrations.py` (the database refuses six malformed names, the migration refuses to run over a bad row and leaves it alone, the downgrade drops the check). No production database was available; `docs/status.md` carries the count query to run first. | low |
 
 ## Checked and holding
 
@@ -41,9 +42,8 @@ single redactor, the storage factory and the worker lease handling have tests th
 
 | ID | Finding | Why it is left |
 |---|---|---|
-| D1 | `accounts.username` has no CHECK constraint; only the service validates it (list item 36). | A new migration. The rule for migrations is a plan first, so this is a decision, not a commit. |
 | D2 | Migrations 0028 and 0029 take short exclusive locks on `accounts` and `source_snapshots`; 0029 cannot be downgraded once repeat reviews exist (items 8, 9). | Both are applied; the downgrade refusal is stated in the migration. Rewriting an applied migration is not behaviour-safe. |
-| D3 | `PUT /v1/account/default-model` and `POST .../scans` read the provider's catalogue while the request's transaction is open (items 6, 7). | The fix is a change to the request-scope dependency, which every route shares. It needs its own design and tests. |
+| D3 | `PUT /v1/account/default-model` and `POST .../scans` read the provider's catalogue while the request's transaction is open (items 6, 7). | A fix was tried and stopped. The transaction is opened by the shared request-scope dependency inside `with c.begin()`; ending it from a route (`rollback` or `commit`) before the network call makes SQLAlchemy 2.1 raise `Can't operate on closed transaction inside context manager` when the dependency exits (reproduced). Doing it properly changes that dependency and both routes' flow, including the scan route's idempotency and account-lock ordering. Nothing was changed; it needs its own design. |
 | D4 | Pagination: no newest-first or latest endpoint (B10). | Contract change, deferred by the plan until decided. |
 | D5 | `intelligence/agents/redaction.py` stays a 16-line alias (B24). | Removing it touches the NFR-007 traceability row, a boundary test and ADR-031 for no behaviour change. |
 | D6 | `httpx` and `httpx2` are both declared (B25). | Both are used: the provider layer classifies the exceptions of both. Keep. |
