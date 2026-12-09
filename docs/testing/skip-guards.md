@@ -26,9 +26,10 @@ The 23 `SKIPPED` lines were joined into one file and read by both scripts.
 | `test_aws_secret_store_live.py:37` | 1 | `TRACEX_TEST_AWS_SECRET_PREFIX is not set` | credential | credential |
 | `test_github_intake_live.py:52` | 1 | needs `TRACEX_LIVE_GITHUB_APP_ID`, `TRACEX_LIVE_GITHUB_INSTALLATION_ID` and `TRACEX_LIVE_GITHUB_KEY_FILE` | credential | credential |
 
-Measured on `8093161`, both unpiped: `python scripts/report_skips.py <file>` exit 0, credential 23, platform 0,
-version 0, tool 0, unexplained 0. `python scripts/check_skips.py <file>` exit 0, "skipped: 23 (credential 22, tool 0,
-other 1)".
+Measured on `25f7ff0`, both unpiped, over that run's 23 `SKIPPED` lines: `python scripts/report_skips.py <file>` exit 0,
+credential 23, platform 0, version 0, tool 0, unexplained 0. `python scripts/check_skips.py <file>` exit 0, "skipped: 23
+(credential 22, tool 0, other 1)". Both scripts are byte-identical at `8093161` and `25f7ff0` (only the pinning test in
+`test_report_skips.py` changed between them), so the readings hold for the run's own head too.
 
 Two things followed from that. No skip in this run was for a missing tool, so the run did execute the semgrep,
 osv-scanner and sandbox tests. And the gate and the report disagreed about one skip: `test_github_intake_live.py:52`,
@@ -47,7 +48,7 @@ gate's line, which is how the gate counted them before.
 
 | | `python scripts/check_skips.py` on the 23 skips | `python scripts/report_skips.py` on the same file |
 |---|---|---|
-| before, on `8093161` | exit 0, "skipped: 23 (credential 22, tool 0, other 1)" | exit 0, credential 23, tool 0, unexplained 0, total 23 |
+| before, on `25f7ff0` | exit 0, "skipped: 23 (credential 22, tool 0, other 1)" | exit 0, credential 23, tool 0, unexplained 0, total 23 |
 | after, on `7a4cc5f` | exit 0, "skipped: 23 (credential 23, tool 0, other 0)" | exit 0, credential 23, tool 0, unexplained 0, total 23 |
 
 All four readings are the same 23 `SKIPPED` lines, the ones from the run above; only the scripts changed. The total is 23
@@ -77,7 +78,7 @@ job that does not enumerate: every skip there must name a credential or the job 
 | The report counts honestly | `test_the_count_in_brackets_is_the_number_of_tests`, `test_three_of_four_shard_lists_names_the_missing_one`, `test_four_of_four_says_nothing_is_missing`, `test_without_expect_the_count_is_not_claimed` (`test_report_skips.py`) | `[3]` counts as 3 tests, "3 of 4 shard list(s) (missing: 3)", no "missing" at 4 of 4, and "count not checked (no --expect)" without the flag |
 
 Run on `8093161`: `python -m pytest tests/test_report_skips.py tests/test_tool_requirements.py tests/test_check_skips.py -q`,
-28 passed, 0 failed, 0 skipped (27 before the pinning test above was added). Run on `7a4cc5f`, with the gate and the
+28 passed, 0 failed, 0 skipped (27 before the pinning test above was added). Run on `0c316a7`, with the gate and the
 report changed: the same three files, 29 passed, 0 failed, 0 skipped.
 
 ## Not covered by a new test
