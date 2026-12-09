@@ -19,7 +19,7 @@ from tests.test_api_flow import NOW, env, fixture_zip, setup_project  # noqa: F4
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.worker.main import keep_the_lease
 
 _COUNTS = (
@@ -65,7 +65,7 @@ def test_a_lost_claim_stops_the_attempt_and_writes_nothing_after_it(env) -> None
         return True
 
     with pytest.raises(leases.StaleLease):
-        process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, should_stop=should_stop)
+        process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, should_stop=should_stop))
 
     assert at_loss, "the attempt never asked whether it still held the claim"
     after = _state(eng, job)

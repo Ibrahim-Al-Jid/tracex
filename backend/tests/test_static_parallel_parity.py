@@ -19,7 +19,7 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.reviews.static_run import MAX_PARALLELISM, bounded, run_tools
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -131,7 +131,7 @@ def second_db_url(pg_admin_url: str):
 
 def _report(url: str, tmp_path: Path, parallelism: int) -> tuple[str, dict]:
     eng, _w, store, job = _setup(url, tmp_path, "positive")
-    state = process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=parallelism)
+    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=parallelism))
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
     eng.dispose()

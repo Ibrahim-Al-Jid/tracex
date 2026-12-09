@@ -207,7 +207,7 @@ def test_m5_a_partial_review_never_reports_a_full_one():
 from tests.test_d6_recovery import _plain_world  # noqa: E402
 
 from tracex.intelligence.tools.registry import load_registry  # noqa: E402
-from tracex.modules.reviews.pipeline import process_job  # noqa: E402
+from tracex.modules.reviews.pipeline import Attempt, process_job  # noqa: E402
 
 
 def _stage_states(eng):
@@ -223,7 +223,7 @@ def _seam_none():
 
 def test_m1_a_completed_run_on_the_empty_tools_path_has_no_open_stage(fresh_db_url, tmp_path):
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
-    state = process_job(eng, job, store, load_registry(), load_limits(), tmp_path, NOW, specialists=_seam_none())
+    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), tmp_path, NOW, specialists=_seam_none()))
     assert state == "completed"
     states = _stage_states(eng)
     assert set(states) == set(stages.STAGE_IDS)
@@ -239,7 +239,7 @@ def test_m1_a_failure_after_analysis_leaves_no_running_stage(fresh_db_url, tmp_p
         raise ValueError("boom inside publish")
 
     monkeypatch.setattr(pipeline, "_publish", broken)
-    state = process_job(eng, job, store, load_registry(), load_limits(), tmp_path, NOW, specialists=_seam_none())
+    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), tmp_path, NOW, specialists=_seam_none()))
     assert state.startswith("failed")
     states = _stage_states(eng)
     assert not {s for s, v in states.items() if v in ("queued", "running")}, states
