@@ -1,6 +1,6 @@
 # ADR-046: An installation is connected by the person who owns it
 
-Status: **accepted** (8 Dec 2026). `modules/github_intake/oauth.py`, `api/routes_github.py`, migration-free.
+Status: **accepted** (8 Dec 2026). `modules/github_intake/oauth.py`, `api/routes/github.py`, migration-free.
 
 ## Context
 The install flow ended at a callback carrying a numeric `installation_id` that GitHub had echoed back with the state.
