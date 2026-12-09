@@ -11,7 +11,7 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import stats
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or 
 
 def test_each_tool_run_leaves_one_resource_usage_row_and_stats_reports_it(fresh_db_url, tmp_path):
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    assert process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)) == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT task_id, tool_calls, elapsed_ms, bytes FROM resource_usage ORDER BY task_id")).all()
         # one row per tool that ran: gitleaks reads every file, semgrep reads the JavaScript (PR 3)

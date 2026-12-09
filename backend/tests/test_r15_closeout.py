@@ -21,7 +21,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 CANARY = "TXCANARY-model-echo-9271"
 
@@ -45,7 +45,7 @@ def _run_zip(env, data, script, key, *, seam_kw=None, seen=None):  # noqa: F811
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     seam = SpecialistSeam(_generate_for(script, seen), RunModel("fake", "m"), share_code=True, **(seam_kw or {}))
-    state = process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam)
+    state = process_job(Attempt(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam))
     return eng, a, pid, sid, state
 
 
@@ -146,7 +146,7 @@ def _seam(script, calls: Counter, *, raise_for=None, share_code=True):
 
 
 def _run(eng, job, store, seam):
-    return process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, specialists=seam)
+    return process_job(Attempt(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, specialists=seam))
 
 
 def _stop_after(monkeypatch, allowed: int) -> list[int]:
