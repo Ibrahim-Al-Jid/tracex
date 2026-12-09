@@ -215,6 +215,11 @@ ANY_LANGUAGE = "any"
 
 
 def file_sha256(path: Path) -> str:
+    """The digest of a file's bytes, the same one the snapshot inventory records for it.
+
+    This module owns it: a capability manifest's rules digests and the report's snippet proof have to hash bytes the
+    same way, so the review module imports this function instead of keeping a second copy of it.
+    """
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
