@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -32,6 +33,11 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "security.md"
 SECTION = "coverage-matrix"
 OPEN_MARKER = f"<!-- generated: {SECTION} -->"
+
+#: The ecosystems the catalogue is written against, read from the file that defines them, so a new one is one edit there.
+ECOSYSTEMS = frozenset(
+    entry["id"] for entry in json.loads((ROOT / "engine" / "ecosystems.json").read_text(encoding="utf-8"))["ecosystems"]
+)
 CLOSE_MARKER = f"<!-- /generated: {SECTION} -->"
 
 # The registry imports the backend package; a plain checkout has it under backend/src rather than installed.
@@ -68,6 +74,19 @@ def _count(number: int, singular: str, plural: str) -> str:
     return f"{number} {singular if number == 1 else plural}"
 
 
+def _ecosystem_of(check: dict) -> str:
+    """The ecosystem a capability belongs to, from the segment of its id that names one, or "unmapped".
+
+    A record does not carry an ecosystem field: its id does, because a capability is one concept in one ecosystem or
+    language (``CAP-WK-002-npm-lockfile``). Reading the id segment is therefore the record's own answer and not a guess,
+    and a capability whose id names no ecosystem is counted as unmapped rather than assumed to be one.
+    """
+    for segment in check["id"].split("-"):
+        if segment in ECOSYSTEMS:
+            return segment
+    return "unmapped"
+
+
 def render(registry: Registry) -> str:
     """The section body, as text, without the markers. Deterministic: same registry, same bytes."""
     checks = sorted(registry.capabilities.values(), key=lambda c: (c["weakness_id"], c["id"]))
@@ -80,10 +99,22 @@ def render(registry: Registry) -> str:
     lines = [PREAMBLE]
     lines.append("### Summary")
     lines.append("")
+    # The four numbers, never one on its own. A single number is what a catalogue grows to hit: a hundred of something
+    # says nothing about how much of it can produce a finding a reviewer can trust, so the concept count, the capability
+    # count, the supported count and the per-language and per-ecosystem coverage are reported together and always.
+    supported = states.get("supported", 0)
+    lines.append(f"- {_count(len(weaknesses), 'concept', 'concepts')}, {_count(len(checks), 'capability', 'capabilities')}, "
+                 f"{_count(supported, 'supported capability', 'supported capabilities')}.")
     lines.append(f"- {_count(len(checks), 'check', 'checks')} over {_count(len(weaknesses), 'weakness', 'weaknesses')}, "
                  f"using {_count(len(tools), 'tool', 'tools')}.")
     lines.append(f"- Support states: {_cells([f'{state} {count}' for state, count in sorted(states.items())])}.")
     lines.append(f"- Languages: {_cells([f'{language} {count}' for language, count in sorted(languages.items())])}.")
+    ecosystems = Counter(_ecosystem_of(check) for check in checks)
+    unmapped = ecosystems.pop("unmapped", 0)
+    line = f"- Ecosystems: {_cells([f'{eco} {count}' for eco, count in sorted(ecosystems.items())])}"
+    if unmapped:
+        line += f", and {unmapped} not tied to one ecosystem"
+    lines.append(line + ".")
     lines.append(f"- Tools: {_cells([f'{tool} {count}' for tool, count in sorted(tools.items())])}.")
     missing = sorted(set(registry.weaknesses) - weaknesses)
     if missing:
@@ -91,15 +122,16 @@ def render(registry: Registry) -> str:
     lines.append("")
     lines.append("### Checks")
     lines.append("")
-    lines.append("| Check | Weakness | Languages | Frameworks | Tool | Support state | Evidence required |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("| Check | Weakness | Languages | Frameworks | Tool | Support state | Can validate | Evidence required |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     for check in checks:
         tool = registry.tools.get(check["tool_id"], {})
         version = check.get("tool_version") or tool.get("version") or ""
-        lines.append("| {id} | {weakness} | {languages} | {frameworks} | {tool} | {state} | {evidence} |".format(
+        lines.append("| {id} | {weakness} | {languages} | {frameworks} | {tool} | {state} | {validates} | {evidence} |".format(
             id=check["id"], weakness=check["weakness_id"], languages=_cells(check["languages"]),
             frameworks=_cells(check.get("frameworks", [])), tool=f"{check['tool_id']} {version}".strip(),
-            state=check["support_state"], evidence=_cells(check.get("evidence_requirements", []))))
+            state=check["support_state"], validates="yes" if check["support_state"] == "supported" else "no",
+            evidence=_cells(check.get("evidence_requirements", []))))
     lines.append("")
     lines.append("### Limitations")
     lines.append("")
