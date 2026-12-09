@@ -232,7 +232,7 @@ def process_job(attempt: Attempt) -> str:
         raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
     clock = clock or (lambda: now)
     parallelism = tool_parallelism(parallelism, limits)
-    stage = "ingest"
+    stage = stages.INGEST
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
         # the run as failed. Raised from outside, it escaped the worker's loop and the job came back for ever.
@@ -248,7 +248,7 @@ def process_job(attempt: Attempt) -> str:
             recovery.require_not_cancelled(c, job)
             _set_run(c, job, "running", now)
             _ensure_stages(c, job)
-            _stage(c, job, "ingest", "running", now)
+            _stage(c, job, stages.INGEST, "running", now)
             ctx = c.execute(
                 text("SELECT s.id AS scope_id, s.asset_id, av.id AS av_id, av.object_key, av.object_version, av.digest "
                      "FROM run_scopes s JOIN artifacts a ON a.asset_id=s.asset_id AND a.project_id=s.project_id "
@@ -273,10 +273,10 @@ def process_job(attempt: Attempt) -> str:
             with engine.begin() as c:
                 leases.require_current(c, job)
                 recovery.require_not_cancelled(c, job)
-                _stage(c, job, "ingest", "completed", now)
-                _stage(c, job, "static_analysis", "running", now)
+                _stage(c, job, stages.INGEST, "completed", now)
+                _stage(c, job, stages.STATIC_ANALYSIS, "running", now)
                 checkpoint = recovery.committed(c, job, recovery.UNIT_STATIC_ANALYSIS)
-            stage = "static_analysis"  # the stage a failure inside this block is recorded against
+            stage = stages.STATIC_ANALYSIS  # the stage a failure inside this block is recorded against
 
             def cancelled() -> bool:
                 """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock."""
@@ -362,11 +362,11 @@ def process_job(attempt: Attempt) -> str:
                 recovery.require_not_cancelled(c, job)
                 # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
                 # later in the run can never leave it "running".
-                _stage(c, job, "static_analysis", "skipped" if no_files else "completed", now,
+                _stage(c, job, stages.STATIC_ANALYSIS, "skipped" if no_files else "completed", now,
                        "no_applicable_files" if no_files else "static_checks_failed" if tool_failures else None)
-                _stage(c, job, "specialist_analysis", "running" if specialists else "skipped", now,
+                _stage(c, job, stages.SPECIALIST_ANALYSIS, "running" if specialists else "skipped", now,
                        None if specialists else "model_not_configured")
-            stage = "specialist_analysis"
+            stage = stages.SPECIALIST_ANALYSIS
             _require_claim(should_stop)  # a claim lost during the static stage stops before the model work starts
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
@@ -379,9 +379,9 @@ def process_job(attempt: Attempt) -> str:
             with engine.begin() as c:
                 leases.require_current(c, job)
                 recovery.require_not_cancelled(c, job)
-                _stage(c, job, "specialist_analysis", spec.stage_state, now, spec.stage_reason)
-                _stage(c, job, "validation", "running", now)
-            stage = "validation"  # the policy, the reviewer and the model units run here: their failures belong to it
+                _stage(c, job, stages.SPECIALIST_ANALYSIS, spec.stage_state, now, spec.stage_reason)
+                _stage(c, job, stages.VALIDATION, "running", now)
+            stage = stages.VALIDATION  # the policy, the reviewer and the model units run here: their failures belong to it
             analysis = validate(engine, job, specialists, budget, limits, spec, reg=reg, snap_root=snap.root, files=files,
                                 index=index, known_obs=known_obs, now=now, should_stop=stop, eligible_paths=eligible)
             if analysis.cancelled:
@@ -878,11 +878,11 @@ def _publish(engine: Engine, job: leases.ClaimedJob, pub: Publication) -> str:
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
         # an empty static-analysis stage into a completed one.
         # static_analysis and specialist_analysis were made terminal by their own stages, before this one began
-        _stage(c, job, "validation", "completed", now)
+        _stage(c, job, stages.VALIDATION, "completed", now)
         # An agent row still open now belongs to a dead generation; a published run shows none of them as running (H2).
         c.execute(text("UPDATE agent_runs SET state='failed', reason='internal_error', ended_at=:n, updated_at=:n "
                        "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"), {"n": now, "p": p, "r": r})
-        _stage(c, job, "report", "completed", now)
+        _stage(c, job, stages.REPORT, "completed", now)
         # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
         # this body and never recomputes it from live tables. The named inapplicable checks are kept from report-0 next
         # to the coverage records: a consumer that only wants to know what was not checked should not have to filter them
