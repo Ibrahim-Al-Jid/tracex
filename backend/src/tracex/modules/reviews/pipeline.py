@@ -820,7 +820,7 @@ def _publish(engine: Engine, job: leases.ClaimedJob, pub: Publication) -> str:
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
                 {"p": p, "r": r, "s": scope, "k": rec_ag["check_id"], "st": rec_ag["state"], "re": rec_ag["reason"],
                  "e": rec_ag["eligible_count"], "rv": rec_ag["reviewed_count"]})
-        unit_rows: list[Any] = []
+        unit_rows: Sequence[Any] = []
         if outcomes:
             unit_rows = c.execute(
                 text("SELECT check_id, state, reason, eligible_count, reviewed_count FROM coverage_records "
