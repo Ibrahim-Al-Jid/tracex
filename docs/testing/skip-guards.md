@@ -44,7 +44,7 @@ environment has to be given.
 The gate no longer keeps a pattern list. `scripts/check_skips.py` loads `scripts/report_skips.py` and asks it for the
 class of every reason, so one classifier serves both scripts and a reason cannot be read two ways. A `tool` class still
 fails the job; credential, platform, version and unexplained are counted and pass, the last three as "other" on the
-gate's line, which is how the gate counted them before.
+gate's line, which is how the gate counted them before. The next section makes `unexplained` fail too.
 
 | | `python scripts/check_skips.py` on the 23 skips | `python scripts/report_skips.py` on the same file |
 |---|---|---|
@@ -54,13 +54,37 @@ gate's line, which is how the gate counted them before.
 All four readings are the same 23 `SKIPPED` lines, the ones from the run above; only the scripts changed. The total is 23
 in every one of them, and the gate's "other" is 0 after the change because every reason in that set is a credential.
 
-Two limits of this, stated rather than left out. The gate reads the report's class order, which tests credential first
-and platform and version before tool, so a reason naming both a host property and a tool is classed as the host property
-and passes; no reason in the tree names both. And a reason that matches no class at all is `unexplained`, which the gate
-counts and passes: the tool names are one list now instead of two, but they are still a list, and a fifth tool whose
-wording nobody has seen yet would still pass. That is the shape
-[the 7 December CI record](../records/ci-failures/2026-12-07-tool-tests-that-never-ran.md) names, and `tool-e2e` is the
-job that does not enumerate: every skip there must name a credential or the job fails.
+One limit of this, stated rather than left out. The gate reads the report's class order, which tests credential first and
+platform and version before tool, so a reason naming both a host property and a tool is classed as the host property and
+passes; no reason in the tree names both. The other limit this change left, a reason matching no class being counted and
+passed, is what the next section closes.
+
+## Failing on unexplained
+
+A reason nothing classifies is now a failure too. It was the hole left by the change above: `unexplained` was counted and
+passed, so a fifth tool whose wording no pattern names would still have gone quiet, which is the shape
+[the 7 December CI record](../records/ci-failures/2026-12-07-tool-tests-that-never-ran.md) names. The rule is in
+`scripts/check_skips.py`: `tool` and `unexplained` fail the shard, `credential` passes, and platform and version pass as
+properties of the host.
+
+Measured unpiped, on the same two files before and after:
+
+| file | before, on `c64468a` | after, on the head of `be-04-check-skips-rana` |
+|---|---|---|
+| the 23 `SKIPPED` lines of the green run | exit 0, "skipped: 23 (credential 23, tool 0, other 0)" | exit 0, "skipped: 23 (credential 23, tool 0, other 0, unexplained 0)" |
+| one unexplained and one platform reason | exit 0, "skipped: 2 (credential 0, tool 0, other 2)" | exit 1, "skipped: 2 (credential 0, tool 0, other 1, unexplained 1)" plus "UNEXPLAINED SKIP: SKIPPED [1] <file>:5: the fixture server was not reachable in time" |
+
+The second file is two lines: `SKIPPED [1] <file>:5: the fixture server was not reachable in time`, which nothing
+classifies, and `SKIPPED [1] <file>:9: requires Linux and a POSIX shell`, which is a platform reason and still passes.
+That is why "other" is 1 on that line and only the unexplained one is printed as a failing skip.
+
+Why this cannot turn a green run red today: the green run has 0 unexplained skips, in the table at the top of this page
+and in `report_skips.py`'s own count over the same file (unexplained 0 of 23). The rule only bites on a reason nobody has
+classified, which is the case it exists for.
+
+The printed line changed shape to carry it: "other" is platform and version only, and `unexplained` has its own count, so
+a failing shard's line says which of the two failing classes fired, and every unexplained line is printed with its
+reason.
 
 ## What pins the skip handling
 
@@ -74,15 +98,18 @@ job that does not enumerate: every skip there must name a credential or the job 
 | A rewritten reason still trips the gate | `test_the_skip_gate_still_classifies_every_reason_as_a_tool_skip`, `test_the_skip_gate_still_treats_the_live_reason_as_a_credential`, `test_the_default_root_is_the_one_the_gate_matches` (`test_tool_requirements.py`) | `check_skips.classify` and `report_skips.classify` both return `tool` for each helper reason, and `credential` for the live one |
 | The report classes | `test_each_class_is_recognised`, `test_a_key_and_a_tool_in_one_reason_is_a_credential_skip`, `test_a_reason_nothing_matches_stays_unexplained_and_prints_its_text` (`test_report_skips.py`) | one reason per class, credential tested before tool, and an unmatched reason stays `unexplained` with its text printed |
 | The two classifiers cannot differ | `test_the_report_and_the_gate_classify_every_reason_the_same_way` (`test_report_skips.py`) | over 8 reasons from the green run, no reason classifies differently in the two scripts, and the `TRACEX_LIVE_GITHUB_*` reason is a credential in both |
-| The gate reads the report's classes and keeps no list of its own | `test_the_gate_uses_the_reports_class_and_no_list_of_its_own` (`test_check_skips.py`) | exit 0 and "credential 1, tool 0, other 0" for the `TRACEX_LIVE_GITHUB_*` reason; exit 1 for "trivy is not installed", which the gate's old list did not name; exit 0 and "other 1" for a platform reason and for an unexplained one |
+| The gate reads the report's classes and keeps no list of its own | `test_the_gate_uses_the_reports_class_and_no_list_of_its_own` (`test_check_skips.py`) | exit 0 and "credential 1, tool 0, other 0" for the `TRACEX_LIVE_GITHUB_*` reason; exit 1 for "trivy is not installed", which the gate's old list did not name; exit 0 and "other 1" for a platform reason |
+| An unclassified reason fails the gate | `test_a_reason_nobody_has_classed_fails_the_gate` (`test_check_skips.py`) | exit 1 for a reason nothing matches, where it exited 0 before the rule; "unexplained 2" on the line, and the reason printed as `UNEXPLAINED SKIP` |
 | The report counts honestly | `test_the_count_in_brackets_is_the_number_of_tests`, `test_three_of_four_shard_lists_names_the_missing_one`, `test_four_of_four_says_nothing_is_missing`, `test_without_expect_the_count_is_not_claimed` (`test_report_skips.py`) | `[3]` counts as 3 tests, "3 of 4 shard list(s) (missing: 3)", no "missing" at 4 of 4, and "count not checked (no --expect)" without the flag |
 
 Run on `8093161`: `python -m pytest tests/test_report_skips.py tests/test_tool_requirements.py tests/test_check_skips.py -q`,
 28 passed, 0 failed, 0 skipped (27 before the pinning test above was added). Run on `0c316a7`, with the gate and the
-report changed: the same three files, 29 passed, 0 failed, 0 skipped.
+report changed: the same three files, 29 passed, 0 failed, 0 skipped. Run on the head of `be-04-check-skips-rana`, with
+`unexplained` made a failing class: the same three files, 30 passed, 0 failed, 0 skipped.
 
 ## Not covered by a new test
 
 The 4.04 brief asked for focused tests for each corrected bug and each invariant this stage introduces. No test file was
-added in this pass (two tests were added to existing files, the pinning test above and the gate's class test in
-`test_check_skips.py`), by instruction: the three guards above are the existing cover, and this table is the mapping.
+added in this pass (three tests were added to existing files, the pinning test above, the gate's class test and the
+unexplained-reason test in `test_check_skips.py`), by instruction: the three guards above are the existing cover, and
+this table is the mapping.

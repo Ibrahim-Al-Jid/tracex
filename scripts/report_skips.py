@@ -14,9 +14,9 @@ checked, so a short set is never presented as a complete one.
 Why a report and not a gate. `scripts/check_skips.py` is the gate, and it asks this module for the class of every reason
 rather than keeping a list of its own, so the two cannot read one skip two ways: that is how the gate came to file a
 credential skip under "other" while this report called it a credential (`docs/testing/skip-guards.md`). The gate still
-fails only on a `tool` class, and this module is where the real set is printed: every skip, its file and line, its
-reason, and a class, with anything nothing matches named as unexplained and its text shown rather than folded into a
-neighbouring class.
+fails on a `tool` class and on an `unexplained` one, and this module is where the real set is printed: every skip, its
+file and line, its reason, and a class, with anything nothing matches named as unexplained and its text shown rather
+than folded into a neighbouring class.
 
 The classes, tested in this order:
 

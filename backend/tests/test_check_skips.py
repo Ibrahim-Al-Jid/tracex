@@ -1,4 +1,5 @@
-"""scripts/check_skips.py tells a skip for a missing credential from a skip for a missing tool."""
+"""scripts/check_skips.py tells a skip for a missing credential from a skip for a missing tool, and fails one for a
+reason nothing has classified."""
 
 from __future__ import annotations
 
@@ -41,11 +42,20 @@ def test_the_gate_uses_the_reports_class_and_no_list_of_its_own(tmp_path: Path, 
     assert "credential 1, tool 0, other 0" in capsys.readouterr().out
     # A tool the old list did not name either (gitleaks, trivy) fails, because the report's tool pattern names it.
     assert _run(tmp_path, "SKIPPED [2] tests/t.py:7: trivy is not installed\n") == 1
-    # platform, version and unexplained are counted as "other" and pass, as before.
+    # A platform reason is a property of the host, is counted as "other", and passes.
     assert _run(tmp_path, "SKIPPED [1] tests/w.py:1: requires Linux and a POSIX shell\n") == 0
     assert "other 1" in capsys.readouterr().out
-    assert _run(tmp_path, "SKIPPED [1] tests/u.py:2: the fixture server was not reachable in time\n") == 0
-    assert "other 1" in capsys.readouterr().out
+
+
+def test_a_reason_nobody_has_classed_fails_the_gate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # It exited 0 until this rule changed: an unclassified reason was counted as "other" and passed. A reason nothing
+    # matches is the shape of a tool whose wording no pattern names, which is how gitleaks and trivy skips passed, so it
+    # now fails the way a tool skip does and the reason is printed with the line that carried it.
+    reason = "the fixture server was not reachable in time"
+    assert _run(tmp_path, f"SKIPPED [2] tests/u.py:5: {reason}\n") == 1
+    out = capsys.readouterr().out
+    assert "skipped: 2 (credential 0, tool 0, other 0, unexplained 2)" in out
+    assert f"UNEXPLAINED SKIP: SKIPPED [2] tests/u.py:5: {reason}" in out
 
 
 def test_no_skips_and_an_unreadable_file(tmp_path: Path) -> None:
