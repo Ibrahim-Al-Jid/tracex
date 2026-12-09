@@ -31,7 +31,7 @@ behaviour except the secret store fix listed first.
    session secret as not rotatable once secrets are stored. The AWS store option avoids the problem.
 2. **Unpinned base images.** `backend/Dockerfile` uses `python:3.12-slim`; the compose file and CI use `postgres:16`
    and an nginx tag. A tag moves. Pin by digest once the staging host exists, and let a dated PR move the digest.
-   The images are now scanned (`scripts/image_scan.sh`, CI job `image-scan`, report only; see `image-scan.md`), which
+   The images are now scanned (`scripts/image_scan.sh`, CI job `image-scan`, report only; the `image-scan` job prints the findings and fails nothing), which
    shows what a pin would be worth: the first run listed fixable HIGH and CRITICAL findings in all four, the
    most in `nginx:1.27-alpine`, which the web image has since left for `1.30-alpine`. The scan does not pin anything.
    The tools themselves (Semgrep, OSV-Scanner, the advisory snapshot) are already pinned and checked in CI.
