@@ -7,7 +7,11 @@ tree holds. This is that check. It is strict: a stale reference fails the job, i
 Two kinds of reference are read, and only the ones that make a checkable claim:
 
 * a Markdown link with a relative target (``[text](foundation/known-gaps.md)``), resolved against the file it is in;
-* an inline code span that starts at a repository root (``docs/adr/README.md``, ``apps/web``, ``engine/tools``).
+* an inline code span that starts at a repository root (``docs/adr/README.md``, ``apps/web``, ``engine/tools``);
+* a bare document path in prose, with no backticks around it (``see docs/foundation/docker.md``). A path a reader is
+  told to open is a claim whether or not it was marked up as code, and the reference that was wrong when this rule was
+  added was exactly that: a page pointing at a document that did not exist, in plain prose, which the first two kinds
+  could not see. Only ``.md`` is read this way, so a sentence about a folder or a module is not turned into a claim.
 
 A third claim is read: a JSON block under a ``### CAP-<id>`` heading inside the ``<!-- record-blocks: current -->``
 region is that check's record as it stands, so it is parsed and compared with ``engine/checks/<id>/check.json``. A block
@@ -90,6 +94,9 @@ INLINE_CODE = re.compile(r"`([^`\n]+)`")
 LINK = re.compile(r"\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 LINK_DEFINITION = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.MULTILINE)
 FENCE = re.compile(r"^\s*(```|~~~)")
+#: A document path written in prose, with no markup: `docs/foundation/docker.md`. Only a `.md` path that starts at a
+#: repository root is read, which is the shape a page uses when it tells the reader where to look next.
+BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|engine|scripts|configs|contracts|loadtest|analyzer-runtime)/[\w./-]+\.md)(?![\w/])")
 
 
 class Problem:
@@ -293,6 +300,11 @@ def check_file(root: Path, path: Path) -> list[Problem]:
             for token in re.split(r"[\s,()\[\]]+", span):
                 if is_checkable(token) and not resolves(root, strip_decorations(token)):
                     problems.append(Problem(rel, number, token, "named path does not exist"))
+        # A document path in plain prose is the same claim as one in backticks, and the one this check used to miss.
+        prose = LINK.sub(" ", LINK_DEFINITION.sub(" ", INLINE_CODE.sub(" ", line)))
+        for token in BARE_DOC.findall(prose):
+            if not resolves(root, strip_decorations(token)):
+                problems.append(Problem(rel, number, token, "named path does not exist (bare prose path)"))
     return problems
 
 
