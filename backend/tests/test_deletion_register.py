@@ -27,6 +27,21 @@ CLASSIFICATIONS = {"production-dead", "unreachable", "superseded", "plan-drift"}
 PROBES = {"definition", "file", "text"}
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
+#: Prose that can only be true while the table records no removal. The first group speaks about the register as a
+#: whole; the second describes a row that has not been removed yet, so it is only read when no row is still pending.
+#: A sentence written for an empty register outlived two removals once, which is why the prose is read at all.
+CLAIMS_WHILE_NOTHING_IS_REMOVED = (
+    "nothing in this register has been removed yet",
+    "nothing has been removed yet",
+    "no removal has landed",
+    "no row has been removed",
+)
+CLAIMS_WHILE_A_ROW_IS_PENDING = (
+    "still to be met",
+    "must be green first",
+    "awaits the condition",
+)
+
 
 def _git(*args: str) -> str:
     """A git command's stdout, or an empty string when git cannot answer."""
@@ -175,6 +190,36 @@ def test_no_row_is_stale() -> None:
             continue
         assert COMMIT.match(commit), f"{label}: removing commit {commit!r} is neither pending, git:removal nor a SHA"
         assert not present, f"{label}: marked removed at {commit} but the symbol is still in the tree"
+
+
+def _records_a_removal(row: dict[str, str]) -> bool:
+    """Whether the row says its symbol is gone: a commit found in history, or one written into the cell."""
+    if row["Classification"] == "plan-drift":
+        return False
+    commit = row["Removing commit"].strip()
+    return commit == "git:removal" or bool(COMMIT.match(commit))
+
+
+def test_the_prose_agrees_with_the_table_about_what_has_been_removed() -> None:
+    """The table is the record and the prose around it is written by hand, so the prose is read against the table.
+
+    A paragraph saying nothing had been removed survived the day both removals landed, because the staleness check
+    reads rows and no check read sentences. These are the sentences that stop being true at the first removal; a claim
+    about a single row's condition is only read once no row is pending, because then it cannot be true of any row.
+    """
+    rows = _rows()
+    removed = [row for row in rows if _records_a_removal(row)]
+    if not removed:
+        return
+    pending = [row for row in rows if row["Removing commit"].strip() == "pending"]
+    text = REGISTER.read_text(encoding="utf-8").lower()
+    claims = list(CLAIMS_WHILE_NOTHING_IS_REMOVED)
+    if not pending:
+        claims += list(CLAIMS_WHILE_A_ROW_IS_PENDING)
+    contradicted = [claim for claim in claims if claim in text]
+    assert not contradicted, (
+        f"the register's prose still says {contradicted}, while rows {', '.join(r['#'] for r in removed)} record a "
+        f"removal and {len(pending)} row(s) are pending: the prose and the table disagree")
 
 
 def test_the_register_lives_beside_the_endpoint_matrix() -> None:
