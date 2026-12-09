@@ -25,6 +25,7 @@ from tracex.deterministic.plan import ScanPlan
 from tracex.engine import recovery
 from tracex.infrastructure.jobs import leases
 from tracex.modules.ingestion.snapshot import SnapshotFile
+from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 
 
@@ -117,11 +118,9 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
     files = {f.path: f for f in snap.files}
     with engine.begin() as c:
         leases.require_current(c, job)
-        recovery.require_not_cancelled(c, job)
-        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
-                          {"p": job.project_id, "r": job.run_id, "s": stage_rows.STATIC_ANALYSIS}).scalar_one()
-        scope = c.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
-                          {"p": job.project_id, "r": job.run_id}).scalar_one()
+        runs.require_not_cancelled(c, job.run_id)
+        stage = stage_rows.stage_run_id(c, job.project_id, job.run_id, stage_rows.STATIC_ANALYSIS)
+        scope = runs.scope_id(c, job.project_id, job.run_id)
         for res in results:
             # The config digest is the tool plus every check this run can report on, each by its own digest (C2): a
             # check owns its rules, so a run is identified by its checks rather than by the folder they used to share.

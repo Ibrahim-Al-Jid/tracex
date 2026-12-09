@@ -20,15 +20,18 @@ from tracex.deterministic.adjudicate.risk import POLICY_VERSION as POLICY_VERSIO
 from tracex.deterministic.adjudicate.risk import assess
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.plan import ScanPlan
-from tracex.engine import recovery
 from tracex.engine.stages.validation import Analysis
 from tracex.engine.units import UnitOutcome
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
+from tracex.modules.assets import service as assets
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_index
 from tracex.modules.findings import lifecycle, service
-from tracex.modules.reviews import projection
+from tracex.modules.inventory import service as inventory
+from tracex.modules.model_connections import selection as connection_selection
+from tracex.modules.projects import service as projects
+from tracex.modules.reviews import projection, report, runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews.coverage import compute_coverage
 from tracex.modules.reviews.snippets import attach_snippets
@@ -68,11 +71,7 @@ def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any
     therefore tell "no model was configured", "a model ran and spent this much", and "the model was unreachable" (the
     fallbacks list) apart without reading a log.
     """
-    row = c.execute(
-        text("SELECT mc.id AS connection_id, mc.provider, rb.calls, rb.charged_tokens, rb.stopped "
-             "FROM review_runs r LEFT JOIN model_connections mc ON mc.id=r.model_connection_id "
-             "LEFT JOIN review_budgets rb ON rb.project_id=r.project_id AND rb.run_id=r.id "
-             "WHERE r.project_id=:p AND r.id=:r"), {"p": project_id, "r": run_id}).one()
+    row = connection_selection.run_summary(c, project_id=project_id, run_id=run_id)
     models = c.execute(
         text("SELECT DISTINCT model FROM model_usage WHERE project_id=:p AND run_id=:r AND model IS NOT NULL "
              "ORDER BY model"), {"p": project_id, "r": run_id}).scalars().all()
@@ -124,15 +123,12 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # than the connection default for that reason, and transaction-local, so nothing else inherits it (ADR-035).
         widen_statement_timeout(c, PUBLISH_STATEMENT_TIMEOUT_MS)
         leases.require_current(c, job)
-        recovery.require_not_cancelled(c, job)  # last check before publication
-        snapshot_id = c.execute(
-            text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest,exclusions) "
-                 "VALUES (:p,:a,:d,CAST(:x AS jsonb)) RETURNING id"),
-            {"p": p, "a": ctx.av_id, "d": snap.normalized_digest,
-             "x": json.dumps(plan.exclusions + list(snap.exclusions))}).scalar_one()
+        runs.require_not_cancelled(c, r)  # last check before publication
+        snapshot_id = inventory.record_snapshot(
+            c, project_id=p, artifact_version_id=ctx.av_id, normalized_digest=snap.normalized_digest,
+            exclusions=plan.exclusions + list(snap.exclusions))
         persist_index(c, p, snapshot_id, index)
-        c.execute(text("UPDATE run_scopes SET snapshot_id=:snapshot WHERE project_id=:p AND run_id=:r AND id=:s"),
-                  {"snapshot": snapshot_id, "p": p, "r": r, "s": scope})
+        runs.attach_snapshot(c, p, r, scope, snapshot_id)
         files = {f.path: f for f in snap.files}
         # Clusters and decisions come from the analysis stage (D5), computed over the committed static-analysis
         # rows plus any agent candidates; tool observations were committed with their unit (D6) and are never
@@ -141,14 +137,13 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         rejected_claims = 0
         # The asset declaration the risk policy reads (ADR-036). It is read once, in this transaction, so every finding of
         # the run is assessed against the same declaration, and it is written onto each assessment beside the result.
-        declared = c.execute(text("SELECT exposure,criticality,identifier FROM assets WHERE id=:a AND project_id=:p"),
-                             {"a": ctx.asset_id, "p": p}).first()
+        declared = assets.declaration(c, project_id=p, asset_id=ctx.asset_id)
         exposure = declared.exposure if declared is not None else "unknown"
         criticality = declared.criticality if declared is not None else "unknown"
         # The names the paper shows are recorded here, at scan time, and never read back from these tables: a project
         # renamed next month must not change what last month's report says it was.
         asset_name = declared.identifier if declared is not None else None
-        project_name = c.execute(text("SELECT name FROM projects WHERE id=:p"), {"p": p}).scalar_one_or_none()
+        project_name = projects.name_of(c, project_id=p)
         history, previous_run = lifecycle.load_history(c, p, ctx.asset_id, r)
         # One finding row per fingerprint, as the unique key says. A rejected model-only claim is not a finding (L1), so
         # it gets no finding row either.
@@ -178,15 +173,12 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                 else:  # tool observations are already committed with the static-analysis unit (D6)
                     obs_id = obs["observation_id"]
                     tool_run_id = obs["tool_run"]
-                ev_row = c.execute(
-                    text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,"
-                         "provenance,source_kind) VALUES (:p,:r,:s,:a,CAST(:loc AS jsonb),:d,CAST(:pv AS jsonb),"
-                         ":sk) RETURNING id"),
-                    {"p": p, "r": r, "s": scope, "a": ctx.av_id, "loc": json.dumps(loc), "d": files[loc["path"]].digest,
-                     "sk": "agent_observation" if agent_obs else "tool_observation",
-                     "pv": json.dumps({"tool_run_id": None if agent_obs else str(tool_run_id), "observation_id": str(obs_id),
-                                       "rule_id": obs["rule_id"]})}
-                ).scalar_one()
+                ev_row = service.add_evidence(
+                    c, project_id=p, run_id=r, scope_id=scope, artifact_version_id=ctx.av_id, locator=loc,
+                    content_digest=files[loc["path"]].digest,
+                    source_kind="agent_observation" if agent_obs else "tool_observation",
+                    provenance={"tool_run_id": None if agent_obs else str(tool_run_id), "observation_id": str(obs_id),
+                                "rule_id": obs["rule_id"]})
                 ev_ids.append(ev_row)
                 ev_entries.append({"id": str(ev_row), "locator": loc, "content_digest": files[loc["path"]].digest,
                                    "source_kind": "agent_observation" if agent_obs else "tool_observation"})
@@ -331,7 +323,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         counts: dict[str, int] = {}
         for rec_ in coverage_records:
             counts[rec_["state"]] = counts.get(rec_["state"], 0) + 1
-        scan_id = c.execute(text("SELECT review_id FROM review_runs WHERE id=:r"), {"r": r}).scalar_one()
+        scan_id = runs.scan_id(c, r)
         # nothing had anything to run on: every registered check was not applicable, or declared its own skip (no
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
         # an empty static-analysis stage into a completed one.
@@ -352,9 +344,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # budgets and the limits digest - and nothing read it back. The report carries it, so a reader can check a
         # finding against the versions and limits that produced it, and an export keeps it with the report it explains
         # instead of leaving the provenance in a table nobody queries.
-        manifest_row = c.execute(
-            text("SELECT id, schema_version, classifier_version, versions, budgets, config_digest "
-                 "FROM run_manifests WHERE project_id=:p AND run_id=:r"), {"p": p, "r": r}).mappings().first()
+        manifest_row = runs.manifest(c, project_id=p, run_id=r)
         manifest_ref = None if manifest_row is None else {
             "id": str(manifest_row["id"]), "schema_version": manifest_row["schema_version"],
             "classifier_version": manifest_row["classifier_version"], "versions": manifest_row["versions"],
@@ -396,16 +386,8 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # generated, and its number among that project's reports for that day. The project row is locked first so two
         # publishes for one project serialise instead of reading the same highest number; the unique index on
         # (project_id, report_date, ordinal) is the backstop. A publish that fails rolls back, so it consumes no number.
-        report_date = now.date()
-        c.execute(text("SELECT id FROM projects WHERE id=:p FOR UPDATE"), {"p": p})
-        ordinal = c.execute(
-            text("SELECT coalesce(max(ordinal), 0) + 1 FROM reports WHERE project_id=:p AND report_date=:d"),
-            {"p": p, "d": report_date}).scalar_one()
-        c.execute(  # unique per run: a duplicate publication raises instead of replacing
-            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
-                 "VALUES (:p,:r,:v,:d,:ref,:rd,:o)"),
-            {"p": p, "r": r, "v": REPORT_SCHEMA_VERSION, "d": digest, "ref": "inline:" + body,
-             "rd": report_date, "o": ordinal})
+        report.store(c, project_id=p, run_id=r, schema_version=REPORT_SCHEMA_VERSION, digest=digest, body=body,
+                     report_date=now.date())
         # manifest_id is left as it is: it is the record of the pinned limits and versions this run used.
         set_run(c, job, "partial" if partial else "completed", now, terminal=True)
         leases.finish(c, job, "succeeded")

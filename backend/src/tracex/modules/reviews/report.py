@@ -28,6 +28,25 @@ _SEVERITY_ORDER = {severity: rank for rank, severity in enumerate(_SEVERITIES)}
 _LEGACY_SNIPPET_NOTICE = "Older code blocks were withheld because their redaction cannot be verified. Run a new review to view code."
 
 
+def store(conn: Connection, *, project_id: Any, run_id: Any, schema_version: Any, digest: str, body: str,
+          report_date: Any) -> None:
+    """Store one published report body, under the next number for that project and day.
+
+    The project row is locked first so two publishes for one project serialise instead of reading the same highest
+    number; the unique index on (project_id, report_date, ordinal) is the backstop. A publish that fails rolls back, so
+    it consumes no number.
+    """
+    conn.execute(text("SELECT id FROM projects WHERE id=:p FOR UPDATE"), {"p": project_id})
+    ordinal = conn.execute(
+        text("SELECT coalesce(max(ordinal), 0) + 1 FROM reports WHERE project_id=:p AND report_date=:d"),
+        {"p": project_id, "d": report_date}).scalar_one()
+    conn.execute(  # unique per run: a duplicate publication raises instead of replacing
+        text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+             "VALUES (:p,:r,:v,:d,:ref,:rd,:o)"),
+        {"p": project_id, "r": run_id, "v": schema_version, "d": digest, "ref": _PREFIX + body,
+         "rd": report_date, "o": ordinal})
+
+
 class ReportIntegrity(DomainError):
     code = "report_integrity"
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import Connection, text
 
@@ -115,6 +116,15 @@ def heartbeat(conn: Connection, job: ClaimedJob, now: datetime, lease_seconds: i
         text("UPDATE jobs SET heartbeat_at=:now, lease_until=:u WHERE id=:id"),
         {"now": now, "u": now + timedelta(seconds=lease_seconds), "id": job.job_id},
     )
+
+
+def fail_by_id(conn: Connection, job_id: Any) -> None:
+    """Close a job that will never run again, by its id, in the transaction that decided so.
+
+    The exhausted-job path has no claim to check: the claim it is looking at is the one that ran out of attempts, and
+    the row is being closed by the process that made the last attempt.
+    """
+    conn.execute(text("UPDATE jobs SET state='failed', lease_until=NULL WHERE id=:id"), {"id": job_id})
 
 
 def finish(conn: Connection, job: ClaimedJob, state: str) -> None:

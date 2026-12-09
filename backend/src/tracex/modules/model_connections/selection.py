@@ -52,6 +52,19 @@ def pin_for_scan(conn: Connection, account_id: Any, connection_id: str | None) -
     return SelectedConnection(row.id, row.provider)
 
 
+def run_summary(conn: Connection, *, project_id: Any, run_id: Any) -> Any:
+    """The connection a run pinned and what the review's budget row says it spent.
+
+    One statement joining the connection the run named with the run's own budget row, so the report's model block is
+    read from the two owners rather than from the engine's SQL.
+    """
+    return conn.execute(
+        text("SELECT mc.id AS connection_id, mc.provider, rb.calls, rb.charged_tokens, rb.stopped "
+             "FROM review_runs r LEFT JOIN model_connections mc ON mc.id=r.model_connection_id "
+             "LEFT JOIN review_budgets rb ON rb.project_id=r.project_id AND rb.run_id=r.id "
+             "WHERE r.project_id=:p AND r.id=:r"), {"p": project_id, "r": run_id}).one()
+
+
 def pinned_for_run(engine: Engine, project_id: Any, run_id: Any) -> ModelConnection | None:
     """The connection this run recorded, in the shape the gateway takes, or None for a deterministic-only run.
 

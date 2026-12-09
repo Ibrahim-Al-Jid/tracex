@@ -47,7 +47,6 @@ from tracex.agents.models.contracts import (
 )
 from tracex.agents.models.gateway import ModelUsageRecord
 from tracex.agents.runtime import TaskOutcome
-from tracex.engine import recovery
 from tracex.engine.recovery import RunCancelled
 from tracex.engine.state import (
     cancel_agent_run,
@@ -58,6 +57,7 @@ from tracex.engine.state import (
 )
 from tracex.infrastructure.jobs import leases
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
+from tracex.modules.reviews import runs
 
 log = logging.getLogger(__name__)
 
@@ -140,7 +140,7 @@ def run_model_unit(engine: Engine, job: leases.ClaimedJob, scope_id: Any, unit: 
     checkpoint_id = unit_checkpoint_id(unit.key)
     with engine.begin() as conn:
         leases.require_current(conn, job)
-        recovery.require_not_cancelled(conn, job)  # a cancel that landed before the dispatch is not spent on
+        runs.require_not_cancelled(conn, job.run_id)  # a cancel that landed before the dispatch is not spent on
     committed = load_committed(engine, job, checkpoint_id)
     if committed is not None:
         outcome, _row = committed

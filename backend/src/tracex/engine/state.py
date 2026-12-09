@@ -25,6 +25,8 @@ from tracex.agents.models.contracts import StaticFallback
 from tracex.agents.runtime import TaskOutcome
 from tracex.engine import recovery
 from tracex.infrastructure.jobs import leases
+from tracex.modules.reviews import runs
+from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews.stages import SPECIALIST_ANALYSIS
 from tracex.seam import ReviewerOutput
 
@@ -76,8 +78,7 @@ def record_agent_run(engine: Engine, job: leases.ClaimedJob, stage_id: str, agen
         leases.require_current(c, job)
         if run_id is None:
             unit = unit_id or f"d5:{agent}:{task_key}"
-            stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
-                              {"p": job.project_id, "r": job.run_id, "s": stage_id}).scalar_one()
+            stage = stage_rows.stage_run_id(c, job.project_id, job.run_id, stage_id)
             c.execute(text("UPDATE agent_runs SET state='failed', reason='internal_error', ended_at=:n, updated_at=:n "
                            "WHERE project_id=:p AND run_id=:r AND unit_id=:u AND state IN ('queued','running')"),
                       {"n": now, "p": job.project_id, "r": job.run_id, "u": unit})
@@ -102,8 +103,7 @@ def record_skip(engine: Engine, job: leases.ClaimedJob, agent: str, version: str
     """The row of a skipped specialist. One per run: a resumed attempt finds it there and adds nothing."""
     with engine.begin() as c:
         leases.require_current(c, job)
-        stage = c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
-                          {"p": job.project_id, "r": job.run_id, "s": SPECIALIST_ANALYSIS}).scalar_one()
+        stage = stage_rows.stage_run_id(c, job.project_id, job.run_id, SPECIALIST_ANALYSIS)
         c.execute(text("INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,state,usage,agent_id,task_key,"
                        "reason,started_at,ended_at,unit_id,attempt) VALUES (:p,:r,:s,:v,'{}'::jsonb,'skipped','{}'::jsonb,:a,:k,"
                        ":re,:n,:n,:un,1) ON CONFLICT (run_id,unit_id,attempt) WHERE unit_id IS NOT NULL DO NOTHING"),
@@ -142,7 +142,7 @@ def commit_outcome(engine: Engine, job: leases.ClaimedJob, unit: str, outcome: T
     usage = usage_for(outcome, budget)
     with engine.begin() as c:
         leases.require_current(c, job)
-        recovery.require_not_cancelled(c, job)  # a cancel that landed during the call wins over the outcome
+        runs.require_not_cancelled(c, job.run_id)  # a cancel that landed during the call wins over the outcome
         if row_id is not None:
             c.execute(text("UPDATE agent_runs SET state=:st, reason=:re, usage=CAST(:u AS jsonb), ended_at=:n, updated_at=:n "
                            "WHERE id=:i AND project_id=:p"),

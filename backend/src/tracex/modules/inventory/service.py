@@ -12,6 +12,7 @@ on it has no ties and no gaps, and the cost of a page does not grow with the pag
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
@@ -23,6 +24,16 @@ from tracex.core.pagination import decode_cursor, paginate
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.coverage import eligible_files
+
+
+def record_snapshot(conn: Connection, *, project_id: Any, artifact_version_id: Any, normalized_digest: str,
+                    exclusions: list[str]) -> Any:
+    """Record the snapshot a run published against, and return its id."""
+    return conn.execute(
+        text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest,exclusions) "
+             "VALUES (:p,:a,:d,CAST(:x AS jsonb)) RETURNING id"),
+        {"p": project_id, "a": artifact_version_id, "d": normalized_digest,
+         "x": json.dumps(exclusions)}).scalar_one()
 
 
 @dataclass(frozen=True)

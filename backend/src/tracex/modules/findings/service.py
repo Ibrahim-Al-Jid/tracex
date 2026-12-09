@@ -113,6 +113,23 @@ class StoredCandidate:
     candidate_id: Any
 
 
+def add_evidence(conn: Connection, *, project_id: Any, run_id: Any, scope_id: Any, artifact_version_id: Any,
+                 locator: dict[str, Any], content_digest: str, provenance: dict[str, Any], source_kind: str) -> Any:
+    """Store one piece of evidence for a finding and return its id.
+
+    Evidence is the findings feature's: it is read back by the evidence route, paged with the finding it belongs to,
+    and its provenance names the observation it proves. The publish stage writes it through this function rather than
+    with its own statement.
+    """
+    return conn.execute(
+        text("INSERT INTO evidence(project_id,run_id,scope_id,artifact_version_id,locator,content_digest,"
+             "provenance,source_kind) VALUES (:p,:r,:s,:a,CAST(:loc AS jsonb),:d,CAST(:pv AS jsonb),"
+             ":sk) RETURNING id"),
+        {"p": project_id, "r": run_id, "s": scope_id, "a": artifact_version_id, "loc": json.dumps(locator),
+         "d": content_digest, "sk": source_kind, "pv": json.dumps(provenance)},
+    ).scalar_one()
+
+
 def record_candidate(conn: Connection, *, project_id: Any, run_id: Any, scope_id: Any, weakness_id: str,
                      evidence_ids: list[Any], status: str, candidate_rationale: str, decision_rationale: str,
                      policy_version: str, origin: str = "rule", method: str = "deterministic_rule",

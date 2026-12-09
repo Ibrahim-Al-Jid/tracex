@@ -50,6 +50,7 @@ from tracex.engine.stages.publish import Publication
 from tracex.engine.units import ModelUnit, UnitOutcome
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.seam import SpecialistSeam
 
@@ -81,17 +82,16 @@ def _finish_cancelled(conn: Connection, job: leases.ClaimedJob, now: datetime) -
     running. It used to be closed through the job and the stages only, so the run stayed ``running`` with no report and
     nothing recorded why it stopped. A run that already ended is left as it is.
     """
-    conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n "
-                      "WHERE id=:r AND ended_at IS NULL"), {"n": now, "r": job.run_id})
+    runs.mark_cancelled(conn, job.run_id, now)
     _close_open_stages(conn, job, now, None, None)
     leases.finish(conn, job, "cancelled")
 
 def _set_run(conn: Connection, job: leases.ClaimedJob, state: str, now: datetime, terminal: bool = False) -> None:
-    conn.execute(
-        text("UPDATE review_runs SET state=:s, started_at=COALESCE(started_at,:n), "
-             "ended_at=CASE WHEN :t THEN :n ELSE ended_at END, updated_at=:n WHERE id=:r"),
-        {"s": state, "n": now, "t": terminal, "r": job.run_id},
-    )
+    """The run row's own two writes, through the module that owns it: a start, or a terminal ending."""
+    if terminal:
+        runs.finish(conn, job.run_id, state, now)
+    else:
+        runs.start(conn, job.run_id, now)
 
 def _stage(conn: Connection, job: leases.ClaimedJob, stage_id: str, state: str, now: datetime,
            reason: str | None = None) -> None:
@@ -124,10 +124,8 @@ def abandon(conn: Connection, exhausted: leases.Exhausted, now: datetime) -> Non
     stage looking unfinished. The stage rows are closed through :mod:`tracex.modules.reviews.stages`, like every other
     write to them.
     """
-    conn.execute(text("UPDATE jobs SET state='failed', lease_until=NULL WHERE id=:id"), {"id": exhausted.job_id})
-    conn.execute(
-        text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n WHERE id=:r AND ended_at IS NULL"),
-        {"n": now, "r": exhausted.run_id})
+    leases.fail_by_id(conn, exhausted.job_id)
+    runs.mark_failed(conn, exhausted.run_id, now)
     stage_rows.fail_open(conn, exhausted.project_id, exhausted.run_id, now)
 
 def tool_parallelism(requested: int, limits: Limits) -> int:
@@ -213,14 +211,14 @@ def process_job(attempt: Attempt) -> str:
             specialists.totals(limits)  # a seam asking for more than the review's limits is refused before any work
         with engine.begin() as c:
             leases.require_current(c, job)
-            recovery.require_not_cancelled(c, job)
+            runs.require_not_cancelled(c, job.run_id)
             _set_run(c, job, "running", now)
             _ensure_stages(c, job)
             _stage(c, job, stage_rows.INGEST, "running", now)
-            scope = ingest.scope(c, job.run_id)
+            scope = runs.pinned_scope(c, job.run_id)
             # The bound is read from the run's own start, so a resumed attempt inherits the time already spent instead
             # of getting a fresh window: one review, one wall clock.
-            started_at = ingest.started_at(c, job.run_id)
+            started_at = runs.started_at(c, job.run_id)
         deadline = None if started_at is None else started_at + timedelta(seconds=limits.review_wall_seconds)
         _require_within_wall_clock(deadline, clock)
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
@@ -231,7 +229,7 @@ def process_job(attempt: Attempt) -> str:
             plan = ingest.build_plan(reg, snap, index)
             with engine.begin() as c:
                 leases.require_current(c, job)
-                recovery.require_not_cancelled(c, job)
+                runs.require_not_cancelled(c, job.run_id)
                 _stage(c, job, stage_rows.INGEST, "completed", now)
                 _stage(c, job, stage_rows.STATIC_ANALYSIS, "running", now)
                 checkpoint = recovery.committed(c, job, recovery.UNIT_STATIC_ANALYSIS)
@@ -261,7 +259,7 @@ def process_job(attempt: Attempt) -> str:
                 known_obs = checkpoints.publishable_observations(reg, plan, files, checkpoints.result_rows(c, job))
             with engine.begin() as c:
                 leases.require_current(c, job)
-                recovery.require_not_cancelled(c, job)
+                runs.require_not_cancelled(c, job.run_id)
                 # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
                 # later in the run can never leave it "running".
                 _stage(c, job, stage_rows.STATIC_ANALYSIS, "skipped" if static.no_files else "completed", now,
@@ -280,7 +278,7 @@ def process_job(attempt: Attempt) -> str:
                 raise RunCancelled()
             with engine.begin() as c:
                 leases.require_current(c, job)
-                recovery.require_not_cancelled(c, job)
+                runs.require_not_cancelled(c, job.run_id)
                 _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, spec.stage_state, now, spec.stage_reason)
                 _stage(c, job, stage_rows.VALIDATION, "running", now)
             stage = stage_rows.VALIDATION  # the policy, the reviewer and the model units run here: their failures belong to it
@@ -327,8 +325,7 @@ def process_job(attempt: Attempt) -> str:
         reason = failure_reason(exc)
         with engine.begin() as c:
             leases.require_current(c, job)
-            if c.execute(text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n "
-                              "WHERE id=:r AND ended_at IS NULL"), {"n": now, "r": job.run_id}).rowcount:
+            if runs.mark_failed(c, job.run_id, now):
                 _close_open_stages(c, job, now, stage, reason)
             leases.finish(c, job, "failed")
         return f"failed:{reason}"
@@ -346,7 +343,7 @@ def _require_claim(should_stop: Callable[[], bool] | None) -> None:
 
 def is_cancelled(c: Connection, job: leases.ClaimedJob) -> bool:
     """Whether the run's own row says cancelled. One statement, on a connection the caller already holds."""
-    return str(c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one()) == "cancelled"
+    return runs.is_cancelled(c, job.run_id)
 
 def _is_cancelled(engine: Engine, job: leases.ClaimedJob) -> bool:
     with engine.connect() as c:
@@ -372,8 +369,7 @@ def _stop_signal_for(signal: StopSignal | None, engine: Engine, job: leases.Clai
         while not signal.stopped:
             try:
                 with engine.connect() as c:
-                    state = str(c.execute(text("SELECT state FROM review_runs WHERE id=:r"),
-                                          {"r": job.run_id}).scalar_one())
+                    state = runs.state(c, job.run_id)
             except Exception:  # noqa: BLE001 - a read that cannot answer is not a stop
                 log.warning("the stop check failed during a run; treating it as not stopped", exc_info=True)
             else:

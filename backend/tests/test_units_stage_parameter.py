@@ -44,7 +44,7 @@ def _insert_for(monkeypatch: pytest.MonkeyPatch, stage: str) -> tuple[tuple[str,
         yield conn
 
     monkeypatch.setattr(units.leases, "require_current", lambda *_: None)
-    monkeypatch.setattr(units.recovery, "require_not_cancelled", lambda *_: None)
+    monkeypatch.setattr(units.runs, "require_not_cancelled", lambda *_: None)
     monkeypatch.setattr(units, "load_committed", lambda *_: None)
     job = SimpleNamespace(project_id="p", run_id="r")
     unit = SimpleNamespace(key="u1", profile="v1")

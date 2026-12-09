@@ -198,6 +198,12 @@ def skip_open(c: Connection, project_id: Any, run_id: Any, now: datetime, reason
             move(c, project_id, run_id, stage_id, "skipped", now, reason)
 
 
+def stage_run_id(c: Connection, project_id: Any, run_id: Any, stage_id: str) -> Any:
+    """The row id of one stage of a run, for a caller that files something under it."""
+    return c.execute(text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:s"),
+                     {"p": project_id, "r": run_id, "s": stage_id}).scalar_one()
+
+
 def rows(c: Connection, project_id: Any, run_id: Any) -> list[Any]:
     """The stage rows of a run, in the fixed stage order, for the status view."""
     found = c.execute(text("SELECT stage_id,state,reason,started_at,ended_at FROM stage_runs "
