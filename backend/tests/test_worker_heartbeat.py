@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import time
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from tracex.infrastructure.jobs import leases
@@ -51,3 +53,31 @@ def test_a_database_that_stays_down_is_retried_until_the_run_ends(monkeypatch):
     monkeypatch.setattr(worker.leases, "heartbeat", heartbeat)
     worker.keep_the_lease(_Engine(), _lease(), SimpleNamespace(lease_seconds=1), lambda: None, stop, 0.01)
     assert len(calls) == 3
+
+
+def test_a_cancelled_run_reaches_the_attempt_through_the_heartbeat(monkeypatch):
+    """Fails if ``on_cancelled=cancel.stop`` is deleted from the heartbeat's call in ``run_once``.
+
+    The heartbeat is the process's one timed reader of the database, so it is where a cancel written by the API process
+    is found. Deleting the argument leaves every other test in the suite green: the heartbeat still renews the lease,
+    and the attempt runs to the end of a run nobody wants any more.
+    """
+    job = SimpleNamespace(job_id="job-1", queued_at=datetime.now(UTC), origin_request_id="req-1", attempt=1)
+    monkeypatch.setattr(worker.leases, "claim_next", lambda conn, worker_id, now, seconds: job)
+    monkeypatch.setattr(worker.leases, "renewal_interval", lambda *_: 0.01)
+    monkeypatch.setattr(worker.leases, "heartbeat", lambda *a, **k: None)
+    monkeypatch.setattr(worker, "is_cancelled", lambda conn, claimed: True)
+    seen: dict[str, bool] = {}
+
+    def process(attempt):
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline and not attempt.stop.stopped:
+            time.sleep(0.01)
+        seen["stopped"] = attempt.stop.stopped
+        return "cancelled" if attempt.stop.stopped else "ran to the end"
+
+    monkeypatch.setattr(worker, "process_job", process)
+    settings = SimpleNamespace(analyzer_tool_root="/tmp", analyzer_parallelism=1, tool_cache_enabled=False)
+    limits = SimpleNamespace(lease_seconds=1, heartbeat_stale_seconds=1, queue_age_alert_seconds=3600)
+    assert worker.run_once(_Engine(), settings, limits, object(), "w1") == "cancelled"
+    assert seen["stopped"] is True
