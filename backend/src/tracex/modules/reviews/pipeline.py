@@ -216,7 +216,8 @@ def process_job(attempt: Attempt) -> str:
     earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
     static-analysis tools may run at once; 1 is the serial baseline (``static_run``). ``tool_cache`` turns on the
-    per-project cache of tool results (``tool_cache``, ADR-038); it is off unless the caller asks. A ``None`` job is
+    per-project cache of tool results (``tool_cache``, ADR-038). The worker passes ``Settings.tool_cache_enabled``, which
+    is on by default; a caller that builds an ``Attempt`` and does not pass it gets False, a cold run. A ``None`` job is
     refused with :class:`leases.StaleLease`: nothing was claimed, so there is no run to move and no stage to close.
     """
     # The names the body was written with, so the signature above is the only thing that changed.
