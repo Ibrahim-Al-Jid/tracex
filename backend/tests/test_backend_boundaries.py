@@ -73,11 +73,12 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # commit that removes this edge.
         ("agents->driver", "tracex.intelligence.orchestration.units", "tracex.modules.reviews.recovery"),
         # The validation policy reads the reviewer's output contract to evaluate predicates over it. Phase 3 moves the
-        # policy to deterministic/adjudicate, and the contract it reads has to move with the type, not with the agent.
+        # policy to deterministic/adjudicate and the edge follows it there, because the contract has to move with the
+        # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.
         ("deterministic->agents", "tracex.modules.validation.policy", "tracex.intelligence.agents.contracts"),
         # The stage vocabulary is the driver's, and the two feature modules that report a run's progress read it from there.
-        # Phase 2 imports the vocabulary from the one owner and phase 3 merges `stages.py` into `engine/state.py`, which is
-        # the commit that deletes both lines.
+        # Both lines go in phase 3, where `stages.py` becomes `engine/state.py`: one phase, not two, because the edge is
+        # about which part owns the vocabulary, not about who imports it.
         ("module->driver", "tracex.modules.reviews.service", "tracex.modules.reviews.stages"),
         ("module->driver", "tracex.modules.reviews.status", "tracex.modules.reviews.stages"),
     }
