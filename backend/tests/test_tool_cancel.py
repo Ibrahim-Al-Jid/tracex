@@ -22,6 +22,7 @@ from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401 
 from tracex.core.limits import load_limits
 from tracex.deterministic.dispatch import runner as execution, failure
 from tracex.engine import run as pipeline
+from tracex.engine.stages import static as static_stage
 
 SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"
 ANSWER_RUNNER = """
@@ -74,7 +75,7 @@ def test_a_cancel_while_the_tool_runs_ends_the_run_as_cancelled(env, monkeypatch
         assert kwargs["should_stop"]() is True  # and the pipeline asks the same question the dispatcher asks
         raise failure.ToolCancelled()
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", fake_tool)
+    monkeypatch.setattr(static_stage, "run_registered_tool", fake_tool)
     assert run() == "cancelled"
     st = _status(client, pid, sid)
     states = {s["stage"]: s["state"] for s in st["stages"]}

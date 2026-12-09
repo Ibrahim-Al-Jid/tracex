@@ -14,7 +14,7 @@ from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import SENSITIVE_KEYS, redact_shapes
 from tracex.intelligence.agents import context as ctxmod
 from tracex.intelligence.models import scope
-from tracex.engine.analysis import SeamRefused, SpecialistSeam
+from tracex.intelligence.orchestration.seam import SeamRefused, SpecialistSeam
 
 PEM = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234\nabcdefghijklmnop\n-----END RSA PRIVATE KEY-----"
 

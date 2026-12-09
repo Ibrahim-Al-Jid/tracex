@@ -17,12 +17,12 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed API fixture)
 
-from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
-from tracex.infrastructure.jobs import leases
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, RunCancelled, WallClockExceeded, _require_within_wall_clock, process_job, tool_parallelism
+from tracex.engine.stages import static as static_stage
+from tracex.infrastructure.jobs import leases
 from tracex.worker import main as worker_main
 from tracex.worker.main import run_once
 
@@ -60,7 +60,7 @@ def test_a_review_past_its_wall_clock_fails_with_its_own_reason(env, monkeypatch
     def no_tool(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("an analyzer ran in a review whose wall clock was already spent")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", no_tool)
+    monkeypatch.setattr(static_stage, "run_registered_tool", no_tool)
     assert run_once(eng, _settings(), limits, store, "w1", lambda: NOW) == "failed:review_wall_seconds_exceeded"
 
     body = client.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
@@ -155,7 +155,7 @@ def test_a_run_asking_for_more_parallelism_runs_at_the_limit(env, monkeypatch) -
         seen.append(parallelism)
         raise RunCancelled()  # the cap is what is under test; the tools themselves are not run here
 
-    monkeypatch.setattr(pipeline, "run_tools", spy)
+    monkeypatch.setattr(static_stage, "run_tools", spy)
     process_job(Attempt(
                              engine=eng,
                              job=job,

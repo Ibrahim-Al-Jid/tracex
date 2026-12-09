@@ -16,7 +16,7 @@ from tests.test_r15_resume import _run
 from tracex.engine import run as pipeline
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
-from tracex.engine.analysis import SpecialistSeam
+from tracex.intelligence.orchestration.seam import SpecialistSeam
 
 
 @NEEDS_TOOLS
@@ -60,9 +60,9 @@ from tests.helpers import make_world  # noqa: E402
 from tests.test_foundation_units import NOW  # noqa: E402
 
 from tracex.core.limits import load_limits  # noqa: E402
-from tracex.infrastructure.jobs import leases  # noqa: E402
-from tracex.engine.run import _restored_budget  # noqa: E402
 from tracex.engine import state as stage_state  # noqa: E402
+from tracex.engine.run import _restored_budget  # noqa: E402
+from tracex.infrastructure.jobs import leases  # noqa: E402
 
 
 def _dead_row(engine, job, *, state, usage=None, restore_tokens=0, unit="d5:AGT-003:review"):
@@ -181,7 +181,7 @@ def test_l6_reserve_refuses_on_the_token_limit_and_a_stopped_budget():
 
 # --- M5: reviewer coverage says what was actually reviewed ---------------------------------------------------------
 
-from tracex.engine import analysis as an  # noqa: E402
+from tracex.engine.stages import validation as an  # noqa: E402
 
 
 def test_m5_everything_reviewed_is_executed_with_no_reason():

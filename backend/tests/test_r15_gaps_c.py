@@ -15,8 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from tracex.engine import analysis
 from tracex.deterministic.adjudicate import validation
+from tracex.engine.stages import specialist
+from tracex.engine.stages import validation as analysis
 
 NOW = datetime(2026, 12, 3, tzinfo=UTC)
 STATES = {"fp-validated": "validated", "fp-rejected": "rejected", "fp-open-a": "needs_review", "fp-open-b": "needs_review"}
@@ -47,7 +48,7 @@ def _call(clusters, subjects, first, budget, shares, profs, *, unavailable):
 
 
 def test_the_unavailable_path_counts_only_the_unresolved_candidates_as_eligible(monkeypatch):
-    monkeypatch.setattr(analysis, "_record_skip", lambda *a, **k: None)
+    monkeypatch.setattr(analysis, "record_skip", lambda *a, **k: None)
     final, records, _limits, _partial, _cancelled = _call(*_world(), unavailable=True)
     assert records[0].eligible == 2, "validated and rejected candidates are not the reviewer's to judge"
     assert {k: v.state for k, v in final.items()} == STATES
@@ -60,20 +61,20 @@ def test_only_unresolved_candidates_are_sent_to_the_reviewer_and_resolved_ones_a
         sent.append(task.task_id.rsplit(":", 1)[1])
         return SimpleNamespace(state="completed", reviewer=object(), model_calls=1, charged_tokens=10, reason=None)
 
-    monkeypatch.setattr(analysis, "_record_run", lambda *a, **k: uuid.uuid4())
-    monkeypatch.setattr(analysis, "_load_committed", lambda *a, **k: None)
-    monkeypatch.setattr(analysis, "_commit_outcome", lambda *a, **k: None)
+    monkeypatch.setattr(analysis, "record_agent_run", lambda *a, **k: uuid.uuid4())
+    monkeypatch.setattr(analysis, "load_committed", lambda *a, **k: None)
+    monkeypatch.setattr(analysis, "commit_outcome", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "evidence_item", lambda o: o)
     monkeypatch.setattr(analysis, "build_context", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "AgentTask",
                         lambda key, agent, items, extra, calls, tokens: SimpleNamespace(task_id=key))
-    monkeypatch.setattr(analysis, "run_task", fake_run_task)
+    monkeypatch.setattr(specialist, "run_task", fake_run_task)
 
     def fake_apply(decision, subject, review, *a, **k):
         folded.append(decision.state)
         return dataclasses.replace(decision, method="conditional_reviewer")
 
-    monkeypatch.setattr(analysis.policy, "apply_review", fake_apply)
+    monkeypatch.setattr(validation, "apply_review", fake_apply)
     final, records, _l, partial, _c = _call(*_world(), unavailable=False)
     assert sorted(sent) == ["fp-open-a", "fp-open-b"]
     assert folded == ["needs_review", "needs_review"]
@@ -87,7 +88,7 @@ def test_when_nothing_is_unresolved_the_reviewer_is_skipped_without_a_run(monkey
     def no_run(*a, **k):
         raise AssertionError("no reviewer run may be recorded when every candidate is resolved")
 
-    monkeypatch.setattr(analysis, "_record_run", no_run)
+    monkeypatch.setattr(analysis, "record_agent_run", no_run)
     clusters, subjects, first, budget, shares, profs = _world()
     first = {fp: _decision("validated" if i % 2 else "rejected") for i, fp in enumerate(first)}
     final, records, limits, partial, cancelled = _call(clusters, subjects, first, budget, shares, profs, unavailable=False)

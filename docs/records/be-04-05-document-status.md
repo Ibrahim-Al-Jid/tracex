@@ -64,5 +64,5 @@ in `7a4cc5f`.
 | Unused loop variable `plan_entry` | `backend/src/tracex/engine/checkpoints.py:129` | named finding, no change |
 
 Left alone on purpose: `mtime_ns` in `backend/src/tracex/deterministic/dispatch/cache.py:64`, an `lru_cache` key argument that the
-comment on the line explains. `_stop_asked` in `backend/src/tracex/engine/analysis.py` and `backend/src/tracex/deterministic/dispatch/runner.py` are the async and
+comment on the line explains. `_stop_asked` in `backend/src/tracex/engine/stages/specialist.py` and `backend/src/tracex/deterministic/dispatch/runner.py` are the async and
 sync forms of one rule, not a duplicate.

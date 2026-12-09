@@ -8,17 +8,17 @@ from sqlalchemy import text
 from tests.test_dependency_scan import REPO, TOOL_ROOT, _coverage, _report, needs_tools
 from tests.test_pipeline_e2e import NOW, _setup
 
-from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
-from tracex.deterministic import plan
-from tracex.deterministic.plan import plan_scan
-from tracex.deterministic.dispatch.runner import run_registered_tool
-from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.dispatch.runner import run_registered_tool
+from tracex.deterministic.plan import assemble_rule_dir, plan_scan
+from tracex.engine import run as pipeline
+from tracex.engine.stages import static as static_stage
+from tracex.engine.run import Attempt, process_job
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
-from tracex.engine.run import Attempt, process_job, run_registered_tool
 
 
 @pytest.mark.parametrize(("filename", "content"), [
@@ -64,7 +64,7 @@ def test_registered_framework_fixtures_through_semgrep(tmp_path, state):
     with tempfile.TemporaryDirectory() as d:  # the rules of exactly these checks, as the pipeline assembles them
         scan = run_registered_tool(reg, "semgrep", tmp_path, TOOL_ROOT, load_limits(),
                                    targets=plan.targets,
-                                   rules_dir=plan.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
+                                   rules_dir=assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
     assert not scan.notes
     assert {obs["rule_id"] for obs in scan.observations} == ({cap["rule_id"] for cap in caps} if state == "positive" else set())
 
@@ -109,7 +109,7 @@ def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_d
             raise ToolFailure("failed", "do not expose raw diagnostics", {"exit_code": 1}, tool_id)
         return real_tool(reg, tool_id, *args, **kwargs)
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", fail_internal)
+    monkeypatch.setattr(static_stage, "run_registered_tool", fail_internal)
     attempt = Attempt(
                   engine=eng,
                   job=job,

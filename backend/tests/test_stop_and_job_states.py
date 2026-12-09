@@ -13,6 +13,7 @@ from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
 from tests.test_r15_last_proofs import _both
 
 from tracex.engine import run as pipeline
+from tracex.engine.stages import static as static_stage
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.deterministic.dispatch.runner import ToolResult
@@ -60,7 +61,7 @@ def test_a_stop_recorded_beside_a_recoverable_tool_failure_remains_cancelled(fre
             c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
         raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", stop_then_fail)
+    monkeypatch.setattr(static_stage, "run_registered_tool", stop_then_fail)
     assert process_job(Attempt(
                                     engine=eng,
                                     job=job,
@@ -86,7 +87,7 @@ def test_a_run_stopped_while_its_tool_was_cut_off_ends_cancelled(fresh_db_url, t
             c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
         raise ToolCancelled("semgrep")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", stop_then_cancel)
+    monkeypatch.setattr(static_stage, "run_registered_tool", stop_then_cancel)
     assert process_job(Attempt(
                                     engine=eng,
                                     job=job,
@@ -124,7 +125,7 @@ def test_a_run_with_only_a_failed_tool_publishes_partial_coverage(fresh_db_url, 
     def fail(*_args, **_kwargs):
         raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, "semgrep")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", fail)
+    monkeypatch.setattr(static_stage, "run_registered_tool", fail)
     assert process_job(Attempt(
                                     engine=eng,
                                     job=job,
@@ -183,7 +184,7 @@ def test_a_parallel_tool_failure_keeps_its_sibling_running(fresh_db_url, tmp_pat
         return ToolResult(tool_id, reg.tools[tool_id]["version"], "ok", 0, 0, 0,
                           scanned_paths=["package-lock.json", "package.json"])
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", one_fails_one_completes)
+    monkeypatch.setattr(static_stage, "run_registered_tool", one_fails_one_completes)
     result = process_job(Attempt(
                                       engine=eng,
                                       job=job,

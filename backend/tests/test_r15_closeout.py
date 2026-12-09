@@ -16,13 +16,13 @@ from tests.test_d5_specialists import _generate_for, _interp, _proposing
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
 
-from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.engine import run as pipeline
+from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.analysis import SpecialistSeam
-from tracex.engine.run import Attempt, process_job
+from tracex.intelligence.orchestration.seam import SpecialistSeam
 
 CANARY = "TXCANARY-model-echo-9271"
 
@@ -113,9 +113,10 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
 #: the finding stays `needs_review` and the reviewer paths below keep a candidate to work on.
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
-from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
-from tracex.engine.run import _is_cancelled, _publish, process_job, validate  # noqa: E402
 from tracex.engine import checkpoints  # noqa: E402
+from tracex.engine.stages import validation as validation_stage  # noqa: E402
+from tracex.engine.stages.validation import validate  # noqa: E402
+from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
 
 
 def _two_files(tmp_path: Path) -> Path:
@@ -224,7 +225,7 @@ def test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_
         captured.append(out)
         return out
 
-    monkeypatch.setattr(pipeline, "validate", spy)
+    monkeypatch.setattr(validation_stage, "validate", spy)
     _stop_after(monkeypatch, 2)  # specialist task, then the first reviewer unit; the second reviewer unit is stopped
     assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
     assert calls["AGT-003"] == 1, "one review ran before the stop"
@@ -358,10 +359,10 @@ def test_m6_spans_omitted_or_truncated_are_recorded_and_the_agent_record_says_pa
     drops the ``elif outcome.shown < outcome.eligible`` branch: a partly shown task reads as fully executed."""
     import asyncio
 
+    from tracex.engine.stages.specialist import _agent_record
     from tracex.intelligence.agents.profiles import load_profiles
     from tracex.intelligence.agents.runtime import run_task
     from tracex.intelligence.agents.tasks import AgentTask
-    from tracex.engine.analysis import _agent_record
 
     prof = load_profiles()["AGT-001"]
     items = _items(3)
@@ -563,11 +564,11 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
     that lands between two reviews, so the stop is written exactly there: when the loop looks up the second unit.
     Mutation: remove the ``if cancelled or should_stop():`` check in analysis._review: the second candidate is dispatched.
     Mutation: make ``_is_cancelled`` return False: the same."""
-    from tracex.engine import analysis  # noqa: PLC0415
+    from tracex.engine.stages import validation as analysis  # noqa: PLC0415
 
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
     calls: Counter = Counter()
-    real_load = analysis._load_committed
+    real_load = analysis.load_committed
     looked_up: list[str] = []
 
     def load_then_stop_before_the_second_review(engine, j, unit):
@@ -578,7 +579,7 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
                     c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
         return real_load(engine, j, unit)
 
-    monkeypatch.setattr(analysis, "_load_committed", load_then_stop_before_the_second_review)
+    monkeypatch.setattr(analysis, "load_committed", load_then_stop_before_the_second_review)
     assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
     assert len(looked_up) == 2
     assert calls["AGT-003"] == 1, "the second review was not dispatched after the stop"
@@ -602,9 +603,9 @@ def _force_e0(monkeypatch, origin: str):
         d = real(subject)
         if subject.origin != origin:
             return d
-        return policy.Decision("rejected", "E0", "deterministic_policy", d.predicates, (), "policy: forced E0 for the test")
+        return validation.Decision("rejected", "E0", "deterministic_policy", d.predicates, (), "policy: forced E0 for the test")
 
-    monkeypatch.setattr(policy, "evaluate", evaluate)
+    monkeypatch.setattr(validation, "evaluate", evaluate)
 
 
 def _report(eng):

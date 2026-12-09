@@ -17,6 +17,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.catalog import load_registry
 from tracex.engine import run as pipeline
+from tracex.engine.stages import static as static_stage
 from tracex.modules.reviews import status as pub
 from tracex.engine.run import Attempt, process_job
 from tracex.modules.reviews.report import build_export
@@ -128,7 +129,7 @@ def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch):  # noqa:
     """
     eng, store, a, ha, pid, sid = _scan(env, fixture_zip("positive"), "key-st-0005")
     job, run = _work(eng, store)
-    monkeypatch.setattr(pipeline, "run_registered_tool", lambda *a_, **k: (_ for _ in ()).throw(ToolFailure("timeout", SECRET_TEXT)))
+    monkeypatch.setattr(static_stage, "run_registered_tool", lambda *a_, **k: (_ for _ in ()).throw(ToolFailure("timeout", SECRET_TEXT)))
     assert run() == "partial"
     st = _status(a, pid, sid)
     states = {s["stage"]: s for s in st["stages"]}

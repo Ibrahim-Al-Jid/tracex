@@ -18,6 +18,8 @@ from sqlalchemy import Engine
 from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
+from tracex.deterministic.catalog import load_registry
+from tracex.engine.run import Attempt, abandon, process_job
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
@@ -26,9 +28,7 @@ from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.models import wiring
 from tracex.intelligence.models.gateway import ModelGateway
 from tracex.intelligence.orchestration import seam
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, abandon, process_job
-from tracex.engine.analysis import SpecialistSeam
+from tracex.intelligence.orchestration.seam import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
 

@@ -22,6 +22,7 @@ from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.projects.purge import purge_project
 from tracex.engine import run as pipeline
+from tracex.engine.stages import static as static_stage
 from tracex.deterministic.dispatch import cache
 from tracex.engine.run import Attempt, process_job
 from tracex.engine.state import REPORT
@@ -289,7 +290,7 @@ def test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_s
     def refuse(*a, **k):
         raise AssertionError("the tool ran although every input was the same")
 
-    monkeypatch.setattr(pipeline, "run_registered_tool", refuse)
+    monkeypatch.setattr(static_stage, "run_registered_tool", refuse)
     job2 = _second_run(eng, w, store)
     assert process_job(Attempt(
                            engine=eng,

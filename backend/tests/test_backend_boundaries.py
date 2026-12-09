@@ -55,7 +55,7 @@ DETERMINISTIC = (
 )
 DRIVER = (
     "tracex.engine.run",
-    "tracex.engine.analysis",
+    "tracex.engine.stages",
     "tracex.engine.state",
     "tracex.deterministic.dispatch.run_all",
     "tracex.engine.checkpoints",

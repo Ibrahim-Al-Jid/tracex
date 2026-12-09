@@ -17,13 +17,13 @@ from sqlalchemy import Engine, text
 
 from helpers import make_world
 from tracex.core.limits import load_limits
+from tracex.engine import state as stage_state
 from tracex.intelligence.models.budget import SharedReviewBudget
 from tracex.intelligence.models.contracts import GenerationRequest, Message, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
 from tracex.intelligence.models.providers import ProviderInput, ProviderOutput
 from tracex.intelligence.models.selector import ModelProfile, ModelSelector, ProviderProfile
 from tracex.intelligence.orchestration import seam
-from tracex.engine import state as stage_state
 
 LIMITS = load_limits()
 
@@ -189,7 +189,7 @@ def test_a_seam_sends_no_source_unless_the_account_allows_it(engine: Engine) -> 
 
 def test_the_report_summary_says_what_the_model_layer_did(engine: Engine) -> None:
     """The report's model block comes from the run's own rows: the connection, the models and the review's spend."""
-    from tracex.engine.run import _model_summary
+    from tracex.engine.stages.publish import _model_summary
 
     world = make_world(engine)
     with engine.begin() as c:

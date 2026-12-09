@@ -18,8 +18,11 @@ from tests.test_d5_specialists import _generate_for, _interp
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP
 
-from tracex.engine import run as pipeline
 from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.engine import state as agent_rows
+from tracex.engine.run import Attempt, _close_open_stages, _ensure_stages, process_job
+from tracex.engine.stages import specialist
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.observability.redaction import REDACTED
@@ -29,13 +32,9 @@ from tracex.intelligence.agents import runtime as rt
 from tracex.intelligence.agents.contracts import AgentCandidate, SpecialistOutput
 from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem, evidence_ref
 from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
-from tracex.deterministic.catalog import load_registry
+from tracex.intelligence.orchestration.seam import SpecialistSeam
 from tracex.modules.ingestion.snapshot import SnapshotFile
-from tracex.engine import analysis
-from tracex.engine.run import _close_open_stages, _ensure_stages
 from tracex.modules.reviews import status as pub
-from tracex.engine.analysis import SpecialistSeam
-from tracex.engine.run import Attempt, process_job
 
 PROFILES = prof.load_profiles()
 SRC = PROFILES["AGT-001"]
@@ -342,9 +341,9 @@ def _states(eng, job):
 
 
 def _two_agents(eng, job):
-    analysis._record_run(eng, job, "specialist_analysis", "AGT-001", "t1", "1", {}, "running", NOW)
-    done = analysis._record_run(eng, job, "specialist_analysis", "AGT-002", "t2", "1", {}, "running", NOW)
-    analysis._record_run(eng, job, "", "", "", "", {}, "completed", NOW, done, None, {}, ended=True)
+    agent_rows.record_agent_run(eng, job, "specialist_analysis", "AGT-001", "t1", "1", {}, "running", NOW)
+    done = agent_rows.record_agent_run(eng, job, "specialist_analysis", "AGT-002", "t2", "1", {}, "running", NOW)
+    agent_rows.record_agent_run(eng, job, "", "", "", "", {}, "completed", NOW, done, None, {}, ended=True)
 
 
 def test_cancel_cancels_running_agents_and_leaves_finished_ones(env):  # noqa: F811
@@ -373,9 +372,9 @@ def test_a_failing_specialist_stage_closes_the_agent_row_and_fails_the_run(env, 
         job = leases.claim_next(c, "w1", NOW, 60)
 
     def boom(*a_, **k):
-        analysis._record_run(eng, job, "specialist_analysis", "AGT-001", "t", "1", {}, "running", NOW)
+        agent_rows.record_agent_run(eng, job, "specialist_analysis", "AGT-001", "t", "1", {}, "running", NOW)
         raise RuntimeError("secret detail TOKEN-1")
-    monkeypatch.setattr(pipeline, "run_specialists", boom)
+    monkeypatch.setattr(specialist, "run_specialists", boom)
     seam = SpecialistSeam(_generate_for(_interp), rt.RunModel("f"), share_code=True)
     state = process_job(Attempt(
                             engine=eng,
@@ -465,8 +464,8 @@ def test_lead_assigns_advisory_matches_to_the_dependency_specialist_and_skips_th
 
 
 def test_lead_skips_the_dependency_specialist_when_the_plan_declared_no_lockfile_or_no_matches():
-    from tracex.intelligence.orchestration.lead import plan_tasks
     from tracex.deterministic.plan import CapabilityPlan, ScanPlan
+    from tracex.intelligence.orchestration.lead import plan_tasks
     reg = load_registry()
     caps = _dep_caps(reg)
     no_lock = ScanPlan(capabilities={c["id"]: CapabilityPlan(c["id"], "skipped", "no lockfile in the snapshot", ()) for c in caps})
