@@ -17,7 +17,7 @@ import pytest
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.dispatch import execution
 from tracex.deterministic.dispatch.failure import ToolFailure
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 RUNNER = repo_root() / "sandbox" / "runner" / "runner.py"
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 REPO = repo_root()
 

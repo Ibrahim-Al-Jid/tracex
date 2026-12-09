@@ -17,7 +17,7 @@ from tracex.deterministic.dispatch import execution
 from tracex.deterministic.dispatch.execution import ToolResult, run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews.pipeline import _unmapped_findings
 
 REPO = repo_root()

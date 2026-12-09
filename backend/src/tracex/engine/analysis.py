@@ -56,7 +56,7 @@ from tracex.intelligence.orchestration.seam import SeamRefused as SeamRefused
 from tracex.intelligence.orchestration.seam import SpecialistSeam as SpecialistSeam
 from tracex.intelligence.orchestration.units import _check_run_open
 from tracex.intelligence.tools.applicability import ScanPlan
-from tracex.intelligence.tools.registry import Registry
+from tracex.deterministic.catalog import Registry
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.ingestion.snapshot import SnapshotFile

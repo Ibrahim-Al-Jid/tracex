@@ -14,7 +14,7 @@ from tests.rule_integrity_tree import RULE, TOML, digest, tree
 
 from tracex.deterministic.dispatch.execution import resolve_config
 from tracex.deterministic.dispatch.failure import ToolFailure
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 
 def test_an_argv_placeholder_the_runner_does_not_supply_fails_the_registry(tmp_path: Path) -> None:

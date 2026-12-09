@@ -16,7 +16,7 @@ from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup  # noqa: F401  the sc
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,

@@ -20,7 +20,7 @@ from tests.test_foundation_units import NOW
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.models.providers import OpenAIProvider, OpenRouterProvider
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 KEY = "TXCANARY-abcdef123456"

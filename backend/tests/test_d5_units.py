@@ -28,7 +28,7 @@ from tracex.intelligence.agents import runtime as rt
 from tracex.intelligence.agents.contracts import AgentCandidate, SpecialistOutput
 from tracex.intelligence.agents.tasks import AgentTask, EvidenceItem, evidence_ref
 from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.engine import analysis
 from tracex.modules.reviews import pipeline

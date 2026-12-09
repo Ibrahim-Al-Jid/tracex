@@ -27,7 +27,7 @@ from tracex.deterministic.dispatch.failure import (
     classify_failure,
 )
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS, _tool_error_notes
-from tracex.intelligence.tools.registry import Registry
+from tracex.deterministic.catalog import Registry
 from tracex.modules.dependencies.lockfiles import is_lockfile
 
 # How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is

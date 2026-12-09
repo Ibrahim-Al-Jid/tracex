@@ -11,7 +11,7 @@ from pathlib import Path
 
 from tests.rule_integrity_tree import tree
 
-from tracex.intelligence.tools.registry import FIXTURE_KINDS, load_registry
+from tracex.deterministic.catalog import FIXTURE_KINDS, load_registry
 
 
 def test_an_unknown_fixture_kind_is_an_error(tmp_path: Path) -> None:

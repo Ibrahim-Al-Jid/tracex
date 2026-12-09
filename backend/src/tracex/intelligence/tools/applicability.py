@@ -26,7 +26,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.registry import ANY_LANGUAGE, Registry
+from tracex.deterministic.catalog import ANY_LANGUAGE, Registry
 from tracex.intelligence.tools.vocabulary import ecosystems
 from tracex.modules.ingestion.languages import languages
 from tracex.modules.ingestion.snapshot import SnapshotFile

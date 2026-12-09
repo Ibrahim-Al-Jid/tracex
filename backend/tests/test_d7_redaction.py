@@ -35,7 +35,7 @@ from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, Mo
 from tracex.intelligence.models.providers import ProviderOutput
 from tracex.intelligence.models.selector import ModelSelector
 from tracex.deterministic.dispatch.failure import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline
 
 KEY = "unshaped-provider-key-7f3a9c21"  # matches no secret pattern on purpose

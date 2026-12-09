@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 REPO = repo_root()
 spec = importlib.util.spec_from_file_location("internal_checks_pypi", REPO / "sandbox/checks/internal_checks.py")

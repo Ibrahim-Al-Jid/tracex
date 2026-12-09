@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.findings.service import record_candidate
 from tracex.deterministic.adjudicate import policy
 

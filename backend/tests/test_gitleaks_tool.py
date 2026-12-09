@@ -12,7 +12,7 @@ from tracex.deterministic.dispatch import execution
 from tracex.deterministic.dispatch.execution import run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 

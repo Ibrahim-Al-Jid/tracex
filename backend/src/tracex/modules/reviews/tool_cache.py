@@ -42,7 +42,7 @@ from sqlalchemy.exc import IntegrityError
 from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 from tracex.deterministic.dispatch.execution import ToolResult
-from tracex.intelligence.tools.registry import Registry, capability_digest
+from tracex.deterministic.catalog import Registry, capability_digest
 from tracex.intelligence.tools.vocabulary import VocabularyError, ecosystems
 
 log = logging.getLogger("tracex.tool_cache")

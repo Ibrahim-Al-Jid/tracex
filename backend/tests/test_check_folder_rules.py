@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 RULE = """rules:
   - id: tracex.wk-001.test-rule

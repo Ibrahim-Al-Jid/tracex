@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tracex.intelligence.tools.registry import SUPPORT_STATES, load_registry
+from tracex.deterministic.catalog import SUPPORT_STATES, load_registry
 from tracex.deterministic.adjudicate import policy
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -16,7 +16,7 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.deterministic.dispatch.execution import ToolResult
 from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure, classify_failure
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline
 
 # The shape of the runner's report that the flake produced: exit code 2, about 25 s, a small peak, the memory limit

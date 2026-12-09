@@ -24,7 +24,7 @@ from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.findings.lifecycle import Last, decide_missing, state_of
 from tracex.modules.identity import sessions
 from tracex.modules.reviews.pipeline import Attempt, process_job

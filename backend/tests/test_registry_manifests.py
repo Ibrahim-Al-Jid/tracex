@@ -10,7 +10,7 @@ import pytest
 
 from tracex.core.limits import repo_root
 from tracex.intelligence.tools.applicability import plan_scan
-from tracex.intelligence.tools.registry import capability_digest, file_sha256, load_registry
+from tracex.deterministic.catalog import capability_digest, file_sha256, load_registry
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
 

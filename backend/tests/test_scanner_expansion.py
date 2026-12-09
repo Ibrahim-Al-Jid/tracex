@@ -13,7 +13,7 @@ from tracex.intelligence.tools import applicability
 from tracex.intelligence.tools.applicability import plan_scan
 from tracex.deterministic.dispatch.execution import run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolFailure
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile

@@ -18,7 +18,7 @@ from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.github_intake.archive import unwrap_and_normalise
 from tracex.modules.github_intake.client import (
     AccessRevoked,

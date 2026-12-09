@@ -20,7 +20,7 @@ from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.jobs import leases
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline
 from tracex.worker import main as worker_main
 from tracex.worker.main import run_once

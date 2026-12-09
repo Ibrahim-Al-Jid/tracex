@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from tracex.core.limits import repo_root
-from tracex.intelligence.tools.registry import Registry, load_registry
+from tracex.deterministic.catalog import Registry, load_registry
 
 # The fields that describe a check. Everything else a record may carry (where its rules live, where its fixtures live,
 # which folder it used to be grouped by) is a property of the layout, not of the check.

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tracex.intelligence.tools.registry import Registry, load_registry
+from tracex.deterministic.catalog import Registry, load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("generate_coverage_matrix", ROOT / "scripts" / "generate_coverage_matrix.py")

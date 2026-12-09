@@ -583,7 +583,7 @@ def test_the_page_never_shows_a_state_name_with_an_underscore() -> None:
 
 def test_a_body_without_names_prints_the_ids_and_says_the_name_was_not_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
     # A lookup would be a bug, so any attempt to reach the registry fails the test rather than quietly succeeding.
-    from tracex.intelligence.tools import registry as registry_module
+    from tracex.deterministic import catalog as registry_module
 
     def _no_lookup() -> None:
         raise AssertionError("the PDF renderer must not read the registry")

@@ -36,7 +36,7 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.agents.runtime import GenerationResponse, RunModel
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.engine.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 

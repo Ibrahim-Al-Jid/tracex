@@ -19,7 +19,7 @@ from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.engine.static_run import MAX_PARALLELISM, bounded, run_tools
 

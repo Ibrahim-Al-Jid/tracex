@@ -43,7 +43,7 @@ CLOSE_MARKER = f"<!-- /generated: {SECTION} -->"
 # The registry imports the backend package; a plain checkout has it under backend/src rather than installed.
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 try:
-    from tracex.intelligence.tools.registry import Registry, load_registry
+    from tracex.deterministic.catalog import Registry, load_registry
 except ModuleNotFoundError as error:  # pragma: no cover - the message is the point
     raise SystemExit(f"cannot import the registry ({error}). Install the backend first: pip install --no-deps -e backend") from error
 

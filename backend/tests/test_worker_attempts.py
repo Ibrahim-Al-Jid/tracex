@@ -16,7 +16,7 @@ from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)

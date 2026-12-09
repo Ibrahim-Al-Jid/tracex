@@ -30,7 +30,7 @@ from tracex.intelligence.models.contracts import GATEWAY_ERROR_MESSAGES, Gateway
 from tracex.intelligence.models.gateway import ModelUsageRecord
 from tracex.intelligence.models.outage import fallback
 from tracex.intelligence.orchestration.units import ModelUnit
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.pipeline import Attempt, process_job

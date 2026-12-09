@@ -23,7 +23,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.applicability import assemble_rule_dir
 from tracex.deterministic.dispatch.execution import run_registered_tool
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,

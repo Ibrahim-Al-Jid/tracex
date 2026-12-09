@@ -26,7 +26,7 @@ from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.intelligence.models import wiring
 from tracex.intelligence.models.gateway import ModelGateway
 from tracex.intelligence.orchestration import seam
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline
 from tracex.engine.analysis import SpecialistSeam
 

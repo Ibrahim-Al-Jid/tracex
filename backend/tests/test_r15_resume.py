@@ -19,7 +19,7 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tracex.core.limits import load_limits
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.engine.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
 

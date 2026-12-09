@@ -23,7 +23,7 @@ from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.identity import sessions
 from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.deterministic.adjudicate.risk import Override, assess

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from tests.registry_fingerprint import fingerprint
 
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 
 BASELINE = Path(__file__).with_name("fixtures") / "registry-baseline.json"
 

@@ -15,7 +15,7 @@ from tests.test_foundation_units import NOW
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.deterministic.dispatch.failure import ToolFailure
-from tracex.intelligence.tools.registry import load_registry
+from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.pipeline import Attempt, process_job

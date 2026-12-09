@@ -22,7 +22,7 @@ from sqlalchemy import Connection, Engine, text
 
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.tools.applicability import ScanPlan
-from tracex.intelligence.tools.registry import Registry, config_digest
+from tracex.deterministic.catalog import Registry, config_digest
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.engine import recovery
 from tracex.modules.reviews import stages

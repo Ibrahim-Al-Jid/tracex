@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tracex.intelligence.tools.registry import load_registry, record_path
+from tracex.deterministic.catalog import load_registry, record_path
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.coverage import compute_coverage, detected_frameworks
 
