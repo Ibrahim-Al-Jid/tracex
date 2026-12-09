@@ -18,7 +18,7 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import stats
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.execution import ToolResult
+from tracex.deterministic.dispatch.execution import ToolResult
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.projects.purge import purge_project
 from tracex.modules.reviews import pipeline, tool_cache

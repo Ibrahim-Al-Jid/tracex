@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools.execution import runner_limits
+from tracex.deterministic.dispatch.execution import runner_limits
 from tracex.deterministic.dispatch.failure import ToolFailure, classify_failure
 from tracex.modules.reviews import status
 
