@@ -1,0 +1,44 @@
+"""Gitleaks: one observation per reported secret, never the secret itself."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from tracex.intelligence.tools.failure import ToolFailure
+from tracex.intelligence.tools.normalizers.common import _strip_src
+
+
+def _gitleaks(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    """One observation per reported secret, carrying where it is and which rule found it, and never the secret.
+
+    Gitleaks reports a list rather than an object, and each entry carries the matched text, the secret and often the
+    author and email from a commit. None of that reaches a finding: the locator is a path, a line range and the rule,
+    and the payload is empty on purpose, so a secret cannot leave the sandbox inside an observation or a report. The
+    tool is also run with --redact; this is the second lock on the same door.
+    """
+    if not isinstance(data, list):
+        raise ToolFailure("tool_reported_unexpected_output", "gitleaks output is not a list", tool="gitleaks")
+    observations: list[dict[str, Any]] = []
+    for entry in data:
+        if not isinstance(entry, dict):
+            raise ToolFailure("tool_reported_unexpected_output", "gitleaks entry is not an object", tool="gitleaks")
+        rule = entry.get("RuleID")
+        path = entry.get("File")
+        if not isinstance(rule, str) or not rule or not isinstance(path, str) or not path:
+            raise ToolFailure("tool_reported_unexpected_output", "gitleaks entry has no rule or path", tool="gitleaks")
+        # The rule a capability ships is namespaced by its tool: gitleaks reports `aws-access-token`, the registry knows
+        # `gitleaks.aws-access-token`. An unprefixed id is an unregistered check, which the boundary drops, so a finding
+        # would be found and never published. Trivy's normaliser writes its id the same way.
+        rule_id = f"gitleaks.{rule}"
+        observations.append({
+            "kind": "secret_match", "rule_id": rule_id, "weakness_id": None,
+            "locator": {"path": _strip_src(path), "start_line": entry.get("StartLine"),
+                        "end_line": entry.get("EndLine")},
+            "identity": f"{_strip_src(path)}|{rule_id}|{entry.get('StartLine')}",
+            "payload": {},
+        })
+    observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
+    # Gitleaks reports what it found, not what it read, so the scanned list is empty rather than guessed.
+    return observations, []
+
+
