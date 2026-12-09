@@ -39,7 +39,7 @@ from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
 from tracex.deterministic.plan import ScanPlan, assemble_rule_dir, plan_scan, rule_checks, tools_to_run
-from tracex.deterministic.dispatch.execution import ToolResult, run_registered_tool
+from tracex.deterministic.dispatch.runner import ToolResult, run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure
 from tracex.deterministic.catalog import Registry, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
@@ -53,12 +53,12 @@ from tracex.engine import checkpoints, recovery
 from tracex.modules.reviews import projection
 from tracex.engine import state
 from tracex.modules.reviews import status as pub
-from tracex.deterministic.dispatch import tool_cache as tool_cache_mod
+from tracex.deterministic.dispatch import cache as tool_cache_mod
 from tracex.engine.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage
 from tracex.engine.recovery import RunCancelled
 from tracex.modules.reviews.snippets import attach_snippets
-from tracex.engine.static_run import run_tools
+from tracex.deterministic.dispatch.run_all import run_tools
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
 from tracex.deterministic.adjudicate.risk import POLICY_VERSION as POLICY_VERSION_RISK

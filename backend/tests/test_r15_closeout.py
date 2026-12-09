@@ -593,9 +593,9 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
 
 def _force_e0(monkeypatch, origin: str):
     """Make the policy answer rejected/E0 for every subject of one origin, as a locator that does not resolve would."""
-    from tracex.deterministic.adjudicate import policy  # noqa: PLC0415
+    from tracex.deterministic.adjudicate import validation  # noqa: PLC0415
 
-    real = policy.evaluate
+    real = validation.evaluate
 
     def evaluate(subject):
         d = real(subject)

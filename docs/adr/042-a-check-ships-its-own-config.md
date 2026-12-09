@@ -64,7 +64,7 @@ The premise above no longer holds. Two tools on main read a config file: `engine
 `{config}`, and three checks ship those files in their own `rules/` directory
 (`CAP-WK-025-aws-access-token`, `CAP-WK-025-generic-api-key`, `CAP-WK-026-dockerfile-root-user`). The registry refuses a
 tool that asks for `{config}` without a plain file name and one that declares a config its argv never uses, and
-`backend/src/tracex/deterministic/dispatch/execution.py` refuses a run whose covered checks do not declare it (`config_not_declared`), so the
+`backend/src/tracex/deterministic/dispatch/runner.py` refuses a run whose covered checks do not declare it (`config_not_declared`), so the
 path is exercised rather than inert. What is still outstanding is the control run the ADR asks for: the same scan with
 the config removed, showing the result changes. That is issue #268 and it belongs to the pull request that brings the
 next config-reading check, not to this note.

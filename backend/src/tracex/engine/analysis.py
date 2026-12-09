@@ -62,7 +62,7 @@ from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.engine import recovery
 from tracex.engine import state
-from tracex.deterministic.adjudicate import policy
+from tracex.deterministic.adjudicate import validation
 
 AGENT_RULE_PREFIX = "agent:"
 REVIEWER_ID = "AGT-003"
@@ -111,8 +111,8 @@ class SpecialistStage:
 @dataclass
 class Analysis:
     clusters: list[Cluster]
-    decisions: dict[str, policy.Decision]  # by cluster fingerprint, the final decision
-    first_decisions: dict[str, policy.Decision]  # deterministic decision, kept when a reviewer changed or annotated it
+    decisions: dict[str, validation.Decision]  # by cluster fingerprint, the final decision
+    first_decisions: dict[str, validation.Decision]  # deterministic decision, kept when a reviewer changed or annotated it
     agents: list[AgentRecord]
     notes: dict[str, list[str]]  # fingerprint -> interpretation texts (AGT-002) shown next to the finding
     stage_state: str  # specialist_analysis stage: completed | skipped | failed
@@ -438,10 +438,10 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
     clusters = cluster_candidates_apart(list(known_obs), list(spec.agent_obs), index)
     counts = _line_counts(snap_root, {str(o["locator"]["path"]) for cl in clusters for o in cl.observations})
     ref_by_obs = {id(o): evidence_item(o).ref for cl in clusters for o in cl.observations}
-    subjects = {cl.fingerprint: policy.Subject(
+    subjects = {cl.fingerprint: validation.Subject(
         cl.weakness_id, tuple(cl.observations), counts, eligible_paths,
         frozenset((reg.weaknesses.get(cl.weakness_id) or {}).get("rule_refs", []))) for cl in clusters}
-    first = {fp: policy.evaluate(s) for fp, s in subjects.items()}
+    first = {fp: validation.evaluate(s) for fp, s in subjects.items()}
     final = dict(first)
     cancelled = False
     if seam is not None and budget is not None and spec.shares is not None:
@@ -483,9 +483,9 @@ def _reviewer_coverage(eligible: int, reviewed: int, reasons: list[str]) -> tupl
 def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget: ReviewBudget,
             profs: Mapping[str, AgentProfile], reg: Registry, root: Path, files: Mapping[str, SnapshotFile],
             index: CodeIndex | None, limits: Limits, now: datetime, should_stop: Callable[[], bool], clusters: list[Cluster],
-            subjects: Mapping[str, policy.Subject], first: Mapping[str, policy.Decision], shares: BudgetShares,
+            subjects: Mapping[str, validation.Subject], first: Mapping[str, validation.Decision], shares: BudgetShares,
             specialists_unavailable: bool,
-            ) -> tuple[dict[str, policy.Decision], list[AgentRecord], list[str], bool, bool]:
+            ) -> tuple[dict[str, validation.Decision], list[AgentRecord], list[str], bool, bool]:
     """The conditional reviewer: only unresolved candidates, AI-origin first, inside what the specialists left unspent.
 
     Each reviewed candidate is a checkpointed unit (``d5:review:<fingerprint>``), so a resumed attempt reloads the
@@ -494,8 +494,8 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     """
     prof = profs[REVIEWER_ID]
     pool_calls, pool_tokens = shares.reviewer_pool()
-    final: dict[str, policy.Decision] = dict(first)
-    todo = sorted((cl for cl in clusters if policy.needs_reviewer(first[cl.fingerprint])),
+    final: dict[str, validation.Decision] = dict(first)
+    todo = sorted((cl for cl in clusters if validation.needs_reviewer(first[cl.fingerprint])),
                   key=lambda cl: (subjects[cl.fingerprint].origin != "agent", cl.weakness_id, cl.path, cl.start_line, cl.fingerprint))
     if not todo:
         return final, [AgentRecord(REVIEWER_ID, "skipped", "no_unresolved_candidates", "skipped")], [], False, False
@@ -550,7 +550,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
             reasons.append(outcome.reason or "internal_error")
             continue
         reviewed += 1
-        final[cl.fingerprint] = policy.apply_review(first[cl.fingerprint], subjects[cl.fingerprint], outcome.reviewer)
+        final[cl.fingerprint] = validation.apply_review(first[cl.fingerprint], subjects[cl.fingerprint], outcome.reviewer)
     unreviewed = len(todo) - reviewed
     cov_state, cov_reason = _reviewer_coverage(len(todo), reviewed, reasons)
     if cancelled:

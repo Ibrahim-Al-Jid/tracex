@@ -14,7 +14,7 @@ from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
-from tracex.deterministic.dispatch import execution, failure, normalizers
+from tracex.deterministic.dispatch import runner, failure, normalizers
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
 from tracex.modules.findings.identity import cluster_observations
@@ -84,7 +84,7 @@ def test_tool_without_normalizer_fails_loudly(monkeypatch, tmp_path):
     tool_root = tmp_path / "tool-root"
     tool_root.mkdir()
     with pytest.raises(failure.ToolFailure) as exc:
-        execution.run_registered_tool(load_registry(), "internal-checks", src, tool_root, load_limits())
+        runner.run_registered_tool(load_registry(), "internal-checks", src, tool_root, load_limits())
     assert exc.value.status == "no_normalizer"
 
 

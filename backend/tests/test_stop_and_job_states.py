@@ -14,7 +14,7 @@ from tests.test_r15_last_proofs import _both
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
-from tracex.deterministic.dispatch.execution import ToolResult
+from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure, classify_failure
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.reviews import pipeline

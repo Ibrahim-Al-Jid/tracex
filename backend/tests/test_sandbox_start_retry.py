@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from tracex.core.limits import load_limits, repo_root
-from tracex.deterministic.dispatch import execution
+from tracex.deterministic.dispatch import runner
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.catalog import load_registry
 
@@ -38,8 +38,8 @@ def test_a_transient_start_failure_is_retried_once_and_returns_the_second_proces
             raise OSError(errno.EAGAIN, "Resource temporarily unavailable")
         return FakeProcess()
 
-    monkeypatch.setattr(execution.subprocess, "Popen", fake_popen)
-    proc = execution._start_runner(RUNNER, "/tmp/request.json")
+    monkeypatch.setattr(runner.subprocess, "Popen", fake_popen)
+    proc = runner._start_runner(RUNNER, "/tmp/request.json")
     assert isinstance(proc, FakeProcess)
     assert len(calls) == 2  # exactly one retry
 
@@ -51,9 +51,9 @@ def test_a_second_start_failure_is_sandbox_unavailable_with_its_numbers(monkeypa
         calls.append(1)
         raise OSError(errno.EAGAIN, "Resource temporarily unavailable")
 
-    monkeypatch.setattr(execution.subprocess, "Popen", always_fails)
+    monkeypatch.setattr(runner.subprocess, "Popen", always_fails)
     with pytest.raises(ToolFailure) as caught:
-        execution._start_runner(RUNNER, "/tmp/request.json")
+        runner._start_runner(RUNNER, "/tmp/request.json")
     assert caught.value.status == "sandbox_unavailable"
     assert caught.value.facts == {"attempts": 2, "errno": errno.EAGAIN}
     assert len(calls) == 2  # bounded: never a third attempt
@@ -67,10 +67,10 @@ def test_the_retry_reaches_the_registered_tool_entry_point(monkeypatch, tmp_path
         calls.append(1)
         raise OSError(errno.ENOMEM, "Cannot allocate memory")
 
-    monkeypatch.setattr(execution.subprocess, "Popen", always_fails)
+    monkeypatch.setattr(runner.subprocess, "Popen", always_fails)
     reg = load_registry()
     with pytest.raises(ToolFailure) as caught:
-        execution.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
+        runner.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
                                        targets=["app.py"])
     assert caught.value.status == "sandbox_unavailable"
     assert caught.value.tool == "" or caught.value.tool == "semgrep"
@@ -95,9 +95,9 @@ def test_a_tool_that_started_and_failed_is_not_retried(monkeypatch, tmp_path):
         calls.append(1)
         return FailingRunner()
 
-    monkeypatch.setattr(execution.subprocess, "Popen", starts_once)
+    monkeypatch.setattr(runner.subprocess, "Popen", starts_once)
     reg = load_registry()
     with pytest.raises(ToolFailure):
-        execution.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
+        runner.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
                                        targets=["app.py"])
     assert len(calls) == 1  # started once, failed once, never restarted

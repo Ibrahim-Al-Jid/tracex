@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.deterministic.dispatch import execution
-from tracex.deterministic.dispatch.execution import run_registered_tool
+from tracex.deterministic.dispatch import runner
+from tracex.deterministic.dispatch.runner import run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS
 from tracex.deterministic.catalog import load_registry

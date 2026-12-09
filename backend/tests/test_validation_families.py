@@ -1,6 +1,6 @@
 """The validation families: which family a weakness uses, and where that answer lives.
 
-The mapping is data (``engine/families.json``) and the predicates are code (``deterministic/adjudicate/policy.py``). These
+The mapping is data (``engine/families.json``) and the predicates are code (``deterministic/adjudicate/validation.py``). These
 tests keep the two in step. The shipped file must parse, must name only families that have predicates, and must agree
 with the built-in table the module falls back to, so a tree without the file cannot decide differently from one with
 it. The other half is the "done means" line: every weakness record has a family entry or an explicit ``none``, and a
@@ -17,7 +17,7 @@ import pytest
 
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.findings.service import record_candidate
-from tracex.deterministic.adjudicate import policy
+from tracex.deterministic.adjudicate import validation
 
 
 def _records() -> dict[str, dict]:
@@ -31,74 +31,74 @@ def _records() -> dict[str, dict]:
 
 
 def _write(root: Path, doc: dict | str) -> Path:
-    path = root / policy.FAMILIES_FILE
+    path = root / validation.FAMILIES_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(doc if isinstance(doc, str) else json.dumps(doc))
     return path
 
 
 def test_the_shipped_file_parses_and_reports_no_errors() -> None:
-    assert policy.FAMILIES.mapping
+    assert validation.FAMILIES.mapping
 
 
 def test_the_shipped_file_agrees_with_the_built_in_table_wherever_they_overlap() -> None:
     # BUILTIN_FAMILIES is the record of the table as it stood before the move and nothing reads it at runtime. Wherever
     # both name a weakness they have to agree, so the move into data cannot have changed what validates without a test
     # saying so.
-    assert set(policy.BUILTIN_FAMILIES) <= set(policy.FAMILIES.mapping)
-    for weakness_id, family in policy.BUILTIN_FAMILIES.items():
-        assert policy.FAMILIES.mapping[weakness_id] == family, weakness_id
+    assert set(validation.BUILTIN_FAMILIES) <= set(validation.FAMILIES.mapping)
+    for weakness_id, family in validation.BUILTIN_FAMILIES.items():
+        assert validation.FAMILIES.mapping[weakness_id] == family, weakness_id
 
 
 def test_every_weakness_record_has_a_family_or_an_explicit_none() -> None:
     records = _records()
     assert records
-    missing = sorted(set(records) - set(policy.FAMILIES.mapping))
+    missing = sorted(set(records) - set(validation.FAMILIES.mapping))
     assert not missing, "every weakness needs an entry in engine/families.json: " + repr(missing)
-    stale = sorted(set(policy.FAMILIES.mapping) - set(records))
+    stale = sorted(set(validation.FAMILIES.mapping) - set(records))
     assert not stale, "engine/families.json names a weakness with no record: " + repr(stale)
 
 
 def test_a_tree_without_the_file_refuses_to_start(tmp_path: Path) -> None:
     # Both images copy engine/, so a missing file is a broken tree, not a mode: no table is substituted for it.
-    with pytest.raises(policy.FamiliesUnavailable, match="missing"):
-        policy.load_families(tmp_path)
+    with pytest.raises(validation.FamiliesUnavailable, match="missing"):
+        validation.load_families(tmp_path)
 
 
 def test_a_file_that_is_not_json_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, "{not json")
-    with pytest.raises(policy.FamiliesUnavailable, match=policy.FAMILIES_FILE.name):
-        policy.load_families(tmp_path)
+    with pytest.raises(validation.FamiliesUnavailable, match=validation.FAMILIES_FILE.name):
+        validation.load_families(tmp_path)
 
 
 def test_a_family_with_no_predicates_in_code_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r", "vibes": "v"}, "weaknesses": {"WK-001": "rule"}})
-    with pytest.raises(policy.FamiliesUnavailable, match="vibes"):
-        policy.load_families(tmp_path)
+    with pytest.raises(validation.FamiliesUnavailable, match="vibes"):
+        validation.load_families(tmp_path)
 
 
 def test_a_weakness_naming_a_family_the_file_does_not_declare_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r"}, "weaknesses": {"WK-001": "advisory"}})
-    with pytest.raises(policy.FamiliesUnavailable, match="WK-001"):
-        policy.load_families(tmp_path)
+    with pytest.raises(validation.FamiliesUnavailable, match="WK-001"):
+        validation.load_families(tmp_path)
 
 
 def test_a_file_with_no_weaknesses_block_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r"}})
-    with pytest.raises(policy.FamiliesUnavailable, match="no weaknesses block"):
-        policy.load_families(tmp_path)
+    with pytest.raises(validation.FamiliesUnavailable, match="no weaknesses block"):
+        validation.load_families(tmp_path)
 
 
 def test_one_bad_entry_refuses_the_whole_file_rather_than_applying_half_of_it(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r"}, "weaknesses": {"WK-001": "rule", "WK-002": "nonsense"}})
-    with pytest.raises(policy.FamiliesUnavailable) as raised:
-        policy.load_families(tmp_path)
+    with pytest.raises(validation.FamiliesUnavailable) as raised:
+        validation.load_families(tmp_path)
     assert "WK-002" in str(raised.value)
 
 
 @pytest.mark.parametrize("family", ["rule", "advisory", "none"])
 def test_every_declared_family_has_a_predicate_entry(family: str) -> None:
-    assert family in policy.FAMILY_PREDICATES_BY_FAMILY
+    assert family in validation.FAMILY_PREDICATES_BY_FAMILY
 
 # --- one weakness at a time, from here down
 
@@ -112,7 +112,7 @@ class Case:
     rule_id: str | None = None
     advisory: dict[str, str] | None = None
 
-    def subject(self, support_state: str) -> policy.Subject:
+    def subject(self, support_state: str) -> validation.Subject:
         capability = {"id": self.capability, "support_state": support_state}
         if self.advisory is not None:
             observation = {"kind": "dependency_advisory", "capability": capability,
@@ -120,7 +120,7 @@ class Case:
         else:
             observation = {"kind": "rule_match", "capability": capability, "rule_id": self.rule_id,
                            "locator": {"path": "app.js", "start_line": 3, "end_line": 3}}
-        return policy.Subject(
+        return validation.Subject(
             weakness_id=self.weakness_id,
             observations=(observation,),
             line_counts={"app.js": 10, "requirements.txt": 10},
@@ -135,10 +135,10 @@ class Case:
         candidate reaches E3. That is the whole job of a family: it decides the last step, and it can only take it when
         the capability behind the observation is supported.
         """
-        assert policy.FAMILIES.mapping[self.weakness_id] == self.family, policy.FAMILIES.mapping[self.weakness_id]
-        held = policy.evaluate(self.subject("implemented"))
+        assert validation.FAMILIES.mapping[self.weakness_id] == self.family, validation.FAMILIES.mapping[self.weakness_id]
+        held = validation.evaluate(self.subject("implemented"))
         assert (held.state, held.level) == ("needs_review", "E2"), (held.state, held.level, held.rationale)
-        promoted = policy.evaluate(self.subject("supported"))
+        promoted = validation.evaluate(self.subject("supported"))
         assert (promoted.state, promoted.level) == ("validated", "E3"), (promoted.state, promoted.level, promoted.rationale)
 
 # --- WK-001: a session cookie setting that turns Secure off
@@ -260,11 +260,11 @@ def test_a_weakness_recorded_as_a_family_with_no_predicates_cannot_reach_validat
     Without this, a weakness written down as ``none`` would pass every predicate it was given (there are none) and
     validate on a supported capability alone, which is the opposite of what recording it as ``none`` means.
     """
-    monkeypatch.setitem(policy.FAMILY_PREDICATES, "WK-999", ())
+    monkeypatch.setitem(validation.FAMILY_PREDICATES, "WK-999", ())
     subject = WK_001.subject("supported")
-    recorded_none = policy.Subject(weakness_id="WK-999", observations=subject.observations, line_counts=subject.line_counts,
+    recorded_none = validation.Subject(weakness_id="WK-999", observations=subject.observations, line_counts=subject.line_counts,
                                    eligible_paths=subject.eligible_paths, rule_refs=subject.rule_refs)
-    decision = policy.evaluate(recorded_none)
+    decision = validation.evaluate(recorded_none)
     assert (decision.state, decision.level) == ("needs_review", "E2"), decision.rationale
     assert "family_predicates_defined" in [p.name for p in decision.predicates if p.state != "pass"]
 
@@ -273,20 +273,20 @@ def test_a_weakness_recorded_as_none_does_not_read_as_waiting_for_predicates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """``none`` is deliberate, so its sentence is not "yet": nothing is coming for it."""
-    monkeypatch.setitem(policy.FAMILIES.mapping, "WK-997", "none")
+    monkeypatch.setitem(validation.FAMILIES.mapping, "WK-997", "none")
     subject = WK_001.subject("supported")
-    recorded_none = policy.Subject(weakness_id="WK-997", observations=subject.observations, line_counts=subject.line_counts,
+    recorded_none = validation.Subject(weakness_id="WK-997", observations=subject.observations, line_counts=subject.line_counts,
                                    eligible_paths=subject.eligible_paths, rule_refs=subject.rule_refs)
-    rationale = " ".join(p.detail for p in policy.evaluate(recorded_none).predicates)
+    rationale = " ".join(p.detail for p in validation.evaluate(recorded_none).predicates)
     assert "recorded with no validation predicates" in rationale, rationale
     assert "yet" not in rationale, rationale
 
 
 def test_a_weakness_the_policy_has_never_heard_of_cannot_reach_validated() -> None:
     subject = WK_001.subject("supported")
-    unknown = policy.Subject(weakness_id="WK-998", observations=subject.observations, line_counts=subject.line_counts,
+    unknown = validation.Subject(weakness_id="WK-998", observations=subject.observations, line_counts=subject.line_counts,
                              eligible_paths=subject.eligible_paths, rule_refs=subject.rule_refs)
-    assert (policy.evaluate(unknown).state, policy.evaluate(unknown).level) == ("needs_review", "E2")
+    assert (validation.evaluate(unknown).state, validation.evaluate(unknown).level) == ("needs_review", "E2")
 
 
 # --- the version a decision was decided under
@@ -313,15 +313,15 @@ def test_a_decision_stored_under_the_old_version_still_reads_back_with_it() -> N
     each finding, and a row written under ``validation-policy-1`` has to keep saying so after the bump. This walks the
     row parameters the way the pipeline writes them, so a recomputed version would fail here.
     """
-    stored = policy.Decision("needs_review", "E2", "deterministic_rule", (), (), "decided then",
+    stored = validation.Decision("needs_review", "E2", "deterministic_rule", (), (), "decided then",
                              policy_version="validation-policy-1")
     conn = _RecordingConn()
     record_candidate(  # type: ignore[arg-type]
         conn, project_id=uuid.uuid4(), run_id=uuid.uuid4(), scope_id=uuid.uuid4(), weakness_id="WK-001",
         evidence_ids=[], status=stored.state, candidate_rationale="the check saw it", decision_rationale=stored.rationale,
         policy_version=stored.policy_version, decisions=[stored])
-    assert policy.POLICY_VERSION == "validation-policy-2"
-    assert policy.Decision("needs_review", "E2", "m", (), (), "r").policy_version == policy.POLICY_VERSION
+    assert validation.POLICY_VERSION == "validation-policy-2"
+    assert validation.Decision("needs_review", "E2", "m", (), (), "r").policy_version == validation.POLICY_VERSION
     assert [row["v"] for row in conn.decisions] == ["validation-policy-1"]
     assert conn.decisions[0]["s"] == "needs_review"
     assert conn.decisions[0]["l"] == "E2"

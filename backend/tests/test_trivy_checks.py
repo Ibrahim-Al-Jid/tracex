@@ -13,8 +13,8 @@ import pytest
 from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
-from tracex.deterministic.dispatch import execution
-from tracex.deterministic.dispatch.execution import ToolResult, run_registered_tool
+from tracex.deterministic.dispatch import runner
+from tracex.deterministic.dispatch.runner import ToolResult, run_registered_tool
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS
 from tracex.deterministic.catalog import load_registry

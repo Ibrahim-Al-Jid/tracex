@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from tracex.deterministic.dispatch.failure import ToolCancelled
-from tracex.engine.static_run import run_tools
+from tracex.deterministic.dispatch.run_all import run_tools
 
 
 def test_results_come_back_in_the_order_the_tools_were_given():

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from tests.rule_integrity_tree import RULE, TOML, digest, tree
 
-from tracex.deterministic.dispatch.execution import resolve_config
+from tracex.deterministic.dispatch.runner import resolve_config
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.catalog import load_registry
 

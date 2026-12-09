@@ -1,6 +1,6 @@
-"""The reviewer is only asked about candidates the policy left unresolved (``policy.needs_reviewer``).
+"""The reviewer is only asked about candidates the policy left unresolved (``validation.needs_reviewer``).
 
-``analysis._review`` builds its work list from ``policy.needs_reviewer``. Remove that read (list every cluster, or
+``analysis._review`` builds its work list from ``validation.needs_reviewer``. Remove that read (list every cluster, or
 filter some other way) and these tests fail: a validated or rejected candidate would cost a model call and be re-judged.
 The model, the database and the context builder are replaced; what is under test is which candidates reach the reviewer
 and that what ``apply_review`` returns is what lands in the final decisions, for those candidates only. The policy's own
@@ -16,14 +16,14 @@ from types import SimpleNamespace
 import pytest
 
 from tracex.engine import analysis
-from tracex.deterministic.adjudicate import policy
+from tracex.deterministic.adjudicate import validation
 
 NOW = datetime(2026, 12, 3, tzinfo=UTC)
 STATES = {"fp-validated": "validated", "fp-rejected": "rejected", "fp-open-a": "needs_review", "fp-open-b": "needs_review"}
 
 
-def _decision(state: str) -> policy.Decision:
-    return policy.Decision(state=state, level="E2", method="test", predicates=(), contradictions=(), rationale="r")
+def _decision(state: str) -> validation.Decision:
+    return validation.Decision(state=state, level="E2", method="test", predicates=(), contradictions=(), rationale="r")
 
 
 def _world():
@@ -97,4 +97,4 @@ def test_when_nothing_is_unresolved_the_reviewer_is_skipped_without_a_run(monkey
 
 @pytest.mark.parametrize("state,expected", [("needs_review", True), ("validated", False), ("rejected", False)])
 def test_needs_reviewer_is_true_only_for_needs_review(state, expected):
-    assert policy.needs_reviewer(_decision(state)) is expected
+    assert validation.needs_reviewer(_decision(state)) is expected
