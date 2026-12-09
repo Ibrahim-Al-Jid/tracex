@@ -16,7 +16,7 @@ Nothing here is a new owner or a new gate.
 | `docs/architecture.md`, `docs/status.md`, `docs/gaps.md`, `docs/requirements-traceability.md`, the ADRs, the backend developer guide | **not reviewed against the code in this pass** | not recorded as unchanged for a reason, because no reason was established. NOT RUN |
 
 One known stale statement, found by the register work: `docs/gaps.md` line 135 says `_known_observations` is kept for
-test parity, and no test references it (see `docs/records/deletion-register.md`, row 1). It is not edited here.
+test parity, and no test references it (see the shared deletion register, row 6). It is not edited here.
 
 ## Deferrals
 
