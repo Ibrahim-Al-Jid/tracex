@@ -74,6 +74,11 @@ jobs:
               # A push to main has already been through the whole pipeline on its pull request, and main must be green
               # after every merge. What a merge cannot have proven is the stack the images build into, so that is what
               # runs here, with the secret scan: the two things a commit landing on main can still break.
+              # `web-e2e-real` also runs on a push, on its own condition rather than through these areas, because it is
+              # the only job that proves upload to report against a real API and worker, and a merge that broke it stayed
+              # invisible on main until some later pull request happened to touch the frontend
+              # (docs/records/ci-failures/2026-12-09-web-e2e-real-upload-wait.md). The repository is public, so the
+              # hosted minutes it costs are free.
               backend, frontend, infra, npm = False, False, True, False
           else:
               kinds = {area(f) for f in files}
@@ -554,7 +559,12 @@ jobs:
   # against the contracts the backend actually serves, including upload to report.
   web-e2e-real:
     needs: [changes]
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
+    # On a pull request the path filter decides, because a documentation-only change does not need a database and a
+    # browser. On a push to main it always runs: this job is the only one that takes a change from upload through a real
+    # review to a real report, and a merge that broke it used to be invisible on main until the next pull request touched
+    # the frontend or the backend. The repository is public and the hosted minutes for it are free, so the cost of
+    # running it on every merge is nothing.
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
