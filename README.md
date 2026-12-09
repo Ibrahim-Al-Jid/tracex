@@ -187,6 +187,16 @@ the same names in your secret store. Password reset sends mail over SMTP. Outsid
 `TRACEX_SMTP_HOST`, because there would be no delivery channel and the link would be discarded. In development, `TRACEX_DEV_LOG_RESET_TOKEN=true` writes the reset token to the server
 log so a reset can be finished locally; it is off by default.
 
+### Deploying behind a proxy
+
+`TRACEX_TRUSTED_PROXIES` has to name the proxy network, or every client behind one proxy shares a single rate-limit
+bucket. If the proxy runs on the same host or in the same network namespace as the API, also start uvicorn with
+`--no-proxy-headers`: uvicorn's default rewrites the caller's address from `X-Forwarded-For` before the API reads it,
+which would let a caller choose the bucket the login and reset limits count against.
+[docs/operations.md](docs/operations.md) has the detail. The compose stack in this repository already does both: nginx is
+a separate container on the network the variable names, so the API's socket peer is that container's address and not
+loopback.
+
 ## Licence and security
 
 AGPL-3.0-or-later; the full text is [LICENSE](LICENSE). The network clause applies: if you run a modified version as a
