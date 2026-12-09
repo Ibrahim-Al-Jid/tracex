@@ -13,10 +13,15 @@ Nothing here is a new owner or a new gate.
 | `docs/quality.md` | updated | the CI job map, the way to run the suite, the skip report |
 | `docs/blueprint/04-intelligence.md` | updated | tool ownership and the two rules for an unregistered and an unowned observation (wording from the other lane's author, credited in the commits) |
 | `docs/testing/skip-guards.md` | added | the skips of one green run and the tests that guard skip handling |
-| `docs/architecture.md`, `docs/status.md`, `docs/gaps.md`, `docs/requirements-traceability.md`, the ADRs, the backend developer guide | **not reviewed against the code in this pass** | not recorded as unchanged for a reason, because no reason was established. NOT RUN |
+| `docs/architecture.md` | updated | the `intelligence/orchestration/` row and the order-of-work item said the package stays empty until a branch fills it for deletion; it holds `contracts.py`, `lead.py`, `seam.py` and `units.py`, imported by `worker/main.py`, `modules/reviews/pipeline.py` and `modules/reviews/recovery.py`. The rest of the page is dated design reasoning kept as written |
+| `docs/status.md` | updated | one dated line added: 30 capability records, 25 `implemented` and 5 `supported`, counted from the files. Everything else is a dated snapshot that says its own date; migration head 0029 was checked against `backend/migrations/versions` (the newest file is `0029_independent_review_snapshots.py`) |
+| `docs/gaps.md` | updated | the `_known_observations` line (see below). The other entries are dated and were not re-verified one by one: NOT RUN |
+| `docs/requirements-traceability.md` | unchanged | `scripts/check_traceability.py` exit 0: 35 rows, 35 requirements, 0 problems, every named path exists. That proves rows and paths, not that each `proved` row is true; the proof claims were not re-run |
+| `docs/adr/` (47 records and the index) | index updated, records unchanged | decisions are dated records. The index named 042 as the next number while 042 to 050 exist, so it now says 051, and two paragraphs that said the same thing about vacant numbers 006, 020 and 039 are one. Every record is in the index and no index link points at a missing file |
+| developer guide: `docs/foundation/contributing-notes.md` and `README.md` (the backend folder has no README of its own) | unchanged | the test command, the 500-file and 5 MiB limits (`MAX_FILES_ADDED`, `MAX_BYTES_ADDED` in `scripts/check_change_size.py`), the `no-key-checks` make target and the two generated contract files all match the tree; bare `python -m pytest` from `backend/` collects 2373 |
 
-One known stale statement, found by the register work: `docs/gaps.md` line 135 says `_known_observations` is kept for
-test parity, and no test references it (see the shared deletion register, row 6). It is not edited here.
+`docs/gaps.md` line 135 said `_known_observations` was kept for test parity, and no test references it (see the shared
+deletion register, row 6). It now says so, and notes that `analyse` has no caller either.
 
 ## Deferrals
 
