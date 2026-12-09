@@ -15,8 +15,7 @@ import pytest
 from tracex.intelligence.tools.registry import Registry, load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("generate_coverage_matrix",
-                                             ROOT / "scripts" / "generate_coverage_matrix.py")
+spec = importlib.util.spec_from_file_location("generate_coverage_matrix", ROOT / "scripts" / "generate_coverage_matrix.py")
 assert spec and spec.loader
 matrix = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(matrix)
@@ -25,11 +24,20 @@ OPEN = matrix.OPEN_MARKER
 CLOSE = matrix.CLOSE_MARKER
 
 
-def _check(check_id: str, weakness: str, *, languages: list[str], support_state: str = "implemented",
-           limitations: list[str] | None = None) -> dict:
-    return {"id": check_id, "weakness_id": weakness, "languages": languages, "frameworks": ["npm"],
-            "tool_id": "semgrep", "tool_version": "1.187.0", "support_state": support_state,
-            "evidence_requirements": ["file_and_line_locator"], "limitations": limitations or []}
+def _check(
+    check_id: str, weakness: str, *, languages: list[str], support_state: str = "implemented", limitations: list[str] | None = None
+) -> dict:
+    return {
+        "id": check_id,
+        "weakness_id": weakness,
+        "languages": languages,
+        "frameworks": ["npm"],
+        "tool_id": "semgrep",
+        "tool_version": "1.187.0",
+        "support_state": support_state,
+        "evidence_requirements": ["file_and_line_locator"],
+        "limitations": limitations or [],
+    }
 
 
 def _registry() -> Registry:
@@ -38,8 +46,9 @@ def _registry() -> Registry:
     registry.tools = {"semgrep": {"id": "semgrep", "version": "1.187.0"}}
     registry.capabilities = {
         "CAP-WK-002-b": _check("CAP-WK-002-b", "WK-002", languages=["json"]),
-        "CAP-WK-001-z": _check("CAP-WK-001-z", "WK-001", languages=["python"], support_state="supported",
-                               limitations=["Only the literal setting is read."]),
+        "CAP-WK-001-z": _check(
+            "CAP-WK-001-z", "WK-001", languages=["python"], support_state="supported", limitations=["Only the literal setting is read."]
+        ),
         "CAP-WK-001-a": _check("CAP-WK-001-a", "WK-001", languages=["python", "javascript"]),
     }
     return registry
@@ -62,9 +71,29 @@ def test_the_summary_counts_what_the_rows_carry() -> None:
 
 def test_a_row_carries_the_record_it_was_built_from() -> None:
     page = matrix.render(_registry())
-    assert "| CAP-WK-001-z | WK-001 | python | npm | semgrep 1.187.0 | supported | file_and_line_locator |" in page
+    assert "| CAP-WK-001-z | WK-001 | python | npm | semgrep 1.187.0 | supported | yes | file_and_line_locator |" in page
     assert "- Only the literal setting is read." in page
     assert "No limitation is recorded for this check." in page
+
+
+def test_the_summary_reports_four_numbers_and_never_one() -> None:
+    """A single number is what a catalogue grows to hit: the concepts, the capabilities and the supported count are
+    reported together, and the language and ecosystem coverage beside them."""
+    page = matrix.render(_registry())
+    summary = page.split("### Summary", 1)[1].split("### Checks", 1)[0]
+    assert "concept" in summary and "capabilit" in summary and "supported" in summary
+    assert "Languages:" in summary and "Ecosystems:" in summary
+
+
+def test_a_row_says_whether_it_can_produce_a_validated_finding() -> None:
+    """The column that answers the question the state column alone could not: an implemented check cannot validate."""
+    page = matrix.render(_registry())
+    rows = [line for line in page.splitlines() if line.startswith("| CAP-")]
+    assert rows
+    for row in rows:
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        state, validates = cells[5], cells[6]
+        assert validates == ("yes" if state == "supported" else "no"), row
 
 
 def test_rendering_twice_gives_the_same_bytes() -> None:

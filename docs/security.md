@@ -159,45 +159,47 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
+- 15 concepts, 30 capabilities, 5 supported capabilities.
 - 30 checks over 15 weaknesses, using 5 tools.
 - Support states: implemented 25, supported 5.
 - Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 18 not tied to one ecosystem.
 - Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
 
 ### Checks
 
-| Check | Weakness | Languages | Frameworks | Tool | Support state | Evidence required |
-|---|---|---|---|---|---|---|
-| CAP-WK-001-django-cookie-secure | WK-001 | python | django | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-001-express-session | WK-001 | javascript, typescript | express | semgrep 1.187.0 | supported | file_and_line_locator |
-| CAP-WK-001-flask-cookie-secure | WK-001 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-002-npm-lockfile | WK-002 | json | npm | osv-scanner 2.7.1 | implemented | lockfile_path_package_version_advisory_id |
-| CAP-WK-002-pypi-lockfile | WK-002 | text, json, toml | pypi | osv-scanner 2.7.1 | supported | lockfile_path_package_version_advisory_id |
-| CAP-WK-003-npm-lifecycle-script | WK-003 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-003-npm-unpinned-range | WK-003 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-014-django-cookie-httponly | WK-014 | python | django | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-014-express-session-httponly | WK-014 | javascript, typescript | express | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-014-flask-cookie-httponly | WK-014 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-015-django-debug | WK-015 | python | django | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-015-errorhandler-unconditional | WK-015 | javascript, typescript | express | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-015-flask-debug | WK-015 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-016-cors-any-origin-credentials | WK-016 | javascript, typescript | express | semgrep 1.187.0 | supported | file_and_line_locator |
-| CAP-WK-016-django-cors | WK-016 | python | django | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-016-fastify-cors | WK-016 | javascript, typescript | fastify | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-016-flask-cors | WK-016 | python | flask | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-016-koa-cors | WK-016 | javascript, typescript | koa | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-016-nestjs-cors | WK-016 | javascript, typescript | nestjs | semgrep 1.187.0 | implemented | file_and_line_locator |
-| CAP-WK-017-npm-non-registry-dependency | WK-017 | json | npm | internal-checks 3 | supported | file_and_line_locator |
-| CAP-WK-018-npm-insecure-lockfile-source | WK-018 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-018-pypi-insecure-lockfile-source | WK-018 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-019-npm-insecure-npmrc | WK-019 | json | npm | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-020-pypi-insecure-index-url | WK-020 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-021-pypi-install-hook | WK-021 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-022-pypi-unpinned-range | WK-022 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-023-pypi-non-registry-dependency | WK-023 | text | pypi | internal-checks 3 | implemented | file_and_line_locator |
-| CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | supported | secret_path_rule_and_line_never_the_value |
-| CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | secret_path_rule_and_line_never_the_value |
-| CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | file_and_line_locator |
+| Check | Weakness | Languages | Frameworks | Tool | Support state | Can validate | Evidence required |
+|---|---|---|---|---|---|---|---|
+| CAP-WK-001-django-cookie-secure | WK-001 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-001-express-session | WK-001 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-001-flask-cookie-secure | WK-001 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-002-npm-lockfile | WK-002 | json | npm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-pypi-lockfile | WK-002 | text, json, toml | pypi | osv-scanner 2.7.1 | supported | yes | lockfile_path_package_version_advisory_id |
+| CAP-WK-003-npm-lifecycle-script | WK-003 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-003-npm-unpinned-range | WK-003 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-014-django-cookie-httponly | WK-014 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-014-express-session-httponly | WK-014 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-014-flask-cookie-httponly | WK-014 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-015-django-debug | WK-015 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-015-errorhandler-unconditional | WK-015 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-015-flask-debug | WK-015 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-016-cors-any-origin-credentials | WK-016 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-016-django-cors | WK-016 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-016-fastify-cors | WK-016 | javascript, typescript | fastify | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-016-flask-cors | WK-016 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-016-koa-cors | WK-016 | javascript, typescript | koa | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-016-nestjs-cors | WK-016 | javascript, typescript | nestjs | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-017-npm-non-registry-dependency | WK-017 | json | npm | internal-checks 3 | supported | yes | file_and_line_locator |
+| CAP-WK-018-npm-insecure-lockfile-source | WK-018 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-018-pypi-insecure-lockfile-source | WK-018 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-019-npm-insecure-npmrc | WK-019 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-020-pypi-insecure-index-url | WK-020 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-021-pypi-install-hook | WK-021 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-022-pypi-unpinned-range | WK-022 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-023-pypi-non-registry-dependency | WK-023 | text | pypi | internal-checks 3 | implemented | no | file_and_line_locator |
+| CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
+| CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
