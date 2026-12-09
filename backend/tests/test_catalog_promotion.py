@@ -18,14 +18,17 @@ outcome, so the checks that keep it honest are written before the growth rather 
 
 from __future__ import annotations
 
+import difflib
 import hashlib
+import itertools
+import re
 from collections import defaultdict
 from pathlib import Path
 
 from tests.catalog_evidence import PIPELINE_PROVEN
 
 from tracex.core.limits import repo_root
-from tracex.deterministic.catalog import SUPPORT_STATES, load_registry
+from tracex.deterministic.catalog import SUPPORT_STATES, Registry, load_registry
 
 REGISTRY = load_registry()
 ROOT = repo_root()
@@ -34,22 +37,22 @@ ROOT = repo_root()
 PROVEN_STATES = frozenset({"implemented", "integrated", "functionally_verified", "supported"})
 
 
-def _fixture_files(capability: dict, kind: str) -> list[Path]:
+def _fixture_files(capability: dict, kind: str, root: Path = ROOT) -> list[Path]:
     """The files under one fixture directory, named by the record's own path rather than by a convention."""
     relative = (capability.get("fixtures") or {}).get(kind)
     if not relative:
         return []
-    directory = ROOT / relative
+    directory = root / relative
     if not directory.is_dir():
         return []
     return sorted(path for path in directory.rglob("*") if path.is_file())
 
 
-def _fixture_digest(capability: dict, kind: str) -> str:
+def _fixture_digest(capability: dict, kind: str, root: Path = ROOT) -> str:
     # Content only, in file-name order: the same fixture in two capability folders is the duplicate this looks for,
     # so the folder it happens to live in cannot be part of what makes two fixtures different.
     digest = hashlib.sha256()
-    for path in _fixture_files(capability, kind):
+    for path in _fixture_files(capability, kind, root):
         digest.update(path.read_bytes())
     return digest.hexdigest()
 
@@ -142,6 +145,91 @@ def test_the_pipeline_proven_set_names_records_that_exist() -> None:
     """A stale id in the set would let a deleted record keep a proof, and a typo would let a record be promoted on it."""
     unknown = sorted(PIPELINE_PROVEN - set(REGISTRY.capabilities))
     assert not unknown, f"listed as pipeline-proven with no record: {unknown}"
+
+
+#: How alike two positive fixtures have to read, once comments and whitespace are gone, to be one concept written twice.
+#: Measured on this tree rather than picked: inside one weakness the highest pair that is legitimately two records is
+#: 0.788, the npm lifecycle-script and unpinned-range fixtures, which read the same package.json for two different
+#: defects. A copy that differs by a renamed identifier reads 0.946 on a fixture of this size, so the line sits in the
+#: gap between them rather than at a number that felt strict.
+NEAR_DUPLICATE_RATIO = 0.90
+
+#: What a comparison strips before it reads two fixtures: a comment is not what a check detects, and whitespace is not
+#: either, so a copy with a fresh comment on top is the same fixture. The comparison is over tokens rather than
+#: characters: on characters difflib discounts the common ones once a string passes two hundred of them, which turned a
+#: renamed identifier into a ratio of 0.66 on a fixture where the tokens differed by three.
+_COMMENT = re.compile(r"^\s*(#|//).*$", re.MULTILINE)
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+_TOKEN = re.compile(r"[A-Za-z_][A-Za-z_0-9]*|\d+|\S")
+
+
+def _positive_tokens(capability: dict, root: Path = ROOT) -> list[str]:
+    """A positive fixture as the tokens a similarity check can read: comments gone, whitespace gone, file by file."""
+    tokens: list[str] = []
+    for path in _fixture_files(capability, "positive", root):
+        text = _COMMENT.sub("", path.read_text(errors="replace"))
+        tokens.append(path.suffix)
+        tokens.extend(_TOKEN.findall(_BLOCK_COMMENT.sub("", text)))
+    return tokens
+
+
+def near_duplicate_pairs(registry: Registry, root: Path = ROOT) -> list[tuple[str, str]]:
+    """Every pair of one weakness's capabilities whose positive fixtures read as the same tree with trivial differences.
+
+    The weakness is the concept, so this compares inside one weakness: two capabilities of WK-016 proved by nearly the
+    same tree are the same idea twice, while WK-001's cookie flag and WK-014's cookie flag are two different flags that
+    happen to be shown on similar apps, and a check that flagged them would be flagging the catalogue's shape rather
+    than a duplicate. A copy that crossed a weakness boundary is the exact-duplicate check's business, one test up.
+    """
+    capabilities = {cap_id: capability for cap_id, capability in registry.capabilities.items()
+                    if _fixture_files(capability, "positive", root)}
+    tokens = {cap_id: _positive_tokens(capability, root) for cap_id, capability in capabilities.items()}
+    return sorted(
+        (a, b) for a, b in itertools.combinations(sorted(tokens), 2)
+        if capabilities[a]["weakness_id"] == capabilities[b]["weakness_id"]
+        and difflib.SequenceMatcher(None, tokens[a], tokens[b], autojunk=False).ratio() >= NEAR_DUPLICATE_RATIO
+    )
+
+
+def test_no_two_positive_fixtures_read_as_the_same_tree() -> None:
+    """The exact-duplicate check one step out: two records proved by fixtures that differ by a comment or a rename are
+    one concept written twice, and the merge belongs in the catalogue rather than in a reviewer's memory."""
+    found = near_duplicate_pairs(REGISTRY)
+    new = [pair for pair in found if frozenset(pair) not in DUPLICATE_ALLOWLIST]
+    assert not new, "capabilities whose positive fixtures read as the same tree:\n" + "\n".join(
+        f"  {a} ~ {b}" for a, b in new)
+
+
+def test_the_near_duplicate_comparison_names_a_copy_that_differs_by_a_rename(tmp_path: Path) -> None:
+    """The checker's own guard, on a tree built here: a copy with one identifier renamed is reported by both ids, and a
+    comparison that has gone blind fails here before it fails a reviewer. The second pair is the control: two fixtures
+    that share a shape and nothing else are not reported, so the comparison is not simply reporting everything."""
+    app = (
+        "const express = require('express');\n"
+        "const session = require('express-session');\n"
+        "const app = express();\n"
+        "app.use(session({ secret: 'k', cookie: { secure: false, httpOnly: true } }));\n"
+        "app.get('/', (req, res) => res.send('ok'));\n"
+        "module.exports = app;\n"
+    )
+    for name, body in (
+        ("first/positive/app.js", app),
+        # The copy: one identifier renamed, which is not new evidence about the check.
+        ("copy/positive/app.js", app.replace("app.", "server.").replace("const app =", "const server =")),
+        ("other/positive/app.js", "import os\nKEY = os.environ['KEY']\nprint('unrelated tree', KEY)\n"),
+    ):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body, encoding="utf-8")
+    registry = Registry()
+    registry.capabilities = {
+        "CAP-A": {"id": "CAP-A", "weakness_id": "WK-001", "fixtures": {"positive": "first/positive"}},
+        "CAP-B": {"id": "CAP-B", "weakness_id": "WK-001", "fixtures": {"positive": "copy/positive"}},
+        "CAP-C": {"id": "CAP-C", "weakness_id": "WK-001", "fixtures": {"positive": "other/positive"}},
+        # A different weakness with the same tree is the exact-duplicate check's finding, not this one's.
+        "CAP-D": {"id": "CAP-D", "weakness_id": "WK-014", "fixtures": {"positive": "copy/positive"}},
+    }
+    assert near_duplicate_pairs(registry, tmp_path) == [("CAP-A", "CAP-B")]
 
 
 def test_every_record_names_a_state_on_the_ladder() -> None:
