@@ -94,10 +94,10 @@ def unit_checkpoint_id(key: str) -> str:
     return UNIT_PREFIX + key
 
 
-def _check_run_open(conn: Connection, job: leases.ClaimedJob) -> None:
-    state = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": job.run_id}).scalar_one()
-    if state == "cancelled":
-        raise RunCancelled()
+#: The run's cancel check, under the name this module's callers already use. It is not defined here: the
+#: implementation and the ``RunCancelled`` it raises are ``modules/reviews/recovery.py``'s, so the pipeline and the
+#: model-unit runner share one check rather than two copies of the same statement.
+_check_run_open = recovery.require_not_cancelled
 
 
 def _fallback_of(response: GenerationResponse) -> StaticFallback | None:

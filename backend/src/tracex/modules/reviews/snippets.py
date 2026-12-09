@@ -17,6 +17,10 @@ from typing import Any
 
 from tracex.infrastructure.observability.redaction import REDACTED, redact_shapes
 
+# The digest is the registry module's function, not a second copy: a capability manifest and a snippet proof
+# must hash bytes the same way, and one implementation is how that stays true.
+from tracex.intelligence.tools.registry import file_sha256 as file_sha256
+
 SNIPPET_REDACTION_VERSION = "whole-file-1"
 
 #: Two lines above and two below the offending range, so a reader sees the setting in its context.
@@ -61,11 +65,6 @@ class Snippet:
                 "redaction_version": SNIPPET_REDACTION_VERSION,
                 "lines": [{"number": line.number, "text": line.text, "offending": line.offending}
                           for line in self.lines]}
-
-
-def file_sha256(path: Path) -> str:
-    """The digest of a file's bytes, the same one the snapshot inventory records for it."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int]:

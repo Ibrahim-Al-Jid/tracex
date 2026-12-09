@@ -45,6 +45,9 @@ def require_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
     Read under ``FOR UPDATE`` so the answer cannot go stale between the check and the writes that follow it in the
     same transaction: a stop that lands first is seen, and a stop that lands after this commits is seen by the next
     fenced write instead.
+
+    This module owns the check and the ``RunCancelled`` it raises. The model-unit runner imports it under the name
+    ``_check_run_open``, which its own callers already use, so a cancel stays one event with one implementation.
     """
     state = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": job.run_id}).scalar_one()
     if state == "cancelled":
