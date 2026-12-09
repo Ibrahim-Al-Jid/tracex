@@ -671,10 +671,3 @@ check(code_edges, "resolution_state", _in("resolution_state", ("resolved", "unre
 check(code_edges, "unresolved_has_no_target", "(resolution_state = 'resolved') = (target_id IS NOT NULL)")
 
 _index_foreign_keys()
-
-IMMUTABLE_TABLES = (
-    "artifact_versions", "run_manifests", "evidence", "validation_decisions", "reports",
-    "audit_events", "security_events", "model_usage", "finding_evidence", "evidence_links",
-    "candidate_evidence", "scope_artifacts", "finding_overrides", "model_connection_verification_history",
-    "run_checkpoints",  # D6, migration 0015
-)
