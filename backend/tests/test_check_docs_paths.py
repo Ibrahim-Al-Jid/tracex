@@ -61,6 +61,28 @@ def test_a_named_path_that_does_not_exist_fails(tree: Path, capsys: pytest.Captu
     assert "1 stale reference(s) in 1 file(s)" in out
 
 
+def test_a_bare_prose_document_path_must_exist(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # A page that tells the reader where to look next names a document whether or not it put backticks around it. The
+    # reference this rule was added for was exactly that: prose pointing at a document that did not exist, which the
+    # link rule and the code-span rule could not see.
+    write(tree, "docs/README.md", "The decisions are in `docs/adr/README.md`.\n\nThe verification is in docs/foundation/docker.md.\n")
+    assert run(tree) == 1
+    out = capsys.readouterr().out
+    assert "docs/README.md:3: docs/foundation/docker.md" in out
+
+
+def test_a_bare_prose_document_path_that_exists_passes(tree: Path) -> None:
+    write(tree, "docs/foundation/known-gaps.md", "# gaps\n")
+    write(tree, "docs/README.md", "The verification is in docs/foundation/known-gaps.md.\n")
+    assert run(tree) == 0
+
+
+def test_a_folder_or_a_module_named_in_prose_is_not_read(tree: Path) -> None:
+    # Only a document path ending in .md is read this way. A sentence about a folder, a module or a script is not a
+    # claim that a file exists, and a check that treated it as one would be switched off within a week.
+    write(tree, "docs/README.md", "Everything under docs/ is a claim, the engine folder too, and scripts/image_scan.sh runs the scan.\n")
+    assert run(tree) == 0
+
 def test_a_root_that_no_longer_exists_still_fails(tree: Path) -> None:
     """`apps` stays a root after the rename to `frontend`, so a document left pointing at it fails."""
     (tree / "frontend").mkdir()
