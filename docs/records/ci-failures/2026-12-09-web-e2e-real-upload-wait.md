@@ -64,8 +64,8 @@ Deliberate repetitions were run on 9 December on the head that carries the setti
 
 Three things, none of which existed at the first occurrence.
 
-The browser's own state: `frontend/test-results`, with a trace on the first retry, so the DOM at the moment of failure
-and the step the panel had reached.
+The browser's own state: the `test-results` directory Playwright writes under `frontend/`, with a trace on the first
+retry, so the DOM at the moment of failure and the step the panel had reached.
 
 The whole `/tmp/api.log` and `/tmp/worker.log`, uploaded as `web-e2e-real-diagnostics` when the job fails, instead of
 the hundred-line tail printed into the job log.
