@@ -1,7 +1,7 @@
 # ADR-048: The model list comes from the provider, not from the registry
 
-Status: **accepted** (8 Dec 2026). `intelligence/models/catalogue.py`, `api/routes_extra.py`, `api/routes_scans.py`,
-`api/routes_account.py`.
+Status: **accepted** (8 Dec 2026). `intelligence/models/catalogue.py`, `api/routes/model_connections.py`, `api/routes/scans.py`,
+`api/routes/account.py`.
 
 ## Context
 `GET /v1/model-connections/{id}/models` served the registry's static list for the connection's provider. A provider's

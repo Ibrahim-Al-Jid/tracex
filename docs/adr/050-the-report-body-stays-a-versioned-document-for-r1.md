@@ -1,7 +1,7 @@
 # ADR-050: The report body stays a versioned document, not a contract component, for R1
 
 Status: **deferred** (8 Dec 2026). No code change. `frontend/src/modules/assessments/reports/api.ts`,
-`backend/src/tracex/api/routes_scans.py`, `backend/src/tracex/modules/reviews/report.py`.
+`backend/src/tracex/api/routes/scans.py`, `backend/src/tracex/modules/reviews/report.py`.
 
 ## Context
 `GET /v1/projects/{project_id}/scans/{scan_id}/report` returns the stored report through `JSONResponse` with no response
