@@ -167,6 +167,7 @@ accounts.append_constraint(sa.UniqueConstraint("username", name="uq_accounts_use
 check(accounts, "status", _in("status", ACCOUNT_STATES))
 check(accounts, "email_normalised", "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254")
 check(accounts, "failed_login_count_nonnegative", "failed_login_count >= 0")
+check(accounts, "username_shape", "username IS NULL OR username ~ '^[a-z0-9][a-z0-9_.-]{2,31}$'")
 
 # Only a SHA-256 hash of the reset token is stored. A token is single use and expires.
 password_reset_tokens = table(
