@@ -11,7 +11,7 @@ import itertools
 
 import pytest
 
-from tracex.modules.risk.policy import BANDS, CRITICALITIES, EXPOSURES, PRIORITY_BY_SEVERITY, SEVERITIES, assess
+from tracex.deterministic.adjudicate.risk import BANDS, CRITICALITIES, EXPOSURES, PRIORITY_BY_SEVERITY, SEVERITIES, assess
 
 STATES = ("validated", "needs_review", "candidate", "rejected", "not_a_known_state")
 EVIDENCE = (0, 1)

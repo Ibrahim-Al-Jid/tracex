@@ -61,7 +61,7 @@ from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews import recovery, stages
-from tracex.modules.validation import policy
+from tracex.deterministic.adjudicate import policy
 
 AGENT_RULE_PREFIX = "agent:"
 REVIEWER_ID = "AGT-003"

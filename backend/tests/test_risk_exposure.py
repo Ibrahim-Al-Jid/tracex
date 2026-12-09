@@ -26,7 +26,7 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.identity import sessions
 from tracex.modules.reviews.pipeline import Attempt, process_job
-from tracex.modules.risk.policy import Override, assess
+from tracex.deterministic.adjudicate.risk import Override, assess
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 WK = {"default_severity": "medium"}  # a medium weakness: P2 when validated

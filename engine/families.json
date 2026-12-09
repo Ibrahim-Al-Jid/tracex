@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Which validation family a weakness uses. The families themselves stay in code (backend/src/tracex/modules/validation/policy.py), because a family is a predicate, and a predicate is logic, not a fact. This file only says which one each weakness uses. A weakness with no predicates is recorded as \"none\" rather than left out, so a missing entry and a deliberate none never look the same.",
+  "note": "Which validation family a weakness uses. The families themselves stay in code (backend/src/tracex/deterministic/adjudicate/policy.py), because a family is a predicate, and a predicate is logic, not a fact. This file only says which one each weakness uses. A weakness with no predicates is recorded as \"none\" rather than left out, so a missing entry and a deliberate none never look the same.",
   "families": {
     "rule": "a reviewed rule the weakness record lists produced the observation",
     "advisory": "the package, resolved version and advisory id come from the pinned snapshot match",

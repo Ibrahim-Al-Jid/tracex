@@ -26,7 +26,7 @@ from tracex.intelligence.orchestration.lead import plan_tasks
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.analysis import SpecialistSeam
 from tracex.modules.reviews.pipeline import Attempt, process_job
-from tracex.modules.validation import policy
+from tracex.deterministic.adjudicate import policy
 
 # ---------- profiles ----------
 

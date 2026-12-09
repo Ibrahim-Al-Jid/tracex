@@ -1,6 +1,6 @@
 """The validation families: which family a weakness uses, and where that answer lives.
 
-The mapping is data (``engine/families.json``) and the predicates are code (``modules/validation/policy.py``). These
+The mapping is data (``engine/families.json``) and the predicates are code (``deterministic/adjudicate/policy.py``). These
 tests keep the two in step. The shipped file must parse, must name only families that have predicates, and must agree
 with the built-in table the module falls back to, so a tree without the file cannot decide differently from one with
 it. The other half is the "done means" line: every weakness record has a family entry or an explicit ``none``, and a
@@ -17,7 +17,7 @@ import pytest
 
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.findings.service import record_candidate
-from tracex.modules.validation import policy
+from tracex.deterministic.adjudicate import policy
 
 
 def _records() -> dict[str, dict]:

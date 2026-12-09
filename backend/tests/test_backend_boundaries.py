@@ -47,7 +47,7 @@ AGENTS = (
 )
 DETERMINISTIC = (
     "tracex.intelligence.tools",
-    "tracex.modules.validation",
+    "tracex.deterministic.adjudicate",
     "tracex.modules.risk",
 )
 DRIVER = (
@@ -75,7 +75,7 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # The validation policy reads the reviewer's output contract to evaluate predicates over it. Phase 3 moves the
         # policy to deterministic/adjudicate and the edge follows it there, because the contract has to move with the
         # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.
-        ("deterministic->agents", "tracex.modules.validation.policy", "tracex.intelligence.agents.contracts"),
+        ("deterministic->agents", "tracex.deterministic.adjudicate.policy", "tracex.intelligence.agents.contracts"),
         # The stage vocabulary is the driver's, and the two feature modules that report a run's progress read it from there.
         # Both lines go in phase 3, where `stages.py` becomes `engine/state.py`: one phase, not two, because the edge is
         # about which part owns the vocabulary, not about who imports it.

@@ -158,7 +158,7 @@ def record_risk_assessment(conn: Connection, *, project_id: Any, occurrence_id: 
                            exposure: str | None = None, criticality: str | None = None) -> None:
     """Record the assessment the versioned policy made of one occurrence.
 
-    The judgement is not made here: ``modules/risk/policy.py`` decides severity, confidence and priority from the
+    The judgement is not made here: ``deterministic/adjudicate/risk.py`` decides severity, confidence and priority from the
     reviewed weakness, the evidence count, the exploit signals and the asset declaration, and this writes the result
     next to the occurrence. ``policy_version`` is stored with it, because a severity without the policy that produced it
     cannot be re-read. ``exposure`` and ``criticality`` are the asset declaration the policy read, kept so a later change

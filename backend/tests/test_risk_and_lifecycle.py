@@ -29,7 +29,7 @@ from tracex.modules.findings.lifecycle import Last, decide_missing, state_of
 from tracex.modules.identity import sessions
 from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.risk import overrides, signals
-from tracex.modules.risk.policy import POLICY_VERSION, Override, assess
+from tracex.deterministic.adjudicate.risk import POLICY_VERSION, Override, assess
 from tracex.modules.risk.signals import Signal
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 

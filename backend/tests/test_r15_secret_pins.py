@@ -14,7 +14,7 @@ from tracex.infrastructure.observability import logging as obslog
 from tracex.infrastructure.observability.redaction import redact_shapes
 from tracex.intelligence.agents import runtime as rt
 from tracex.intelligence.agents.contracts import ReviewerOutput, SpecialistOutput
-from tracex.modules.validation import policy
+from tracex.deterministic.adjudicate import policy
 
 CANARY = "TXCANARY-model-echo-9271"
 REF = "E-0123456789ab"

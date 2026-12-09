@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from tracex.modules.reviews import analysis
-from tracex.modules.validation import policy
+from tracex.deterministic.adjudicate import policy
 
 NOW = datetime(2026, 12, 3, tzinfo=UTC)
 STATES = {"fp-validated": "validated", "fp-rejected": "rejected", "fp-open-a": "needs_review", "fp-open-b": "needs_review"}

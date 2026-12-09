@@ -59,8 +59,8 @@ from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.reviews.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
-from tracex.modules.risk.policy import POLICY_VERSION as POLICY_VERSION_RISK
-from tracex.modules.risk.policy import assess
+from tracex.deterministic.adjudicate.risk import POLICY_VERSION as POLICY_VERSION_RISK
+from tracex.deterministic.adjudicate.risk import assess
 
 log = logging.getLogger(__name__)
 POLICY_VERSION = "foundation-0"
