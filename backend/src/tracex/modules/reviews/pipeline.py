@@ -567,7 +567,8 @@ def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, mode
     """
     if not model_units or budget is None:
         return []
-    return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now) for unit in model_units]
+    return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now, stage_id=stages.STATIC_ANALYSIS)
+            for unit in model_units]
 
 
 def _unmapped_findings(results: list[Any], reg: Registry) -> list[str]:
