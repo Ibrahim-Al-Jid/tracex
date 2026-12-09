@@ -6,7 +6,7 @@ that know what a report row looks like. The rule this test keeps:
 * **The engine's own seven**: ``agent_runs``, ``run_checkpoints``, ``tool_runs``, ``model_usage``,
   ``resource_usage``, ``coverage_records`` and ``observations``. Every one of them exists to describe the run, nothing
   outside the run writes them, and nothing outside the run reads them. They are written in ``engine/state.py``,
-  ``engine/recovery.py``, ``engine/checkpoints.py`` and ``engine/units.py``.
+  ``engine/recovery.py`` and ``engine/checkpoints.py``.
 * **Routed, not owned**: ``review_runs`` and its scope and manifest (``modules/reviews/runs.py``), ``stage_runs``
   (``modules/reviews/stages.py``), ``reports`` (``modules/reviews/report.py``), ``evidence`` and the findings rows
   (``modules/findings/service.py``), ``assets`` (``modules/assets/service.py``), ``projects``

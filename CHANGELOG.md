@@ -1,6 +1,19 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: the model-unit path is deleted, not carried (owner 4)
+D6 shipped a second model seam, `agents/units.py` (`ModelUnit`, `run_model_unit`, `UnitOutcome`), and nothing that ran a
+scan ever built one: the worker's attempt carries no model unit and hands the engine none, so only the tests dispatched
+it. It also filed its activity under the static-analysis stage while the driver ran it inside validation, so the rows it
+wrote named a stage the work did not happen in. The class, its stage parameter, its per-unit coverage rows, the
+`fallbacks` entries it produced and `engine/units.py` are gone; a review's model work has one path, the specialist seam
+(`agents/runtime.py`, ADR-037). This contradicts the close line of D6 as it was written, which describes a third
+`ModelUnit` run: that run no longer exists. What D6 decided that survives is unchanged: immutable attempt checkpoints,
+the digest check on resume, a resumed attempt that never re-runs committed tools, the budget restored from durable usage,
+and the partial report whose coverage and fallbacks name the specialist and reviewer tasks that ran. `test_d6_recovery.py`
+drops from 16 tests to 6: the two budget-restore tests, checkpoint immutability, and the three toolchain-backed resume
+tests. See the update in ADR-032 and `docs/foundation/review-activity.md`.
+
 ## Unreleased: a tool that writes too much is refused, not read in full (owner 5)
 The sandbox was told three limits. The runner also reads `scratch_bytes` and `max_output_bytes`, and fell back to its own
 default for both: the scratch allowance happened to be the same number, and the per-file bound defaulted to the size of

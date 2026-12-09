@@ -1,7 +1,7 @@
 """D6: committed checkpoints and fenced resume for one review run (Blueprint 04).
 
 A run is a sequence of work units (today the deterministic ``static_analysis`` unit; model units from
-R1.5 plug in through ``engine/units.py``). When a unit's durable outputs are
+R1.5 plug in through the stages). When a unit's durable outputs are
 committed, the same fenced transaction writes one ``run_checkpoints`` row naming the unit, the lease
 generation that committed it and a ``state_ref`` digest of what was committed. Rows are immutable
 attempt records (migration 0015): a committed checkpoint is never rewritten, a new attempt appends a

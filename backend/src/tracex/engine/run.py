@@ -1,16 +1,15 @@
 # Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """The driver: claim a job, move its stages, and hand each stage to the module that does it.
 
-Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls unless
-the caller hands the run model units. Every write that belongs to the job is fenced by
+Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls of its
+own. Every write that belongs to the job is fenced by
 ``leases.require_current`` and the run is re-checked for cancellation before publication. Evidence stores
 locators and digests, never source snippets.
 
 D6 added persisted activity and partial recovery on top of the spike flow: the static-analysis unit
 commits its tool runs and observations with an immutable checkpoint, a reclaimed job resumes from
-committed checkpoints instead of re-running the tools, model units (Phase 1, handed in by the caller) run
-through ``engine/units.py`` with persisted activity and a static fallback, and the
-published report's coverage says exactly what ran, including the units that did not.
+committed checkpoints instead of re-running the tools, and the published report's coverage says exactly
+what ran, including the checks that did not.
 
 The five stages themselves live in :mod:`tracex.engine.stages`: ``ingest`` fetches, extracts and plans the snapshot,
 ``static`` runs the tools or reloads what a committed attempt already ran, ``specialist`` and ``validation`` do the model
@@ -26,28 +25,25 @@ import logging
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.agents.models.budget import ReviewBudget, SharedReviewBudget
+from tracex.agents.models.budget import SharedReviewBudget
 from tracex.core.limits import Limits
 from tracex.core.stop import StopSignal
 from tracex.deterministic.catalog import Registry, require_valid
 from tracex.deterministic.dispatch.failure import ToolCancelled
 from tracex.engine import checkpoints, recovery
-from tracex.engine import units as orchestration
 from tracex.engine.recovery import RunCancelled
 from tracex.engine.stages import failure_reason, ingest, publish, specialist
 from tracex.engine.stages import static as static_stage
 from tracex.engine.stages import validation as validation_stage
 from tracex.engine.stages.publish import Publication
-from tracex.engine.units import ModelUnit, UnitOutcome
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.reviews import runs
@@ -154,7 +150,6 @@ class Attempt:
     limits: Limits
     tool_root: Path
     now: datetime
-    model_units: Sequence[ModelUnit] = ()
     specialists: SpecialistSeam | None = None
     clock: Callable[[], datetime] | None = None
     seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None
@@ -170,9 +165,7 @@ def process_job(attempt: Attempt) -> str:
     seam from the connection this run pinned (``seam.py``), because the connection belongs
     to the run and cannot be known before the job is claimed. The two are one seam: a run is handed at most one, and
     ``specialists`` wins when a caller passes both, so the existing tests and any direct caller keep working.
-    ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
-    orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
-    earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
+    ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
     static-analysis tools may run at once; 1 is the serial baseline (``engine.stages.static``). ``tool_cache`` turns on the
     per-project cache of tool results (``tool_cache``, ADR-038). The worker passes ``Settings.tool_cache_enabled``, which
@@ -186,7 +179,7 @@ def process_job(attempt: Attempt) -> str:
     # The names the body was written with, so the signature above is the only thing that changed.
     engine, job, store, reg, limits, tool_root, now = (
         attempt.engine, attempt.job, attempt.store, attempt.reg, attempt.limits, attempt.tool_root, attempt.now)
-    model_units, specialists, clock = attempt.model_units, attempt.specialists, attempt.clock
+    specialists, clock = attempt.specialists, attempt.clock
     seam_for, parallelism, tool_cache = attempt.seam_for, attempt.parallelism, attempt.tool_cache
     should_stop = attempt.should_stop
 
@@ -270,7 +263,7 @@ def process_job(attempt: Attempt) -> str:
             _require_claim(should_stop)  # a claim lost during the static stage stops before the model work starts
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
-            budget = _restored_budget(engine, job, limits) if (specialists is not None or model_units) else None
+            budget = _restored_budget(engine, job, limits) if specialists is not None else None
             spec = specialist.run_specialists(engine, job, specialists, budget, limits, reg=reg, plan=plan,
                                               snap_root=snap.root, files=files, index=index, known_obs=known_obs,
                                               now=now, stop=stop_signal)
@@ -281,20 +274,19 @@ def process_job(attempt: Attempt) -> str:
                 runs.require_not_cancelled(c, job.run_id)
                 _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, spec.stage_state, now, spec.stage_reason)
                 _stage(c, job, stage_rows.VALIDATION, "running", now)
-            stage = stage_rows.VALIDATION  # the policy, the reviewer and the model units run here: their failures belong to it
+            stage = stage_rows.VALIDATION  # the policy and the reviewer run here: their failures belong to it
             analysis = validation_stage.validate(engine, job, specialists, budget, limits, spec, reg=reg,
                                                  snap_root=snap.root, files=files, index=index, known_obs=known_obs,
                                                  now=now, stop=stop_signal, eligible_paths=eligible)
             if analysis.cancelled:
                 raise RunCancelled()
-            outcomes = _run_model_units(engine, job, scope.scope_id, model_units, budget, now)
             # Publication reads the snapshot: a finding's code block is proved against the bytes the scan ran on, so
             # the extracted directory has to outlive the publish call. Returning from inside the context keeps that true
             # and changes nothing else about publication - the directory is removed when this call returns, as before.
             _require_claim(should_stop)  # nothing is published on behalf of a claim somebody else now holds
             return _publish(engine, job, Publication(
                 ctx=scope, snap=snap, reg=reg, now=now, index=index, plan=plan, analysis=analysis,
-                inventory_note=inventory_note, scanned=scanned, outcomes=outcomes,
+                inventory_note=inventory_note, scanned=scanned,
                 model_enabled=specialists is not None, tool_notes=tool_notes,
                 tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
                 tool_configs=tool_configs))
@@ -434,19 +426,6 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> 
     if calls or tokens or stopped:
         budget.restore(calls, tokens, Decimal(str(tot[2])) if tot[3] else None, int(tot[3]), stopped=stopped)
     return budget
-
-def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, model_units: Sequence[ModelUnit],
-                     budget: ReviewBudget | None, now: datetime) -> list[UnitOutcome]:
-    """Dispatch the run's model units in order, sharing the review's one budget with the specialist path.
-
-    The budget was restored from this run's durable usage before the first dispatch, so a resumed attempt cannot
-    spend again what a crashed attempt already charged.
-    """
-    if not model_units or budget is None:
-        return []
-    return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now, stage_id=stage_rows.STATIC_ANALYSIS)
-            for unit in model_units]
-
 
 def _publish(engine: Engine, job: leases.ClaimedJob, pub: Publication) -> str:
     """Publish through the stage module, handed the two writes only the driver makes: the stage rows and the run row."""

@@ -144,7 +144,7 @@ def test_the_graph_covers_the_backend() -> None:
     """A resolver that found nothing would pass every rule below, so the size of the graph is asserted first."""
     assert len(MODULES) >= MINIMUM_MODULES, f"only {len(MODULES)} modules found under {PACKAGE}"
     assert "tracex.engine.run" in MODULES
-    assert "tracex.engine.units" in MODULES
+    assert "tracex.engine.stages.publish" in MODULES
 
 
 def test_no_new_edge_breaks_a_rule() -> None:

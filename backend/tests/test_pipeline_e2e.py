@@ -69,6 +69,31 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
     return eng, w, store, job
 
 
+def _plain_world(fresh_db_url, tmp_path):
+    """A run whose zip holds no supported source: no tool runs, so no semgrep or bubblewrap is needed.
+
+    It lived in ``test_d6_recovery.py`` until phase 4 deleted the model-unit tests from it; the stage-row tests in
+    ``test_r15_proofs.py`` need the same empty world and not the unit path.
+    """
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("notes/readme.txt", "plain text, nothing to analyse")
+    command.upgrade(alembic_config(fresh_db_url), "head")
+    eng = create_engine(fresh_db_url)
+    w = make_world(eng, with_job=True)
+    store = LocalObjectStore(tmp_path / "obj")
+    key = f"projects/{w['project_id']}/artifacts/a.zip"
+    so = store.put(key, buf.getvalue())
+    with eng.begin() as c:
+        art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
+                        {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
+        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                       "VALUES (:p,:a,:k,:v,:d,:s)"),
+                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        job = leases.claim_next(c, "w1", NOW, 60)
+    return eng, w, store, job
+
+
 def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     state = process_job(run_attempt(eng, job, store))

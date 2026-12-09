@@ -206,7 +206,7 @@ def test_m5_a_partial_review_never_reports_a_full_one():
 
 # --- M1: stage rows are truthful on the empty-tools path (no sandbox needed) --------------------------------------
 
-from tests.test_d6_recovery import _plain_world  # noqa: E402
+from tests.test_pipeline_e2e import _plain_world  # noqa: E402
 
 from tracex.deterministic.catalog import load_registry  # noqa: E402
 from tracex.engine.run import Attempt, process_job  # noqa: E402

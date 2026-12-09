@@ -9,7 +9,7 @@ snapshot the scan ran on.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -21,7 +21,6 @@ from tracex.deterministic.adjudicate.risk import assess
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine.stages.validation import Analysis
-from tracex.engine.units import UnitOutcome
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
 from tracex.modules.assets import service as assets
@@ -98,7 +97,6 @@ class Publication:
     analysis: Analysis
     inventory_note: str | None
     scanned: set[str]
-    outcomes: list[UnitOutcome]
     model_enabled: bool
     tool_notes: list[str] | None
     tool_scanned: dict[str, list[str]] | None
@@ -113,7 +111,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
     tool_notes = pub.tool_notes or []
     ctx, snap, reg, now, index = pub.ctx, pub.snap, pub.reg, pub.now, pub.index
     plan, analysis = pub.plan, pub.analysis
-    inventory_note, scanned, outcomes = pub.inventory_note, pub.scanned, pub.outcomes
+    inventory_note, scanned = pub.inventory_note, pub.scanned
     model_enabled = pub.model_enabled
     tool_scanned, tool_failures = pub.tool_scanned, pub.tool_failures
     advisory_notes, tool_configs = pub.advisory_notes, pub.tool_configs
@@ -247,8 +245,8 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                      "eligible_count,reviewed_count,config_path) VALUES (:p,:r,:s,:k,:st,:re,:e,:rv,:cp)"),
                 {"p": p, "r": r, "s": scope, "k": rec.check_id, "st": rec.state, "re": rec.reason,
                  "e": rec.eligible, "rv": rec.reviewed, "cp": rec.config_path})
-        # The model units' own coverage rows were committed with their activity (D6); the report merges
-        # them with the capability records so its coverage says exactly what ran, model work included.
+        # The report merges the capability records with the agents' own so its coverage says exactly what
+        # ran, model work included.
         for ag in analysis.agents:  # (D5) specialists and the reviewer appear in coverage like any check (TRX-05)
             rec_ag: dict[str, Any] = {"check_id": f"agent:{ag.agent_id}", "state": ag.coverage,
                                       "reason": ag.coverage_reason if ag.coverage_reason is not None else ag.reason,
@@ -259,15 +257,6 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
                 {"p": p, "r": r, "s": scope, "k": rec_ag["check_id"], "st": rec_ag["state"], "re": rec_ag["reason"],
                  "e": rec_ag["eligible_count"], "rv": rec_ag["reviewed_count"]})
-        unit_rows: Sequence[Any] = []
-        if outcomes:
-            unit_rows = c.execute(
-                text("SELECT check_id, state, reason, eligible_count, reviewed_count FROM coverage_records "
-                     "WHERE project_id=:p AND run_id=:r AND check_id LIKE 'specialist:%' ORDER BY check_id"),
-                {"p": p, "r": r}).all()
-            coverage_records += [{"check_id": u.check_id, "state": u.state, "reason": u.reason,
-                                  "eligible_count": u.eligible_count, "reviewed_count": u.reviewed_count}
-                                 for u in unit_rows]
         executed_weaknesses = {reg.capabilities[rec.check_id]["weakness_id"] for rec in records
                                if rec.state == "executed" and rec.check_id in reg.capabilities}
         missing = lifecycle.record_missing(c, p, r, scope, history, {o["fingerprint"] for o in occurrences}, scanned,
@@ -281,16 +270,10 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # says so instead of claiming a complete review, and the limitations are derived from the coverage
         # records of this run.
         skipped = [(cid, why) for cid, why in coverage_states if why is not None]
-        units_not_run = [(u.check_id, u.reason) for u in unit_rows if u.state in ("failed", "budget_limited")]
-        partial = bool(skipped) or analysis.partial or bool(units_not_run) or bool(tool_notes)
+        partial = bool(skipped) or analysis.partial or bool(tool_notes)
         coverage_gaps = [rec for rec in records if rec.state == "executed" and rec.reviewed < rec.eligible]
         partial = partial or bool(coverage_gaps)
-        if outcomes:
-            # D6's unit activity never changes findings on its own; the analysis stage's validation policy does (D5)
-            base = ["specialist unit activity is recorded per unit (D6); findings change only through the analysis "
-                    "stage's validation policy"]
-        else:
-            base = [] if model_enabled else ["no model analysis: deterministic rules only"]
+        base = [] if model_enabled else ["no model analysis: deterministic rules only"]
         limitations = base + [
             "risk is a rule-based policy: severity comes from the reviewed weakness record, plus KEV and EPSS signals from a "
             "pinned snapshot for dependency advisories, exposure escalation from the asset's declared exposure and business "
@@ -303,7 +286,6 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                "they remain in the validation record")
         limitations += list(tool_notes)
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
-        limitations += [f"check {cid} did not run: {why}" for cid, why in units_not_run]
         limitations += [f"check {rec.check_id} read {rec.reviewed} of {rec.eligible} eligible files" for rec in coverage_gaps]
         if inventory_note:
             limitations.append(inventory_note)
@@ -361,17 +343,13 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                             for reason, count in sorted(not_shown.items()))
                 + "; a block is shown only when the code still matches the digest recorded for that file at scan time")
         # The static answers that stood in for model judgment (D4's fallback, surfaced at review level): marked
-        # degraded, with the fixed safe message and the model accounting of the failed request. Model units carry
-        # theirs (D6); the specialists and the reviewer carry theirs here, because a run that dispatched them through
-        # the worker's seam never produces a model unit at all, and a reader of the report must still be told that a
-        # model was unreachable and that the deterministic findings are what stand.
-        fallbacks = [{"unit": o.key, "reason": o.fallback.reason, "message": o.fallback.message, "degraded": True,
-                      "model_calls": o.fallback.model_calls, "charged_tokens": o.fallback.charged_tokens}
-                     for o in outcomes if o.fallback is not None]
-        fallbacks += [{"unit": f"agent:{a.agent_id}", "reason": a.fallback.reason, "message": a.fallback.message,
-                       "degraded": True, "model_calls": a.fallback.model_calls,
-                       "charged_tokens": a.fallback.charged_tokens}
-                      for a in analysis.agents if a.fallback is not None]
+        # degraded, with the fixed safe message and the model accounting of the failed request. The specialists and
+        # the reviewer carry theirs here, and a reader of the report must be told that a model was unreachable and
+        # that the deterministic findings are what stand.
+        fallbacks = [{"unit": f"agent:{a.agent_id}", "reason": a.fallback.reason, "message": a.fallback.message,
+                      "degraded": True, "model_calls": a.fallback.model_calls,
+                      "charged_tokens": a.fallback.charged_tokens}
+                     for a in analysis.agents if a.fallback is not None]
         body = projection.build_body(projection.ReportInputs(
             run_id=str(r), scan_id=str(scan_id), project_id=str(p), project_name=project_name,
             asset_id=str(ctx.asset_id), asset_name=asset_name, artifact_version_id=str(ctx.av_id),

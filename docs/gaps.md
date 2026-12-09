@@ -91,8 +91,8 @@ The candidate table in `blueprint/05-security-analysis.md` assigns WK-017 to har
 
 ### D6 seams: the specialist planner and the app-side model connection
 
-- D6 builds the recovery half of Phase 1.4 behind an injected `ModelUnit` seam. Which specialists exist, how the planner chooses them and how a review's model connection is selected are D5's and Phase 1.1's decisions; they are not invented in the D6 branch. The running app gives the worker a model connection now: a scan that names a ready `model_connection_id` pins it and the worker builds a seam per run (ADR-037), so a scan dispatches model units only when the caller opted in. What is still D5's is which specialists exist and how the planner chooses them.
-- The budget restore (`_run_model_units`) trusts `model_usage` rows to reconcile with what the budget charged, one row per dispatched call, which is the usage sink's contract. A future write path that skips the sink would undercount a resumed attempt's spend; the sink is wired in `run_model_unit` and is the only caller today.
+- Which specialists exist, how the planner chooses them and how a review's model connection is selected are D5's and Phase 1.1's decisions. The running app gives the worker a model connection now: a scan that names a ready `model_connection_id` pins it and the worker builds a seam per run (ADR-037), so a scan dispatches model work only when the caller opted in, and only through the specialist seam. What is still D5's is which specialists exist and how the planner chooses them.
+- The budget restore (`engine/run.py` `_restored_budget`) trusts `model_usage` rows to reconcile with what the budget charged, one row per dispatched call, which is the usage sink's contract. A future write path that skips the sink would undercount a resumed attempt's spend; the sink is the gateway's, and every dispatch in the tree goes through it.
 
 ### Review accounting: shared storage, and what is still open (from the adversarial pass on `2094acf`)
 
