@@ -22,7 +22,7 @@ from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, abandon, process_job
+from tracex.engine import run as pipeline
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
@@ -99,7 +99,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     with engine.begin() as conn:
         claimed = leases.claim_next(conn, worker_id, claimed_at, limits.lease_seconds)
         if isinstance(claimed, leases.Exhausted):
-            abandon(conn, claimed, now())
+            pipeline.abandon(conn, claimed, now())
             return None
     job = claimed
     if job is None:
@@ -130,21 +130,22 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     started = time.monotonic()
     outcome = "error"
     try:
-        result = process_job(Attempt(
-                                          engine=engine,
-                                          job=job,
-                                          store=store,
-                                          reg=load_registry(),
-                                          limits=limits,
-                                          tool_root=Path(settings.analyzer_tool_root),
-                                          now=now(),
-                                          specialists=specialists,
-                                          clock=now,
-                                          seam_for=seam_for,
-                                          parallelism=settings.analyzer_parallelism,
-                                          tool_cache=settings.tool_cache_enabled,
-                                          should_stop=lost.is_set,
-                                      ))
+        attempt = pipeline.Attempt(
+            engine=engine,
+            job=job,
+            store=store,
+            reg=load_registry(),
+            limits=limits,
+            tool_root=Path(settings.analyzer_tool_root),
+            now=now(),
+            specialists=specialists,
+            clock=now,
+            seam_for=seam_for,
+            parallelism=settings.analyzer_parallelism,
+            tool_cache=settings.tool_cache_enabled,
+            should_stop=lost.is_set,
+        )
+        result = pipeline.process_job(attempt)
         outcome = "done"
         return result
     finally:
