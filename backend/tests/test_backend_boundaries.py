@@ -1,4 +1,4 @@
-"""The backend boundary fitness function (plan phase 1, gate 5).
+"""The backend boundary fitness function (plan phase 1, gate 8).
 
 `count-boundaries.py` counts frontend modules and nothing looked at the backend, so the three parts of this repository
 could couple in any direction without a test noticing. This file is that test. It builds the real import graph from the
