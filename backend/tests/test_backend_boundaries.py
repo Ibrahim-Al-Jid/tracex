@@ -168,9 +168,13 @@ def test_no_new_edge_breaks_a_rule() -> None:
 
 
 def test_the_allowlist_has_no_stale_entry() -> None:
-    """An allowlisted edge that no longer exists must be deleted, which is how the list only ever shrinks."""
+    """An allowlisted edge that no longer exists must be deleted or renamed, which is how the list only ever shrinks.
+
+    It fires on a rename as well as on a fix: phase 3 moves the importer or the imported module, and the entry that
+    still names the old path is stale even though the edge is still there under its new name.
+    """
     stale = sorted(ALLOWLIST - VIOLATIONS)
-    assert not stale, "allowlisted edges that no longer exist, delete them:\n" + "\n".join(
+    assert not stale, "allowlisted edges that no longer exist, delete or rename them:\n" + "\n".join(
         f"  {rule}: {src} -> {dst}" for rule, src, dst in stale
     )
 
