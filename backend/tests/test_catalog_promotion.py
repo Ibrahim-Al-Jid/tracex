@@ -1,4 +1,4 @@
-"""The three mechanical checks the catalogue's growth depends on (plan phase 1, gate 6).
+"""The three mechanical checks the catalogue's growth depends on (plan phase 1, one of its three tests, not a gate).
 
 At fifteen records a support state can be a hand-written string and nobody notices. At a hundred it is the default
 outcome, so the checks that keep it honest are written before the growth rather than after it:
@@ -11,7 +11,7 @@ outcome, so the checks that keep it honest are written before the growth rather 
 
 The next rung is deliberately not asserted here. `integrated`, `functionally_verified` and `supported` are earned with
 a real scan, a `fixed` fixture and a `near_miss` fixture, and those two fixture kinds do not exist yet: requiring them
-now would fail the five records that are supported today, which is the phase 5 promotion rule and not this gate. What
+now would fail the five records that are supported today, which is the phase 5 promotion rule and not this test. What
 this file does assert is that no record claims a state it has no fixtures for at all.
 """
 
@@ -53,10 +53,12 @@ def _fixture_digest(capability: dict, kind: str) -> str:
 
 def test_every_claimed_state_has_both_fixtures() -> None:
     """The gate: a record that claims to be proved by fixtures has them, and each one carries at least one file."""
+    proved = [c for c in REGISTRY.capabilities.values() if c["support_state"] in PROVEN_STATES]
+    # Without this, a catalogue whose every record sat at `planned` would pass this test with nothing checked at all.
+    assert proved, "no record claims a proved state, so there is nothing here to check"
     missing = [
         (capability["id"], capability["support_state"], kind)
-        for capability in REGISTRY.capabilities.values()
-        if capability["support_state"] in PROVEN_STATES
+        for capability in proved
         for kind in ("positive", "clean")
         if not _fixture_files(capability, kind)
     ]
