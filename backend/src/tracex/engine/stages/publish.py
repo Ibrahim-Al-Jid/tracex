@@ -336,11 +336,11 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
         # an empty static-analysis stage into a completed one.
         # static_analysis and specialist_analysis were made terminal by their own stages, before this one began
-        move_stage(c, job, stage_state.VALIDATION, "completed", now)
+        move_stage(c, job, stage_state.VALIDATION, "completed", now, None)
         # An agent row still open now belongs to a dead generation; a published run shows none of them as running (H2).
         c.execute(text("UPDATE agent_runs SET state='failed', reason='internal_error', ended_at=:n, updated_at=:n "
                        "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"), {"n": now, "p": p, "r": r})
-        move_stage(c, job, stage_state.REPORT, "completed", now)
+        move_stage(c, job, stage_state.REPORT, "completed", now, None)
         # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
         # this body and never recomputes it from live tables. The named inapplicable checks are kept from report-0 next
         # to the coverage records: a consumer that only wants to know what was not checked should not have to filter them

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import UTC, datetime
 from functools import partial
@@ -23,12 +24,13 @@ from tracex.agents.models.contracts import (
     VerificationStatus,
     verification_message,
 )
-from tracex.agents.models.providers import normalize_error, retry_after
+from tracex.agents.models.providers import Provider, normalize_error, retry_after
 from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 
 if TYPE_CHECKING:
     from tracex.agents.models.gateway import ModelConnection
+    from tracex.agents.models.selector import ProviderProfile
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +47,13 @@ VERIFICATION_FAILURES: dict[ErrorCode, tuple[VerificationStatus, VerificationErr
 
 
 class ConnectionVerification:
+    """Verification as a mixin: it states what it reads off the gateway it is mixed into, and owns nothing else."""
+
+    secrets: SecretStore
+    verification_timeout: float
+    providers: dict[str, Provider]
+    profile: Callable[[str], ProviderProfile | None]
+
     async def verify(self, connection: ModelConnection) -> VerificationResult:
         # The key is protected in the log scrubber from the moment it is read until the check ends, so a value
         # that no pattern knows still cannot reach a log line through a provider's error text.

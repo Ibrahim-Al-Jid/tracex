@@ -37,7 +37,9 @@ def scope(c: Connection, run_id: Any) -> Any:
 
 def started_at(c: Connection, run_id: Any) -> datetime | None:
     """When the run first started. A resumed attempt inherits the time already spent: one review, one wall clock."""
-    return c.execute(text("SELECT started_at FROM review_runs WHERE id=:r"), {"r": run_id}).scalar_one()
+    started: datetime | None = c.execute(text("SELECT started_at FROM review_runs WHERE id=:r"),
+                                         {"r": run_id}).scalar_one()
+    return started
 
 
 def load_snapshot(store: ObjectStore, scope: Any, limits: Limits, workdir: Path) -> Snapshot:

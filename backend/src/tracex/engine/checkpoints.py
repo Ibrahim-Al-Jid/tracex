@@ -171,7 +171,7 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
 
 
 def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoint
-           ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
+           ) -> tuple[set[str], list[str], dict[str, list[str]], dict[str, str],
                       dict[str, str], list[str]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
     with engine.begin() as c:
@@ -179,5 +179,6 @@ def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoi
         recovery.verify(checkpoint, digest_rows(c, job))
     payload = checkpoint.payload or {}
     return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
-            payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
+            dict(payload.get("tool_scanned") or {}), payload.get("tool_failures", {}),
+            payload.get("tool_configs", {}),
             list(payload.get("advisory_notes", [])))
