@@ -183,10 +183,10 @@ jobs:
           env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q | grep '::' | sort > /tmp/collected-ids.txt
           test -s /tmp/collected-ids.txt
           wc -l /tmp/collected-ids.txt
-      # -rs lists every skip with its reason. A skip whose class is `tool` fails the shard (scripts/check_skips.py, which
-      # takes the class from scripts/report_skips.py so the gate and the report agree): a broken tool install must not
-      # turn into tests that quietly did not run. Skips for a missing credential (live provider, GitHub App and AWS
-      # tests) are expected and only counted.
+      # -rs lists every skip with its reason. A skip whose class is `tool` or `unexplained` fails the shard
+      # (scripts/check_skips.py, which takes the class from scripts/report_skips.py so the gate and the report agree): a
+      # broken tool install, or a reason nobody has classed, must not turn into tests that quietly did not run. Skips for
+      # a missing credential (live provider, GitHub App and AWS tests) are expected and only counted.
       - name: Run this shard
         run: |
           set -o pipefail

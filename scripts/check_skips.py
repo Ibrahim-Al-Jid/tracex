@@ -1,16 +1,19 @@
-"""Fail when a test was skipped because a tool is missing from the CI environment.
+"""Fail when a test was skipped for a reason the job cannot account for.
 
     python scripts/check_skips.py FILE [FILE ...]
 
-Each FILE holds the `SKIPPED [n] path:line: reason` lines that `pytest -rs` prints. A skip whose reason names a tool the
-job installs means the tool install broke and the tests that need it silently did not run, so that fails the job. Skips
-for a missing credential (live provider, GitHub App and AWS tests) are expected in CI and are only counted.
+Each FILE holds the `SKIPPED [n] path:line: reason` lines that `pytest -rs` prints. The class of a reason is
+`scripts/report_skips.py`'s, read from that module rather than kept here. The gate and the report read the same skip
+lines, and a second copy of the patterns is how the gate came to file one credential skip under "other" while the report
+called it a credential (docs/testing/skip-guards.md).
 
-The class of a reason is `scripts/report_skips.py`'s, read from that module rather than kept here. The gate and the
-report read the same skip lines, and a second copy of the patterns is how the gate came to file one credential skip under
-"other" while the report called it a credential (docs/testing/skip-guards.md). A `tool` class fails the job; credential,
-platform, version and unexplained are counted and pass, with the last three counted as "other" on the gate's own line.
-Prints the totals and exits 1 on a tool skip, 2 on an unreadable file.
+Two classes fail the job. `tool` means the tool install broke and the tests that need it silently did not run. `unexplained`
+means nothing classified the reason, so the gate cannot say whether a tool is what was missing: that is the shape of a
+fifth tool whose wording no pattern names, and counting it as "other" and passing is how the gate went quiet about
+gitleaks and trivy (docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md). Credential skips are expected in
+CI, and platform and version skips are properties of the host, so those three are counted and pass, with platform and
+version counted as "other" on the printed line.
+Prints the totals and exits 1 on a tool or unexplained skip, 2 on an unreadable file.
 """
 
 from __future__ import annotations
@@ -19,9 +22,10 @@ import importlib.util
 import sys
 from pathlib import Path
 
-#: The classes this gate counts. `tool` fails the job; the other four pass, so the three that are not credential are
-#: counted as "other" on the printed line.
-COUNTED = ("credential", "tool", "other")
+#: The classes this gate counts. `tool` and `unexplained` fail the job; `credential` passes, and so do `platform` and
+#: `version`, counted together as "other".
+COUNTED = ("credential", "tool", "other", "unexplained")
+FAILING = ("tool", "unexplained")
 
 
 def _report_skips():
@@ -46,13 +50,13 @@ def classify(reason: str) -> str:
 
 
 def _counted(kind: str) -> str:
-    """`credential` and `tool` are counted as themselves; platform, version and unexplained are counted as "other"."""
-    return kind if kind in ("credential", "tool") else "other"
+    """`credential`, `tool` and `unexplained` are counted as themselves; platform and version are counted as "other"."""
+    return kind if kind in ("credential", "tool", "unexplained") else "other"
 
 
 def main(paths: list[str]) -> int:
     counts = dict.fromkeys(COUNTED, 0)
-    tool_lines: list[str] = []
+    printed: list[tuple[str, str]] = []
     for path in paths:
         try:
             text = Path(path).read_text(encoding="utf-8")
@@ -65,13 +69,14 @@ def main(paths: list[str]) -> int:
                 continue
             kind = _counted(classify(match.group(3)))
             counts[kind] += int(match.group(1))
-            if kind == "tool":
-                tool_lines.append(line.strip())
+            if kind in FAILING:
+                printed.append((kind, line.strip()))
     total = sum(counts.values())
-    print(f"skipped: {total} (credential {counts['credential']}, tool {counts['tool']}, other {counts['other']})")
-    for line in tool_lines:
-        print(f"TOOL SKIP: {line}")
-    return 1 if counts["tool"] else 0
+    print(f"skipped: {total} (credential {counts['credential']}, tool {counts['tool']}, "
+          f"other {counts['other']}, unexplained {counts['unexplained']})")
+    for kind, line in printed:
+        print(f"{kind.upper()} SKIP: {line}")
+    return 1 if any(counts[kind] for kind in FAILING) else 0
 
 
 if __name__ == "__main__":

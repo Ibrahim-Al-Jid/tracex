@@ -52,14 +52,14 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
 ### What a green run does not prove
 
 - **A skip is only as good as the gate that reads it.** `scripts/check_skips.py` fails a shard when a skip reason's class
-  is `tool`, and it takes that class from `scripts/report_skips.py` rather than keeping a list of its own, so the gate and
-  the report cannot read one skip two ways. The rest still passes the shard: a credential skip is expected in CI, and a
-  platform skip, a version skip and a reason nothing matches (`unexplained`) are counted and allowed. That is the
-  remaining half of the failure recorded in
-  [the CI record](records/ci-failures/2026-12-07-tool-tests-that-never-ran.md), and the record's own reason for not
-  fixing it by extending a list by hand is that a hand-written list of tools in the workflow is the shape of the bug.
-  Narrowed on 9 December: one classifier now serves both scripts, and its tool pattern names every binary the tree asks
-  for. Still open for a reason that matches no class at all.
+  is `tool` or `unexplained`, and it takes that class from `scripts/report_skips.py` rather than keeping a list of its
+  own, so the gate and the report cannot read one skip two ways. `tool` is an install that broke; `unexplained` is a
+  reason nothing has classed, which is the shape of a fifth tool whose wording no pattern names. A credential skip, a
+  platform skip and a version skip still pass: the first is expected in CI, and the other two are properties of the host,
+  though a reason that reads as a host property and names a tool in the same breath is classed as the host property.
+  Closed on 9 December for the failure recorded in
+  [the CI record](records/ci-failures/2026-12-07-tool-tests-that-never-ran.md), where a skip for a tool the patterns did
+  not name was counted as "other" and passed.
 - **`skip-report` is a report, not a gate.** It downloads the four shards' skip lists and runs
   `scripts/report_skips.py`, which prints every skip with its file, line and reason and classifies each as credential,
   platform, version, tool or unexplained. A reason nothing matches is printed as unexplained with its raw text rather
