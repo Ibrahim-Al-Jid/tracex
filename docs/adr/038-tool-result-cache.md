@@ -46,3 +46,12 @@ purged removes its own object.
 ## Consequences
 A repeat scan of unchanged code skips the slowest stage. A stale hit would need an input that changes results but is not
 in the key; the list above is the review checklist when a tool gains a new input.
+
+## Update (9 December 2026)
+
+The cache this ADR describes is built and wired, and the status line above is left as it was because accepting a record
+is a decision rather than a state of the code. What the tree holds: `modules/reviews/tool_cache.py` (the key, the
+lookup, the write and the expiry), the pipeline's `tool_cache` switch, `TRACEX_TOOL_CACHE_ENABLED` in
+`core/settings.py` (default `false`), the maintenance pass deleting expired entries, the purge removing a project's
+entries and objects, and `tests/test_tool_cache.py`. The one thing this note cannot settle is whether the ADR is
+accepted, which is the product owner's call.
