@@ -17,14 +17,9 @@ from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING
 
-from tracex.agents.models.contracts import (
-    ErrorCode,
-    VerificationErrorCode,
-    VerificationResult,
-    VerificationStatus,
-    verification_message,
-)
+from tracex.agents.models.contracts import VerificationErrorCode, VerificationResult, VerificationStatus, verification_message
 from tracex.agents.models.providers import Provider, normalize_error, retry_after
+from tracex.core.model_contracts import ErrorCode
 from tracex.infrastructure.observability.logging import protect
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 

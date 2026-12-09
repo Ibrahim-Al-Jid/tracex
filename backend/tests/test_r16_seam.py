@@ -16,14 +16,14 @@ import httpx
 from sqlalchemy import Engine, text
 
 from helpers import make_world
-from tracex import seam
 from tracex.agents.models.budget import SharedReviewBudget
-from tracex.agents.models.contracts import GenerationRequest, Message, Usage
 from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.agents.models.providers import ProviderInput, ProviderOutput
 from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.bootstrap import model_seam as seam
 from tracex.core.limits import load_limits
-from tracex.engine import state as stage_state
+from tracex.core.model_contracts import GenerationRequest, Message, Usage
+from tracex.modules.reviews import stages as stage_rows
 
 LIMITS = load_limits()
 
@@ -74,7 +74,7 @@ def _request() -> GenerationRequest:
 
 def _agent_row(engine: Engine, world: dict[str, Any]) -> uuid.UUID:
     with engine.begin() as c:
-        stage_state.queue(c, world["project_id"], world["run_id"])
+        stage_rows.queue(c, world["project_id"], world["run_id"])
         stage_id = c.execute(
             text("SELECT id FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id='static_analysis'"),
             {"p": world["project_id"], "r": world["run_id"]},

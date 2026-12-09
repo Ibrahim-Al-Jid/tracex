@@ -18,16 +18,10 @@ from pydantic import ValidationError
 from tests.test_model_gateway import CANARY, CONNECTION, gateway, request, response_error
 
 from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import (
-    GATEWAY_ERROR_MESSAGES,
-    GatewayError,
-    GenerationResponse,
-    StaticFallback,
-    Usage,
-)
 from tracex.agents.models.outage import fallback as build_fallback
 from tracex.agents.models.outage import fallback_for, is_outage
 from tracex.agents.models.providers import ProviderOutput, error_for
+from tracex.core.model_contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback, Usage
 from tracex.infrastructure.secrets.store import SecretStoreUnavailable
 
 ANSWER = ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))
@@ -751,7 +745,7 @@ def test_a_refusal_below_500_releases_the_reservation_but_keeps_the_slot(status)
 
 
 def test_reported_zero_usage_beside_an_answer_is_unknown_and_keeps_the_reservation():
-    from tracex.agents.models.contracts import Usage
+    from tracex.core.model_contracts import Usage
 
     output = ProviderOutput("an answer", Usage(input_tokens=0, output_tokens=0, total_tokens=0))
     model_gateway, _ = gateway(generate=AsyncMock(return_value=output))
@@ -763,7 +757,7 @@ def test_reported_zero_usage_beside_an_answer_is_unknown_and_keeps_the_reservati
 
 @pytest.mark.parametrize("content", ["", "   \n"])
 def test_zero_reported_usage_with_an_empty_answer_is_unknown_too(content):
-    from tracex.agents.models.contracts import Usage
+    from tracex.core.model_contracts import Usage
 
     output = ProviderOutput(content, Usage(input_tokens=0, output_tokens=0, total_tokens=0))
     model_gateway, _ = gateway(generate=AsyncMock(return_value=output))
@@ -956,7 +950,7 @@ def test_a_cancel_during_the_row_writes_still_writes_them_and_lets_the_same_id_r
         time.sleep(0.3)
         records.append(record)
 
-    from tracex.agents.models.contracts import Usage
+    from tracex.core.model_contracts import Usage
 
     ok = ProviderOutput("answer", Usage(input_tokens=4, output_tokens=4, total_tokens=8))
     # Two dispatched attempts, so two rows have to be written even though the caller cancels in the first.

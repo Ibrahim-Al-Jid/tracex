@@ -1,16 +1,15 @@
 # Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """The driver: claim a job, move its stages, and hand each stage to the module that does it.
 
-Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls unless
-the caller hands the run model units. Every write that belongs to the job is fenced by
+Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls of its
+own. Every write that belongs to the job is fenced by
 ``leases.require_current`` and the run is re-checked for cancellation before publication. Evidence stores
 locators and digests, never source snippets.
 
 D6 added persisted activity and partial recovery on top of the spike flow: the static-analysis unit
 commits its tool runs and observations with an immutable checkpoint, a reclaimed job resumes from
-committed checkpoints instead of re-running the tools, model units (Phase 1, handed in by the caller) run
-through ``agents/units.py`` with persisted activity and a static fallback, and the
-published report's coverage says exactly what ran, including the units that did not.
+committed checkpoints instead of re-running the tools, and the published report's coverage says exactly
+what ran, including the checks that did not.
 
 The five stages themselves live in :mod:`tracex.engine.stages`: ``ingest`` fetches, extracts and plans the snapshot,
 ``static`` runs the tools or reloads what a committed attempt already ran, ``specialist`` and ``validation`` do the model
@@ -24,23 +23,22 @@ from __future__ import annotations
 import asyncio
 import logging
 import tempfile
-from collections.abc import Callable, Sequence
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.agents import units as orchestration
-from tracex.agents.models.budget import ReviewBudget, SharedReviewBudget
-from tracex.agents.units import ModelUnit, UnitOutcome
+from tracex.agents.models.budget import SharedReviewBudget
 from tracex.core.limits import Limits
+from tracex.core.stop import StopSignal
 from tracex.deterministic.catalog import Registry, require_valid
 from tracex.deterministic.dispatch.failure import ToolCancelled
 from tracex.engine import checkpoints, recovery
-from tracex.engine import state as stage_state
 from tracex.engine.recovery import RunCancelled
 from tracex.engine.stages import failure_reason, ingest, publish, specialist
 from tracex.engine.stages import static as static_stage
@@ -48,6 +46,8 @@ from tracex.engine.stages import validation as validation_stage
 from tracex.engine.stages.publish import Publication
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.modules.reviews import runs
+from tracex.modules.reviews import stages as stage_rows
 from tracex.seam import SpecialistSeam
 
 log = logging.getLogger(__name__)
@@ -78,26 +78,25 @@ def _finish_cancelled(conn: Connection, job: leases.ClaimedJob, now: datetime) -
     running. It used to be closed through the job and the stages only, so the run stayed ``running`` with no report and
     nothing recorded why it stopped. A run that already ended is left as it is.
     """
-    conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n "
-                      "WHERE id=:r AND ended_at IS NULL"), {"n": now, "r": job.run_id})
+    runs.mark_cancelled(conn, job.run_id, now)
     _close_open_stages(conn, job, now, None, None)
     leases.finish(conn, job, "cancelled")
 
 def _set_run(conn: Connection, job: leases.ClaimedJob, state: str, now: datetime, terminal: bool = False) -> None:
-    conn.execute(
-        text("UPDATE review_runs SET state=:s, started_at=COALESCE(started_at,:n), "
-             "ended_at=CASE WHEN :t THEN :n ELSE ended_at END, updated_at=:n WHERE id=:r"),
-        {"s": state, "n": now, "t": terminal, "r": job.run_id},
-    )
+    """The run row's own two writes, through the module that owns it: a start, or a terminal ending."""
+    if terminal:
+        runs.finish(conn, job.run_id, state, now)
+    else:
+        runs.start(conn, job.run_id, now)
 
 def _stage(conn: Connection, job: leases.ClaimedJob, stage_id: str, state: str, now: datetime,
            reason: str | None = None) -> None:
     """Move one stage row, through the module that owns every write to stage_runs."""
-    stage_state.move(conn, job.project_id, job.run_id, stage_id, state, now, reason)
+    stage_rows.move(conn, job.project_id, job.run_id, stage_id, state, now, reason)
 
 def _ensure_stages(conn: Connection, job: leases.ClaimedJob) -> None:
     """Scans created before stage rows existed (or by tests that insert runs directly) get their queued stages here."""
-    stage_state.ensure(conn, job.project_id, job.run_id)
+    stage_rows.ensure(conn, job.project_id, job.run_id)
 
 def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, failed_stage: str | None,
                        reason: str | None) -> None:
@@ -108,24 +107,22 @@ def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, 
         {"s": "cancelled" if failed_stage is None else "failed", "re": None if failed_stage is None else reason,
          "n": now, "p": job.project_id, "r": job.run_id})
     if failed_stage is None:
-        stage_state.cancel_open(conn, job.project_id, job.run_id, now)
+        stage_rows.cancel_open(conn, job.project_id, job.run_id, now)
         return
-    stage_state.fail_and_skip(conn, job.project_id, job.run_id, failed_stage, now, reason)
+    stage_rows.fail_and_skip(conn, job.project_id, job.run_id, failed_stage, now, reason)
     # A terminal run never shows a running stage: any other stage still open (it should not be) is closed as well.
-    stage_state.skip_open(conn, job.project_id, job.run_id, now, "upstream_failed")
+    stage_rows.skip_open(conn, job.project_id, job.run_id, now, "upstream_failed")
 
 def abandon(conn: Connection, exhausted: leases.Exhausted, now: datetime) -> None:
     """Stop a job that has used every attempt: it leaves the queue, its run fails and its open stages fail with it.
 
     Run in the transaction that made the claim, so a job that will not run again cannot leave a run looking queued or a
-    stage looking unfinished. The stage rows are closed through :mod:`tracex.engine.state`, like every other
+    stage looking unfinished. The stage rows are closed through :mod:`tracex.modules.reviews.stages`, like every other
     write to them.
     """
-    conn.execute(text("UPDATE jobs SET state='failed', lease_until=NULL WHERE id=:id"), {"id": exhausted.job_id})
-    conn.execute(
-        text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n WHERE id=:r AND ended_at IS NULL"),
-        {"n": now, "r": exhausted.run_id})
-    stage_state.fail_open(conn, exhausted.project_id, exhausted.run_id, now)
+    leases.fail_by_id(conn, exhausted.job_id)
+    runs.mark_failed(conn, exhausted.run_id, now)
+    stage_rows.fail_open(conn, exhausted.project_id, exhausted.run_id, now)
 
 def tool_parallelism(requested: int, limits: Limits) -> int:
     """How many static-analysis tools one review may run at once.
@@ -153,14 +150,13 @@ class Attempt:
     limits: Limits
     tool_root: Path
     now: datetime
-    model_units: Sequence[ModelUnit] = ()
     specialists: SpecialistSeam | None = None
     clock: Callable[[], datetime] | None = None
     seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None
     parallelism: int = 1
     tool_cache: bool = False
     should_stop: Callable[[], bool] | None = None
-
+    stop: StopSignal | None = None
 def process_job(attempt: Attempt) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
@@ -169,9 +165,7 @@ def process_job(attempt: Attempt) -> str:
     seam from the connection this run pinned (``seam.py``), because the connection belongs
     to the run and cannot be known before the job is claimed. The two are one seam: a run is handed at most one, and
     ``specialists`` wins when a caller passes both, so the existing tests and any direct caller keep working.
-    ``model_units`` is D6's recovery seam: when units are handed in, they run after the analysis stage through the
-    orchestration runner, with one shared review budget whose accounting is restored from the durable usage rows of
-    earlier attempts. ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
+    ``clock`` is the wall clock the review's ``review_wall_seconds`` bound is read against; a caller
     that does not pass one has no elapsed time to measure, and the worker passes its own. ``parallelism`` is how many
     static-analysis tools may run at once; 1 is the serial baseline (``engine.stages.static``). ``tool_cache`` turns on the
     per-project cache of tool results (``tool_cache``, ADR-038). The worker passes ``Settings.tool_cache_enabled``, which
@@ -185,7 +179,7 @@ def process_job(attempt: Attempt) -> str:
     # The names the body was written with, so the signature above is the only thing that changed.
     engine, job, store, reg, limits, tool_root, now = (
         attempt.engine, attempt.job, attempt.store, attempt.reg, attempt.limits, attempt.tool_root, attempt.now)
-    model_units, specialists, clock = attempt.model_units, attempt.specialists, attempt.clock
+    specialists, clock = attempt.specialists, attempt.clock
     seam_for, parallelism, tool_cache = attempt.seam_for, attempt.parallelism, attempt.tool_cache
     should_stop = attempt.should_stop
 
@@ -196,7 +190,8 @@ def process_job(attempt: Attempt) -> str:
         raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
     clock = clock or (lambda: now)
     parallelism = tool_parallelism(parallelism, limits)
-    stage = stage_state.INGEST
+    stop_signal = _stop_signal_for(attempt.stop, engine, job)
+    stage = stage_rows.INGEST
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
         # the run as failed. Raised from outside, it escaped the worker's loop and the job came back for ever.
@@ -209,14 +204,14 @@ def process_job(attempt: Attempt) -> str:
             specialists.totals(limits)  # a seam asking for more than the review's limits is refused before any work
         with engine.begin() as c:
             leases.require_current(c, job)
-            recovery.require_not_cancelled(c, job)
+            runs.require_not_cancelled(c, job.run_id)
             _set_run(c, job, "running", now)
             _ensure_stages(c, job)
-            _stage(c, job, stage_state.INGEST, "running", now)
-            scope = ingest.scope(c, job.run_id)
+            _stage(c, job, stage_rows.INGEST, "running", now)
+            scope = runs.pinned_scope(c, job.run_id)
             # The bound is read from the run's own start, so a resumed attempt inherits the time already spent instead
             # of getting a fresh window: one review, one wall clock.
-            started_at = ingest.started_at(c, job.run_id)
+            started_at = runs.started_at(c, job.run_id)
         deadline = None if started_at is None else started_at + timedelta(seconds=limits.review_wall_seconds)
         _require_within_wall_clock(deadline, clock)
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
@@ -227,19 +222,20 @@ def process_job(attempt: Attempt) -> str:
             plan = ingest.build_plan(reg, snap, index)
             with engine.begin() as c:
                 leases.require_current(c, job)
-                recovery.require_not_cancelled(c, job)
-                _stage(c, job, stage_state.INGEST, "completed", now)
-                _stage(c, job, stage_state.STATIC_ANALYSIS, "running", now)
+                runs.require_not_cancelled(c, job.run_id)
+                _stage(c, job, stage_rows.INGEST, "completed", now)
+                _stage(c, job, stage_rows.STATIC_ANALYSIS, "running", now)
                 checkpoint = recovery.committed(c, job, recovery.UNIT_STATIC_ANALYSIS)
-            stage = stage_state.STATIC_ANALYSIS  # the stage a failure inside this block is recorded against
+            stage = stage_rows.STATIC_ANALYSIS  # the stage a failure inside this block is recorded against
 
             def cancelled() -> bool:
-                """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock."""
+                """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock.
+
+                A memory read of the run's signal: the tool path used to open a connection per poll, and the answer it
+                wanted is the one the worker's heartbeat already fetched.
+                """
                 _require_claim(should_stop)
-                with engine.connect() as c:
-                    state = c.execute(text("SELECT state FROM review_runs WHERE id=:r"),
-                                      {"r": job.run_id}).scalar_one()
-                return str(state) == "cancelled"
+                return stop_signal.stopped
 
             if checkpoint is None:
                 _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
@@ -256,43 +252,41 @@ def process_job(attempt: Attempt) -> str:
                 known_obs = checkpoints.publishable_observations(reg, plan, files, checkpoints.result_rows(c, job))
             with engine.begin() as c:
                 leases.require_current(c, job)
-                recovery.require_not_cancelled(c, job)
+                runs.require_not_cancelled(c, job.run_id)
                 # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
                 # later in the run can never leave it "running".
-                _stage(c, job, stage_state.STATIC_ANALYSIS, "skipped" if static.no_files else "completed", now,
+                _stage(c, job, stage_rows.STATIC_ANALYSIS, "skipped" if static.no_files else "completed", now,
                        "no_applicable_files" if static.no_files else "static_checks_failed" if tool_failures else None)
-                _stage(c, job, stage_state.SPECIALIST_ANALYSIS, "running" if specialists else "skipped", now,
+                _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, "running" if specialists else "skipped", now,
                        None if specialists else "model_not_configured")
-            stage = stage_state.SPECIALIST_ANALYSIS
+            stage = stage_rows.SPECIALIST_ANALYSIS
             _require_claim(should_stop)  # a claim lost during the static stage stops before the model work starts
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
-            budget = _restored_budget(engine, job, limits) if (specialists is not None or model_units) else None
-            stop = lambda: _is_cancelled(engine, job)  # noqa: E731
+            budget = _restored_budget(engine, job, limits) if specialists is not None else None
             spec = specialist.run_specialists(engine, job, specialists, budget, limits, reg=reg, plan=plan,
                                               snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                              now=now, should_stop=stop)
+                                              now=now, stop=stop_signal)
             if spec.cancelled:
                 raise RunCancelled()
             with engine.begin() as c:
                 leases.require_current(c, job)
-                recovery.require_not_cancelled(c, job)
-                _stage(c, job, stage_state.SPECIALIST_ANALYSIS, spec.stage_state, now, spec.stage_reason)
-                _stage(c, job, stage_state.VALIDATION, "running", now)
-            stage = stage_state.VALIDATION  # the policy, the reviewer and the model units run here: their failures belong to it
+                runs.require_not_cancelled(c, job.run_id)
+                _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, spec.stage_state, now, spec.stage_reason)
+                _stage(c, job, stage_rows.VALIDATION, "running", now)
+            stage = stage_rows.VALIDATION  # the policy and the reviewer run here: their failures belong to it
             analysis = validation_stage.validate(engine, job, specialists, budget, limits, spec, reg=reg,
                                                  snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                                 now=now, should_stop=stop, eligible_paths=eligible)
+                                                 now=now, stop=stop_signal, eligible_paths=eligible)
             if analysis.cancelled:
                 raise RunCancelled()
-            outcomes = _run_model_units(engine, job, scope.scope_id, model_units, budget, now)
             # Publication reads the snapshot: a finding's code block is proved against the bytes the scan ran on, so
             # the extracted directory has to outlive the publish call. Returning from inside the context keeps that true
             # and changes nothing else about publication - the directory is removed when this call returns, as before.
             _require_claim(should_stop)  # nothing is published on behalf of a claim somebody else now holds
             return _publish(engine, job, Publication(
                 ctx=scope, snap=snap, reg=reg, now=now, index=index, plan=plan, analysis=analysis,
-                inventory_note=inventory_note, scanned=scanned, outcomes=outcomes,
+                inventory_note=inventory_note, scanned=scanned,
                 model_enabled=specialists is not None, tool_notes=tool_notes,
                 tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
                 tool_configs=tool_configs))
@@ -323,8 +317,7 @@ def process_job(attempt: Attempt) -> str:
         reason = failure_reason(exc)
         with engine.begin() as c:
             leases.require_current(c, job)
-            if c.execute(text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n "
-                              "WHERE id=:r AND ended_at IS NULL"), {"n": now, "r": job.run_id}).rowcount:
+            if runs.mark_failed(c, job.run_id, now):
                 _close_open_stages(c, job, now, stage, reason)
             leases.finish(c, job, "failed")
         return f"failed:{reason}"
@@ -340,9 +333,49 @@ def _require_claim(should_stop: Callable[[], bool] | None) -> None:
     if should_stop is not None and should_stop():
         raise leases.StaleLease("the claim was lost while this attempt was working")
 
+def is_cancelled(c: Connection, job: leases.ClaimedJob) -> bool:
+    """Whether the run's own row says cancelled. One statement, on a connection the caller already holds."""
+    return runs.is_cancelled(c, job.run_id)
+
 def _is_cancelled(engine: Engine, job: leases.ClaimedJob) -> bool:
     with engine.connect() as c:
-        return bool(c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one() == "cancelled")
+        return is_cancelled(c, job)
+
+#: How often a caller that supplied no stop signal has the run's row read for it. The worker supplies one, so this
+#: cadence is the fallback for a test, a tool or a replay, and never the production path.
+STOP_CHECK_SECONDS = 1.0
+
+def _stop_signal_for(signal: StopSignal | None, engine: Engine, job: leases.ClaimedJob) -> StopSignal:
+    """The run's stop signal, filled by whoever already watches the run.
+
+    The worker passes its own, set by the lease heartbeat: that thread already reads and writes the database on a
+    timer, so a cancel costs it one statement and no stage queries at all. A caller that passes none gets the same
+    signal filled here by a watcher thread, which is the cadence the model-call watcher used to poll at.
+
+    The watcher asks whether the run has ended, not whether it has started: it stops the signal on a terminal state and
+    on nothing else. Reading "not running" as "stopped" cancelled every run a caller started without a signal, because a
+    scan's row is ``queued`` when the attempt begins and only becomes ``running`` a few statements later, inside the
+    attempt. The worker passes its own signal, so production never took that path; every test did.
+    """
+    if signal is not None:
+        return signal
+    signal = StopSignal()
+
+    def watch() -> None:
+        while not signal.stopped:
+            try:
+                with engine.connect() as c:
+                    state = runs.state(c, job.run_id)
+            except Exception:  # noqa: BLE001 - a read that cannot answer is not a stop
+                log.warning("the stop check failed during a run; treating it as not stopped", exc_info=True)
+            else:
+                if state in runs.TERMINAL:  # the run ended: cancelled, failed or finished, either way this is done
+                    signal.stop()
+                    return
+            time.sleep(STOP_CHECK_SECONDS)
+
+    threading.Thread(target=watch, name="run-stop-watcher", daemon=True).start()
+    return signal
 
 def _is_a_cancel(exc: BaseException) -> bool:
     """Whether the exception is the run being stopped rather than the work failing.
@@ -397,19 +430,6 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> 
     if calls or tokens or stopped:
         budget.restore(calls, tokens, Decimal(str(tot[2])) if tot[3] else None, int(tot[3]), stopped=stopped)
     return budget
-
-def _run_model_units(engine: Engine, job: leases.ClaimedJob, scope_id: Any, model_units: Sequence[ModelUnit],
-                     budget: ReviewBudget | None, now: datetime) -> list[UnitOutcome]:
-    """Dispatch the run's model units in order, sharing the review's one budget with the specialist path.
-
-    The budget was restored from this run's durable usage before the first dispatch, so a resumed attempt cannot
-    spend again what a crashed attempt already charged.
-    """
-    if not model_units or budget is None:
-        return []
-    return [orchestration.run_model_unit(engine, job, scope_id, unit, budget, now, stage_id=stage_state.STATIC_ANALYSIS)
-            for unit in model_units]
-
 
 def _publish(engine: Engine, job: leases.ClaimedJob, pub: Publication) -> str:
     """Publish through the stage module, handed the two writes only the driver makes: the stage rows and the run row."""

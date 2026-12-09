@@ -15,14 +15,15 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from tracex import seam
 from tracex.agents.models import wiring
 from tracex.agents.models.gateway import ModelGateway
+from tracex.bootstrap import model_seam
 from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
+from tracex.core.stop import StopSignal
 from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, abandon, process_job
+from tracex.engine.run import Attempt, abandon, is_cancelled, process_job
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import metrics
@@ -56,11 +57,12 @@ class SeamFactory:
         self.gateway = gateway
 
     def __call__(self, job: leases.ClaimedJob) -> SpecialistSeam | None:
-        return seam.seam_for_run(self.engine, self.gateway, job.project_id, job.run_id)
+        return model_seam.seam_for_run(self.engine, self.gateway, job.project_id, job.run_id)
 
 
 def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: Callable[[], datetime],
-                   stop: threading.Event, interval: float, on_lost: Callable[[], None] | None = None) -> None:
+                   stop: threading.Event, interval: float, on_lost: Callable[[], None] | None = None,
+                   on_cancelled: Callable[[], None] | None = None) -> None:
     """Renew the claim every ``interval`` seconds until ``stop`` is set. A lost lease ends this; anything else retries.
 
     Returning on any exception used to end the renewal for the rest of the run, so one transient database error lapsed
@@ -69,11 +71,17 @@ def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: 
     ``on_lost`` is called when the claim is gone. The run itself is not this thread's to end: the writes of an attempt
     that lost its claim are refused by the fence anyway, so all that is left to stop is the work. What the attempt
     leaves behind is what it had already committed, which is what the next owner finds.
+
+    ``on_cancelled`` is called when the run's own row says cancelled, read on this thread's existing transaction. This
+    thread is the process's one timed reader of the database, so the cancel is found here rather than by the work: a
+    stage then waits on the signal instead of querying once a second from inside a model call.
     """
     while not stop.wait(interval):
         try:
             with engine.begin() as c:
                 leases.heartbeat(c, job, now(), limits.lease_seconds)
+                if on_cancelled is not None and is_cancelled(c, job):
+                    on_cancelled()
         except leases.StaleLease:
             log.warning("heartbeat lost for job %s: the claim is no longer ours", job.job_id)
             if on_lost is not None:
@@ -122,8 +130,10 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     lost = threading.Event()
     interval = leases.renewal_interval(limits.lease_seconds, limits.heartbeat_stale_seconds)
 
+    cancel = StopSignal()
+
     def beat() -> None:
-        keep_the_lease(engine, job, limits, now, stop, interval, on_lost=lost.set)
+        keep_the_lease(engine, job, limits, now, stop, interval, on_lost=lost.set, on_cancelled=cancel.stop)
 
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
@@ -144,6 +154,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
                                           parallelism=settings.analyzer_parallelism,
                                           tool_cache=settings.tool_cache_enabled,
                                           should_stop=lost.is_set,
+                                          stop=cancel,
                                       ))
         outcome = "done"
         return result

@@ -19,6 +19,8 @@ from tests.test_status_contract import SEMGREP, _scan
 
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GATEWAY_ERROR_MESSAGES, OUTAGE_CODES
+from tracex.core.stop import StopSignal
 from tracex.deterministic.catalog import load_registry
 from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt, process_job
@@ -114,7 +116,7 @@ from tests.test_pipeline_e2e import _setup  # noqa: E402
 #: the finding stays `needs_review` and the reviewer paths below keep a candidate to work on.
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
-from tracex.agents.models.contracts import GenerationResponse  # noqa: E402
+from tracex.core.model_contracts import GenerationResponse  # noqa: E402
 from tracex.engine import checkpoints  # noqa: E402
 from tracex.engine.stages import validation as validation_stage  # noqa: E402
 from tracex.engine.stages.validation import validate  # noqa: E402
@@ -145,34 +147,52 @@ def _two_files(tmp_path: Path) -> Path:
     return out
 
 
-def _seam(script, calls: Counter, *, raise_for=None, share_code=True):
+def _seam(script, calls: Counter, *, raise_for=None, share_code=True, after_call=None):
     def make(_rid, _budget):
         async def gen(request, _rid2, _cancel):
             agent = request.metadata["agent"]
             calls[agent] += 1
             if raise_for == agent:
                 raise RuntimeError("untyped failure from the model path")
-            return GenerationResponse(provider="fake", model="m", content=script(agent, request.messages[-1].content),
-                                      status="completed", duration_seconds=0.0, charged_tokens=100, model_calls=1)
+            out = GenerationResponse(provider="fake", model="m", content=script(agent, request.messages[-1].content),
+                                     status="completed", duration_seconds=0.0, charged_tokens=100, model_calls=1)
+            if after_call is not None:
+                after_call()
+            return out
         return gen
     return SpecialistSeam(make, RunModel("fake", "m"), share_code=share_code)
 
 
-def _run(eng, job, store, seam):
-    return process_job(run_attempt(eng, job, store, specialists=seam))
+def _run(eng, job, store, seam, stop=None):
+    return process_job(run_attempt(eng, job, store, specialists=seam, stop=stop))
 
 
-def _stop_after(monkeypatch, allowed: int) -> list[int]:
-    """Make the stop request visible from the (allowed+1)th check on: the run row itself is untouched, so only the loops'
-    own stop checks react. Checks are made before each specialist task and before each reviewer unit."""
-    n = [0]
+class _StopAfter(StopSignal):
+    """A stop that lands after a chosen number of model dispatches.
 
-    def fake(_engine, _job):
-        n[0] += 1
-        return n[0] > allowed
+    Production delivers a stop as a row, and the worker's heartbeat turns that row into this signal; the stages read
+    ``stopped`` before each specialist task and before each reviewer unit. These tests used to patch the per-poll row
+    read the stages no longer make, so the stop was invisible and the run completed instead. Counting dispatches is
+    what the old helper's number meant: one dispatch per check, in the order the loop makes them.
+    """
 
-    monkeypatch.setattr(pipeline, "_is_cancelled", fake)
-    return n
+    def __init__(self, allowed: int) -> None:
+        super().__init__()
+        self._allowed = allowed
+        self._dispatched = 0
+        if allowed <= 0:
+            self.stop()
+
+    def dispatched(self) -> None:
+        """Called after each model call the seam makes: the stop lands before the next check."""
+        self._dispatched += 1
+        if self._dispatched >= self._allowed:
+            self.stop()
+
+
+def _stop_after(allowed: int) -> _StopAfter:
+    """The stop, from the (allowed+1)th check on."""
+    return _StopAfter(allowed)
 
 
 def _agent_rows(eng):
@@ -191,8 +211,8 @@ def test_l4_the_reviewer_row_is_cancelled_not_completed_when_a_stop_breaks_befor
     (or "completed"): the reviewer's row no longer says cancelled."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
     calls: Counter = Counter()
-    _stop_after(monkeypatch, 1)  # the specialist task runs; the reviewer's first unit sees the stop
-    assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
+    stop = _stop_after(1)  # the specialist task runs; the reviewer's first unit sees the stop
+    assert _run(eng, job, store, _seam(_interp, calls, after_call=stop.dispatched), stop=stop) == "cancelled"
     assert calls["AGT-001"] == 1 and calls["AGT-003"] == 0, "the stop broke the loop before any reviewer call"
     reviewer = [r for r in _agent_rows(eng) if r.agent_id == "AGT-003"]
     assert [(r.state, r.reason) for r in reviewer] == [("cancelled", None)]
@@ -218,8 +238,8 @@ def test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_
         return out
 
     monkeypatch.setattr(validation_stage, "validate", spy)
-    _stop_after(monkeypatch, 2)  # specialist task, then the first reviewer unit; the second reviewer unit is stopped
-    assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
+    stop = _stop_after(2)  # specialist task, then the first reviewer unit; the second reviewer unit is stopped
+    assert _run(eng, job, store, _seam(_interp, calls, after_call=stop.dispatched), stop=stop) == "cancelled"
     assert calls["AGT-003"] == 1, "one review ran before the stop"
     assert _count(eng, "reports") == 0
     reviewer = [r for r in _agent_rows(eng) if r.agent_id == "AGT-003"]
@@ -296,13 +316,13 @@ def test_l2_reviewer_not_available_is_emitted_when_every_specialist_ended_becaus
         fresh_db_url, tmp_path):
     """Mutation: in analysis.validate pass ``False`` instead of ``spec.specialist_unavailable`` to ``_review``: the
     reviewer then tries the unreachable model itself and its row is failed, not skipped with reviewer_not_available."""
-    from tests.test_d6_recovery import _response
+    from tests.helpers import gateway_response
 
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
 
     def make(_rid, _budget):
         async def gen(request, _rid2, _cancel):
-            return _response(code="unavailable", outage=True)
+            return gateway_response(code="unavailable", outage=True)
         return gen
     seam = SpecialistSeam(make, RunModel("fake", "m"), share_code=True)
     state = _run(eng, job, store, seam)
@@ -317,6 +337,15 @@ def test_l2_reviewer_not_available_is_emitted_when_every_specialist_ended_becaus
     assert cov["agent:AGT-003"]["eligible_count"] == 1 and cov["agent:AGT-003"]["reviewed_count"] == 0
     assert any("AGT-003 did not run" in x for x in rep["limitations"])
     assert rep["findings"], "the deterministic finding stands"
+    # The specialist that hit the outage is named in the report's own fallbacks block, with the fixed words for the
+    # reason and the degraded flag a reader needs. This is the surviving path's non-empty fallbacks assertion: the one
+    # that covered it lived in the model-unit tests, and every other assertion in the suite checks an empty list.
+    fallbacks = rep["fallbacks"]
+    assert [f["unit"] for f in fallbacks] == ["agent:AGT-001"], fallbacks
+    entry = fallbacks[0]
+    assert entry["reason"] == "unavailable" and entry["degraded"] is True, entry
+    assert entry["message"] == GATEWAY_ERROR_MESSAGES["unavailable"][0], entry
+    assert entry["reason"] in OUTAGE_CODES and entry["model_calls"] >= 1 and entry["charged_tokens"] >= 0, entry
 
 
 @NEEDS_TOOLS
@@ -450,11 +479,13 @@ def test_l5_unused_share_carries_to_the_next_task_then_to_the_reviewer_and_an_ov
 
 @NEEDS_TOOLS
 def test_l5_a_stop_before_the_first_specialist_task_cancels_with_no_call_and_no_row(fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove the ``if cancelled or should_stop():`` check in analysis.run_specialists: the task is dispatched."""
+    """A stop already set when the attempt begins ends the run before the first specialist task, with no call and no
+    row. Two checks can answer it: the static stage's cancel check, asked before each tool, and the specialist loop's
+    own check before each task. Either one alone cancels the run, so this test only fails when both are removed."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     calls: Counter = Counter()
-    _stop_after(monkeypatch, 0)
-    assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
+    stop = _stop_after(0)
+    assert _run(eng, job, store, _seam(_interp, calls), stop=stop) == "cancelled"
     assert sum(calls.values()) == 0
     assert not [r for r in _agent_rows(eng) if r.agent_id == "AGT-001" and r.state != "skipped"]
     assert _count(eng, "reports") == 0
@@ -549,13 +580,13 @@ def test_l5_a_failed_specialist_alone_makes_the_run_partial_and_keeps_the_static
 
 @NEEDS_TOOLS
 def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review(fresh_db_url, tmp_path, monkeypatch):
-    """The reviewer-loop twin of the real-stop specialist test, with the real DB-backed stop check (``_is_cancelled`` is
-    not patched, so no count of checks stands between the loop and the database).
+    """The reviewer-loop twin of the real-stop specialist test: the row is written and the signal is set from it, so
+    nothing is patched but the one hook that decides when the stop lands.
 
     A stop that lands inside a call is caught by the commit after it; the loop's own check is only reached by a stop
     that lands between two reviews, so the stop is written exactly there: when the loop looks up the second unit.
-    Mutation: remove the ``if cancelled or should_stop():`` check in analysis._review: the second candidate is dispatched.
-    Mutation: make ``_is_cancelled`` return False: the same."""
+    Mutation: remove the ``if cancelled or (stop is not None and stop.stopped):`` check in validation's review loop:
+    the second candidate is dispatched."""
     from tracex.engine.stages import validation as analysis  # noqa: PLC0415
 
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
@@ -563,16 +594,23 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
     real_load = analysis.load_committed
     looked_up: list[str] = []
 
+    stop = StopSignal()
+
     def load_then_stop_before_the_second_review(engine, j, unit):
         if unit.startswith("d5:review:"):
             looked_up.append(unit)
             if len(looked_up) == 2:
+                # The loop looks a unit up before it asks the stop question, so this is the one place a stop written
+                # from inside the loop is seen by it. The row is the stop; the signal is what the heartbeat, or the
+                # fallback watcher one tick later, sets from that row, and it is set here because the loop's next check
+                # is a memory read that comes before the watcher's one second (core/stop.py states the bound).
                 with engine.begin() as c:
                     c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
+                stop.stop()
         return real_load(engine, j, unit)
 
     monkeypatch.setattr(analysis, "load_committed", load_then_stop_before_the_second_review)
-    assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
+    assert _run(eng, job, store, _seam(_interp, calls), stop=stop) == "cancelled"
     assert len(looked_up) == 2
     assert calls["AGT-003"] == 1, "the second review was not dispatched after the stop"
     assert _count(eng, "reports") == 0

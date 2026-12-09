@@ -1,0 +1,133 @@
+"""The run row's own lifecycle, and the scope a run pinned: the one module that writes ``review_runs``.
+
+The engine drives a review but does not own the row that describes it. ``review_runs`` is read and written by the API
+process too (creation, the status view, the owner's cancel), so the statements live here, with the feature, and the
+engine calls them. The same goes for the two rows a run pins its input to: ``run_scopes`` (which artifact version this
+run reads) and the snapshot it published against.
+
+Two rules this module keeps:
+
+* **A run that has ended is never rewritten.** ``start`` only fills the columns of a run that has not ended, and the two
+  endings are conditional on ``ended_at IS NULL``. A stop that lands twice, or a failure after a stop, writes nothing
+  the second time.
+* **The cancel check is one statement under ``FOR UPDATE``.** It is read inside the caller's transaction so the answer
+  cannot go stale between the check and the writes that follow it: a stop that lands first is seen, and a stop that
+  lands after the transaction commits is seen by the next fenced write.
+
+It imports nothing from the engine or the agents, so the engine may call it and a feature module may import it.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Connection, text
+
+from tracex.infrastructure.database.schema import RUN_TERMINAL
+
+#: The states a run never leaves, taken from the schema's own vocabulary rather than written out again: `RUN_TERMINAL`
+#: is the tuple the `terminal_has_end` CHECK is built from, so a state added there is terminal here without a second
+#: edit, and the two cannot drift. The engine's fallback stop watcher reads this.
+TERMINAL = RUN_TERMINAL
+
+
+class RunCancelled(Exception):
+    """The run was cancelled. One class, defined here where the row is read and raised: the engine imports this one."""
+
+
+def start(conn: Connection, run_id: Any, now: datetime) -> None:
+    """Record that the run has started. ``started_at`` is set once, on the first attempt."""
+    conn.execute(
+        text("UPDATE review_runs SET state='running', started_at=COALESCE(started_at,:n), updated_at=:n WHERE id=:r"),
+        {"n": now, "r": run_id},
+    )
+
+
+def finish(conn: Connection, run_id: Any, state: str, now: datetime) -> None:
+    """Give the run its terminal state. A run that already ended keeps the ending it has."""
+    conn.execute(
+        text("UPDATE review_runs SET state=:s, ended_at=:n, updated_at=:n WHERE id=:r AND ended_at IS NULL"),
+        {"s": state, "n": now, "r": run_id},
+    )
+
+
+def mark_cancelled(conn: Connection, run_id: Any, now: datetime) -> None:
+    """Make the run terminal as cancelled. Written here because a run can end cancelled without the owner's stop."""
+    conn.execute(
+        text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r AND ended_at IS NULL"),
+        {"n": now, "r": run_id},
+    )
+
+
+def mark_failed(conn: Connection, run_id: Any, now: datetime) -> bool:
+    """Make the run terminal as failed, and say whether this call is the one that did it."""
+    return bool(conn.execute(
+        text("UPDATE review_runs SET state='failed', ended_at=:n, updated_at=:n WHERE id=:r AND ended_at IS NULL"),
+        {"n": now, "r": run_id},
+    ).rowcount)
+
+
+def state(conn: Connection, run_id: Any) -> str:
+    """The run's own state, as the row says it."""
+    return str(conn.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": run_id}).scalar_one())
+
+
+def is_cancelled(conn: Connection, run_id: Any) -> bool:
+    """Whether the run's own row says cancelled. One statement, on a connection the caller already holds."""
+    return state(conn, run_id) == "cancelled"
+
+
+def require_not_cancelled(conn: Connection, run_id: Any) -> None:
+    """Refuse to go on with a run its owner has stopped.
+
+    Read under ``FOR UPDATE`` so the answer cannot go stale between the check and the writes that follow it in the same
+    transaction: a stop that lands first is seen, and a stop that lands after this commits is seen by the next fenced
+    write instead.
+    """
+    stopped = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": run_id}).scalar_one()
+    if stopped == "cancelled":
+        raise RunCancelled()
+
+
+def manifest(conn: Connection, *, project_id: Any, run_id: Any) -> Any:
+    """The manifest the scan recorded at creation, as a mapping, or None for a run that has none."""
+    return conn.execute(
+        text("SELECT id, schema_version, classifier_version, versions, budgets, config_digest "
+             "FROM run_manifests WHERE project_id=:p AND run_id=:r"),
+        {"p": project_id, "r": run_id}).mappings().first()
+
+
+def scan_id(conn: Connection, run_id: Any) -> Any:
+    """The scan's own public id, which the report carries so a reader can go back to the run."""
+    return conn.execute(text("SELECT review_id FROM review_runs WHERE id=:r"), {"r": run_id}).scalar_one()
+
+
+def started_at(conn: Connection, run_id: Any) -> datetime | None:
+    """When the run first started. A resumed attempt inherits the time already spent: one review, one wall clock."""
+    started: datetime | None = conn.execute(text("SELECT started_at FROM review_runs WHERE id=:r"),
+                                            {"r": run_id}).scalar_one()
+    return started
+
+
+def scope_id(conn: Connection, project_id: Any, run_id: Any) -> Any:
+    """The scope this run works in."""
+    return conn.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
+                        {"p": project_id, "r": run_id}).scalar_one()
+
+
+def pinned_scope(conn: Connection, run_id: Any) -> Any:
+    """The run's pinned scope and artifact version: the newest artifact version that scope names."""
+    return conn.execute(
+        text("SELECT s.id AS scope_id, s.asset_id, av.id AS av_id, av.object_key, av.object_version, av.digest "
+             "FROM run_scopes s JOIN artifacts a ON a.asset_id=s.asset_id AND a.project_id=s.project_id "
+             "JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
+             "WHERE s.run_id=:r ORDER BY av.created_at DESC LIMIT 1"),
+        {"r": run_id},
+    ).one()
+
+
+def attach_snapshot(conn: Connection, project_id: Any, run_id: Any, scope_id: Any, snapshot_id: Any) -> None:
+    """Pin the snapshot this run published against to the scope it worked in."""
+    conn.execute(text("UPDATE run_scopes SET snapshot_id=:snapshot WHERE project_id=:p AND run_id=:r AND id=:s"),
+                 {"snapshot": snapshot_id, "p": project_id, "r": run_id, "s": scope_id})

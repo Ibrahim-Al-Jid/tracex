@@ -21,11 +21,11 @@ from tests.test_api_flow import env  # noqa: F401
 from tests.test_worker_attempts import T0, _queued  # noqa: F401
 
 from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import GenerationRequest, Usage
 from tracex.agents.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord
 from tracex.agents.models.providers import ProviderOutput
 from tracex.agents.models.selector import ModelSelector
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationRequest, Usage
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.failure import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
 from tracex.engine.run import Attempt, process_job

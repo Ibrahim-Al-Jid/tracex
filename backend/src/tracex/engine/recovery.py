@@ -1,7 +1,7 @@
 """D6: committed checkpoints and fenced resume for one review run (Blueprint 04).
 
 A run is a sequence of work units (today the deterministic ``static_analysis`` unit; model units from
-R1.5 plug in through ``agents/units.py``). When a unit's durable outputs are
+R1.5 plug in through the stages). When a unit's durable outputs are
 committed, the same fenced transaction writes one ``run_checkpoints`` row naming the unit, the lease
 generation that committed it and a ``state_ref`` digest of what was committed. Rows are immutable
 attempt records (migration 0015): a committed checkpoint is never rewritten, a new attempt appends a
@@ -24,35 +24,23 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
-from tracex.engine import state as stage_state
 from tracex.infrastructure.jobs import leases
+from tracex.modules.reviews import runs
+from tracex.modules.reviews import stages as stage_rows
 
 log = logging.getLogger(__name__)
 
 #: Unit ids stored in ``run_checkpoints.stage_id`` (the physical schema named the column before the
 #: unit vocabulary existed). Specialist units carry ``specialist:<key>`` from the orchestration module.
-UNIT_STATIC_ANALYSIS = stage_state.STATIC_ANALYSIS
+UNIT_STATIC_ANALYSIS = stage_rows.STATIC_ANALYSIS
 
 REF_VERSION = "v1"
 
 
-class RunCancelled(Exception):
-    """The run was cancelled; shared by the pipeline and the model-unit runner so a cancel is one event."""
-
-
-def require_not_cancelled(conn: Connection, job: leases.ClaimedJob) -> None:
-    """Refuse to go on with a run its owner has stopped.
-
-    Read under ``FOR UPDATE`` so the answer cannot go stale between the check and the writes that follow it in the
-    same transaction: a stop that lands first is seen, and a stop that lands after this commits is seen by the next
-    fenced write instead.
-
-    This module owns the check and the ``RunCancelled`` it raises. The model-unit runner imports it under the name
-    ``_check_run_open``, which its own callers already use, so a cancel stays one event with one implementation.
-    """
-    state = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": job.run_id}).scalar_one()
-    if state == "cancelled":
-        raise RunCancelled()
+#: The row's own class, re-exported under the name this module's callers already import. It used to be a subclass, and
+#: the subclass is why ``except RunCancelled`` in the pipeline missed the cancel that ``runs.require_not_cancelled``
+#: raised: the parent was raised and the child was caught, so the run fell through to ``failed:internal_error``.
+RunCancelled = runs.RunCancelled
 
 
 class CheckpointMismatch(Exception):

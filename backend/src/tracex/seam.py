@@ -1,48 +1,95 @@
-"""D3/D4/D5: the seam the running application supplies, so a real scan dispatches model work.
+"""The seam: the types the agent side and the engine share, and the rule that keeps the agents out of the database.
 
-Until this module existed the model layer was reachable only from tests: the worker passed ``specialists=None``, so
-every real scan skipped the specialist stage with ``model_not_configured``, and D3's shared budget, D4's fallback and
-D5's specialist and reviewer work never ran outside a test. The seam was the missing wire, and this is it:
+**The engine writes every row. The agents write none.** The agent side returns typed answers (``ReviewerOutput`` here,
+the specialist contracts in ``agents/contracts.py``); the engine decides what is persisted, when and under which lease.
+This module imports only the standard library, pydantic and ``tracex.core``, so both sides can import it and neither
+has to import the other. It holds no database handle, issues no INSERT or UPDATE, and names no agent, engine or feature
+module: what it needs from them it takes as a Protocol (``BudgetLike``, ``Generate``, ``ModelRef``).
 
-* **The connection is the run's own.** It was pinned when the scan was created (``review_runs.model_connection_id``)
-  and is read back here; nothing in this module chooses a provider, and a run that pinned nothing gets no seam.
-* **Every call goes through the review's one budget.** ``generate_for`` hands the gateway the ``ReviewBudget`` the
-  pipeline restored from durable usage, so the call and token ceilings (D3) bind a real scan exactly as they bind the
-  tests, across attempts and across processes.
-* **Every call is recorded under the agent that made it.** The usage sink is scoped to the ``agent_runs`` row of the
-  attempt, which is the row a resumed attempt restores the budget from (D6). The gateway takes the sink per call
-  rather than per gateway, because one worker runs several agents through one gateway.
-* **A connection that cannot be used answers, it does not raise.** A connection revoked since the scan was created,
-  one the provider rejected, or a key that is gone are all answered by the gateway with a typed error; the unit
-  records it and the review finishes with the deterministic findings standing (D4). Only a fault in our own code
-  propagates.
+What is here:
 
-The two types a caller supplies (``SpecialistSeam``, and ``SeamRefused`` for a budget request above the limits) are
-defined here, next to the builder that fills them, so the orchestration side and ``backend/src/tracex/engine/analysis.py`` name
-one seam. ``analysis`` re-exports both names for the callers that already use them.
+* ``ReviewerOutput`` and ``PredicateAssessment``, with ``Text``, the bounded and control-character-free string the
+  agent contracts are built from. The validation policy reads the reviewer's output, and it sits in the deterministic
+  layer, which may not import the agents; the type lives here so it does not have to.
+* ``SpecialistSeam`` and ``SeamRefused``: what a caller supplies to turn model analysis on, and the refusal for a
+  budget request above the review's limits.
 
-The seam carries no key. ``secret_ref`` is resolved by the gateway at dispatch and protected in the log scrubber while
-the request is in flight, so a seam can be built, logged and asserted on without the secret being near it.
+The builder that fills a seam from a run's pinned connection (``build_seam``, ``seam_for_run``, ``share_code_for_run``)
+needs the gateway and the connection store, so it is in ``tracex/bootstrap/model_seam.py``, which may import them.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from functools import partial
-from typing import Any
+from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
-from sqlalchemy import Engine, text
+from pydantic import AfterValidator, Field
 
-from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import GenerationRequest, GenerationResponse
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
-from tracex.agents.runtime import GenerateFn, RunModel
+from tracex.core.contract import Contract
 from tracex.core.limits import Limits
-from tracex.modules.model_connections import selection
-from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
+from tracex.core.model_contracts import GenerationRequest, GenerationResponse
+
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _clean(value: str) -> str:
+    """Model text is shown to people: control characters are refused rather than rewritten."""
+    if _CONTROL.search(value):
+        raise ValueError("control characters are not allowed")
+    return value.strip()
+
+
+Text = Annotated[str, AfterValidator(_clean)]
+
+
+class PredicateAssessment(Contract):
+    predicate: Text = Field(min_length=1, max_length=200)
+    assessment: Literal["pass", "fail", "unknown"]
+    note: Text = Field(default="", max_length=300)
+
+
+class ReviewerOutput(Contract):
+    """``reviewer-output-1``: what AGT-003 answers for one candidate."""
+
+    verdict: Literal["supports", "contradicts", "uncertain"]
+    predicate_assessments: tuple[PredicateAssessment, ...] = Field(default=(), max_length=8)
+    rationale: Text = Field(min_length=3, max_length=800)
+    limitations: tuple[Text, ...] = Field(default=(), max_length=5)
+
+
+class BudgetLike(Protocol):
+    """What the seam needs to know about a review's budget: its two ceilings. The engine's budget object satisfies it."""
+
+    @property
+    def call_limit(self) -> int: ...
+
+    @property
+    def token_limit(self) -> int: ...
+
+
+class Generate(Protocol):
+    """One agent's dispatch: a request, the request's stable id and an optional cancel event, answered by a response.
+
+    The request and the response are typed from :mod:`tracex.core.model_contracts`, which is where they live now that
+    both sides need them: core is the one place this module may reach besides the standard library.
+    """
+
+    def __call__(self, request: GenerationRequest, request_id: UUID, cancelled: asyncio.Event | None = None,
+                 /) -> Awaitable[GenerationResponse]: ...
+
+
+class ModelRef(Protocol):
+    """The provider and model a review pinned."""
+
+    @property
+    def provider(self) -> str: ...
+
+    @property
+    def model(self) -> str | None: ...
 
 
 class SeamRefused(Exception):  # noqa: N818 - a refusal, named for what it is
@@ -65,8 +112,8 @@ class SpecialistSeam:
     honoured. ``False`` sends no source.
     """
 
-    generate_for: Callable[[UUID, ReviewBudget], GenerateFn]
-    model: RunModel
+    generate_for: Callable[[UUID, BudgetLike], Generate]
+    model: ModelRef
     share_code: bool = False
     share_code_source: Callable[[], bool] | None = None
     request_calls: int | None = None
@@ -94,71 +141,3 @@ class SpecialistSeam:
             raise SeamRefused("the specialist seam asked for more model budget than the review limits allow")
         return (min(calls, self.request_calls) if self.request_calls is not None else calls,
                 min(tokens, self.request_tokens) if self.request_tokens is not None else tokens)
-
-
-def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnection, *, project_id: Any, run_id: Any,
-               share_code: bool = False, share_code_source: Callable[[], bool] | None = None) -> SpecialistSeam:
-    """The seam for one run, from the connection it pinned and the run the calls belong to.
-
-    ``share_code`` is the account's code-sharing choice, read by the caller from the account row: the context builder
-    sends no source at all unless it is true, and a scan created before the setting existed reads as false.
-    ``share_code_source`` is the live form of the same choice: when it is given, the task loop asks it before each
-    task's context is built, so the setting turned off mid-scan stops source for the tasks that have not started.
-    """
-
-    def generate_for(agent_run_id: UUID, budget: ReviewBudget) -> GenerateFn:
-        """One agent's dispatch: the review's budget, this attempt's usage row, the run's own connection."""
-        sink = ModelUsageWriter(engine, UsageScope(project_id, run_id, agent_run_id))
-
-        async def generate(request: GenerationRequest, request_id: UUID,
-                           cancelled: asyncio.Event | None = None) -> GenerationResponse:
-            return await gateway.generate(connection, request, budget, request_id, cancelled, usage_sink=sink)
-
-        return generate
-
-    return SpecialistSeam(generate_for, RunModel(connection.provider, connection.selected_model), share_code=share_code,
-                          share_code_source=share_code_source)
-
-
-def share_code_for_run(engine: Engine, project_id: Any) -> bool:
-    """The account's code-sharing choice for the project's owner (D7). False unless the account turned it on.
-
-    Read at dispatch time from the account row, never remembered on the run: a setting turned off takes effect for
-    the next call, which is what a privacy control has to do.
-    """
-    with engine.connect() as c:
-        value = c.execute(
-            text("SELECT a.share_code_with_models FROM projects p JOIN accounts a ON a.id=p.account_id WHERE p.id=:p"),
-            {"p": project_id},
-        ).scalar_one_or_none()
-    return bool(value)
-
-
-def seam_for_run(engine: Engine, gateway: ModelGateway, project_id: Any, run_id: Any, *, share_code: bool | None = None
-                 ) -> SpecialistSeam | None:
-    """The seam a run should dispatch with, or None when the scan pinned no connection.
-
-    The caller is the worker, once per job, before the pipeline starts. A run with no pinned connection is not an
-    error: it is the deterministic-only scan, and the pipeline says so in the stage reason.
-    """
-    connection = selection.pinned_for_run(engine, project_id, run_id)
-    if connection is None:
-        return None
-    if share_code is not None:  # a caller that fixes the choice (tests, a replay) gets exactly that choice
-        return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=share_code)
-    source = partial(share_code_for_run, engine, project_id)
-    return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id,
-                      share_code=_starting_share_code(source), share_code_source=source)
-
-
-def _starting_share_code(source: Callable[[], bool]) -> bool:
-    """The account's choice when it can be read now, and off when it cannot.
-
-    This value is only the seam's starting point: the task loop asks ``sharing_now()`` before each task, and that
-    answer is what a call obeys. A settings read that fails at this moment must not fail the run, which has nothing to
-    do with code sharing, and the safe answer to "may source be sent?" is no.
-    """
-    try:
-        return bool(source())
-    except Exception:  # noqa: BLE001 - a run starts with sharing off whatever went wrong reading the setting
-        return False

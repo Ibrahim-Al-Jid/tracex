@@ -15,13 +15,13 @@ from tests.test_r15_proofs import _job
 from tests.test_r15_usage import _Sink
 
 from tracex.core.limits import load_limits
-from tracex.engine import state as stage_state
 from tracex.engine.run import _restored_budget
+from tracex.modules.reviews import stages as stage_rows
 
 
 def _agent_row(engine, job, *, agent_id="AGT-003", task_key="review", unit="d5:AGT-003:review", state="failed", usage=None):
     with engine.begin() as c:
-        stage_state.ensure(c, job.project_id, job.run_id)
+        stage_rows.ensure(c, job.project_id, job.run_id)
         stage = c.execute(text("SELECT id FROM stage_runs WHERE run_id=:r AND stage_id='validation'"), {"r": job.run_id}).scalar_one()
         return c.execute(
             text("INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,state,usage,agent_id,task_key,"

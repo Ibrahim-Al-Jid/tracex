@@ -38,6 +38,11 @@ def as_project(row: Any) -> Project:
     return Project(project_id=row.id, name=row.name, state=row.state, created_at=row.created_at)
 
 
+def name_of(conn: Connection, *, project_id: Any) -> str | None:
+    """The project's name, for a report that records what the project was called when the scan ran."""
+    return conn.execute(text("SELECT name FROM projects WHERE id=:p"), {"p": project_id}).scalar_one_or_none()
+
+
 def create(conn: Connection, *, account_id: Any, name: str) -> Project:
     """Create an active project for one account and record the audit entry in the same transaction."""
     row = conn.execute(

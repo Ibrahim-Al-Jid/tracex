@@ -43,7 +43,8 @@ def _call(clusters, subjects, first, budget, shares, profs, *, unavailable):
     job = SimpleNamespace(run_id=uuid.uuid4())
     seam = SimpleNamespace(sharing_now=lambda: True, model=None, generate_for=lambda *_: None)
     return analysis._review(None, job, seam, budget, profs, SimpleNamespace(weaknesses={}), None, {}, None,
-                            SimpleNamespace(model_eligible_file_bytes=1), NOW, lambda: False, clusters, subjects, first, shares,
+                            SimpleNamespace(model_eligible_file_bytes=1), NOW, SimpleNamespace(stopped=False),
+                            clusters, subjects, first, shares,
                             unavailable)
 
 

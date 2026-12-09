@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
-from tracex.engine.state import REPORT
 from tracex.infrastructure.observability import stats
+from tracex.modules.reviews.stages import REPORT
 
 
 class _Result:

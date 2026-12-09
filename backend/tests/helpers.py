@@ -102,3 +102,28 @@ def seed_report(conn: Any, project_id: Any, run_id: Any, payload: dict[str, Any]
                  {"p": project_id, "r": run_id, "d": digest, "ref": "inline:" + body,
                   "rd": report_date, "o": ordinal})
     return digest
+
+
+def gateway_response(*, code: str | None = None, outage: bool = False) -> Any:
+    """One answer from the model layer, completed or failed, with the fixed words the gateway would use.
+
+    It lived in ``test_d6_recovery.py`` until phase 4 deleted the model-unit tests; the outage test in
+    ``test_r15_closeout.py`` needs it and it has nothing to do with a unit, so it is here.
+    """
+    from tracex.agents.models.outage import fallback
+    from tracex.core.model_contracts import (
+        GATEWAY_ERROR_MESSAGES,
+        GatewayError,
+        GenerationResponse,
+        Usage,
+    )
+
+    if code is None:
+        return GenerationResponse(provider="fake", model="m1", content="bounded judgment",
+                                  usage=Usage(input_tokens=10, output_tokens=5, total_tokens=15),
+                                  status="completed", duration_seconds=0.2, model_calls=1, charged_tokens=15)
+    message, retryable = GATEWAY_ERROR_MESSAGES[code]
+    fb = fallback(code, model_calls=3, charged_tokens=6048) if outage else None
+    return GenerationResponse(provider="fake", model="m1", status="error", duration_seconds=1.5,
+                              error=GatewayError(code=code, message=message, retryable=retryable),
+                              model_calls=3, charged_tokens=6048, fallback=fb)

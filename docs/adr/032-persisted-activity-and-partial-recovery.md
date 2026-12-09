@@ -96,3 +96,27 @@ reviewer has already finished some units:
 
 Pinned by `test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_as_executed` and
 `test_l4_the_reviewer_row_is_cancelled_not_completed_when_a_stop_breaks_before_any_call` (tests/test_r15_closeout.py).
+
+## Update (2026-12-09, phase 4): the `ModelUnit` seam is removed
+
+<!-- docs-paths: historical -->
+The second seam this ADR decided on is gone. `backend/src/tracex/agents/units.py` (`ModelUnit`,
+`run_model_unit`, `UnitOutcome`), its stage parameter, its per-unit coverage rows and the `fallbacks`
+entries it produced were deleted, and `engine/units.py` with them.
+
+Two facts decided it. Nothing that ran a scan ever built a model unit: the worker's attempt carries no
+model unit, and only tests handed one to the driver, so the path was reachable from tests alone. And
+the class was filed under the static-analysis stage while the driver ran it inside validation, so the
+activity rows it wrote named a stage the work did not happen in. A path that no scan can reach and that
+records the wrong stage is not a seam to keep for later; it is a second path.
+
+This contradicts the close line of D6 as it was written, which describes a third `ModelUnit` run. That
+run no longer exists. What this ADR decided that survives: checkpoints as immutable attempt records, the
+digest check on resume, the resumed attempt that never re-runs committed tools, the budget restored from
+durable usage (`_restored_budget`), and the partial report whose coverage and fallbacks describe the
+specialist and reviewer tasks that ran. A review's model work has one path, `SpecialistSeam` (ADR-031),
+and the "two seams, not one" decision above is superseded to one seam.
+
+The D6 sections that describe the unit path (`agents/units.py`, the `ModelUnit` seam, the unit outcome
+and cancel tests) describe a state this repository no longer has; they are left as written, dated, and
+`docs/foundation/review-activity.md` carries the current behaviour.

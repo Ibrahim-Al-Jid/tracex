@@ -8,11 +8,8 @@ of it instead of storing working state, so nothing in this stage survives betwee
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
 from pathlib import Path
 from typing import Any
-
-from sqlalchemy import Connection, text
 
 from tracex.core.limits import Limits
 from tracex.deterministic.catalog import Registry
@@ -22,24 +19,6 @@ from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.ingestion.snapshot import Snapshot, extract_zip
-
-
-def scope(c: Connection, run_id: Any) -> Any:
-    """The run's pinned scope and artifact version: the newest artifact version that scope names."""
-    return c.execute(
-        text("SELECT s.id AS scope_id, s.asset_id, av.id AS av_id, av.object_key, av.object_version, av.digest "
-             "FROM run_scopes s JOIN artifacts a ON a.asset_id=s.asset_id AND a.project_id=s.project_id "
-             "JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
-             "WHERE s.run_id=:r ORDER BY av.created_at DESC LIMIT 1"),
-        {"r": run_id},
-    ).one()
-
-
-def started_at(c: Connection, run_id: Any) -> datetime | None:
-    """When the run first started. A resumed attempt inherits the time already spent: one review, one wall clock."""
-    started: datetime | None = c.execute(text("SELECT started_at FROM review_runs WHERE id=:r"),
-                                         {"r": run_id}).scalar_one()
-    return started
 
 
 def load_snapshot(store: ObjectStore, scope: Any, limits: Limits, workdir: Path) -> Snapshot:

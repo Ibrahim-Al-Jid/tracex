@@ -56,6 +56,12 @@ def owned(conn: Connection, *, project_id: Any, asset_id: str) -> Asset:
                  criticality=row.criticality)
 
 
+def declaration(conn: Connection, *, project_id: Any, asset_id: str) -> Any:
+    """The asset declaration the risk policy reads: exposure, criticality and the name the report shows."""
+    return conn.execute(text("SELECT exposure,criticality,identifier FROM assets WHERE id=:a AND project_id=:p"),
+                        {"a": asset_id, "p": project_id}).first()
+
+
 def declare(conn: Connection, *, project_id: Any, asset_id: str, exposure: str | None, criticality: str | None,
             actor_id: Any) -> Asset:
     """Set how the asset is reached and how important it is, as its owner declares them (ADR-036).

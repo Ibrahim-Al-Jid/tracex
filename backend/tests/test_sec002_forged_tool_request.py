@@ -15,7 +15,8 @@ from pydantic import ValidationError
 from tests.test_d5_units import OK, _drive, _resp
 
 from tracex.agents import runtime as rt
-from tracex.agents.contracts import AgentCandidate, ReviewerOutput, SpecialistOutput
+from tracex.agents.contracts import AgentCandidate, SpecialistOutput
+from tracex.seam import ReviewerOutput
 
 REF = "E-aaaaaaaaaaaa"
 

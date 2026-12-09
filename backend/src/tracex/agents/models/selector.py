@@ -8,8 +8,9 @@ from typing import Literal, Self
 
 from pydantic import Field, TypeAdapter, model_validator
 
-from tracex.agents.models.contracts import Contract, GenerationRequest
+from tracex.core.contract import Contract
 from tracex.core.limits import repo_root
+from tracex.core.model_contracts import GenerationRequest
 
 
 class ModelProfile(Contract):

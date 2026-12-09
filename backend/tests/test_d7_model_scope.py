@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from tracex.agents.models.contracts import GenerationRequest
 from tracex.agents.models.scope import (
     CODE_SHARING_DISABLED,
     FILE_TOO_LARGE,
@@ -26,6 +25,7 @@ from tracex.agents.models.scope import (
     render_files,
 )
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationRequest
 from tracex.modules.ingestion.snapshot import LANGUAGES, Snapshot, SnapshotFile, snapshot_digest
 
 LIMITS = load_limits()

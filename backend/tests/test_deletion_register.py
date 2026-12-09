@@ -59,6 +59,11 @@ def _git(*args: str) -> str:
 def _removal_commit(row: dict[str, str]) -> str:
     """The commit that removed the row's symbols, found in history rather than typed into the table.
 
+    A deletion-register row is satisfied by a removal commit at the recorded path, or failing that, in the history of
+    the file that path resolves to after following renames: the row names where the symbol lived when the row was
+    written, and a move before the removal is not evidence either way, so the search follows the file back rather than
+    treating the move as the answer.
+
     Fails closed: a shallow clone, a git that cannot answer, or a search that finds nothing all return an empty
     string, and the caller treats that as a row it cannot resolve. A row is never allowed to pass because the check
     could not look.

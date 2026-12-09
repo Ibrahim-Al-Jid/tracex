@@ -16,9 +16,9 @@ from tests.test_d5_specialists import _interp, _proposing
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_pipeline_e2e import _setup
 
-from tracex.agents.models.contracts import GenerationResponse
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationResponse
 from tracex.engine.run import process_job
 from tracex.seam import SpecialistSeam
 
@@ -46,8 +46,8 @@ def _rows(eng, run_id=None):
         return c.execute(text("SELECT agent_id, unit_id, attempt, state FROM agent_runs ORDER BY agent_id, unit_id, attempt")).all()
 
 
-def _run(eng, job, store, seam):
-    return process_job(run_attempt(eng, job, store, specialists=seam))
+def _run(eng, job, store, seam, stop=None):
+    return process_job(run_attempt(eng, job, store, specialists=seam, stop=stop))
 
 
 @NEEDS_TOOLS

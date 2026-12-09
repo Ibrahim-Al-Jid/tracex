@@ -20,7 +20,6 @@ from pydantic import ValidationError
 
 from tracex.agents.models import wiring
 from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import GenerationRequest, Message, Usage
 from tracex.agents.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord, create_gateway
 from tracex.agents.models.providers import (
     AnthropicProvider,
@@ -32,6 +31,7 @@ from tracex.agents.models.providers import (
 )
 from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationRequest, Message, Usage
 from tracex.core.settings import Settings
 from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable

@@ -1,6 +1,43 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: the layers are a rule table, and the model call's types live where both sides can reach them (owner 4)
+The backend boundary test described four rules in prose and pinned an allowlist that is now empty, so the edges that
+remain were invisible to it. It is now one rule table over nine layers (core, seam, security, infrastructure,
+deterministic, modules, agents, engine, and the api/bootstrap/worker edge), each with the prefixes it may import, and
+every number in it is the AST walk's number on this tree: core, seam, security and infrastructure make no forbidden edge
+at all (Count A is zero), and the rest are named one pair at a time with a reason and a fix, pinned by size at 16
+engine-to-agents pairs across 4 files (the plan wrote 20 and the measurement before the model types moved was 18;
+the ten names that moved to core took two of those pairs with them, so the pin follows the walk), 5 modules-to-agents, 5 agents-to-modules and 3 deterministic-to-modules. The
+engine's reach into the agent side is reported rather than allowed, which is what makes the seam's job measurable.
+`tracex.modules.risk` counts as deterministic by code, so the risk policy is placed rather than excepted.
+
+Beside it, the persistence rule the seam states is now a test: the agent side writes exactly two tables,
+`review_budgets` and `model_requests`, both in `agents/models/budget.py`, and the seam writes none. The plan's sentence
+"the engine writes every row, the agents write none" is not what the tree does, so the test states the rule with the one
+exception pinned instead of repeating the sentence.
+
+`GenerationRequest`, `GenerationResponse`, `Message`, `Usage`, `GatewayError`, `StaticFallback`, `ErrorCode`,
+`OutageCode`, `OUTAGE_CODES` and `GATEWAY_ERROR_MESSAGES` moved from `agents/models/contracts.py` to the new
+`core/model_contracts.py`, because the engine stages and `modules/reviews/status.py` both read them and neither may
+import the agent side; core imports nothing of ours but `Contract`, so it stays a leaf. The verification half of the old
+module stays where it was. The seam's `Generate` protocol types its request and answer with the two core types instead
+of `Any`. Each guard was shown failing on a deliberate break: an import from an agents module to the engine, an
+`INSERT INTO findings` in an agents module, an import from core to a feature, and an import from the seam to the agents.
+
+## Unreleased: the model-unit path is deleted, not carried (owner 4)
+D6 shipped a second model seam, `agents/units.py` (`ModelUnit`, `run_model_unit`, `UnitOutcome`), and nothing that ran a
+scan ever built one: the worker's attempt carries no model unit and hands the engine none, so only the tests dispatched
+it. It also filed its activity under the static-analysis stage while the driver ran it inside validation, so the rows it
+wrote named a stage the work did not happen in. The class, its stage parameter, its per-unit coverage rows, the
+`fallbacks` entries it produced and `engine/units.py` are gone; a review's model work has one path, the specialist seam
+(`agents/runtime.py`, ADR-037). This contradicts the close line of D6 as it was written, which describes a third
+`ModelUnit` run: that run no longer exists. What D6 decided that survives is unchanged: immutable attempt checkpoints,
+the digest check on resume, a resumed attempt that never re-runs committed tools, the budget restored from durable usage,
+and the partial report whose coverage and fallbacks name the specialist and reviewer tasks that ran. `test_d6_recovery.py`
+drops from 16 tests to 6: the two budget-restore tests, checkpoint immutability, and the three toolchain-backed resume
+tests. See the update in ADR-032 and `docs/foundation/review-activity.md`.
+
 ## Unreleased: a tool that writes too much is refused, not read in full (owner 5)
 The sandbox was told three limits. The runner also reads `scratch_bytes` and `max_output_bytes`, and fell back to its own
 default for both: the scratch allowance happened to be the same number, and the per-file bound defaulted to the size of
