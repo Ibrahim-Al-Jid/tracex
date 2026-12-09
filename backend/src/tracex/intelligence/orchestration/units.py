@@ -49,8 +49,8 @@ from tracex.intelligence.models.contracts import (
 )
 from tracex.intelligence.models.gateway import ModelUsageRecord
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
-from tracex.modules.reviews import recovery
-from tracex.modules.reviews.recovery import RunCancelled
+from tracex.engine import recovery
+from tracex.engine.recovery import RunCancelled
 
 log = logging.getLogger(__name__)
 
@@ -95,7 +95,7 @@ def unit_checkpoint_id(key: str) -> str:
 
 
 #: The run's cancel check, under the name this module's callers already use. It is not defined here: the
-#: implementation and the ``RunCancelled`` it raises are ``modules/reviews/recovery.py``'s, so the pipeline and the
+#: implementation and the ``RunCancelled`` it raises are ``engine/recovery.py``'s, so the pipeline and the
 #: model-unit runner share one check rather than two copies of the same statement.
 _check_run_open = recovery.require_not_cancelled
 

@@ -60,7 +60,8 @@ from tracex.intelligence.tools.registry import Registry
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.ingestion.snapshot import SnapshotFile
-from tracex.modules.reviews import recovery, stages
+from tracex.engine import recovery
+from tracex.modules.reviews import stages
 from tracex.deterministic.adjudicate import policy
 
 AGENT_RULE_PREFIX = "agent:"

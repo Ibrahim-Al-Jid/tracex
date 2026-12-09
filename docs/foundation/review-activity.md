@@ -15,7 +15,7 @@ crash either leaves the whole unit committed or leaves nothing. The checkpoint's
 scanned-path set, the one product of the tool runs that has no table of its own and that coverage
 needs on resume.
 
-**Checkpoints are immutable attempt records** (`modules/reviews/recovery.py`, migration 0015).
+**Checkpoints are immutable attempt records** (`backend/src/tracex/engine/recovery.py`, migration 0015).
 `run_checkpoints` gains a `payload` column and the immutability trigger every immutable table
 carries, with the same purge exception. A resuming attempt verifies the checkpoint's digest against
 the committed `tool_runs` and `observations` rows before it trusts them; a mismatch fails the run

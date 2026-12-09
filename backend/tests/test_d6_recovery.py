@@ -146,7 +146,7 @@ def test_checkpoints_are_immutable_attempt_records(engine):
     w = make_world(engine, with_job=True)
     with engine.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-        from tracex.modules.reviews import recovery
+        from tracex.engine import recovery
 
         recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS, recovery.digest_of([["a"]]), {"scanned": []})
     with engine.begin() as c:

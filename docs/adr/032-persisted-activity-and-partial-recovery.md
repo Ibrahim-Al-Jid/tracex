@@ -1,6 +1,6 @@
 # ADR-032: Persisted review activity, checkpoints and partial recovery
 
-Status: **accepted** (2026-12-03), Phase 1.4 (D6). Checked against `modules/reviews/recovery.py`,
+Status: **accepted** (2026-12-03), Phase 1.4 (D6). Checked against `backend/src/tracex/engine/recovery.py`,
 `intelligence/orchestration/units.py`, `modules/reviews/pipeline.py`, migration 0015 and
 `tests/test_d6_recovery.py`.
 
@@ -13,7 +13,7 @@ exactly what ran (TRX-05, TRX-18). The physical schema (migration 0001) already 
 `run_checkpoints` and `agent_runs` for this; nothing wrote or read them.
 
 ## Decision
-**Checkpoints are committed, immutable attempt records** (`modules/reviews/recovery.py`,
+**Checkpoints are committed, immutable attempt records** (`backend/src/tracex/engine/recovery.py`,
 migration 0015). `run_checkpoints` gains a `payload` column for the small in-memory products of a
 committed unit that a resuming attempt cannot recompute from tables alone (today: the set of paths
 the tools reported as read, which coverage needs). Rows become immutable with the same trigger and

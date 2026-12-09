@@ -8,7 +8,7 @@ from the checkpoint and never runs the tools twice.
 This module holds that unit's own rules, out of the pipeline, because committing and resuming are the same decisions
 read in two directions: what may be published, what the digest covers, and what a resumed attempt is allowed to
 believe. The checkpoint row itself, its verification and its immutability belong to
-:mod:`tracex.modules.reviews.recovery`.
+:mod:`tracex.engine.recovery`.
 """
 
 from __future__ import annotations
@@ -24,7 +24,8 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.tools.applicability import ScanPlan
 from tracex.intelligence.tools.registry import Registry, config_digest
 from tracex.modules.ingestion.snapshot import SnapshotFile
-from tracex.modules.reviews import recovery, stages
+from tracex.engine import recovery
+from tracex.modules.reviews import stages
 
 
 @dataclass(frozen=True)

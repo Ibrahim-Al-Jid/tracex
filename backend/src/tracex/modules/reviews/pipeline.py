@@ -49,12 +49,13 @@ from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles,
 from tracex.modules.findings import lifecycle, service
 from tracex.modules.ingestion.snapshot import SnapshotFile, extract_zip
 from tracex.modules.ingestion.validators.archive import ArchiveRejected
-from tracex.modules.reviews import checkpoints, projection, recovery, stages
+from tracex.engine import checkpoints, recovery
+from tracex.modules.reviews import projection, stages
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews import tool_cache as tool_cache_mod
 from tracex.modules.reviews.analysis import Analysis, SpecialistSeam, run_specialists, validate
 from tracex.modules.reviews.coverage import compute_coverage
-from tracex.modules.reviews.recovery import RunCancelled
+from tracex.engine.recovery import RunCancelled
 from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.reviews.static_run import run_tools
 from tracex.modules.risk import overrides as risk_overrides

@@ -55,8 +55,8 @@ DRIVER = (
     "tracex.modules.reviews.analysis",
     "tracex.modules.reviews.stages",
     "tracex.modules.reviews.static_run",
-    "tracex.modules.reviews.checkpoints",
-    "tracex.modules.reviews.recovery",
+    "tracex.engine.checkpoints",
+    "tracex.engine.recovery",
 )
 
 RULES = {
@@ -71,7 +71,7 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # The duplicate unit runner: it drives its own pass through the run's tables and imports the run's recovery rules to
         # do it. Phase 3 moves the module unchanged and phase 4 collapses it onto the surviving resume path, which is the
         # commit that removes this edge.
-        ("agents->driver", "tracex.intelligence.orchestration.units", "tracex.modules.reviews.recovery"),
+        ("agents->driver", "tracex.intelligence.orchestration.units", "tracex.engine.recovery"),
         # The validation policy reads the reviewer's output contract to evaluate predicates over it. Phase 3 moves the
         # policy to deterministic/adjudicate and the edge follows it there, because the contract has to move with the
         # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.

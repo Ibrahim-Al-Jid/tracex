@@ -113,7 +113,8 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
-from tracex.modules.reviews import checkpoints, pipeline  # noqa: E402
+from tracex.modules.reviews import pipeline  # noqa: E402
+from tracex.engine import checkpoints  # noqa: E402
 
 
 def _two_files(tmp_path: Path) -> Path:
