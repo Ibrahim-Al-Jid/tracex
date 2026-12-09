@@ -14,6 +14,12 @@ assert SPEC and SPEC.loader
 report_skips = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(report_skips)
 
+CHECK_SPEC = importlib.util.spec_from_file_location(
+    "check_skips_for_comparison", Path(__file__).resolve().parents[2] / "scripts" / "check_skips.py")
+assert CHECK_SPEC and CHECK_SPEC.loader
+check_skips = importlib.util.module_from_spec(CHECK_SPEC)
+CHECK_SPEC.loader.exec_module(check_skips)
+
 
 def _write(directory: Path, text: str, name: str = "skipped.txt") -> Path:
     path = directory / name
@@ -168,3 +174,29 @@ def test_a_bad_expect_value_is_a_note_and_not_a_failure(
     out = capsys.readouterr().out
     assert "--expect needs a number" in out
     assert _count(out, "total") == 1
+
+
+# The 15 distinct reasons behind the 23 skips of the 9 December 2026 green run (docs/testing/skip-guards.md).
+GREEN_RUN_REASONS = [
+    "TRACEX_TEST_OPENROUTER_API_KEY is not set",
+    "TRACEX_TEST_OPENAI_API_KEY is not set",
+    "TRACEX_TEST_GEMINI_API_KEY is not set",
+    "TRACEX_TEST_ANTHROPIC_API_KEY is not set",
+    "TRACEX_TEST_<PROVIDER>_API_KEY is not set",
+    "live GitHub credentials not set",
+    "needs TRACEX_LIVE_GITHUB_APP_ID, TRACEX_LIVE_GITHUB_INSTALLATION_ID and TRACEX_LIVE_GITHUB_KEY_FILE",
+    "TRACEX_TEST_AWS_SECRET_PREFIX is not set",
+]
+
+
+def test_the_report_and_the_gate_differ_on_exactly_one_known_reason() -> None:
+    # Pins the difference, not the behaviour: check_skips.py keeps a hand-written list and does not match the
+    # TRACEX_LIVE_* wording, so it files that credential skip under "other" while report_skips.py classes it as a
+    # credential. If a second reason starts to differ, or this one stops differing, this fails and says which.
+    differing = {r for r in GREEN_RUN_REASONS if report_skips.classify(r) != check_skips.classify(r)}
+    assert differing == {
+        "needs TRACEX_LIVE_GITHUB_APP_ID, TRACEX_LIVE_GITHUB_INSTALLATION_ID and TRACEX_LIVE_GITHUB_KEY_FILE"
+    }
+    only = next(iter(differing))
+    assert report_skips.classify(only) == "credential"
+    assert check_skips.classify(only) == "other"
