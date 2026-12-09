@@ -20,5 +20,6 @@
   "limitations": [
     "Only a repository's own pip.conf, pip.ini and requirements files are read, not a developer's or CI's global pip configuration."
   ],
-  "source_version": "internal-checks-3"
+  "source_version": "internal-checks-3",
+  "rank": 54
 }

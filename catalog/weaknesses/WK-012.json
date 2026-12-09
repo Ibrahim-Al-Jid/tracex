@@ -11,14 +11,18 @@
     "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
   ],
   "rule_refs": [
-    "tracex.wk-012.committed-secret-key"
+    "tracex.wk-012.committed-secret-key",
+    "tracex.wk-012.flask-secret-key-literal"
   ],
   "capability_refs": [
-    "CAP-WK-012-committed-secret-key"
+    "CAP-WK-012-committed-secret-key",
+    "CAP-WK-012-flask-secret-key-literal"
   ],
   "remediation": "Read the key from the environment or a secret store, and rotate a key that has been committed.",
   "limitations": [
-    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check.",
+    "The first version of these settings checks listed only directory-shaped paths, so a settings file at the root of an upload matched nothing and the check was never planned; the bare settings.py and settings_*.py names are what a single-file upload and the fixture suite both need, and they are carried beside the directory forms."
   ],
-  "source_version": "phase5-1"
+  "source_version": "phase5-1",
+  "rank": 41
 }

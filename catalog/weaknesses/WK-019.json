@@ -20,5 +20,6 @@
   "limitations": [
     "Only the repository's own .npmrc is read, not the developer's or CI's global npm configuration."
   ],
-  "source_version": "internal-checks-2"
+  "source_version": "internal-checks-2",
+  "rank": 55
 }

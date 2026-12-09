@@ -22,5 +22,6 @@
   "limitations": [
     "Uses pinned reviewed npm and PyPI advisories. A match does not establish runtime reachability."
   ],
-  "source_version": "osv-snapshot-npm-pypi"
+  "source_version": "osv-snapshot-npm-pypi",
+  "rank": 6
 }

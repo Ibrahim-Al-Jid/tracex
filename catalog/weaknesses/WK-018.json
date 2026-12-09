@@ -23,5 +23,6 @@
     "Integrity hashes in the lockfile limit but do not remove the exposure for a package without one.",
     "Only the resolved and tarball fields are read."
   ],
-  "source_version": "internal-checks-2"
+  "source_version": "internal-checks-2",
+  "rank": 56
 }

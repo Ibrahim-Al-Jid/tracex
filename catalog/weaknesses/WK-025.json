@@ -24,5 +24,6 @@
     "The scanner reads the uploaded tree, not its history, so a secret that was committed and later removed is not found.",
     "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
   ],
-  "source_version": "gitleaks-8.30.1"
+  "source_version": "gitleaks-8.30.1",
+  "rank": 19
 }

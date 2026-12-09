@@ -20,5 +20,6 @@
     "Only a requirement with no version specifier at all is flagged; a range such as '>=2' or '~=2.0' is not.",
     "setup.py install_requires is not read."
   ],
-  "source_version": "internal-checks-3"
+  "source_version": "internal-checks-3",
+  "rank": 82
 }

@@ -161,8 +161,8 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 41 concepts, 56 capabilities, 5 supported capabilities.
-- 56 checks over 41 weaknesses, using 5 tools.
+- 40 concepts, 56 capabilities, 5 supported capabilities.
+- 56 checks over 40 weaknesses, using 5 tools.
 - Support states: implemented 51, supported 5.
 - Languages: any 2, dockerfile 1, javascript 8, json 7, python 34, text 6, toml 1, typescript 7.
 - Ecosystems: npm 6, pypi 6, and 44 not tied to one ecosystem.
@@ -188,6 +188,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-010-predictable-temporary-file | WK-010 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-011-xml-external-entities | WK-011 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-012-committed-secret-key | WK-012 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-012-flask-secret-key-literal | WK-012 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-013-allowed-hosts-wildcard | WK-013 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-django-cookie-httponly | WK-014 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-express-session-httponly | WK-014 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
@@ -225,7 +226,6 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-036-assert-as-a-check | WK-036 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-037-file-opened-from-request-value | WK-037 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-038-sqlalchemy-text-from-a-value | WK-038 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-039-flask-secret-key-literal | WK-039 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-040-committed-basic-auth | WK-040 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-041-template-autoescape-off | WK-041 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 
@@ -298,6 +298,10 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-012-committed-secret-key
 
 - Only a SECRET_KEY assigned a string literal in a settings-shaped file is detected. A key committed in a .env file, in another variable name, or composed from parts is outside this check.
+
+#### CAP-WK-012-flask-secret-key-literal
+
+- Only a secret_key assigned a string literal on an application object, or the same literal written into its config mapping, is detected. A key set from another attribute or assembled from parts is outside this check.
 
 #### CAP-WK-013-allowed-hosts-wildcard
 
@@ -455,10 +459,6 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-038-sqlalchemy-text-from-a-value
 
 - Only a text call whose argument is built in that call is detected. A statement built elsewhere and passed to text is outside this check.
-
-#### CAP-WK-039-flask-secret-key-literal
-
-- Only a secret_key assigned a string literal on an application object, or the same literal written into its config mapping, is detected. A key set from another attribute or assembled from parts is outside this check.
 
 #### CAP-WK-040-committed-basic-auth
 

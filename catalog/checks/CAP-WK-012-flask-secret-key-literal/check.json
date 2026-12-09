@@ -1,7 +1,7 @@
 {
-  "id": "CAP-WK-039-flask-secret-key-literal",
+  "id": "CAP-WK-012-flask-secret-key-literal",
   "version": "1",
-  "weakness_id": "WK-039",
+  "weakness_id": "WK-012",
   "languages": [
     "python"
   ],
@@ -11,9 +11,9 @@
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
   "rules": {
-    "wk-039-flask-secret-key-literal.yml": "sha256:0447835103c2a9458ff8de844528e051a5a902fffb229d5e1ca8842ac1d70ddd"
+    "wk-039-flask-secret-key-literal.yml": "sha256:1010b36deae674fd1c241e9b202743b0be419095fdeb859cb1ebf52e453e720f"
   },
-  "rule_id": "tracex.wk-039.flask-secret-key-literal",
+  "rule_id": "tracex.wk-012.flask-secret-key-literal",
   "applicability": {
     "requires_languages": [
       "python"

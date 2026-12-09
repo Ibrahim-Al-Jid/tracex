@@ -29,5 +29,6 @@
   "limitations": [
     "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
   ],
-  "source_version": "r1.2-1"
+  "source_version": "r1.2-1",
+  "rank": 32
 }

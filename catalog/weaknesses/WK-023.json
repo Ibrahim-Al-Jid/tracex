@@ -21,5 +21,6 @@
     "A VCS or path source is sometimes intended (internal packages, monorepos). It is a prompt for review, not proof of a problem.",
     "setup.py install_requires is not read."
   ],
-  "source_version": "internal-checks-3"
+  "source_version": "internal-checks-3",
+  "rank": 74
 }

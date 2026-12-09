@@ -22,5 +22,6 @@
     "Trivy's other bundled checks are not published until a capability ships them. A failing check outside DS-0002 is named in the run's limitations by count and check id, so the report says the tool saw it even though it is not a finding.",
     "A finding says the image as written runs as root. It does not say the container is exploitable."
   ],
-  "source_version": "trivy-0.77.0"
+  "source_version": "trivy-0.77.0",
+  "rank": 91
 }

@@ -69,7 +69,7 @@ SEEDED_RUN_PROVEN: dict[str, frozenset[str]] = {
         "CAP-WK-036-assert-as-a-check",
         "CAP-WK-037-file-opened-from-request-value",
         "CAP-WK-038-sqlalchemy-text-from-a-value",
-        "CAP-WK-039-flask-secret-key-literal",
+        "CAP-WK-012-flask-secret-key-literal",
         "CAP-WK-040-committed-basic-auth",
     }),
 }

@@ -677,6 +677,47 @@
       "version": "1",
       "weakness_id": "WK-012"
     },
+    "CAP-WK-012-flask-secret-key-literal": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "dd88fff4b5ce836db527882f7e12d5a882370634b0c196174341452947f58da8"
+        },
+        "positive": {
+          "app.py": "44db6b95e6099829a8cb29ef17ea70bc4d7efc277df81bb8fe65a0de8bc0e420"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-012-flask-secret-key-literal",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a secret_key assigned a string literal on an application object, or the same literal written into its config mapping, is detected. A key set from another attribute or assembled from parts is outside this check."
+      ],
+      "rule_files": {
+        "wk-039-flask-secret-key-literal.yml": "1010b36deae674fd1c241e9b202743b0be419095fdeb859cb1ebf52e453e720f"
+      },
+      "rule_id": "tracex.wk-012.flask-secret-key-literal",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-012"
+    },
     "CAP-WK-013-allowed-hosts-wildcard": {
       "applicability": {
         "requires_any_path_matching": [
@@ -2225,47 +2266,6 @@
       "version": "1",
       "weakness_id": "WK-038"
     },
-    "CAP-WK-039-flask-secret-key-literal": {
-      "applicability": {
-        "requires_any_file_matching": [
-          "*.py",
-          "**/*.py"
-        ],
-        "requires_languages": [
-          "python"
-        ]
-      },
-      "evidence_requirements": [
-        "file_and_line_locator"
-      ],
-      "fixtures": {
-        "clean": {
-          "app.py": "dd88fff4b5ce836db527882f7e12d5a882370634b0c196174341452947f58da8"
-        },
-        "positive": {
-          "app.py": "44db6b95e6099829a8cb29ef17ea70bc4d7efc277df81bb8fe65a0de8bc0e420"
-        }
-      },
-      "frameworks": [
-        "any"
-      ],
-      "id": "CAP-WK-039-flask-secret-key-literal",
-      "languages": [
-        "python"
-      ],
-      "limitations": [
-        "Only a secret_key assigned a string literal on an application object, or the same literal written into its config mapping, is detected. A key set from another attribute or assembled from parts is outside this check."
-      ],
-      "rule_files": {
-        "wk-039-flask-secret-key-literal.yml": "0447835103c2a9458ff8de844528e051a5a902fffb229d5e1ca8842ac1d70ddd"
-      },
-      "rule_id": "tracex.wk-039.flask-secret-key-literal",
-      "support_state": "implemented",
-      "tool_id": "semgrep",
-      "tool_version": "1.187.0",
-      "version": "1",
-      "weakness_id": "WK-039"
-    },
     "CAP-WK-040-committed-basic-auth": {
       "applicability": {
         "requires_any_file_matching": [
@@ -2592,6 +2592,15 @@
       "rule_version": "1",
       "weakness_id": "WK-012"
     },
+    "tracex.wk-012.flask-secret-key-literal": {
+      "builtin": false,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-012"
+    },
     "tracex.wk-013.allowed-hosts-wildcard": {
       "builtin": false,
       "cwe": [
@@ -2825,15 +2834,6 @@
       "rule_pack": "configuration",
       "rule_version": "1",
       "weakness_id": "WK-038"
-    },
-    "tracex.wk-039.flask-secret-key-literal": {
-      "builtin": false,
-      "cwe": [
-        "CWE-798"
-      ],
-      "rule_pack": "configuration",
-      "rule_version": "1",
-      "weakness_id": "WK-039"
     },
     "tracex.wk-040.committed-basic-auth": {
       "builtin": false,
@@ -3084,6 +3084,7 @@
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
       ],
       "name": "Session cookie without the Secure attribute",
+      "rank": 30,
       "remediation": "Enable the session cookie Secure setting for the framework and configure HTTPS and trusted proxies appropriately.",
       "rule_refs": [
         "tracex.wk-001.session-cookie-secure-false",
@@ -3111,6 +3112,7 @@
         "Uses pinned reviewed npm and PyPI advisories. A match does not establish runtime reachability."
       ],
       "name": "Vulnerable dependency",
+      "rank": 6,
       "remediation": "Upgrade to a version outside the affected range named by the advisory, then regenerate the lockfile.",
       "rule_refs": [
         "osv.npm.advisory-match",
@@ -3138,6 +3140,7 @@
         "Only literal '*', 'latest', 'x' and empty ranges are flagged; wide ranges such as '^1.0.0' are not."
       ],
       "name": "Reviewed configuration",
+      "rank": 68,
       "remediation": "Remove install-time scripts that are not required and pin dependency ranges to reviewed versions backed by a lockfile.",
       "rule_refs": [
         "ic.npm.lifecycle-script",
@@ -3163,6 +3166,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "TLS certificate verification disabled",
+      "rank": 85,
       "remediation": "Leave certificate verification on and fix the trust store or the certificate instead.",
       "rule_refs": [
         "tracex.wk-004.tls-verification-disabled"
@@ -3187,6 +3191,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "SQL statement built from strings",
+      "rank": 5,
       "remediation": "Use a parameterised statement: pass the values as the driver's parameters instead of building the text.",
       "rule_refs": [
         "tracex.wk-005.sql-built-from-strings"
@@ -3211,6 +3216,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Shell command run from a built string",
+      "rank": 1,
       "remediation": "Run the program with an argument list and no shell, and validate the values you pass.",
       "rule_refs": [
         "tracex.wk-006.shell-command-from-strings"
@@ -3235,6 +3241,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Untrusted data deserialised with an unsafe loader",
+      "rank": 4,
       "remediation": "Use a safe loader: yaml.safe_load, or a format that cannot construct objects such as json.",
       "rule_refs": [
         "tracex.wk-007.unsafe-deserialisation"
@@ -3259,6 +3266,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Password digested with a general-purpose hash",
+      "rank": 173,
       "remediation": "Use a password hash built for the job, such as pbkdf2_hmac, bcrypt, scrypt or argon2, with a per-password salt.",
       "rule_refs": [
         "tracex.wk-008.weak-hash-for-password"
@@ -3283,6 +3291,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "JWT decoded without verifying its signature",
+      "rank": 172,
       "remediation": "Decode the token with verification on and the expected algorithms listed, and let a failed verification reject the request.",
       "rule_refs": [
         "tracex.wk-009.jwt-signature-not-verified"
@@ -3307,6 +3316,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Temporary file name reserved by a predictable call",
+      "rank": 117,
       "remediation": "Create the temporary file in the same call that names it, with NamedTemporaryFile or mkstemp, and keep the handle.",
       "rule_refs": [
         "tracex.wk-010.predictable-temporary-file"
@@ -3331,6 +3341,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "XML parser resolves external entities",
+      "rank": 125,
       "remediation": "Parse with entity resolution off, or with a parser that refuses document type declarations.",
       "rule_refs": [
         "tracex.wk-011.xml-external-entities"
@@ -3339,7 +3350,8 @@
     },
     "WK-012": {
       "capability_refs": [
-        "CAP-WK-012-committed-secret-key"
+        "CAP-WK-012-committed-secret-key",
+        "CAP-WK-012-flask-secret-key-literal"
       ],
       "cwe": [
         "CWE-798"
@@ -3352,12 +3364,15 @@
       "family": "configuration",
       "id": "WK-012",
       "limitations": [
-        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check.",
+        "The first version of these settings checks listed only directory-shaped paths, so a settings file at the root of an upload matched nothing and the check was never planned; the bare settings.py and settings_*.py names are what a single-file upload and the fixture suite both need, and they are carried beside the directory forms."
       ],
       "name": "Framework secret key committed as a literal",
+      "rank": 41,
       "remediation": "Read the key from the environment or a secret store, and rotate a key that has been committed.",
       "rule_refs": [
-        "tracex.wk-012.committed-secret-key"
+        "tracex.wk-012.committed-secret-key",
+        "tracex.wk-012.flask-secret-key-literal"
       ],
       "source_version": "phase5-1"
     },
@@ -3379,6 +3394,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Host header allowlist set to a wildcard",
+      "rank": 90,
       "remediation": "List the hosts the application is served under and keep the wildcard out of the allowlist.",
       "rule_refs": [
         "tracex.wk-013.allowed-hosts-wildcard"
@@ -3404,6 +3420,7 @@
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
       ],
       "name": "Session cookie without the HttpOnly attribute",
+      "rank": 33,
       "remediation": "Enable HttpOnly for the session cookie using the framework setting.",
       "rule_refs": [
         "tracex.wk-014.session-cookie-httponly-false",
@@ -3431,6 +3448,7 @@
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
       ],
       "name": "Development error handler or debug mode enabled",
+      "rank": 36,
       "remediation": "Disable debug mode and development error handlers in deployed environments.",
       "rule_refs": [
         "tracex.wk-015.errorhandler-unconditional",
@@ -3461,6 +3479,7 @@
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
       ],
       "name": "Permissive CORS policy with credentials",
+      "rank": 32,
       "remediation": "Use an explicit origin allowlist or disable credentialed cross-origin requests.",
       "rule_refs": [
         "tracex.wk-016.cors-any-origin-with-credentials",
@@ -3491,6 +3510,7 @@
         "Workspace and npm: alias specs are not flagged."
       ],
       "name": "Dependency from a non-registry source",
+      "rank": 71,
       "remediation": "Depend on a published registry version, or vendor the code and review it. If a git source is needed, pin an exact commit.",
       "rule_refs": [
         "ic.npm.non-registry-dependency"
@@ -3517,6 +3537,7 @@
         "Only the resolved and tarball fields are read."
       ],
       "name": "Lockfile resolves a package without TLS",
+      "rank": 56,
       "remediation": "Re-resolve the package from an https:// registry and regenerate the lockfile.",
       "rule_refs": [
         "ic.npm.insecure-lockfile-source",
@@ -3542,6 +3563,7 @@
         "Only the repository's own .npmrc is read, not the developer's or CI's global npm configuration."
       ],
       "name": "npm configuration weakens transport security",
+      "rank": 55,
       "remediation": "Remove strict-ssl=false, fix the certificate problem instead, and use an https:// registry.",
       "rule_refs": [
         "ic.npm.insecure-npmrc"
@@ -3566,6 +3588,7 @@
         "Only a repository's own pip.conf, pip.ini and requirements files are read, not a developer's or CI's global pip configuration."
       ],
       "name": "Python index configuration weakens transport security",
+      "rank": 54,
       "remediation": "Use an https:// index and fix the certificate problem instead of trusting the host.",
       "rule_refs": [
         "ic.pypi.insecure-index-url"
@@ -3590,6 +3613,7 @@
         "A build backend named in pyproject.toml is not itself reported; only a cmdclass hook is."
       ],
       "name": "Python install-time hook",
+      "rank": 70,
       "remediation": "Remove the install-time hook, or build the artefact from a reviewed source and pin it.",
       "rule_refs": [
         "ic.pypi.install-hook"
@@ -3614,6 +3638,7 @@
         "setup.py install_requires is not read."
       ],
       "name": "Unpinned Python requirement",
+      "rank": 82,
       "remediation": "Pin the requirement to a reviewed version, or take it from a lockfile with hashes.",
       "rule_refs": [
         "ic.pypi.unpinned-dependency-range"
@@ -3639,6 +3664,7 @@
         "setup.py install_requires is not read."
       ],
       "name": "Python dependency from a non-registry source",
+      "rank": 74,
       "remediation": "Depend on a published registry version, or vendor the code and review it. If a VCS source is needed, pin an exact commit.",
       "rule_refs": [
         "ic.pypi.non-registry-dependency"
@@ -3663,6 +3689,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Code evaluated from a value",
+      "rank": 37,
       "remediation": "Parse the value with a format that carries no code, such as a literal parser or a schema, and never pass data to an evaluator.",
       "rule_refs": [
         "tracex.wk-024.dynamic-code-evaluation"
@@ -3690,6 +3717,7 @@
         "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
       ],
       "name": "Secret committed in source",
+      "rank": 19,
       "remediation": "Remove the value from the file, rotate it where it is used, and read it from the environment or a secret store instead. Removing it from the working tree is not enough on its own if the same value was ever committed.",
       "rule_refs": [
         "gitleaks.aws-access-token",
@@ -3717,6 +3745,7 @@
         "A finding says the image as written runs as root. It does not say the container is exploitable."
       ],
       "name": "Container image runs as root",
+      "rank": 91,
       "remediation": "Create a user in the image and switch to it with USER before the entrypoint, so the process does not run with the image's root privileges.",
       "rule_refs": [
         "trivy.dockerfile-root-user"
@@ -3741,6 +3770,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "File mode set to world writable",
+      "rank": 121,
       "remediation": "Give the file or directory the narrowest mode that the application needs, and keep the write bit off for other users.",
       "rule_refs": [
         "tracex.wk-027.world-writable-path"
@@ -3765,6 +3795,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Database password committed as a literal in settings",
+      "rank": 42,
       "remediation": "Read the password from the environment or a secret store, and rotate a password that has been committed.",
       "rule_refs": [
         "tracex.wk-028.database-password-literal"
@@ -3789,6 +3820,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Template built from a value at run time",
+      "rank": 131,
       "remediation": "Render a template that ships with the application and pass the values in as context.",
       "rule_refs": [
         "tracex.wk-029.template-from-a-value"
@@ -3813,6 +3845,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Value marked safe for HTML output",
+      "rank": 17,
       "remediation": "Escape the value and keep the autoescaping on; build the markup in the template instead of passing it through.",
       "rule_refs": [
         "tracex.wk-030.html-marked-safe"
@@ -3837,6 +3870,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "CSRF protection switched off on a view",
+      "rank": 29,
       "remediation": "Keep the protection on the view and send the token with the request, or require a method that the browser cannot post cross-site without a preflight.",
       "rule_refs": [
         "tracex.wk-031.csrf-protection-disabled"
@@ -3861,6 +3895,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "TLS socket wrapped by the deprecated helper",
+      "rank": 157,
       "remediation": "Build an SSLContext with create_default_context and wrap the socket with it.",
       "rule_refs": [
         "tracex.wk-032.deprecated-tls-wrapper"
@@ -3885,6 +3920,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Development server bound to every interface",
+      "rank": 163,
       "remediation": "Bind the development server to the loopback address, and serve production traffic through a deployed server.",
       "rule_refs": [
         "tracex.wk-033.server-bound-to-all-interfaces"
@@ -3909,6 +3945,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Redirect target taken from the request",
+      "rank": 119,
       "remediation": "Redirect to a path the application chooses, or check a request-supplied target against an allowlist of local paths.",
       "rule_refs": [
         "tracex.wk-034.redirect-to-request-value"
@@ -3933,6 +3970,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Obsolete TLS protocol version selected",
+      "rank": 159,
       "remediation": "Build the context with PROTOCOL_TLS_CLIENT, or let create_default_context choose the version.",
       "rule_refs": [
         "tracex.wk-035.weak-tls-protocol"
@@ -3957,6 +3995,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Assertion used as a security check",
+      "rank": 233,
       "remediation": "Raise an exception the application handles, so the check runs whether or not assertions are enabled.",
       "rule_refs": [
         "tracex.wk-036.assert-as-a-check"
@@ -3981,6 +4020,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "File opened from a value taken from the request",
+      "rank": 2,
       "remediation": "Take a name, not a path: resolve it inside a fixed directory and refuse anything that lands outside it.",
       "rule_refs": [
         "tracex.wk-037.file-opened-from-request-value"
@@ -4005,33 +4045,10 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "SQL text compiled from a value",
+      "rank": 23,
       "remediation": "Write the statement with bind parameters and pass the values with the call.",
       "rule_refs": [
         "tracex.wk-038.sqlalchemy-text-from-a-value"
-      ],
-      "source_version": "phase5-1"
-    },
-    "WK-039": {
-      "capability_refs": [
-        "CAP-WK-039-flask-secret-key-literal"
-      ],
-      "cwe": [
-        "CWE-798"
-      ],
-      "default_severity": "high",
-      "description": "A Flask application is given its signing key as a literal, so the key ships with the code.",
-      "evidence_predicates": [
-        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
-      ],
-      "family": "configuration",
-      "id": "WK-039",
-      "limitations": [
-        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
-      ],
-      "name": "Flask application secret key committed as a literal",
-      "remediation": "Read the key from the environment or a secret store, and rotate a key that has been committed.",
-      "rule_refs": [
-        "tracex.wk-039.flask-secret-key-literal"
       ],
       "source_version": "phase5-1"
     },
@@ -4053,6 +4070,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "HTTP request authenticated with a credential written as a literal",
+      "rank": 43,
       "remediation": "Read the credential from the environment or a secret store, and rotate one that has been committed.",
       "rule_refs": [
         "tracex.wk-040.committed-basic-auth"
@@ -4077,6 +4095,7 @@
         "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
       ],
       "name": "Template environment built with autoescaping off",
+      "rank": 16,
       "remediation": "Build the environment with autoescaping on and mark the few templates that need raw markup explicitly.",
       "rule_refs": [
         "tracex.wk-041.template-autoescape-off"

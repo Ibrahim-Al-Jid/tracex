@@ -24,5 +24,6 @@
   "limitations": [
     "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
   ],
-  "source_version": "foundation-spike-1"
+  "source_version": "foundation-spike-1",
+  "rank": 30
 }

@@ -20,5 +20,6 @@
     "A cmdclass hook is a prompt for review, not proof of malicious behaviour.",
     "A build backend named in pyproject.toml is not itself reported; only a cmdclass hook is."
   ],
-  "source_version": "internal-checks-3"
+  "source_version": "internal-checks-3",
+  "rank": 70
 }
