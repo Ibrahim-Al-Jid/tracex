@@ -1,6 +1,7 @@
 """Verify the personal installation using a short-lived GitHub user token."""
 
 import base64
+import contextlib
 import hashlib
 import hmac
 from urllib.parse import urlencode
@@ -25,6 +26,15 @@ def authorization_url(settings: Settings, callback: str, state: str, secret: byt
     })
 
 
+def _revoke(client: httpx.Client, settings: Settings, token: str) -> None:
+    """Ask GitHub to drop the user token as soon as the lookup is done. Best effort: a failure here changes nothing the
+    caller was told, and the token expires on GitHub's own clock either way."""
+    with contextlib.suppress(httpx.HTTPError):
+        client.request("DELETE", f"https://api.github.com/applications/{settings.github_app_client_id}/token",
+                       auth=(settings.github_app_client_id, settings.github_app_client_secret.get_secret_value()),
+                       headers={"Accept": "application/vnd.github+json"}, json={"access_token": token})
+
+
 def personal_installation(settings: Settings, callback: str, code: str, state: str, secret: bytes) -> str | None:
     try:
         with httpx.Client(timeout=settings.github_timeout_seconds) as client:
@@ -34,21 +44,24 @@ def personal_installation(settings: Settings, callback: str, code: str, state: s
                                          "code": code, "redirect_uri": callback, "code_verifier": verifier(secret, state)})
             exchange.raise_for_status()
             token = exchange.json()["access_token"]
-            headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
-            user = client.get("https://api.github.com/user", headers=headers)
-            user.raise_for_status()
-            user_id = user.json()["id"]
-            for page in range(1, 11):
-                response = client.get("https://api.github.com/user/installations", headers=headers,
-                                      params={"per_page": 100, "page": page})
-                response.raise_for_status()
-                installations = response.json()["installations"]
-                for installation in installations:
-                    account = installation.get("account") or {}
-                    if account.get("type") == "User" and account.get("id") == user_id:
-                        return str(installation["id"])
-                if len(installations) < 100:
-                    break
+            try:
+                headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+                user = client.get("https://api.github.com/user", headers=headers)
+                user.raise_for_status()
+                user_id = user.json()["id"]
+                for page in range(1, 11):
+                    response = client.get("https://api.github.com/user/installations", headers=headers,
+                                          params={"per_page": 100, "page": page})
+                    response.raise_for_status()
+                    installations = response.json()["installations"]
+                    for installation in installations:
+                        account = installation.get("account") or {}
+                        if account.get("type") == "User" and account.get("id") == user_id:
+                            return str(installation["id"])
+                    if len(installations) < 100:
+                        break
+            finally:
+                _revoke(client, settings, token)
     except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
         raise GitHubUnavailable() from None
     return None
