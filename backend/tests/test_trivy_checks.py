@@ -13,7 +13,7 @@ import pytest
 from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
-from tracex.intelligence.tools import dispatcher
+from tracex.intelligence.tools import execution
 from tracex.intelligence.tools.dispatcher import NORMALIZERS, ToolFailure, ToolResult, run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.pipeline import _unmapped_findings
@@ -103,7 +103,7 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
         seen.update(json.loads(Path(request_name).read_text(encoding="utf-8")))
         raise _Started
 
-    monkeypatch.setattr(dispatcher, "_start_runner", fake_start)
+    monkeypatch.setattr(execution, "_start_runner", fake_start)
     # The ignore file comes from the covered check now, so the call names the check it covers: one run, one config.
     covered = ["CAP-WK-026-dockerfile-root-user"]
     empty = run_registered_tool(reg, "trivy", tmp_path, tmp_path / "tools", load_limits(),
