@@ -158,8 +158,20 @@ def fail_open(c: Connection, project_id: Any, run_id: Any, now: datetime,
 
 def fail_and_skip(c: Connection, project_id: Any, run_id: Any, failed_stage: str, now: datetime,
                   reason: str | None) -> None:
-    """Fail the stage that broke and skip every later one, so the run says what was not attempted."""
-    move(c, project_id, run_id, failed_stage, "failed", now, reason)
+    """Fail the stage that broke and skip every later one, so the run says what was not attempted.
+
+    A stage that has already ended is left exactly as it ended. That is the resumed-attempt case: a checkpoint
+    mismatch is found in a stage an earlier attempt had already completed, so the stage genuinely completed and what
+    failed is this attempt, which the run carries. Rewriting that stage is the one move the table refuses, and the
+    refusal is right - but it must not become the answer, because this runs inside the caller's failure transaction:
+    an exception here rolls back the run's own failed state and turns the verdict into a crash escaping the pipeline.
+    Before the table existed this move was a silent no-op, which is why the old code only appeared to work.
+    """
+    already_ended = c.execute(
+        text("SELECT state FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:g"),
+        {"p": project_id, "r": run_id, "g": failed_stage}).scalar()
+    if already_ended not in TERMINAL_STAGE_STATES:
+        move(c, project_id, run_id, failed_stage, "failed", now, reason)
     for stage_id in STAGE_IDS[STAGE_IDS.index(failed_stage) + 1:]:
         move(c, project_id, run_id, stage_id, "skipped", now, "upstream_failed")
 

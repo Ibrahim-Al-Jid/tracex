@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 from tests.test_worker_attempts import T0, _queued, env  # noqa: F401
 
-from tracex.modules.reviews import stages
+from tracex.modules.reviews import pipeline, stages
 
 
 def _row(eng, job, stage_id: str):  # type: ignore[no-untyped-def]
@@ -146,3 +146,39 @@ def test_every_edge_the_table_allows_moves_the_row(env, was: str, now: str) -> N
     assert row.state == now
     if now in stages.TERMINAL_STAGE_STATES:
         assert row.ended_at is not None
+
+
+def test_a_failure_in_a_stage_that_already_ended_leaves_it_as_it_ended(env) -> None:  # noqa: F811
+    """The contradiction a resumed attempt reaches, driven directly so it does not need a scanner.
+
+    A checkpoint mismatch is found in a stage the crashed attempt had already completed. The stage completed; the
+    attempt failed. Asking the finished stage to move to `failed` is refused by the table, and because the caller does
+    this inside its own failure transaction, that refusal used to roll the run's failed state back with it and leave
+    the pipeline raising instead of returning a verdict.
+    """
+    eng, job = _queued(env)
+    _move(eng, job, "static_analysis", "running")
+    _move(eng, job, "static_analysis", "completed", T0 + timedelta(seconds=5))
+    before = _row(eng, job, "static_analysis")
+    with eng.begin() as c:  # type: ignore[union-attr]
+        stages.fail_and_skip(c, job.project_id, job.run_id, "static_analysis", T0 + timedelta(seconds=9),
+                             "checkpoint_mismatch")
+    assert _row(eng, job, "static_analysis") == before, "a finished stage was rewritten by a failure it did not cause"
+    assert _row(eng, job, "report").state == "skipped", "the stages after the failure were not closed"
+
+
+def test_a_run_whose_failing_stage_had_already_ended_still_ends_failed(env) -> None:  # noqa: F811
+    """The pipeline's own failure path, composed as it composes it: the run fails, the stage keeps its ending."""
+    eng, job = _queued(env)
+    _move(eng, job, "ingest", "running")
+    _move(eng, job, "ingest", "completed", T0 + timedelta(seconds=2))
+    _move(eng, job, "static_analysis", "running")
+    _move(eng, job, "static_analysis", "completed", T0 + timedelta(seconds=4))
+    before = _row(eng, job, "static_analysis")
+    with eng.begin() as c:  # type: ignore[union-attr]
+        c.execute(text("UPDATE review_runs SET state='failed', ended_at=:n WHERE id=:r"), {"n": T0, "r": job.run_id})
+        pipeline._close_open_stages(c, job, T0, "static_analysis", "checkpoint_mismatch")
+    with eng.connect() as c:  # type: ignore[union-attr]
+        assert c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one() == "failed"
+    assert _row(eng, job, "static_analysis") == before
+    assert _row(eng, job, "report").state == "skipped"
