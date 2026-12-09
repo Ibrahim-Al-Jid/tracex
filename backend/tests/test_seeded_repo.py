@@ -56,7 +56,11 @@ def _run(db_url, workdir, data: bytes):
         job = leases.claim_next(c, "w1", datetime(2026, 1, 1, tzinfo=UTC), 60)
     state = process_job(run_attempt(eng, job, store))
     with eng.connect() as c:
-        payload = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
+        # Scoped to this run's project: the reports table is shared by every project in the database, so an unscoped
+        # read finds the previous phase's report too as soon as a second phase runs in the same session.
+        payload_ref = c.execute(text("SELECT payload_ref FROM reports WHERE project_id = :p"),
+                                {"p": world["project_id"]}).scalar_one()
+        payload = json.loads(payload_ref[len("inline:"):])
     eng.dispose()
     return state, payload
 

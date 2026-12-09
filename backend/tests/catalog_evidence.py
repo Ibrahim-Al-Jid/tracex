@@ -37,11 +37,39 @@ PIPELINE_PROVEN: frozenset[str] = frozenset({
 #: claimed: the five records below were supported on their fixtures, and this is the run that says the engine still finds
 #: them in a project.
 SEEDED_RUN_PROVEN: dict[str, frozenset[str]] = {
-    "phase-0": frozenset({
+    # The four scope phases of fifty. A phase key appears here only once a run over the generated project at that
+    # phase found every seeded problem and flagged no control; a record at a rung without its id in one of these
+    # is refused by name.
+    "phase-1": frozenset({
         "CAP-WK-001-express-session",
         "CAP-WK-002-pypi-lockfile",
         "CAP-WK-016-cors-any-origin-credentials",
         "CAP-WK-017-npm-non-registry-dependency",
         "CAP-WK-025-aws-access-token",
+        "CAP-WK-004-tls-verification-disabled",
+        "CAP-WK-005-sql-built-from-strings",
+        "CAP-WK-006-shell-command-from-strings",
+        "CAP-WK-007-unsafe-deserialisation",
+        "CAP-WK-008-weak-hash-for-password",
+        "CAP-WK-009-jwt-signature-not-verified",
+        "CAP-WK-010-predictable-temporary-file",
+        "CAP-WK-011-xml-external-entities",
+        "CAP-WK-012-committed-secret-key",
+        "CAP-WK-013-allowed-hosts-wildcard",
+        "CAP-WK-024-dynamic-code-evaluation",
+        "CAP-WK-027-world-writable-path",
+        "CAP-WK-028-database-password-literal",
+        "CAP-WK-029-template-from-a-value",
+        "CAP-WK-030-html-marked-safe",
+        "CAP-WK-031-csrf-protection-disabled",
+        "CAP-WK-032-deprecated-tls-wrapper",
+        "CAP-WK-033-server-bound-to-all-interfaces",
+        "CAP-WK-034-redirect-to-request-value",
+        "CAP-WK-035-weak-tls-protocol",
+        "CAP-WK-036-assert-as-a-check",
+        "CAP-WK-037-file-opened-from-request-value",
+        "CAP-WK-038-sqlalchemy-text-from-a-value",
+        "CAP-WK-039-flask-secret-key-literal",
+        "CAP-WK-040-committed-basic-auth",
     }),
 }
