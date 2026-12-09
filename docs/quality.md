@@ -64,9 +64,13 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
   as missing instead of leaving a short report that reads as the whole set. It is not in `ci-required`'s needs and it
   exits zero, so it cannot block a merge. Its coverage is the four shards: the two `tool-e2e` parts upload no skip list,
   so their credential skips are visible only in that job's own summary.
-- **A local run is not the CI environment.** Without the analyzer binaries a local run skips 201 tests across the twenty
-  files that ask for one (178 of them for a missing semgrep or bubblewrap, 23 for a missing credential), where CI runs
-  the first group. Numbers from a local run and numbers from CI are only comparable when the tools are installed.
+- **A green run on a laptop is not a green run of the product.** On a host without the analyzer tool root, 243 of the
+  266 skips in a full run are that one cause: every static-analysis test skips, so semgrep, osv-scanner, gitleaks and
+  trivy behaviour is not exercised at all, and the tests that pass say nothing about it. The other 23 ask for a
+  credential. CI installs the tool root and runs the first group, so numbers from a local run and numbers from CI are
+  only comparable when the tools are installed. The real fix for the gap is the CI image, not this work; what this work
+  does is make a skip reason name which of the four things was missing - the tool root, a binary in it, bubblewrap, or a
+  credential - instead of blaming bubblewrap for a missing tool root.
 
 ## Grouping the test suite by domain: the plan, with the moves held
 
