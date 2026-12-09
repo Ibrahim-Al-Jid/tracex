@@ -234,6 +234,31 @@ jobs:
           set -e
           ls /tmp/ids/shard-ids-*/skipped.txt
           python scripts/check_skips.py /tmp/ids/shard-ids-*/skipped.txt
+  # What every shard skipped, and why. A report, not a gate: it fails nothing and it is not in `ci-required`'s needs,
+  # because the rule it exists to inform has never been run against a real skip set. `scripts/check_skips.py` decides a
+  # skip by matching the reason against a hand-written list of tool names, so a skip for a tool the list does not name is
+  # counted and passes (docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md). scripts/report_skips.py prints
+  # the real set instead: every skip with its file, line and reason, in a class, and anything nothing matches as
+  # unexplained. The four shards' lists are the input. The two tool jobs' credential skips are not included: they upload
+  # no skip list, and adding one would change a job that gates.
+  skip-report:
+    needs: [changes, backend-tests]
+    if: always() && needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      # A shard that died before uploading has no list. That shard's own failure is the thing to fix, so this job says
+      # there was nothing to read and carries on, instead of adding a second red check for the same cause.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          path: /tmp/ids
+          pattern: "shard-ids-*"
+      - name: Every skip, with its class
+        run: python scripts/report_skips.py /tmp/ids
   # A test that skips because a tool is missing is a test that did not run. The shards install Semgrep and
   # OSV-Scanner and gate on a tool skip (scripts/check_skips.py), but that gate named only those two, so gitleaks and
   # trivy arrived outside it: their end-to-end tests skipped for a missing binary in every job, and three defects read
