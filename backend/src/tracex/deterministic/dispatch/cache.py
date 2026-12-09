@@ -84,12 +84,17 @@ def _tree_digest(root: Path) -> str | None:
 def _code_digest(repo: Path) -> str:
     """The code the analyzers themselves run, which no project archive can tell us about.
 
-    Recursive on purpose. A one-level glob keys the cache on whatever happens to sit at the top of these two
-    directories, so a module moved into a subpackage would leave the key without anything saying so, and every result
-    cached before the move would still look current. The path is in the key as well as the content, because two files
-    can share a name in different subpackages.
+    Two roots: the sandbox runner that turns a request into a tool run, and the deterministic package that decides what
+    the tool is asked, what its output means and whether the answer may be reused. Recursive on purpose. A one-level glob
+    keys the cache on whatever happens to sit at the top of these directories, so a module moved into a subpackage would
+    leave the key without anything saying so, and every result cached before the move would still look current. The path
+    is in the key as well as the content, because two files can share a name in different subpackages.
+
+    A root that does not exist contributes nothing and says nothing, which is why the test asserts a change under each
+    root separately: the rename in this phase is exactly the edit that would leave one of these paths pointing at a
+    directory that is gone.
     """
-    roots = (repo / "sandbox" / "runner", repo / "backend" / "src" / "tracex" / "intelligence" / "tools")
+    roots = (repo / "sandbox" / "runner", repo / "backend" / "src" / "tracex" / "deterministic")
     files = sorted(p for root in roots for p in root.rglob("*.py"))
     return _sha(_canon([[p.relative_to(repo).as_posix(), _sha(p.read_bytes())] for p in files]))
 

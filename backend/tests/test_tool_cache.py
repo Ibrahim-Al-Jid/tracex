@@ -43,8 +43,8 @@ def fake_repo(tmp_path: Path) -> Path:
     (root / "sandbox" / "runner" / "runner.py").write_text("# runner v1\n")
     # The vocabulary the key digests, and the one input a test can edit to prove an edit misses.
     shutil.copy(real / "engine" / "ecosystems.json", root / "engine" / "ecosystems.json")
-    shutil.copytree(real / "backend" / "src" / "tracex" / "intelligence" / "tools",
-                    root / "backend" / "src" / "tracex" / "intelligence" / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(real / "backend" / "src" / "tracex" / "deterministic",
+                    root / "backend" / "src" / "tracex" / "deterministic", ignore=shutil.ignore_patterns("__pycache__"))
     return root
 
 
@@ -105,7 +105,7 @@ def test_a_changed_advisory_snapshot_misses(fake_repo):
     assert _key(reg, fake_repo) not in {base, after_manifest}
 
 
-@pytest.mark.parametrize("what", ["artifact", "project", "limits", "targets", "tool_version", "argv", "runner", "dispatcher"])
+@pytest.mark.parametrize("what", ["artifact", "project", "limits", "targets", "tool_version", "argv", "runner", "dispatcher", "normalizer"])
 def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
     reg = load_registry()
     base = _key(reg, fake_repo, tool="semgrep")
@@ -128,7 +128,9 @@ def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
     elif what == "runner":
         (fake_repo / "sandbox" / "runner" / "runner.py").write_text("# runner v2\n")
     elif what == "dispatcher":
-        (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "execution.py").write_text("# changed\n")
+        (fake_repo / "backend" / "src" / "tracex" / "deterministic" / "dispatch" / "runner.py").write_text("# changed\n")
+    elif what == "normalizer":
+        (fake_repo / "backend" / "src" / "tracex" / "deterministic" / "dispatch" / "normalizers" / "semgrep.py").write_text("# changed\n")
     assert _key(r, fake_repo, tool="semgrep", **over) != base
 
 
@@ -364,14 +366,25 @@ def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
         assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["gitleaks", "semgrep"]
 
 
-def test_the_code_digest_covers_the_packages_below_the_top_level(tmp_path: Path) -> None:
-    """A module in a subpackage is code the analyzers run, so it belongs in the key that decides a cache hit."""
+def test_the_code_digest_covers_both_roots_and_the_packages_below_them(tmp_path: Path) -> None:
+    """Both roots are code the analyzers run, so a change under either one belongs in the key that decides a cache hit.
+
+    Asserted one root at a time, because a root that no longer exists is silently skipped by rglob: a digest that covered
+    only the sandbox would pass a test that changed a sandbox file and nothing else.
+    """
     from tracex.deterministic.dispatch import cache
 
     runner = tmp_path / "sandbox" / "runner"
     (runner / "nested").mkdir(parents=True)
     (runner / "runner.py").write_text("print('a')\n")
     (runner / "nested" / "helper.py").write_text("print('b')\n")
-    before = cache._code_digest(tmp_path)
+    dispatch = tmp_path / "backend" / "src" / "tracex" / "deterministic" / "dispatch" / "normalizers"
+    dispatch.mkdir(parents=True)
+    (dispatch / "semgrep.py").write_text("print('s1')\n")
+
+    first = cache._code_digest(tmp_path)
     (runner / "nested" / "helper.py").write_text("print('c')\n")
-    assert cache._code_digest(tmp_path) != before, "a change in a subpackage left the cache key alone"
+    second = cache._code_digest(tmp_path)
+    assert second != first, "a change under the sandbox root left the cache key alone"
+    (dispatch / "semgrep.py").write_text("print('s2')\n")
+    assert cache._code_digest(tmp_path) != second, "a change under the deterministic root left the cache key alone"
