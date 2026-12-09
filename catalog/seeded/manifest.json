@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "note": "One row per file in the generated seeded repository. A problem row names the concept it is a case of, the capability that must find it, and the lines the finding has to sit inside; a clean row is the control, and a finding on it fails the run as loudly as a missed problem. The phase is the scope phase whose close proves the row, so a record cannot claim a rung before the run at its phase found its problem.",
+  "phases": ["phase-0", "phase-1", "phase-2", "phase-3"],
+  "files": [
+    {"path": "package.json", "source": "root-package.json", "kind": "clean", "phase": "phase-0",
+     "note": "the project's own manifest: pinned registry versions only"},
+    {"path": "requirements.txt", "source": "wk-002-pypi-lockfile.txt", "kind": "problem", "phase": "phase-0",
+     "capability_id": "CAP-WK-002-pypi-lockfile", "weakness_id": "WK-002", "start_line": 1, "end_line": 1},
+    {"path": "src/session-cookie.js", "source": "wk-001-session-cookie.js", "kind": "problem", "phase": "phase-0",
+     "capability_id": "CAP-WK-001-express-session", "weakness_id": "WK-001", "start_line": 5, "end_line": 5},
+    {"path": "src/cors.js", "source": "wk-016-cors.js", "kind": "problem", "phase": "phase-0",
+     "capability_id": "CAP-WK-016-cors-any-origin-credentials", "weakness_id": "WK-016", "start_line": 5, "end_line": 5},
+    {"path": "web/package.json", "source": "wk-017-npm-dependency.json", "kind": "problem", "phase": "phase-0",
+     "capability_id": "CAP-WK-017-npm-non-registry-dependency", "weakness_id": "WK-017", "start_line": 7, "end_line": 7},
+    {"path": "app/settings.py", "source": "wk-025-aws-key.py", "kind": "problem", "phase": "phase-0",
+     "capability_id": "CAP-WK-025-aws-access-token", "weakness_id": "WK-025", "start_line": 3, "end_line": 3},
+    {"path": "clean/session-cookie.js", "source": "clean-session-cookie.js", "kind": "clean", "phase": "phase-0"},
+    {"path": "clean/cors.js", "source": "clean-cors.js", "kind": "clean", "phase": "phase-0"},
+    {"path": "clean/package.json", "source": "clean-npm-dependency.json", "kind": "clean", "phase": "phase-0"},
+    {"path": "clean/requirements.txt", "source": "clean-pypi-lockfile.txt", "kind": "clean", "phase": "phase-0"},
+    {"path": "clean/settings.py", "source": "clean-aws-key.py", "kind": "clean", "phase": "phase-0"}
+  ]
+}

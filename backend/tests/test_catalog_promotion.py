@@ -25,7 +25,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from tests.catalog_evidence import PIPELINE_PROVEN
+from tests.catalog_evidence import PIPELINE_PROVEN, SEEDED_RUN_PROVEN
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.catalog import SUPPORT_STATES, Registry, load_registry
@@ -103,8 +103,8 @@ def test_no_two_positive_fixtures_are_the_same() -> None:
 #: claim to be reviewable. A rung is a claim about artifacts on disk, not a stronger word for the one below it.
 RUNG_EVIDENCE: dict[str, tuple[str, ...]] = {
     "integrated": ("pipeline_run",),
-    "functionally_verified": ("pipeline_run", "fixed"),
-    "supported": ("pipeline_run", "fixed", "near_miss"),
+    "functionally_verified": ("pipeline_run", "fixed", "seeded_run"),
+    "supported": ("pipeline_run", "fixed", "near_miss", "seeded_run"),
 }
 
 #: The states that claim nothing about a check being written, so no evidence is owed for them.
@@ -117,7 +117,11 @@ def _missing_evidence(capability: dict) -> list[str]:
     for need in RUNG_EVIDENCE[capability["support_state"]]:
         if need == "pipeline_run":
             if capability["id"] not in PIPELINE_PROVEN:
-                missing.append("a run of the pipeline (its id is not in tests/catalog_evidence.py)")
+                missing.append("a run of the pipeline (its id is not in tests/catalog_evidence.py PIPELINE_PROVEN)")
+        elif need == "seeded_run":
+            if not any(capability["id"] in proven for proven in SEEDED_RUN_PROVEN.values()):
+                missing.append("a run over the generated seeded repository at its scope phase "
+                               "(its id is in no phase of SEEDED_RUN_PROVEN)")
         elif not _fixture_files(capability, need):
             missing.append(f"a {need} fixture")
     return missing
@@ -139,6 +143,21 @@ def test_every_state_above_implemented_is_described_by_that_table() -> None:
     """A state added to the ladder without a line here is a promotion nobody can earn, so the table is closed too."""
     described = CLAIMS_NOTHING | {"implemented"} | set(RUNG_EVIDENCE)
     assert set(SUPPORT_STATES) == described, sorted(set(SUPPORT_STATES) ^ described)
+
+
+def test_every_seeded_run_phase_is_a_phase_the_manifest_has() -> None:
+    """A phase key the manifest does not have is a run nobody can re-do, and its entries would be unfalsifiable."""
+    from tests.seeded_repo import load
+
+    phases = set(load()["phases"])
+    unknown = sorted(set(SEEDED_RUN_PROVEN) - phases)
+    assert not unknown, f"SEEDED_RUN_PROVEN names phases the manifest does not: {unknown}"
+
+
+def test_every_seeded_run_entry_is_a_record() -> None:
+    """An entry for a record that does not exist lets a deleted record keep a proof."""
+    unknown = sorted(set().union(*SEEDED_RUN_PROVEN.values()) - set(REGISTRY.capabilities))
+    assert not unknown, f"listed as found by a seeded run with no record: {unknown}"
 
 
 def test_the_pipeline_proven_set_names_records_that_exist() -> None:

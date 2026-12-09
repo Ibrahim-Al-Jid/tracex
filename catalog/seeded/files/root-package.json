@@ -1,0 +1,10 @@
+{
+  "name": "seeded-app",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "express": "4.21.2",
+    "express-session": "1.18.1",
+    "cors": "2.8.5"
+  }
+}
