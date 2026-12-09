@@ -57,6 +57,9 @@ cd backend && python -m pytest tests -q           # backend suite
 cd ../frontend && npm test && npm run build       # web suite and build
 ```
 
+The backend suite is run as `python -m pytest`, not as `pytest`: the tests import from `tests.*`, which resolves only
+when the working directory is on the path. [docs/quality.md](docs/quality.md) has the detail.
+
 Some test modules run the real analyser in the sandbox. They need bubblewrap and Semgrep 1.187.0 and are skipped, not
 failed, without them, so a fresh clone is green on a machine that has neither:
 
@@ -186,6 +189,16 @@ zero-data-retention policy, so the free list can be empty.
 the same names in your secret store. Password reset sends mail over SMTP. Outside development a reset is refused without
 `TRACEX_SMTP_HOST`, because there would be no delivery channel and the link would be discarded. In development, `TRACEX_DEV_LOG_RESET_TOKEN=true` writes the reset token to the server
 log so a reset can be finished locally; it is off by default.
+
+### Deploying behind a proxy
+
+`TRACEX_TRUSTED_PROXIES` has to name the proxy network, or every client behind one proxy shares a single rate-limit
+bucket. If the proxy runs on the same host or in the same network namespace as the API, also start uvicorn with
+`--no-proxy-headers`: uvicorn's default rewrites the caller's address from `X-Forwarded-For` before the API reads it,
+which would let a caller choose the bucket the login and reset limits count against.
+[docs/operations.md](docs/operations.md) has the detail. The compose stack in this repository already does both: nginx is
+a separate container on the network the variable names, so the API's socket peer is that container's address and not
+loopback.
 
 ## Licence and security
 
