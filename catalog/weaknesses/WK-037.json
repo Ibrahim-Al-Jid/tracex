@@ -1,0 +1,24 @@
+{
+  "id": "WK-037",
+  "name": "File opened from a value taken from the request",
+  "cwe": [
+    "CWE-22"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A path is taken from the request and opened, so a crafted value can reach a file outside the intended directory.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-037.file-opened-from-request-value"
+  ],
+  "capability_refs": [
+    "CAP-WK-037-file-opened-from-request-value"
+  ],
+  "remediation": "Take a name, not a path: resolve it inside a fixed directory and refuse anything that lands outside it.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

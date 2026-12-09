@@ -1,0 +1,24 @@
+{
+  "id": "WK-036",
+  "name": "Assertion used as a security check",
+  "cwe": [
+    "CWE-617"
+  ],
+  "family": "configuration",
+  "default_severity": "medium",
+  "description": "A security decision is made with an assert statement, which an optimised interpreter removes entirely.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-036.assert-as-a-check"
+  ],
+  "capability_refs": [
+    "CAP-WK-036-assert-as-a-check"
+  ],
+  "remediation": "Raise an exception the application handles, so the check runs whether or not assertions are enabled.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

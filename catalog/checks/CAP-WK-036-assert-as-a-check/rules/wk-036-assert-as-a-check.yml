@@ -1,0 +1,12 @@
+rules:
+  - id: tracex.wk-036.assert-as-a-check
+    languages: [python]
+    severity: WARNING
+    message: "A security decision is made with an assert statement, which an optimised interpreter removes entirely. (WK-036, CWE-617)."
+    metadata:
+      weakness_id: WK-036
+      cwe: ["CWE-617"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'assert $X'

@@ -1,0 +1,24 @@
+{
+  "id": "WK-039",
+  "name": "Flask application secret key committed as a literal",
+  "cwe": [
+    "CWE-798"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A Flask application is given its signing key as a literal, so the key ships with the code.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-039.flask-secret-key-literal"
+  ],
+  "capability_refs": [
+    "CAP-WK-039-flask-secret-key-literal"
+  ],
+  "remediation": "Read the key from the environment or a secret store, and rotate a key that has been committed.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

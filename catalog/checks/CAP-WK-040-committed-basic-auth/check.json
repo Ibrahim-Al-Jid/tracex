@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-040-committed-basic-auth",
+  "version": "1",
+  "weakness_id": "WK-040",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-040-committed-basic-auth.yml": "sha256:86857f5dd9398726a54d24f3f742546f1aefe8f4bac5e1943e0265c70c0a577c"
+  },
+  "rule_id": "tracex.wk-040.committed-basic-auth",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only an auth argument whose username and password are both string literals in the same call is detected. A credential assembled from parts, or passed through a session object, is outside this check."
+  ]
+}

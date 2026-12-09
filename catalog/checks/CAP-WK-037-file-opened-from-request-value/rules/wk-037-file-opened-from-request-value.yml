@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-037.file-opened-from-request-value
+    languages: [python]
+    severity: WARNING
+    message: "A path is taken from the request and opened, so a crafted value can reach a file outside the intended directory. (WK-037, CWE-22)."
+    metadata:
+      weakness_id: WK-037
+      cwe: ["CWE-22"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'open(request.args[$K], ...)'
+      - pattern: 'open(request.args.get(...), ...)'
+      - pattern: 'open(request.GET[$K], ...)'
+      - pattern: 'open(request.GET.get(...), ...)'

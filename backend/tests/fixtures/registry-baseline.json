@@ -2095,6 +2095,211 @@
       "tool_version": "1.187.0",
       "version": "1",
       "weakness_id": "WK-035"
+    },
+    "CAP-WK-036-assert-as-a-check": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "guard.py": "ce9d3489ebf697482c9a88b8f3d176da159d85bd9504190757a1270ee7f6163d"
+        },
+        "positive": {
+          "guard.py": "1ba81bce353f54158de8eac77f833abf84beae763bd2a0d4b0b4555c438102bc"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-036-assert-as-a-check",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a bare assert statement is detected, and an assert that checks a test expectation is reported like any other. A check made through a helper that raises is outside this check."
+      ],
+      "rule_files": {
+        "wk-036-assert-as-a-check.yml": "47a553a7b5fecd7a520787cd5e4cb726a2c40b14485cfb2c63c02c1b3d3e468e"
+      },
+      "rule_id": "tracex.wk-036.assert-as-a-check",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-036"
+    },
+    "CAP-WK-037-file-opened-from-request-value": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "download.py": "94080ae43649beb5b493ea7d53f46e88eecf53feb8aa32c61bfbb50789dce183"
+        },
+        "positive": {
+          "download.py": "216637553389f5e8da935cd33ccd93089c335787f5e3066867442f9a9196ff61"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-037-file-opened-from-request-value",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only an open call whose path argument is read straight out of the request is detected. A path read into a variable first, or a file served through a framework helper, is outside this check."
+      ],
+      "rule_files": {
+        "wk-037-file-opened-from-request-value.yml": "073cb89ff7553a9d3c353fc303b00d795ec6ad33571459fd75e464dd8c0faedc"
+      },
+      "rule_id": "tracex.wk-037.file-opened-from-request-value",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-037"
+    },
+    "CAP-WK-038-sqlalchemy-text-from-a-value": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "query.py": "ecdd6cca864324bf02cd624df0a74b2ef6a4462a1f75395b3e6e65ad079707ff"
+        },
+        "positive": {
+          "query.py": "4ef0fdfb5ccfcf2652e1fd28124391cfa4dcbcc03142de045ca6bb8d27ba89a8"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-038-sqlalchemy-text-from-a-value",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a text call whose argument is built in that call is detected. A statement built elsewhere and passed to text is outside this check."
+      ],
+      "rule_files": {
+        "wk-038-sqlalchemy-text-from-a-value.yml": "d9e68fb0631bb7df4eb4097e1daa7538c0c14cafb5a16b5b47a379455e0b8acd"
+      },
+      "rule_id": "tracex.wk-038.sqlalchemy-text-from-a-value",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-038"
+    },
+    "CAP-WK-039-flask-secret-key-literal": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "dd88fff4b5ce836db527882f7e12d5a882370634b0c196174341452947f58da8"
+        },
+        "positive": {
+          "app.py": "44db6b95e6099829a8cb29ef17ea70bc4d7efc277df81bb8fe65a0de8bc0e420"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-039-flask-secret-key-literal",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a secret_key assigned a string literal on an application object, or the same literal written into its config mapping, is detected. A key set from another attribute or assembled from parts is outside this check."
+      ],
+      "rule_files": {
+        "wk-039-flask-secret-key-literal.yml": "0447835103c2a9458ff8de844528e051a5a902fffb229d5e1ca8842ac1d70ddd"
+      },
+      "rule_id": "tracex.wk-039.flask-secret-key-literal",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-039"
+    },
+    "CAP-WK-040-committed-basic-auth": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "client.py": "c66f682e6a9c5f1d60d69b14a93c1a886345ee9fcb0133f4309b257e8ecca539"
+        },
+        "positive": {
+          "client.py": "f727ea43019bfe2f4e0ee69a52549c7f0667e0d078b9fdf72677c81ded501454"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-040-committed-basic-auth",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only an auth argument whose username and password are both string literals in the same call is detected. A credential assembled from parts, or passed through a session object, is outside this check."
+      ],
+      "rule_files": {
+        "wk-040-committed-basic-auth.yml": "86857f5dd9398726a54d24f3f742546f1aefe8f4bac5e1943e0265c70c0a577c"
+      },
+      "rule_id": "tracex.wk-040.committed-basic-auth",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-040"
     }
   },
   "rules": {
@@ -2546,6 +2751,51 @@
       "rule_pack": "configuration",
       "rule_version": "1",
       "weakness_id": "WK-035"
+    },
+    "tracex.wk-036.assert-as-a-check": {
+      "builtin": false,
+      "cwe": [
+        "CWE-617"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-036"
+    },
+    "tracex.wk-037.file-opened-from-request-value": {
+      "builtin": false,
+      "cwe": [
+        "CWE-22"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-037"
+    },
+    "tracex.wk-038.sqlalchemy-text-from-a-value": {
+      "builtin": false,
+      "cwe": [
+        "CWE-89"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-038"
+    },
+    "tracex.wk-039.flask-secret-key-literal": {
+      "builtin": false,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-039"
+    },
+    "tracex.wk-040.committed-basic-auth": {
+      "builtin": false,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-040"
     },
     "trivy.dockerfile-root-user": {
       "builtin": true,
@@ -3630,6 +3880,126 @@
       "remediation": "Build the context with PROTOCOL_TLS_CLIENT, or let create_default_context choose the version.",
       "rule_refs": [
         "tracex.wk-035.weak-tls-protocol"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-036": {
+      "capability_refs": [
+        "CAP-WK-036-assert-as-a-check"
+      ],
+      "cwe": [
+        "CWE-617"
+      ],
+      "default_severity": "medium",
+      "description": "A security decision is made with an assert statement, which an optimised interpreter removes entirely.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-036",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Assertion used as a security check",
+      "remediation": "Raise an exception the application handles, so the check runs whether or not assertions are enabled.",
+      "rule_refs": [
+        "tracex.wk-036.assert-as-a-check"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-037": {
+      "capability_refs": [
+        "CAP-WK-037-file-opened-from-request-value"
+      ],
+      "cwe": [
+        "CWE-22"
+      ],
+      "default_severity": "high",
+      "description": "A path is taken from the request and opened, so a crafted value can reach a file outside the intended directory.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-037",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "File opened from a value taken from the request",
+      "remediation": "Take a name, not a path: resolve it inside a fixed directory and refuse anything that lands outside it.",
+      "rule_refs": [
+        "tracex.wk-037.file-opened-from-request-value"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-038": {
+      "capability_refs": [
+        "CAP-WK-038-sqlalchemy-text-from-a-value"
+      ],
+      "cwe": [
+        "CWE-89"
+      ],
+      "default_severity": "high",
+      "description": "A SQLAlchemy text fragment is built from a value, so the value changes the statement instead of being bound to it.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-038",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "SQL text compiled from a value",
+      "remediation": "Write the statement with bind parameters and pass the values with the call.",
+      "rule_refs": [
+        "tracex.wk-038.sqlalchemy-text-from-a-value"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-039": {
+      "capability_refs": [
+        "CAP-WK-039-flask-secret-key-literal"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "default_severity": "high",
+      "description": "A Flask application is given its signing key as a literal, so the key ships with the code.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-039",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Flask application secret key committed as a literal",
+      "remediation": "Read the key from the environment or a secret store, and rotate a key that has been committed.",
+      "rule_refs": [
+        "tracex.wk-039.flask-secret-key-literal"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-040": {
+      "capability_refs": [
+        "CAP-WK-040-committed-basic-auth"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "default_severity": "high",
+      "description": "A request is authenticated with a username and password written as literals, so the credential ships with the code.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-040",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "HTTP request authenticated with a credential written as a literal",
+      "remediation": "Read the credential from the environment or a secret store, and rotate one that has been committed.",
+      "rule_refs": [
+        "tracex.wk-040.committed-basic-auth"
       ],
       "source_version": "phase5-1"
     }

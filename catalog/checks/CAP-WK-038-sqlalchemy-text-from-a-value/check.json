@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-038-sqlalchemy-text-from-a-value",
+  "version": "1",
+  "weakness_id": "WK-038",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-038-sqlalchemy-text-from-a-value.yml": "sha256:d9e68fb0631bb7df4eb4097e1daa7538c0c14cafb5a16b5b47a379455e0b8acd"
+  },
+  "rule_id": "tracex.wk-038.sqlalchemy-text-from-a-value",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a text call whose argument is built in that call is detected. A statement built elsewhere and passed to text is outside this check."
+  ]
+}

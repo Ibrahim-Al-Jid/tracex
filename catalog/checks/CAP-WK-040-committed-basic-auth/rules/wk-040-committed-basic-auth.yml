@@ -1,0 +1,14 @@
+rules:
+  - id: tracex.wk-040.committed-basic-auth
+    languages: [python]
+    severity: WARNING
+    message: "A request is authenticated with a username and password written as literals, so the credential ships with the code. (WK-040, CWE-798)."
+    metadata:
+      weakness_id: WK-040
+      cwe: ["CWE-798"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: '$C.get(..., auth=("...", "..."), ...)'
+      - pattern: '$C.post(..., auth=("...", "..."), ...)'
+      - pattern: '$C.request(..., auth=("...", "..."), ...)'

@@ -161,12 +161,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 35 concepts, 50 capabilities, 5 supported capabilities.
-- 50 checks over 35 weaknesses, using 5 tools.
-- Support states: implemented 45, supported 5.
-- Languages: any 2, dockerfile 1, javascript 8, json 7, python 28, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 38 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 35, trivy 1.
+- 40 concepts, 55 capabilities, 5 supported capabilities.
+- 55 checks over 40 weaknesses, using 5 tools.
+- Support states: implemented 50, supported 5.
+- Languages: any 2, dockerfile 1, javascript 8, json 7, python 33, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 43 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 40, trivy 1.
 
 ### Checks
 
@@ -222,6 +222,11 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-033-server-bound-to-all-interfaces | WK-033 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-034-redirect-to-request-value | WK-034 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-035-weak-tls-protocol | WK-035 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-036-assert-as-a-check | WK-036 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-037-file-opened-from-request-value | WK-037 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-038-sqlalchemy-text-from-a-value | WK-038 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-039-flask-secret-key-literal | WK-039 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-040-committed-basic-auth | WK-040 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -437,6 +442,26 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-035-weak-tls-protocol
 
 - Only a context built on one of the obsolete protocol constants is detected. A minimum version lowered on an existing context is a different shape and is outside this check.
+
+#### CAP-WK-036-assert-as-a-check
+
+- Only a bare assert statement is detected, and an assert that checks a test expectation is reported like any other. A check made through a helper that raises is outside this check.
+
+#### CAP-WK-037-file-opened-from-request-value
+
+- Only an open call whose path argument is read straight out of the request is detected. A path read into a variable first, or a file served through a framework helper, is outside this check.
+
+#### CAP-WK-038-sqlalchemy-text-from-a-value
+
+- Only a text call whose argument is built in that call is detected. A statement built elsewhere and passed to text is outside this check.
+
+#### CAP-WK-039-flask-secret-key-literal
+
+- Only a secret_key assigned a string literal on an application object, or the same literal written into its config mapping, is detected. A key set from another attribute or assembled from parts is outside this check.
+
+#### CAP-WK-040-committed-basic-auth
+
+- Only an auth argument whose username and password are both string literals in the same call is detected. A credential assembled from parts, or passed through a session object, is outside this check.
 
 <!-- /generated: coverage-matrix -->
 

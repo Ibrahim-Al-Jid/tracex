@@ -1,0 +1,24 @@
+{
+  "id": "WK-040",
+  "name": "HTTP request authenticated with a credential written as a literal",
+  "cwe": [
+    "CWE-798"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A request is authenticated with a username and password written as literals, so the credential ships with the code.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-040.committed-basic-auth"
+  ],
+  "capability_refs": [
+    "CAP-WK-040-committed-basic-auth"
+  ],
+  "remediation": "Read the credential from the environment or a secret store, and rotate one that has been committed.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

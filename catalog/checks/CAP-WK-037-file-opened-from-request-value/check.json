@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-037-file-opened-from-request-value",
+  "version": "1",
+  "weakness_id": "WK-037",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-037-file-opened-from-request-value.yml": "sha256:073cb89ff7553a9d3c353fc303b00d795ec6ad33571459fd75e464dd8c0faedc"
+  },
+  "rule_id": "tracex.wk-037.file-opened-from-request-value",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only an open call whose path argument is read straight out of the request is detected. A path read into a variable first, or a file served through a framework helper, is outside this check."
+  ]
+}

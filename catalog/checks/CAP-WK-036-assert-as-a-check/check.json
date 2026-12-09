@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-036-assert-as-a-check",
+  "version": "1",
+  "weakness_id": "WK-036",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-036-assert-as-a-check.yml": "sha256:47a553a7b5fecd7a520787cd5e4cb726a2c40b14485cfb2c63c02c1b3d3e468e"
+  },
+  "rule_id": "tracex.wk-036.assert-as-a-check",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a bare assert statement is detected, and an assert that checks a test expectation is reported like any other. A check made through a helper that raises is outside this check."
+  ]
+}

@@ -1,0 +1,14 @@
+rules:
+  - id: tracex.wk-038.sqlalchemy-text-from-a-value
+    languages: [python]
+    severity: WARNING
+    message: "A SQLAlchemy text fragment is built from a value, so the value changes the statement instead of being bound to it. (WK-038, CWE-89)."
+    metadata:
+      weakness_id: WK-038
+      cwe: ["CWE-89"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'text(f"...{$X}...")'
+      - pattern: 'text("..." % $X)'
+      - pattern: 'text("..." + $X)'

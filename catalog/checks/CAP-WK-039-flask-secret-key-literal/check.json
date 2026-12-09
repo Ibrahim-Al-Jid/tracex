@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-039-flask-secret-key-literal",
+  "version": "1",
+  "weakness_id": "WK-039",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-039-flask-secret-key-literal.yml": "sha256:0447835103c2a9458ff8de844528e051a5a902fffb229d5e1ca8842ac1d70ddd"
+  },
+  "rule_id": "tracex.wk-039.flask-secret-key-literal",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a secret_key assigned a string literal on an application object, or the same literal written into its config mapping, is detected. A key set from another attribute or assembled from parts is outside this check."
+  ]
+}

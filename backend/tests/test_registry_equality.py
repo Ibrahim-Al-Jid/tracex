@@ -34,8 +34,8 @@ def test_the_baseline_covers_every_check_and_rule() -> None:
     reg = load_registry()
     assert set(base["checks"]) == set(reg.capabilities)
     assert set(base["rules"]) == set(reg.rules)
-    assert len(base["checks"]) == 50
-    # 22 before WK-025 and WK-026, 25 before the Python family, 30 before the phase-5 growth, then 34, 38, 42 and 50 as the growth lands.
+    assert len(base["checks"]) == 55
+    # 22 before WK-025 and WK-026, 25 before the Python family, 30 before the phase-5 growth, then 34, 38, 42, 50 and 55 as it lands.
     # The number is exact on purpose: it is where a check arriving without anyone noticing would show.
 
 

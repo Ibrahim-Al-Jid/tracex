@@ -1,0 +1,24 @@
+{
+  "id": "WK-038",
+  "name": "SQL text compiled from a value",
+  "cwe": [
+    "CWE-89"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A SQLAlchemy text fragment is built from a value, so the value changes the statement instead of being bound to it.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-038.sqlalchemy-text-from-a-value"
+  ],
+  "capability_refs": [
+    "CAP-WK-038-sqlalchemy-text-from-a-value"
+  ],
+  "remediation": "Write the statement with bind parameters and pass the values with the call.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}
