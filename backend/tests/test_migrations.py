@@ -411,3 +411,42 @@ def test_one_attempt_per_unit_is_unique_and_a_new_attempt_is_allowed(engine) -> 
         conn.execute(text(
             "INSERT INTO agent_runs(project_id,run_id,stage_run_id,profile_version,budget,agent_id,unit_id,attempt) "
             "SELECT project_id,run_id,stage_run_id,'v','{}'::jsonb,agent_id,unit_id,2 FROM agent_runs"))
+
+
+def _insert_account(conn, email: str, username: str | None) -> None:  # type: ignore[no-untyped-def]
+    conn.execute(text("INSERT INTO accounts(email,password_hash,username) VALUES (:e,'x',:u)"), {"e": email, "u": username})
+
+
+def test_0030_the_database_refuses_a_username_the_service_would_refuse(migrated_url: str) -> None:
+    eng = create_engine(migrated_url)
+    with eng.begin() as conn:
+        _insert_account(conn, "none@x.test", None)
+        _insert_account(conn, "ok@x.test", "a.b_c-9")
+    for bad in ("ab", "Upper", "has space", "-leading", "x" * 33, "line\nbreak"):
+        with pytest.raises(IntegrityError), eng.begin() as conn:
+            _insert_account(conn, f"{abs(hash(bad))}@x.test", bad)
+    eng.dispose()
+
+
+def test_0030_refuses_to_migrate_over_a_bad_username_and_leaves_it_alone(fresh_db_url: str) -> None:
+    cfg = alembic_config(fresh_db_url)
+    command.upgrade(cfg, "0029")
+    eng = create_engine(fresh_db_url)
+    with eng.begin() as conn:
+        _insert_account(conn, "bad@x.test", "Not Valid")
+    with pytest.raises(DBAPIError):
+        command.upgrade(cfg, "0030")
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT username FROM accounts WHERE email='bad@x.test'")).scalar_one() == "Not Valid"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0029"
+    eng.dispose()
+
+
+def test_0030_downgrade_drops_the_check(fresh_db_url: str) -> None:
+    cfg = alembic_config(fresh_db_url)
+    command.upgrade(cfg, "0030")
+    command.downgrade(cfg, "0029")
+    eng = create_engine(fresh_db_url)
+    with eng.begin() as conn:
+        _insert_account(conn, "any@x.test", "Anything Goes")
+    eng.dispose()
