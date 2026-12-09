@@ -89,8 +89,8 @@ def test_a_stop_between_two_specialist_tasks_stops_the_second_and_leaves_the_run
     """Mutation: remove the ``if cancelled or should_stop():`` check in analysis.run_specialists: AGT-002 is dispatched."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _both(tmp_path))
     calls: Counter = Counter()
-    _stop_after(monkeypatch, 1)  # the check before AGT-001 passes, the one before AGT-002 sees the stop
-    assert _run(eng, job, store, _seam(_interp, calls)) == "cancelled"
+    stop = _stop_after(1)  # the check before AGT-001 passes, the one before AGT-002 sees the stop
+    assert _run(eng, job, store, _seam(_interp, calls, after_call=stop.dispatched), stop=stop) == "cancelled"
     assert calls["AGT-001"] == 1 and calls["AGT-002"] == 0, dict(calls)
     _assert_agt002_would_have_run(eng)
     assert calls["AGT-003"] == 0, "the reviewer never ran either"

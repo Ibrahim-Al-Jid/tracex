@@ -24,9 +24,12 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
-#: The states a run never leaves. The engine's fallback stop watcher reads this, so it lives with the row's own
-#: vocabulary rather than in the driver: a run that has ended is one of these, and a run that has not started yet is not.
-TERMINAL = ("completed", "partial", "failed", "cancelled")
+from tracex.infrastructure.database.schema import RUN_TERMINAL
+
+#: The states a run never leaves, taken from the schema's own vocabulary rather than written out again: `RUN_TERMINAL`
+#: is the tuple the `terminal_has_end` CHECK is built from, so a state added there is terminal here without a second
+#: edit, and the two cannot drift. The engine's fallback stop watcher reads this.
+TERMINAL = RUN_TERMINAL
 
 
 class RunCancelled(Exception):

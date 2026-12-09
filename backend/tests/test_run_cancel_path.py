@@ -90,10 +90,20 @@ def test_the_pipeline_catches_the_cancel_the_row_raises():
     assert caught == [True]
 
 
-def test_the_run_state_vocabulary_is_with_the_row():
-    """The watcher reads TERMINAL from the row's module, so the driver cannot drift from the vocabulary."""
-    assert runs.TERMINAL == ("completed", "partial", "failed", "cancelled")
-    assert "queued" not in runs.TERMINAL and "running" not in runs.TERMINAL
+def test_the_run_state_vocabulary_is_the_schema_constant_itself():
+    """The watcher reads the row module's TERMINAL, which is the schema's own tuple: a state added to the schema's
+    terminal list is terminal to the watcher without a second edit, so the two cannot drift.
+
+    The schema is the independent source here: identity with ``RUN_TERMINAL``, and the table's own ``terminal_has_end``
+    CHECK built from that same tuple. Asserting the four names again would only compare the code with itself."""
+    from tracex.infrastructure.database import schema
+
+    assert runs.TERMINAL is schema.RUN_TERMINAL
+    terminal_check = next(c for c in schema.review_runs.constraints
+                          if c.name == "ck_review_runs_terminal_has_end")
+    sqltext = str(terminal_check.sqltext)
+    assert all(f"'{state}'" in sqltext for state in schema.RUN_TERMINAL), "the CHECK is built from the schema's tuple"
+    assert "'queued'" not in sqltext and "'running'" not in sqltext
 
 
 def test_the_watcher_thread_is_a_daemon():

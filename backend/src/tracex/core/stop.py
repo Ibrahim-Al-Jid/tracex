@@ -11,6 +11,12 @@ A stage that holds a signal never queries. It awaits :meth:`StopSignal.wait` ins
 The signal is set from the heartbeat thread and awaited on the event loop of the call, so it carries both: a
 ``threading.Event`` for the flag any thread may read, and one ``asyncio.Event`` per waiter, set through the loop it
 belongs to.
+
+**The bound this puts on a cancel.** A signal is only as fresh as its writer. The worker passes its own, filled by the
+lease heartbeat, so a real scan sees a cancel at the next heartbeat. A caller that passes none gets the fallback
+watcher, which reads the row once per ``STOP_CHECK_SECONDS``, one second: such a caller sees a cancel up to one tick
+late, and a check made between steps reads whatever the last tick wrote. Nothing here polls per call, and adding a read
+inside a model call is the query per second this module exists to remove.
 """
 
 from __future__ import annotations

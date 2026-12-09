@@ -22,6 +22,7 @@ from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401 
 from tracex.core.limits import load_limits
 from tracex.deterministic.dispatch import failure
 from tracex.deterministic.dispatch import runner as execution
+from tracex.engine.run import STOP_CHECK_SECONDS
 from tracex.engine.stages import static as static_stage
 
 SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"
@@ -72,7 +73,13 @@ def test_a_cancel_while_the_tool_runs_ends_the_run_as_cancelled(env, monkeypatch
         assert kwargs["should_stop"]() is False  # the run is still running when the tool starts
         with eng.begin() as c:
             c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now() WHERE id=:r"), {"r": job.run_id})
-        assert kwargs["should_stop"]() is True  # and the pipeline asks the same question the dispatcher asks
+        # The answer is a memory read of the stop signal, which whoever watches the run fills on its own cadence: the
+        # lease heartbeat for the worker, STOP_CHECK_SECONDS for a caller that passes no signal. So the stop is seen
+        # within one tick, not at once, and that bound is what this waits out (core/stop.py states it).
+        deadline = time.monotonic() + STOP_CHECK_SECONDS + 2.0
+        while time.monotonic() < deadline and kwargs["should_stop"]() is not True:
+            time.sleep(0.02)
+        assert kwargs["should_stop"]() is True  # the same question the dispatcher asks, answered within one tick
         raise failure.ToolCancelled()
 
     monkeypatch.setattr(static_stage, "run_registered_tool", fake_tool)

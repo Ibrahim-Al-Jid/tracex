@@ -46,8 +46,8 @@ def _rows(eng, run_id=None):
         return c.execute(text("SELECT agent_id, unit_id, attempt, state FROM agent_runs ORDER BY agent_id, unit_id, attempt")).all()
 
 
-def _run(eng, job, store, seam):
-    return process_job(run_attempt(eng, job, store, specialists=seam))
+def _run(eng, job, store, seam, stop=None):
+    return process_job(run_attempt(eng, job, store, specialists=seam, stop=stop))
 
 
 @NEEDS_TOOLS
