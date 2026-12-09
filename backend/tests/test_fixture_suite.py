@@ -39,7 +39,9 @@ TOOL_ROOT = Path("/tmp/sg")
 HAVE_TOOLS = (TOOL_ROOT / "bin" / "semgrep").exists() and shutil.which("bwrap") is not None
 # GitHub Actions sets CI=true, and the backend job installs both tools, so there a missing tool is a failure.
 if (os.environ.get("TRACEX_REQUIRE_SEMGREP") == "1" or os.environ.get("CI") == "true") and not HAVE_TOOLS:
-    raise RuntimeError("Semgrep at /tmp/sg or bubblewrap is missing but this run must not skip the fixture suite")
+    raise RuntimeError(
+        f"this run must not skip the fixture suite, but {tool_reason('semgrep', bubblewrap=True)}"
+    )
 pytestmark = pytest.mark.skipif(not HAVE_TOOLS, reason=tool_reason("semgrep", bubblewrap=True))
 
 REGISTRY = load_registry()
