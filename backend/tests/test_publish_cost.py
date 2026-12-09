@@ -13,13 +13,14 @@ from pathlib import Path
 import pytest
 from sqlalchemy import event, text
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup  # noqa: F401  the scan world this module drives
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.pipeline import Attempt, process_job
 
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                reason="needs semgrep at /tmp/sg (see docs/foundation) and bubblewrap")
+                                reason=tool_reason("semgrep", bubblewrap=True))
 
 
 def _two_instance_fixture(tmp_path: Path) -> Path:
