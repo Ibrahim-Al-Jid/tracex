@@ -13,7 +13,7 @@ from sqlalchemy import text
 from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
 
 from tracex.core.limits import load_limits, repo_root
-from tracex.intelligence.tools import dispatcher
+from tracex.intelligence.tools import execution
 from tracex.intelligence.tools.dispatcher import run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
 
@@ -59,7 +59,7 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
         seen.update(json.loads(Path(request_name).read_text(encoding="utf-8")))
         raise _Started
 
-    monkeypatch.setattr(dispatcher, "_start_runner", fake_start)
+    monkeypatch.setattr(execution, "_start_runner", fake_start)
     # The config comes from the checks that run the tool, so they are named: without them the dispatcher refuses
     # rather than binding a file nobody declared.
     covered = ["CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"]
