@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from tracex.intelligence.tools import execution
 from tracex.intelligence.tools.dispatcher import (
     STDERR_CLASSES,
     core_exit,
@@ -93,7 +94,7 @@ def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkey
                                "stderr_tail": "semgrep-core exited with signal 9 on /work/secret.js"}) + "\n", ""
 
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: _Proc())
-    monkeypatch.setattr(dispatcher, "_poll_process", lambda proc, *a, **k: proc.communicate())
+    monkeypatch.setattr(execution, "_poll_process", lambda proc, *a, **k: proc.communicate())
     reg = load_registry()
     caplog.set_level("ERROR")
     with pytest.raises(ToolFailure):

@@ -202,7 +202,7 @@ def test_m10_the_worker_start_up_scrubs_a_third_party_logger_that_keeps_its_own_
     saved = (root.handlers[:], root.level, logging.getLogRecordFactory(), obslog._installed, sys.excepthook)
     monkeypatch.setattr(obslog, "_installed", False)
     monkeypatch.setattr(worker_main, "make_engine", lambda *a, **k: object())
-    monkeypatch.setattr(worker_main, "LocalObjectStore", lambda *a, **k: object())
+    monkeypatch.setattr(worker_main, "build_store", lambda *a, **k: object())
     monkeypatch.setenv("TRACEX_OBJECT_STORE_DIR", str(tmp_path))
     monkeypatch.setenv("TRACEX_SESSION_SECRET", "x" * 40)
     monkeypatch.setenv("TRACEX_ANALYZER_TOOL_ROOT", str(tmp_path))
