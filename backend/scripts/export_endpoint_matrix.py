@@ -15,16 +15,10 @@ from pathlib import Path
 #: repository root, so the backend directory goes on the path before anything under it is imported.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tracex.core.limits import repo_root
-from tracex.security.authz_matrix import ACCOUNT, ACCOUNT_SCOPE, NO_SCOPE, POLICY, PRE_SESSION, PUBLIC, RoutePolicy
-from tests.test_authorization_matrix import (
-    ACCOUNT_ROWS,
-    MUTATIONS,
-    PRE_SESSION_ROWS,
-    PUBLIC_ROWS,
-    SCOPED_ROWS,
-)
 from tests.test_be04_owner_paths import COVERED_ELSEWHERE, EXPECTED
+
+from tracex.core.limits import repo_root
+from tracex.security.authz_matrix import ACCOUNT, NO_SCOPE, POLICY, PRE_SESSION, PUBLIC, RoutePolicy
 
 #: The one place the output path is set: the file is generated evidence next to the tests that hold it true, not
 #: project documentation (the repository docs/ directory belongs to another owner in this batch).
