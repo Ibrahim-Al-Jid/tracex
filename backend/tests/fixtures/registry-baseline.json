@@ -67,6 +67,14 @@
           "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d",
           "variable.js": "563ee3d0b99f585f6bfe27f9d4518085e94ac24469e837594fc333a1b53632d1"
         },
+        "fixed": {
+          "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d",
+          "variable.js": "2e1e148fea7ae6621457939c9f992c5f249dadc1888ddf02117def0fa2b8c59a"
+        },
+        "near_miss": {
+          "app.js": "2c9a756fdfe6834a097c293c39994f92f8e6d43f63969cddf8e694194219f1ec",
+          "variable.js": "62b032a0bcbca9e159a11829447d7a9b7a34090ea0a4bb9c8202a3938ff244e6"
+        },
         "positive": {
           "app.js": "a8a8ba4d981361e26c3bf2a1e7019c324595ac5c95154ac212d69a80e4c84eab",
           "variable.js": "78a57cb2bedb63a59651eb10787743de231185f0064023648717c160dda10b5a"
@@ -191,6 +199,12 @@
         "clean": {
           "requirements.txt": "c0a5fc037b2b9b23c124317794d8cb7e5d4133e4f9763364f6a3951b8c86c9c7"
         },
+        "fixed": {
+          "requirements.txt": "cdeb8d8d036363185cf477987a9edaf3363d24ed6bcd4d8f286cd2c28ab1ce80"
+        },
+        "near_miss": {
+          "requirements.txt": "58ba86f768fe9790fab8a907da1b98bdc4f18f49669e550f5ebfd7b79412220f"
+        },
         "positive": {
           "requirements.txt": "fa971efb0a976023f1baee1c05083f42be4249c8bfa3e778ac74d5ccd9a6c1ab"
         }
@@ -206,7 +220,7 @@
       ],
       "limitations": [
         "Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability.",
-        "A match does not establish runtime reachability, and only the 1,727 packages in the pinned PyPI snapshot are covered."
+        "A match does not establish runtime reachability, and only the 1,731 packages in the pinned PyPI snapshot are covered."
       ],
       "rule_files": {},
       "rule_id": "osv.pypi.advisory-match",
@@ -572,6 +586,15 @@
           "app.js": "a68e3254e69506f0b8bdb6851448f0e4af8eff8b8364acb62a23c04ed9682cf5",
           "variable.js": "e3823de31455f537df191a0f3d6f80b44b09fa2e9d8064d18e80440e3cfb1d48"
         },
+        "fixed": {
+          "app.js": "8e7876fdc33842d9efdd93575f59c2f359106b7d6064b6da2803732b505960b2",
+          "server.ts": "bd4f44a3c6efd41b1f0aee45f255a154bd2b397576640782372581e9d979c00f",
+          "variable.js": "5ca2043e513bf6bdf8ef3fa12f0799bd1fc24f78f5c971832fd146a939c8fd8a"
+        },
+        "near_miss": {
+          "app.js": "709ccb98c27ef1fe0c087b8c8cc88ec2780a6d594810ce7de1cb399d8f5718a6",
+          "variable.js": "adc4ccf97c4f6d9950f1ab7bb38eaa00298a963e02390986c5f025056a5a1f0c"
+        },
         "positive": {
           "app.js": "78c0c07c0d79510595fc82624ae46438c8ce2ac2a226cf8e3eae1dcbe8b30abc",
           "server.ts": "d33e702fe9d20be014abe3da61712f91be65860d498329ad035b533141f05875",
@@ -804,6 +827,12 @@
       "fixtures": {
         "clean": {
           "package.json": "e7f52c8b91c8b95d8856f31138135da1f21d16c6730219667df4f5a5bd81c99c"
+        },
+        "fixed": {
+          "package.json": "7ca8099bbf88cd108162d90498eb0476813379e4b6f310b743856849ccccff24"
+        },
+        "near_miss": {
+          "package.json": "a2812f3ec2ea38d9964c243b2bb2fa79c1c38eea360fa16cdc4e097adac9375a"
         },
         "positive": {
           "package.json": "e15ae2bdc1f4b0c072d27fb4bf9c9ab7284217dd089eb1e0ac2f18818c91c19d"
@@ -1108,6 +1137,16 @@
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
+        },
+        "fixed": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
+          "settings.py": "d978eec3379fee268e1514cd8b888d2186cb22ce7b4de8eb5e66b3e11536ff52"
+        },
+        "near_miss": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
+          "settings.py": "4d7ca4efb9757299316e640363577447ec36aa96f96b64db3a3038e1f54ba2c1"
         },
         "partial": {
           "package-lock.json": "11a6fa7561a9d42e883842eb82ff6626dab4e87dde9a4be2305534891c1b51ef",

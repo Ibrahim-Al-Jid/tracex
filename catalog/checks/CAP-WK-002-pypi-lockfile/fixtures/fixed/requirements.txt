@@ -1,4 +1,5 @@
-# The positive tree with the release that carried the advisory replaced by a release that carries none: the same
-# dependency file, repaired. No Django release in the pinned snapshot is advisory-free, so the repair is a real release
-# of a real package rather than a Django bump that would still match another advisory.
-click==8.1.7
+# The positive tree with the advisory-carrying release replaced by one the advisory data does not match: the same
+# package, repaired. The ladder was measured against the pinned snapshot rather than assumed, one scan per release:
+# Django 5.2.0 matches 70 advisories, 6.1.0 still matches 1, and 6.1.3 and 6.1.4 match none. 6.1.4 is the newest
+# release the export carries, so it is the repair.
+Django==6.1.4

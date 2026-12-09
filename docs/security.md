@@ -227,7 +227,7 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-002-pypi-lockfile
 
 - Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability.
-- A match does not establish runtime reachability, and only the 1,727 packages in the pinned PyPI snapshot are covered.
+- A match does not establish runtime reachability, and only the 1,731 packages in the pinned PyPI snapshot are covered.
 
 #### CAP-WK-003-npm-lifecycle-script
 
