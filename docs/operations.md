@@ -23,6 +23,8 @@ Written 4 Dec 2026. Everything here was run on a Linux host against a local API 
 - `worker_heartbeat`: a leased job has no heartbeat for longer than `heartbeat_stale_seconds` (60).
 Both read the `jobs` table, so they fire even when the worker is the thing that is down.
 
+These two are the queue-age and worker-heartbeat signals, and neither is a metric: an alert that reads the queue is evidence of what the database holds at that moment, while a metric is what a process last reported.
+
 The compose file runs it as the `alerts` service (`python -m tracex.worker.alerts --watch`). It checks every `alert_interval_seconds` (60). It prints one JSON line when an alert starts firing, again every `alert_repeat_seconds` (900) while it keeps firing, and when it clears, so a stuck queue is one line and not one per minute. A check that fails (for example the database is down) is logged and retried; it does not stop the service.
 - **Chosen path: the container log** (`docker compose logs alerts`). It costs nothing and always works, but nobody is paged by it. Whoever runs the stack must watch it or forward it.
 - **Optional webhook:** set `TRACEX_ALERT_WEBHOOK_URL` and each event is also posted there as JSON. It must be `https`, or `http` to localhost. The URL is treated as a secret (it often carries a token) and is never logged; a failed post is logged without it.
@@ -31,6 +33,8 @@ The compose file runs it as the `alerts` service (`python -m tracex.worker.alert
 
 ### Metrics
 In-process only (`tracex.infrastructure.observability.metrics`): `http_request_seconds{method,status_class}`, `job_queue_age_seconds`, `job_duration_seconds{outcome}`, each with count, sum, p50 and p95 over the last 1000 samples. There is no scrape endpoint and no exporter, so nothing leaves the process yet. Not measured yet: per-stage timing, provider wait, analyzer time, tokens and cost, cache hits.
+
+Labels are bounded by construction rather than by convention: `metrics.py` refuses a label name in `FORBIDDEN_LABELS` (`project_id`, `account_id`, `run_id`, `request_id`, `user`, `path`), refuses a label name that looks sensitive, and refuses any label value that does not match `[A-Za-z0-9_.:-]{1,64}`, so a status class or a job outcome is the only kind of value that can reach a label. `job_queue_age_seconds` is recorded when a worker picks a job up, as the wait that job actually saw, so it is an observation and not a live gauge; a queue that is stuck with no worker picking anything up is the alerts service's question, not this metric's. Named as not measured, so that this list is not read as complete: scan duration per stage, tool failure reason, provider usage and provider errors, maintenance and purge runs, and cache hits. The alert cooldown is the repeat interval: a firing alert is one JSON line when it starts, one every `alert_repeat_seconds` (900) while it keeps firing, and one when it clears.
 
 ### Operating stats
 `python -m tracex.worker.stats` prints one JSON report from `stage_runs`, `resource_usage`, `model_usage` and `jobs`: stage timing, resource and model use, and job outcomes. It only reads. Run it on demand or from the same scheduler as the alerts. It reports what the tables hold; cache hits are not recorded anywhere yet, so they are not in the report.
