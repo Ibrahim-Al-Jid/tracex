@@ -72,15 +72,11 @@ ALLOWLIST: frozenset[tuple[str, str, str]] = frozenset(
         # do it. Phase 3 moves the module unchanged and phase 4 collapses it onto the surviving resume path, which is the
         # commit that removes this edge.
         ("agents->driver", "tracex.agents.units", "tracex.engine.recovery"),
-        # The validation policy reads the reviewer's output contract to evaluate predicates over it. Phase 3 moves the
-        # policy to deterministic/adjudicate and the edge follows it there, because the contract has to move with the
-        # type rather than with the agent. What ends the edge is ReviewerOutput moving into seam.py, which is phase 4.
-        ("deterministic->agents", "tracex.deterministic.adjudicate.validation", "tracex.agents.contracts"),
     }
 )
 
 #: Pinned so the allowlist cannot grow by editing a set: raising this number is a decision someone has to defend.
-ALLOWLIST_SIZE = 2
+ALLOWLIST_SIZE = 1
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150

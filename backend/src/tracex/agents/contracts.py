@@ -7,27 +7,16 @@ against the context it actually sent) and why; it has no publication authority, 
 
 from __future__ import annotations
 
-import re
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import Field, model_validator
 
 from tracex.agents.models.contracts import Contract
+from tracex.seam import ReviewerOutput, Text
 
 REF_PATTERN = r"^E-[0-9a-f]{12}$"
 WEAKNESS_PATTERN = r"^WK-\d{3}$"
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-
-
-def _clean(value: str) -> str:
-    """Model text is shown to people: control characters are refused rather than rewritten."""
-    if _CONTROL.search(value):
-        raise ValueError("control characters are not allowed")
-    return value.strip()
-
-
-Text = Annotated[str, AfterValidator(_clean)]
 Ref = Annotated[str, Field(pattern=REF_PATTERN)]
 
 
@@ -78,21 +67,6 @@ class SpecialistOutput(Contract):
         if self.disposition == "candidates" and not (self.candidates or self.interpretations):
             raise ValueError("a disposition of candidates carries at least one candidate or interpretation")
         return self
-
-
-class PredicateAssessment(Contract):
-    predicate: Text = Field(min_length=1, max_length=200)
-    assessment: Literal["pass", "fail", "unknown"]
-    note: Text = Field(default="", max_length=300)
-
-
-class ReviewerOutput(Contract):
-    """``reviewer-output-1``: what AGT-003 answers for one candidate."""
-
-    verdict: Literal["supports", "contradicts", "uncertain"]
-    predicate_assessments: tuple[PredicateAssessment, ...] = Field(default=(), max_length=8)
-    rationale: Text = Field(min_length=3, max_length=800)
-    limitations: tuple[Text, ...] = Field(default=(), max_length=5)
 
 
 class AgentUsage(Contract):

@@ -8,7 +8,9 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
+
+from tracex.core.contract import Contract as Contract  # re-exported so the subclasses here do not churn; it can go later
 
 VerificationStatus = Literal[
     "pending_verification", "verifying", "ready", "invalid", "revoked", "rate_limited", "unavailable",
@@ -82,10 +84,6 @@ GATEWAY_ERROR_MESSAGES: Mapping[ErrorCode, tuple[str, bool]] = MappingProxyType(
     "secret_store_denied": ("The credential store refused the deployment's access. Fix the store permission.", False),
     "deadline_exceeded": ("The request ran out of its own time limit.", False),
 })
-
-
-class Contract(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 class VerificationResult(Contract):

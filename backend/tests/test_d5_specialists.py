@@ -17,7 +17,6 @@ from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
 
 from tracex.agents import profiles as prof
-from tracex.agents.contracts import ReviewerOutput
 from tracex.agents.lead import plan_tasks
 from tracex.agents.models.contracts import GenerationResponse
 from tracex.agents.runtime import RunModel
@@ -26,7 +25,7 @@ from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.seam import SpecialistSeam
+from tracex.seam import ReviewerOutput, SpecialistSeam
 
 # ---------- profiles ----------
 

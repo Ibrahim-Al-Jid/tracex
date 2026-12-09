@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from helpers import make_world
-from tracex import seam as seam_module
+from tracex.bootstrap import model_seam as seam_module
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.engine.run import Attempt

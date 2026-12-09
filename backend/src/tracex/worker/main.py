@@ -15,9 +15,9 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from tracex import seam
 from tracex.agents.models import wiring
 from tracex.agents.models.gateway import ModelGateway
+from tracex.bootstrap import model_seam
 from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
@@ -56,7 +56,7 @@ class SeamFactory:
         self.gateway = gateway
 
     def __call__(self, job: leases.ClaimedJob) -> SpecialistSeam | None:
-        return seam.seam_for_run(self.engine, self.gateway, job.project_id, job.run_id)
+        return model_seam.seam_for_run(self.engine, self.gateway, job.project_id, job.run_id)
 
 
 def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: Callable[[], datetime],
