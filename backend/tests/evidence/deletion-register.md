@@ -1,4 +1,3 @@
-<!-- docs-paths: historical -->
 # Deletion register
 
 One row per removal from the lanes BE-04.03 covers, and one row per item the plan named that the tree does not
@@ -27,8 +26,14 @@ tables are covered at trigger level only, because a BEFORE UPDATE trigger does n
 Removing commit: `pending` while the symbol is still in the tree; `git:removal` once it is gone, which the check
 resolves with `git log -S<symbol>` and fails if history holds no commit that removes it; or a full SHA.
 
-Probe: `definition` (the symbol must not be defined at module level anywhere under `backend/src`), `file` (the path
-must not exist), `text` (the literal in the symbol cell must not occur in the named file).
+Probe: `definition` (the symbol must not be defined at module level anywhere under `backend/src`), `file` (the path,
+or the module a plan-drift row names in place of one, must not exist), `text` (the literal in the symbol cell must not
+occur in the named file).
+
+A plan-drift row names the module the plan called for instead of a path. The file was never written, and a document
+that points at a path while saying it is absent is itself a claim about a path the tree does not have. The register's
+own test resolves the module name to the two places it would live and asserts neither is there, so the absence is
+asserted by this artifact's test rather than by an exemption in another check.
 
 Nothing in this register has been removed yet. Both deletion rows carry a condition that must be green first, and
 Ibrahim's side owns the approval.
@@ -37,6 +42,6 @@ Ibrahim's side owns the approval.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `backend/src/tracex/infrastructure/database/schema.py:675` | `IMMUTABLE_TABLES` | production-dead | definition | A second copy of the truth that drifted: it stopped being updated when migration 0002 shipped frozen, and it accumulated names as later migrations landed. A tuple of 15 table names. No occurrence of the name anywhere in the tree except its own definition: 389 Python files (src, tests, scripts, migrations) and 544 non-Python files (compose, Dockerfiles, CI, docs) searched. Migration 0002 owns the trigger list, and it lists 12 of those tables; the other three the tuple names (`finding_overrides`, `model_connection_verification_history`, `run_checkpoints`) are protected by migrations 0007, 0013 and 0015 under the same trigger name, so the tuple drifted past a frozen migration rather than naming an unprotected table. Nothing derives triggers from this tuple, and `test_immutable_tables_reject_update_and_delete` passes with the tuple deleted. | `tests/test_be04_deletion_conditions.py::test_append_only_enforcement_holds_without_the_tuple` | Ibrahim's side, via Main, 9 Dec 2026, approved to remove 9 Dec 2026 | git:removal |
 | 2 | `backend/src/tracex/intelligence/agents/context.py:46-48` | `OMIT_CODE_SHARING_DISABLED`, `OMIT_UNSUPPORTED_LANGUAGE`, `OMIT_GENERATED` | production-dead | definition | Three aliases of strings `backend/src/tracex/intelligence/models/scope.py` owns (`CODE_SHARING_DISABLED:104`, `UNSUPPORTED_LANGUAGE:106`, `GENERATED_OR_VENDORED:107`). No module, test, script or document reads any of the three names; the reasons the builder actually emits come from the plan's own exclusion reasons, which are the scope module's codes. The strings stay in `scope`. | `tests/test_be04_deletion_conditions.py::test_builder_reasons_come_from_scope` | Ibrahim's side, via Main, 9 Dec 2026, approved to remove 9 Dec 2026 | git:removal |
-| 3 | `backend/src/tracex/core/clock.py` (absent) | n/a | plan-drift | file | Plan v2.0 names the module. No Python file in the tree names it. The only mentions are a dated BE-01 review record and the `docs/gaps.md` paragraph describing the removal as landed, which is true of this tree. | `tests/test_deletion_register.py` | Ibrahim's side, via Main, 9 Dec 2026 | n/a (plan drift) |
-| 4 | `backend/src/tracex/infrastructure/observability/tracing.py` (absent) | n/a | plan-drift | file | Plan v2.0 names the module. No Python file in the tree names it; same two records as row 3. | `tests/test_deletion_register.py` | Ibrahim's side, via Main, 9 Dec 2026 | n/a (plan drift) |
+| 3 | the module `tracex.core.clock`, for which `backend/src/tracex` never received a file | n/a | plan-drift | file | Plan v2.0 names the module. No Python file in the tree names it. The only mentions are a dated BE-01 review record and the `docs/gaps.md` paragraph describing the removal as landed, which is true of this tree. | `tests/test_deletion_register.py` | Ibrahim's side, via Main, 9 Dec 2026 | n/a (plan drift) |
+| 4 | the module `tracex.infrastructure.observability.tracing`, for which `backend/src/tracex` never received a file | n/a | plan-drift | file | Plan v2.0 names the module. No Python file in the tree names it; same two records as row 3. | `tests/test_deletion_register.py` | Ibrahim's side, via Main, 9 Dec 2026 | n/a (plan drift) |
 | 5 | `backend/src/tracex/modules/code_intelligence/indexer.py` (whole file) | `and False` | plan-drift | text | Plan v2.0 names an indexer loop disabled with `and False`. The file holds no occurrence of that literal, and `docs/gaps.md:76` describes the removal as landed and matches the tree. | `tests/test_deletion_register.py` | Ibrahim's side, via Main, 9 Dec 2026 | n/a (plan drift) |
