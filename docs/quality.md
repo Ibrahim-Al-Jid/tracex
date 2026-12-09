@@ -167,7 +167,7 @@ Ibrahim Hamdy decided that only Chromium (Chrome and Edge) is in scope for B7. W
 ### Browser journeys (mocked API), Chromium
 
 - [x] The installed Chrome channel, version whatever that machine's browser reported at the time: `e2e/journeys.spec.ts` and `e2e/regression.spec.ts`, 14 passed, run by the author on their machine on 4 December 2026. The version was not recorded, and this page does not name one: from now on the `web-e2e` job prints the Playwright browser version and the installed Chrome version into its log and its step summary, so a run records its own browser. CI runs the same specs on Chromium in the `web-e2e` job.
-- [x] Real-backend journeys (`npm run test:e2e:real`): CI's `web-e2e-real` job runs them on Chromium and is a required check on every pull request that touches the frontend or the backend, and on every push to main. They were not run locally (the author's machine has no PostgreSQL server, no root, Python 3.10 and no semgrep or osv-scanner). That is CI's run, not a local one.
+- [x] Real-backend journeys (`npm run test:e2e:real`): CI's `web-e2e-real` job runs them on Chromium and is a required check on every pull request that touches the frontend or the backend, and on every push to main. When it fails, the run's summary lists every ERROR record the API wrote, with its logger, request id and traceback, and the artifact holds the page's trace and the whole API and worker log. They were not run locally (the author's machine has no PostgreSQL server, no root, Python 3.10 and no semgrep or osv-scanner). That is CI's run, not a local one.
 - Edge: covered by the Chromium engine as a scope decision by Ibrahim Hamdy (Chromium only), not a separate Edge run.
 - Physical phone: not run, out of scope under the Chromium-only decision.
 
