@@ -35,8 +35,10 @@ that points at a path while saying it is absent is itself a claim about a path t
 own test resolves the module name to the two places it would live and asserts neither is there, so the absence is
 asserted by this artifact's test rather than by an exemption in another check.
 
-Nothing in this register has been removed yet. Both deletion rows carry a condition that must be green first, and
-Ibrahim's side owns the approval.
+Both deletion rows were approved by Ibrahim's side, via Main, on 9 December 2026 and removed on the same day. Each
+row's removing commit is resolved from the history rather than typed into the table, and a clone that does not carry
+that history fails the check instead of passing it. The three plan-drift rows record items the plan named that this
+tree does not carry, and they stay absent by their own test.
 
 | # | File and line | Symbol | Classification | Probe | Reference evidence | Regression test | Approving side | Removing commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
