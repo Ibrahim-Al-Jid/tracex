@@ -218,7 +218,7 @@ def podman_command(profile: dict, tool: dict, src: Path, rules: Path | None, out
     # mapping the container's root is the unprivileged host user, so the scratch directory is writable and nothing
     # is root on the host; every capability is dropped. --user=0:0 is explicit because an image may name another
     # user (the worker image runs as 'tracex'), which would map to a subuid that cannot write the scratch directory.
-    cmd = ["podman", "run", "--rm", "--name", name, "--pull=never", "--network=none", "--read-only",
+    cmd = ["podman", "run", "--rm", "--name", name, "--pull=never", "--read-only",
            "--cap-drop=all", "--security-opt=no-new-privileges", "--security-opt=label=disable",
            "--user=0:0", "--no-hosts", "--workdir=/work", "--log-driver=none",
            f"--tmpfs=/tmp:rw,exec,nosuid,nodev,size={int(limits.get('scratch_bytes', DEFAULT_SCRATCH_BYTES))}",
