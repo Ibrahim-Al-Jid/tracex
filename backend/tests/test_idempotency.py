@@ -20,7 +20,7 @@ from sqlalchemy import text
 from tests.test_api_flow import ORIGIN, env, setup_project, zip_bytes  # noqa: F401
 
 from tracex.api import idempotency
-from tracex.api.routes_projects import ProjectIn
+from tracex.api.routes.projects import ProjectIn
 from tracex.security.session_policy import COOKIE_NAME
 
 KEY = "TXCANARY-abcdef123456"

@@ -21,7 +21,6 @@ class Settings(BaseSettings):
     secret_store_aws_prefix: str = Field(default="tracex/model-connections", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9/_-]+$")
     model_profiles_path: Path | None = None
     model_verification_timeout_seconds: float = Field(default=10, gt=0, le=120)
-    object_store_bucket: str = "tracex-local"
 
     # Email and password sign-in (ADR-015). Values are the foundation defaults, not approved limits.
     password_min_length: int = 12
@@ -67,7 +66,6 @@ class Settings(BaseSettings):
     alert_repeat_seconds: int = Field(default=900, ge=60, le=86400)
     alert_webhook_url: SecretStr = Field(default=SecretStr(""))
 
-    runtime_endpoint: str = "local-bwrap"
     analyzer_tool_root: Path | None = None
     # How many static-analysis tools one review may run at once (R1.7, F3). 1 is the serial baseline. Each tool is a
     # sandboxed process with its own memory limit, so the host needs room for this many.

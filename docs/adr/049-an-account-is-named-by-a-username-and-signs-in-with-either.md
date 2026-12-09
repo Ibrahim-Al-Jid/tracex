@@ -1,7 +1,7 @@
 # ADR-049: An account is named by a username, and it signs in with either
 
-Status: **accepted** (8 Dec 2026). Migration `0028`; `modules/identity/service.py`, `api/routes_auth.py`,
-`api/routes_account.py`.
+Status: **accepted** (8 Dec 2026). Migration `0028`; `modules/identity/service.py`, `api/routes/auth.py`,
+`api/routes/account.py`.
 
 ## Context
 ADR-015 made the email address the identity and the only value a sign-in form accepted. The redesigned sign-in screen

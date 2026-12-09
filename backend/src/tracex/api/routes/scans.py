@@ -16,6 +16,7 @@ from sqlalchemy import Connection
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
+from tracex.api.schemas.evidence import EvidenceOut
 from tracex.core.errors import Unprocessable
 from tracex.core.pagination import page_size
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway
@@ -122,17 +123,6 @@ class ScanListOut(BaseModel):
 
 class ScanCancelledOut(BaseModel):
     state: str
-
-
-class EvidenceOut(BaseModel):
-    id: str
-    # The locator is the evidence's coordinates inside the artifact, and its keys follow the analyzer that produced it:
-    # a code finding carries path/start_line/end_line, a dependency carries path/package/version/ecosystem/advisory_id.
-    # It stays an open object because a fixed model here would either drop a kind's coordinates or invent fields the
-    # producing tool never set.
-    locator: dict[str, Any]
-    content_digest: str
-    source_kind: str
 
 
 def _iso(v: datetime | None) -> str | None:
