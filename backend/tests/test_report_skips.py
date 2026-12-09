@@ -1,0 +1,111 @@
+"""scripts/report_skips.py classifies every skip, prints it, and fails nothing."""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+from pathlib import Path
+
+import pytest
+
+SPEC = importlib.util.spec_from_file_location(
+    "report_skips", Path(__file__).resolve().parents[2] / "scripts" / "report_skips.py")
+assert SPEC and SPEC.loader
+report_skips = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(report_skips)
+
+
+def _write(directory: Path, text: str, name: str = "skipped.txt") -> Path:
+    path = directory / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _count(out: str, name: str) -> int:
+    match = re.search(rf"^{name}\s+(\d+)$", out, re.MULTILINE)
+    assert match is not None, f"no {name} row in:\n{out}"
+    return int(match.group(1))
+
+
+def test_each_class_is_recognised() -> None:
+    assert report_skips.classify("TRACEX_TEST_OPENAI_API_KEY is not set") == "credential"
+    assert report_skips.classify("live GitHub credentials not set") == "credential"
+    assert report_skips.classify("requires Linux and a POSIX shell") == "platform"
+    assert report_skips.classify("requires Python 3.13") == "version"
+    assert report_skips.classify("needs semgrep at /tmp/sg and bubblewrap") == "tool"
+    assert report_skips.classify("the fixture server was not reachable in time") == "unexplained"
+
+
+def test_a_key_and_a_tool_in_one_reason_is_a_credential_skip() -> None:
+    # The order the classes are tested in, and the same call scripts/check_skips.py makes.
+    reason = "needs a TRACEX_TEST_<PROVIDER>_API_KEY, semgrep at the analyzer tool root and bubblewrap"
+    assert report_skips.classify(reason) == "credential"
+
+
+def test_the_count_in_brackets_is_the_number_of_tests(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(tmp_path, "SKIPPED [3] tests/a.py:1: OPENAI_API_KEY is not set\n"
+                     "SKIPPED [2] tests/b.py:2: needs semgrep at /tmp/sg\n")
+    assert report_skips.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert _count(out, "credential") == 3
+    assert _count(out, "tool") == 2
+    assert _count(out, "total") == 5
+
+
+def test_a_reason_nothing_matches_stays_unexplained_and_prints_its_text(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reason = "the fixture server was not reachable in time"
+    _write(tmp_path, f"SKIPPED [1] tests/test_odd.py:5: {reason}\n")
+    assert report_skips.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert _count(out, "unexplained") == 1
+    assert f"tests/test_odd.py:5: {reason}" in out
+
+
+def test_a_line_that_is_not_a_skip_is_counted_and_printed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(tmp_path, "SKIPPED [1] tests/a.py:1: live GitHub credentials not set\nsomething else entirely\n")
+    assert report_skips.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "1 line(s) that were not SKIPPED lines" in out
+    assert "something else entirely" in out
+
+
+def test_a_shard_that_skipped_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(tmp_path, "")
+    assert report_skips.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert _count(out, "total") == 0
+    assert "no test was skipped in the files that were read." in out
+
+
+def test_a_directory_with_no_artifacts_in_it(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert report_skips.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "a directory with no *.txt in it" in out
+    assert _count(out, "total") == 0
+
+
+def test_a_path_that_does_not_exist_is_a_note_and_not_a_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert report_skips.main([str(tmp_path / "no-such-dir")]) == 0
+    out = capsys.readouterr().out
+    assert "no such file or directory" in out
+    assert _count(out, "total") == 0
+
+
+def test_the_job_summary_gets_the_table_and_the_unexplained_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write(tmp_path, "SKIPPED [4] tests/a.py:1: needs semgrep at /tmp/sg\n"
+                     "SKIPPED [1] tests/b.py:2: something nobody has classified yet\n")
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert report_skips.main([str(tmp_path / "skipped.txt")]) == 0
+    text = summary.read_text(encoding="utf-8")
+    assert "| tool | 4 |" in text
+    assert "| unexplained | 1 |" in text
+    assert "`tests/b.py:2`: something nobody has classified yet" in text
