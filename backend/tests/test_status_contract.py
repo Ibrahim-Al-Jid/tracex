@@ -18,7 +18,7 @@ from tracex.intelligence.tools.dispatcher import ToolFailure
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.reviews.report import build_export
 
 SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
@@ -36,7 +36,15 @@ def _scan(env, data, key):  # noqa: F811
 def _work(eng, store):
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    return job, lambda: process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW)
+    return job, lambda: process_job(Attempt(
+                                        engine=eng,
+                                        job=job,
+                                        store=store,
+                                        reg=load_registry(),
+                                        limits=load_limits(),
+                                        tool_root=Path("/tmp/sg"),
+                                        now=NOW,
+                                    ))
 
 
 def _status(a, pid, sid):
@@ -335,8 +343,16 @@ def test_a_publish_that_loses_the_ordinal_race_fails_with_its_own_code(env):  # 
         stale = create_engine(eng.url, isolation_level="REPEATABLE READ")
         try:
             with ThreadPoolExecutor(max_workers=1) as pool:
-                pending = pool.submit(process_job, stale, job, store, load_registry(), load_limits(),
-                                      Path("/tmp/sg"), NOW)
+                attempt = Attempt(
+                              engine=stale,
+                              job=job,
+                              store=store,
+                              reg=load_registry(),
+                              limits=load_limits(),
+                              tool_root=Path("/tmp/sg"),
+                              now=NOW,
+                          )
+                pending = pool.submit(process_job, attempt)
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline and not _a_backend_is_waiting_on_a_lock(eng):
                     time.sleep(0.05)

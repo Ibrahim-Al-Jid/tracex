@@ -21,7 +21,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 CANARY = "TXCANARY-model-echo-9271"
 
@@ -45,7 +45,16 @@ def _run_zip(env, data, script, key, *, seam_kw=None, seen=None):  # noqa: F811
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     seam = SpecialistSeam(_generate_for(script, seen), RunModel("fake", "m"), share_code=True, **(seam_kw or {}))
-    state = process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW, specialists=seam)
+    state = process_job(Attempt(
+                            engine=eng,
+                            job=job,
+                            store=store,
+                            reg=load_registry(),
+                            limits=load_limits(),
+                            tool_root=Path("/tmp/sg"),
+                            now=NOW,
+                            specialists=seam,
+                        ))
     return eng, a, pid, sid, state
 
 
@@ -104,7 +113,7 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
 HTTPONLY_FIXTURE = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 from tracex.intelligence.models.contracts import GenerationResponse  # noqa: E402
-from tracex.modules.reviews import pipeline  # noqa: E402
+from tracex.modules.reviews import checkpoints, pipeline  # noqa: E402
 
 
 def _two_files(tmp_path: Path) -> Path:
@@ -146,7 +155,16 @@ def _seam(script, calls: Counter, *, raise_for=None, share_code=True):
 
 
 def _run(eng, job, store, seam):
-    return process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, specialists=seam)
+    return process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                           specialists=seam,
+                       ))
 
 
 def _stop_after(monkeypatch, allowed: int) -> list[int]:
@@ -452,14 +470,20 @@ def test_l5_a_stop_before_the_first_specialist_task_cancels_with_no_call_and_no_
 from tracex.infrastructure.jobs import leases as _leases  # noqa: E402
 
 
-def _wrap(monkeypatch, name, before):
-    real = getattr(pipeline, name)
+def _wrap(monkeypatch, name, before, module=None):
+    """Replace one step of the pipeline for the duration of a test.
+
+    The step is looked up on the module that owns it now: the static-analysis commit lives in ``reviews.checkpoints``
+    since the pipeline was decomposed, and a mutation test has to follow the behaviour rather than an old name.
+    """
+    target = module or pipeline
+    real = getattr(target, name)
 
     def wrapped(*a, **k):
         before()
         return real(*a, **k)
 
-    monkeypatch.setattr(pipeline, name, wrapped)
+    monkeypatch.setattr(target, name, wrapped)
 
 
 def _cancel_run(eng):
@@ -492,18 +516,18 @@ def test_l6_a_stale_worker_cannot_publish(fresh_db_url, tmp_path, monkeypatch):
 
 @NEEDS_TOOLS
 def test_l6_a_cancel_before_the_static_analysis_commit_wins_and_commits_nothing(fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove ``_check_not_cancelled(c, job)`` from the head of pipeline._commit_tool_results."""
+    """Mutation: remove the cancel check from the head of ``checkpoints.commit``."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    _wrap(monkeypatch, "_commit_tool_results", _cancel_run(eng))
+    _wrap(monkeypatch, "commit", _cancel_run(eng), checkpoints)
     assert _run(eng, job, store, _seam(_interp, Counter())) == "cancelled"
     assert _count(eng, "tool_runs") == 0 and _count(eng, "observations") == 0 and _count(eng, "run_checkpoints") == 0
 
 
 @NEEDS_TOOLS
 def test_l6_a_stale_worker_cannot_commit_static_analysis(fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove ``leases.require_current(c, job)`` from the head of pipeline._commit_tool_results."""
+    """Mutation: remove ``leases.require_current(c, job)`` from the head of ``checkpoints.commit``."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    _wrap(monkeypatch, "_commit_tool_results", lambda: _reclaim(eng))
+    _wrap(monkeypatch, "commit", lambda: _reclaim(eng), checkpoints)
     with pytest.raises(_leases.StaleLease):
         _run(eng, job, store, _seam(_interp, Counter()))
     assert _count(eng, "tool_runs") == 0 and _count(eng, "observations") == 0 and _count(eng, "run_checkpoints") == 0

@@ -27,7 +27,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.github_intake.client import Repository, StubGitHubClient
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 SHA = "b" * 40
@@ -88,7 +88,15 @@ def _scan_and_run(eng, store, client, headers, pid, aid) -> str:
                       headers={**headers, "Idempotency-Key": f"parity-{pid}"}).json()["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                       )) == "completed"
     body = client.get(f"/v1/projects/{pid}/scans/{sid}/report")
     assert body.status_code == 200, body.text
     return body.text

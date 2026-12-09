@@ -17,7 +17,7 @@ from tracex.intelligence.tools import dispatcher
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
 from tracex.modules.findings.identity import cluster_observations
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 REPO = repo_root()
 # Advisories in the pinned snapshot that cover lodash 4.17.20 (ranges read from the records, see SNAPSHOT.json)
@@ -130,7 +130,7 @@ def test_dependency_observations_are_separate_findings_with_order_independent_id
 
 def _run(fresh_db_url, tmp_path, fixture):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, fixture)
-    state = process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
+    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
     return eng, state
 
 

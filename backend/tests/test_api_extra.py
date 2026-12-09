@@ -21,7 +21,7 @@ from tracex.core.limits import load_limits
 from tracex.infrastructure.jobs import leases
 from tracex.intelligence.models.providers import OpenAIProvider, OpenRouterProvider
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 KEY = "TXCANARY-abcdef123456"
 
@@ -183,7 +183,15 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     sid = a.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**ha, "Idempotency-Key": "key-ex-0002"}).json()["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=Path("/tmp/sg"),
+                           now=NOW,
+                       )) == "completed"
     items = a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"]
     assert [i["weakness_id"] for i in items] == ["WK-001"]
     f = items[0]
@@ -268,7 +276,7 @@ def _publish_and_ordinal(env, cl, h, project_id: str, asset_id: str, key: str) -
     cl.post(f"/v1/projects/{project_id}/scans", json={"asset_id": asset_id}, headers={**h, "Idempotency-Key": key})
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW)
+    process_job(Attempt(engine=eng, job=job, store=store, reg=reg, limits=limits, tool_root=Path("/tmp/sg"), now=NOW))
     with eng.connect() as c:
         return c.execute(text("SELECT ordinal FROM reports WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
 

@@ -18,7 +18,7 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 TOOL_ROOT = Path("/tmp/sg")
@@ -70,7 +70,7 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
 
 def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    state = process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
+    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
     assert state == "completed"
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
@@ -108,7 +108,15 @@ def test_a_real_scan_keeps_the_code_block_in_the_stored_report(fresh_db_url, tmp
     removes. This runs the pipeline end to end and reads the stored body, which is what the report and its PDF render.
     """
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                       )) == "completed"
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
     finding = rep["findings"][0]
@@ -125,7 +133,15 @@ def test_a_real_scan_keeps_the_code_block_in_the_stored_report(fresh_db_url, tmp
 
 def test_clean_fixture_has_no_findings_but_coverage(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "clean")
-    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                       )) == "completed"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM findings")).scalar_one() == 0
         # one record per registered capability: WK-001 executed, the package.json checks not applicable, and the
@@ -139,7 +155,15 @@ def test_cancelled_run_is_not_published(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     with eng.begin() as c:
         c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now()"))
-    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "cancelled"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                       )) == "cancelled"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 0
         assert c.execute(text("SELECT state FROM jobs")).scalar_one() == "cancelled"
@@ -150,7 +174,7 @@ def test_stale_worker_cannot_publish(fresh_db_url, tmp_path):
     with eng.begin() as c:
         leases.claim_next(c, "w2", datetime(2026, 1, 1, 1, tzinfo=UTC), 60)  # reclaimed
     with pytest.raises(leases.StaleLease):
-        process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
+        process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 0
 
@@ -190,7 +214,15 @@ def test_semgrep_memory_starvation_is_reported_with_its_cause(tmp_path) -> None:
 def test_two_distinct_problems_in_one_file_are_two_findings_with_stable_identity(fresh_db_url, tmp_path):
     fixture = Path(__file__).parent / "fixtures" / "pipeline" / "two_sessions"
     eng, w, store, job = _setup(fresh_db_url, tmp_path, str(fixture))
-    assert process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                       )) == "completed"
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
         assert len(rep["findings"]) == 2

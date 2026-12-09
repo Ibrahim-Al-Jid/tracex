@@ -32,6 +32,48 @@ STAGE_LABELS = dict(STAGES)
 STAGE_STATES = ("queued", "running", "completed", "skipped", "failed", "cancelled")
 TERMINAL_STAGE_STATES = ("completed", "skipped", "failed", "cancelled")
 
+# What a stage may become, from where. A stage is created `queued`, it runs, and it ends once. The table governs open
+# stages, and :func:`move` refuses what it does not allow instead of quietly doing nothing, which is what a caller that
+# had lost track of a run used to look like.
+#
+# | from    | to                                     | actor    | fence                         | effect                       |
+# | queued  | running, completed, skipped, failed,   | worker   | the claim, in its transaction | started_at on `running`; a   |
+# |         | cancelled                              |          |                               | one-transaction stage ends   |
+# | running | completed, skipped, failed, cancelled  | worker   | the claim, in its transaction | ended_at set, reason recorded|
+# | an end  | itself, or running                     | either   | the same one                  | nothing: the first end stands|
+# | an end  | anything else                          | none     | n/a                           | refused                      |
+#
+# Two moves are settled before the table is consulted, because neither is a transition. Sending a stage to the state it
+# is already in writes nothing: that is a retried write, or an attempt re-entering a stage it has just started. Sending a
+# finished stage to `running` writes nothing either: that is a resumed attempt carrying on past work an earlier attempt
+# already committed, and the row keeps the ending it has. Sending a finished stage anywhere else is refused. This is why
+# every end state shows an empty set below: an end never moves, it is only ever re-entered.
+#
+# `queued` may go straight to `completed` because the report stage is written in the transaction that publishes it: it
+# never has an interval in which it is running, and giving it one would change what the status view shows for a
+# finished scan. The moves the table refuses are the ones that mean a caller is wrong: going backwards, and rewriting a
+# stage that has already ended.
+#
+# Both writers reach the rule: the API cancels a run's open stages when its owner stops the run, and the worker moves
+# them as it works. A stage move emits no audit event; what a customer sees is the status view derived from these rows
+# (:mod:`tracex.modules.reviews.status`), and the audit trail records the actions that caused a move, not the row.
+STAGE_TRANSITIONS: dict[str, frozenset[str]] = {
+    "queued": frozenset({"running", "completed", "skipped", "failed", "cancelled"}),
+    "running": frozenset({"completed", "skipped", "failed", "cancelled"}),
+    "completed": frozenset(),
+    "skipped": frozenset(),
+    "failed": frozenset(),
+    "cancelled": frozenset(),
+}
+
+
+class IllegalTransition(RuntimeError):
+    """A caller asked a stage to move somewhere its state does not allow.
+
+    Not a domain error: no request can cause one. It means the code driving a run disagrees with the row, and the right
+    answer is to stop before writing a state nobody meant.
+    """
+
 
 def queue(c: Connection, project_id: Any, run_id: Any) -> None:
     """Create every stage as queued, when a scan is created.
@@ -55,7 +97,35 @@ def ensure(c: Connection, project_id: Any, run_id: Any) -> None:
 
 def move(c: Connection, project_id: Any, run_id: Any, stage_id: str, state: str, now: datetime,
          reason: str | None = None) -> None:
-    """Move one stage row. Only a stage that has not finished moves, so a finished stage is never rewritten."""
+    """Move one stage row, through an allowed transition only.
+
+    A stage that has not finished moves when :data:`STAGE_TRANSITIONS` allows it. A stage that has finished is never
+    rewritten: sending it to the state it is already in does nothing, so a retry is safe, and sending it anywhere else
+    raises, because that is a caller disagreeing with the row. A run with no row for the stage has nothing to move;
+    :func:`ensure` is what creates the rows.
+    """
+    if stage_id not in STAGE_IDS:
+        raise IllegalTransition(f"unknown stage {stage_id!r}")
+    if state not in STAGE_STATES:
+        raise IllegalTransition(f"unknown stage state {state!r}")
+    current = list(c.execute(
+        text("SELECT state FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:g"),
+        {"p": project_id, "r": run_id, "g": stage_id}).scalars())
+    if not current:
+        return
+    if all(was == state for was in current):
+        return  # already where it is being sent: a retried write, or an attempt re-entering a stage it just started
+    open_states = [was for was in current if was not in TERMINAL_STAGE_STATES]
+    if not open_states:
+        if state == "running":
+            # A resumed attempt re-enters a stage whose work an earlier attempt already committed. The row keeps the
+            # ending it has and this attempt carries on past it; there is nothing to reopen and nothing to rewrite.
+            return
+        raise IllegalTransition(
+            f"stage {stage_id!r} finished as {sorted(set(current))} and cannot move to {state!r}")
+    for was in open_states:
+        if state not in STAGE_TRANSITIONS[was]:
+            raise IllegalTransition(f"stage {stage_id!r} cannot move from {was!r} to {state!r}")
     terminal = state in TERMINAL_STAGE_STATES
     c.execute(
         text("UPDATE stage_runs SET state=:s, reason=:re, started_at=CASE WHEN :s IN ('queued') THEN started_at "
@@ -88,10 +158,36 @@ def fail_open(c: Connection, project_id: Any, run_id: Any, now: datetime,
 
 def fail_and_skip(c: Connection, project_id: Any, run_id: Any, failed_stage: str, now: datetime,
                   reason: str | None) -> None:
-    """Fail the stage that broke and skip every later one, so the run says what was not attempted."""
-    move(c, project_id, run_id, failed_stage, "failed", now, reason)
+    """Fail the stage that broke and skip every later one, so the run says what was not attempted.
+
+    A stage that has already ended is left exactly as it ended. That is the resumed-attempt case: a checkpoint
+    mismatch is found in a stage an earlier attempt had already completed, so the stage genuinely completed and what
+    failed is this attempt, which the run carries. Rewriting that stage is the one move the table refuses, and the
+    refusal is right - but it must not become the answer, because this runs inside the caller's failure transaction:
+    an exception here rolls back the run's own failed state and turns the verdict into a crash escaping the pipeline.
+    Before the table existed this move was a silent no-op, which is why the old code only appeared to work.
+    """
+    already_ended = c.execute(
+        text("SELECT state FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:g"),
+        {"p": project_id, "r": run_id, "g": failed_stage}).scalar()
+    if already_ended not in TERMINAL_STAGE_STATES:
+        move(c, project_id, run_id, failed_stage, "failed", now, reason)
     for stage_id in STAGE_IDS[STAGE_IDS.index(failed_stage) + 1:]:
         move(c, project_id, run_id, stage_id, "skipped", now, "upstream_failed")
+
+
+def skip_open(c: Connection, project_id: Any, run_id: Any, now: datetime, reason: str) -> None:
+    """Skip every stage that has not finished.
+
+    The backstop after a failure: whatever is still queued or running when a run ends is skipped, so a terminal run
+    never shows work that is waiting. A stage that already finished keeps its own ending and is left alone.
+    """
+    open_ids = set(c.execute(
+        text("SELECT stage_id FROM stage_runs WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
+        {"p": project_id, "r": run_id}).scalars())
+    for stage_id in STAGE_IDS:
+        if stage_id in open_ids:
+            move(c, project_id, run_id, stage_id, "skipped", now, reason)
 
 
 def rows(c: Connection, project_id: Any, run_id: Any) -> list[Any]:

@@ -23,7 +23,7 @@ from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.registry import config_digest, load_registry
 from tracex.modules.identity import sessions
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 TOOL_ROOT = Path("/tmp/sg")
@@ -162,7 +162,15 @@ def test_full_flow_through_api_worker_and_back(env):
     sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-e2e-001"}).json()["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=Path("/tmp/sg"),
+                           now=NOW,
+                       )) == "completed"
     assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "completed"
     rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert [f["weakness_id"] for f in rep["findings"]] == ["WK-001"]
@@ -183,7 +191,7 @@ def test_a_scan_records_the_config_it_ran_with(env):
     cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-man-0001"})
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW) == "completed"
+    assert process_job(Attempt(engine=eng, job=job, store=store, reg=reg, limits=limits, tool_root=Path("/tmp/sg"), now=NOW)) == "completed"
     with eng.connect() as c:
         manifest = c.execute(text("SELECT config_digest FROM run_manifests WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
         runs = c.execute(text("SELECT tool_id, config_digest FROM tool_runs WHERE run_id=:r"), {"r": job.run_id}).all()
@@ -209,7 +217,7 @@ def test_the_report_names_the_artifact_version_the_scan_read(env):
     sid = cl.get(f"/v1/projects/{pid}/scans").json()["items"][0]["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW) == "completed"
+    assert process_job(Attempt(engine=eng, job=job, store=store, reg=reg, limits=limits, tool_root=Path("/tmp/sg"), now=NOW)) == "completed"
     rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     with eng.connect() as c:
         published = c.execute(text("SELECT artifact_version_id FROM source_snapshots WHERE project_id=:p"),
@@ -234,7 +242,7 @@ def test_the_report_carries_the_manifest_the_run_was_configured_with(env):
     sid = cl.get(f"/v1/projects/{pid}/scans").json()["items"][0]["scan_id"]
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, reg, limits, Path("/tmp/sg"), NOW) == "completed"
+    assert process_job(Attempt(engine=eng, job=job, store=store, reg=reg, limits=limits, tool_root=Path("/tmp/sg"), now=NOW)) == "completed"
     rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     with eng.connect() as c:
         row = c.execute(text("SELECT id, schema_version, classifier_version, versions, budgets, config_digest "
@@ -266,7 +274,15 @@ def test_blueprint_read_endpoints_and_rename(env):
     assert cl.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["state"] == "queued"
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    assert process_job(eng, job, store, load_registry(), load_limits(), Path("/tmp/sg"), NOW) == "completed"
+    assert process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=Path("/tmp/sg"),
+                           now=NOW,
+                       )) == "completed"
     fs = cl.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"]
     eid = fs[0]["evidence"][0]["id"]
     ev = cl.get(f"/v1/projects/{pid}/scans/{sid}/evidence/{eid}").json()

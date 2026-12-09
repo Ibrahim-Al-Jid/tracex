@@ -22,7 +22,8 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.intelligence.tools.dispatcher import run_registered_tool
 from tracex.intelligence.tools.registry import load_registry
-from tracex.modules.reviews.pipeline import assemble_rule_dir, process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
+from tracex.modules.reviews.planning import assemble_rule_dir
 
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason="needs semgrep at /tmp/sg (see docs/foundation) and bubblewrap")
@@ -58,7 +59,7 @@ def _run_zip(fresh_db_url, tmp_path, files: dict[str, str]):  # type: ignore[no-
                        "VALUES (:p,:a,:k,:v,:d,:s)"),
                   {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
         job = leases.claim_next(c, "w1", NOW, 60)
-    state = process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW)
+    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
         cov = {r.check_id: (r.state, r.reason, r.eligible_count, r.reviewed_count)

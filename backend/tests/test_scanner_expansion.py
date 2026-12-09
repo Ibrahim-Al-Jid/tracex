@@ -15,7 +15,7 @@ from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
 from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
-from tracex.modules.reviews import pipeline
+from tracex.modules.reviews import pipeline, planning
 
 
 @pytest.mark.parametrize(("filename", "content"), [
@@ -61,7 +61,7 @@ def test_registered_framework_fixtures_through_semgrep(tmp_path, state):
     with tempfile.TemporaryDirectory() as d:  # the rules of exactly these checks, as the pipeline assembles them
         scan = run_registered_tool(reg, "semgrep", tmp_path, TOOL_ROOT, load_limits(),
                                    targets=plan.targets,
-                                   rules_dir=pipeline.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
+                                   rules_dir=planning.assemble_rule_dir(reg, [cap["id"] for cap in caps], Path(d)))
     assert not scan.notes
     assert {obs["rule_id"] for obs in scan.observations} == ({cap["rule_id"] for cap in caps} if state == "positive" else set())
 
@@ -107,7 +107,17 @@ def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_d
         return real_tool(reg, tool_id, *args, **kwargs)
 
     monkeypatch.setattr(pipeline, "run_registered_tool", fail_internal)
-    assert pipeline.process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, parallelism=2) == "partial"
+    attempt = pipeline.Attempt(
+                  engine=eng,
+                  job=job,
+                  store=store,
+                  reg=load_registry(),
+                  limits=load_limits(),
+                  tool_root=TOOL_ROOT,
+                  now=NOW,
+                  parallelism=2,
+              )
+    assert pipeline.process_job(attempt) == "partial"
     report = _report(eng)
     assert [f["weakness_id"] for f in report["findings"]] == ["WK-001"]
     assert report["coverage"]["counts"]["failed"] == 3

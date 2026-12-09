@@ -21,7 +21,7 @@ from tracex.intelligence.agents.runtime import RunModel
 from tracex.intelligence.models.contracts import GenerationResponse
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews.analysis import SpecialistSeam
-from tracex.modules.reviews.pipeline import process_job
+from tracex.modules.reviews.pipeline import Attempt, process_job
 
 #: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
 #: reviewer has two units to resume through, which is what this file is about.
@@ -48,7 +48,16 @@ def _rows(eng, run_id=None):
 
 
 def _run(eng, job, store, seam):
-    return process_job(eng, job, store, load_registry(), load_limits(), TOOL_ROOT, NOW, specialists=seam)
+    return process_job(Attempt(
+                           engine=eng,
+                           job=job,
+                           store=store,
+                           reg=load_registry(),
+                           limits=load_limits(),
+                           tool_root=TOOL_ROOT,
+                           now=NOW,
+                           specialists=seam,
+                       ))
 
 
 @NEEDS_TOOLS

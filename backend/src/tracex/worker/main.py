@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import signal
 import socket
 import threading
 import time
@@ -29,6 +31,16 @@ from tracex.modules.reviews.analysis import SpecialistSeam
 
 log = logging.getLogger("tracex.worker")
 
+# Asked for by SIGTERM. A worker that has one is on its way out: it claims nothing new, and the job in its hands is
+# allowed to finish, because its lease is what hands that job to another worker if this process does not get there.
+_shutdown = threading.Event()
+
+
+def request_shutdown(signum: int, _frame: object) -> None:
+    """SIGTERM: stop claiming, finish the run in hand, and leave the lease to decide the rest."""
+    log.info("shutdown requested", extra={"fields": {"signal": signum}})
+    _shutdown.set()
+
 
 class SeamFactory:
     """The per-run seam the pipeline dispatches model work with (D3/D4/D5).
@@ -47,11 +59,15 @@ class SeamFactory:
 
 
 def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: Callable[[], datetime],
-                   stop: threading.Event, interval: float) -> None:
+                   stop: threading.Event, interval: float, on_lost: Callable[[], None] | None = None) -> None:
     """Renew the claim every ``interval`` seconds until ``stop`` is set. A lost lease ends this; anything else retries.
 
     Returning on any exception used to end the renewal for the rest of the run, so one transient database error lapsed
     the lease, another worker legitimately reclaimed the job and ran it again, and this worker kept working on it too.
+
+    ``on_lost`` is called when the claim is gone. The run itself is not this thread's to end: the writes of an attempt
+    that lost its claim are refused by the fence anyway, so all that is left to stop is the work. What the attempt
+    leaves behind is what it had already committed, which is what the next owner finds.
     """
     while not stop.wait(interval):
         try:
@@ -59,6 +75,8 @@ def keep_the_lease(engine: Engine, job: leases.ClaimedJob, limits: Limits, now: 
                 leases.heartbeat(c, job, now(), limits.lease_seconds)
         except leases.StaleLease:
             log.warning("heartbeat lost for job %s: the claim is no longer ours", job.job_id)
+            if on_lost is not None:
+                on_lost()
             return
         except Exception:  # noqa: BLE001 - one bad answer from the database is not a lost lease
             log.warning("heartbeat failed for job %s; retrying in %.0fs", job.job_id, interval, exc_info=True)
@@ -100,20 +118,32 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
     # The lease is short on purpose (a crashed worker must not hold a job). A long run therefore has to keep
     # renewing it, or another worker legitimately reclaims the job and runs it twice.
     stop = threading.Event()
+    lost = threading.Event()
     interval = leases.renewal_interval(limits.lease_seconds, limits.heartbeat_stale_seconds)
 
     def beat() -> None:
-        keep_the_lease(engine, job, limits, now, stop, interval)
+        keep_the_lease(engine, job, limits, now, stop, interval, on_lost=lost.set)
 
     beat_thread = threading.Thread(target=beat, name="lease-heartbeat", daemon=True)
     beat_thread.start()
     started = time.monotonic()
     outcome = "error"
     try:
-        result = pipeline.process_job(engine, job, store, load_registry(), limits, Path(settings.analyzer_tool_root),
-                                      now(), specialists=specialists, clock=now, seam_for=seam_for,
-                                      parallelism=settings.analyzer_parallelism,
-                                      tool_cache=settings.tool_cache_enabled)
+        result = pipeline.process_job(pipeline.Attempt(
+                                          engine=engine,
+                                          job=job,
+                                          store=store,
+                                          reg=load_registry(),
+                                          limits=limits,
+                                          tool_root=Path(settings.analyzer_tool_root),
+                                          now=now(),
+                                          specialists=specialists,
+                                          clock=now,
+                                          seam_for=seam_for,
+                                          parallelism=settings.analyzer_parallelism,
+                                          tool_cache=settings.tool_cache_enabled,
+                                          should_stop=lost.is_set,
+                                      ))
         outcome = "done"
         return result
     finally:
@@ -121,6 +151,44 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
         request_id_var.set("-")
         stop.set()
         beat_thread.join(timeout=5.0)
+        if beat_thread.is_alive():
+            # The thread is a daemon and stops renewing as soon as it returns from the call it is in, so this is a
+            # slow database call, not a lease that outlives the run. Said out loud because it is the one way a
+            # heartbeat can outlive the attempt that started it.
+            log.warning("the heartbeat for job %s did not stop within 5s", job.job_id)
+
+
+def worker_identity() -> str:
+    """Who holds a claim, as ``jobs.leased_by`` records it.
+
+    The host name alone named a host, not a worker: two worker processes on one host wrote the same value, so the row
+    could not say which of them was working. Nothing decides anything by this value (the claim is the lease generation),
+    so adding the process id changes no behaviour and only makes the record mean what it says.
+    """
+    return f"{socket.gethostname()}:{os.getpid()}"
+
+
+def serve(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore, worker_id: str,
+          seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None,
+          once: Callable[..., str | None] | None = None) -> None:
+    """Claim and run jobs until a shutdown is asked for.
+
+    The idle wait is the shutdown event's own, so an idle worker stops the moment it is asked to instead of after the
+    current sleep. A stop that arrives during a run takes effect at the next claim, which is what the plan's graceful
+    SIGTERM asks for: the heartbeat is stopped and joined by ``run_once``'s ``finally``, and the lease covers a process
+    that does not reach its next claim.
+    """
+    # Resolved here, not as a default argument: the entrypoint has to stay replaceable, and a default would freeze the
+    # function this module held when it was imported.
+    once = run_once if once is None else once
+    while not _shutdown.is_set():
+        try:
+            if once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:
+                _shutdown.wait(2.0)
+        except Exception:  # noqa: BLE001 - one bad iteration must not stop the worker
+            log.error("worker iteration failed", exc_info=True)
+            _shutdown.wait(5.0)
+    log.info("worker stopped", extra={"fields": {"worker_id": worker_id}})
 
 
 def main() -> None:
@@ -133,16 +201,11 @@ def main() -> None:
         idle_in_transaction_timeout_ms=settings.idle_in_transaction_timeout_ms,
     )
     store = LocalObjectStore(settings.object_store_dir)
-    limits, worker_id = load_limits(), f"{socket.gethostname()}"
+    limits, worker_id = load_limits(), worker_identity()
     # The model layer is wired here, once: every scan this worker runs dispatches through its own pinned connection.
     seam_for = SeamFactory(engine, wiring.build_gateway(engine, settings, limits))
-    while True:
-        try:
-            if run_once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:
-                time.sleep(2.0)
-        except Exception:  # noqa: BLE001
-            log.error("worker iteration failed", exc_info=True)
-            time.sleep(5.0)
+    signal.signal(signal.SIGTERM, request_shutdown)
+    serve(engine, settings, limits, store, worker_id, seam_for=seam_for)
 
 
 if __name__ == "__main__":

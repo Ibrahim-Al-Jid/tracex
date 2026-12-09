@@ -82,9 +82,16 @@ def _tree_digest(root: Path) -> str | None:
 
 
 def _code_digest(repo: Path) -> str:
-    files = sorted((repo / "analyzer-runtime" / "runner").glob("*.py")) + sorted(
-        (repo / "backend" / "src" / "tracex" / "intelligence" / "tools").glob("*.py"))
-    return _sha(_canon([[p.name, _sha(p.read_bytes())] for p in files]))
+    """The code the analyzers themselves run, which no project archive can tell us about.
+
+    Recursive on purpose. A one-level glob keys the cache on whatever happens to sit at the top of these two
+    directories, so a module moved into a subpackage would leave the key without anything saying so, and every result
+    cached before the move would still look current. The path is in the key as well as the content, because two files
+    can share a name in different subpackages.
+    """
+    roots = (repo / "analyzer-runtime" / "runner", repo / "backend" / "src" / "tracex" / "intelligence" / "tools")
+    files = sorted(p for root in roots for p in root.rglob("*.py"))
+    return _sha(_canon([[p.relative_to(repo).as_posix(), _sha(p.read_bytes())] for p in files]))
 
 
 def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str, limits: Limits,
