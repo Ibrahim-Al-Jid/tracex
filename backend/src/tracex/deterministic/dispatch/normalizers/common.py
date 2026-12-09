@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tracex.intelligence.tools.failure import NON_FATAL_TOOL_ERRORS, ToolFailure
+from tracex.deterministic.dispatch.failure import NON_FATAL_TOOL_ERRORS, ToolFailure
 
 
 def _entry_type(entry: dict[str, Any]) -> str | None:

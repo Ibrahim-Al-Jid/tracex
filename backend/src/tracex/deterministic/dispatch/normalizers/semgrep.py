@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tracex.intelligence.tools.normalizers.common import _strip_src
+from tracex.deterministic.dispatch.normalizers.common import _strip_src
 
 
 def _semgrep(data: dict[str, Any], tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:

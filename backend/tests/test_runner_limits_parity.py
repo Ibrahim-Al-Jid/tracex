@@ -12,7 +12,7 @@ from pathlib import Path
 
 from tracex.core.limits import load_limits
 from tracex.intelligence.tools.execution import runner_limits
-from tracex.intelligence.tools.failure import ToolFailure, classify_failure
+from tracex.deterministic.dispatch.failure import ToolFailure, classify_failure
 from tracex.modules.reviews import status
 
 ROOT = Path(__file__).resolve().parents[2]

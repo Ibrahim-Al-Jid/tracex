@@ -13,8 +13,8 @@ import pytest
 
 from tracex.core.limits import load_limits
 from tracex.intelligence.tools import execution
-from tracex.intelligence.tools.failure import ToolFailure
-from tracex.intelligence.tools.normalizers import _tool_error_notes
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.dispatch.normalizers import _tool_error_notes
 
 RUNNER = """
 import json, pathlib, sys

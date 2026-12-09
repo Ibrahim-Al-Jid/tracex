@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from tracex.intelligence.tools.failure import ToolFailure
-from tracex.intelligence.tools.normalizers.common import _strip_src
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.dispatch.normalizers.common import _strip_src
 
 
 def _trivy(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:

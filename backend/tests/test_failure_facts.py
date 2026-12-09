@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from tracex.intelligence.tools import execution
-from tracex.intelligence.tools.failure import STDERR_CLASSES, core_exit, failure_facts, stderr_class
+from tracex.deterministic.dispatch.failure import STDERR_CLASSES, core_exit, failure_facts, stderr_class
 
 SEMGREP_CORE_EXIT = "Semgrep failed: semgrep-core exited with 137 while scanning /work/src/app.js"
 SEMGREP_CODE = ("Traceback (most recent call last):\n  ...\n"
@@ -57,7 +57,7 @@ def test_a_run_whose_stderr_names_no_code_carries_no_core_exit() -> None:
 
 
 def test_the_word_after_core_exited_with_is_kept_short_and_nothing_else_is() -> None:
-    from tracex.intelligence.tools.failure import ToolFailure, core_exit_word, failure_words
+    from tracex.deterministic.dispatch.failure import ToolFailure, core_exit_word, failure_words
 
     assert core_exit_word("rpc subprocess failed: semgrep-core exited with signal 9 while reading /work/secret.js") == ("signal", 9)
     assert core_exit_word("semgrep-core exited with SIGKILL") == ("sigkill", None)
@@ -77,7 +77,7 @@ def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkey
     import pytest
 
     from tracex.core.limits import load_limits, repo_root
-    from tracex.intelligence.tools.failure import ToolFailure
+    from tracex.deterministic.dispatch.failure import ToolFailure
     from tracex.intelligence.tools.registry import load_registry
 
     class _Proc:
@@ -102,7 +102,7 @@ def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkey
 
 
 def test_the_shape_after_core_exited_with_is_numbers_only() -> None:
-    from tracex.intelligence.tools.failure import core_exit_shape
+    from tracex.deterministic.dispatch.failure import core_exit_shape
 
     assert core_exit_shape("x semgrep-core exited with") == {"core_exit_after_len": 0, "core_exit_after_class": 0}
     assert core_exit_shape("semgrep-core exited with: /work/secret.js")["core_exit_after_class"] == 3

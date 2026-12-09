@@ -20,7 +20,8 @@ from tests.test_api_flow import zip_bytes
 from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401  the API world these tests drive
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import execution, failure
+from tracex.intelligence.tools import execution
+from tracex.deterministic.dispatch import failure
 from tracex.modules.reviews import pipeline
 
 SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"

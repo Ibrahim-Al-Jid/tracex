@@ -9,12 +9,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from tracex.intelligence.tools.normalizers.common import _tool_error_notes as _tool_error_notes
-from tracex.intelligence.tools.normalizers.gitleaks import _gitleaks
-from tracex.intelligence.tools.normalizers.internal import _internal
-from tracex.intelligence.tools.normalizers.osv import _osv
-from tracex.intelligence.tools.normalizers.semgrep import _semgrep
-from tracex.intelligence.tools.normalizers.trivy import _trivy
+from tracex.deterministic.dispatch.normalizers.common import _tool_error_notes as _tool_error_notes
+from tracex.deterministic.dispatch.normalizers.gitleaks import _gitleaks
+from tracex.deterministic.dispatch.normalizers.internal import _internal
+from tracex.deterministic.dispatch.normalizers.osv import _osv
+from tracex.deterministic.dispatch.normalizers.semgrep import _semgrep
+from tracex.deterministic.dispatch.normalizers.trivy import _trivy
 
 # One normalizer per registered tool: raw tool output -> (observations, scanned paths). The pipeline never sees raw output.
 NORMALIZERS: dict[str, Callable[[Any, dict[str, Any]], tuple[list[dict[str, Any]], list[str]]]] = {

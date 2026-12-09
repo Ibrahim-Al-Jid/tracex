@@ -21,12 +21,12 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tracex.core.limits import Limits, repo_root
-from tracex.intelligence.tools.failure import (
+from tracex.deterministic.dispatch.failure import (
     ToolCancelled,
     ToolFailure,
     classify_failure,
 )
-from tracex.intelligence.tools.normalizers import NORMALIZERS, _tool_error_notes
+from tracex.deterministic.dispatch.normalizers import NORMALIZERS, _tool_error_notes
 from tracex.intelligence.tools.registry import Registry
 from tracex.modules.dependencies.lockfiles import is_lockfile
 

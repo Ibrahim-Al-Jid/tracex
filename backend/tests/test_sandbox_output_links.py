@@ -12,7 +12,8 @@ from types import SimpleNamespace
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import execution, failure
+from tracex.intelligence.tools import execution
+from tracex.deterministic.dispatch import failure
 
 LINKING_RUNNER = """
 import json, os, pathlib, sys

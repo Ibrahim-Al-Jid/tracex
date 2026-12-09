@@ -10,8 +10,8 @@ import pytest
 from tracex.core.limits import load_limits
 from tracex.intelligence.tools import execution
 from tracex.intelligence.tools.execution import run_registered_tool
-from tracex.intelligence.tools.failure import ToolFailure
-from tracex.intelligence.tools.normalizers import NORMALIZERS
+from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.dispatch.normalizers import NORMALIZERS
 from tracex.intelligence.tools.registry import load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
