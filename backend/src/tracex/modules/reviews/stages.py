@@ -32,8 +32,8 @@ STAGE_LABELS = dict(STAGES)
 STAGE_STATES = ("queued", "running", "completed", "skipped", "failed", "cancelled")
 TERMINAL_STAGE_STATES = ("completed", "skipped", "failed", "cancelled")
 
-# What a stage may become, from where. A stage is created `queued`, it runs, and it ends once. This table is the whole
-# rule, and :func:`move` refuses what it does not allow instead of quietly doing nothing, which is what a caller that
+# What a stage may become, from where. A stage is created `queued`, it runs, and it ends once. The table governs open
+# stages, and :func:`move` refuses what it does not allow instead of quietly doing nothing, which is what a caller that
 # had lost track of a run used to look like.
 #
 # | from    | to                                     | actor    | fence                         | effect                       |
@@ -42,6 +42,12 @@ TERMINAL_STAGE_STATES = ("completed", "skipped", "failed", "cancelled")
 # | running | completed, skipped, failed, cancelled  | worker   | the claim, in its transaction | ended_at set, reason recorded|
 # | an end  | itself, or running                     | either   | the same one                  | nothing: the first end stands|
 # | an end  | anything else                          | none     | n/a                           | refused                      |
+#
+# Two moves are settled before the table is consulted, because neither is a transition. Sending a stage to the state it
+# is already in writes nothing: that is a retried write, or an attempt re-entering a stage it has just started. Sending a
+# finished stage to `running` writes nothing either: that is a resumed attempt carrying on past work an earlier attempt
+# already committed, and the row keeps the ending it has. Sending a finished stage anywhere else is refused. This is why
+# every end state shows an empty set below: an end never moves, it is only ever re-entered.
 #
 # `queued` may go straight to `completed` because the report stage is written in the transaction that publishes it: it
 # never has an interval in which it is running, and giving it one would change what the status view shows for a
