@@ -51,12 +51,15 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
 
 ### What a green run does not prove
 
-- **A skip is only as good as the gate that reads it.** `scripts/check_skips.py` fails a shard when a skip reason names
-  semgrep, osv-scanner, bubblewrap, bwrap or `/tmp/sg`, and counts everything else without failing. An unconditional
-  skip, a platform skip, or a skip for a tool the list does not name passes the shard and the aggregate. That is the
-  failure recorded in [the CI record](records/ci-failures/2026-12-07-tool-tests-that-never-ran.md), and the
-  record's own reason for not fixing it by extending the list by hand is that a hand-written list of tools in the
-  workflow is the shape of the bug. Still open.
+- **A skip is only as good as the gate that reads it.** `scripts/check_skips.py` fails a shard when a skip reason's class
+  is `tool`, and it takes that class from `scripts/report_skips.py` rather than keeping a list of its own, so the gate and
+  the report cannot read one skip two ways. The rest still passes the shard: a credential skip is expected in CI, and a
+  platform skip, a version skip and a reason nothing matches (`unexplained`) are counted and allowed. That is the
+  remaining half of the failure recorded in
+  [the CI record](records/ci-failures/2026-12-07-tool-tests-that-never-ran.md), and the record's own reason for not
+  fixing it by extending a list by hand is that a hand-written list of tools in the workflow is the shape of the bug.
+  Narrowed on 9 December: one classifier now serves both scripts, and its tool pattern names every binary the tree asks
+  for. Still open for a reason that matches no class at all.
 - **`skip-report` is a report, not a gate.** It downloads the four shards' skip lists and runs
   `scripts/report_skips.py`, which prints every skip with its file, line and reason and classifies each as credential,
   platform, version, tool or unexplained. A reason nothing matches is printed as unexplained with its raw text rather

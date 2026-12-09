@@ -51,11 +51,12 @@ endpoint and the two settings name nothing). The integration owners decide wheth
 
 ## Items carried to BE-CLEAN, 9 December 2026
 
-Named here because no other list exists in the tree. None is changed in this stage.
+Named here because no other list exists in the tree. None is changed in this stage; the first row was fixed afterwards,
+in `7a4cc5f`.
 
 | Item | Where | Disposition |
 |---|---|---|
-| `check_skips.py` files one credential skip under "other" because its pattern list lacks the wording | `scripts/check_skips.py`; evidence `docs/testing/skip-guards.md` and `test_the_report_and_the_gate_differ_on_exactly_one_known_reason` in `backend/tests/test_report_skips.py` | fix the gate with approval; held |
+| `check_skips.py` files one credential skip under "other" because its pattern list lacks the wording | `scripts/check_skips.py`; evidence `docs/testing/skip-guards.md` and `test_the_report_and_the_gate_classify_every_reason_the_same_way` in `backend/tests/test_report_skips.py` | fixed in `7a4cc5f`: the gate asks `scripts/report_skips.py` for the class; before 22 credential / 0 tool / 1 other, after 23 / 0 / 0 |
 | Duplicate: the same cancelled-run query and raise | `backend/src/tracex/modules/reviews/recovery.py:42` `require_not_cancelled` and `backend/src/tracex/intelligence/orchestration/units.py:97` `_check_run_open` | consolidate in BE-CLEAN; crosses both lanes |
 | Duplicate: `file_sha256` defined twice | `backend/src/tracex/modules/reviews/snippets.py:66` and `backend/src/tracex/intelligence/tools/registry.py:217` | consolidate in BE-CLEAN; crosses both lanes |
 | Write-only attribute `_header_height` | `backend/src/tracex/modules/reviews/report_pdf.py:705, 716, 730` | named finding, no change |
