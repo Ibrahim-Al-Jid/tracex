@@ -1,0 +1,24 @@
+{
+  "id": "WK-031",
+  "name": "CSRF protection switched off on a view",
+  "cwe": [
+    "CWE-352"
+  ],
+  "family": "configuration",
+  "default_severity": "medium",
+  "description": "A view is exempted from cross-site request forgery protection, so a form post from another site is accepted.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-031.csrf-protection-disabled"
+  ],
+  "capability_refs": [
+    "CAP-WK-031-csrf-protection-disabled"
+  ],
+  "remediation": "Keep the protection on the view and send the token with the request, or require a method that the browser cannot post cross-site without a preflight.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

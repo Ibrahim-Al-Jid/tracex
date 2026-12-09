@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-035.weak-tls-protocol
+    languages: [python]
+    severity: WARNING
+    message: "A context is built on a protocol constant for a TLS version that is no longer considered safe. (WK-035, CWE-327)."
+    metadata:
+      weakness_id: WK-035
+      cwe: ["CWE-327"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'ssl.PROTOCOL_TLSv1'
+      - pattern: 'ssl.PROTOCOL_TLSv1_1'
+      - pattern: 'ssl.PROTOCOL_SSLv3'
+      - pattern: 'ssl.PROTOCOL_SSLv2'

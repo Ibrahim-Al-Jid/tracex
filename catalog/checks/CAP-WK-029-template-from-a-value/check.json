@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-029-template-from-a-value",
+  "version": "1",
+  "weakness_id": "WK-029",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-029-template-from-a-value.yml": "sha256:859ffb1088c034a110d1e70a09d1456f2eb529e7f2fe5b46e2f950a67bf1f720"
+  },
+  "rule_id": "tracex.wk-029.template-from-a-value",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a template compiled from a string at run time is detected. A template name built from a value, which is a different defect, is outside this check."
+  ]
+}

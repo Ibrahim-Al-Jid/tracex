@@ -1,0 +1,12 @@
+rules:
+  - id: tracex.wk-031.csrf-protection-disabled
+    languages: [python]
+    severity: WARNING
+    message: "A view is exempted from cross-site request forgery protection, so a form post from another site is accepted. (WK-031, CWE-352)."
+    metadata:
+      weakness_id: WK-031
+      cwe: ["CWE-352"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: '@csrf_exempt'

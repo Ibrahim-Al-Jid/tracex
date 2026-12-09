@@ -1,0 +1,24 @@
+{
+  "id": "WK-030",
+  "name": "Value marked safe for HTML output",
+  "cwe": [
+    "CWE-79"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A value is marked safe for HTML output, which switches off the escaping the template would otherwise apply.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-030.html-marked-safe"
+  ],
+  "capability_refs": [
+    "CAP-WK-030-html-marked-safe"
+  ],
+  "remediation": "Escape the value and keep the autoescaping on; build the markup in the template instead of passing it through.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

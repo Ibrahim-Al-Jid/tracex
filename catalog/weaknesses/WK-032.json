@@ -1,0 +1,24 @@
+{
+  "id": "WK-032",
+  "name": "TLS socket wrapped by the deprecated helper",
+  "cwe": [
+    "CWE-295"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A socket is wrapped with the deprecated ssl.wrap_socket helper, which builds a context whose verification defaults are not the ones a client needs.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-032.deprecated-tls-wrapper"
+  ],
+  "capability_refs": [
+    "CAP-WK-032-deprecated-tls-wrapper"
+  ],
+  "remediation": "Build an SSLContext with create_default_context and wrap the socket with it.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

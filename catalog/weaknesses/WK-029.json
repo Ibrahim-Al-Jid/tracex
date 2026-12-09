@@ -1,0 +1,24 @@
+{
+  "id": "WK-029",
+  "name": "Template built from a value at run time",
+  "cwe": [
+    "CWE-1336"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A template is compiled from a string at run time, so a value that reaches it is evaluated as template code.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-029.template-from-a-value"
+  ],
+  "capability_refs": [
+    "CAP-WK-029-template-from-a-value"
+  ],
+  "remediation": "Render a template that ships with the application and pass the values in as context.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

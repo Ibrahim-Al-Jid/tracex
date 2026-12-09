@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-033.server-bound-to-all-interfaces
+    languages: [python]
+    severity: WARNING
+    message: "A development server is started on every network interface, so it is reachable from outside the host. (WK-033, CWE-1327)."
+    metadata:
+      weakness_id: WK-033
+      cwe: ["CWE-1327"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: '$APP.run(..., host="0.0.0.0", ...)'
+      - pattern: '$APP.run(..., host=''0.0.0.0'', ...)'

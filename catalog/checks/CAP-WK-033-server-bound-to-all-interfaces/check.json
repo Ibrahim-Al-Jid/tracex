@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-033-server-bound-to-all-interfaces",
+  "version": "1",
+  "weakness_id": "WK-033",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-033-server-bound-to-all-interfaces.yml": "sha256:6f0c53611e5df753d8c813191cd1bce85f200ceb887f664cdc694f57717e8059"
+  },
+  "rule_id": "tracex.wk-033.server-bound-to-all-interfaces",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a run call that passes the literal 0.0.0.0 as host is detected. A bind address taken from configuration, or a server started by another entry point, is outside this check."
+  ]
+}

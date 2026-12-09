@@ -1,0 +1,12 @@
+rules:
+  - id: tracex.wk-030.html-marked-safe
+    languages: [python]
+    severity: WARNING
+    message: "A value is marked safe for HTML output, which switches off the escaping the template would otherwise apply. (WK-030, CWE-79)."
+    metadata:
+      weakness_id: WK-030
+      cwe: ["CWE-79"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'mark_safe($X)'

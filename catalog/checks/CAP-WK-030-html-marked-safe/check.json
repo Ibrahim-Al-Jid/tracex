@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-030-html-marked-safe",
+  "version": "1",
+  "weakness_id": "WK-030",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-030-html-marked-safe.yml": "sha256:fb6396f92373ac1f980823a92e8ddf44e3ceece4fa6013bbed0f55acdb2759d0"
+  },
+  "rule_id": "tracex.wk-030.html-marked-safe",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a direct mark_safe call is detected. Markup marked safe through another helper, or a template filter that does the same thing, is outside this check."
+  ]
+}

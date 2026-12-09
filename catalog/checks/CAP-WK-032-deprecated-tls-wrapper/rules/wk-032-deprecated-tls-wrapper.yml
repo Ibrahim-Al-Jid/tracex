@@ -1,0 +1,12 @@
+rules:
+  - id: tracex.wk-032.deprecated-tls-wrapper
+    languages: [python]
+    severity: WARNING
+    message: "A socket is wrapped with the deprecated ssl.wrap_socket helper, which builds a context whose verification defaults are not the ones a client needs. (WK-032, CWE-295)."
+    metadata:
+      weakness_id: WK-032
+      cwe: ["CWE-295"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'ssl.wrap_socket(...)'

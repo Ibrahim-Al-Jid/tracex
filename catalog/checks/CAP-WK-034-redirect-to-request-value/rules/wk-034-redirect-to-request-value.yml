@@ -1,0 +1,15 @@
+rules:
+  - id: tracex.wk-034.redirect-to-request-value
+    languages: [python]
+    severity: WARNING
+    message: "A redirect sends the browser to a value taken from the request, so a crafted link can land the user on another site. (WK-034, CWE-601)."
+    metadata:
+      weakness_id: WK-034
+      cwe: ["CWE-601"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'redirect(request.args[$K])'
+      - pattern: 'redirect(request.args.get(...))'
+      - pattern: 'redirect(request.GET[$K])'
+      - pattern: 'redirect(request.GET.get(...))'

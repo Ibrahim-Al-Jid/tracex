@@ -1,0 +1,14 @@
+rules:
+  - id: tracex.wk-029.template-from-a-value
+    languages: [python]
+    severity: WARNING
+    message: "A template is compiled from a string at run time, so a value that reaches it is evaluated as template code. (WK-029, CWE-1336)."
+    metadata:
+      weakness_id: WK-029
+      cwe: ["CWE-1336"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: 'render_template_string($X)'
+      - pattern: 'Template($X)'
+      - pattern: 'jinja2.Template($X)'

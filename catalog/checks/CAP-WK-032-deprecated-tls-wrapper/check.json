@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-032-deprecated-tls-wrapper",
+  "version": "1",
+  "weakness_id": "WK-032",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-032-deprecated-tls-wrapper.yml": "sha256:3bdd139e7272c6c7af4e6be134acea5c3c6505d9eaa9a29915c51ba0faa29eda"
+  },
+  "rule_id": "tracex.wk-032.deprecated-tls-wrapper",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a call to ssl.wrap_socket is detected. A context built by hand and configured to skip verification is a different shape and is outside this check."
+  ]
+}

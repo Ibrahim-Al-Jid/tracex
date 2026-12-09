@@ -1,0 +1,24 @@
+{
+  "id": "WK-034",
+  "name": "Redirect target taken from the request",
+  "cwe": [
+    "CWE-601"
+  ],
+  "family": "configuration",
+  "default_severity": "medium",
+  "description": "A redirect sends the browser to a value taken from the request, so a crafted link can land the user on another site.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-034.redirect-to-request-value"
+  ],
+  "capability_refs": [
+    "CAP-WK-034-redirect-to-request-value"
+  ],
+  "remediation": "Redirect to a path the application chooses, or check a request-supplied target against an allowlist of local paths.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "WK-033",
+  "name": "Development server bound to every interface",
+  "cwe": [
+    "CWE-1327"
+  ],
+  "family": "configuration",
+  "default_severity": "medium",
+  "description": "A development server is started on every network interface, so it is reachable from outside the host.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-033.server-bound-to-all-interfaces"
+  ],
+  "capability_refs": [
+    "CAP-WK-033-server-bound-to-all-interfaces"
+  ],
+  "remediation": "Bind the development server to the loopback address, and serve production traffic through a deployed server.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

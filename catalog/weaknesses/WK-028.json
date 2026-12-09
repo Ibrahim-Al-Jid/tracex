@@ -1,0 +1,24 @@
+{
+  "id": "WK-028",
+  "name": "Database password committed as a literal in settings",
+  "cwe": [
+    "CWE-798"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A conventional settings file carries the database password as a literal, so the credential ships with the code.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-028.database-password-literal"
+  ],
+  "capability_refs": [
+    "CAP-WK-028-database-password-literal"
+  ],
+  "remediation": "Read the password from the environment or a secret store, and rotate a password that has been committed.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

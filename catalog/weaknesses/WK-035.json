@@ -1,0 +1,24 @@
+{
+  "id": "WK-035",
+  "name": "Obsolete TLS protocol version selected",
+  "cwe": [
+    "CWE-327"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A context is built on a protocol constant for a TLS version that is no longer considered safe.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-035.weak-tls-protocol"
+  ],
+  "capability_refs": [
+    "CAP-WK-035-weak-tls-protocol"
+  ],
+  "remediation": "Build the context with PROTOCOL_TLS_CLIENT, or let create_default_context choose the version.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

@@ -161,12 +161,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 27 concepts, 42 capabilities, 5 supported capabilities.
-- 42 checks over 27 weaknesses, using 5 tools.
-- Support states: implemented 37, supported 5.
-- Languages: any 2, dockerfile 1, javascript 8, json 7, python 20, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 30 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 27, trivy 1.
+- 35 concepts, 50 capabilities, 5 supported capabilities.
+- 50 checks over 35 weaknesses, using 5 tools.
+- Support states: implemented 45, supported 5.
+- Languages: any 2, dockerfile 1, javascript 8, json 7, python 28, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 38 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 35, trivy 1.
 
 ### Checks
 
@@ -214,6 +214,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-027-world-writable-path | WK-027 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-028-database-password-literal | WK-028 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-029-template-from-a-value | WK-029 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-030-html-marked-safe | WK-030 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-031-csrf-protection-disabled | WK-031 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-032-deprecated-tls-wrapper | WK-032 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-033-server-bound-to-all-interfaces | WK-033 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-034-redirect-to-request-value | WK-034 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-035-weak-tls-protocol | WK-035 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -397,6 +405,38 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-027-world-writable-path
 
 - Only an os.chmod call whose mode argument is the literal 0o777 or 511 is detected. A mode computed from a variable, or a permission widened through a directory creation flag, is outside this check.
+
+#### CAP-WK-028-database-password-literal
+
+- Only a PASSWORD key assigned a string literal inside a settings-shaped file is detected. A password held in a URL, under another key name, or in a file this check does not read is outside it.
+
+#### CAP-WK-029-template-from-a-value
+
+- Only a template compiled from a string at run time is detected. A template name built from a value, which is a different defect, is outside this check.
+
+#### CAP-WK-030-html-marked-safe
+
+- Only a direct mark_safe call is detected. Markup marked safe through another helper, or a template filter that does the same thing, is outside this check.
+
+#### CAP-WK-031-csrf-protection-disabled
+
+- Only a view decorated with csrf_exempt is detected. Protection disabled in middleware or in a settings file is outside this check.
+
+#### CAP-WK-032-deprecated-tls-wrapper
+
+- Only a call to ssl.wrap_socket is detected. A context built by hand and configured to skip verification is a different shape and is outside this check.
+
+#### CAP-WK-033-server-bound-to-all-interfaces
+
+- Only a run call that passes the literal 0.0.0.0 as host is detected. A bind address taken from configuration, or a server started by another entry point, is outside this check.
+
+#### CAP-WK-034-redirect-to-request-value
+
+- Only a redirect whose target is read straight out of the request arguments is detected. A target read into a variable first, or a redirect helper from another framework, is outside this check.
+
+#### CAP-WK-035-weak-tls-protocol
+
+- Only a context built on one of the obsolete protocol constants is detected. A minimum version lowered on an existing context is a different shape and is outside this check.
 
 <!-- /generated: coverage-matrix -->
 

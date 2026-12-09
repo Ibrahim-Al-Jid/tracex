@@ -1,0 +1,39 @@
+{
+  "id": "CAP-WK-028-database-password-literal",
+  "version": "1",
+  "weakness_id": "WK-028",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-028-database-password-literal.yml": "sha256:238afecbbc06c45be42478c24f2af0c0d0eedead270bbd587fc5a6e01bb21638"
+  },
+  "rule_id": "tracex.wk-028.database-password-literal",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_path_matching": [
+      "**/settings.py",
+      "**/settings_*.py",
+      "**/settings/*.py",
+      "**/settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a PASSWORD key assigned a string literal inside a settings-shaped file is detected. A password held in a URL, under another key name, or in a file this check does not read is outside it."
+  ]
+}

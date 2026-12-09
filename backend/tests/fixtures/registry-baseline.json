@@ -1765,6 +1765,336 @@
       "tool_version": "1.187.0",
       "version": "1",
       "weakness_id": "WK-027"
+    },
+    "CAP-WK-028-database-password-literal": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "**/settings.py",
+          "**/settings_*.py",
+          "**/settings/*.py",
+          "**/settings/**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "5298c058cbfcaf2932067c5df9a5d556317e71eb6d498cf25811322a1cf01dd4"
+        },
+        "positive": {
+          "settings.py": "543f17ce00f36991e1eecb28d29881b7f4374d0e2b3dc80658ee69cdfc49c53a"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-028-database-password-literal",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a PASSWORD key assigned a string literal inside a settings-shaped file is detected. A password held in a URL, under another key name, or in a file this check does not read is outside it."
+      ],
+      "rule_files": {
+        "wk-028-database-password-literal.yml": "238afecbbc06c45be42478c24f2af0c0d0eedead270bbd587fc5a6e01bb21638"
+      },
+      "rule_id": "tracex.wk-028.database-password-literal",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-028"
+    },
+    "CAP-WK-029-template-from-a-value": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "views.py": "69174e67b35a14f66d87cec0ab99561e011c297db1fb1864739dac51fb675eca"
+        },
+        "positive": {
+          "views.py": "109bbf3ea7fc228e2e0cc7729fc098021298f9d53bd83e730bd00fe959e29897"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-029-template-from-a-value",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a template compiled from a string at run time is detected. A template name built from a value, which is a different defect, is outside this check."
+      ],
+      "rule_files": {
+        "wk-029-template-from-a-value.yml": "859ffb1088c034a110d1e70a09d1456f2eb529e7f2fe5b46e2f950a67bf1f720"
+      },
+      "rule_id": "tracex.wk-029.template-from-a-value",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-029"
+    },
+    "CAP-WK-030-html-marked-safe": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "render.py": "f7739b12f54550253185e1dfc7eb4503b34f1b96c3892aa6a304034a8c57ab62"
+        },
+        "positive": {
+          "render.py": "a0ab2827e589ff10b38709032d8405bfa96120c27c05ad13f0846fa9c20f4555"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-030-html-marked-safe",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a direct mark_safe call is detected. Markup marked safe through another helper, or a template filter that does the same thing, is outside this check."
+      ],
+      "rule_files": {
+        "wk-030-html-marked-safe.yml": "fb6396f92373ac1f980823a92e8ddf44e3ceece4fa6013bbed0f55acdb2759d0"
+      },
+      "rule_id": "tracex.wk-030.html-marked-safe",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-030"
+    },
+    "CAP-WK-031-csrf-protection-disabled": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "views.py": "4accae4177d17558bf2c47ea8b5f90f6e5d74836b76577d2aeeaa2861ee74462"
+        },
+        "positive": {
+          "views.py": "e75542d097093e81220150008691ba30b95bd9e972ec5a62450be0600987b07c"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-031-csrf-protection-disabled",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a view decorated with csrf_exempt is detected. Protection disabled in middleware or in a settings file is outside this check."
+      ],
+      "rule_files": {
+        "wk-031-csrf-protection-disabled.yml": "95720ab317b3a7289901e9aa5cbfb4d288a57eb70c0b1d04ed12221ef4432d3d"
+      },
+      "rule_id": "tracex.wk-031.csrf-protection-disabled",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-031"
+    },
+    "CAP-WK-032-deprecated-tls-wrapper": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "client.py": "0ec83a3964c949dd701a664e0c747a8b11995034a022868b12c28d6fc7a0212e"
+        },
+        "positive": {
+          "client.py": "99535d144b48648562f2ed51a1ccc80958eb3739bfc5153001049e6af33d25ae"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-032-deprecated-tls-wrapper",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a call to ssl.wrap_socket is detected. A context built by hand and configured to skip verification is a different shape and is outside this check."
+      ],
+      "rule_files": {
+        "wk-032-deprecated-tls-wrapper.yml": "3bdd139e7272c6c7af4e6be134acea5c3c6505d9eaa9a29915c51ba0faa29eda"
+      },
+      "rule_id": "tracex.wk-032.deprecated-tls-wrapper",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-032"
+    },
+    "CAP-WK-033-server-bound-to-all-interfaces": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "main.py": "a2cd6bbe06f9e88567b3821981eb8471cea0264f97d0ae9df3887587296b8a9e"
+        },
+        "positive": {
+          "main.py": "99cb7f6ca9baa9dba7246e26b13733f23c712b85af5a588692368f9f532a9ead"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-033-server-bound-to-all-interfaces",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a run call that passes the literal 0.0.0.0 as host is detected. A bind address taken from configuration, or a server started by another entry point, is outside this check."
+      ],
+      "rule_files": {
+        "wk-033-server-bound-to-all-interfaces.yml": "6f0c53611e5df753d8c813191cd1bce85f200ceb887f664cdc694f57717e8059"
+      },
+      "rule_id": "tracex.wk-033.server-bound-to-all-interfaces",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-033"
+    },
+    "CAP-WK-034-redirect-to-request-value": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "views.py": "820663943fbf2d06fe43be69b42456b02351f8282c023c06880effacae36b73f"
+        },
+        "positive": {
+          "views.py": "a4362525e2bcc48d5bf668da29c396721790355a7da1fc4b46a6f5555b68dd7e"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-034-redirect-to-request-value",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a redirect whose target is read straight out of the request arguments is detected. A target read into a variable first, or a redirect helper from another framework, is outside this check."
+      ],
+      "rule_files": {
+        "wk-034-redirect-to-request-value.yml": "e149fa11ba280f21669542c5e108ee2dfb45abbdb07791e44b14adb63cf87f3b"
+      },
+      "rule_id": "tracex.wk-034.redirect-to-request-value",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-034"
+    },
+    "CAP-WK-035-weak-tls-protocol": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "client.py": "54cb68df90a481c6c98017b36a10dfe689e9643174822ebd814024c1ddcc5724"
+        },
+        "positive": {
+          "client.py": "62927087a652f3e0cc0600c6df75741e7dbb0e087c9cf2475c110841fa71ffd9"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-035-weak-tls-protocol",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a context built on one of the obsolete protocol constants is detected. A minimum version lowered on an existing context is a different shape and is outside this check."
+      ],
+      "rule_files": {
+        "wk-035-weak-tls-protocol.yml": "6d642c31416457962e51e7ff2e1f65a418d765f11a50f91422296fd240a1b0a1"
+      },
+      "rule_id": "tracex.wk-035.weak-tls-protocol",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-035"
     }
   },
   "rules": {
@@ -2144,6 +2474,78 @@
       "rule_pack": "configuration",
       "rule_version": "1",
       "weakness_id": "WK-027"
+    },
+    "tracex.wk-028.database-password-literal": {
+      "builtin": false,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-028"
+    },
+    "tracex.wk-029.template-from-a-value": {
+      "builtin": false,
+      "cwe": [
+        "CWE-1336"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-029"
+    },
+    "tracex.wk-030.html-marked-safe": {
+      "builtin": false,
+      "cwe": [
+        "CWE-79"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-030"
+    },
+    "tracex.wk-031.csrf-protection-disabled": {
+      "builtin": false,
+      "cwe": [
+        "CWE-352"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-031"
+    },
+    "tracex.wk-032.deprecated-tls-wrapper": {
+      "builtin": false,
+      "cwe": [
+        "CWE-295"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-032"
+    },
+    "tracex.wk-033.server-bound-to-all-interfaces": {
+      "builtin": false,
+      "cwe": [
+        "CWE-1327"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-033"
+    },
+    "tracex.wk-034.redirect-to-request-value": {
+      "builtin": false,
+      "cwe": [
+        "CWE-601"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-034"
+    },
+    "tracex.wk-035.weak-tls-protocol": {
+      "builtin": false,
+      "cwe": [
+        "CWE-327"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-035"
     },
     "trivy.dockerfile-root-user": {
       "builtin": true,
@@ -3036,6 +3438,198 @@
       "remediation": "Give the file or directory the narrowest mode that the application needs, and keep the write bit off for other users.",
       "rule_refs": [
         "tracex.wk-027.world-writable-path"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-028": {
+      "capability_refs": [
+        "CAP-WK-028-database-password-literal"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "default_severity": "high",
+      "description": "A conventional settings file carries the database password as a literal, so the credential ships with the code.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-028",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Database password committed as a literal in settings",
+      "remediation": "Read the password from the environment or a secret store, and rotate a password that has been committed.",
+      "rule_refs": [
+        "tracex.wk-028.database-password-literal"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-029": {
+      "capability_refs": [
+        "CAP-WK-029-template-from-a-value"
+      ],
+      "cwe": [
+        "CWE-1336"
+      ],
+      "default_severity": "high",
+      "description": "A template is compiled from a string at run time, so a value that reaches it is evaluated as template code.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-029",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Template built from a value at run time",
+      "remediation": "Render a template that ships with the application and pass the values in as context.",
+      "rule_refs": [
+        "tracex.wk-029.template-from-a-value"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-030": {
+      "capability_refs": [
+        "CAP-WK-030-html-marked-safe"
+      ],
+      "cwe": [
+        "CWE-79"
+      ],
+      "default_severity": "high",
+      "description": "A value is marked safe for HTML output, which switches off the escaping the template would otherwise apply.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-030",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Value marked safe for HTML output",
+      "remediation": "Escape the value and keep the autoescaping on; build the markup in the template instead of passing it through.",
+      "rule_refs": [
+        "tracex.wk-030.html-marked-safe"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-031": {
+      "capability_refs": [
+        "CAP-WK-031-csrf-protection-disabled"
+      ],
+      "cwe": [
+        "CWE-352"
+      ],
+      "default_severity": "medium",
+      "description": "A view is exempted from cross-site request forgery protection, so a form post from another site is accepted.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-031",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "CSRF protection switched off on a view",
+      "remediation": "Keep the protection on the view and send the token with the request, or require a method that the browser cannot post cross-site without a preflight.",
+      "rule_refs": [
+        "tracex.wk-031.csrf-protection-disabled"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-032": {
+      "capability_refs": [
+        "CAP-WK-032-deprecated-tls-wrapper"
+      ],
+      "cwe": [
+        "CWE-295"
+      ],
+      "default_severity": "high",
+      "description": "A socket is wrapped with the deprecated ssl.wrap_socket helper, which builds a context whose verification defaults are not the ones a client needs.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-032",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "TLS socket wrapped by the deprecated helper",
+      "remediation": "Build an SSLContext with create_default_context and wrap the socket with it.",
+      "rule_refs": [
+        "tracex.wk-032.deprecated-tls-wrapper"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-033": {
+      "capability_refs": [
+        "CAP-WK-033-server-bound-to-all-interfaces"
+      ],
+      "cwe": [
+        "CWE-1327"
+      ],
+      "default_severity": "medium",
+      "description": "A development server is started on every network interface, so it is reachable from outside the host.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-033",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Development server bound to every interface",
+      "remediation": "Bind the development server to the loopback address, and serve production traffic through a deployed server.",
+      "rule_refs": [
+        "tracex.wk-033.server-bound-to-all-interfaces"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-034": {
+      "capability_refs": [
+        "CAP-WK-034-redirect-to-request-value"
+      ],
+      "cwe": [
+        "CWE-601"
+      ],
+      "default_severity": "medium",
+      "description": "A redirect sends the browser to a value taken from the request, so a crafted link can land the user on another site.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-034",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Redirect target taken from the request",
+      "remediation": "Redirect to a path the application chooses, or check a request-supplied target against an allowlist of local paths.",
+      "rule_refs": [
+        "tracex.wk-034.redirect-to-request-value"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-035": {
+      "capability_refs": [
+        "CAP-WK-035-weak-tls-protocol"
+      ],
+      "cwe": [
+        "CWE-327"
+      ],
+      "default_severity": "high",
+      "description": "A context is built on a protocol constant for a TLS version that is no longer considered safe.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-035",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Obsolete TLS protocol version selected",
+      "remediation": "Build the context with PROTOCOL_TLS_CLIENT, or let create_default_context choose the version.",
+      "rule_refs": [
+        "tracex.wk-035.weak-tls-protocol"
       ],
       "source_version": "phase5-1"
     }
