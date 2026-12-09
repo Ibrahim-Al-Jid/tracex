@@ -56,9 +56,9 @@ which failed before any test ran: `pip install --require-hashes` refused that br
 `anthropic`'s `opentelemetry-api` dependency is not pinned there. That is a lock-file defect on that branch, not a
 test failure.
 
-Deliberate repetitions were run on 9 December on the head that carries the settings-link change on top of main
-(`333c4703`), by re-running the `web-e2e-real` job of run `48296097384` one attempt at a time:
-<!-- REPETITIONS -->
+Deliberate repetitions were run on 9 December, on the head that carries the settings-link change on top of main
+(`333c4703`), by re-running the `web-e2e-real` job of run `48296097384` one attempt at a time: the job as it ran on the
+pull request, then four re-runs of the same job on the same head. All five passed.
 
 ## What a recurrence now captures
 
