@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
+from tracex.core.constraints import unique_violation
 from tracex.core.errors import Conflict, Unprocessable
 from tracex.core.settings import Settings
 from tracex.modules.identity import passwords, reset, sessions
@@ -64,7 +65,7 @@ def change_profile(conn: Connection, account_id: Any, name: str, username: str) 
         conn.execute(text("UPDATE accounts SET display_name=:n, username=:u WHERE id=:a"),
                      {"a": account_id, "n": name.strip() or None, "u": normalise_username(username)})
     except IntegrityError as exc:
-        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "uq_accounts_username":
+        if unique_violation(exc) == "uq_accounts_username":
             raise Conflict("That username is already in use.", code="username_taken") from None
         raise
 
@@ -82,7 +83,7 @@ def register(conn: Connection, *, email: str, password: str, display_name: str |
                  "ON CONFLICT (email) DO NOTHING RETURNING id"),
             {"e": address, "h": pw_hash, "d": (display_name or "").strip() or None, "u": handle}).first()
     except IntegrityError as exc:
-        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "uq_accounts_username":
+        if unique_violation(exc) == "uq_accounts_username":
             raise Conflict("That username is already in use.", code="username_taken") from None
         raise
     if row is None:

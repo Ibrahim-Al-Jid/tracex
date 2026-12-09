@@ -30,6 +30,7 @@ from typing import Any
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import IntegrityError
 
+from tracex.core.constraints import unique_violation
 from tracex.core.limits import Limits, repo_root
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
@@ -150,29 +151,17 @@ def abandon(conn: Connection, exhausted: leases.Exhausted, now: datetime) -> Non
     stages.fail_open(conn, exhausted.project_id, exhausted.run_id, now)
 
 
+# The ordinal is taken as max+1 under a project row lock, so the unique index on (project_id, report_date, ordinal)
+# should never fire. If it does, a publish got past that lock (a deploy still running without it, or a writer that does
+# not take it) and the honest answer is that two publishes raced for one number, not that something unexplained went wrong.
 ORDINAL_CONSTRAINT = "uq_reports_project_date_ordinal"
-
-
-def _unique_violation(exc: IntegrityError) -> str | None:
-    """The constraint a unique violation named, or ``None`` when this is not one.
-
-    The ordinal is taken as ``max+1`` under a project row lock, so the unique index on
-    ``(project_id, report_date, ordinal)`` should never fire; if it does, a publish got past that lock (a deploy still
-    running without it, or a writer that does not take it) and the honest answer is that two publishes raced for one
-    number, not that something unexplained went wrong.
-    """
-    diag = getattr(getattr(exc, "orig", None), "diag", None)
-    if diag is None or getattr(diag, "sqlstate", None) != "23505":
-        return None
-    name = diag.constraint_name
-    return name if isinstance(name, str) else None
 
 
 def failure_reason(exc: BaseException) -> str:
     """Public reason code for an exception. Only allowlisted codes come out; exception text never does."""
     if isinstance(exc, ArchiveRejected):
         return "archive_rejected"
-    if isinstance(exc, IntegrityError) and _unique_violation(exc) == ORDINAL_CONSTRAINT:
+    if isinstance(exc, IntegrityError) and unique_violation(exc) == ORDINAL_CONSTRAINT:
         return "ordinal_conflict"
     return pub.reason_code(getattr(exc, "status", None) or getattr(exc, "code", None))
 
