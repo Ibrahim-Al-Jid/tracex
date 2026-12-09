@@ -39,7 +39,8 @@ from tracex.intelligence.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.intelligence.orchestration import units as orchestration
 from tracex.intelligence.orchestration.units import ModelUnit, UnitOutcome
 from tracex.intelligence.tools.applicability import ScanPlan, assemble_rule_dir, plan_scan, rule_checks, tools_to_run
-from tracex.intelligence.tools.dispatcher import ToolCancelled, ToolFailure, ToolResult, run_registered_tool
+from tracex.intelligence.tools.execution import ToolResult, run_registered_tool
+from tracex.intelligence.tools.failure import ToolCancelled, ToolFailure
 from tracex.intelligence.tools.registry import Registry, require_valid
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex

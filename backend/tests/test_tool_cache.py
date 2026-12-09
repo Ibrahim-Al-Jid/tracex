@@ -18,7 +18,7 @@ from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability import stats
 from tracex.infrastructure.storage.objects import LocalObjectStore
-from tracex.intelligence.tools.dispatcher import ToolResult
+from tracex.intelligence.tools.execution import ToolResult
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.projects.purge import purge_project
 from tracex.modules.reviews import pipeline, tool_cache
@@ -127,7 +127,7 @@ def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
     elif what == "runner":
         (fake_repo / "analyzer-runtime" / "runner" / "runner.py").write_text("# runner v2\n")
     elif what == "dispatcher":
-        (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "dispatcher.py").write_text("# changed\n")
+        (fake_repo / "backend" / "src" / "tracex" / "intelligence" / "tools" / "execution.py").write_text("# changed\n")
     assert _key(r, fake_repo, tool="semgrep", **over) != base
 
 

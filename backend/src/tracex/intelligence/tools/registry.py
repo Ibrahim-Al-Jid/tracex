@@ -50,7 +50,7 @@ FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped")
 
 #: Every placeholder a tool definition's argv may contain. Closed on purpose: a placeholder is a promise that a value
 #: will be supplied at run time, so one the runner does not know is an error when the definition is read, not a literal
-#: that reaches the tool. ``{config}`` is the path of the config file the covered checks declare (see the dispatcher).
+#: that reaches the tool. ``{config}`` is the path of the config file the covered checks declare (see execution).
 TOOL_ARGV_PLACEHOLDERS = ("{targets}", "{lockfiles}", "{runtime_python}", "{tool_root}", "{config}")
 PLACEHOLDER_RE = re.compile(r"\{[a-z_]+\}")
 

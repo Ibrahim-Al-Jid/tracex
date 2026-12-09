@@ -34,7 +34,7 @@ from tracex.intelligence.models.contracts import GenerationRequest, Usage
 from tracex.intelligence.models.gateway import ModelConnection, ModelGateway, ModelUsageRecord
 from tracex.intelligence.models.providers import ProviderOutput
 from tracex.intelligence.models.selector import ModelSelector
-from tracex.intelligence.tools.dispatcher import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
+from tracex.intelligence.tools.failure import STDERR_CLASSES, ToolFailure, failure_facts, stderr_class
 from tracex.intelligence.tools.registry import load_registry
 from tracex.modules.reviews import pipeline
 

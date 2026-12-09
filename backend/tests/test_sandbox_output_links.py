@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from tracex.core.limits import load_limits
-from tracex.intelligence.tools import dispatcher
+from tracex.intelligence.tools import execution, failure
 
 LINKING_RUNNER = """
 import json, os, pathlib, sys
@@ -46,14 +46,14 @@ def test_a_link_in_place_of_the_output_is_refused(tmp_path: Path) -> None:
     """Fails if the output is read through ``is_file()`` alone: the worker then reads /etc/passwd and calls it the
     tool's result."""
     repo = _repo_with_runner(tmp_path, LINKING_RUNNER)
-    with pytest.raises(dispatcher.ToolFailure) as exc:
-        dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
+    with pytest.raises(failure.ToolFailure) as exc:
+        execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                        repo=repo, targets=["a.js"], should_stop=lambda: False)
     assert exc.value.status == "unsafe_output"
 
 
 def test_a_real_output_file_is_still_read(tmp_path: Path) -> None:
     repo = _repo_with_runner(tmp_path, HONEST_RUNNER)
-    result = dispatcher.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
+    result = execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                             repo=repo, targets=["a.js"], should_stop=lambda: False)
     assert result.status == "ok"

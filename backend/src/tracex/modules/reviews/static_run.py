@@ -24,7 +24,7 @@ import threading
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 
-from tracex.intelligence.tools.dispatcher import ToolCancelled
+from tracex.intelligence.tools.failure import ToolCancelled
 
 MAX_PARALLELISM = 8
 
