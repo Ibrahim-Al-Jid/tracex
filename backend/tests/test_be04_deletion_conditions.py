@@ -20,9 +20,10 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from tests.test_d5_units import SRC as TASK_SRC
+from tests.test_d5_units import _item, _task, _world
 
 from helpers import make_world
-from tests.test_d5_units import SRC as TASK_SRC, _item, _task, _world
 from tracex.infrastructure.database import schema
 from tracex.intelligence.agents import context as ctxmod
 from tracex.intelligence.models import scope

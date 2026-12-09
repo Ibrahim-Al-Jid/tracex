@@ -70,7 +70,7 @@ def _rows() -> list[dict[str, str]]:
     for line in lines[2:]:
         cells = [cell.strip() for cell in line.strip("|").split("|")]
         assert len(cells) == len(header), f"row has {len(cells)} cells, header has {len(header)}: {line[:80]}"
-        out.append(dict(zip(header, cells)))
+        out.append(dict(zip(header, cells, strict=True)))
     return out
 
 

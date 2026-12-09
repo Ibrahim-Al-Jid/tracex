@@ -27,10 +27,17 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
-
 from tests.test_api_flow import zip_bytes
-from tests.test_authorization_matrix import ORIGIN, SECRET, World, _id, _seed, matrix_db_url
+from tests.test_authorization_matrix import (
+    ORIGIN,
+    SECRET,
+    World,
+    _id,
+    _seed,
+    matrix_db_url,  # noqa: F401  (the fixture the walk builds on)
+)
 from tests.test_foundation_units import NOW
+
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
@@ -129,7 +136,7 @@ NAMED = [p for p in POLICY if (p.method, p.path) in COVERED_ELSEWHERE]
 
 
 @pytest.fixture(scope="module")
-def walk_world(matrix_db_url: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator[World]:
+def walk_world(matrix_db_url: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator[World]:  # noqa: F811
     """The matrix world, built once: the walk is one ordered sequence, so it cannot be rebuilt per test."""
     tmp_path = tmp_path_factory.mktemp("be04-walk")
     engine: Engine = create_engine(matrix_db_url)
