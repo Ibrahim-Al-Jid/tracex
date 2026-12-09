@@ -76,8 +76,8 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
     if checkpoint is None:
         provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
 
-        def run_one(tool_id: str, stop: Callable[[], bool]) -> ToolResult:
-            if stop():
+        def run_one(tool_id: str, stop_requested: Callable[[], bool]) -> ToolResult:
+            if stop_requested():
                 raise ToolCancelled()
             mode = reg.tools[tool_id].get("target_mode")
             targets = plan.targets if mode == "explicit_files" else None
@@ -98,7 +98,7 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
                     covered = rule_checks(reg, plan, tool_id)
                     result = run_registered_tool(
                         reg, tool_id, snap.root, tool_root, limits, targets=targets,
-                        should_stop=stop, checks=covered,
+                        stop_requested=stop_requested, checks=covered,
                         rules_dir=assemble_rule_dir(reg, covered, Path(rules)))
             except ToolFailure as exc:
                 code = failure_reason(exc)

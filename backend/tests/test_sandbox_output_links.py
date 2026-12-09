@@ -48,12 +48,12 @@ def test_a_link_in_place_of_the_output_is_refused(tmp_path: Path) -> None:
     repo = _repo_with_runner(tmp_path, LINKING_RUNNER)
     with pytest.raises(failure.ToolFailure) as exc:
         runner.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
-                                       repo=repo, targets=["a.js"], should_stop=lambda: False)
+                                       repo=repo, targets=["a.js"], stop_requested=lambda: False)
     assert exc.value.status == "unsafe_output"
 
 
 def test_a_real_output_file_is_still_read(tmp_path: Path) -> None:
     repo = _repo_with_runner(tmp_path, HONEST_RUNNER)
     result = runner.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
-                                            repo=repo, targets=["a.js"], should_stop=lambda: False)
+                                            repo=repo, targets=["a.js"], stop_requested=lambda: False)
     assert result.status == "ok"

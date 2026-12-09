@@ -15,7 +15,7 @@ Rules the parallel form keeps:
   first failure in tool order can be a cancel the real failure caused. The real failure wins; a cancel is raised only
   when every failure is one, which is what a stop asked for by the owner looks like. The other tools are waited for:
   nothing keeps running after this function returns or raises.
-* A cancel reaches every running tool through ``should_stop``, as it does for one.
+* A cancel reaches every running tool through ``stop_requested``, as it does for one.
 """
 
 from __future__ import annotations
@@ -34,16 +34,16 @@ def bounded(value: int) -> int:
     return max(1, min(int(value), MAX_PARALLELISM))
 
 
-def run_tools[T](tool_ids: Sequence[str], run_one: Callable[[str, Callable[[], bool]], T], should_stop: Callable[[], bool],
+def run_tools[T](tool_ids: Sequence[str], run_one: Callable[[str, Callable[[], bool]], T], stop_requested: Callable[[], bool],
               parallelism: int = 1) -> list[T]:
-    """Run ``run_one(tool_id, should_stop)`` for every tool and return the results in ``tool_ids`` order."""
+    """Run ``run_one(tool_id, stop_requested)`` for every tool and return the results in ``tool_ids`` order."""
     workers = min(bounded(parallelism), len(tool_ids))
     if workers <= 1:
-        return [run_one(tool_id, should_stop) for tool_id in tool_ids]
+        return [run_one(tool_id, stop_requested) for tool_id in tool_ids]
     failed = threading.Event()
 
     def stop() -> bool:
-        return failed.is_set() or should_stop()
+        return failed.is_set() or stop_requested()
 
     def guarded(tool_id: str) -> T:
         try:

@@ -150,7 +150,7 @@ def failure_detail(outcome: dict[str, Any]) -> str:
 
 
 def classify_failure(outcome: dict[str, Any], tool_id: str,
-                     should_stop: Callable[[], bool] | None = None) -> Exception | None:
+                     stop_requested: Callable[[], bool] | None = None) -> Exception | None:
     """What a finished tool run means: nothing when it succeeded, a cancel when a stop asked for it, else a failure.
 
     The stop is asked first, and on purpose. A stop that landed while the tool was running is what ended the work, so
@@ -160,7 +160,7 @@ def classify_failure(outcome: dict[str, Any], tool_id: str,
     """
     if outcome.get("status") == "ok":
         return None
-    if should_stop is not None and should_stop():
+    if stop_requested is not None and stop_requested():
         return ToolCancelled()
     status = str(outcome.get("status"))
     if tool_id == "osv-scanner" and status == "failed":

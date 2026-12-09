@@ -146,7 +146,7 @@ def test_a_parallel_tool_failure_keeps_its_sibling_running(fresh_db_url, tmp_pat
     def one_fails_one_completes(reg, tool_id, *args, **kwargs):
         if tool_id == "semgrep":
             raise ToolFailure("failed", "exit_code=2", {"exit_code": 2}, tool_id)
-        assert not kwargs["should_stop"]()
+        assert not kwargs["stop_requested"]()
         return ToolResult(tool_id, reg.tools[tool_id]["version"], "ok", 0, 0, 0,
                           scanned_paths=["package-lock.json", "package.json"])
 

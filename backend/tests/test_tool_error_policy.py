@@ -33,7 +33,7 @@ def _run(tmp_path: Path, errors: list, outcome: dict):
     reg = SimpleNamespace(tools={"semgrep": {"profile": "semgrep-json", "rule_pack": "configuration",
                                              "output_file": "out.json"}})
     return runner.run_registered_tool(reg, "semgrep", tmp_path, tmp_path, load_limits(), repo=tmp_path,
-                                          targets=["a.js"], should_stop=lambda: False)
+                                          targets=["a.js"], stop_requested=lambda: False)
 
 
 def test_a_warn_level_partial_parsing_is_a_limitation_not_a_failure() -> None:

@@ -151,7 +151,7 @@ def test_a_run_asking_for_more_parallelism_runs_at_the_limit(env, monkeypatch) -
         job = leases.claim_next(c, "w1", NOW, 60)
     seen: list[int] = []
 
-    def spy(tool_ids: Any, run_one: Any, should_stop: Any, parallelism: int = 1) -> Any:
+    def spy(tool_ids: Any, run_one: Any, stop_requested: Any, parallelism: int = 1) -> Any:
         seen.append(parallelism)
         raise RunCancelled()  # the cap is what is under test; the tools themselves are not run here
 

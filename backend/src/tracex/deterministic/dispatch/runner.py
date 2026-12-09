@@ -81,23 +81,23 @@ def _inside(root: str | Path, path: Path) -> bool:
         return False
 
 
-def _stop_asked(should_stop: Callable[[], bool] | None, tool_id: str) -> bool:
+def _stop_asked(stop_requested: Callable[[], bool] | None, tool_id: str) -> bool:
     """Whether a stop was asked for. A check that fails is not a stop.
 
     The pipeline's check is a database read, so a transient error there used to leave this loop as an exception with the
     sandbox still running. A check that cannot answer keeps the tool running to its own limits and says so in the log;
     it never decides the run's state.
     """
-    if should_stop is None:
+    if stop_requested is None:
         return False
     try:
-        return should_stop()
+        return stop_requested()
     except Exception:  # noqa: BLE001 - a check that cannot answer is not a stop
         log.warning("the stop check failed for tool %s; treating it as not stopped", tool_id, exc_info=True)
         return False
 
 
-def _poll_process(proc: subprocess.Popen[str], should_stop: Callable[[], bool] | None, tool_id: str,
+def _poll_process(proc: subprocess.Popen[str], stop_requested: Callable[[], bool] | None, tool_id: str,
                   deadline: float, timeout_seconds: float) -> tuple[str, str]:
     """Wait for the runner, stopping it when a stop is asked for, and never leave it running when this raises.
 
@@ -109,7 +109,7 @@ def _poll_process(proc: subprocess.Popen[str], should_stop: Callable[[], bool] |
             try:
                 return proc.communicate(timeout=POLL_SECONDS)
             except subprocess.TimeoutExpired:
-                if _stop_asked(should_stop, tool_id):
+                if _stop_asked(stop_requested, tool_id):
                     _stop(proc)
                     proc.communicate()
                     raise ToolCancelled() from None
@@ -191,7 +191,7 @@ def runner_limits(limits: Limits) -> dict[str, int]:
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
-    should_stop: Callable[[], bool] | None = None, rules_dir: Path | None = None,
+    stop_requested: Callable[[], bool] | None = None, rules_dir: Path | None = None,
     checks: list[str] | None = None,
 ) -> ToolResult:
     repo = repo or repo_root()
@@ -254,13 +254,13 @@ def run_registered_tool(
         # the sandbox, the CPU and the memory busy for work nobody would read.
         proc = _start_runner(runner, req.name)
         deadline = time.monotonic() + limits.analyzer_timeout_seconds + 30
-        stdout, _stderr = _poll_process(proc, should_stop, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
+        stdout, _stderr = _poll_process(proc, stop_requested, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
         try:
             outcome = json.loads(stdout.strip().splitlines()[-1])
         except (IndexError, json.JSONDecodeError) as exc:
             raise ToolFailure("runner_protocol_error", tool=tool_id) from exc
         # A run that a stop asked to end is cancelled, whatever the tool's exit code says: see classify_failure.
-        failed = classify_failure(outcome, tool_id, should_stop)
+        failed = classify_failure(outcome, tool_id, stop_requested)
         if failed is not None:
             if isinstance(failed, ToolFailure):
                 # Logged here, at the one place every caller goes through, so a failure that no pipeline logs (a test, a

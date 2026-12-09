@@ -86,7 +86,7 @@ def _assert_agt002_would_have_run(eng):
 @NEEDS_OSV_TOOLS
 def test_a_stop_between_two_specialist_tasks_stops_the_second_and_leaves_the_run_cancelled_with_no_report(
         fresh_db_url, tmp_path, monkeypatch):
-    """Mutation: remove the ``if cancelled or should_stop():`` check in analysis.run_specialists: AGT-002 is dispatched."""
+    """Mutation: remove the ``if cancelled or stop_signal.stopped:`` check in the specialist loop: AGT-002 is dispatched."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, _both(tmp_path))
     calls: Counter = Counter()
     stop = _stop_after(1)  # the check before AGT-001 passes, the one before AGT-002 sees the stop

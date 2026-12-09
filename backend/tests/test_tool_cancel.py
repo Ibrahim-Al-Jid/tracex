@@ -52,7 +52,7 @@ def test_a_cancel_stops_the_running_tool(tmp_path: Path) -> None:
     started = time.monotonic()
     with pytest.raises(failure.ToolCancelled):
         execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(), repo=repo,
-                            targets=["a.js"], should_stop=lambda: time.monotonic() - started > 1.0)
+                            targets=["a.js"], stop_requested=lambda: time.monotonic() - started > 1.0)
     elapsed = time.monotonic() - started
     assert elapsed < 20, f"the tool was not stopped: {elapsed:.1f}s after a cancel at 1s"
 
@@ -61,7 +61,7 @@ def test_a_tool_that_finishes_still_answers_its_outcome(tmp_path: Path) -> None:
     """The polling loop must not change what a normal run returns."""
     repo = _repo_with_runner(tmp_path, ANSWER_RUNNER)
     result = execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
-                                 repo=repo, targets=["a.js"], should_stop=lambda: False)
+                                 repo=repo, targets=["a.js"], stop_requested=lambda: False)
     assert (result.status, result.tool_version, result.observations) == ("ok", "1.0", [])
 
 
@@ -70,16 +70,16 @@ def test_a_cancel_while_the_tool_runs_ends_the_run_as_cancelled(env, monkeypatch
     job, run = _work(eng, store)
 
     def fake_tool(*args, **kwargs):
-        assert kwargs["should_stop"]() is False  # the run is still running when the tool starts
+        assert kwargs["stop_requested"]() is False  # the run is still running when the tool starts
         with eng.begin() as c:
             c.execute(text("UPDATE review_runs SET state='cancelled', ended_at=now() WHERE id=:r"), {"r": job.run_id})
         # The answer is a memory read of the stop signal, which whoever watches the run fills on its own cadence: the
         # lease heartbeat for the worker, STOP_CHECK_SECONDS for a caller that passes no signal. So the stop is seen
         # within one tick, not at once, and that bound is what this waits out (core/stop.py states it).
         deadline = time.monotonic() + STOP_CHECK_SECONDS + 2.0
-        while time.monotonic() < deadline and kwargs["should_stop"]() is not True:
+        while time.monotonic() < deadline and kwargs["stop_requested"]() is not True:
             time.sleep(0.02)
-        assert kwargs["should_stop"]() is True  # the same question the dispatcher asks, answered within one tick
+        assert kwargs["stop_requested"]() is True  # the same question the dispatcher asks, answered within one tick
         raise failure.ToolCancelled()
 
     monkeypatch.setattr(static_stage, "run_registered_tool", fake_tool)
@@ -112,17 +112,17 @@ class _FakeProc:
 
 
 def test_a_stop_check_that_fails_is_not_a_stop_and_the_tool_is_still_stopped(monkeypatch) -> None:
-    """Fails if should_stop() is called without a try: the pipeline's check is a database read, so a transient error
+    """Fails if stop_requested() is called without a try: the pipeline's check is a database read, so a transient error
     used to leave this loop as an exception with the sandbox still running to its own wall limit."""
     stops: list[object] = []
     monkeypatch.setattr(execution, "_stop", lambda proc: stops.append(proc))
 
-    def should_stop():
+    def stop_requested():
         raise RuntimeError("the database answered badly")
 
     proc = _FakeProc(subprocess.TimeoutExpired("runner", 1))
     with pytest.raises(subprocess.TimeoutExpired):  # the deadline decides, not the failed check
-        execution._poll_process(proc, should_stop, "semgrep", time.monotonic() - 1, 150)
+        execution._poll_process(proc, stop_requested, "semgrep", time.monotonic() - 1, 150)
     assert proc in stops, "the sandbox was left running"
 
 
@@ -151,7 +151,7 @@ time.sleep(60)
     with pytest.raises(failure.ToolCancelled):
         execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                        repo=repo, targets=["a.js"],
-                                       should_stop=lambda: time.monotonic() - started > 1.0)
+                                       stop_requested=lambda: time.monotonic() - started > 1.0)
     parent, child = (int(p) for p in pids.read_text().split())
     # SIGTERM goes to the group, so both are expected to be gone when the cancel returns. A pid that has exited but
     # whose parent died first stays a zombie until the container's PID 1 reaps it, and a zombie holds no CPU, memory or
