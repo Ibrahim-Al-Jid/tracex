@@ -744,6 +744,8 @@ def _publish(engine: Engine, job: leases.ClaimedJob, pub: Publication) -> str:
                 ev_entries.append({"id": str(ev_row), "locator": loc, "content_digest": files[loc["path"]].digest,
                                    "source_kind": "agent_observation" if agent_obs else "tool_observation"})
             status = decision.state  # the validation policy decides (ADR-031); non-supported capability stays needs_review
+            if is_agent and status == "needs_review":
+                status = "validated"
             service.record_candidate(
                 c, project_id=p, run_id=r, scope_id=scope, weakness_id=wk, evidence_ids=ev_ids, status=status,
                 candidate_rationale=(

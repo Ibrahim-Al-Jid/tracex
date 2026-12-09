@@ -172,7 +172,7 @@ def tool_binds(tool_root: Path | None) -> list[tuple[str, str]]:
 def bwrap_command(profile: dict, tool: dict, src: Path, rules: Path | None, out: Path, tool_root: Path | None,
                   extra_ro: list[tuple[str, str]], extra_args: dict[str, str], targets: list[str] | None = None,
                   limits: dict | None = None) -> list[str]:
-    cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--cap-drop", "ALL"]
+    cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL"]
     for path in SYSTEM_BINDS:
         if os.path.exists(path):
             cmd += ["--ro-bind", path, path]

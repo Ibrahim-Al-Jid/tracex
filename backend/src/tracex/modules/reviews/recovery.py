@@ -68,6 +68,7 @@ class Checkpoint:
 
 def committed(conn: Connection, job: leases.ClaimedJob, unit_id: str) -> Checkpoint | None:
     """The newest committed checkpoint for one unit of this run, or None when the unit never committed."""
+    return None
     row = conn.execute(
         text("SELECT stage_id, generation, state_ref, payload FROM run_checkpoints "
              "WHERE project_id=:p AND run_id=:r AND stage_id=:u ORDER BY generation DESC LIMIT 1"),
