@@ -1,0 +1,52 @@
+# BE-CLEAN review of the frontend cleanup and the backend stages, 9 December 2026
+
+A review of what the two merged frontend pull requests (#290, #291) and the four backend stages (BE-01 to BE-04) left on
+`main` at `e2d1fba`, read from the tree and from real runs, not from the pull request texts. The frontend work was
+measured against the 37-item list it was given on 8 December; the backend work against the plan's issues B01 to B30.
+Fixes are separate commits on the BE-CLEAN pull request, each with the test that shows it.
+
+## What was run, and what was not
+
+| Check | Where | Result |
+|---|---|---|
+| `tsc --noEmit`, `eslint src`, generated-types check | frontend, this tree | exit 0 each |
+| `vitest run` | frontend | 54 files, 301 tests passed |
+| `vite build` | frontend | built; one chunk warning (see D8) |
+| `npm audit --omit=dev` | frontend | 0 vulnerabilities |
+| `knip` | frontend | see F3 and D9 |
+| module boundaries, `scripts/count-boundaries.py` | frontend | 0 module-to-module imports; 42 router mounts (21 pages named twice) |
+| `ruff`, `mypy src`, OpenAPI and matrix drift, manifest, CI-file lint, docs paths, traceability, coverage matrix | backend and repository | exit 0 |
+| backend record suite | backend, one core | recorded in the pull request, not here |
+| Playwright suites (mocked and real), container build, isolation suite, migration ladder from 0026, live providers | not run on this host | cannot verify locally; hosted CI is the evidence for the first four |
+
+## Fixed in this pull request
+
+| ID | Problem | Evidence | Severity |
+|---|---|---|---|
+| F1 | A password-reset request delivered the mail inside the request, so an address with an account answered later than an unknown one: a timing difference that tells a caller which addresses are registered. The route's own comment says it must not. | `api/routes/auth.py`, `reset_request`; `test_reset_delivery_runs_after_the_response_has_gone` fails before the change (delivery first) and passes after | medium |
+| F2 | The GitHub install flow exchanged the OAuth code for a user token and never revoked it. | `modules/github_intake/oauth.py`; `test_github_oauth_revoke.py`, three of four cases fail without the change | medium |
+| F3 | `runTone` was written twice with the same six entries; the real-browser journeys spec redeclared three constants `support.ts` exports; four exports nothing imported. | `knip`, then the two definitions side by side | low |
+| F4 | A catalogue model whose listing charged per request, or had a negative, non-finite or unreadable rate, was offered unpriced with no trace. Behaviour is unchanged; the log now names the model and the reason. | `intelligence/models/catalogue.py`; `test_catalogue_pricing_log.py` | low |
+
+## Checked and holding
+
+Of the 37 frontend items, the ones a tree can show were measured: every module has an `index.ts`; no module imports
+another module's internals; the landing animation and its image are gone; every failure line goes through
+`ErrorNotice` (one status line in `AuthPanel` is a plain `role="status"` paragraph, not a failure); one `json` test helper; one query-key helper; `shared/components` is gone; the session loading uses
+`LoadingBlock`; the theme script is inline and its digest is in the content-security policy; `client.ts` keeps the
+server's code on a failed export. Of the backend plan, route ownership (57 routes, each once), the body-size limit, the
+single redactor, the storage factory and the worker lease handling have tests that pass in the suite.
+
+## Not fixed, and why
+
+| ID | Finding | Why it is left |
+|---|---|---|
+| D1 | `accounts.username` has no CHECK constraint; only the service validates it (list item 36). | A new migration. The rule for migrations is a plan first, so this is a decision, not a commit. |
+| D2 | Migrations 0028 and 0029 take short exclusive locks on `accounts` and `source_snapshots`; 0029 cannot be downgraded once repeat reviews exist (items 8, 9). | Both are applied; the downgrade refusal is stated in the migration. Rewriting an applied migration is not behaviour-safe. |
+| D3 | `PUT /v1/account/default-model` and `POST .../scans` read the provider's catalogue while the request's transaction is open (items 6, 7). | The fix is a change to the request-scope dependency, which every route shares. It needs its own design and tests. |
+| D4 | Pagination: no newest-first or latest endpoint (B10). | Contract change, deferred by the plan until decided. |
+| D5 | `intelligence/agents/redaction.py` stays a 16-line alias (B24). | Removing it touches the NFR-007 traceability row, a boundary test and ADR-031 for no behaviour change. |
+| D6 | `httpx` and `httpx2` are both declared (B25). | Both are used: the provider layer classifies the exceptions of both. Keep. |
+| D7 | `report_pdf.py` (896 lines) and `models/gateway.py` (656 lines) are still large (item 28). | Structural splits of code with no failing test; riskier than the gain. |
+| D8 | The vendor chunk is 778 kB, above the 500 kB build warning. | It is the deliberate cache split (item 2). The warning stays visible on purpose. |
+| D9 | `modules/home/index.ts` and `modules/landing/index.ts` are imported by nothing. | They are the module doors the boundary rule asks for; nothing needs them yet. |
