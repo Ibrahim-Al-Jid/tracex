@@ -183,9 +183,10 @@ jobs:
           env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q | grep '::' | sort > /tmp/collected-ids.txt
           test -s /tmp/collected-ids.txt
           wc -l /tmp/collected-ids.txt
-      # -rs lists every skip with its reason. A skip because Semgrep, OSV-Scanner or bubblewrap is missing fails the shard
-      # (scripts/check_skips.py): a broken tool install must not turn into tests that quietly did not run. Skips for a
-      # missing credential (live provider, GitHub App and AWS tests) are expected and only counted.
+      # -rs lists every skip with its reason. A skip whose class is `tool` fails the shard (scripts/check_skips.py, which
+      # takes the class from scripts/report_skips.py so the gate and the report agree): a broken tool install must not
+      # turn into tests that quietly did not run. Skips for a missing credential (live provider, GitHub App and AWS
+      # tests) are expected and only counted.
       - name: Run this shard
         run: |
           set -o pipefail
@@ -235,14 +236,14 @@ jobs:
           set -e
           ls /tmp/ids/shard-ids-*/skipped.txt
           python scripts/check_skips.py /tmp/ids/shard-ids-*/skipped.txt
-  # What every shard skipped, and why. A report, not a gate: it fails nothing and it is not in `ci-required`'s needs,
-  # because the rule it exists to inform has never been run against a real skip set. `scripts/check_skips.py` decides a
-  # skip by matching the reason against a hand-written list of tool names, so a skip for a tool the list does not name is
-  # counted and passes (docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md). scripts/report_skips.py prints
-  # the real set instead: every skip with its file, line and reason, in a class, and anything nothing matches as
-  # unexplained. It is told how many shard lists to expect, so a shard that died before uploading is named as missing
-  # rather than leaving a short set that reads as the whole set. The four shards' lists are the input. The two tool jobs'
-  # credential skips are not included: they upload no skip list, and adding one would change a job that gates.
+  # What every shard skipped, and why. A report, not a gate: it fails nothing and it is not in `ci-required`'s needs.
+  # `scripts/check_skips.py` asks this script for the class of every reason, so the gate and the report cannot read one
+  # skip two ways; the gate still fails only on a `tool` skip, and a reason nothing matches is `unexplained`, which is
+  # counted and passes (docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md). This script prints the real
+  # set: every skip with its file, line and reason, in a class, and anything nothing matches as unexplained. It is told
+  # how many shard lists to expect, so a shard that died before uploading is named as missing rather than leaving a short
+  # set that reads as the whole set. The four shards' lists are the input. The two tool jobs' credential skips are not
+  # included: they upload no skip list, and adding one would change a job that gates.
   skip-report:
     needs: [changes, backend-tests]
     if: always() && needs.changes.outputs.backend == 'true'

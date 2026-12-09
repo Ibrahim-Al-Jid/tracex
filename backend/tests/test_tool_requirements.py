@@ -1,9 +1,8 @@
 """tests/tool_requirements.py names only what is missing, and the skip gates still recognise the reason.
 
-The second half is the point: `scripts/check_skips.py` fails a CI shard by matching a skip reason against its own list of
-tool names, and it counts anything it does not recognise without failing. A wording change that dropped those names
-would loosen that gate silently, so these tests ask that script's own matcher about every reason the helper can produce.
-`scripts/report_skips.py` reads the same strings and is asked the same question.
+The second half is the point: `scripts/check_skips.py` fails a CI shard when the reason's class is `tool`, and it takes
+that class from `scripts/report_skips.py`. A wording change that dropped a tool's name would loosen the gate silently, so
+these tests ask both scripts' own matchers about every reason the helper can produce.
 """
 
 from __future__ import annotations
