@@ -51,9 +51,9 @@ from tracex.intelligence.agents.runtime import R_BUDGET, TaskOutcome, run_task
 from tracex.intelligence.agents.tasks import AgentTask
 from tracex.intelligence.models.budget import ReviewBudget
 from tracex.intelligence.models.contracts import StaticFallback
-from tracex.intelligence.orchestration.contracts import SeamRefused as SeamRefused
-from tracex.intelligence.orchestration.contracts import SpecialistSeam as SpecialistSeam
 from tracex.intelligence.orchestration.lead import BudgetShares, LeadPlan, evidence_item, plan_tasks
+from tracex.intelligence.orchestration.seam import SeamRefused as SeamRefused
+from tracex.intelligence.orchestration.seam import SpecialistSeam as SpecialistSeam
 from tracex.intelligence.orchestration.units import _check_run_open
 from tracex.intelligence.tools.applicability import ScanPlan
 from tracex.intelligence.tools.registry import Registry
