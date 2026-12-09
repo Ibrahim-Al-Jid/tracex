@@ -140,7 +140,8 @@ def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch):  # noqa:
     # Every check the tool that timed out served is failed coverage, including the two the secrets tool covers: a
     # tool that did not finish says nothing about the checks it would have run.
     assert set(failed) == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly",
-                           "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"}
+                           "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key",
+                           "CAP-WK-006-shell-command-from-strings"}
     # The reason names the tool that failed, so a reader knows which one to look at, and it carries nothing the tool
     # said beyond that.
     assert {r["reason"].split(":")[0] for r in failed.values()} == {"semgrep", "gitleaks"}

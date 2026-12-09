@@ -11,7 +11,7 @@
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
   "rules": {
-    "wk-028-database-password-literal.yml": "sha256:238afecbbc06c45be42478c24f2af0c0d0eedead270bbd587fc5a6e01bb21638"
+    "wk-028-database-password-literal.yml": "sha256:44b43d602ba8e7d695e3b6f96d1b6041f794ece0329f87b491b47515ddd443ea"
   },
   "rule_id": "tracex.wk-028.database-password-literal",
   "applicability": {
@@ -19,6 +19,8 @@
       "python"
     ],
     "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
       "**/settings.py",
       "**/settings_*.py",
       "**/settings/*.py",

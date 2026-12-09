@@ -71,10 +71,10 @@ def test_a_cancelled_run_reaches_the_attempt_through_the_heartbeat(monkeypatch):
 
     def process(attempt):
         deadline = time.monotonic() + 3.0
-        while time.monotonic() < deadline and not attempt.stop.stopped:
+        while time.monotonic() < deadline and not attempt.stop_signal.stopped:
             time.sleep(0.01)
-        seen["stopped"] = attempt.stop.stopped
-        return "cancelled" if attempt.stop.stopped else "ran to the end"
+        seen["stopped"] = attempt.stop_signal.stopped
+        return "cancelled" if attempt.stop_signal.stopped else "ran to the end"
 
     monkeypatch.setattr(worker, "process_job", process)
     settings = SimpleNamespace(analyzer_tool_root="/tmp", analyzer_parallelism=1, tool_cache_enabled=False)

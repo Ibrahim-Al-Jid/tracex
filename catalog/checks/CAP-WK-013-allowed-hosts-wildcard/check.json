@@ -11,7 +11,7 @@
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
   "rules": {
-    "wk-013-allowed-hosts-wildcard.yml": "sha256:5cd0011a4aad5c75ba9a2de7ff86ef2d7e73c9b62b7a422cd860d9eec9a8af11"
+    "wk-013-allowed-hosts-wildcard.yml": "sha256:65fbae106ad6e615f3147e05cc6fdccc7cffaca4b4d707f098e4151c967ebb9d"
   },
   "rule_id": "tracex.wk-013.allowed-hosts-wildcard",
   "applicability": {
@@ -19,6 +19,8 @@
       "python"
     ],
     "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
       "**/settings.py",
       "**/settings_*.py",
       "**/settings/*.py",

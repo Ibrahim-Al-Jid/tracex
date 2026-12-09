@@ -213,10 +213,10 @@ def test_a_scan_records_the_config_it_ran_with(env):
     assert process_job(Attempt(engine=eng, job=job, store=store, reg=reg, limits=limits, tool_root=Path("/tmp/sg"), now=NOW)) == "completed"
     with eng.connect() as c:
         manifest = c.execute(text("SELECT config_digest FROM run_manifests WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
-        runs = c.execute(text("SELECT tool_id, config_digest FROM tool_runs WHERE run_id=:r"), {"r": job.run_id}).all()
+        tool_runs = c.execute(text("SELECT tool_id, config_digest FROM tool_runs WHERE run_id=:r"), {"r": job.run_id}).all()
     assert manifest == hashlib.sha256(limits.model_dump_json().encode()).hexdigest()
-    assert runs, "the fixture runs at least one tool"
-    for run in runs:
+    assert tool_runs, "the fixture runs at least one tool"
+    for run in tool_runs:
         checks_here = [cid for cid, cap in reg.capabilities.items() if cap["tool_id"] == run.tool_id]
         assert run.config_digest == config_digest(reg, run.tool_id, checks_here)
 

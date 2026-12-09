@@ -11,7 +11,7 @@
   "tool_id": "semgrep",
   "tool_version": "1.187.0",
   "rules": {
-    "wk-012-committed-secret-key.yml": "sha256:beace9faab5f9bbde5fb1343a156eb8e2c9077a94091b8da1281a81ebdd12276"
+    "wk-012-committed-secret-key.yml": "sha256:11d1fb23d63008714de93e21f5ba5a820539bbc45f1f753549b5e682fe4984bc"
   },
   "rule_id": "tracex.wk-012.committed-secret-key",
   "applicability": {
@@ -19,6 +19,8 @@
       "python"
     ],
     "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
       "**/settings.py",
       "**/settings_*.py",
       "**/settings/*.py",
