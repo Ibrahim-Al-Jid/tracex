@@ -1,0 +1,113 @@
+{
+  "findings": [
+    {
+      "confidence": "str",
+      "evidence": [
+        {
+          "content_digest": "str",
+          "id": "str",
+          "source_kind": "str"
+        }
+      ],
+      "id": "str",
+      "location": {
+        "end_line": "int",
+        "path": "str",
+        "start_line": "int"
+      },
+      "priority": "str",
+      "remediation": "str",
+      "severity": "str",
+      "title": "str",
+      "validation_state": "str",
+      "weakness_id": "str"
+    }
+  ],
+  "format": "str",
+  "limitations": [
+    "str"
+  ],
+  "report": {
+    "artifact_version_id": "str",
+    "asset": {
+      "identifier": "str",
+      "kind": "str"
+    },
+    "coverage": {
+      "counts": {
+        "executed": "int",
+        "skipped": "int"
+      }
+    },
+    "findings": [
+      {
+        "confidence": "str",
+        "evidence": [
+          {
+            "content_digest": "str",
+            "id": "str",
+            "source_kind": "str"
+          }
+        ],
+        "finding_id": "str",
+        "locator": {
+          "end_line": "int",
+          "path": "str",
+          "start_line": "int"
+        },
+        "priority": "str",
+        "severity": "str",
+        "suggested_resolution": "str",
+        "validation_state": "str",
+        "weakness_id": "str",
+        "weakness_name": "str"
+      }
+    ],
+    "generated_at": "str",
+    "limitations": [
+      "str"
+    ],
+    "partial": "bool",
+    "project": {
+      "id": "str",
+      "name": "str"
+    },
+    "run_id": "str",
+    "scan_id": "str",
+    "schema_version": "str",
+    "snapshot_digest": "str",
+    "status": "str"
+  },
+  "report_digest": "str",
+  "report_projection_digest": "str",
+  "scan": {
+    "artifact_version_id": "str",
+    "asset": {
+      "identifier": "str",
+      "kind": "str"
+    },
+    "generated_at": "str",
+    "id": "str",
+    "partial": "bool",
+    "project": {
+      "id": "str",
+      "name": "str"
+    },
+    "run_id": "str",
+    "snapshot_digest": "str",
+    "status": "str"
+  },
+  "summary": {
+    "by_severity": {
+      "high": "int"
+    },
+    "by_validation_state": {
+      "validated": "int"
+    },
+    "checks_by_state": {
+      "executed": "int",
+      "skipped": "int"
+    },
+    "total_findings": "int"
+  }
+}
