@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from tracex.deterministic.dispatch import runner
+from tracex.deterministic.dispatch import runner as execution
 from tracex.deterministic.dispatch.failure import STDERR_CLASSES, core_exit, failure_facts, stderr_class
 
 SEMGREP_CORE_EXIT = "Semgrep failed: semgrep-core exited with 137 while scanning /work/src/app.js"
@@ -92,7 +92,7 @@ def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkey
     reg = load_registry()
     caplog.set_level("ERROR")
     with pytest.raises(ToolFailure):
-        runner.run_registered_tool(reg, "semgrep",
+        execution.run_registered_tool(reg, "semgrep",
                                        repo_root() / "catalog" / "checks" / "CAP-WK-014-express-session-httponly"
                                        / "fixtures" / "positive",
                                        repo_root(), load_limits(), targets=["app.js"])

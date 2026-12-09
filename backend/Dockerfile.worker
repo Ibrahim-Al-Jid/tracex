@@ -23,7 +23,7 @@ COPY backend/src /app/backend/src
 COPY backend/migrations /app/backend/migrations
 COPY backend/alembic.ini /app/backend/alembic.ini
 COPY configs /app/configs
-COPY engine /app/engine
+COPY catalog /app/catalog
 # The sandbox runner and the pinned advisory snapshot are read by path from the repository root.
 COPY sandbox /app/sandbox
 RUN pip install --no-cache-dir --require-hashes -r backend/requirements.lock

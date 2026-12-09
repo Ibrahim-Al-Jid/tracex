@@ -20,7 +20,7 @@ from tests.test_api_flow import zip_bytes
 from tests.test_status_contract import _scan, _status, _work, env  # noqa: F401  the API world these tests drive
 
 from tracex.core.limits import load_limits
-from tracex.deterministic.dispatch import runner, failure
+from tracex.deterministic.dispatch import runner as execution, failure
 from tracex.engine import run as pipeline
 
 SLEEPING_RUNNER = "import time\ntime.sleep(60)\n"
@@ -49,7 +49,7 @@ def test_a_cancel_stops_the_running_tool(tmp_path: Path) -> None:
     repo = _repo_with_runner(tmp_path, SLEEPING_RUNNER)
     started = time.monotonic()
     with pytest.raises(failure.ToolCancelled):
-        runner.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(), repo=repo,
+        execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(), repo=repo,
                             targets=["a.js"], should_stop=lambda: time.monotonic() - started > 1.0)
     elapsed = time.monotonic() - started
     assert elapsed < 20, f"the tool was not stopped: {elapsed:.1f}s after a cancel at 1s"
@@ -58,7 +58,7 @@ def test_a_cancel_stops_the_running_tool(tmp_path: Path) -> None:
 def test_a_tool_that_finishes_still_answers_its_outcome(tmp_path: Path) -> None:
     """The polling loop must not change what a normal run returns."""
     repo = _repo_with_runner(tmp_path, ANSWER_RUNNER)
-    result = runner.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
+    result = execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                  repo=repo, targets=["a.js"], should_stop=lambda: False)
     assert (result.status, result.tool_version, result.observations) == ("ok", "1.0", [])
 
@@ -114,7 +114,7 @@ def test_a_stop_check_that_fails_is_not_a_stop_and_the_tool_is_still_stopped(mon
 
     proc = _FakeProc(subprocess.TimeoutExpired("runner", 1))
     with pytest.raises(subprocess.TimeoutExpired):  # the deadline decides, not the failed check
-        runner._poll_process(proc, should_stop, "semgrep", time.monotonic() - 1, 150)
+        execution._poll_process(proc, should_stop, "semgrep", time.monotonic() - 1, 150)
     assert proc in stops, "the sandbox was left running"
 
 
@@ -123,7 +123,7 @@ def test_a_wait_that_fails_stops_the_sandbox_before_the_exception_goes_on(monkey
     monkeypatch.setattr(execution, "_stop", lambda proc: stops.append(proc))
     proc = _FakeProc(OSError("the pipe broke"))
     with pytest.raises(OSError, match="the pipe broke"):
-        runner._poll_process(proc, lambda: False, "semgrep", time.monotonic() + 60, 150)
+        execution._poll_process(proc, lambda: False, "semgrep", time.monotonic() + 60, 150)
     assert proc in stops, "an exception left the sandbox running"
 
 
@@ -141,7 +141,7 @@ time.sleep(60)
     repo = _repo_with_runner(tmp_path, runner)
     started = time.monotonic()
     with pytest.raises(failure.ToolCancelled):
-        runner.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
+        execution.run_registered_tool(_registry(), "semgrep", tmp_path, tmp_path, load_limits(),
                                        repo=repo, targets=["a.js"],
                                        should_stop=lambda: time.monotonic() - started > 1.0)
     parent, child = (int(p) for p in pids.read_text().split())
