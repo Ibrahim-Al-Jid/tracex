@@ -12,15 +12,14 @@ from __future__ import annotations
 import argparse
 import logging
 from datetime import UTC, datetime
-from pathlib import Path
 
 from sqlalchemy import Engine
 
+from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
-from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.maintenance.service import MaintenanceReport, run_pass
 
 
@@ -49,7 +48,7 @@ def main() -> None:
     settings: Settings = get_settings()
     configure_logging(settings.log_level)
     engine = build_engine(settings)
-    store = LocalObjectStore(Path(settings.object_store_dir))
+    store = build_store(settings)
     limits: Limits = load_limits()
     report: MaintenanceReport = run_pass(
         engine,
