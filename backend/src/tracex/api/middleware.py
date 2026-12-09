@@ -27,6 +27,7 @@ from tracex.core.limits import Limits
 from tracex.infrastructure.database.session import is_statement_timeout
 from tracex.infrastructure.observability import metrics
 from tracex.infrastructure.observability.logging import request_id_var
+from tracex.security import audit
 
 log = logging.getLogger("tracex.api")
 REQUEST_ID_RE = re.compile(r"[A-Za-z0-9_.-]{8,64}")
@@ -128,11 +129,26 @@ def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
         rid = incoming if REQUEST_ID_RE.fullmatch(incoming) else uuid.uuid4().hex
         request_id_var.set(rid)
         started = time.monotonic()
-        response = await _answer(request, call_next, limits)
+        token = audit.begin_collection()
+        try:
+            response = await _answer(request, call_next, limits)
+        except BaseException:
+            audit.end_collection(token)
+            raise
         if request.scope.get(BODY_TOO_LARGE):
             # The body passed the bound while the route was reading it. The route's own answer to a body it could not
             # finish reading is not the answer to give: the request is over the bound, and that is what it is told.
             response = _err(413, "limit_exceeded", "Request body is too large.")
+        denials = audit.end_collection(token)
+        if denials:
+            # Written now, after the request's own connection is back in the pool, and before the answer leaves.
+            try:
+                denials.write(engine)
+            except Exception:  # noqa: BLE001
+                # A denial that cannot be recorded is not served as an ordinary refusal: the caller is told the service
+                # could not answer, the same answer a request that could not get a connection gets.
+                log.error("denied access could not be recorded", exc_info=True)
+                response = _err(status_for(Unavailable()), Unavailable.code, "The service is busy; retry shortly.", retryable=True)
         metrics.observe("http_request_seconds", time.monotonic() - started, method=request.method,
                         status_class=f"{response.status_code // 100}xx")
         response.headers["X-Request-Id"] = rid

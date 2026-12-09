@@ -52,7 +52,10 @@ def build_request_deps(
     secret: bytes, store: ObjectStore, secrets: SecretStore,
 ) -> Deps:
     def audit_denied(event_type: str, actor_id: uuid.UUID | None, target: str | None = None) -> None:
-        """Denials are written in their own transaction: the request transaction rolls back on the error."""
+        """Record a refusal. Inside a request it is collected and written once the request's connection is released;
+        a caller with no request around it writes it here and now."""
+        if audit.defer(event_type, actor_id=actor_id, target_id=target):
+            return
         with engine.begin() as c2:
             audit.record(c2, event_type=event_type, outcome="denied", actor_id=actor_id, target_id=target)
 
