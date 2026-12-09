@@ -1,0 +1,24 @@
+{
+  "id": "WK-011",
+  "name": "XML parser resolves external entities",
+  "cwe": [
+    "CWE-611"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "An XML parser is configured to resolve external entities, so a document can read local files or reach a network location.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-011.xml-external-entities"
+  ],
+  "capability_refs": [
+    "CAP-WK-011-xml-external-entities"
+  ],
+  "remediation": "Parse with entity resolution off, or with a parser that refuses document type declarations.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

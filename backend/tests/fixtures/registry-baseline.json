@@ -468,6 +468,170 @@
       "version": "1",
       "weakness_id": "WK-007"
     },
+    "CAP-WK-008-weak-hash-for-password": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "digest.py": "3dbfcfa830a3c9aac202adeabe13dac6ab5295dddeee39c8db1643e78046e7be"
+        },
+        "positive": {
+          "digest.py": "a8eb2c9b18601bd2f91e3e46bd8787bb9cf89250a78743fd9f4a732826294005"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-008-weak-hash-for-password",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a hashlib md5 or sha1 call is detected, and a call to either is reported whether or not the value is a password. A password hashed through another library or wrapped in a helper is outside this check."
+      ],
+      "rule_files": {
+        "wk-008-weak-hash-for-password.yml": "2c63a0d1e6b4fe1016fc5ab5393a835116b10bd636005c4a04fd3200dc64b767"
+      },
+      "rule_id": "tracex.wk-008.weak-hash-for-password",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-008"
+    },
+    "CAP-WK-009-jwt-signature-not-verified": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "token.py": "54f2a3b3d508e4ff676def264e2098c30f02e5f06ce2fad13f0aed6fb3bf91b6"
+        },
+        "positive": {
+          "token.py": "eef0c1df75b5f2cddbffbe152446eaf4c54f982201c5ac4e902a8b35e19f9ae7"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-009-jwt-signature-not-verified",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a decode call that passes verify=False or an options mapping with verify_signature set to False is detected. A token whose payload is read without a decode call, or verification skipped inside a wrapper, is outside this check."
+      ],
+      "rule_files": {
+        "wk-009-jwt-signature-not-verified.yml": "9a11074d2c4ad829a9c2521040bed3ee33923216fc4770d1cca603daf3825b01"
+      },
+      "rule_id": "tracex.wk-009.jwt-signature-not-verified",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-009"
+    },
+    "CAP-WK-010-predictable-temporary-file": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "scratch.py": "6936fc7eab1c1c2e360f26e67ede63f3f67deb7d1cd0d8ec7665ad7bd749b8a0"
+        },
+        "positive": {
+          "scratch.py": "c7cce92e5a43f3b1eac1a067b3204913b8b7eb47db8bd371f10a2f18c387cb67"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-010-predictable-temporary-file",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only a tempfile.mktemp call is detected. A name built by hand in a temporary directory, or a reservation made through another library, is outside this check."
+      ],
+      "rule_files": {
+        "wk-010-predictable-temporary-file.yml": "e192f7e0b093b7b805a89b03743b7f7ac504c2d7e9504bce2967bb8c57b1319b"
+      },
+      "rule_id": "tracex.wk-010.predictable-temporary-file",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-010"
+    },
+    "CAP-WK-011-xml-external-entities": {
+      "applicability": {
+        "requires_any_file_matching": [
+          "*.py",
+          "**/*.py"
+        ],
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "parse.py": "b04a3d8ac4a12aabd004f6f4cdd5b2908d04b0f3a1de1afe45f8bbdb3d26b2ed"
+        },
+        "positive": {
+          "parse.py": "56a90ba034c58eae64a3739f7393ab7bd3c6fb9f46c67c8e8756e4d580f69d49"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-011-xml-external-entities",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only an XMLParser built with resolve_entities or load_dtd set to True is detected. A parser configured elsewhere, or a standard-library parser left at its own default, is outside this check."
+      ],
+      "rule_files": {
+        "wk-011-xml-external-entities.yml": "fb62948995e49f68735d4efcc312a56f61cdb40eeab2c7ce5b91dcf2be2db04b"
+      },
+      "rule_id": "tracex.wk-011.xml-external-entities",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-011"
+    },
     "CAP-WK-014-django-cookie-httponly": {
       "applicability": {
         "requires_any_path_matching": [
@@ -1633,6 +1797,42 @@
       "rule_version": "1",
       "weakness_id": "WK-007"
     },
+    "tracex.wk-008.weak-hash-for-password": {
+      "builtin": false,
+      "cwe": [
+        "CWE-916"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-008"
+    },
+    "tracex.wk-009.jwt-signature-not-verified": {
+      "builtin": false,
+      "cwe": [
+        "CWE-347"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-009"
+    },
+    "tracex.wk-010.predictable-temporary-file": {
+      "builtin": false,
+      "cwe": [
+        "CWE-377"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-010"
+    },
+    "tracex.wk-011.xml-external-entities": {
+      "builtin": false,
+      "cwe": [
+        "CWE-611"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-011"
+    },
     "tracex.wk-014.django-cookie-httponly": {
       "builtin": false,
       "cwe": [
@@ -2126,6 +2326,102 @@
       "remediation": "Use a safe loader: yaml.safe_load, or a format that cannot construct objects such as json.",
       "rule_refs": [
         "tracex.wk-007.unsafe-deserialisation"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-008": {
+      "capability_refs": [
+        "CAP-WK-008-weak-hash-for-password"
+      ],
+      "cwe": [
+        "CWE-916"
+      ],
+      "default_severity": "high",
+      "description": "A password is passed through a fast general-purpose hash, so a stolen digest is cheap to attack.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-008",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Password digested with a general-purpose hash",
+      "remediation": "Use a password hash built for the job, such as pbkdf2_hmac, bcrypt, scrypt or argon2, with a per-password salt.",
+      "rule_refs": [
+        "tracex.wk-008.weak-hash-for-password"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-009": {
+      "capability_refs": [
+        "CAP-WK-009-jwt-signature-not-verified"
+      ],
+      "cwe": [
+        "CWE-347"
+      ],
+      "default_severity": "high",
+      "description": "A JSON Web Token is decoded with signature verification turned off, so any token with a well-formed payload is accepted.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-009",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "JWT decoded without verifying its signature",
+      "remediation": "Decode the token with verification on and the expected algorithms listed, and let a failed verification reject the request.",
+      "rule_refs": [
+        "tracex.wk-009.jwt-signature-not-verified"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-010": {
+      "capability_refs": [
+        "CAP-WK-010-predictable-temporary-file"
+      ],
+      "cwe": [
+        "CWE-377"
+      ],
+      "default_severity": "medium",
+      "description": "A temporary file name is generated and returned without the file being created, so another process can take the name first.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-010",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "Temporary file name reserved by a predictable call",
+      "remediation": "Create the temporary file in the same call that names it, with NamedTemporaryFile or mkstemp, and keep the handle.",
+      "rule_refs": [
+        "tracex.wk-010.predictable-temporary-file"
+      ],
+      "source_version": "phase5-1"
+    },
+    "WK-011": {
+      "capability_refs": [
+        "CAP-WK-011-xml-external-entities"
+      ],
+      "cwe": [
+        "CWE-611"
+      ],
+      "default_severity": "high",
+      "description": "An XML parser is configured to resolve external entities, so a document can read local files or reach a network location.",
+      "evidence_predicates": [
+        "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+      ],
+      "family": "configuration",
+      "id": "WK-011",
+      "limitations": [
+        "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+      ],
+      "name": "XML parser resolves external entities",
+      "remediation": "Parse with entity resolution off, or with a parser that refuses document type declarations.",
+      "rule_refs": [
+        "tracex.wk-011.xml-external-entities"
       ],
       "source_version": "phase5-1"
     },

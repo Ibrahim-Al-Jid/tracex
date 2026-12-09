@@ -161,12 +161,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 19 concepts, 34 capabilities, 5 supported capabilities.
-- 34 checks over 19 weaknesses, using 5 tools.
-- Support states: implemented 29, supported 5.
-- Languages: any 2, dockerfile 1, javascript 8, json 7, python 12, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 22 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 19, trivy 1.
+- 23 concepts, 38 capabilities, 5 supported capabilities.
+- 38 checks over 23 weaknesses, using 5 tools.
+- Support states: implemented 33, supported 5.
+- Languages: any 2, dockerfile 1, javascript 8, json 7, python 16, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 26 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 23, trivy 1.
 
 ### Checks
 
@@ -183,6 +183,10 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-005-sql-built-from-strings | WK-005 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-006-shell-command-from-strings | WK-006 | python, javascript | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-007-unsafe-deserialisation | WK-007 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-008-weak-hash-for-password | WK-008 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-009-jwt-signature-not-verified | WK-009 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-010-predictable-temporary-file | WK-010 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-011-xml-external-entities | WK-011 | python | any | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-django-cookie-httponly | WK-014 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-express-session-httponly | WK-014 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-014-flask-cookie-httponly | WK-014 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
@@ -256,6 +260,22 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-007-unsafe-deserialisation
 
 - Only yaml.load without a safe loader and pickle.loads are detected. Another unsafe loader, or a deserialiser reached through an alias, is outside this check.
+
+#### CAP-WK-008-weak-hash-for-password
+
+- Only a hashlib md5 or sha1 call is detected, and a call to either is reported whether or not the value is a password. A password hashed through another library or wrapped in a helper is outside this check.
+
+#### CAP-WK-009-jwt-signature-not-verified
+
+- Only a decode call that passes verify=False or an options mapping with verify_signature set to False is detected. A token whose payload is read without a decode call, or verification skipped inside a wrapper, is outside this check.
+
+#### CAP-WK-010-predictable-temporary-file
+
+- Only a tempfile.mktemp call is detected. A name built by hand in a temporary directory, or a reservation made through another library, is outside this check.
+
+#### CAP-WK-011-xml-external-entities
+
+- Only an XMLParser built with resolve_entities or load_dtd set to True is detected. A parser configured elsewhere, or a standard-library parser left at its own default, is outside this check.
 
 #### CAP-WK-014-django-cookie-httponly
 

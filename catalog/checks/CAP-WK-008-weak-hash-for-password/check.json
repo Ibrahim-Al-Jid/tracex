@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-008-weak-hash-for-password",
+  "version": "1",
+  "weakness_id": "WK-008",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-008-weak-hash-for-password.yml": "sha256:2c63a0d1e6b4fe1016fc5ab5393a835116b10bd636005c4a04fd3200dc64b767"
+  },
+  "rule_id": "tracex.wk-008.weak-hash-for-password",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a hashlib md5 or sha1 call is detected, and a call to either is reported whether or not the value is a password. A password hashed through another library or wrapped in a helper is outside this check."
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "WK-009",
+  "name": "JWT decoded without verifying its signature",
+  "cwe": [
+    "CWE-347"
+  ],
+  "family": "configuration",
+  "default_severity": "high",
+  "description": "A JSON Web Token is decoded with signature verification turned off, so any token with a well-formed payload is accepted.",
+  "evidence_predicates": [
+    "A reviewed rule matched a call whose arguments carry the defect at a resolvable source location."
+  ],
+  "rule_refs": [
+    "tracex.wk-009.jwt-signature-not-verified"
+  ],
+  "capability_refs": [
+    "CAP-WK-009-jwt-signature-not-verified"
+  ],
+  "remediation": "Decode the token with verification on and the expected algorithms listed, and let a failed verification reject the request.",
+  "limitations": [
+    "Consult the capability for the exact pattern and language scope. Deployment configuration and effective runtime behaviour are outside this check."
+  ],
+  "source_version": "phase5-1"
+}

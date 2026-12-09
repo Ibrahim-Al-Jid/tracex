@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-011.xml-external-entities
+    languages: [python]
+    severity: WARNING
+    message: "An XML parser is configured to resolve external entities, so a document can read local files or reach a network location. (WK-011, CWE-611)."
+    metadata:
+      weakness_id: WK-011
+      cwe: ["CWE-611"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: '$P.XMLParser(..., resolve_entities=True, ...)'
+      - pattern: '$P.XMLParser(..., load_dtd=True, ...)'

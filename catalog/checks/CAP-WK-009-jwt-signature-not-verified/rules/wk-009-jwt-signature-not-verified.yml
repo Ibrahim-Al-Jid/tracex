@@ -1,0 +1,13 @@
+rules:
+  - id: tracex.wk-009.jwt-signature-not-verified
+    languages: [python]
+    severity: WARNING
+    message: "A JSON Web Token is decoded with signature verification turned off, so any token with a well-formed payload is accepted. (WK-009, CWE-347)."
+    metadata:
+      weakness_id: WK-009
+      cwe: ["CWE-347"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: '$JWT.decode(..., verify=False, ...)'
+      - pattern: '$JWT.decode(..., options={"verify_signature": False}, ...)'

@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-009-jwt-signature-not-verified",
+  "version": "1",
+  "weakness_id": "WK-009",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-009-jwt-signature-not-verified.yml": "sha256:9a11074d2c4ad829a9c2521040bed3ee33923216fc4770d1cca603daf3825b01"
+  },
+  "rule_id": "tracex.wk-009.jwt-signature-not-verified",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a decode call that passes verify=False or an options mapping with verify_signature set to False is detected. A token whose payload is read without a decode call, or verification skipped inside a wrapper, is outside this check."
+  ]
+}

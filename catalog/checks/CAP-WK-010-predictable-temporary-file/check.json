@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-010-predictable-temporary-file",
+  "version": "1",
+  "weakness_id": "WK-010",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-010-predictable-temporary-file.yml": "sha256:e192f7e0b093b7b805a89b03743b7f7ac504c2d7e9504bce2967bb8c57b1319b"
+  },
+  "rule_id": "tracex.wk-010.predictable-temporary-file",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "requires_any_file_matching": [
+      "*.py",
+      "**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "Only a tempfile.mktemp call is detected. A name built by hand in a temporary directory, or a reservation made through another library, is outside this check."
+  ]
+}
