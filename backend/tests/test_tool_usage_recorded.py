@@ -6,12 +6,11 @@ from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import create_engine, text
+from tests.conftest import run_attempt
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
-from tracex.core.limits import load_limits
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, process_job
+from tracex.engine.run import process_job
 from tracex.engine.state import REPORT
 from tracex.infrastructure.observability import stats
 
@@ -22,15 +21,7 @@ pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or 
 
 def test_each_tool_run_leaves_one_resource_usage_row_and_stats_reports_it(fresh_db_url, tmp_path):
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT task_id, tool_calls, elapsed_ms, bytes FROM resource_usage ORDER BY task_id")).all()
         # one row per tool that ran: gitleaks reads every file, semgrep reads the JavaScript (PR 3)

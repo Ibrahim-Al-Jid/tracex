@@ -5,15 +5,16 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import run_attempt
 from tests.test_dependency_scan import REPO, TOOL_ROOT, _coverage, _report, needs_tools
-from tests.test_pipeline_e2e import NOW, _setup
+from tests.test_pipeline_e2e import _setup
 
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.runner import run_registered_tool
 from tracex.deterministic.plan import assemble_rule_dir, plan_scan
-from tracex.engine.run import Attempt, process_job
+from tracex.engine.run import process_job
 from tracex.engine.stages import static as static_stage
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
@@ -109,16 +110,7 @@ def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_d
         return real_tool(reg, tool_id, *args, **kwargs)
 
     monkeypatch.setattr(static_stage, "run_registered_tool", fail_internal)
-    attempt = Attempt(
-                  engine=eng,
-                  job=job,
-                  store=store,
-                  reg=load_registry(),
-                  limits=load_limits(),
-                  tool_root=TOOL_ROOT,
-                  now=NOW,
-                  parallelism=2,
-              )
+    attempt = run_attempt(eng, job, store, parallelism=2)
     assert process_job(attempt) == "partial"
     report = _report(eng)
     assert [f["weakness_id"] for f in report["findings"]] == ["WK-001"]

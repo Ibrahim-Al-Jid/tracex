@@ -11,16 +11,15 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import run_attempt
 from tests.test_d5_specialists import _interp, _proposing
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
-from tests.test_foundation_units import NOW
-from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+from tests.test_pipeline_e2e import _setup
 
 from tracex.agents.models.contracts import GenerationResponse
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, process_job
+from tracex.engine.run import process_job
 from tracex.seam import SpecialistSeam
 
 #: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
@@ -48,16 +47,7 @@ def _rows(eng, run_id=None):
 
 
 def _run(eng, job, store, seam):
-    return process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                           specialists=seam,
-                       ))
+    return process_job(run_attempt(eng, job, store, specialists=seam))
 
 
 @NEEDS_TOOLS

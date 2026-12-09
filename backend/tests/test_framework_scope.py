@@ -57,11 +57,11 @@ import shutil  # noqa: E402
 
 import pytest  # noqa: E402
 from sqlalchemy import text  # noqa: E402
-from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup  # noqa: E402
+from tests.conftest import run_attempt  # noqa: E402
+from tests.test_pipeline_e2e import TOOL_ROOT, _setup  # noqa: E402
 from tests.tool_requirements import tool_reason  # noqa: E402
 
-from tracex.core.limits import load_limits  # noqa: E402
-from tracex.engine.run import Attempt, process_job  # noqa: E402
+from tracex.engine.run import process_job  # noqa: E402
 
 needs_tools = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                  reason=tool_reason("semgrep", bubblewrap=True))
@@ -73,15 +73,7 @@ def test_a_nextjs_project_gets_an_unsupported_record_and_a_partial_report(fresh_
     src.mkdir()
     (src / "app.js").write_text("const next = require('next')\nnext({ dev: false })\n")
     eng, _, store, job = _setup(fresh_db_url, tmp_path, str(src))
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "partial"
+    assert process_job(run_attempt(eng, job, store)) == "partial"
     with eng.connect() as c:
         row = c.execute(text("SELECT state, reason FROM coverage_records WHERE check_id='framework:nextjs'")).one()
         report = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])

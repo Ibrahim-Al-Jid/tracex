@@ -10,13 +10,14 @@ import shutil
 
 import pytest
 from sqlalchemy import text
-from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
+from tests.conftest import run_attempt
+from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch import failure, normalizers, runner
-from tracex.engine.run import Attempt, process_job
+from tracex.engine.run import process_job
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_npm_lock
 from tracex.modules.findings.identity import cluster_observations
 
@@ -131,7 +132,7 @@ def test_dependency_observations_are_separate_findings_with_order_independent_id
 
 def _run(fresh_db_url, tmp_path, fixture):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, fixture)
-    state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(), tool_root=TOOL_ROOT, now=NOW))
+    state = process_job(run_attempt(eng, job, store))
     return eng, state
 
 

@@ -28,14 +28,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import Engine, create_engine, text
-from tests.conftest import _swap_db, alembic_config
+from tests.conftest import _swap_db, alembic_config, run_attempt
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
 from tracex.agents.runtime import GenerationResponse, RunModel
-from tracex.core.limits import load_limits, repo_root
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, process_job
+from tracex.core.limits import repo_root
+from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.seam import SpecialistSeam
@@ -186,16 +185,7 @@ def _observations(engine: Engine, world: dict) -> dict:
 def _run(database_url: str, tmp_path: Path, name: str, seam: SpecialistSeam | None) -> dict:
     engine, world = _scan(database_url, tmp_path, name)
     world["state"] = process_job(
-        Attempt(
-            engine=engine,
-            job=world["job"],
-            store=world["store"],
-            reg=load_registry(),
-            limits=load_limits(),
-            tool_root=TOOL_ROOT,
-            now=NOW,
-            specialists=seam,
-        )
+        run_attempt(engine, world['job'], world['store'], specialists=seam)
     )
     return _observations(engine, world)
 

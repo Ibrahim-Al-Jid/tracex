@@ -14,17 +14,16 @@ import pytest
 from alembic import command
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, run_attempt
 from tests.helpers import KeyedClient
 from tests.test_dependency_scan import needs_tools
 from tests.test_foundation_units import NOW
-from tests.test_pipeline_e2e import TOOL_ROOT, _setup, _zip_dir
+from tests.test_pipeline_e2e import _setup, _zip_dir
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.adjudicate.risk import POLICY_VERSION, Override, assess
-from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, process_job
+from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.findings.lifecycle import Last, decide_missing, state_of
@@ -200,15 +199,7 @@ def _next_run(eng, w, store, fixture):
 
 
 def _process(eng, store, job):
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
 
 
 def _report_of(eng, job):

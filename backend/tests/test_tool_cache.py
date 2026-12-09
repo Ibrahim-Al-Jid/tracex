@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
+from tests.conftest import run_attempt
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.test_static_parallel_parity import _shape
@@ -352,15 +353,7 @@ def test_another_project_with_the_same_archive_does_not_reuse_it(fresh_db_url, t
 @skip_real
 def test_with_the_cache_off_nothing_is_read_or_written(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
-    assert process_job(Attempt(
-                           engine=eng,
-                           job=job,
-                           store=store,
-                           reg=load_registry(),
-                           limits=load_limits(),
-                           tool_root=TOOL_ROOT,
-                           now=NOW,
-                       )) == "completed"
+    assert process_job(run_attempt(eng, job, store)) == "completed"
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
         assert [r.task_id for r in c.execute(text("SELECT task_id FROM resource_usage"))] == ["gitleaks", "semgrep"]

@@ -6,6 +6,7 @@ import os
 import tempfile
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -14,11 +15,31 @@ from alembic.config import Config
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
+from tracex.core.limits import load_limits
+from tracex.deterministic.catalog import load_registry
+from tracex.engine.run import Attempt
+
 BACKEND = Path(__file__).resolve().parents[1]
 
 # The application defaults to production. The suite builds its settings in development (the dev-only reset delivery,
 # no SMTP relay needed) unless a test says otherwise; test_settings_environment.py checks the real default.
 os.environ.setdefault("TRACEX_ENVIRONMENT", "development")
+
+#: The clock every end-to-end test runs on, and the directory the sandbox tools are installed under. Both live here now
+#: because the run setup below needs them; test_pipeline_e2e re-exports them for the files that already import them there.
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+TOOL_ROOT = Path("/tmp/sg")
+
+
+def run_attempt(engine, job, store, **extra):
+    """One attempt over a claimed job, built the way every end-to-end test builds it.
+
+    Twenty-four tests wrote this call out by hand, seven keyword arguments each, so a change to the run's inputs meant
+    twenty-four edits and the copies drifted. The registry and the limits are the real ones, the clock is fixed and the
+    tool root is the installed sandbox; a test that needs a different value passes it and keeps its own call.
+    """
+    return Attempt(engine=engine, job=job, store=store, reg=load_registry(), limits=load_limits(),
+                   tool_root=TOOL_ROOT, now=NOW, **extra)
 
 
 def alembic_config(url: str) -> Config:

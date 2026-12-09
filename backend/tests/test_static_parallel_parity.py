@@ -13,15 +13,13 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
-from tests.conftest import _swap_db
+from tests.conftest import _swap_db, run_attempt
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
-from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
-from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.run_all import MAX_PARALLELISM, bounded, run_tools
-from tracex.engine.run import Attempt, process_job
+from tracex.engine.run import process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 IDS = ["osv-scanner", "semgrep", "tool-c", "tool-d", "tool-e"]
@@ -132,16 +130,7 @@ def second_db_url(pg_admin_url: str):
 
 def _report(url: str, tmp_path: Path, parallelism: int) -> tuple[str, dict]:
     eng, _w, store, job = _setup(url, tmp_path, "positive")
-    state = process_job(Attempt(
-                            engine=eng,
-                            job=job,
-                            store=store,
-                            reg=load_registry(),
-                            limits=load_limits(),
-                            tool_root=TOOL_ROOT,
-                            now=NOW,
-                            parallelism=parallelism,
-                        ))
+    state = process_job(run_attempt(eng, job, store, parallelism=parallelism))
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one()[len("inline:"):])
     eng.dispose()
