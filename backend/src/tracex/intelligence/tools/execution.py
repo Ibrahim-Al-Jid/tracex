@@ -1,0 +1,293 @@
+"""Running one registered tool in the isolated runner: the request, the subprocess and its cancellation.
+
+The worker names a tool the registry knows; this module starts the runner, watches the process, notices a cancel and
+hands the runner's answer to the normalizer for that tool. It never builds a command from anything but the registry.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from contextlib import ExitStack
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from tracex.core.limits import Limits, repo_root
+from tracex.intelligence.tools.failure import (
+    ToolCancelled,
+    ToolFailure,
+    classify_failure,
+)
+from tracex.intelligence.tools.normalizers import NORMALIZERS, _tool_error_notes
+from tracex.intelligence.tools.registry import Registry
+from tracex.modules.dependencies.lockfiles import is_lockfile
+
+# How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is
+# one cheap read, so it is a second rather than a fraction of one.
+POLL_SECONDS = 1.0
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class ToolResult:
+    tool_id: str
+    tool_version: str
+    status: str
+    elapsed_ms: int
+    cpu_ms: int
+    output_bytes: int
+    observations: list[dict[str, Any]] = field(default_factory=list)
+    scanned_paths: list[str] = field(default_factory=list)
+    # Coverage limitations the tool reported without failing (see NON_FATAL_TOOL_ERRORS), one sentence each.
+    notes: list[str] = field(default_factory=list)
+    #: The config file the run used, repository-relative, when the tool declares one. A scan whose verdict a config
+    #: shaped has to be able to name that config afterwards.
+    config_path: str | None = None
+    failure_reason: str | None = None
+
+
+def _stop(proc: subprocess.Popen[str]) -> None:
+    """Stop the runner and whatever it started: it is the head of its own process group, so its children go with it."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        else:
+            proc.terminate()
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        if hasattr(os, "killpg"):
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        else:
+            proc.kill()
+
+
+def _inside(root: str | Path, path: Path) -> bool:
+    """Whether ``path`` resolves to something inside ``root``. A link out of the output directory is not."""
+    try:
+        return Path(path).resolve().is_relative_to(Path(root).resolve())
+    except OSError:  # a link that cannot be resolved is not one to read through
+        return False
+
+
+def _stop_asked(should_stop: Callable[[], bool] | None, tool_id: str) -> bool:
+    """Whether a stop was asked for. A check that fails is not a stop.
+
+    The pipeline's check is a database read, so a transient error there used to leave this loop as an exception with the
+    sandbox still running. A check that cannot answer keeps the tool running to its own limits and says so in the log;
+    it never decides the run's state.
+    """
+    if should_stop is None:
+        return False
+    try:
+        return should_stop()
+    except Exception:  # noqa: BLE001 - a check that cannot answer is not a stop
+        log.warning("the stop check failed for tool %s; treating it as not stopped", tool_id, exc_info=True)
+        return False
+
+
+def _poll_process(proc: subprocess.Popen[str], should_stop: Callable[[], bool] | None, tool_id: str,
+                  deadline: float, timeout_seconds: float) -> tuple[str, str]:
+    """Wait for the runner, stopping it when a stop is asked for, and never leave it running when this raises.
+
+    The runner is a sandboxed process group of its own. An exception on the way out of the wait would leave it running
+    to its own wall limit with nobody reading its output, so anything raised here stops it first.
+    """
+    try:
+        while True:
+            try:
+                return proc.communicate(timeout=POLL_SECONDS)
+            except subprocess.TimeoutExpired:
+                if _stop_asked(should_stop, tool_id):
+                    _stop(proc)
+                    proc.communicate()
+                    raise ToolCancelled() from None
+                if time.monotonic() >= deadline:
+                    _stop(proc)
+                    proc.communicate()
+                    raise subprocess.TimeoutExpired(proc.args, timeout_seconds) from None
+    except BaseException:
+        _stop(proc)
+        raise
+
+
+def _start_runner(runner: Path, request_name: str) -> subprocess.Popen[str]:
+    """Start the sandbox runner, with one bounded retry if the start itself fails.
+
+    A start that fails is not the tool failing: it is the host refusing a process (no room to fork, a temporary resource
+    shortage, a sandbox that would not come up). One retry covers the transient case; a second failure is
+    ``sandbox_unavailable``, which maps to ``tool_unavailable`` and still fails the review, because SEC-010 says a
+    review never reports coverage it does not have. The retry never applies to a tool that started and then failed.
+    """
+    last: OSError | None = None
+    for attempt in (1, 2):
+        try:
+            return subprocess.Popen(  # noqa: S603  (fixed interpreter and runner path, request via file)
+                [sys.executable, str(runner), "--request", request_name], stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True, start_new_session=True,
+            )
+        except OSError as exc:  # noqa: PERF203  (two attempts, the retry is the point)
+            last = exc
+            log.warning("sandbox start failed: attempt=%d errno=%s", attempt, exc.errno)
+    facts = {"attempts": 2}
+    if last is not None and isinstance(last.errno, int):
+        facts["errno"] = last.errno
+    raise ToolFailure("sandbox_unavailable", facts=facts)
+
+
+def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None) -> tuple[str, str]:
+    """The config file this run uses: which check's copy, and its path inside the sandbox.
+
+    A tool that reads a config file names it (``config_file``), and every check the run covers holds its own copy in
+    ``engine/checks/<id>/rules/``. One run gets one config, so the copies have to agree: no covered check declaring it
+    is a refusal, and two checks declaring different files is a refusal too, because picking one would run a check
+    under a config it did not ship. A run never falls back to a shared path.
+
+    The path it returns is inside the sandbox, not in the repository. ``/work/rules`` is the mount:
+    ``planning.assemble_rule_dir`` copies each covered check's rules into ``<dest>/<check_id>/``, and
+    ``analyzer-runtime/runner/runner.py`` read-only binds that dest at ``/work/rules``, so what the tool opens is that
+    check's own copy of the file.
+    """
+    name = tool.get("config_file")
+    declared: list[tuple[str, str]] = []
+    for check_id in sorted(set(checks or [])):
+        rules = (reg.capabilities.get(check_id) or {}).get("rules") or {}
+        if name in rules:
+            declared.append((check_id, str(rules[name])))
+    if not declared:
+        raise ToolFailure("config_not_declared", tool=tool["id"], detail=f"no covered check declares {name}")
+    digests = {digest for _, digest in declared}
+    if len(digests) > 1:
+        detail = ", ".join(f"{check_id}={digest}" for check_id, digest in declared)
+        raise ToolFailure("config_conflict", tool=tool["id"],
+                          detail=f"covered checks ship different {name}: {detail}")
+    check_id, _digest = declared[0]
+    return check_id, f"/work/rules/{check_id}/{name}"
+
+
+def run_registered_tool(
+    reg: Registry, tool_id: str, snapshot_root: Path, tool_root: Path, limits: Limits,
+    repo: Path | None = None, targets: list[str] | None = None,
+    should_stop: Callable[[], bool] | None = None, rules_dir: Path | None = None,
+    checks: list[str] | None = None,
+) -> ToolResult:
+    repo = repo or repo_root()
+    if tool_id not in reg.tools:
+        raise ToolFailure("unregistered_tool")
+    tool = reg.tools[tool_id]
+    mode = tool.get("target_mode")
+    if mode == "lockfiles" and targets is None:
+        targets = sorted(path.relative_to(snapshot_root).as_posix() for path in snapshot_root.rglob("*")
+                         if is_lockfile(path.relative_to(snapshot_root).as_posix()) and path.is_file())
+    if mode == "source_tree":
+        # A tree scanner reads every file in the snapshot, so there are no targets to name and no list to keep short.
+        # An empty snapshot is still nothing to scan, and the tool is not started for it.
+        if not any(path.is_file() for path in snapshot_root.rglob("*")):
+            return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
+        targets = None
+    if mode in ("explicit_files", "lockfiles") and not targets:
+        # nothing eligible: say so without starting the tool, never scan the whole tree instead
+        return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
+    config_check, config_path = "", ""
+    if tool.get("config_file"):
+        config_check, config_path = resolve_config(reg, tool, checks)
+    runner = repo / "analyzer-runtime" / "runner" / "runner.py"
+    with ExitStack() as stack:
+        out_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="tx-out-"))
+        req = stack.enter_context(tempfile.NamedTemporaryFile("w", suffix=".json"))
+        source_dir = snapshot_root
+        if mode == "lockfiles":
+            # A scanner's own file reads (such as a requirements include) can only see the selected inputs.
+            source_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="tx-deps-")))
+            accepted = set(tool["accepted_lockfiles"])
+            for target in targets or []:
+                source = snapshot_root / target
+                rel = PurePosixPath(target)
+                if (rel.is_absolute() or ".." in rel.parts or source.name not in accepted or not is_lockfile(target)
+                        or not _inside(snapshot_root, source) or source.is_symlink() or not source.is_file()):
+                    raise ToolFailure("invalid_dependency_target", tool=tool_id)
+                projected = source_dir / target
+                projected.parent.mkdir(parents=True, exist_ok=True)
+                os.link(source, projected)
+        json.dump(
+            {
+                "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(source_dir),
+                # No fallback to a folder in the repository: the pipeline assembles the rule directory from the checks
+                # the run covers and hands it in. A tool that reads /work/rules and is given none fails in the sandbox
+                # instead of scanning a directory that no longer exists, so a run cannot come back clean having read
+                # nothing.
+                "rules_dir": str(rules_dir) if rules_dir is not None else "", "output_dir": out_dir,
+                "tool_root": str(tool_root), "targets": targets,
+                # The one config this run hands the tool, resolved from the checks it covers. The runner substitutes it
+                # into argv; a definition asking for a placeholder the runner does not know fails when it is loaded.
+                "args": {"{config}": config_path} if config_path else {},
+                "limits": {"wall_seconds": limits.analyzer_timeout_seconds, "memory_bytes": limits.analyzer_memory_bytes,
+                           "max_processes": limits.analyzer_max_processes},
+            },
+            req,
+        )
+        req.flush()
+        # The tool runs in its own process group and is polled, so a cancelled run stops the analysis instead of
+        # waiting out the tool's wall clock: a cancel used to be noticed only after the tool had finished, which kept
+        # the sandbox, the CPU and the memory busy for work nobody would read.
+        proc = _start_runner(runner, req.name)
+        deadline = time.monotonic() + limits.analyzer_timeout_seconds + 30
+        stdout, _stderr = _poll_process(proc, should_stop, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
+        try:
+            outcome = json.loads(stdout.strip().splitlines()[-1])
+        except (IndexError, json.JSONDecodeError) as exc:
+            raise ToolFailure("runner_protocol_error", tool=tool_id) from exc
+        # A run that a stop asked to end is cancelled, whatever the tool's exit code says: see classify_failure.
+        failed = classify_failure(outcome, tool_id, should_stop)
+        if failed is not None:
+            if isinstance(failed, ToolFailure):
+                # Logged here, at the one place every caller goes through, so a failure that no pipeline logs (a test, a
+                # later caller) still leaves its numbers and its one short word. Numbers and a bounded word only.
+                log.error("tool failed: tool=%s status=%s facts=%s words=%s", tool_id, failed.status, failed.facts, failed.words)
+            raise failed
+        output = Path(out_dir) / tool["output_file"]
+        # The tool fills out_dir and this process reads what it wrote, so a link there is the tool choosing a file for
+        # the worker to read. The sandbox cannot read a host file it points at, but the worker can, and it would hand
+        # the contents on as the tool's output; a fresh output directory has no legitimate link in it.
+        if output.is_symlink() or not _inside(out_dir, output):
+            raise ToolFailure("unsafe_output", tool=tool_id)
+        if not output.is_file():
+            raise ToolFailure("missing_output")
+        normalizer = NORMALIZERS.get(tool_id)
+        if normalizer is None:
+            raise ToolFailure("no_normalizer")  # a registered tool without a normalizer must fail loudly, never publish nothing
+        try:
+            data = json.loads(output.read_text(encoding="utf-8"))
+            # The normaliser reads the report first: not every tool writes an object (gitleaks writes a list), and
+            # asking a list for "errors" before the normaliser saw it turned every gitleaks run into invalid_output.
+            observations, scanned = normalizer(data, tool)
+            notes = _tool_error_notes(tool_id, data.get("errors")) if isinstance(data, dict) else []
+        except (ValueError, OSError, AttributeError, KeyError, TypeError):
+            raise ToolFailure("invalid_output", tool=tool_id) from None
+        if mode == "source_tree":
+            # A tree scanner is handed the whole snapshot, so the tree it was handed is what it read: coverage says
+            # executed with every eligible file reviewed, never skipped, for a tool that actually ran.
+            scanned = sorted(path.relative_to(snapshot_root).as_posix()
+                             for path in snapshot_root.rglob("*") if path.is_file())
+    return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
+                      outcome["output_bytes"], observations, scanned, notes,
+                      config_path=(f"engine/checks/{config_check}/rules/{tool['config_file']}"
+                                   if config_path else None))
+
+
+# The only entries a tool may list in its "errors" without failing the scan: (tool, entry type, level). Each is a file
+# the tool could not finish, and it is reported as a coverage limitation. Anything else in "errors" (another type, level
+# "error" or no level, an entry that is not an object) fails the scan, as does a tool that exits non-zero, which is
+# classified before the errors are read. Widening this set is a policy change and needs its own reasoning.
+
