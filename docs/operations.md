@@ -48,7 +48,7 @@ In-process only (`tracex.infrastructure.observability.metrics`): `http_request_s
 `python scripts/lint_ci_files.py` parses the workflow and compose file, rejects repeated keys and runs `bash -n` on every `run:` block. CI runs it with shellcheck first, because an invalid workflow file means no job runs at all.
 
 ### Staging (not done, last step)
-Hosting is the last step of the sequence (see the Blueprint, delivery, "Sequence change"). Blocked on the hosting decision (ADR-018, a cost number from the product owner). Nothing paid is started. When approved: deploy the compose stack, set `TRACEX_COOKIE_SECURE=true`, `TRACEX_ENVIRONMENT` to anything but `development`, a real SMTP relay, `TRACEX_ALLOWED_ORIGINS` to the staging origin, `TRACEX_TRUSTED_PROXIES` to the real proxy network, then run the smoke test and the backup smoke.
+Hosting is the last step of the sequence (see the Blueprint, delivery, "Sequence change"). Blocked on the hosting decision (ADR-018, a cost number from the product owner). Nothing paid is started. When approved: deploy the compose stack, set `TRACEX_COOKIE_SECURE=true`, `TRACEX_ENVIRONMENT` to anything but `development`, a real SMTP relay, `TRACEX_ALLOWED_ORIGINS` to the staging origin, `TRACEX_TRUSTED_PROXIES` to the real proxy network, `--no-proxy-headers` on uvicorn if the proxy ends up on the same host as the API (see Deployment notes below), then run the smoke test and the backup smoke.
 
 ## Docker and compose: what is verified and what is not
 
@@ -63,7 +63,7 @@ docker compose logs api     # when something fails
 `start.ps1` creates `.env` with a random `TRACEX_SESSION_SECRET` once and never overwrites it.
 
 ### Trusted proxy network
-The API believes `X-Forwarded-For` only from the proxies named in `TRACEX_TRUSTED_PROXIES`, and `compose.yaml` names the `edge` network (172.30.0.0/24) that only the web container reaches the API from. That is what keeps rate-limit buckets per client instead of per proxy: with nothing trusted the API keys every login on nginx's own address, so one bucket would be shared by every client, and with everything trusted any client could pick its own bucket. A deployment outside this compose file has to set the same variable to its own proxy network, and leaving it empty is safe but coarse.
+The API believes `X-Forwarded-For` only from the proxies named in `TRACEX_TRUSTED_PROXIES`, and `compose.yaml` names the `edge` network (172.30.0.0/24) that only the web container reaches the API from. That is what keeps rate-limit buckets per client instead of per proxy: with nothing trusted the API keys every login on nginx's own address, so one bucket would be shared by every client, and with everything trusted any client could pick its own bucket. A deployment outside this compose file has to set the same variable to its own proxy network, and leaving it empty is safe but coarse. One more thing decides whether that list can do its job: uvicorn rewrites `request.client` from the same header when its socket peer is loopback, before the API reads it, so a loopback proxy has to be started with `--no-proxy-headers`. The Deployment notes below say why.
 
 ### Verified in CI (Linux runner)
 The `docker` job in `.github/workflows/ci.yml` exercises the stack end to end on every pull request and push:
@@ -98,6 +98,64 @@ The `maintenance` service is in the stack and needs nothing from the host: one `
 pass every `TRACEX_MAINTENANCE_INTERVAL_SECONDS` (900 by default), which purges projects whose restore window has
 closed, expires abandoned upload intents and deletes Idempotency-Key records past their retention (ADR-034). The
 service is built and started with the rest of the stack by the `docker` CI job on every pull request (`docker compose build`, then `up --detach --wait`). That job does not check what a maintenance pass deletes.
+
+## Deployment notes: three things a deployment has to know
+
+Found while re-reading the auth and identity path in stage 1 of the backend restructure (9 December 2026). One is a hole
+a deployment closes with a command-line flag; two are tradeoffs that were accepted on purpose and are pinned by tests.
+No code changed for any of them, and none of the three came in with a recent change: the first is uvicorn's own default,
+and the other two have been the shipped behaviour since accounts existed.
+
+### uvicorn rewrites the caller before the application sees it
+
+The locked uvicorn is 0.55.0. In that version `uvicorn/config.py` declares `proxy_headers: bool = True`, and
+`forwarded_allow_ips` defaults to the `FORWARDED_ALLOW_IPS` environment variable or `127.0.0.1,::1`. With those defaults
+uvicorn puts `ProxyHeadersMiddleware` in front of the app and rewrites `request.client` from `X-Forwarded-For` before
+any application code runs.
+
+That matters because the rate limiter keys pre-session buckets on `request.client`: `client_key` in
+`backend/src/tracex/security/rate_limit.py` believes `X-Forwarded-For` only when the socket peer is in
+`TRACEX_TRUSTED_PROXIES`. Where the API's socket peer is loopback (a same-host nginx or Caddy, a sidecar, an SSH
+tunnel), uvicorn has already replaced the peer with whatever the caller sent, so `client_key` sees an address the caller
+chose and keys the login, register and password-reset buckets on it. A caller who sets the header then gets a fresh
+bucket per request, which is the bypass the trusted-proxy list exists to prevent.
+
+Pass `--no-proxy-headers` to uvicorn wherever the API is not behind a loopback proxy. With the flag uvicorn leaves
+`request.client` as the socket peer, `TRACEX_TRUSTED_PROXIES` decides what the header is worth, and the chain is walked
+the way the section above describes.
+
+The compose stack in this repository does not need the flag and does not set it. There the API's peer is the `web`
+container on the `edge` network (172.30.0.0/24), not loopback, so uvicorn leaves the peer alone, and `compose.yaml` names
+that network in `TRACEX_TRUSTED_PROXIES`, which is what lets the API read the header itself. A deployment that puts a
+proxy on the same host or in the same network namespace as the API is the case the flag is for. It is all-or-nothing: a
+loopback deployment cannot keep uvicorn's rewrite and repair it afterwards with `TRACEX_TRUSTED_PROXIES`, because by the
+time the application looks, the peer is already the caller's claim.
+
+Nothing in this repository passes the flag, so no test covers the difference. The default was read from the pinned
+version rather than assumed.
+
+### Registering an account says whether the address is taken
+
+`service.register` answers `409` with the code `email_taken` and the message "An account with this email already
+exists." (`backend/src/tracex/modules/identity/service.py`), while login answers one message for a wrong password and for
+an unknown address, and password reset answers the same `202` for both. Registering is therefore a way to learn whether
+an address has an account here. It is rate limited per caller on the `register` bucket. Closing it means either
+answering success for an address that cannot be created or deferring the refusal to the mail, which is a signup-flow
+decision and not a bug fix. Accepted as a signup tradeoff, recorded with that reason and not changed. ADR-049 already
+records it as an existing channel when it adds a username to the same `409` ("which the email already could through the
+same `409`"), so this is not a new finding: it is written here because a deployment has to know it.
+`backend/tests/test_auth_password.py` pins the answer.
+
+### Password reset answers the same body and does different work
+
+`POST /auth/password-reset/request` answers `202` with `{"status": "accepted"}` for every address. For an active
+account it writes a token row and an audit row; for an unknown, disabled or malformed address it writes nothing and
+returns (`service.request_reset`). The body is identical and a delivery failure does not change it, so the answer does
+not enumerate. The work does: a caller who measures the response can tell the two paths apart, because one does two
+inserts and the other does none. Accepted, recorded with that reason, and not changed: closing it means either issuing a
+token for an address with no account or making the unknown path do work it has no reason to do, and both change
+behaviour this batch is not allowed to touch. `backend/tests/test_auth_password.py` pins the identical body and the
+delivery asymmetry.
 
 ## Live checks: the ones that need a key or a deployment
 
