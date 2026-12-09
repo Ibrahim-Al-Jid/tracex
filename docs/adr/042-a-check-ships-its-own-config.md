@@ -56,3 +56,15 @@ checks, before it merges. Until then the rule is proved by the registry and disp
 - Fixtures are validated with the same strictness: a known kind only (`positive`, `clean`, `no_lockfile`, `partial`), a
   path that resolves inside the check's own folder, and no fixture directory the record does not name. A path that
   climbs out with `..` was accepted before and is now an error.
+
+## Update (9 December 2026)
+
+The premise above no longer holds. Two tools on main read a config file: `engine/tools/gitleaks.json` declares
+`"config_file": "gitleaks.toml"` and `engine/tools/trivy.json` declares `".trivyignore"`, both reach argv through
+`{config}`, and three checks ship those files in their own `rules/` directory
+(`CAP-WK-025-aws-access-token`, `CAP-WK-025-generic-api-key`, `CAP-WK-026-dockerfile-root-user`). The registry refuses a
+tool that asks for `{config}` without a plain file name and one that declares a config its argv never uses, and
+`intelligence/tools/execution.py` refuses a run whose covered checks do not declare it (`config_not_declared`), so the
+path is exercised rather than inert. What is still outstanding is the control run the ADR asks for: the same scan with
+the config removed, showing the result changes. That is issue #268 and it belongs to the pull request that brings the
+next config-reading check, not to this note.
