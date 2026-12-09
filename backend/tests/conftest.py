@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import atexit
 import os
 import tempfile
 import uuid
@@ -75,17 +74,16 @@ def pg_admin_url(_postgres_cleanup_guard: None) -> Iterator[str]:
     import pgserver
 
     tmp = tempfile.mkdtemp(prefix="tracex-pg-")
-    server = pgserver.get_server(Path(tmp), cleanup_mode="stop")
+    server = pgserver.get_server(Path(tmp), cleanup_mode="delete")
     _PG_STATE["pgdata"] = str(server.pgdata)
     uri = server.get_uri()
     try:
         yield uri.replace("postgresql://", "postgresql+psycopg://", 1)
     finally:
-        # Stop the server while the log stream is still open, and drop the shutdown hook: pgserver only unregisters
-        # it in its "delete" mode, so in "stop" mode the hook runs again at interpreter exit and logs to a closed
-        # stream, which raises during shutdown and swallows the test session's summary line.
+        # Stop the server while the log stream is still open. "delete" mode is what unregisters pgserver's own
+        # shutdown hook and removes the temporary pgdata; in "stop" mode the hook runs again at interpreter exit and
+        # logs to a closed stream, which raises during shutdown and swallows the test session's summary line.
         server.cleanup()
-        atexit.unregister(server._cleanup)
 
 
 def _swap_db(url: str, name: str) -> str:
