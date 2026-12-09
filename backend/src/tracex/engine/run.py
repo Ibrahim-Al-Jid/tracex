@@ -24,6 +24,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import tempfile
+import threading
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -35,6 +37,7 @@ from sqlalchemy import Connection, Engine, text
 
 from tracex.agents.models.budget import ReviewBudget, SharedReviewBudget
 from tracex.core.limits import Limits
+from tracex.core.stop import StopSignal
 from tracex.deterministic.catalog import Registry, require_valid
 from tracex.deterministic.dispatch.failure import ToolCancelled
 from tracex.engine import checkpoints, recovery
@@ -160,7 +163,7 @@ class Attempt:
     parallelism: int = 1
     tool_cache: bool = False
     should_stop: Callable[[], bool] | None = None
-
+    stop: StopSignal | None = None
 def process_job(attempt: Attempt) -> str:
     """Run the pipeline for a claimed job. Returns the final run state.
 
@@ -196,6 +199,7 @@ def process_job(attempt: Attempt) -> str:
         raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
     clock = clock or (lambda: now)
     parallelism = tool_parallelism(parallelism, limits)
+    stop_signal = _stop_signal_for(attempt.stop, engine, job)
     stage = stage_rows.INGEST
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
@@ -234,12 +238,13 @@ def process_job(attempt: Attempt) -> str:
             stage = stage_rows.STATIC_ANALYSIS  # the stage a failure inside this block is recorded against
 
             def cancelled() -> bool:
-                """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock."""
+                """Asked while a tool runs, so a cancel stops the analysis instead of waiting out its wall clock.
+
+                A memory read of the run's signal: the tool path used to open a connection per poll, and the answer it
+                wanted is the one the worker's heartbeat already fetched.
+                """
                 _require_claim(should_stop)
-                with engine.connect() as c:
-                    state = c.execute(text("SELECT state FROM review_runs WHERE id=:r"),
-                                      {"r": job.run_id}).scalar_one()
-                return str(state) == "cancelled"
+                return stop_signal.stopped
 
             if checkpoint is None:
                 _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
@@ -268,10 +273,9 @@ def process_job(attempt: Attempt) -> str:
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
             budget = _restored_budget(engine, job, limits) if (specialists is not None or model_units) else None
-            stop = lambda: _is_cancelled(engine, job)  # noqa: E731
             spec = specialist.run_specialists(engine, job, specialists, budget, limits, reg=reg, plan=plan,
                                               snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                              now=now, should_stop=stop)
+                                              now=now, stop=stop_signal)
             if spec.cancelled:
                 raise RunCancelled()
             with engine.begin() as c:
@@ -282,7 +286,7 @@ def process_job(attempt: Attempt) -> str:
             stage = stage_rows.VALIDATION  # the policy, the reviewer and the model units run here: their failures belong to it
             analysis = validation_stage.validate(engine, job, specialists, budget, limits, spec, reg=reg,
                                                  snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                                 now=now, should_stop=stop, eligible_paths=eligible)
+                                                 now=now, stop=stop_signal, eligible_paths=eligible)
             if analysis.cancelled:
                 raise RunCancelled()
             outcomes = _run_model_units(engine, job, scope.scope_id, model_units, budget, now)
@@ -340,9 +344,46 @@ def _require_claim(should_stop: Callable[[], bool] | None) -> None:
     if should_stop is not None and should_stop():
         raise leases.StaleLease("the claim was lost while this attempt was working")
 
+def is_cancelled(c: Connection, job: leases.ClaimedJob) -> bool:
+    """Whether the run's own row says cancelled. One statement, on a connection the caller already holds."""
+    return str(c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one()) == "cancelled"
+
 def _is_cancelled(engine: Engine, job: leases.ClaimedJob) -> bool:
     with engine.connect() as c:
-        return bool(c.execute(text("SELECT state FROM review_runs WHERE id=:r"), {"r": job.run_id}).scalar_one() == "cancelled")
+        return is_cancelled(c, job)
+
+#: How often a caller that supplied no stop signal has the run's row read for it. The worker supplies one, so this
+#: cadence is the fallback for a test, a tool or a replay, and never the production path.
+STOP_CHECK_SECONDS = 1.0
+
+def _stop_signal_for(signal: StopSignal | None, engine: Engine, job: leases.ClaimedJob) -> StopSignal:
+    """The run's stop signal, filled by whoever already watches the run.
+
+    The worker passes its own, set by the lease heartbeat: that thread already reads and writes the database on a
+    timer, so a cancel costs it one statement and no stage queries at all. A caller that passes none gets the same
+    signal filled here by a watcher thread, which is the cadence the model-call watcher used to poll at; it ends when
+    the signal is set or the run's row stops saying ``running``.
+    """
+    if signal is not None:
+        return signal
+    signal = StopSignal()
+
+    def watch() -> None:
+        while not signal.stopped:
+            try:
+                with engine.connect() as c:
+                    state = str(c.execute(text("SELECT state FROM review_runs WHERE id=:r"),
+                                          {"r": job.run_id}).scalar_one())
+            except Exception:  # noqa: BLE001 - a read that cannot answer is not a stop
+                log.warning("the stop check failed during a run; treating it as not stopped", exc_info=True)
+            else:
+                if state != "running":  # cancelled, or ended some other way: either way this watcher is done
+                    signal.stop()
+                    return
+            time.sleep(STOP_CHECK_SECONDS)
+
+    threading.Thread(target=watch, name="run-stop-watcher", daemon=True).start()
+    return signal
 
 def _is_a_cancel(exc: BaseException) -> bool:
     """Whether the exception is the run being stopped rather than the work failing.

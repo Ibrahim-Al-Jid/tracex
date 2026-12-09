@@ -56,7 +56,7 @@ def _run(monkeypatch, *, flip_after_first: bool, source_raises: bool = False) ->
     job = SimpleNamespace(run_id=uuid.uuid4())
     analysis.run_specialists(None, job, seam, ReviewBudget(12, 24000), LIMITS,  # type: ignore[arg-type]
                              reg=SimpleNamespace(capabilities={}, weaknesses={}), plan=None, snap_root=Path("."),  # type: ignore[arg-type]
-                             files={}, index=None, known_obs=[], now=NOW, should_stop=lambda: False, profiles=profiles)  # type: ignore[arg-type]
+                             files={}, index=None, known_obs=[], now=NOW, stop=None, profiles=profiles)  # type: ignore[arg-type]
     return asked
 
 
