@@ -13,7 +13,7 @@ import pytest
 
 from tracex.modules.github_intake.client import ArchiveTooLarge, HttpGitHubClient
 
-TOKEN = "ghs_syntheticinstallationtoken0000000000000000"
+TOKEN = "synthetic-installation-token-not-a-credential"
 COMMIT = "a" * 40
 ARCHIVE = b"PK\x03\x04synthetic-archive"
 
