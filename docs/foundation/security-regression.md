@@ -35,7 +35,7 @@ behaviour except the secret store fix listed first.
    shows what a pin would be worth: the first run listed fixable HIGH and CRITICAL findings in all four, the
    most in `nginx:1.27-alpine`, which the web image has since left for `1.30-alpine`. The scan does not pin anything.
    The tools themselves (Semgrep, OSV-Scanner, the advisory snapshot) are already pinned and checked in CI.
-3. **Backup retention is declared, not enforced.** `backup_retention_days` (30) is validated in
+3. **Backup retention is declared, not enforced.** `backup_retention_days` (35) is validated in
    `core/limits.py` but nothing creates or prunes backups. Deleted-project retention is a separate, decided and
    enforced setting: `project_purge_grace_seconds` is 48 hours (ADR-019), and the `maintenance` service purges after it.
    Backups are not covered by that decision, so a deleted project can outlive 48 hours inside a backup until a backup
