@@ -218,6 +218,34 @@ def test_reset_request_is_identical_for_known_and_unknown_and_delivers_only_for_
     assert cap.sent[0][1] not in a.text
 
 
+def test_reset_delivery_runs_after_the_response_has_gone(env):
+    """A known address must not answer later than an unknown one: the delivery is a round trip to a mail server."""
+    eng, cl, clock, _, app = env
+    events: list[str] = []
+
+    class Slow:
+        def deliver(self, email: str, token: str) -> None:
+            events.append("deliver")
+
+    reg(cl)
+    probe = create_app(eng, Settings(session_secret=SecretStr("z" * 40), allowed_origins=[ORIGIN]), load_limits(),
+                       clock=clock, reset_delivery=Slow())
+
+    async def spy(scope, receive, send):
+        async def mark(message):
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                events.append("response")
+            await send(message)
+
+        await probe(scope, receive, mark)
+
+    assert request_reset(TestClient(spy, base_url=ORIGIN)).status_code == 202
+    assert events == ["response", "deliver"]
+    events.clear()
+    assert request_reset(TestClient(spy, base_url=ORIGIN), "ghost@example.test").status_code == 202
+    assert events == ["response"]
+
+
 def test_reset_flow_sets_password_revokes_sessions_clears_lock_and_token_is_single_use(env):
     eng, cl, _, cap, _ = env
     reg(cl)

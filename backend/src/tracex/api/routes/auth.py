@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
@@ -66,6 +66,12 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         resp.set_cookie(COOKIE_NAME, value, max_age=settings.session_ttl_seconds, path="/", httponly=True,
                         secure=settings.cookie_secure, samesite="lax")
 
+    def _deliver_reset(email: str, token: str) -> None:
+        try:
+            delivery.deliver(email, token)
+        except Exception:  # delivery trouble must not change the response (no enumeration); never log the token
+            log.error("password reset delivery failed")
+
     def _pre_session(request: Request, bucket: str) -> None:
         """Pre-session POSTs have no CSRF token yet: Origin is required and the caller is rate limited.
 
@@ -103,15 +109,14 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         return resp
 
     @app.post("/auth/password-reset/request", status_code=202)
-    def reset_request(body: ResetRequestIn, request: Request) -> dict[str, str]:
+    def reset_request(body: ResetRequestIn, request: Request, background: BackgroundTasks) -> dict[str, str]:
         _pre_session(request, "password_reset")
         with engine.begin() as c:
             email, token = service.request_reset(c, email=body.email, now=now(), settings=settings)
         if token and email:
-            try:
-                delivery.deliver(email, token)
-            except Exception:  # delivery trouble must not change the response (no enumeration); never log the token
-                log.error("password reset delivery failed")
+            # After the response has gone: an SMTP round trip inside the request made a known address answer later
+            # than an unknown one, which tells a caller which addresses have an account.
+            background.add_task(_deliver_reset, email, token)
         return {"status": "accepted"}
 
     @app.post("/auth/password-reset/confirm", status_code=204)
