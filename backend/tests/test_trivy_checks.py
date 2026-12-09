@@ -120,7 +120,7 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
 
 @needs_tools
 def test_the_positive_fixture_finds_a_root_user_and_the_clean_one_does_not(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "engine/checks/CAP-WK-026-dockerfile-root-user/fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "catalog/checks/CAP-WK-026-dockerfile-root-user/fixtures/positive")
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-026"]
     assert findings and findings[0]["locator"]["path"] == "Dockerfile"
@@ -160,7 +160,7 @@ def test_a_run_where_every_finding_is_registered_says_nothing_extra() -> None:
 
 @needs_tools
 def test_an_unmapped_check_is_disclosed_in_the_report_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "unmapped", REPO / "engine/checks/CAP-WK-026-dockerfile-root-user/fixtures/unmapped")
+    eng, state = _run(fresh_db_url, tmp_path / "unmapped", REPO / "catalog/checks/CAP-WK-026-dockerfile-root-user/fixtures/unmapped")
     assert state == "partial"  # no lockfile in that fixture: a declared skip, plus the unmapped line
     report = _report(eng)
     assert [f for f in report["findings"] if f["weakness_id"] == "WK-026"]  # the shipped check still reports

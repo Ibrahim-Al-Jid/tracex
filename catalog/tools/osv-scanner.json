@@ -33,7 +33,7 @@
   },
   "extra_ro_binds": [
     [
-      "engine/advisories/osv-snapshot",
+      "catalog/advisories/osv-snapshot",
       "/work/db"
     ]
   ],

@@ -11,8 +11,8 @@ pull requests, one per group, each quoting the evidence here.
   For each file, its name, and for Python and TypeScript its module stem, was searched across every text file in the
   repository. A candidate is a file whose name no other file mentions.
 - The loaders that read files without naming them, so a file reached that way is not dead. At the time of this scan the
-  registry read `engine/weaknesses/`, `capabilities/` and `engine/tools/` by directory and every `rules/*/manifest.json`;
-  the engine move has since deleted the capability folder and the rule packs, and the registry reads `engine/` alone. The
+  registry read `catalog/weaknesses/`, `capabilities/` and `catalog/tools/` by directory and every `rules/*/manifest.json`;
+  the engine move has since deleted the capability folder and the rule packs, and the registry reads `catalog/` alone. The
   analyzer runner reads `profiles/<name>.json` by the profile a tool definition names; pytest and vitest collect test
   files by pattern; alembic reads `script.py.mako`.
 - The plan, to tell "unused today" from "needed later": `TraceX_Blueprint/02-architecture.md` (the backend layout and
@@ -60,7 +60,7 @@ that is used through a loader stays, and is written down here so the next scan d
 
 | File | Why it is not dead |
 | --- | --- |
-| `capabilities/*.json`, `engine/weaknesses/*.json`, `engine/tools/*.json` | At the time of this scan `load_registry` read each directory and loaded every file in it, so a capability or weakness that nothing names by filename was still loaded, validated and used. The capability folder and the rule packs have since been deleted; `engine/weaknesses/` and `engine/tools/` are still read the same way. |
+| `capabilities/*.json`, `catalog/weaknesses/*.json`, `catalog/tools/*.json` | At the time of this scan `load_registry` read each directory and loaded every file in it, so a capability or weakness that nothing names by filename was still loaded, validated and used. The capability folder and the rule packs have since been deleted; `catalog/weaknesses/` and `catalog/tools/` are still read the same way. |
 | `sandbox/profiles/live-gated.json`, `static-offline.json` | The runner reads `profiles/<name>.json` from the profile a tool definition names, not by a literal path. |
 | `sandbox/tests/tool-definitions/isolation-probe.json`, `isolation-probe-db.json` | Loaded by `sandbox/tests/test_isolation.py` from its `TEST_TOOLS` directory. |
 | `frontend/src/api/client.test.ts`, `frontend/src/app/app.test.tsx` | vitest collects them by pattern; nothing imports a test file. |

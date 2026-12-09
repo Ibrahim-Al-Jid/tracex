@@ -1,6 +1,6 @@
 """The languages TraceX reads, as data: the extensions each one owns and which of them the scanner analyses.
 
-One file for the scanner side of the language vocabulary, ``engine/languages.json``, the same file
+One file for the scanner side of the language vocabulary, ``catalog/languages.json``, the same file
 ``intelligence/models/scope.py`` reads for the model side. Two flags answer two different questions and neither
 implies the other: ``model_visible`` says whether a model request may contain a language, ``analysed`` says whether a
 file in that language is planned into a scan. A language can be read, inventoried and handed to the deterministic
@@ -23,7 +23,7 @@ from typing import Any, Final
 
 from tracex.core.limits import repo_root
 
-LANGUAGES_FILE = Path("engine") / "languages.json"
+LANGUAGES_FILE = Path("catalog") / "languages.json"
 
 #: The languages the scanner analysed before the vocabulary recorded the flag. A file that records no ``analysed``
 #: flag at all keeps this set, so the vocabulary landing before the flag cannot change what is scanned.
@@ -31,7 +31,7 @@ ANALYSED_LANGUAGES: Final = frozenset({"javascript", "typescript", "python"})
 
 
 class LanguagesUnavailable(RuntimeError):
-    """``engine/languages.json`` is missing or wrong. The service does not start on a vocabulary it could not read."""
+    """``catalog/languages.json`` is missing or wrong. The service does not start on a vocabulary it could not read."""
 
 
 @dataclass(frozen=True)

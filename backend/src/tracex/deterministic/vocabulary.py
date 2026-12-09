@@ -18,11 +18,11 @@ from typing import Any
 
 from tracex.core.limits import repo_root
 
-ECOSYSTEMS_FILE = Path("engine") / "ecosystems.json"
+ECOSYSTEMS_FILE = Path("catalog") / "ecosystems.json"
 
 
 class VocabularyError(RuntimeError):
-    """``engine/ecosystems.json`` is missing or wrong. The service does not start on a vocabulary it could not read."""
+    """``catalog/ecosystems.json`` is missing or wrong. The service does not start on a vocabulary it could not read."""
 
 
 @dataclass(frozen=True)

@@ -60,7 +60,7 @@ pass inherited from the pull request; it is the absence of a result for that are
 skip is reading the pull request's file list, not what the merge will make of it.
 
 The direction of the mistake matters. The filter errs by area, and the areas are path prefixes: `frontend/` is a
-frontend change, and `backend/`, `engine/`, `contracts/`, `analyzer-runtime/`, `scripts/` and `loadtest/` are backend
+frontend change, and `backend/`, `catalog/`, `contracts/`, `analyzer-runtime/`, `scripts/` and `loadtest/` are backend
 ones. A file that lives in one area and constrains another, such as a lock file under `frontend/` that a manifest
 checked by a backend job has to agree with, is invisible to that scheme. `.github/` sets every area true, which is the
 one case where the filter gives up and runs everything.

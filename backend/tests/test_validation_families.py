@@ -1,6 +1,6 @@
 """The validation families: which family a weakness uses, and where that answer lives.
 
-The mapping is data (``engine/families.json``) and the predicates are code (``deterministic/adjudicate/validation.py``). These
+The mapping is data (``catalog/families.json``) and the predicates are code (``deterministic/adjudicate/validation.py``). These
 tests keep the two in step. The shipped file must parse, must name only families that have predicates, and must agree
 with the built-in table the module falls back to, so a tree without the file cannot decide differently from one with
 it. The other half is the "done means" line: every weakness record has a family entry or an explicit ``none``, and a
@@ -54,13 +54,13 @@ def test_every_weakness_record_has_a_family_or_an_explicit_none() -> None:
     records = _records()
     assert records
     missing = sorted(set(records) - set(validation.FAMILIES.mapping))
-    assert not missing, "every weakness needs an entry in engine/families.json: " + repr(missing)
+    assert not missing, "every weakness needs an entry in catalog/families.json: " + repr(missing)
     stale = sorted(set(validation.FAMILIES.mapping) - set(records))
-    assert not stale, "engine/families.json names a weakness with no record: " + repr(stale)
+    assert not stale, "catalog/families.json names a weakness with no record: " + repr(stale)
 
 
 def test_a_tree_without_the_file_refuses_to_start(tmp_path: Path) -> None:
-    # Both images copy engine/, so a missing file is a broken tree, not a mode: no table is substituted for it.
+    # Both images copy catalog/, so a missing file is a broken tree, not a mode: no table is substituted for it.
     with pytest.raises(validation.FamiliesUnavailable, match="missing"):
         validation.load_families(tmp_path)
 

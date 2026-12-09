@@ -14,7 +14,7 @@ Evidence levels (a TraceX convention, Blueprint 05, not an external standard):
 
 State: E0 is ``rejected``; E3 is ``validated``; everything between is ``needs_review``. A weakness with no predicates
 defined for it cannot reach E3, because the Blueprint says other families stay disabled until their predicates and tests
-exist. Which family a weakness uses is data (``engine/families.json``); the predicates themselves are here, because they
+exist. Which family a weakness uses is data (``catalog/families.json``); the predicates themselves are here, because they
 are logic. The deterministic predicate all current checks fail is ``capability_supported``: nearly every registered check
 is still ``implemented``, so nearly every rule-backed candidate is ``needs_review`` today, as it was before this policy
 existed.
@@ -144,7 +144,7 @@ BUILTIN_FAMILIES: dict[str, str] = {
     "WK-016": "rule", "WK-017": "rule", "WK-018": "rule", "WK-019": "rule",
 }
 
-FAMILIES_FILE = Path("engine/families.json")
+FAMILIES_FILE = Path("catalog/families.json")
 
 
 @dataclass(frozen=True)
@@ -155,11 +155,11 @@ class Families:
 
 
 class FamiliesUnavailable(RuntimeError):
-    """``engine/families.json`` is missing or wrong. The service does not start on a table it did not read."""
+    """``catalog/families.json`` is missing or wrong. The service does not start on a table it did not read."""
 
 
 def load_families(root: Path | None = None) -> Families:
-    """Read ``engine/families.json``, and refuse to go on without a readable one.
+    """Read ``catalog/families.json``, and refuse to go on without a readable one.
 
     The file ships in both images: ``backend/Dockerfile`` and ``backend/Dockerfile.worker`` both copy the ``engine``
     folder to ``/app/engine``, so a missing file is a broken tree, not a mode. Missing and invalid are the same class of

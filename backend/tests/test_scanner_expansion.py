@@ -97,7 +97,7 @@ def test_malformed_dependency_file_has_a_specific_failure_reason(tmp_path):
 def test_one_failed_tool_publishes_successful_findings_and_failed_checks(fresh_db_url, tmp_path, monkeypatch):
     fixture = tmp_path / "mixed"
     fixture.mkdir()
-    source = REPO / "engine/checks/CAP-WK-001-express-session/fixtures/positive/app.js"
+    source = REPO / "catalog/checks/CAP-WK-001-express-session/fixtures/positive/app.js"
     (fixture / "app.js").write_bytes(source.read_bytes())
     (fixture / "package.json").write_text('{"dependencies":{"express-session":"1.18.2"}}')
     eng, _worker, store, job = _setup(fresh_db_url, tmp_path, fixture)

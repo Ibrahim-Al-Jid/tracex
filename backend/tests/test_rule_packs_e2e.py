@@ -71,7 +71,7 @@ def _run_zip(fresh_db_url, tmp_path, files: dict[str, str]):  # type: ignore[no-
 # ---- runner: explicit targets -------------------------------------------------------------------------------
 
 def test_runner_names_every_target_and_never_the_whole_tree() -> None:
-    tool = json.loads((repo_root() / "engine" / "tools" / "semgrep.json").read_text())
+    tool = json.loads((repo_root() / "catalog" / "tools" / "semgrep.json").read_text())
     argv = runner.expand_argv(tool["argv"], {"{tool_root}": "/t"}, ["a.js", "src/b.ts"])
     assert argv[-2:] == ["/work/src/a.js", "/work/src/src/b.ts"] and "/work/src" not in argv
     assert "--disable-nosem" in argv and "--no-git-ignore" in argv and "--metrics=off" in argv

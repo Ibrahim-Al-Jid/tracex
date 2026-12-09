@@ -34,7 +34,7 @@ The cheaper alternative is to install gitleaks and trivy in the four shards from
 
 ## What is still hand-written
 
-The four digests in the job are written once per tool rather than read from `engine/tools/*.json`. Each binary is asked its version at run time, so a wrong digest fails the job instead of passing quietly, but a bumped tool would leave CI scanning with the old binary while the image ships the new one. Generating the install from the tool definitions removes the last list.
+The four digests in the job are written once per tool rather than read from `catalog/tools/*.json`. Each binary is asked its version at run time, so a wrong digest fails the job instead of passing quietly, but a bumped tool would leave CI scanning with the old binary while the image ships the new one. Generating the install from the tool definitions removes the last list.
 
 ## Verified while writing this
 

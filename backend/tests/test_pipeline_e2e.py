@@ -55,7 +55,7 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
     if "/" in str(fixture):
         data = _zip_dir(Path(fixture))
     else:
-        data = _zip_file(repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / fixture / "app.js")
+        data = _zip_file(repo_root() / "catalog" / "checks" / "CAP-WK-001-express-session" / "fixtures" / fixture / "app.js")
     store = LocalObjectStore(tmp_path / "obj")
     key = f"projects/{w['project_id']}/artifacts/a.zip"
     so = store.put(key, data)
@@ -200,8 +200,8 @@ def test_semgrep_memory_starvation_is_reported_with_its_cause(tmp_path) -> None:
     req = tmp_path / "req.json"
     req.write_text(json.dumps({
         "profile": "static-offline", "tool_id": "semgrep",
-        "source_dir": str(repo / "engine/checks/CAP-WK-001-express-session/fixtures/positive"),
-        "rules_dir": str(repo / "engine/checks/CAP-WK-001-express-session/rules"), "output_dir": str(out),
+        "source_dir": str(repo / "catalog/checks/CAP-WK-001-express-session/fixtures/positive"),
+        "rules_dir": str(repo / "catalog/checks/CAP-WK-001-express-session/rules"), "output_dir": str(out),
         "tool_root": str(TOOL_ROOT),
         "targets": ["app.js"], "limits": {"memory_bytes": 1_073_741_824}}))
     proc = subprocess.run([sys.executable, str(repo / "sandbox/runner/runner.py"), "--request", str(req)],

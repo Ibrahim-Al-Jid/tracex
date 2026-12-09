@@ -22,14 +22,14 @@ The rows below describe the original npm integration.
 
 | Part | Where | State |
 |---|---|---|
-| OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `engine/tools/osv-scanner.json` | written and tested with the real binary in the sandbox |
-| Pinned advisory snapshot | `engine/advisories/osv-snapshot/` | every reviewed npm advisory in the OSV export: 7,844 GHSA records covering 3,778 packages (built 2026-12-04), SHA-256 pinned, verified in CI |
+| OSV-Scanner tool definition (offline, v2.7.1, Apache-2.0) | `catalog/tools/osv-scanner.json` | written and tested with the real binary in the sandbox |
+| Pinned advisory snapshot | `catalog/advisories/osv-snapshot/` | every reviewed npm advisory in the OSV export: 7,844 GHSA records covering 3,778 packages (built 2026-12-04), SHA-256 pinned, verified in CI |
 | Snapshot build and verify | `scripts/advisory_snapshot.py` | `build` needs network and is run by a person; `verify` is offline |
-| Lockfile inventory: package-lock v1-v3, yarn.lock classic and Berry, pnpm-lock v5-v9, and the Python lockfiles | `backend/src/tracex/modules/dependencies/lockfiles.py`, with the file names, the format each is parsed as and the directories to skip read from `engine/ecosystems.json` | written and unit-tested |
+| Lockfile inventory: package-lock v1-v3, yarn.lock classic and Berry, pnpm-lock v5-v9, and the Python lockfiles | `backend/src/tracex/modules/dependencies/lockfiles.py`, with the file names, the format each is parsed as and the directories to skip read from `catalog/ecosystems.json` | written and unit-tested |
 | Lockfile matching of yarn.lock and pnpm-lock.yaml | done by OSV-Scanner itself | tested with the real binary: yarn classic, yarn Berry and pnpm v9 vulnerable cases, and a patched yarn clean case |
 | Per-tool normalizer map | `NORMALIZERS` in `backend/src/tracex/deterministic/dispatch/normalizers/__init__.py` | tested; a registered tool without one fails with `no_normalizer` |
-| Second deterministic tool (TOOL-003 internal checks) | `engine/tools/internal-checks.json`, `sandbox/checks/internal_checks.py` | ten checks, five on npm packaging and five on PyPI packaging, each with positive and clean fixtures, tested through the sandbox |
-| Weaknesses and capabilities | WK-002 for advisories, and the packaging weaknesses WK-003 and WK-017 to WK-023; every check's record is in its own folder under `engine/checks/` | the PyPI lockfile check is promoted to supported, the npm one and the packaging checks are implemented |
+| Second deterministic tool (TOOL-003 internal checks) | `catalog/tools/internal-checks.json`, `sandbox/checks/internal_checks.py` | ten checks, five on npm packaging and five on PyPI packaging, each with positive and clean fixtures, tested through the sandbox |
+| Weaknesses and capabilities | WK-002 for advisories, and the packaging weaknesses WK-003 and WK-017 to WK-023; every check's record is in its own folder under `catalog/checks/` | the PyPI lockfile check is promoted to supported, the npm one and the packaging checks are implemented |
 
 ## Offline support check (Blueprint 04: "verify the chosen scanner version supports that mode or block the integration")
 
@@ -67,7 +67,7 @@ network-less namespace and inside the analysis sandbox. The integration is not b
 ## Exploit signals (ADR-030)
 
 Each dependency finding can carry a CISA KEV flag and a FIRST EPSS score, taken from the pinned file
-`engine/advisories/exploit-signals/SIGNALS.json`. The file is keyed by CVE. `python scripts/exploit_signals.py verify` runs offline and fails when the file no longer
+`catalog/advisories/exploit-signals/SIGNALS.json`. The file is keyed by CVE. `python scripts/exploit_signals.py verify` runs offline and fails when the file no longer
 covers exactly the CVEs of the committed advisory snapshot or its own digest line does not match. Nothing is
 fetched at scan time. Under `risk-policy-3` a signal only raises the risk of a finding that already matched an advisory.
 It never creates one.

@@ -10,7 +10,7 @@ and a ``ModelFile`` can only come from ``read_model_file``, which refuses
 * a file whose content no longer matches the digest the snapshot recorded;
 * anything that resolves outside the snapshot root, a symlink included.
 
-Which languages may pass comes from the ``model_visible`` flag on a language in ``engine/languages.json``. A tree
+Which languages may pass comes from the ``model_visible`` flag on a language in ``catalog/languages.json``. A tree
 without that file, or with it before the flag lands, keeps the built-in set in ``MODEL_LANGUAGES``, so a language
 never becomes visible to a model by accident.
 
@@ -48,7 +48,7 @@ MODEL_LANGUAGES: Final = frozenset({"javascript", "typescript"})
 
 #: Where the language vocabulary lives once the engine folder carries it. A language's ``model_visible`` flag decides
 #: whether a model request may contain it; a tree without the file keeps the built-in set above.
-LANGUAGES_FILE = Path("engine/languages.json")
+LANGUAGES_FILE = Path("catalog/languages.json")
 
 
 @dataclass(frozen=True)
@@ -59,11 +59,11 @@ class ModelLanguages:
 
 
 class ModelLanguagesUnavailable(RuntimeError):
-    """``engine/languages.json`` is missing or wrong. The service does not start on a scope it could not read."""
+    """``catalog/languages.json`` is missing or wrong. The service does not start on a scope it could not read."""
 
 
 def load_model_languages(root: Path | None = None) -> ModelLanguages:
-    """Read which languages a model may see from ``engine/languages.json``.
+    """Read which languages a model may see from ``catalog/languages.json``.
 
     A file that is missing raises: the scope is data now, so a tree that cannot say which languages a model may read
     does not start on a guess. A file that is present and wrong raises for the same reason, the way the families file

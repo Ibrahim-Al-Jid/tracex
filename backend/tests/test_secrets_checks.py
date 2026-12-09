@@ -75,7 +75,7 @@ def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, mon
 
 @needs_tools
 def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "engine/checks/CAP-WK-025-aws-access-token/fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "catalog/checks/CAP-WK-025-aws-access-token/fixtures/positive")
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-025"]
     assert findings and findings[0]["locator"]["path"] == "settings.py"
@@ -88,13 +88,13 @@ def test_the_positive_fixture_finds_a_secret_and_never_carries_its_value(fresh_d
     # the record that ships it, not from a shared path, and written on the record rather than only hashed into a
     # digest.
     assert _config_paths(eng)["CAP-WK-025-aws-access-token"] == (
-        "engine/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml")
+        "catalog/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml")
     assert _config_paths(eng)["CAP-WK-001-express-session"] is None  # a tool that reads no config records none
 
 
 @needs_tools
 def test_the_clean_fixture_finds_nothing(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "clean", REPO / "engine/checks/CAP-WK-025-aws-access-token/fixtures/clean")
+    eng, state = _run(fresh_db_url, tmp_path / "clean", REPO / "catalog/checks/CAP-WK-025-aws-access-token/fixtures/clean")
     assert state == "completed"
     assert [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-025"] == []
     assert _coverage(eng)["CAP-WK-025-aws-access-token"][0] == "executed"
@@ -103,7 +103,7 @@ def test_the_clean_fixture_finds_nothing(fresh_db_url, tmp_path) -> None:
 @needs_tools
 def test_a_finding_in_a_tree_whose_lockfile_the_tool_cannot_parse_is_reported_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
     """The partial path, on its own fixture: a check that genuinely fails and a real finding in the same run."""
-    eng, state = _run(fresh_db_url, tmp_path / "partial", REPO / "engine/checks/CAP-WK-025-aws-access-token/fixtures/partial")
+    eng, state = _run(fresh_db_url, tmp_path / "partial", REPO / "catalog/checks/CAP-WK-025-aws-access-token/fixtures/partial")
     assert state == "partial"
     report = _report(eng)
     findings = [f for f in report["findings"] if f["weakness_id"] == "WK-025"]

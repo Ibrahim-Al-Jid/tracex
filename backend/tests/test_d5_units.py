@@ -397,7 +397,7 @@ _DEP_FIXTURES = {"positive": "fixtures/positive", "clean": "fixtures/clean", "no
 
 
 def _dir_zip(name):
-    root = Path(__file__).resolve().parents[2] / "engine" / "checks" / "CAP-WK-002-npm-lockfile"
+    root = Path(__file__).resolve().parents[2] / "catalog" / "checks" / "CAP-WK-002-npm-lockfile"
     d = root / _DEP_FIXTURES[name]
     return zip_bytes({f.relative_to(d).as_posix(): f.read_bytes() for f in d.rglob("*") if f.is_file()})
 

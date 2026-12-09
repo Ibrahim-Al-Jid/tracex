@@ -48,9 +48,9 @@ def test_registry_valid_and_dangling_detected(tmp_path):
     import shutil
 
     from tracex.core.limits import repo_root
-    # The registry reads engine/ only: the compatibility folders it used to fall back to are gone from the tree.
-    shutil.copytree(repo_root() / "engine", tmp_path / "engine")
-    shutil.rmtree(tmp_path / "engine" / "checks" / "CAP-WK-001-express-session")
+    # The registry reads catalog/ only: the compatibility folders it used to fall back to are gone from the tree.
+    shutil.copytree(repo_root() / "catalog", tmp_path / "catalog")
+    shutil.rmtree(tmp_path / "catalog" / "checks" / "CAP-WK-001-express-session")
     errs = load_registry(tmp_path).errors
     assert any("dangling capability" in e for e in errs)
 

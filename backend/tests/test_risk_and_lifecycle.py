@@ -163,7 +163,7 @@ def test_missing_finding_is_not_observed_only_when_the_run_could_have_seen_it():
 
 # ---- end to end -------------------------------------------------------------------------------------------------
 
-POSITIVE = REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/positive"
+POSITIVE = REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/positive"
 
 
 def _variant(tmp_path, name, version=None, lockfile=True):

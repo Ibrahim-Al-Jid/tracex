@@ -52,7 +52,7 @@ pytestmark = pytest.mark.skipif(
 #: A snapshot that produces deterministic findings on both sides of the seam: the session cookie check is supported, so
 #: its finding can reach validated, and the two secret checks run over every file. A snapshot with no findings would
 #: make the comparison pass by being empty.
-SNAPSHOT = repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
+SNAPSHOT = repo_root() / "catalog" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
 
 
 def _zip_dir(directory: Path) -> bytes:

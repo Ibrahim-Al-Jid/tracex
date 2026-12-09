@@ -28,8 +28,8 @@ def test_semgrep_finds_wk_001_through_podman(tmp_path: Path) -> None:
     out = tmp_path / "out"
     out.mkdir()
     request = {"profile": "static-offline", "tool_id": "semgrep", "tool_root": "/opt/sg",
-               "source_dir": str(REPO / "engine/checks/CAP-WK-001-express-session/fixtures/positive"),
-               "rules_dir": str(REPO / "engine/checks/CAP-WK-001-express-session/rules"),
+               "source_dir": str(REPO / "catalog/checks/CAP-WK-001-express-session/fixtures/positive"),
+               "rules_dir": str(REPO / "catalog/checks/CAP-WK-001-express-session/rules"),
                "output_dir": str(out), "targets": ["app.js"]}
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
         json.dump(request, fh)

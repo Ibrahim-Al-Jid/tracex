@@ -5,7 +5,7 @@ fixtures the misconfiguration capability declares, with the pack's ignore file.
 
 How it was obtained and checked: the release tarball from
 `https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz`, verified against
-`c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6` (the digest in `engine/tools/trivy.json` and in
+`c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6` (the digest in `catalog/tools/trivy.json` and in
 `backend/Dockerfile.worker`), then `trivy --version` printed `Version: 0.77.0`.
 
 Command, as the tool definition's argv builds it:

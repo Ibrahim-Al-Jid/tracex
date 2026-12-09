@@ -16,13 +16,13 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 
 @pytest.fixture()
 def repo_copy(tmp_path: Path) -> Path:
-    shutil.copytree(repo_root() / "engine", tmp_path / "engine")
+    shutil.copytree(repo_root() / "catalog", tmp_path / "catalog")
     return tmp_path
 
 
 def _record(root: Path, check_id: str) -> Path:
     """Where the tree keeps this check: its own folder in the engine."""
-    return root / "engine" / "checks" / check_id / "check.json"
+    return root / "catalog" / "checks" / check_id / "check.json"
 
 
 def _edit(path: Path, fn) -> None:  # type: ignore[no-untyped-def]
@@ -80,8 +80,8 @@ def test_unlisted_or_missing_rule_file_is_rejected(repo_copy: Path) -> None:
 
 def test_dangling_references_in_each_direction(repo_copy: Path) -> None:
     _edit(_record(repo_copy, "CAP-WK-014-express-session-httponly"), lambda d: d.update(tool_id="nope"))
-    _edit(repo_copy / "engine/weaknesses/WK-016.json", lambda d: d.update(capability_refs=["CAP-missing"]))
-    _edit(repo_copy / "engine/weaknesses/WK-015.json", lambda d: d.update(rule_refs=[]))
+    _edit(repo_copy / "catalog/weaknesses/WK-016.json", lambda d: d.update(capability_refs=["CAP-missing"]))
+    _edit(repo_copy / "catalog/weaknesses/WK-015.json", lambda d: d.update(rule_refs=[]))
     errs = " | ".join(load_registry(repo_copy).errors)
     assert "dangling tool reference nope" in errs
     assert "dangling capability reference CAP-missing" in errs
@@ -111,7 +111,7 @@ def test_capability_without_a_clean_fixture_or_with_bad_state_is_rejected(repo_c
 
 
 def test_duplicate_ids_are_rejected(repo_copy: Path) -> None:
-    shutil.copy(repo_copy / "engine/weaknesses/WK-014.json", repo_copy / "engine/weaknesses/WK-014-copy.json")
+    shutil.copy(repo_copy / "catalog/weaknesses/WK-014.json", repo_copy / "catalog/weaknesses/WK-014-copy.json")
     assert any("duplicate id WK-014" in e for e in load_registry(repo_copy).errors)
 
 
@@ -184,7 +184,7 @@ def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo
     assert d0 == digest()  # deterministic
     assert d0 != other0
     # a new tool version changes the digest of every capability that runs on it
-    _edit(repo_copy / "engine/tools/semgrep.json", lambda d: d.update(version="9.9.9"))
+    _edit(repo_copy / "catalog/tools/semgrep.json", lambda d: d.update(version="9.9.9"))
     assert digest() != d0
     # a rule edit changes the digest of the check that owns the rule, and of no other check. The record has to follow
     # the file: a record whose digest no longer matches its rule is an invalid registry, and the digest says nothing
@@ -198,7 +198,7 @@ def test_capability_digest_binds_tool_version_rules_and_weakness_definition(repo
     assert digest(other) == other_before
     # so does a changed weakness definition
     before = digest()
-    _edit(repo_copy / "engine/weaknesses/WK-014.json", lambda d: d.update(source_version="r1.2-2"))
+    _edit(repo_copy / "catalog/weaknesses/WK-014.json", lambda d: d.update(source_version="r1.2-2"))
     assert digest() != before
 
 

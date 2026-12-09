@@ -96,7 +96,7 @@ def load_profile(profile_id: str, profiles_dir: Path | None = None) -> dict:
 def load_tool(tool_id: str, tool_dir: Path | None = None) -> dict:
     if not ID_RE.match(tool_id):
         raise RunnerError("invalid tool id")
-    path = (tool_dir or REPO_ROOT / "engine" / "tools") / f"{tool_id}.json"
+    path = (tool_dir or REPO_ROOT / "catalog" / "tools") / f"{tool_id}.json"
     if not path.is_file():
         raise RunnerError("tool is not registered")
     tool = load_json(path)

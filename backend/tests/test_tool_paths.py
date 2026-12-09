@@ -50,7 +50,7 @@ def test_the_secrets_config_the_sandbox_binds_is_the_checks_and_not_the_reposito
     # The tool names the file; the covered checks supply it, one copy each, and the dispatcher resolves it.
     assert argv[argv.index("--config") + 1] == "{config}"
     assert reg.tools["gitleaks"]["config_file"] == "gitleaks.toml"
-    pack_config = REPO / "engine/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml"
+    pack_config = REPO / "catalog/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml"
     assert pack_config.is_file()
     # The repository's own scan keeps its allowlist; the pack's config has none, so the fixtures are scanned like any
     # other file in the sandbox. Two files, two jobs, and this asserts the split rather than trusting it.
@@ -61,5 +61,5 @@ def test_the_secrets_config_the_sandbox_binds_is_the_checks_and_not_the_reposito
 def test_a_check_config_is_inside_the_records_digest() -> None:
     """The config the sandbox binds is digested by the record that ships it, in both folders that declare it."""
     for cid in ("CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"):
-        record = json.loads((REPO / "engine/checks" / cid / "check.json").read_text(encoding="utf-8"))
+        record = json.loads((REPO / "catalog/checks" / cid / "check.json").read_text(encoding="utf-8"))
         assert "gitleaks.toml" in record["rules"], f"{cid} ships a config outside its digest discipline"

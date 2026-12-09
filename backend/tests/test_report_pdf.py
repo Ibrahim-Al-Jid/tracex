@@ -601,7 +601,7 @@ def test_a_body_without_names_prints_the_ids_and_says_the_name_was_not_recorded(
     assert "a-1 (asset name not recorded at scan time)" in text
     assert "WK-001 (weakness name not recorded at scan time)" in text
     # The name the registry would give it today must not appear: the page shows the scan, not the database.
-    registered = json.loads((REPO / "engine" / "weaknesses" / "WK-001.json").read_text())["name"]
+    registered = json.loads((REPO / "catalog" / "weaknesses" / "WK-001.json").read_text())["name"]
     assert registered not in text
 
 

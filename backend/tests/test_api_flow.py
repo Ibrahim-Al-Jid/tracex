@@ -87,7 +87,7 @@ def fixture_zip(name):
     A file, not a folder: walking a folder that had moved zipped nothing and the scan then ran over an empty archive,
     which is how this helper kept passing after the folder was deleted. Reading the file raises instead.
     """
-    f = repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / name / "app.js"
+    f = repo_root() / "catalog" / "checks" / "CAP-WK-001-express-session" / "fixtures" / name / "app.js"
     return zip_bytes({f.name: f.read_bytes()})
 
 

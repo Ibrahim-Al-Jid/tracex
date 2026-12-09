@@ -499,7 +499,7 @@ def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
 
 
 def _advisory_snapshot_notes(plan: ScanPlan, scanned_paths: list[str]) -> list[str]:
-    root = repo_root() / "engine" / "advisories" / "osv-snapshot"
+    root = repo_root() / "catalog" / "advisories" / "osv-snapshot"
     manifests = {"CAP-WK-002-npm-lockfile": "SNAPSHOT.json", "CAP-WK-002-pypi-lockfile": "SNAPSHOT-PyPI.json"}
     scanned = set(scanned_paths)
     notes = []

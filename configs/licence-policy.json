@@ -55,7 +55,7 @@
   "advisory_snapshots": {
     "osv-npm": {
       "licence": "CC-BY-4.0 for GitHub Advisory Database records (each record keeps its own id and origin)",
-      "use": "every reviewed (GHSA-) npm record in the OSV export that is not withdrawn, copied unchanged into engine/advisories/osv-snapshot and pinned by SHA-256 (7,844 records covering 3,778 packages on 2026-12-04); attribution is kept in each record. Licence per source is a first filter, not legal review; widening the snapshot to another ecosystem needs a per-source check.",
+      "use": "every reviewed (GHSA-) npm record in the OSV export that is not withdrawn, copied unchanged into catalog/advisories/osv-snapshot and pinned by SHA-256 (7,844 records covering 3,778 packages on 2026-12-04); attribution is kept in each record. Licence per source is a first filter, not legal review; widening the snapshot to another ecosystem needs a per-source check.",
       "source": "https://osv.dev/docs/ and https://github.com/github/advisory-database"
     },
     "osv-pypi": {
@@ -67,12 +67,12 @@
   "exploit_signals": {
     "cisa-kev": {
       "licence": "CC0-1.0 (CISA: 'The KEV database is distributed under the Creative Commons 0 1.0 License')",
-      "use": "KEV membership for the CVEs in the pinned advisory snapshot, copied into engine/advisories/exploit-signals/SIGNALS.json and pinned by SHA-256. CISA's own terms also say that third-party links inside a KEV record are bound by those third parties' policies, and that using the data does not authorise use of the CISA logo or the DHS seal or imply CISA/DHS endorsement. TraceX does neither.",
+      "use": "KEV membership for the CVEs in the pinned advisory snapshot, copied into catalog/advisories/exploit-signals/SIGNALS.json and pinned by SHA-256. CISA's own terms also say that third-party links inside a KEV record are bound by those third parties' policies, and that using the data does not authorise use of the CISA logo or the DHS seal or imply CISA/DHS endorsement. TraceX does neither.",
       "source": "https://www.cisa.gov/sites/default/files/licenses/kev/license.txt"
     },
     "first-epss": {
       "licence": "No formal licence text as of 2026-12-02. FIRST states the data is published free of charge with no registration required, and asks for attribution when EPSS data is used in publications or products.",
-      "use": "EPSS score and percentile for the CVEs in the pinned advisory snapshot, copied into engine/advisories/exploit-signals/SIGNALS.json and pinned by SHA-256, with the score date recorded. Attribution is given in the report's limitations and in docs/gaps.md. Searched for a licence on 2026-12-02: https://www.first.org/epss/ (no licence), https://www.first.org/epss/faq (free, attribution requested), https://www.first.org/epss/data (free, no registration), the scores repository https://github.com/empiricalsec/epss_scores (no LICENSE file), and https://api.first.org/epss. No licence text was found, so use rests on the publisher's stated free-use policy, not on a licence grant. The build reads FIRST's daily bulk CSV (https://epss.empiricalsecurity.com/epss_scores-current.csv.gz, linked from https://www.first.org/epss/data_stats) and records the score date and model version in SIGNALS.json. Re-checked 2026-12-04: the position above is unchanged. Re-review if FIRST publishes terms or changes them.",
+      "use": "EPSS score and percentile for the CVEs in the pinned advisory snapshot, copied into catalog/advisories/exploit-signals/SIGNALS.json and pinned by SHA-256, with the score date recorded. Attribution is given in the report's limitations and in docs/gaps.md. Searched for a licence on 2026-12-02: https://www.first.org/epss/ (no licence), https://www.first.org/epss/faq (free, attribution requested), https://www.first.org/epss/data (free, no registration), the scores repository https://github.com/empiricalsec/epss_scores (no LICENSE file), and https://api.first.org/epss. No licence text was found, so use rests on the publisher's stated free-use policy, not on a licence grant. The build reads FIRST's daily bulk CSV (https://epss.empiricalsecurity.com/epss_scores-current.csv.gz, linked from https://www.first.org/epss/data_stats) and records the score date and model version in SIGNALS.json. Re-checked 2026-12-04: the position above is unchanged. Re-review if FIRST publishes terms or changes them.",
       "source": "https://www.first.org/epss/"
     }
   }

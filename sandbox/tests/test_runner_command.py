@@ -76,8 +76,8 @@ def test_every_shipped_tool_runs_a_program_the_bwrap_sandbox_binds(runner) -> No
     """
     import json
 
-    tools = sorted((RUNNER.parents[2] / "engine" / "tools").glob("*.json"))
-    assert tools, "no tool definitions were found; the path to engine/tools is wrong"
+    tools = sorted((RUNNER.parents[2] / "catalog" / "tools").glob("*.json"))
+    assert tools, "no tool definitions were found; the path to catalog/tools is wrong"
     for path in tools:
         definition = json.loads(path.read_text(encoding="utf-8"))
         assert "{runtime_python}" not in definition["argv"], (

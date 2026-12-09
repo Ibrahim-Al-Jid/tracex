@@ -69,14 +69,14 @@ def test_registry_knows_both_new_tools_and_is_valid():
 
 
 def test_dangling_builtin_rule_is_detected(tmp_path):
-    shutil.copytree(REPO / "engine", tmp_path / "engine")
-    shutil.rmtree(tmp_path / "engine" / "checks" / "CAP-WK-002-npm-lockfile")
+    shutil.copytree(REPO / "catalog", tmp_path / "catalog")
+    shutil.rmtree(tmp_path / "catalog" / "checks" / "CAP-WK-002-npm-lockfile")
     assert any("not referenced by any capability" in e for e in load_registry(tmp_path).errors)
 
 
 def test_tool_without_normalizer_fails_loudly(monkeypatch, tmp_path):
     monkeypatch.delitem(normalizers.NORMALIZERS, "internal-checks")
-    src = REPO / "engine/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean"
+    src = REPO / "catalog/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean"
     if shutil.which("bwrap") is None:
         pytest.skip("needs bubblewrap")
     # internal-checks is standard-library only and installs no tool, so the runner only needs a tool root that exists
@@ -147,7 +147,7 @@ def _report(eng):
 
 @needs_tools
 def test_vulnerable_lockfile_gives_one_dependency_finding_with_evidence(fresh_db_url, tmp_path):
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/positive")
     assert state == "completed"
     rep = _report(eng)
     deps = [f for f in rep["findings"] if f["weakness_id"] == "WK-002"]
@@ -172,7 +172,7 @@ def test_an_advisory_observation_keeps_its_own_kind_through_the_commit(fresh_db_
     back rather than the finding: whether the finding validates is the fixture suite's job, and this is the step
     between them.
     """
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/positive")
     assert state == "completed"
     with eng.connect() as c:
         rows = c.execute(text("SELECT rule_id, kind FROM observations")).all()
@@ -184,14 +184,14 @@ def test_an_advisory_observation_keeps_its_own_kind_through_the_commit(fresh_db_
 
 @needs_tools
 def test_patched_lockfile_is_clean_but_still_covered(fresh_db_url, tmp_path):
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/clean")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/clean")
     assert state == "completed" and _report(eng)["findings"] == []
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)  # zero findings is not "did not run"
 
 
 @needs_tools
 def test_missing_lockfile_skips_dependency_task_with_stated_reason(fresh_db_url, tmp_path):
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/no_lockfile")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/no_lockfile")
     st, reason = _coverage(eng)["CAP-WK-002-npm-lockfile"]
     assert st == "skipped" and "no supported lockfile" in reason
     assert any("CAP-WK-002-npm-lockfile skipped: no supported lockfile" in x for x in _report(eng)["limitations"])
@@ -205,14 +205,14 @@ def test_missing_lockfile_skips_dependency_task_with_stated_reason(fresh_db_url,
 @pytest.mark.parametrize("check,rule_line", [("CAP-WK-003-npm-lifecycle-script", 6),
                                             ("CAP-WK-003-npm-unpinned-range", 6)])
 def test_internal_checks_positive_fixtures(fresh_db_url, tmp_path, check, rule_line):
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks" / check / "fixtures/positive")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "catalog/checks" / check / "fixtures/positive")
     findings = _report(eng)["findings"]
     assert [f["weakness_id"] for f in findings] == ["WK-003"] and findings[0]["locator"]["start_line"] == rule_line
 
 
 @needs_tools
 def test_internal_checks_clean_fixture_has_no_findings(fresh_db_url, tmp_path):
-    eng, state = _run(fresh_db_url, tmp_path, REPO / "engine/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean")
+    eng, state = _run(fresh_db_url, tmp_path, REPO / "catalog/checks/CAP-WK-003-npm-lifecycle-script/fixtures/clean")
     assert _report(eng)["findings"] == []
     cov = _coverage(eng)
     assert cov["CAP-WK-003-npm-lifecycle-script"][0] == "executed" and cov["CAP-WK-003-npm-unpinned-range"][0] == "executed"
@@ -220,12 +220,12 @@ def test_internal_checks_clean_fixture_has_no_findings(fresh_db_url, tmp_path):
 
 @needs_tools
 def test_finding_identity_is_stable_across_runs_and_unrelated_edits(fresh_db_url, pg_admin_url, tmp_path):
-    first, _ = _run(fresh_db_url, tmp_path / "a", REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/positive")
+    first, _ = _run(fresh_db_url, tmp_path / "a", REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/positive")
     with first.connect() as c:
         before = sorted(r[0] for r in c.execute(text("SELECT fingerprint FROM findings WHERE weakness_id='WK-002'")))
     # same advisories, different file layout: reordered/reformatted lockfile, an extra source file, a changed version field
     d = tmp_path / "edited"
-    shutil.copytree(REPO / "engine/checks/CAP-WK-002-npm-lockfile/fixtures/positive", d)
+    shutil.copytree(REPO / "catalog/checks/CAP-WK-002-npm-lockfile/fixtures/positive", d)
     lock = json.loads((d / "package-lock.json").read_text())
     (d / "package-lock.json").write_text(json.dumps(dict(reversed(list(lock.items())))))
     (d / "extra.js").write_text("module.exports = 1\n")

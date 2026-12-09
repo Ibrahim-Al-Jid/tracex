@@ -31,7 +31,7 @@ from tracex.engine.run import Attempt, process_job
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
 SHA = "b" * 40
-POSITIVE = repo_root() / "engine" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
+POSITIVE = repo_root() / "catalog" / "checks" / "CAP-WK-001-express-session" / "fixtures" / "positive"
 COMPARED = ("status", "snapshot_digest", "findings", "not_applicable", "exclusions", "partial", "code_index")
 
 

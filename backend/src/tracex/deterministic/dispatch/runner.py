@@ -150,7 +150,7 @@ def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None
     """The config file this run uses: which check's copy, and its path inside the sandbox.
 
     A tool that reads a config file names it (``config_file``), and every check the run covers holds its own copy in
-    ``engine/checks/<id>/rules/``. One run gets one config, so the copies have to agree: no covered check declaring it
+    ``catalog/checks/<id>/rules/``. One run gets one config, so the copies have to agree: no covered check declaring it
     is a refusal, and two checks declaring different files is a refusal too, because picking one would run a check
     under a config it did not ship. A run never falls back to a shared path.
 
@@ -293,7 +293,7 @@ def run_registered_tool(
                              for path in snapshot_root.rglob("*") if path.is_file())
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes,
-                      config_path=(f"engine/checks/{config_check}/rules/{tool['config_file']}"
+                      config_path=(f"catalog/checks/{config_check}/rules/{tool['config_file']}"
                                    if config_path else None))
 
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 
-const engine = new URL("../../engine/", import.meta.url);
+const engine = new URL("../../catalog/", import.meta.url);
 const output = new URL("../src/generated/security-catalog.ts", import.meta.url);
 const read = (name) => JSON.parse(readFileSync(new URL(name, engine), "utf8"));
 

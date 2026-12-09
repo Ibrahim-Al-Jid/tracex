@@ -3,8 +3,8 @@
 TRX-25 / TEST-005: a dangling capability, weakness or rule reference must fail validation (and CI).
 Uploaded content can never add registry entries: the registry is read from the repository only.
 
-The detection knowledge lives in ``engine/``: the weakness records in ``engine/weaknesses/``, the tool definitions in
-``engine/tools/``, the advisory data in ``engine/advisories/`` and one folder per check in ``engine/checks/`` holding
+The detection knowledge lives in ``catalog/``: the weakness records in ``catalog/weaknesses/``, the tool definitions in
+``catalog/tools/``, the advisory data in ``catalog/advisories/`` and one folder per check in ``catalog/checks/`` holding
 that check's record (``check.json``), its rules and its fixtures. There is one layout: the folders the move left behind
 (``capabilities/``, ``rules/``, ``knowledge/weaknesses``, ``tool-definitions/``) are no longer in the tree, and a tree that
 carries one of them is not read through a fallback. A check the engine does not hold is not a check.
@@ -24,7 +24,7 @@ import yaml
 
 from tracex.core.limits import repo_root
 
-ENGINE_DIR = "engine"
+ENGINE_DIR = "catalog"
 CHECK_RECORD = "check.json"
 # A tool's rule files are YAML, and a tool whose behaviour a config file changes keeps that file in the same folder:
 # gitleaks reads TOML. Both are digested, because a config change has to change the digest the cache keys on, while
@@ -207,7 +207,7 @@ CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "to
 
 #: The language list of a check that reads every file: a secrets or misconfiguration scanner. It is a sentinel, not a
 #: language name, so it is declared here - where a capability record's shape is defined - and resolved in exactly one
-#: place (``applicability.file_matches``). A vocabulary of real language names lands with ``engine/languages.json``
+#: place (``applicability.file_matches``). A vocabulary of real language names lands with ``catalog/languages.json``
 #: (#248), and the token has to appear there as a named entry with its meaning (#272); until then the checks below are
 #: what keep it from being a free string that happens to match everything: it cannot be empty, it cannot be mixed with
 #: names, and it cannot be anything but a string.

@@ -1,6 +1,6 @@
 """The registry the engine layout produces is the registry the older layout produced, for every check the tree ships.
 
-The move of the detection knowledge into engine/ is only safe if it changes where a thing is written down and nothing
+The move of the detection knowledge into catalog/ is only safe if it changes where a thing is written down and nothing
 else. This test reads the registry from whatever layout the tree has and compares it against a baseline generated from
 the layout before the move: the same check ids, the same rule ids, the same applicability, the same weakness records
 and the same content in every rule file and every fixture.

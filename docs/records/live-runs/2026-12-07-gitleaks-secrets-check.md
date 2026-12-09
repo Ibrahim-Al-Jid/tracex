@@ -1,14 +1,14 @@
 # 2026-12-07: a real gitleaks run over the secrets fixtures
 <!-- docs-paths: historical -->
 
-The paths below are where the files were when this ran, on 7 December 2026. The secrets config has since moved into the checks that ship it (`engine/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml` and the `generic-api-key` folder beside it, ADR-042); the run itself is not rewritten, because a record says what happened.
+The paths below are where the files were when this ran, on 7 December 2026. The secrets config has since moved into the checks that ship it (`catalog/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml` and the `generic-api-key` folder beside it, ADR-042); the run itself is not rewritten, because a record says what happened.
 
 What ran: gitleaks 8.30.1, the binary and digest the worker image installs, on the two fixtures the secrets
 capabilities declare, with the pack config the sandbox binds (`rules/secrets/gitleaks.toml`).
 
 How it was obtained and checked: the release tarball from
 `https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz`, verified against
-`551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` (the digest in `engine/tools/gitleaks.json` and in
+`551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` (the digest in `catalog/tools/gitleaks.json` and in
 `backend/Dockerfile.worker`), then `gitleaks version` printed `8.30.1`.
 
 Command, exactly as the tool definition's argv builds it:

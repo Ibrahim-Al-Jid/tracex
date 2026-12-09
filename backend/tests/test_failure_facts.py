@@ -93,7 +93,7 @@ def test_a_failed_tool_run_logs_its_numbers_where_the_tool_is_run(caplog, monkey
     caplog.set_level("ERROR")
     with pytest.raises(ToolFailure):
         runner.run_registered_tool(reg, "semgrep",
-                                       repo_root() / "engine" / "checks" / "CAP-WK-014-express-session-httponly"
+                                       repo_root() / "catalog" / "checks" / "CAP-WK-014-express-session-httponly"
                                        / "fixtures" / "positive",
                                        repo_root(), load_limits(), targets=["app.js"])
     line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("tool failed:"))

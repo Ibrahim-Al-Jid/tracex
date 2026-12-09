@@ -129,7 +129,7 @@ the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the
 | `backend/` | FastAPI API, review worker, persistence and the deterministic pipeline |
 | `frontend/` | React single-page app, served same-origin behind nginx in the Docker stack |
 | `sandbox/` | the runner and the check adapters that execute inside the sandbox |
-| `engine/` | the detection knowledge: `checks/<check id>/` with a record, rules and fixtures per check, then `tools/`, `weaknesses/`, `advisories/`, and the vocabulary files `languages.json`, `families.json` and `ecosystems.json` |
+| `catalog/` | the detection knowledge: `checks/<check id>/` with a record, rules and fixtures per check, then `tools/`, `weaknesses/`, `advisories/`, and the vocabulary files `languages.json`, `families.json` and `ecosystems.json` |
 | `contracts/`, `configs/` | the OpenAPI contract the web types are generated from; limits, licence policy and model profiles |
 | `scripts/`, `loadtest/` | repository checks and operational utilities; load tests |
 | `docs/` | the engineering record, mapped in [docs/README.md](docs/README.md) |
@@ -137,7 +137,7 @@ the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the
 
 The engine is one layout. A check is a folder holding its record, its rules and its fixtures, and the folder is its
 manifest, so there is no second place a check can be declared: there is no separate rule-pack directory, and the loader
-reads `engine/` and nothing else.
+reads `catalog/` and nothing else.
 
 ## Documentation
 

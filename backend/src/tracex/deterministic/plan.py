@@ -161,7 +161,7 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
 def assemble_rule_dir(reg: Registry, check_ids: Sequence[str], dest: Path, repo: Path | None = None) -> Path:
     """The rule directory one tool run receives: one folder per check, holding the rules that check owns.
 
-    A check owns its rule files now (``engine/checks/<id>/rules/``), so a run gets exactly the rules it can use
+    A check owns its rule files now (``catalog/checks/<id>/rules/``), so a run gets exactly the rules it can use
     instead of a whole pack. The set comes from the plan, so the same applicable checks always produce the same
     directory, and a rule that changes is the only file that changes in it.
     """
@@ -178,7 +178,7 @@ def assemble_rule_dir(reg: Registry, check_ids: Sequence[str], dest: Path, repo:
             # record is the list: whatever the check ships is what the run receives, so a config file reaches the tool
             # the same way a rule does instead of living in a directory that outlives the check.
             for name in sorted(declared):
-                source = repo / "engine" / "checks" / check_id / "rules" / name
+                source = repo / "catalog" / "checks" / check_id / "rules" / name
                 if not source.is_file():
                     continue
                 target.mkdir(exist_ok=True)

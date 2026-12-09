@@ -32,7 +32,7 @@ def _positive_with(extra_line: str = "") -> bytes:
     One file, read by path: the express-session check's own app.js, which is what the old rules/configuration copy held.
     Its fixture folder also carries variable.js, and a second file would add a finding these tests do not count.
     """
-    f = (Path(__file__).resolve().parents[2] / "engine" / "checks" / "CAP-WK-001-express-session"
+    f = (Path(__file__).resolve().parents[2] / "catalog" / "checks" / "CAP-WK-001-express-session"
          / "fixtures" / "positive" / "app.js")
     files = {f.name: f.read_bytes()}
     if extra_line:
