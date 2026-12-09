@@ -24,13 +24,14 @@ import asyncio
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal, Protocol
+from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
 from pydantic import AfterValidator, Field
 
 from tracex.core.contract import Contract
 from tracex.core.limits import Limits
+from tracex.core.model_contracts import GenerationRequest, GenerationResponse
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
@@ -73,11 +74,12 @@ class BudgetLike(Protocol):
 class Generate(Protocol):
     """One agent's dispatch: a request, the request's stable id and an optional cancel event, answered by a response.
 
-    The request and response are the model layer's own types; this module does not import them, so they are ``Any``
-    here and typed where the call is made.
+    The request and the response are typed from :mod:`tracex.core.model_contracts`, which is where they live now that
+    both sides need them: core is the one place this module may reach besides the standard library.
     """
 
-    def __call__(self, request: Any, request_id: UUID, cancelled: asyncio.Event | None = None, /) -> Awaitable[Any]: ...
+    def __call__(self, request: GenerationRequest, request_id: UUID, cancelled: asyncio.Event | None = None,
+                 /) -> Awaitable[GenerationResponse]: ...
 
 
 class ModelRef(Protocol):

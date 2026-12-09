@@ -15,13 +15,6 @@ from uuid import UUID
 
 from tracex.agents.models.budget import Reservation, ReviewBudget
 from tracex.agents.models.catalogue import discover
-from tracex.agents.models.contracts import (
-    ErrorCode,
-    GatewayError,
-    GenerationRequest,
-    GenerationResponse,
-    Usage,
-)
 from tracex.agents.models.outage import fallback, is_outage
 from tracex.agents.models.providers import (
     AnthropicProvider,
@@ -41,6 +34,7 @@ from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderP
 from tracex.agents.models.verify import ConnectionVerification
 from tracex.core.errors import Unavailable, Unprocessable
 from tracex.core.limits import Limits
+from tracex.core.model_contracts import ErrorCode, GatewayError, GenerationRequest, GenerationResponse, Usage
 from tracex.infrastructure.observability.logging import protect
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied
 

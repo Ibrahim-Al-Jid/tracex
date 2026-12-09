@@ -32,11 +32,11 @@ from sqlalchemy import Engine
 from tracex.agents.context import build_context
 from tracex.agents.lead import BudgetShares, LeadPlan, plan_tasks
 from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import StaticFallback
 from tracex.agents.profiles import AgentProfile, load_profiles
 from tracex.agents.runtime import R_BUDGET, TaskOutcome, run_task
 from tracex.agents.tasks import AgentTask
 from tracex.core.limits import Limits
+from tracex.core.model_contracts import StaticFallback
 from tracex.core.stop import StopSignal
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.plan import ScanPlan

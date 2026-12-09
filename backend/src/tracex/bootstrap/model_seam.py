@@ -30,9 +30,9 @@ from uuid import UUID
 
 from sqlalchemy import Engine, text
 
-from tracex.agents.models.contracts import GenerationRequest, GenerationResponse
 from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.agents.runtime import RunModel
+from tracex.core.model_contracts import GenerationRequest, GenerationResponse
 from tracex.modules.model_connections import selection
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 from tracex.seam import Generate, SpecialistSeam

@@ -35,9 +35,9 @@ from pydantic import ValidationError
 
 from tracex.agents.context import BuiltContext
 from tracex.agents.contracts import AgentCandidate, Interpretation, SpecialistOutput
-from tracex.agents.models.contracts import GenerationRequest, GenerationResponse, Message, StaticFallback
 from tracex.agents.profiles import AgentProfile
 from tracex.agents.tasks import AgentTask
+from tracex.core.model_contracts import GenerationRequest, GenerationResponse, Message, StaticFallback
 from tracex.infrastructure.observability.logging import scrub
 from tracex.seam import ReviewerOutput
 

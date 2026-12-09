@@ -12,7 +12,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from tracex.agents.models.contracts import Contract
+from tracex.core.contract import Contract
 from tracex.seam import ReviewerOutput, Text
 
 REF_PATTERN = r"^E-[0-9a-f]{12}$"

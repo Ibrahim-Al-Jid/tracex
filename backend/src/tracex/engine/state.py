@@ -21,8 +21,8 @@ from sqlalchemy import Engine, text
 
 from tracex.agents.contracts import AgentCandidate, Interpretation, SpecialistOutput
 from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.contracts import StaticFallback
 from tracex.agents.runtime import TaskOutcome
+from tracex.core.model_contracts import StaticFallback
 from tracex.engine import recovery
 from tracex.infrastructure.jobs import leases
 from tracex.modules.reviews import runs
