@@ -31,7 +31,7 @@ changed).
 | `docker` | the compose stack builds, cold-starts three times, passes the HTTP smoke test and one real scan, and survives a stop and start |
 | `secret-scan` | gitleaks over the commits a pull request adds (all of main on a push) and over the working tree, with the finding count on the job summary |
 | `coverage-matrix`, `change-size`, `docs-paths`, `migration-rollback`, `traceability` | the coverage page agrees with the registry; the change is not larger than the limit; every document names paths that exist; a migration upgrades, downgrades and upgrades again and a dump restores; every requirement row names something that exists |
-| `skip-report` | nothing: it prints every skip with its class and exits zero |
+| `skip-report` | nothing: it prints every skip with its class, says how many of the four shard lists it read, and exits zero |
 
 The shard split is by test id, not by file. `backend/tests/conftest.py` sorts the collected ids and keeps every n-th one,
 and each shard writes the ids it ran to a file that the aggregate compares with its own full collection. A file can
@@ -60,9 +60,10 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
 - **`skip-report` is a report, not a gate.** It downloads the four shards' skip lists and runs
   `scripts/report_skips.py`, which prints every skip with its file, line and reason and classifies each as credential,
   platform, version, tool or unexplained. A reason nothing matches is printed as unexplained with its raw text rather
-  than folded into a neighbouring class. It is not in `ci-required`'s needs and it exits zero, so it cannot block a
-  merge. Its coverage is the four shards: the two `tool-e2e` parts upload no skip list, so their credential skips are
-  visible only in that job's own summary.
+  than folded into a neighbouring class. It is told to expect four lists, so a shard that died before uploading is named
+  as missing instead of leaving a short report that reads as the whole set. It is not in `ci-required`'s needs and it
+  exits zero, so it cannot block a merge. Its coverage is the four shards: the two `tool-e2e` parts upload no skip list,
+  so their credential skips are visible only in that job's own summary.
 - **A local run is not the CI environment.** Without the analyzer binaries a local run skips 201 tests across the twenty
   files that ask for one (178 of them for a missing semgrep or bubblewrap, 23 for a missing credential), where CI runs
   the first group. Numbers from a local run and numbers from CI are only comparable when the tools are installed.

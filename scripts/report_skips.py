@@ -1,10 +1,15 @@
 """Report every skipped test and why, with a class for each. A report, not a gate: it always exits 0.
 
-    python scripts/report_skips.py [PATH ...]
+    python scripts/report_skips.py [--expect N] [PATH ...]
 
-PATH is a file or a directory. A directory is read one level deep for `*.txt`, which is how the CI artifacts arrive
+PATH is a file or a directory, searched to any depth for `*.txt`, which is how the CI artifacts arrive
 (`shard-ids-1/skipped.txt`, `shard-ids-2/skipped.txt`, ...). Each file holds the `SKIPPED [n] path:line: reason` lines
 that `pytest -rs` prints.
+
+`--expect N` is the number of shard lists the run should have produced. A shard that dies before it uploads leaves no
+list, and a report over the lists that did arrive would read as the whole set: with `--expect`, the report says how many
+it read out of how many it expected and names the shards that are missing. Without it, the report says the count was not
+checked, so a short set is never presented as a complete one.
 
 Why a report and not a gate. `scripts/check_skips.py` is the gate, and it decides by matching the reason against a
 hand-written list of tool names (semgrep, osv-scanner, bubblewrap): a skip for a tool the list does not name is counted,
@@ -28,7 +33,7 @@ The classes, tested in this order:
 A line that is not a `SKIPPED` line is counted as unparsed and printed too, for the same reason.
 
 The output goes to stdout, and to the job summary as Markdown when `GITHUB_STEP_SUMMARY` is set. Exit 0 always, including
-when a path is missing or nothing was skipped: this job reports and blocks nothing.
+when a path is missing, when a flag is unreadable and when nothing was skipped: this job reports and blocks nothing.
 """
 
 from __future__ import annotations
@@ -40,6 +45,7 @@ from collections import Counter
 from pathlib import Path
 
 LINE = re.compile(r"^SKIPPED \[(\d+)\] (\S+?): (.*)$")
+SHARD = re.compile(r"shard-ids-(\d+)")
 
 # Order matters: the first class whose pattern matches wins. Credential first, because a reason can name both a key and a
 # tool ("TRACEX_TEST_OPENROUTER_API_KEY is not set (also needs semgrep and bubblewrap)") and the key is the thing the
@@ -64,6 +70,32 @@ def classify(reason: str) -> str:
     return "unexplained"
 
 
+def parse(argv: list[str]) -> tuple[list[str], int | None, list[str]]:
+    """The paths, the expected number of shard lists, and a note for anything that could not be read as a flag."""
+    paths: list[str] = []
+    expected: int | None = None
+    notes: list[str] = []
+    index = 0
+    while index < len(argv):
+        arg = argv[index]
+        if arg == "--expect" or arg.startswith("--expect="):
+            if "=" in arg:
+                value = arg.split("=", 1)[1]
+            elif index + 1 < len(argv):
+                index += 1
+                value = argv[index]
+            else:
+                value = ""
+            if value.isdigit():
+                expected = int(value)
+            else:
+                notes.append(f"--expect needs a number, got {value!r}: the shard count is not checked")
+        else:
+            paths.append(arg)
+        index += 1
+    return paths, expected, notes
+
+
 def files(paths: list[str]) -> tuple[list[Path], list[str]]:
     """Every file to read, and a line for each path that named none."""
     found: list[Path] = []
@@ -71,15 +103,35 @@ def files(paths: list[str]) -> tuple[list[Path], list[str]]:
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
-            inside = sorted(path.glob("*.txt"))
+            inside = sorted(path.rglob("*.txt"))
             if not inside:
-                notes.append(f"{raw}: a directory with no *.txt in it, so it holds no skip list")
+                notes.append(f"{raw}: a directory with no *.txt anywhere in it, so it holds no skip list")
             found.extend(inside)
         elif path.is_file():
             found.append(path)
         else:
             notes.append(f"{raw}: no such file or directory")
     return found, notes
+
+
+def shards(found: list[Path]) -> set[int]:
+    """Which shard each list belongs to, read from the artifact directory name."""
+    seen: set[int] = set()
+    for path in found:
+        for part in path.parts:
+            match = SHARD.fullmatch(part)
+            if match is not None:
+                seen.add(int(match.group(1)))
+    return seen
+
+
+def lists_line(seen: set[int], expected: int | None) -> str:
+    if expected is None:
+        return f"{len(seen)} shard list(s), count not checked (no --expect)"
+    missing = [number for number in range(1, expected + 1) if number not in seen]
+    if missing:
+        return f"{len(seen)} of {expected} shard list(s) (missing: {', '.join(str(n) for n in missing)})"
+    return f"{len(seen)} of {expected} shard list(s)"
 
 
 def read(path: Path) -> tuple[list[tuple[int, str, str]], list[str]]:
@@ -102,9 +154,10 @@ def read(path: Path) -> tuple[list[tuple[int, str, str]], list[str]]:
 
 
 def main(argv: list[str]) -> int:
-    paths = argv or ["/tmp/ids"]
-    found, notes = files(paths)
-    skips: list[tuple[str, str, str]] = []
+    paths, expected, notes = parse(argv)
+    found, file_notes = files(paths or ["/tmp/ids"])
+    notes = notes + file_notes
+    skips: list[tuple[str, str]] = []
     unparsed: list[str] = []
     for path in found:
         read_skips, read_unparsed = read(path)
@@ -119,7 +172,9 @@ def main(argv: list[str]) -> int:
         counts[kind] += 1
         by_class[kind].append((location, reason))
     total = sum(counts.values())
+    lists = lists_line(shards(found), expected)
 
+    print(lists)
     print(f"read {len(found)} skip file(s); {total} skipped test(s); {len(unparsed)} line(s) that were not SKIPPED lines")
     for note in notes:
         print(f"note: {note}")
@@ -150,9 +205,10 @@ def main(argv: list[str]) -> int:
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
             handle.write("### Skipped tests, by class\n\n")
-            handle.write(f"{len(found)} skip file(s), {total} skipped test(s), "
+            handle.write(f"{lists}, {len(found)} skip file(s), {total} skipped test(s), "
                          f"{len(unparsed)} line(s) that were not SKIPPED lines.\n\n")
             handle.write("| Class | Skipped |\n|---|---|\n")
+            handle.write(f"| Shard lists | {lists} |\n")
             for name in ORDER:
                 handle.write(f"| {name} | {counts.get(name, 0)} |\n")
             handle.write(f"| **total** | **{total}** |\n")
