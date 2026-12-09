@@ -238,8 +238,9 @@ jobs:
           python scripts/check_skips.py /tmp/ids/shard-ids-*/skipped.txt
   # What every shard skipped, and why. A report, not a gate: it fails nothing and it is not in `ci-required`'s needs.
   # `scripts/check_skips.py` asks this script for the class of every reason, so the gate and the report cannot read one
-  # skip two ways; the gate still fails only on a `tool` skip, and a reason nothing matches is `unexplained`, which is
-  # counted and passes (docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md). This script prints the real
+  # skip two ways; the gate fails on a `tool` skip and on an `unexplained` one, a reason nothing matches being the
+  # shape of a fifth tool whose wording no pattern names
+  # (docs/records/ci-failures/2026-12-07-tool-tests-that-never-ran.md). This script prints the real
   # set: every skip with its file, line and reason, in a class, and anything nothing matches as unexplained. It is told
   # how many shard lists to expect, so a shard that died before uploading is named as missing rather than leaving a short
   # set that reads as the whole set. The four shards' lists are the input. The two tool jobs' credential skips are not
