@@ -1,6 +1,6 @@
 # Local stack: PostgreSQL, one-shot migration, API, review worker, maintenance, web.
 # Credentials below are local-only placeholders. Real secrets live in .env (git-ignored).
-# Verification status: see docs/foundation/docker.md. The `docker` CI job builds and starts this whole stack on every pull request and runs the smoke tests against it.
+# Verification status: docs/gaps.md records what the `docker` CI job proves. The job builds and starts this whole stack on every pull request and runs the smoke tests against it.
 services:
   postgres:
     image: postgres:16
@@ -102,7 +102,7 @@ services:
   # relaxes the three. It gets no added capabilities, no privileged mode and no network of its own beyond the
   # default network (to reach postgres). The analysis tools themselves still run in bubblewrap's namespaces with
   # no network. The healthcheck starts that same sandbox, so a host that cannot run it shows as unhealthy here
-  # instead of as scans that never finish. Details and the trade-off: docs/foundation/docker.md.
+  # instead of as scans that never finish. Details and the trade-off: docs/gaps.md.
   worker:
     build: {context: ., dockerfile: backend/Dockerfile.worker}
     command: ["python", "-m", "tracex.worker.main"]
