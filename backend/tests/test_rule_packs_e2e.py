@@ -16,6 +16,7 @@ from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
@@ -26,7 +27,7 @@ from tracex.modules.reviews.pipeline import Attempt, process_job
 from tracex.modules.reviews.planning import assemble_rule_dir
 
 needs_tool = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                reason="needs semgrep at /tmp/sg (see docs/foundation) and bubblewrap")
+                                reason=tool_reason("semgrep", bubblewrap=True))
 
 _spec = importlib.util.spec_from_file_location("tx_runner", repo_root() / "analyzer-runtime" / "runner" / "runner.py")
 runner = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]

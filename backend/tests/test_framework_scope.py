@@ -58,12 +58,13 @@ import shutil  # noqa: E402
 import pytest  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup  # noqa: E402
+from tests.tool_requirements import tool_reason  # noqa: E402
 
 from tracex.core.limits import load_limits  # noqa: E402
 from tracex.modules.reviews.pipeline import Attempt, process_job  # noqa: E402
 
 needs_tools = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                 reason="needs semgrep at /tmp/sg and bubblewrap")
+                                 reason=tool_reason("semgrep", bubblewrap=True))
 
 
 @needs_tools

@@ -11,6 +11,7 @@ import shutil
 import pytest
 from sqlalchemy import text
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT, _setup
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.intelligence.tools import dispatcher
@@ -24,7 +25,7 @@ REPO = repo_root()
 LODASH_4_17_20 = {"GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm", "GHSA-r5fr-rjxr-66jc", "GHSA-xxjr-mmjv-4gpg"}
 needs_tools = pytest.mark.skipif(
     not (TOOL_ROOT / "bin" / "osv-scanner").exists() or shutil.which("bwrap") is None,
-    reason="needs osv-scanner at /tmp/sg/bin/osv-scanner and bubblewrap")
+    reason=tool_reason("osv-scanner", bubblewrap=True))
 
 
 # ---- lockfile parsing -------------------------------------------------------------------------------------------

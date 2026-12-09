@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
 from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
+from tests.tool_requirements import tool_reason
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits, repo_root
@@ -29,7 +30,7 @@ from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 TOOL_ROOT = Path("/tmp/sg")
 needs_semgrep = pytest.mark.skipif(
     not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-    reason="needs semgrep at /tmp/sg (see README) and bubblewrap")
+    reason=tool_reason("semgrep", bubblewrap=True))
 
 ORIGIN = "https://localhost"
 SECRET = "y" * 40

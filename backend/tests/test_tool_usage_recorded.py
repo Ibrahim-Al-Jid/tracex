@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import create_engine, text
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits
 from tracex.infrastructure.observability import stats
@@ -15,7 +16,7 @@ from tracex.modules.reviews.pipeline import Attempt, process_job
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 pytestmark = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
-                                reason="needs semgrep at /tmp/sg and bubblewrap")
+                                reason=tool_reason("semgrep", bubblewrap=True))
 
 
 def test_each_tool_run_leaves_one_resource_usage_row_and_stats_reports_it(fresh_db_url, tmp_path):

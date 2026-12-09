@@ -26,6 +26,7 @@ from alembic import command
 from sqlalchemy import create_engine, text
 from tests.conftest import _swap_db, alembic_config
 from tests.helpers import make_world
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.infrastructure.jobs import leases
@@ -38,8 +39,10 @@ TOOL_ROOT = Path("/tmp/sg")
 HAVE_TOOLS = (TOOL_ROOT / "bin" / "semgrep").exists() and shutil.which("bwrap") is not None
 # GitHub Actions sets CI=true, and the backend job installs both tools, so there a missing tool is a failure.
 if (os.environ.get("TRACEX_REQUIRE_SEMGREP") == "1" or os.environ.get("CI") == "true") and not HAVE_TOOLS:
-    raise RuntimeError("Semgrep at /tmp/sg or bubblewrap is missing but this run must not skip the fixture suite")
-pytestmark = pytest.mark.skipif(not HAVE_TOOLS, reason="needs semgrep at /tmp/sg and bubblewrap")
+    raise RuntimeError(
+        f"this run must not skip the fixture suite, but {tool_reason('semgrep', bubblewrap=True)}"
+    )
+pytestmark = pytest.mark.skipif(not HAVE_TOOLS, reason=tool_reason("semgrep", bubblewrap=True))
 
 REGISTRY = load_registry()
 CASES = [(cap["id"], kind, cap["fixtures"][kind]) for cap in sorted(REGISTRY.capabilities.values(), key=lambda c: c["id"])
