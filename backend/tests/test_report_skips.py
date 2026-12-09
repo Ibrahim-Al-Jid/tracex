@@ -84,7 +84,7 @@ def test_a_shard_that_skipped_nothing(tmp_path: Path, capsys: pytest.CaptureFixt
 def test_a_directory_with_no_artifacts_in_it(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert report_skips.main([str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "a directory with no *.txt in it" in out
+    assert "a directory with no *.txt anywhere in it" in out
     assert _count(out, "total") == 0
 
 
@@ -109,3 +109,62 @@ def test_the_job_summary_gets_the_table_and_the_unexplained_ones(
     assert "| tool | 4 |" in text
     assert "| unexplained | 1 |" in text
     assert "`tests/b.py:2`: something nobody has classified yet" in text
+
+
+def _shard(root: Path, number: int, text: str) -> None:
+    directory = root / f"shard-ids-{number}"
+    directory.mkdir()
+    _write(directory, text)
+
+
+SKIP = "SKIPPED [1] tests/a.py:1: needs semgrep at /tmp/sg\n"
+
+
+def test_three_of_four_shard_lists_names_the_missing_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for number in (1, 2, 4):
+        _shard(tmp_path, number, SKIP)
+    assert report_skips.main(["--expect", "4", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "3 of 4 shard list(s) (missing: 3)" in out
+    assert _count(out, "tool") == 3
+
+
+def test_four_of_four_says_nothing_is_missing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for number in (1, 2, 3, 4):
+        _shard(tmp_path, number, SKIP)
+    assert report_skips.main(["--expect", "4", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "4 of 4 shard list(s)" in out
+    assert "missing" not in out
+
+
+def test_without_expect_the_count_is_not_claimed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _shard(tmp_path, 1, SKIP)
+    assert report_skips.main([str(tmp_path)]) == 0
+    assert "count not checked (no --expect)" in capsys.readouterr().out
+
+
+def test_the_shard_count_is_in_the_summary_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for number in (1, 2, 4):
+        _shard(tmp_path, number, SKIP)
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert report_skips.main(["--expect=4", str(tmp_path)]) == 0
+    text = summary.read_text(encoding="utf-8")
+    assert "| Shard lists | 3 of 4 shard list(s) (missing: 3) |" in text
+
+
+def test_a_bad_expect_value_is_a_note_and_not_a_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _shard(tmp_path, 1, SKIP)
+    assert report_skips.main(["--expect", "four", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "--expect needs a number" in out
+    assert _count(out, "total") == 1
