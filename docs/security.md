@@ -667,6 +667,24 @@ remembered: the baseline once, the expectation maps twice, and the frontend proj
 went stale silently because nothing in the local suites regenerates it.
 
 
+## What the fixture kinds mean
+
+Every check folder carries the same four trees, and the state a capability may claim is earned from them rather than
+declared:
+
+- `positive/` is a tree the check must report on. **Every Python file in it has to produce exactly one finding**, so a
+  concept with more than one reporting shape carries more than one file here rather than folding both shapes into one file
+  and one count. `sandbox/tests/test_flow_checks.py` holds the reporting set to the file set for that reason.
+- `fixed/` is the positive tree with the problem corrected, and the check must report nothing on it. When the positive tree
+  holds more than one reporting shape, **every one of those shapes is corrected here**, because a fixed tree that corrects
+  only the first shape proves the concept is fixable for one shape and says nothing about the others.
+- `near_miss/` is a tree that looks like the problem and is not, and `clean/` is a tree with nothing to report. The check
+  must stay quiet on both. A shape the check must report cannot live in either, which is why an insufficient guard, such as
+  a scheme check on an outbound URL, is a second file under `positive/` and not a near miss.
+
+A concept that reports on one file per shape also reports once per shape in a repository scan, so a concept with two
+reporting shapes adds two findings to a scan of the fixture tree. The count is a consequence of the shapes, not a target.
+
 ## Tool and capability coverage
 
 The current registry is in `catalog/checks/`, one folder per check. In addition to Express and npm, it contains a PyPI advisory check

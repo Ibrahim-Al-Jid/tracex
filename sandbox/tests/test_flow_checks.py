@@ -317,8 +317,7 @@ def _inertly_bound_names(tree: ast.Module) -> set[str]:
 def test_each_flow_capability_reports_exactly_the_flows_it_claims(cap_id: str) -> None:
     """One finding on each file of the positive tree, none on the fixed, the near-miss or the clean tree, per concept.
 
-    The positive tree may hold more than one file, because a concept can have more than one shape that reports - the
-    outbound-URL concept has the unchecked URL and the scheme-only check beside it - and every one of them has to report.
+    What the four kinds mean, and why a positive tree may hold more than one file, is in docs/security.md.
     """
     fixtures = CHECKS / cap_id / "fixtures"
     positive = checker.scan(fixtures / "positive")

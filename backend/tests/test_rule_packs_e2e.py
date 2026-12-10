@@ -206,6 +206,10 @@ NO_JAVASCRIPT_EXPECTED: dict[str, str] = {
     "CAP-WK-049-request-path-built-filename": "executed",
     "CAP-WK-050-unsafe-object-loader-untrusted": "executed",
     "CAP-WK-051-authz-from-client-role": "executed",
+    "CAP-WK-047-exception-detail-to-client": "executed",
+    "CAP-WK-048-failure-path-fails-open": "executed",
+    "CAP-WK-052-request-url-outbound": "executed",
+    "CAP-WK-053-csrf-exempt-route": "executed",
     "CAP-WK-045-archive-extract-entry-paths": "executed",
     "CAP-WK-002-pypi-lockfile": "not_applicable",  # no when_missing: nothing to run on is not applicable
     "CAP-WK-002-yarn-lockfile": "skipped",
