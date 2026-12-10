@@ -133,10 +133,16 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
         if f.language != "python" and wanted - imported:
             imported |= _imported(root, f.path, wanted - imported)
     targets: set[str] = set()
+    vocabulary = languages()
+    read_only = set(vocabulary.declared) - set(vocabulary.analysed) - {ANY_LANGUAGE}
     for cap_id, cap in sorted(reg.capabilities.items()):
         app = cap.get("applicability", {})
         named = app.get("requires_any_file_named", [])
-        candidates = files if named else analysable
+        declared = set(app.get("requires_languages", cap.get("languages", [])))
+        # A check that names a format the scanner reads but does not analyse - a Dockerfile, a Terraform file - is
+        # planned against the snapshot files carrying that format. The analysed-source list decides what the source
+        # scanner is pointed at and what a model request may contain, not which files a check may read (step 1.1).
+        candidates = files if named or declared & read_only else analysable
         eligible = tuple(file.path for file in candidates if file_matches(cap, file))
         deps = app.get("requires_any_dependency", [])
         missing = app.get("when_missing", {})
