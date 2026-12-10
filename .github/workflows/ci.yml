@@ -280,7 +280,11 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Thirty, not twenty: this job runs both halves of the real-binary tests, and the second half was cancelled at the
+    # twenty-minute limit twice in a row (20m29s and 20m37s) while still running, with every step before it green and no
+    # test failing. The catalogue grew from 55 checks to 58 in this phase and this shard scans a fixture per check with the
+    # pinned binaries, so the work grew with it. Thirty is the budget the backend shards already carry.
+    timeout-minutes: 30
     strategy:
       # Two parts, not four: sixteen test files, the largest of them twenty-four tests, and every part pays the same
       # fixed cost for the database and the binaries. Splitting further would spend more time on setup than on tests.
