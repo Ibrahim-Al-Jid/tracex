@@ -4,10 +4,9 @@ It is quiet because the gate is the safe form for this concept: no escaping make
 that is not on the list never reaches the call. The check is on the host of the URL the call is handed, which is what makes
 it a gate rather than a comparison somewhere in the handler. Both shapes from the positive tree are here, the unchecked
 fetch and the scheme-only fetch, so this tree is the positive tree with the problem corrected rather than one file of it.
-The allow-list, the checks and the outbound calls are all inert, as in the positive.
+The allow-list, the checks and the outbound calls are all inert, as in the positive, and the URL is split by hand so the
+fixture imports nothing.
 """
-
-from urllib.parse import urlsplit
 
 
 class _Recorder:
@@ -33,11 +32,21 @@ def route(path, methods=None):
     return register
 
 
+def _scheme_of(url):
+    scheme, separator, rest = url.partition("://")
+    return scheme if separator else ""
+
+
+def _host_of(url):
+    rest = url.partition("://")[2]
+    authority = rest.split("/", 1)[0]
+    return authority.rpartition("@")[2].partition(":")[0].lower()
+
+
 @route("/proxy", methods=["POST"])
 def proxy():
     url = request.args["target"]
-    host = urlsplit(url).hostname
-    if host not in ALLOWED_HOSTS:
+    if _host_of(url) not in ALLOWED_HOSTS:
         return abort(400)
     return requests.get(url)
 
@@ -45,8 +54,8 @@ def proxy():
 @route("/fetch", methods=["POST"])
 def fetch():
     url = request.args["next"]
-    if urlsplit(url).scheme not in ("http", "https"):
+    if _scheme_of(url) not in ("http", "https"):
         return abort(400)
-    if urlsplit(url).hostname not in ALLOWED_HOSTS:
+    if _host_of(url) not in ALLOWED_HOSTS:
         return abort(403)
     return requests.get(url)
