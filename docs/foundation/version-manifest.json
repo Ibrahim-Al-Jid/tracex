@@ -1585,6 +1585,16 @@
     "python": "3.12"
   },
   "tool_licences": {
+    "dockerfile-checks": {
+      "licence": "TraceX-authored (sandbox/checks/dockerfile_checks.py)",
+      "source": "this repository",
+      "used_as": "standard-library Python script run in the sandbox, reading the Dockerfile the plan extracted"
+    },
+    "flow-checks": {
+      "licence": "TraceX-authored (sandbox/checks/flow_checks.py)",
+      "source": "this repository",
+      "used_as": "standard-library Python script run in the sandbox, reading the source the plan extracted"
+    },
     "gitleaks": {
       "licence": "MIT",
       "source": "https://github.com/gitleaks/gitleaks/blob/master/LICENSE",
@@ -1594,11 +1604,6 @@
       "licence": "TraceX-authored (sandbox/checks/internal_checks.py)",
       "source": "this repository",
       "used_as": "standard-library Python script run in the sandbox"
-    },
-    "flow-checks": {
-      "licence": "TraceX-authored (sandbox/checks/flow_checks.py)",
-      "source": "this repository",
-      "used_as": "standard-library Python script run in the sandbox, reading the source the plan extracted"
     },
     "osv-scanner": {
       "licence": "Apache-2.0",
