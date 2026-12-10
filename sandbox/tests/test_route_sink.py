@@ -7,9 +7,29 @@ than the predicate does would be wrong in the direction that matters.
 
 from __future__ import annotations
 
+import importlib.util
+import sys
+from pathlib import Path
+
 import pytest
 
-from tracex.deterministic.route_sink import Concept, reach
+# The predicate ships inside the analyzer sandbox and is loaded by path, the same way the internal checks are: nothing
+# on the backend imports it, and this test runs in the isolation job, which installs pytest and nothing else.
+PREDICATE = Path(__file__).resolve().parents[1] / "checks" / "route_sink.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("tracex_route_sink", PREDICATE)
+    mod = importlib.util.module_from_spec(spec)
+    # Registered before it runs: the module's dataclasses look themselves up in sys.modules while they are created.
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_module = _load()
+Concept = _module.Concept
+reach = _module.reach
 
 CONCEPT = Concept(
     id="test.command-injection",
