@@ -1,0 +1,112 @@
+"""Every capability in the catalogue is either named by an end-to-end expectation or exempt with a reason.
+
+Two e2e cases enumerate which checks execute, skip or do not apply on a tree they build. Both drifted twice while 1.4
+and 1.5 added capabilities, and each drift cost a CI cycle to find. This is the invariant that turns the whole class
+into one failure here: a capability added to the catalogue has to be named by the map or listed as an exemption with a
+reason, so the decision is made when the capability lands rather than when CI notices.
+
+An exemption is a claim about a specific tree, not a way to silence a check: the maps still assert the state each named
+check carries, and a stale exemption - one naming a check the catalogue no longer has - fails too.
+"""
+
+from __future__ import annotations
+
+from tests.test_pipeline_e2e import POSITIVE_FIXTURE_EXECUTED
+from tests.test_rule_packs_e2e import NO_JAVASCRIPT_EXPECTED
+
+from tracex.deterministic.catalog import load_registry
+
+CAPABILITIES = set(load_registry().capabilities)
+
+NO_JAVASCRIPT_EXPECTED_EXEMPT = {
+    "CAP-WK-001-django-cookie-secure": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-001-flask-cookie-secure": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-014-django-cookie-httponly": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-014-flask-cookie-httponly": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-015-django-debug": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-015-flask-debug": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-django-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-fastify-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-flask-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-koa-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-nestjs-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-018-pypi-insecure-lockfile-source": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-020-pypi-insecure-index-url": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-021-pypi-install-hook": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-022-pypi-unpinned-range": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-023-pypi-non-registry-dependency": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-026-dockerfile-root-user": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-027-dockerfile-use-specific-tags": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-027-kubernetes-use-specific-tags": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-030-aws-ecs-no-plaintext-secrets": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-030-dockerfile-do-not-pass-secrets": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-031-aws-ec2-no-public-ingress-acl": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-031-aws-ec2-no-public-ingress-sgr": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-033-kubernetes-no-mounted-hostpath": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-033-kubernetes-no-privileged-containers": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-034-kubernetes-no-auto-mount-service-token": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-039-aws-s3-block-public-acls": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-039-aws-s3-no-public-access-with-acl": "not applicable: no file of its type and no import of its framework in this tree",
+}
+
+POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
+    "CAP-WK-001-django-cookie-secure": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-001-flask-cookie-secure": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-002-npm-lockfile": "documented skip: the lockfile it needs is not in this tree",
+    "CAP-WK-002-pnpm-lockfile": "documented skip: the lockfile it needs is not in this tree",
+    "CAP-WK-002-poetry-lockfile": "documented skip: the lockfile it needs is not in this tree",
+    "CAP-WK-002-pypi-lockfile": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-002-yarn-lockfile": "documented skip: the lockfile it needs is not in this tree",
+    "CAP-WK-003-npm-lifecycle-script": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-003-npm-unpinned-range": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-014-django-cookie-httponly": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-014-flask-cookie-httponly": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-015-django-debug": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-015-errorhandler-unconditional": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-015-flask-debug": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-cors-any-origin-credentials": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-django-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-fastify-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-flask-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-koa-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-016-nestjs-cors": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-017-npm-non-registry-dependency": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-018-npm-insecure-lockfile-source": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-018-pypi-insecure-lockfile-source": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-019-npm-insecure-npmrc": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-020-pypi-insecure-index-url": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-021-pypi-install-hook": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-022-pypi-unpinned-range": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-023-pypi-non-registry-dependency": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-026-dockerfile-root-user": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-027-dockerfile-use-specific-tags": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-027-kubernetes-use-specific-tags": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-030-aws-ecs-no-plaintext-secrets": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-030-dockerfile-do-not-pass-secrets": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-031-aws-ec2-no-public-ingress-acl": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-031-aws-ec2-no-public-ingress-sgr": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-033-kubernetes-no-mounted-hostpath": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-033-kubernetes-no-privileged-containers": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-034-kubernetes-no-auto-mount-service-token": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-039-aws-s3-block-public-acls": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-039-aws-s3-no-public-access-with-acl": "not applicable: no file of its type and no import of its framework in this tree",
+}
+
+
+def test_the_no_javascript_expectation_names_every_capability_or_exempts_it() -> None:
+    """The map names what it pins; everything else is exempt with the reason it is not pinned here."""
+    assert not set(NO_JAVASCRIPT_EXPECTED) & set(NO_JAVASCRIPT_EXPECTED_EXEMPT)
+    assert set(NO_JAVASCRIPT_EXPECTED) | set(NO_JAVASCRIPT_EXPECTED_EXEMPT) == CAPABILITIES
+
+
+def test_the_positive_fixture_expectation_names_every_capability_or_exempts_it() -> None:
+    assert not set(POSITIVE_FIXTURE_EXECUTED) & set(POSITIVE_FIXTURE_EXECUTED_EXEMPT)
+    assert set(POSITIVE_FIXTURE_EXECUTED) | set(POSITIVE_FIXTURE_EXECUTED_EXEMPT) == CAPABILITIES
+
+
+def test_no_exemption_names_a_check_the_catalogue_no_longer_has() -> None:
+    """A stale exemption hides nothing, but it is a claim about a check that is gone, so it fails too."""
+    stale = (set(NO_JAVASCRIPT_EXPECTED_EXEMPT) | set(POSITIVE_FIXTURE_EXECUTED_EXEMPT)) - CAPABILITIES
+    assert stale == set()
+    for cid, why in {**NO_JAVASCRIPT_EXPECTED_EXEMPT, **POSITIVE_FIXTURE_EXECUTED_EXEMPT}.items():
+        assert why.strip(), cid

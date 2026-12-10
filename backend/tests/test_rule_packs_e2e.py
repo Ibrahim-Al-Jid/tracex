@@ -188,6 +188,32 @@ def test_exclusions_and_inapplicable_checks_are_reported_with_reasons(fresh_db_u
     } <= inapplicable
 
 
+NO_JAVASCRIPT_EXPECTED: dict[str, str] = {
+    "CAP-WK-001-express-session": "not_applicable",
+    "CAP-WK-014-express-session-httponly": "not_applicable",
+    "CAP-WK-015-errorhandler-unconditional": "not_applicable",
+    "CAP-WK-016-cors-any-origin-credentials": "not_applicable",
+    "CAP-WK-002-npm-lockfile": "skipped",
+    # the lockfile capabilities 1.5 and 1.5b added: no lockfile of theirs in this tree, so a documented skip
+    "CAP-WK-002-pnpm-lockfile": "skipped",
+    "CAP-WK-002-poetry-lockfile": "skipped",
+    "CAP-WK-002-pypi-lockfile": "not_applicable",  # no when_missing: nothing to run on is not applicable
+    "CAP-WK-002-yarn-lockfile": "skipped",
+    "CAP-WK-003-npm-lifecycle-script": "not_applicable",
+    "CAP-WK-003-npm-unpinned-range": "not_applicable",
+    "CAP-WK-017-npm-non-registry-dependency": "not_applicable",
+    "CAP-WK-018-npm-insecure-lockfile-source": "not_applicable",
+    "CAP-WK-019-npm-insecure-npmrc": "not_applicable",
+    "CAP-WK-025-aws-access-token": "executed",
+    "CAP-WK-025-generic-api-key": "executed",
+    # the five rules 1.4 added to the pinned gitleaks set: they apply to every file, so they execute here too
+    "CAP-WK-035-gcp-api-key": "executed",
+    "CAP-WK-036-github-pat": "executed",
+    "CAP-WK-036-github-fine-grained-pat": "executed",
+    "CAP-WK-036-gitlab-pat": "executed",
+    "CAP-WK-037-private-key": "executed",
+}
+
 @needs_tool
 def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_not_applicable(fresh_db_url, tmp_path) -> None:  # type: ignore[no-untyped-def]
     state, rep, cov = _run_zip(fresh_db_url, tmp_path, {"main.py": "print(1)\n", "README.md": "x\n"})
@@ -195,31 +221,7 @@ def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_n
     # a repository with no JavaScript: the Semgrep checks have nothing in a supported language, the package.json
     # check has no package.json, and the dependency task is skipped for want of a lockfile (R1.2 C3/C4, C6).
     # gitleaks reads every file whatever the language, so the two secrets checks execute on this tree as well.
-    expected = {
-        "CAP-WK-001-express-session": "not_applicable",
-        "CAP-WK-014-express-session-httponly": "not_applicable",
-        "CAP-WK-015-errorhandler-unconditional": "not_applicable",
-        "CAP-WK-016-cors-any-origin-credentials": "not_applicable",
-        "CAP-WK-002-npm-lockfile": "skipped",
-        # the lockfile capabilities 1.5 and 1.5b added: no lockfile of theirs in this tree, so a documented skip
-        "CAP-WK-002-pnpm-lockfile": "skipped",
-        "CAP-WK-002-poetry-lockfile": "skipped",
-        "CAP-WK-002-pypi-lockfile": "skipped",
-        "CAP-WK-002-yarn-lockfile": "skipped",
-        "CAP-WK-003-npm-lifecycle-script": "not_applicable",
-        "CAP-WK-003-npm-unpinned-range": "not_applicable",
-        "CAP-WK-017-npm-non-registry-dependency": "not_applicable",
-        "CAP-WK-018-npm-insecure-lockfile-source": "not_applicable",
-        "CAP-WK-019-npm-insecure-npmrc": "not_applicable",
-        "CAP-WK-025-aws-access-token": "executed",
-        "CAP-WK-025-generic-api-key": "executed",
-        # the five rules 1.4 added to the pinned gitleaks set: they apply to every file, so they execute here too
-        "CAP-WK-035-gcp-api-key": "executed",
-        "CAP-WK-036-github-pat": "executed",
-        "CAP-WK-036-github-fine-grained-pat": "executed",
-        "CAP-WK-036-gitlab-pat": "executed",
-        "CAP-WK-037-private-key": "executed",
-    }
+    expected = NO_JAVASCRIPT_EXPECTED
     assert {cid: cov[cid][0] for cid in expected} == expected
     assert all(v[0] == "not_applicable" for cid, v in cov.items() if cid not in expected)
     assert cov["CAP-WK-001-express-session"][1] == "no files in a supported language"

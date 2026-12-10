@@ -94,6 +94,18 @@ def _plain_world(fresh_db_url, tmp_path):
     return eng, w, store, job
 
 
+#: The checks that execute on the express-session positive fixture. Every capability the catalogue holds is either named
+#: here or exempt with a reason in tests/test_e2e_expectations_cover_the_catalogue.py, so a capability added to the
+#: catalogue fails that test rather than a CI cycle.
+POSITIVE_FIXTURE_EXECUTED = {
+    "CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly",
+    "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key",
+    "CAP-WK-035-gcp-api-key", "CAP-WK-036-github-pat",
+    "CAP-WK-036-github-fine-grained-pat", "CAP-WK-036-gitlab-pat",
+    "CAP-WK-037-private-key",
+}
+
+
 def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     state = process_job(run_attempt(eng, job, store))
@@ -114,11 +126,7 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         # from PR 3, and the five the pinned rule set added in 1.4 (the cloud and forge token rules, the private key
         # rule and the fine-grained token rule).
         executed = {check for check, (state, _) in cov.items() if state == "executed"}
-        assert executed == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly",
-                           "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key",
-                           "CAP-WK-035-gcp-api-key", "CAP-WK-036-github-pat",
-                           "CAP-WK-036-github-fine-grained-pat", "CAP-WK-036-gitlab-pat",
-                           "CAP-WK-037-private-key"}
+        assert executed == POSITIVE_FIXTURE_EXECUTED
         assert cov["CAP-WK-001-express-session"] == ("executed", None)
         assert cov["CAP-WK-015-errorhandler-unconditional"][0] == "not_applicable"
         assert "errorhandler" in cov["CAP-WK-015-errorhandler-unconditional"][1]
