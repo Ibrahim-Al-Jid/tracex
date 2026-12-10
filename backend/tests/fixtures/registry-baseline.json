@@ -2185,9 +2185,163 @@
       "tool_version": "1",
       "version": "1",
       "weakness_id": "WK-041"
+    },
+    "CAP-WK-042-code-evaluated-from-value": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "6ddb7cb150ab305676fe357e5b911d413636187210f1647896a7235e73326c09"
+        },
+        "fixed": {
+          "app.py": "f40a0e137fa25ac077ed0483ee7a7ce492b5a5133e323a46987f7b826246744c"
+        },
+        "near_miss": {
+          "call_result.py": "bdee12154267b23774f4fc288bedbe37956a518e0ee9a0a6f989c5045ed3c584",
+          "undecorated_parameter.py": "f519602816e1d72fbe1194f8f5adfbfd91e933f018248d30e95e0f84792035ff"
+        },
+        "positive": {
+          "app.py": "562b5c167eb96e98facf4254bee15e0af89b291a5b7101c8224d8d08df8c1d3e"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-042-code-evaluated-from-value",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "A code object built by compile() and executed later in the same function is not followed, because the value reaches the second call as a call's result.",
+        "A value that reaches eval through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+        "A call whose bare name is eval or exec is a sink whatever object it belongs to, so a method of either name on an unrelated object is reported too.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+        "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/call_result.py evaluates a call's result, and the check reports nothing on either."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.code-evaluated-from-value",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-042"
+    },
+    "CAP-WK-043-sql-statement-built-strings": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "ec6abda002ca1208d4e497d83697e8719241e5186875c8dcb39d311b7cd95698"
+        },
+        "fixed": {
+          "app.py": "8203a70dd0a1a1765d20d6a4bddd304a0ce18e10f3b97d82c93adbda08bc96f4"
+        },
+        "near_miss": {
+          "call_result_statement.py": "14f83de6ede490eef4e665aef1b29ca96a4cc7e6368d763d90c1b5958c13f587",
+          "undecorated_parameter.py": "09f54bc2eff2ce6bdc7b45f3e422ea12b1abc03fa1074f2a75adb54d42826792"
+        },
+        "positive": {
+          "app.py": "067621127e0954e15ed426c0361e7bb8bb77c054a05a552e991c780a4cd87e05"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-043-sql-statement-built-strings",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Only the statement argument is examined. A value passed as a bound parameter is not a flow, which is the safe form.",
+        "A statement executed through an object not named cursor, as in session.execute(...), is not reported.",
+        "A value that reaches the statement through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+        "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/call_result_statement.py executes a statement that is a call's result, and the check reports nothing on either."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.sql-statement-built-strings",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-043"
+    },
+    "CAP-WK-044-html-response-unencoded": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "207fd690194155816be143d3da883ab2a4ec517b996a0971b09835bb24e79fa4"
+        },
+        "fixed": {
+          "app.py": "7a0ef0b8110c6078cbdcbf25244785d00168dbf70620db41050c474014bb0fd8"
+        },
+        "near_miss": {
+          "json_response.py": "7c7741a9fa3825746d87a0e3e4d4f7e44b7996ea4d61033554c87196378cedd0",
+          "undecorated_parameter.py": "31b3f64c28c783f9c375880655a0b28ae6ff3a0c102969acaaded21f39ebe153"
+        },
+        "positive": {
+          "app.py": "0a261ae0770a76c26d21d8c570180a498ec8234c48977002562bce9c2883b666"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-044-html-response-unencoded",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "Contextual encoding is read as an escaper from the concept's list. A value encoded by a helper the handler calls, or by the template engine because it was passed as a variable, is not seen as a flow either way.",
+        "A value that reaches the response through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+        "A response that is not HTML is not a sink: a JSON response built with JsonResponse is not reported, because the value is data there rather than markup.",
+        "A call whose bare name is HttpResponse or Response is a sink whatever object it belongs to.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+        "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/json_response.py puts it in a JSON response, where it is data, and the check reports nothing on either."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.html-response-unencoded",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-044"
     }
   },
   "rules": {
+    "fc.python.code-evaluated-from-value": {
+      "builtin": true,
+      "cwe": [
+        "CWE-95"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-042"
+    },
+    "fc.python.html-response-unencoded": {
+      "builtin": true,
+      "cwe": [
+        "CWE-79"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-044"
+    },
     "fc.python.shell-command-built-string": {
       "builtin": true,
       "cwe": [
@@ -2196,6 +2350,15 @@
       "rule_pack": "builtin:flow-checks",
       "rule_version": "1",
       "weakness_id": "WK-041"
+    },
+    "fc.python.sql-statement-built-strings": {
+      "builtin": true,
+      "cwe": [
+        "CWE-89"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-043"
     },
     "gitleaks.aws-access-token": {
       "builtin": true,
@@ -2629,12 +2792,15 @@
         "/work/out/flow-checks.json"
       ],
       "builtin_rules": {
-        "fc.python.shell-command-built-string": "WK-041"
+        "fc.python.code-evaluated-from-value": "WK-042",
+        "fc.python.html-response-unencoded": "WK-044",
+        "fc.python.shell-command-built-string": "WK-041",
+        "fc.python.sql-statement-built-strings": "WK-043"
       },
       "id": "flow-checks",
       "license": "TraceX-authored",
       "name": "TraceX request-to-sink flow checks (TOOL-010)",
-      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 only; the other flow concepts are added one at a time, each with its own fixtures.",
+      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044; the other flow concepts are added one at a time, each with its own fixtures.",
       "ok_exit_codes": [
         0
       ],
@@ -3543,6 +3709,85 @@
       "remediation": "Do not build a command out of request data. Select from a fixed table of commands, or pass the value as one element of an argument list with no shell, and quote it for the shell only where a shell cannot be avoided.",
       "rule_refs": [
         "fc.python.shell-command-built-string"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-042": {
+      "capability_refs": [
+        "CAP-WK-042-code-evaluated-from-value"
+      ],
+      "cwe": [
+        "CWE-95"
+      ],
+      "description": "A route handler evaluates code built out of a value, so the value decides what runs. The predicate proves request data reaches the evaluation call inside one function.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+        "the flow check reported the call the request data reached, with the line it is on"
+      ],
+      "family": "injection",
+      "id": "WK-042",
+      "limitations": [
+        "A code object built by compile() and executed later in the same function is not followed, because the value reaches the second call as a call's result.",
+        "A value that reaches eval through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+        "A call whose bare name is eval or exec is a sink whatever object it belongs to, so a method of either name on an unrelated object is reported too."
+      ],
+      "name": "code evaluated from a value",
+      "remediation": "Do not evaluate a string built from request data. Parse it with a format that cannot execute, such as a JSON document or ast.literal_eval, or select from a fixed table of operations keyed by an allow-listed value.",
+      "rule_refs": [
+        "fc.python.code-evaluated-from-value"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-043": {
+      "capability_refs": [
+        "CAP-WK-043-sql-statement-built-strings"
+      ],
+      "cwe": [
+        "CWE-89"
+      ],
+      "description": "A route handler builds a SQL statement by joining strings that include request data, and executes it, so the request decides what the database runs. The predicate proves the value reaches the statement argument of the execution call inside one function.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+        "the flow check reported the call the request data reached, with the line it is on"
+      ],
+      "family": "injection",
+      "id": "WK-043",
+      "limitations": [
+        "Only the statement argument is examined. A value passed as a bound parameter is not a flow, which is the safe form.",
+        "A statement executed through an object not named cursor, as in session.execute(...), is not reported.",
+        "A value that reaches the statement through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed."
+      ],
+      "name": "SQL statement built from strings",
+      "remediation": "Do not build a statement out of request data. Write the statement with placeholders and pass the values as bound parameters, which is the form the check treats as safe, and allow-list any part of the statement that cannot be a parameter, such as a column or a sort direction.",
+      "rule_refs": [
+        "fc.python.sql-statement-built-strings"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-044": {
+      "capability_refs": [
+        "CAP-WK-044-html-response-unencoded"
+      ],
+      "cwe": [
+        "CWE-79"
+      ],
+      "description": "A route handler builds an HTML response out of request data without encoding it for the context it lands in, so the request decides what the page contains. The predicate proves the value reaches the response construction inside one function.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+        "the flow check reported the call the request data reached, with the line it is on"
+      ],
+      "family": "injection",
+      "id": "WK-044",
+      "limitations": [
+        "Contextual encoding is read as an escaper from the concept's list. A value encoded by a helper the handler calls, or by the template engine because it was passed as a variable, is not seen as a flow either way.",
+        "A value that reaches the response through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+        "A response that is not HTML is not a sink: a JSON response built with JsonResponse is not reported, because the value is data there rather than markup.",
+        "A call whose bare name is HttpResponse or Response is a sink whatever object it belongs to."
+      ],
+      "name": "HTML response built from request data without contextual encoding",
+      "remediation": "Encode the value for the context it is placed in before it goes into the response: escape it as HTML text with the framework's escaper, or render it through a template that escapes it. Never build an HTML response by joining request data.",
+      "rule_refs": [
+        "fc.python.html-response-unencoded"
       ],
       "source_version": "tracex-flow-checks-1"
     }

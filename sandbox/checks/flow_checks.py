@@ -5,11 +5,11 @@ One concept per rule id, each a ``route_sink`` concept record: the sources are r
 list the concept names, the sanitisers are the closed list it names, and the flow has to stay inside one function body.
 The predicate decides; this file only walks the tree and writes what it decided.
 
-Output: {"results": [{check_id, path, start, end, function}], "scanned": [paths], "parse_errors": [paths],
+Output: {"results": [{check_id, path, start, end, function}], "scanned": [paths],
 "errors": [{type, level, path}]}. Reports locators only, never file content.
 
-A file that does not parse is not read, so it is not counted as scanned, and it is named in both ``parse_errors`` and
-``errors``. ``errors`` is the runner's own channel for a non-fatal tool error: an entry the policy allows there becomes a
+A file that does not parse is not read, so it is not counted as scanned, and it is named once, in ``errors``.
+``errors`` is the runner's own channel for a non-fatal tool error: an entry the policy allows there becomes a
 coverage limitation on the report, which is what a file this check could not read has to be. A check that quietly read
 nothing must not look like a check that found nothing.
 """
@@ -42,7 +42,7 @@ CONCEPTS: tuple[Concept, ...] = (
         source_properties=REQUEST_PROPERTIES,
         # A shell argument that went through one of these is quoted for the shell. ``urllib.parse.quote`` is not here:
         # it percent-encodes for a URL and quotes nothing for a shell.
-        sanitisers=frozenset({"shlex.quote", "shlex_quote", "pipes.quote"}),
+        sanitisers=frozenset({"shlex.quote", "pipes.quote"}),
     ),
     Concept(
         id="fc.python.code-evaluated-from-value",
@@ -101,7 +101,9 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS) -> dict:
             results += [{"check_id": concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in found]
     unread = sorted(set(bad))
-    return {"results": results, "scanned": sorted(set(scanned)), "parse_errors": unread,
+    # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
+    # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.
+    return {"results": results, "scanned": sorted(set(scanned)),
             "errors": [{"type": "PartialParsing", "level": "warn", "path": f"{SRC_ROOT}/{rel}"} for rel in unread]}
 
 

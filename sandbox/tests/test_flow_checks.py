@@ -104,7 +104,6 @@ def test_a_file_that_does_not_parse_is_not_counted_as_read(tmp_path: Path) -> No
     (tmp_path / "broken.py").write_text("def handler(:\n")
     (tmp_path / "read.py").write_text("value = 1\n")
     out = checker.scan(tmp_path)
-    assert out["parse_errors"] == ["broken.py"]
     assert out["scanned"] == ["read.py"]
     assert out["results"] == []
     assert out["errors"] == [{"type": "PartialParsing", "level": "warn", "path": "/work/src/broken.py"}]
@@ -113,7 +112,7 @@ def test_a_file_that_does_not_parse_is_not_counted_as_read(tmp_path: Path) -> No
 def test_a_tree_that_parses_reports_no_errors(tmp_path: Path) -> None:
     (tmp_path / "read.py").write_text("value = 1\n")
     out = checker.scan(tmp_path)
-    assert out["errors"] == [] and out["parse_errors"] == [] and out["scanned"] == ["read.py"]
+    assert out["errors"] == [] and out["scanned"] == ["read.py"]
 
 
 def test_the_concepts_are_exactly_the_rules_the_tool_record_declares() -> None:
@@ -291,7 +290,7 @@ def test_each_flow_capability_reports_exactly_the_flows_it_claims(cap_id: str) -
     fixtures = CHECKS / cap_id / "fixtures"
     positive = checker.scan(fixtures / "positive")
     assert len(positive["results"]) == 1, (cap_id, positive["results"])
-    assert positive["parse_errors"] == [] and positive["errors"] == []
+    assert positive["errors"] == []
     assert checker.scan(fixtures / "fixed")["results"] == [], cap_id
     assert checker.scan(fixtures / "near_miss")["results"] == [], cap_id
     assert checker.scan(fixtures / "clean")["results"] == [], cap_id
