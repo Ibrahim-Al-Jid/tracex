@@ -227,6 +227,50 @@
       "version": "1",
       "weakness_id": "WK-002"
     },
+    "CAP-WK-002-poetry-lockfile": {
+      "applicability": {
+        "requires_any_file_named": [
+          "poetry.lock"
+        ],
+        "when_missing": {
+          "reason": "no poetry.lock found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "poetry.lock": "f26dee66e94d6b1e3e6daaade8c1524cc9c8c31c5fed38daaf6f3741275a0e01"
+        },
+        "no_lockfile": {
+          "pyproject.toml": "1875e48a7129a0d963628ac88f3faee1d643c5b42036dde1430829d2ba51937b"
+        },
+        "positive": {
+          "poetry.lock": "b776e5ec59b1ef1565b09ca72bafa3f50c628bd5feeeb8dd297ff3c8e7cf999e"
+        }
+      },
+      "frameworks": [
+        "poetry"
+      ],
+      "id": "CAP-WK-002-poetry-lockfile",
+      "languages": [
+        "toml"
+      ],
+      "limitations": [
+        "Only the [[package]] blocks are read; a constraint in pyproject.toml is not this check's question.",
+        "A package block that carries no version resolves to no pin, and nothing is guessed for it.",
+        "The advisory match is offline against the pinned OSV PyPI snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.pypi.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
     "CAP-WK-002-pypi-lockfile": {
       "applicability": {
         "not_applicable_reason": "no supported PyPI dependency file in the snapshot",
@@ -2781,7 +2825,8 @@
         "CAP-WK-002-npm-lockfile",
         "CAP-WK-002-pypi-lockfile",
         "CAP-WK-002-yarn-lockfile",
-        "CAP-WK-002-pnpm-lockfile"
+        "CAP-WK-002-pnpm-lockfile",
+        "CAP-WK-002-poetry-lockfile"
       ],
       "cwe": [
         "CWE-1395"

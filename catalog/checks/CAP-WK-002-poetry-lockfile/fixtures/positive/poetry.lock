@@ -1,0 +1,19 @@
+[[package]]
+name = "django"
+version = "1.11.0"
+description = "A high-level Python web framework"
+optional = false
+python-versions = ">=3.8"
+files = [{file = "Django-1.11.0-py3-none-any.whl", hash = "sha256:0000000000000000000000000000000000000000000000000000000000000000"}]
+
+[package.dependencies]
+asgiref = ">=3.6.0"
+
+[package.dependencies.sqlparse]
+version = ">=0.4.1"
+optional = true
+
+[metadata]
+lock-version = "2.0"
+python-versions = "^3.11"
+content-hash = "fixture"
