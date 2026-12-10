@@ -88,11 +88,16 @@ def plan_tasks(run_id: str, scope: str, profiles: Mapping[str, AgentProfile], ob
         owned = [c for c in capabilities.values() if c["tool_id"] in p.owns_tools]
         declared = [plan.capabilities[c["id"]] for c in owned if plan is not None and c["id"] in plan.capabilities
                     and plan.capabilities[c["id"]].state == "skipped"]
-        if declared:
-            skips.append(PlannedSkip(p.id, SKIP_NO_INPUT, "; ".join(sorted({str(d.reason) for d in declared if d.reason}))))
-        elif any(c["weakness_id"] == "WK-002" for c in owned) and plan is not None and any(
-                plan.capabilities.get(c["id"]) is not None and plan.capabilities[c["id"]].state == "applicable" for c in owned):
+        # Which of the specialist's own checks were applicable is decided before anything is said about input: one
+        # capability being a documented skip says nothing about its siblings. A specialist owns several lockfile
+        # capabilities now, so a tree that carries an npm lockfile and none of the others has an applicable check and a
+        # skipped one at once, and "no supported input" would be false about a file that was read.
+        applicable = [c for c in owned if plan is not None and plan.capabilities.get(c["id"]) is not None
+                      and plan.capabilities[c["id"]].state == "applicable"]
+        if applicable and any(c["weakness_id"] == "WK-002" for c in applicable):
             skips.append(PlannedSkip(p.id, SKIP_NO_MATCHES, "the dependency checks matched no advisory, so there is nothing to interpret"))
+        elif declared:
+            skips.append(PlannedSkip(p.id, SKIP_NO_INPUT, "; ".join(sorted({str(d.reason) for d in declared if d.reason}))))
         else:
             skips.append(PlannedSkip(p.id, SKIP_NOTHING, "no observation from this specialist's checks was assigned to it"))
     return LeadPlan(tuple(tasks), tuple(skips), rev_calls, rev_tokens)
