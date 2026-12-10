@@ -595,6 +595,29 @@ failure instead of reporting a finding. That is what happened when WK-046's pred
 derivation and the registry's to the same answer, so the two cannot drift apart.
 
 
+## What a catalogue change regenerates
+
+Four things are generated from the registry, and a change to a check's record, its rules or its fixtures makes all four
+stale at once. They are regenerated in this order, and every one of them has a check that fails when it is skipped:
+
+1. **The registry baseline**, `backend/tests/fixtures/registry-baseline.json`, with
+   `python -m tests.registry_fingerprint` from `backend/`. It pins the digest of every check the catalogue holds, so a
+   record edited without it leaves the next reader comparing against a fingerprint of a tree that no longer exists.
+2. **Both end-to-end expectation maps**, `NO_JAVASCRIPT_EXPECTED` in `backend/tests/test_rule_packs_e2e.py` and
+   `POSITIVE_FIXTURE_EXECUTED_EXEMPT` in `backend/tests/test_e2e_expectations_cover_the_catalogue.py`. Each new capability
+   is named in both, with the state it actually reports on that tree and not the state of the row above it, because
+   `executed`, `not_applicable` and `skipped` are different claims about the same tree.
+3. **This page**, with `python scripts/generate_coverage_matrix.py`. `--check` fails when the generated section and the
+   registry disagree.
+4. **The public frontend projection**, `frontend/src/generated/security-catalog.ts`, with
+   `node frontend/scripts/generate-security-catalog.mjs`. Its `--check` runs both as the `security-catalog` job and inside
+   the web suite, so a stale projection is two red jobs rather than one.
+
+Three of the four have been missed at least once in this phase, which is why the order is written down rather than
+remembered: the baseline once, the expectation maps twice, and the frontend projection for three heads in a row, where it
+went stale silently because nothing in the local suites regenerates it.
+
+
 ## Tool and capability coverage
 
 The current registry is in `catalog/checks/`, one folder per check. In addition to Express and npm, it contains a PyPI advisory check
