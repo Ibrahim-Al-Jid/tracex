@@ -1478,6 +1478,107 @@
       "version": "1",
       "weakness_id": "WK-027"
     },
+    "CAP-WK-028-dockerfile-remote-add": {
+      "applicability": {
+        "not_applicable_reason": "no Dockerfile in the snapshot",
+        "requires_any_file_named": [
+          "Dockerfile"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "Dockerfile": "4be251e9d5a4ba505bf5e693152daf524ba2f8452368ed5fc1e03ddc374696f4"
+        },
+        "fixed": {
+          "Dockerfile": "fcf818d75894f0182a40fb79be1fca967bf666918d34e48f99f357bdb497163d"
+        },
+        "near_miss": {
+          "Dockerfile": "3716e25b57fd975d09440e7c78f160cd0daac31be2c1e63fd4c141a995771dd1"
+        },
+        "positive": {
+          "Dockerfile": "f851cf66262f08c10eb5bd437a9cfc7b33a436e72c7e32601aaf812e5598f503"
+        }
+      },
+      "frameworks": [
+        "docker"
+      ],
+      "id": "CAP-WK-028-dockerfile-remote-add",
+      "languages": [
+        "dockerfile"
+      ],
+      "limitations": [
+        "Only a file named exactly Dockerfile is read. A Containerfile, a Dockerfile.prod or a Dockerfile under another name is not read, so an ADD in one is neither reported nor counted.",
+        "The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.",
+        "The instruction is read as one logical line: a backslash continuation is joined to the line the instruction starts on, a line whose first non-space character is # is dropped, and the keyword is matched in any case. The JSON array form, ADD [\"https://example.invalid/x\", \"/app\"], is not read.",
+        "Flags are read in the --name=value form the builder requires for ADD, plus the bare --link. A source is remote when it carries a scheme, when it is a Git source of the form git@host:path, git:// or ssh://, or when it is a URL whose path ends in an archive suffix. A source built from a build argument or an environment variable, ADD $SOURCE /app, is not read as remote and is not reported.",
+        "The check does not verify pinning. A remote ADD carrying --checksum is still reported, and a remote ADD whose URL names a tag or a branch is reported the same way: the finding is that the build fetches from somewhere the build does not control, not that the fetch is unverified.",
+        "A finding says the instruction fetches from a remote source. It does not say the fetched content is malicious, that the build ran, or that the source is reachable.",
+        "The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.",
+        "One finding per instruction, at the line the instruction starts on. Two remote sources in one ADD are one finding, and a remote source that also appears in a RUN is not this check's finding.",
+        "Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record."
+      ],
+      "rule_files": {},
+      "rule_id": "df.dockerfile.remote-add",
+      "support_state": "implemented",
+      "tool_id": "dockerfile-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-028"
+    },
+    "CAP-WK-029-dockerfile-download-execute": {
+      "applicability": {
+        "not_applicable_reason": "no Dockerfile in the snapshot",
+        "requires_any_file_named": [
+          "Dockerfile"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "Dockerfile": "4be251e9d5a4ba505bf5e693152daf524ba2f8452368ed5fc1e03ddc374696f4"
+        },
+        "fixed": {
+          "Dockerfile": "fbbaf6ebbb3b60749a489ae17357a3808699c0e2fa907b652db892e1b1695e2e"
+        },
+        "near_miss": {
+          "Dockerfile": "d28eed37fdc66531178618632788da102424900b9694b4e34e1c8c5b58eb38a2"
+        },
+        "positive": {
+          "Dockerfile": "fc0a0b389bbcdc49b0b83146dd4846bad3c82b0564fb465308c9b7e90fb84332"
+        }
+      },
+      "frameworks": [
+        "docker"
+      ],
+      "id": "CAP-WK-029-dockerfile-download-execute",
+      "languages": [
+        "dockerfile"
+      ],
+      "limitations": [
+        "Only a file named exactly Dockerfile is read. A Containerfile or a Dockerfile under another name is not read, so a download-and-run in one is neither reported nor counted.",
+        "The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.",
+        "The flow is read inside one RUN instruction: a download in one RUN and the execution of that file in a later RUN are not connected, and neither is a file downloaded during the build and run by the image's entrypoint.",
+        "Three shapes are read: a download piped into an interpreter, a download inside a command substitution or a process substitution handed to an interpreter, and a download to a file that the same instruction then runs. A download piped into anything the reader does not name as an interpreter - tee, xargs, a build tool, a package manager - is not reported, and neither is a file written by a shell redirect rather than by the downloader's own output flag. A downloaded file and the run of it are matched by name inside the instruction, resolved the way the downloader resolves it: a bare name and ./name are the same file, and curl -O writes the basename of the URL rather than the body to stdout.",
+        "The interpreters are the shells (sh, bash, dash, zsh, ash, ksh) and python, python2, python3, node, nodejs, perl, ruby and php. A download executed by anything else, or by a program the instruction builds first, is not reported.",
+        "The checksum gate is read only inside the same chain and before the execution, and only when the verification names the file that is run: sha256sum, sha1sum, sha512sum, md5sum, shasum and openssl dgst with a check flag, covering the file as an argument or as a path in the text piped into them. A verification made in an earlier instruction, by a script, or against a file that is then renamed does not gate anything here, and a verification that runs after the execution gates nothing either.",
+        "The JSON array form of RUN is not read, and neither is a heredoc. A download whose command is assembled at build time, for example through a build argument, is not recognised as a download.",
+        "A finding says one instruction downloads and runs in the same step. It does not say the downloaded content is malicious, that the download succeeded, or that the build ran.",
+        "The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.",
+        "Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record."
+      ],
+      "rule_files": {},
+      "rule_id": "df.dockerfile.fetch-and-execute",
+      "support_state": "implemented",
+      "tool_id": "dockerfile-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-029"
+    },
     "CAP-WK-030-aws-ecs-no-plaintext-secrets": {
       "applicability": {
         "not_applicable_reason": "no Terraform file in the snapshot",
@@ -2052,6 +2153,62 @@
       "tool_version": "8.30.1",
       "version": "1",
       "weakness_id": "WK-037"
+    },
+    "CAP-WK-038-connection-uri-password": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "d0580bcd9f296515102c3a25d8330ef73f4b263541694561fefc95e69a9f7713"
+        },
+        "fixed": {
+          "settings.py": "6d579becc25d645e1d92bff97928262bc8458466a0ea008dcbabd0b4e45c0fee"
+        },
+        "near_miss": {
+          "compose.yaml": "91264b175d85a972eee78c85ddae74c50ef95612c40df01d67e20849d519f5c9",
+          "settings.py": "411e7386a27a0e64f1b87581a779746e229b791de5fa51201265decbbff0116c"
+        },
+        "partial": {
+          "package-lock.json": "27972acaa054b75524644a7bec3beb6a2c9156c6fadc7d9d374ab6f006be7002",
+          "package.json": "bbc0478fa037717055a5ec75ee9b57fdd5837f9472965c57ebc0e6ba68ed68a7",
+          "settings.py": "8a7d200db68a1fb30c8b3b9b946c5561ec77879ca81a4c32b81e5f75d82ee433"
+        },
+        "positive": {
+          ".env": "d428ee1d202af9e553c2c03216ac699c22a0ffa6e93813a9df0d4125a69d1590"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-038-connection-uri-password",
+      "languages": [
+        "any"
+      ],
+      "limitations": [
+        "Only this rule's findings are published. Gitleaks runs its whole ruleset over the uploaded tree, so a secret any other rule finds is not a finding here: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "End-to-end integration through the runner is not demonstrated in this batch. The evidence is the digest-matched 8.30.1 binary run standalone over the fixtures, with thirteen schemes and eleven quiet shapes. The runner refuses a run whose covered checks ship different gitleaks.toml digests (config_conflict); running one run per distinct config is a change on their side, and until it lands this is standalone scanner evidence. Update (10 December 2026): the static stage now groups the covered checks by config digest and runs the tool once per group, so the config_conflict refusal this limitation described survives only in the single-invocation view, and the fixture suite exercises the grouped path end to end.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a URI removed from the tree before upload is not seen.",
+        "The rule reads the schemes it names: postgres and postgresql, mysql and mariadb, mongodb and mongodb+srv, redis and rediss, amqp and amqps, mssql and oracle. A URI in another scheme, a JDBC connection string, a key-value pair written as separate fields (host, user, password) and a password handed to a client as an argument are not read.",
+        "A value the rule treats as a placeholder, an interpolation or a reference is not reported: a value that begins with $, <, {, ( or %, a value that is one of the documented placeholder words (password, passwd, pwd, pass, secret, changeme, example, dummy, placeholder, redacted, todo, fixme, your-password, my-password), a run of one repeated character, and a value that names an environment lookup (os.environ, getenv, process.env, ${...}, %(...), a double underscore).",
+        "The repository's own secret scan uses the root .gitleaks.toml, which allowlists each synthetic fixture value by an exact anchored entry, one per value. Those entries are for the fixtures and never for a shape: no path is exempted for this rule, and the allowlist does not widen. The fixture literals themselves are obviously fabricated (the S3cr3t-XX-N shape), so none of them can be mistaken for a live credential once the allowlist entry is removed.",
+        "Gitleaks skips lock files by a built-in path allowlist, so a connection URI in package-lock.json, yarn.lock or go.sum is never reported by this check.",
+        "A match says a URI of this shape carries a string in the password position. It does not prove the credential is live, that it grants access to anything, or that the value is not a placeholder the allowlist did not name.",
+        "The value is never carried into a finding, a report or a log: only the path, the line and the rule are, and the tool runs with --redact as the second lock on that door."
+      ],
+      "rule_files": {},
+      "rule_id": "gitleaks.connection-uri-password",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-038"
     },
     "CAP-WK-039-aws-s3-block-public-acls": {
       "applicability": {
@@ -2753,6 +2910,24 @@
     }
   },
   "rules": {
+    "df.dockerfile.fetch-and-execute": {
+      "builtin": true,
+      "cwe": [
+        "CWE-494"
+      ],
+      "rule_pack": "builtin:dockerfile-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-029"
+    },
+    "df.dockerfile.remote-add": {
+      "builtin": true,
+      "cwe": [
+        "CWE-829"
+      ],
+      "rule_pack": "builtin:dockerfile-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-028"
+    },
     "fc.python.archive-extract-entry-paths": {
       "builtin": true,
       "cwe": [
@@ -2878,6 +3053,15 @@
       "rule_pack": "builtin:gitleaks",
       "rule_version": "8.30.1",
       "weakness_id": "WK-025"
+    },
+    "gitleaks.connection-uri-password": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "builtin:gitleaks",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-038"
     },
     "gitleaks.gcp-api-key": {
       "builtin": true,
@@ -3294,6 +3478,28 @@
     }
   },
   "tools": {
+    "dockerfile-checks": {
+      "argv": [
+        "/usr/bin/python3",
+        "/work/checks/dockerfile_checks.py",
+        "/work/src",
+        "/work/out/dockerfile-checks.json"
+      ],
+      "builtin_rules": {
+        "df.dockerfile.fetch-and-execute": "WK-029",
+        "df.dockerfile.remote-add": "WK-028"
+      },
+      "id": "dockerfile-checks",
+      "license": "TraceX-authored",
+      "name": "TraceX Dockerfile checks (TOOL-011)",
+      "notes": "Deterministic, standard-library-only reads of a file named exactly Dockerfile. Nothing is built and nothing is fetched: the instruction text is the whole input, and a finding names a path, a rule and a line. The report is the shape the other reviewed checks use: {\"results\": [{check_id, path, start, end}], \"scanned\": [...], \"parse_errors\": [...]}. Version 1 carries WK-028 and WK-029; further Dockerfile concepts are added one at a time, each with its own fixtures. The tool has no normalizer under dispatch/normalizers yet, which is the run side's to add, so a run that plans this tool fails with no_normalizer until that lands.",
+      "ok_exit_codes": [
+        0
+      ],
+      "output_file": "dockerfile-checks.json",
+      "profile": "static-offline",
+      "version": "1"
+    },
     "flow-checks": {
       "argv": [
         "/usr/bin/python3",
@@ -3353,6 +3559,7 @@
       },
       "builtin_rules": {
         "gitleaks.aws-access-token": "WK-025",
+        "gitleaks.connection-uri-password": "WK-038",
         "gitleaks.gcp-api-key": "WK-035",
         "gitleaks.generic-api-key": "WK-025",
         "gitleaks.github-fine-grained-pat": "WK-036",
@@ -3979,6 +4186,63 @@
       ],
       "source_version": "trivy-0.77.0"
     },
+    "WK-028": {
+      "capability_refs": [
+        "CAP-WK-028-dockerfile-remote-add"
+      ],
+      "cwe": [
+        "CWE-829"
+      ],
+      "description": "A Dockerfile ADD instruction takes its source from outside the build context: a URL, a Git repository or a remote archive. The build fetches whatever is at that address and puts it in the image, so what the image contains is decided by a host the build does not control.",
+      "evidence_predicates": [
+        "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",
+        "the check reported the ADD instruction whose source is remote, with the line the instruction starts on"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-028",
+      "limitations": [
+        "Only a file named exactly Dockerfile is read; a Containerfile or a Dockerfile under another name is not read at all.",
+        "The check reads the instruction's source as written. A source built from a build argument or an environment variable is not read as remote, and the JSON array form of ADD is not read.",
+        "The check does not verify pinning: a remote ADD carrying a checksum or a tag is still reported, and a pinned one is reported the same as an unpinned one.",
+        "A finding says the build fetches from a remote source. It does not say the content is malicious, that the build ran, or that the address resolves.",
+        "This tool has no normalizer under dispatch/normalizers yet, which the run side owns, so the concept is proved at unit level and not end to end: a run that plans it fails with no_normalizer until that lands."
+      ],
+      "name": "Remote ADD in a Dockerfile",
+      "remediation": "Vendor the archive into the build context and COPY it, so the build fetches nothing. Where a fetch is unavoidable, pin the content by digest and verify it, and treat the fetch as a supply-chain input that has to be reviewed.",
+      "rule_refs": [
+        "df.dockerfile.remote-add"
+      ],
+      "source_version": "dockerfile-checks-1"
+    },
+    "WK-029": {
+      "capability_refs": [
+        "CAP-WK-029-dockerfile-download-execute"
+      ],
+      "cwe": [
+        "CWE-494"
+      ],
+      "description": "A Dockerfile RUN instruction downloads something and runs it in the same step: a download piped into a shell or another interpreter, a download inside a command substitution handed to an interpreter, or a download to a file that the instruction then makes executable and runs. The build executes whatever the address served at that moment, and the image records no verification of it.",
+      "evidence_predicates": [
+        "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",
+        "the check reported the RUN instruction that downloads and executes in the same step, with the line the instruction starts on"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-029",
+      "limitations": [
+        "Only a file named exactly Dockerfile is read; a Containerfile or a Dockerfile under another name is not read at all.",
+        "The flow is followed inside one instruction: a download in one RUN and the execution of that file in a later RUN are not connected, and neither is a file downloaded during the build and run by the image's entrypoint.",
+        "A download piped into a program the reader does not name as an interpreter is not reported, and neither is a download whose command is assembled at build time. A downloaded file and the run of it are matched by name inside the instruction, so a bare name, ./name and the basename curl -O writes name one file.",
+        "The checksum gate is read only in the same chain, before the execution, and only when the verification names the file that is run.",
+        "A finding says one instruction downloads and runs in the same step. It does not say the content is malicious, that the download succeeded, or that the build ran.",
+        "This tool has no normalizer under dispatch/normalizers yet, which the run side owns, so the concept is proved at unit level and not end to end: a run that plans it fails with no_normalizer until that lands."
+      ],
+      "name": "Build step downloads and executes code",
+      "remediation": "Download to a file, verify it against a digest pinned in the build, and run it only when the verification passed. Where the artifact is yours, vendor it into the build context and COPY it instead.",
+      "rule_refs": [
+        "df.dockerfile.fetch-and-execute"
+      ],
+      "source_version": "dockerfile-checks-1"
+    },
     "WK-030": {
       "capability_refs": [
         "CAP-WK-030-dockerfile-do-not-pass-secrets",
@@ -4171,6 +4435,35 @@
       "remediation": "Treat the key as compromised, replace it at whatever it authenticates to, remove it from the file, and keep the replacement outside the repository.",
       "rule_refs": [
         "gitleaks.private-key"
+      ],
+      "source_version": "gitleaks-8.30.1"
+    },
+    "WK-038": {
+      "capability_refs": [
+        "CAP-WK-038-connection-uri-password"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "description": "A file in the uploaded source holds a connection URI with a password written into its userinfo: postgres, mysql, mongodb, redis, amqp, mssql or oracle, in a .env file, a YAML or Compose file, a Python settings module or JSON. The finding names the path, the line and the rule, and never the value.",
+      "evidence_predicates": [
+        "a rule in the pinned gitleaks ruleset matched a file in the extracted source",
+        "the path, the line and the rule id the match was read from, and never the value"
+      ],
+      "family": "secrets",
+      "id": "WK-038",
+      "limitations": [
+        "A match says a URI of this shape carries a string in the password position. It does not prove the credential is live or that it grants access to anything.",
+        "A value that is a documented placeholder, an interpolation or an environment reference is not reported, and a URI in a scheme the rule does not name is not read.",
+        "The config this check ships keeps the default ruleset on, so a secret another gitleaks rule finds in the same tree is not this check's finding and is not reviewed here.",
+        "End-to-end integration through the runner is not demonstrated in this batch: the evidence is the digest-matched 8.30.1 binary run standalone over the fixtures, and running one run per distinct config is a change on their side that has not landed.",
+        "The scan reads the uploaded tree, not its history, so a URI removed before upload is not seen.",
+        "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
+      ],
+      "name": "Connection URI carries a literal password",
+      "remediation": "Take the password out of the file: read it from the environment or a secret store at run time, rotate the value that was written down, and keep the connection string's userinfo to the user name.",
+      "rule_refs": [
+        "gitleaks.connection-uri-password"
       ],
       "source_version": "gitleaks-8.30.1"
     },
