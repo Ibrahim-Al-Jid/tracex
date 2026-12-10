@@ -62,8 +62,10 @@ CONCEPTS: tuple[Concept, ...] = (
         sanitisers=frozenset(),
         # The statement is the dangerous argument, and a value passed beside it is a bound parameter, which is the safe
         # form for SQL rather than a flow. Dotted sinks only: a bare ``execute`` would match any object that happens to
-        # have that method.
+        # have that method. ``sql`` is the name the statement carries when the caller passes it by keyword, which the
+        # position alone cannot see.
         sink_argument=0,
+        sink_argument_name="sql",
     ),
     Concept(
         id="fc.python.html-response-unencoded",

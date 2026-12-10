@@ -53,6 +53,11 @@ class Concept:
     #: goes. A concept sets it when one argument is the dangerous one and the others are not: for a SQL statement the
     #: value is only a flow when it is the statement text, and passing it as a bound parameter is the safe form.
     sink_argument: int | None = None
+    #: The parameter name that same argument is written as when the caller passes it by keyword, for the sinks that name
+    #: their statement argument (``cursor.execute(sql=...)``). A keyword call has no positional argument to count, so a
+    #: position alone would make every keyword-passed statement invisible; only this name is followed, so a bound
+    #: parameter passed beside it stays quiet.
+    sink_argument_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -262,6 +267,10 @@ def reach_in_tree(tree: ast.Module, concept: Concept, *, filename: str = "<sourc
                     # Only the argument the concept names can carry the value. Everything else in the call is the
                     # caller's own data or a bound parameter, and a bound parameter is the safe form.
                     args = list(node.args)[concept.sink_argument:concept.sink_argument + 1]
+                    if concept.sink_argument_name is not None:
+                        # The same argument written by keyword. The position cannot answer that call, and leaving it out
+                        # made a statement built from request data invisible whenever it was passed as sql=... .
+                        args += [kw.value for kw in node.keywords if kw.arg == concept.sink_argument_name]
                 if any(_is_tainted(arg, tainted, concept, imports) for arg in args):
                     names = _call_names(node, imports)
                     sink = min(names & concept.sink_calls)
