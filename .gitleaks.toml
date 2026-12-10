@@ -29,6 +29,11 @@ regexes = [
   '''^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$''',
   '''^glpat-Qz7Xm2Rt9Bv4Ln8Ds6Fh$''',
   '''^AIzaSyC4mQ7xR2tB9vL5nD8sF1hJ6wY3zA0pGrT$''',
+  # The two synthetic passwords the connection-URI fixtures hold (WK-038). One anchored entry per value, and only for
+  # these values: this config runs the default ruleset and does not carry the catalogue's rule, so the entries are here
+  # so that enabling that rule over the repository would still leave the fixture values alone.
+  '''^S3cr3t-Pg-2026$''',
+  '''^Qz7-Lm2-Rt9$''',
 ]
 paths = [
   # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.

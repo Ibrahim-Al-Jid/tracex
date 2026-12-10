@@ -1,0 +1,29 @@
+{
+  "id": "WK-029",
+  "name": "Build step downloads and executes code",
+  "cwe": [
+    "CWE-494"
+  ],
+  "family": "misconfiguration",
+  "description": "A Dockerfile RUN instruction downloads something and runs it in the same step: a download piped into a shell or another interpreter, a download inside a command substitution handed to an interpreter, or a download to a file that the instruction then makes executable and runs. The build executes whatever the address served at that moment, and the image records no verification of it.",
+  "evidence_predicates": [
+    "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",
+    "the check reported the RUN instruction that downloads and executes in the same step, with the line the instruction starts on"
+  ],
+  "rule_refs": [
+    "df.dockerfile.fetch-and-execute"
+  ],
+  "capability_refs": [
+    "CAP-WK-029-dockerfile-download-execute"
+  ],
+  "remediation": "Download to a file, verify it against a digest pinned in the build, and run it only when the verification passed. Where the artifact is yours, vendor it into the build context and COPY it instead.",
+  "limitations": [
+    "Only a file named exactly Dockerfile is read; a Containerfile or a Dockerfile under another name is not read at all.",
+    "The flow is followed inside one instruction: a download in one RUN and the execution of that file in a later RUN are not connected, and neither is a file downloaded during the build and run by the image's entrypoint.",
+    "A download piped into a program the reader does not name as an interpreter is not reported, and neither is a download whose command is assembled at build time. A downloaded file and the run of it are matched by name inside the instruction, so a bare name, ./name and the basename curl -O writes name one file.",
+    "The checksum gate is read only in the same chain, before the execution, and only when the verification names the file that is run.",
+    "A finding says one instruction downloads and runs in the same step. It does not say the content is malicious, that the download succeeded, or that the build ran.",
+    "This tool has no normalizer under dispatch/normalizers yet, which the run side owns, so the concept is proved at unit level and not end to end: a run that plans it fails with no_normalizer until that lands."
+  ],
+  "source_version": "dockerfile-checks-1"
+}

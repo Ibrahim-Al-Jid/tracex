@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 37 concepts, 62 capabilities, 5 supported capabilities.
-- 62 checks over 37 weaknesses, using 6 tools.
-- Support states: implemented 57, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 48 not tied to one ecosystem.
-- Tools: flow-checks 13, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 40 concepts, 65 capabilities, 5 supported capabilities.
+- 65 checks over 40 weaknesses, using 7 tools.
+- Support states: implemented 60, supported 5.
+- Languages: any 8, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 51 not tied to one ecosystem.
+- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 37 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 40 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -207,6 +207,8 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-026-dockerfile-root-user | WK-026 | CWE-250 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-027-dockerfile-use-specific-tags | WK-027 | CWE-1104 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-027-kubernetes-use-specific-tags | WK-027 | CWE-1104 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-028-dockerfile-remote-add | WK-028 | CWE-829 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-029-dockerfile-download-execute | WK-029 | CWE-494 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-030-aws-ecs-no-plaintext-secrets | WK-030 | CWE-798 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-030-dockerfile-do-not-pass-secrets | WK-030 | CWE-798 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-031-aws-ec2-no-public-ingress-acl | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
@@ -219,6 +221,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-036-github-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-036-gitlab-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
+| CAP-WK-038-connection-uri-password | WK-038 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
@@ -399,6 +402,31 @@ One entry per check, as its record states it. A limitation is what the check can
 - The check reads container image fields in Kubernetes manifests. An image pulled by digest elsewhere, or a tag that moves under a policy outside the manifest, is not seen.
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
 
+#### CAP-WK-028-dockerfile-remote-add
+
+- Only a file named exactly Dockerfile is read. A Containerfile, a Dockerfile.prod or a Dockerfile under another name is not read, so an ADD in one is neither reported nor counted.
+- The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.
+- The instruction is read as one logical line: a backslash continuation is joined to the line the instruction starts on, a line whose first non-space character is # is dropped, and the keyword is matched in any case. The JSON array form, ADD ["https://example.invalid/x", "/app"], is not read.
+- Flags are read in the --name=value form the builder requires for ADD, plus the bare --link. A source is remote when it carries a scheme, when it is a Git source of the form git@host:path, git:// or ssh://, or when it is a URL whose path ends in an archive suffix. A source built from a build argument or an environment variable, ADD $SOURCE /app, is not read as remote and is not reported.
+- The check does not verify pinning. A remote ADD carrying --checksum is still reported, and a remote ADD whose URL names a tag or a branch is reported the same way: the finding is that the build fetches from somewhere the build does not control, not that the fetch is unverified.
+- A finding says the instruction fetches from a remote source. It does not say the fetched content is malicious, that the build ran, or that the source is reachable.
+- The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.
+- One finding per instruction, at the line the instruction starts on. Two remote sources in one ADD are one finding, and a remote source that also appears in a RUN is not this check's finding.
+- Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record.
+
+#### CAP-WK-029-dockerfile-download-execute
+
+- Only a file named exactly Dockerfile is read. A Containerfile or a Dockerfile under another name is not read, so a download-and-run in one is neither reported nor counted.
+- The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.
+- The flow is read inside one RUN instruction: a download in one RUN and the execution of that file in a later RUN are not connected, and neither is a file downloaded during the build and run by the image's entrypoint.
+- Three shapes are read: a download piped into an interpreter, a download inside a command substitution or a process substitution handed to an interpreter, and a download to a file that the same instruction then runs. A download piped into anything the reader does not name as an interpreter - tee, xargs, a build tool, a package manager - is not reported, and neither is a file written by a shell redirect rather than by the downloader's own output flag. A downloaded file and the run of it are matched by name inside the instruction, resolved the way the downloader resolves it: a bare name and ./name are the same file, and curl -O writes the basename of the URL rather than the body to stdout.
+- The interpreters are the shells (sh, bash, dash, zsh, ash, ksh) and python, python2, python3, node, nodejs, perl, ruby and php. A download executed by anything else, or by a program the instruction builds first, is not reported.
+- The checksum gate is read only inside the same chain and before the execution, and only when the verification names the file that is run: sha256sum, sha1sum, sha512sum, md5sum, shasum and openssl dgst with a check flag, covering the file as an argument or as a path in the text piped into them. A verification made in an earlier instruction, by a script, or against a file that is then renamed does not gate anything here, and a verification that runs after the execution gates nothing either.
+- The JSON array form of RUN is not read, and neither is a heredoc. A download whose command is assembled at build time, for example through a build argument, is not recognised as a download.
+- A finding says one instruction downloads and runs in the same step. It does not say the downloaded content is malicious, that the download succeeded, or that the build ran.
+- The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.
+- Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record.
+
 #### CAP-WK-030-aws-ecs-no-plaintext-secrets
 
 - The check reads a task definition's environment entries against the secret names it knows, in Terraform as written. A secret passed in some other way, or under a name it does not know, is not reported.
@@ -472,6 +500,17 @@ One entry per check, as its record states it. A limitation is what the check can
 - The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
 - Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
 - The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it.
+
+#### CAP-WK-038-connection-uri-password
+
+- Only this rule's findings are published. Gitleaks runs its whole ruleset over the uploaded tree, so a secret any other rule finds is not a finding here: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- End-to-end integration through the runner is not demonstrated in this batch. The evidence is the digest-matched 8.30.1 binary run standalone over the fixtures, with thirteen schemes and eleven quiet shapes. The runner refuses a run whose covered checks ship different gitleaks.toml digests (config_conflict); running one run per distinct config is a change on their side, and until it lands this is standalone scanner evidence.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a URI removed from the tree before upload is not seen.
+- The rule reads the schemes it names: postgres and postgresql, mysql and mariadb, mongodb and mongodb+srv, redis and rediss, amqp and amqps, mssql and oracle. A URI in another scheme, a JDBC connection string, a key-value pair written as separate fields (host, user, password) and a password handed to a client as an argument are not read.
+- A value the rule treats as a placeholder, an interpolation or a reference is not reported: a value that begins with $, <, {, ( or %, a value that is one of the documented placeholder words (password, passwd, pwd, pass, secret, changeme, example, dummy, placeholder, redacted, todo, fixme, your-password, my-password), a run of one repeated character, and a value that names an environment lookup (os.environ, getenv, process.env, ${...}, %(...), a double underscore).
+- The repository's own secret scan uses the root .gitleaks.toml, which allowlists each synthetic fixture value by an exact anchored entry, one per value. Those entries are for the fixtures and never for a shape: no path is exempted for this rule, and the allowlist does not widen.
+- A match says a URI of this shape carries a string in the password position. It does not prove the credential is live, that it grants access to anything, or that the value is not a placeholder the allowlist did not name.
+- The value is never carried into a finding, a report or a log: only the path, the line and the rule are, and the tool runs with --redact as the second lock on that door.
 
 #### CAP-WK-039-aws-s3-block-public-acls
 
