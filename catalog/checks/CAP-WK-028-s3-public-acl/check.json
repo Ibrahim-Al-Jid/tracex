@@ -1,0 +1,36 @@
+{
+  "id": "CAP-WK-028-s3-public-acl",
+  "version": "1",
+  "weakness_id": "WK-028",
+  "languages": [
+    "any"
+  ],
+  "frameworks": [
+    "terraform"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:6e1365d72f4869039da6193c101c476ed7dd3727b328f68e905d44d6202b6679"
+  },
+  "rule_id": "trivy.s3-public-acl",
+  "applicability": {
+    "requires_any_file_matching": [
+      "*.tf"
+    ],
+    "not_applicable_reason": "no Terraform file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean"
+  },
+  "limitations": [
+    "The check fires on a public-read S3 ACL. A bucket made public by a bucket policy or by an account-level setting is not counted.",
+    "The check applies only when the snapshot holds a file ending in .tf. A configuration generated outside the snapshot is not checked.",
+    "The scan reports HIGH and CRITICAL findings only. AWS-0092 is HIGH as read from the 0.77.0 binary over a Terraform fixture, so it survives the filter."
+  ]
+}

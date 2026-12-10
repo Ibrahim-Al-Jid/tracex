@@ -32,7 +32,9 @@
   "target_mode": "source_tree",
   "config_file": ".trivyignore",
   "builtin_rules": {
-    "trivy.dockerfile-root-user": "WK-026"
+    "trivy.dockerfile-root-user": "WK-026",
+    "trivy.terraform-unrestricted-admin-port": "WK-027",
+    "trivy.s3-public-acl": "WK-028"
   },
   "binary": {
     "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
@@ -41,6 +43,8 @@
   },
   "notes": "Misconfiguration only: the vulnerabilities scanner needs a database the sandbox has no network to fetch, and the image scan job owns that job. The checks are bundled with the binary, and --skip-check-update plus --offline-scan keep the run from reaching for a registry. The checks are trivy's own, so the normaliser maps the one check a capability ships (DS-0002, the image user is root) and reports the rest under an unregistered id, which the pipeline drops at the registry boundary: a check becomes a finding when a capability ships it, never before. The version and digest are the ones scripts/image_scan.sh pins, so the scan in CI and the scan in the product are the same binary.",
   "check_ids": {
-    "DS-0002": "trivy.dockerfile-root-user"
+    "DS-0002": "trivy.dockerfile-root-user",
+    "AWS-0107": "trivy.terraform-unrestricted-admin-port",
+    "AWS-0092": "trivy.s3-public-acl"
   }
 }

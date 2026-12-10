@@ -1,0 +1,27 @@
+{
+  "id": "WK-028",
+  "name": "Storage bucket readable by anyone through an S3 ACL",
+  "cwe": [
+    "CWE-284"
+  ],
+  "family": "misconfiguration",
+  "description": "A Terraform bucket carries an S3 ACL that grants public read, so the objects in it are readable by anyone who knows the bucket's name.",
+  "evidence_predicates": [
+    "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing bucket ACL with the lines it was read from"
+  ],
+  "rule_refs": [
+    "trivy.s3-public-acl"
+  ],
+  "capability_refs": [
+    "CAP-WK-028-s3-public-acl"
+  ],
+  "remediation": "Remove the public-read ACL and grant read through a bucket policy limited to the principals that need it.",
+  "limitations": [
+    "The check proves public access through an S3 ACL specifically. A bucket made public by a bucket policy, by an account-level setting or by an absent block-public-access configuration is not covered by it, and this record does not claim those paths.",
+    "Only the Terraform as written is read. An ACL applied outside the configuration is not seen.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ],
+  "source_version": "trivy-0.77.0",
+  "rank": 48
+}

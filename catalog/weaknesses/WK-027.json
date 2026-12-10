@@ -1,0 +1,27 @@
+{
+  "id": "WK-027",
+  "name": "SSH or RDP open to any address",
+  "cwe": [
+    "CWE-284"
+  ],
+  "family": "misconfiguration",
+  "description": "A Terraform security group or network rule admits SSH or RDP from any address, so the administrative port is reachable by anyone who can route to the host.",
+  "evidence_predicates": [
+    "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing security group rule with the lines it was read from"
+  ],
+  "rule_refs": [
+    "trivy.terraform-unrestricted-admin-port"
+  ],
+  "capability_refs": [
+    "CAP-WK-027-terraform-unrestricted-admin-port"
+  ],
+  "remediation": "Restrict the ingress rule to the addresses that need administrative access, or reach the host through a bastion or a private network instead of an open port.",
+  "limitations": [
+    "The check proves unrestricted ingress to SSH or RDP from any address. It does not prove that any other administrative port is open, and this record is narrowed to what the check reads.",
+    "Only the Terraform as written is read. A rule narrowed by a variable, a module input or a security group attached at apply time is not resolved.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ],
+  "source_version": "trivy-0.77.0",
+  "rank": 46
+}
