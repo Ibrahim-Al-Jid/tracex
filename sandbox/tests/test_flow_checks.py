@@ -57,7 +57,12 @@ def test_the_fixed_fixture_reports_nothing() -> None:
 
 
 def test_the_near_miss_fixture_reports_nothing() -> None:
-    """Three near-misses, all read and all quiet: the table lookup, and the two undecorated functions."""
+    """Three near-misses, all read and all quiet.
+
+    The first is quiet because its command is a call's result and the predicate does not follow call results, so the flow
+    dies at the assignment; nothing in the predicate recognises tables, and this fixture does not claim it does. The
+    other two are quiet because a function with no route decorator is not a handler.
+    """
     out = _scan("near_miss")
     assert out["results"] == []
     assert out["scanned"] == ["app.py", "undecorated_parameter.py", "undecorated_request_property.py"]
