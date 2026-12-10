@@ -56,6 +56,26 @@ def _anchor(index: CodeIndex | None, path: str, line: int) -> str:
     return f"{best.kind}:{best.name}" if best else "module"
 
 
+def canonical_identity(observation: dict[str, Any]) -> str:
+    """The identity an observation is grouped by, with the advisory's other names folded in (phase 5, step 0.4).
+
+    A dependency advisory arrives with one id as its identity and the rest of its names in ``payload.aliases``: the
+    same advisory is GHSA-xxxx to one engine and CVE-yyyy to another, and a second scan can name it the other way
+    round. Grouping on the id alone would make those two findings for one problem, so the group is the smallest name
+    the observation carries, which is stable whichever engine reported it first. The package part of the identity is
+    kept: two advisories on two packages are two problems even when they share a CVE.
+    """
+    identity = str(observation["identity"])
+    recorded = (observation.get("payload") or {}).get("aliases") or []
+    aliases: list[str] = [alias for alias in recorded if isinstance(alias, str) and alias]
+    if not aliases:
+        return identity
+    package, separator, advisory = identity.rpartition("|")
+    if not separator:
+        return min([identity, *aliases])
+    return f"{package}|{min([advisory, *aliases])}"
+
+
 def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | None) -> list[Cluster]:
     """Merge observations that overlap on the same weakness and file; keep other root causes separate.
 
@@ -79,10 +99,20 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
             continue
         clusters.append(Cluster(o["weakness_id"], loc["path"], loc["start_line"], loc["end_line"], [o]))
     seen: dict[tuple[str, str, str], int] = {}
-    for o in sorted(keyed, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["identity"])):
+    # The four rules of the merge, in the order they apply (phase 5, step 0.4): an alias collapses into the one name
+    # the group shares, an exact tuple is one observation reported twice, two engines on the same weakness and code
+    # unit are one finding holding both, and two weaknesses never merge however close their lines are - the clusters
+    # above are keyed on the weakness first, so a second concept on the same line opens a second cluster.
+    for o in sorted(keyed, key=lambda o: (o["weakness_id"], o["locator"]["path"], canonical_identity(o))):
         loc = o["locator"]
+        ident = canonical_identity(o)
+        anchor = f"dep:{ident}"
+        if clusters and clusters[-1].anchor == anchor and clusters[-1].path == loc["path"] \
+                and clusters[-1].weakness_id == o["weakness_id"]:
+            clusters[-1].observations.append(o)
+            continue
         clusters.append(Cluster(o["weakness_id"], loc["path"], loc.get("start_line") or 0, loc.get("end_line") or 0,
-                                [o], anchor=f"dep:{o['identity']}"))
+                                [o], anchor=anchor))
     for c in clusters:
         if c.anchor != "module":
             continue
