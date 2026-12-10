@@ -12,6 +12,9 @@
     {"id": "pypi", "lockfiles": [
       {"name": "requirements.txt", "format": "requirements"},
       {"name": "poetry.lock", "format": "poetry"},
-      {"name": "Pipfile.lock", "format": "pipfile"}]}
+      {"name": "Pipfile.lock", "format": "pipfile"}]},
+    {"id": "go", "lockfiles": [{"name": "go.sum", "format": "gosum"}]},
+    {"id": "cargo", "lockfiles": [{"name": "Cargo.lock", "format": "cargo"}]},
+    {"id": "maven", "lockfiles": [{"name": "pom.xml", "format": "pom"}]}
   ]
 }
