@@ -163,6 +163,82 @@ def handler():
     assert _reaches(source) == [("handler", "run", 4)]
 
 
+def test_a_container_across_a_function_boundary_is_not_followed() -> None:
+    """The container reaches the sink in another function, and the predicate follows nothing across a call."""
+    source = """
+@app.route("/run")
+def handler():
+    argv = ["ping", request.args["host"]]
+    return send(argv)
+
+def send(argv):
+    subprocess.run(argv, shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_container_returned_by_a_call_is_not_followed() -> None:
+    """The assigned value is a call's result. Call results are not followed, so the flow dies at the assignment."""
+    source = """
+@app.route("/run")
+def handler():
+    argv = build()
+    subprocess.run(argv, shell=True)
+
+def build():
+    return ["ping", request.args["host"]]
+"""
+    assert _reaches(source) == []
+
+
+def test_a_module_level_container_is_not_followed() -> None:
+    """A container built outside the handler is a module-level name, and those are not sources."""
+    source = """
+ARGV = ["ping", "-c", "1", request.args["host"]]
+
+@app.route("/run")
+def handler():
+    subprocess.run(ARGV, shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_container_held_on_a_class_field_is_not_followed() -> None:
+    """The container is assigned to an attribute, not a local name, and attributes are not followed."""
+    source = """
+@app.route("/run")
+def handler():
+    self.argv = ["ping", request.args["host"]]
+    subprocess.run(self.argv, shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_container_a_closure_reads_is_not_followed() -> None:
+    """The sink is inside a nested function. Only the handler's own body is read, so the closure is not a flow."""
+    source = """
+@app.route("/run")
+def handler():
+    argv = ["ping", request.args["host"]]
+    def send():
+        subprocess.run(argv, shell=True)
+    return send
+"""
+    assert _reaches(source) == []
+
+
+def test_a_sanitiser_inside_a_container_still_cleans_the_value() -> None:
+    """The container carries the value, and the sanitiser applied to it inside the container still breaks the flow."""
+    source = """
+import shlex
+
+@app.route("/run")
+def handler():
+    subprocess.run(["ping", shlex.quote(request.args["host"])], shell=True)
+"""
+    assert _reaches(source) == []
+
+
 def test_a_sanitiser_named_dotted_breaks_the_flow_and_a_lookalike_does_not() -> None:
     """``shlex.quote`` cleans a shell argument; ``urllib.parse.quote`` percent-encodes a URL and cleans nothing here.
 
