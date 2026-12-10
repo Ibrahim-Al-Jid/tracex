@@ -122,6 +122,10 @@ def build(ecosystem: str) -> None:
 def verify(ecosystem: str = ECOSYSTEM) -> list[str]:
     errors: list[str] = []
     manifest, archive = snapshot_paths(ecosystem)
+    if ecosystem == ECOSYSTEM:
+        # The default ecosystem's archive is the module constant, so verification compares the file a caller can see
+        # and point elsewhere - the tamper test does exactly that - instead of a second path built from the same parts.
+        archive = ZIP
     meta = json.loads(manifest.read_text(encoding="utf-8"))
     data = archive.read_bytes()
     if meta["ecosystem"] != ecosystem or not meta["records"]:

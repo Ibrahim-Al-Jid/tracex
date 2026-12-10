@@ -199,7 +199,7 @@ def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, f
             else:
                 assert not exact, cap_id
     expected = "partial" if (cap_id, kind) in PARTIAL_BY_DESIGN else "completed"
-    assert state == expected, payload.get("limitations")
+    assert state == expected, "\n".join(payload.get("limitations") or [])
     if expected == "partial":
         check_id, words = PARTIAL_BY_DESIGN[(cap_id, kind)]
         assert any(check_id in line and words in line for line in payload["limitations"]), payload["limitations"]
