@@ -55,6 +55,11 @@
       "own_weakness": 0,
       "state": "completed"
     },
+    "CAP-WK-025-generic-api-key": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-027-dockerfile-use-specific-tags": {
       "other_findings": [
         "WK-026"
@@ -222,5 +227,5 @@
     }
   },
   "own_weakness_total": 2,
-  "trees": 43
+  "trees": 44
 }
