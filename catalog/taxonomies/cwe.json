@@ -121,6 +121,12 @@
       "abstraction": "Base"
     },
     {
+      "id": "CWE-321",
+      "name": "Use of Hard-coded Cryptographic Key",
+      "abstraction": "Variant",
+      "note": "MITRE allows this entry to map a real-world vulnerability (vulnerability mapping ALLOWED), so no restriction is recorded here. The publisher's page did not state the entry's status in the form this file records it, so no status is recorded. Read from https://cwe.mitre.org/data/definitions/321.html on 2026-12-10."
+    },
+    {
       "id": "CWE-352",
       "name": "Cross-Site Request Forgery",
       "status": "Stable",

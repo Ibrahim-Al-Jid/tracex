@@ -1646,6 +1646,272 @@
       "version": "1",
       "weakness_id": "WK-034"
     },
+    "CAP-WK-035-gcp-api-key": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "b0eec913880690fcf378ef5a3129258887da02eb4e667ae7e01d97c05e518c8d"
+        },
+        "fixed": {
+          "settings.py": "72c2dd74c540905251820fc6240e4f8de6be7ee616b26293497bf6266f3c3d31"
+        },
+        "near_miss": {
+          "settings.py": "ba97f5fc7bc526cf781281a4a3f5891368ad3694613b65c681dbe344770f4bd8"
+        },
+        "partial": {
+          "package-lock.json": "e52403a45ef66368cf6138e12539b7d607b4de2c57e275a9eea602a03b773c94",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "dfa42abe9ab8e91f214bb3661658c868045dda097dc9841e10a2574453e5b6e4"
+        },
+        "positive": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "55b080f13d1ce88e0dae74fce111f53902bd3e254400aa5c229c81b4f2c3db91"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-035-gcp-api-key",
+      "languages": [
+        "any"
+      ],
+      "limitations": [
+        "Only the gcp-api-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.",
+        "The pinned Gitleaks 8.30.1 configuration has no Azure storage account key rule, so Azure storage account keys are not detected by this capability; its azure-ad-client-secret rule matches a different credential.",
+        "Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used."
+      ],
+      "rule_files": {},
+      "rule_id": "gitleaks.gcp-api-key",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-035"
+    },
+    "CAP-WK-036-github-fine-grained-pat": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "41486f96d46c7da8834b64795bac04a5dfea57d123f3ad89a4274095049c393a"
+        },
+        "fixed": {
+          "settings.py": "226ba27ee5688acc336929d88209ed4a00de419ad3c6ed868c9aa813d98d9dc0"
+        },
+        "near_miss": {
+          "settings.py": "7bf87f937b897ef50d69bf865d502ee68fc01f529ab7d76872edb2dec2e3c8a9"
+        },
+        "partial": {
+          "package-lock.json": "e52403a45ef66368cf6138e12539b7d607b4de2c57e275a9eea602a03b773c94",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "1963631c0fe862eb6c50e843fdf1ecf96b0f444786396d195c405b1972ce336c"
+        },
+        "positive": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "a7d1a7d18491661ef73f0299a30a7745fdbc731f5af4325e45f2f745143340da"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-036-github-fine-grained-pat",
+      "languages": [
+        "any"
+      ],
+      "limitations": [
+        "Only the github-fine-grained-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.",
+        "Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used."
+      ],
+      "rule_files": {},
+      "rule_id": "gitleaks.github-fine-grained-pat",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-036"
+    },
+    "CAP-WK-036-github-pat": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "51f5bc47aed9af163bf55e00ee6989644ebef057986bddd06ff839d18eaefc19"
+        },
+        "fixed": {
+          "settings.py": "2ff31f832f4bc0044d9cec3a9931ba1bfadd899d07a4feed0c88fe093c4c1562"
+        },
+        "near_miss": {
+          "settings.py": "5568e9770f2be88489afa68fd1fd3069667a15f866312bc118a729d3fd286b84"
+        },
+        "partial": {
+          "package-lock.json": "e52403a45ef66368cf6138e12539b7d607b4de2c57e275a9eea602a03b773c94",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "e36913ba9f3ed775ee7a429fad54903710ed3d99df93f8781f20ca848b72202f"
+        },
+        "positive": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "738425bd481052a7340b074341400848fabaf6725caea01f707dbffdeb97b809"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-036-github-pat",
+      "languages": [
+        "any"
+      ],
+      "limitations": [
+        "Only the github-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.",
+        "Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used."
+      ],
+      "rule_files": {},
+      "rule_id": "gitleaks.github-pat",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-036"
+    },
+    "CAP-WK-036-gitlab-pat": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "fd1e9ff1293b2697866d3e6ce1fece04898fea417b8ec5bb0d15bf04f4e13fe5"
+        },
+        "fixed": {
+          "settings.py": "edd317ed1cada1512cab8ef37088580d16eff05b2836aa311793a7c34afd0216"
+        },
+        "near_miss": {
+          "settings.py": "5154c8836c857224aa805fe99c6597bbd7f771679ce4b32fa420ae84bef171a2"
+        },
+        "partial": {
+          "package-lock.json": "e52403a45ef66368cf6138e12539b7d607b4de2c57e275a9eea602a03b773c94",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "d0445215cad55255da35a6e33c8c9ff51dce2f41f123f1dce14d69f2a687c2b9"
+        },
+        "positive": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "dfbe4193a2420dc856eb6986d17d5ce67700715d5d32101478405ae2e5f83b56"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-036-gitlab-pat",
+      "languages": [
+        "any"
+      ],
+      "limitations": [
+        "Only the gitlab-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.",
+        "Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used."
+      ],
+      "rule_files": {},
+      "rule_id": "gitleaks.gitlab-pat",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-036"
+    },
+    "CAP-WK-037-private-key": {
+      "applicability": {
+        "when_missing": {
+          "reason": "the uploaded source has no files to scan",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "secret_path_rule_and_line_never_the_value"
+      ],
+      "fixtures": {
+        "clean": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "5ad1d8f8b815e74ccaabf58a8fea0ac7e00fdcca818d76c13d6a430dd6fa9850"
+        },
+        "fixed": {
+          "settings.py": "8931c4038b80426db28bb22e31365af9b326d18f53afc38050e0553693b1799b"
+        },
+        "near_miss": {
+          "settings.py": "7fb2ecfc2d4a4c6b1c8fb99ea97f5652bccbc7efb4902ac66a57b484faa8d20b"
+        },
+        "partial": {
+          "package-lock.json": "e52403a45ef66368cf6138e12539b7d607b4de2c57e275a9eea602a03b773c94",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "40723e7353f98ab3bd0eb6b2387c3e82c3d349ae872e596e78987b6468adab32"
+        },
+        "positive": {
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
+          "settings.py": "7916bbcfe9df56ecc890cca458c2da314886cc22fc2244cafc903215659de528"
+        }
+      },
+      "frameworks": [
+        "any"
+      ],
+      "id": "CAP-WK-037-private-key",
+      "languages": [
+        "any"
+      ],
+      "limitations": [
+        "Only the private-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+        "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.",
+        "Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used."
+      ],
+      "rule_files": {},
+      "rule_id": "gitleaks.private-key",
+      "support_state": "implemented",
+      "tool_id": "gitleaks",
+      "tool_version": "8.30.1",
+      "version": "1",
+      "weakness_id": "WK-037"
+    },
     "CAP-WK-039-aws-s3-block-public-acls": {
       "applicability": {
         "not_applicable_reason": "no Terraform file in the snapshot",
@@ -1743,6 +2009,15 @@
       "rule_version": "8.30.1",
       "weakness_id": "WK-025"
     },
+    "gitleaks.gcp-api-key": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "builtin:gitleaks",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-035"
+    },
     "gitleaks.generic-api-key": {
       "builtin": true,
       "cwe": [
@@ -1751,6 +2026,42 @@
       "rule_pack": "builtin:gitleaks",
       "rule_version": "8.30.1",
       "weakness_id": "WK-025"
+    },
+    "gitleaks.github-fine-grained-pat": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "builtin:gitleaks",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-036"
+    },
+    "gitleaks.github-pat": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "builtin:gitleaks",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-036"
+    },
+    "gitleaks.gitlab-pat": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "builtin:gitleaks",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-036"
+    },
+    "gitleaks.private-key": {
+      "builtin": true,
+      "cwe": [
+        "CWE-321"
+      ],
+      "rule_pack": "builtin:gitleaks",
+      "rule_version": "8.30.1",
+      "weakness_id": "WK-037"
     },
     "ic.npm.insecure-lockfile-source": {
       "builtin": true,
@@ -2139,7 +2450,12 @@
       },
       "builtin_rules": {
         "gitleaks.aws-access-token": "WK-025",
-        "gitleaks.generic-api-key": "WK-025"
+        "gitleaks.gcp-api-key": "WK-035",
+        "gitleaks.generic-api-key": "WK-025",
+        "gitleaks.github-fine-grained-pat": "WK-036",
+        "gitleaks.github-pat": "WK-036",
+        "gitleaks.gitlab-pat": "WK-036",
+        "gitleaks.private-key": "WK-037"
       },
       "config_file": "gitleaks.toml",
       "id": "gitleaks",
@@ -2869,6 +3185,90 @@
         "trivy.kubernetes-no-auto-mount-service-token"
       ],
       "source_version": "trivy-0.77.0"
+    },
+    "WK-035": {
+      "capability_refs": [
+        "CAP-WK-035-gcp-api-key"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "description": "A file in the uploaded source contains a value shaped like a cloud provider credential: an AWS access key id or a GCP API key. The finding names where it is and which rule matched, and never the value itself.",
+      "evidence_predicates": [
+        "a rule in the pinned gitleaks rule set matched a file in the extracted source",
+        "the file and line the match was read from"
+      ],
+      "family": "secrets",
+      "id": "WK-035",
+      "limitations": [
+        "The pinned Gitleaks 8.30.1 configuration has no Azure storage account key rule. Its azure-ad-client-secret rule matches an Azure AD client secret, which is a different credential, so this capability does not detect Azure storage account keys.",
+        "An AWS access key id is reported under WK-025, where the aws-access-token rule already sits; this record covers the GCP API key only.",
+        "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
+        "The scanner reads the uploaded tree, not its history, so a secret that was committed and later removed is not found.",
+        "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
+      ],
+      "name": "Cloud provider key committed in source",
+      "remediation": "Remove the value from the file, rotate the key at the provider, and read it from the environment or a secret store instead. Removing it from the working tree is not enough on its own if the same value was ever committed.",
+      "rule_refs": [
+        "gitleaks.gcp-api-key"
+      ],
+      "source_version": "gitleaks-8.30.1"
+    },
+    "WK-036": {
+      "capability_refs": [
+        "CAP-WK-036-github-pat",
+        "CAP-WK-036-github-fine-grained-pat",
+        "CAP-WK-036-gitlab-pat"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "description": "A file in the uploaded source contains a value shaped like a source forge access token: a GitHub personal access token, a GitHub fine-grained token or a GitLab personal access token. The finding names where it is and which rule matched, and never the value itself.",
+      "evidence_predicates": [
+        "a rule in the pinned gitleaks rule set matched a file in the extracted source",
+        "the file and line the match was read from"
+      ],
+      "family": "secrets",
+      "id": "WK-036",
+      "limitations": [
+        "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
+        "The scanner reads the uploaded tree, not its history, so a secret that was committed and later removed is not found.",
+        "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
+      ],
+      "name": "Source forge token committed in source",
+      "remediation": "Revoke the token at the forge, remove it from the file, and read it from the environment or a secret store instead. A forge token carries whatever the account could do, so revocation comes before cleanup.",
+      "rule_refs": [
+        "gitleaks.github-pat",
+        "gitleaks.github-fine-grained-pat",
+        "gitleaks.gitlab-pat"
+      ],
+      "source_version": "gitleaks-8.30.1"
+    },
+    "WK-037": {
+      "capability_refs": [
+        "CAP-WK-037-private-key"
+      ],
+      "cwe": [
+        "CWE-321"
+      ],
+      "description": "A file in the uploaded source contains a PEM private key block: a BEGIN header, a base64 body and an END footer. The finding names where it is and which rule matched, and never the value, a prefix of it or a decoded form.",
+      "evidence_predicates": [
+        "a rule in the pinned gitleaks rule set matched a file in the extracted source",
+        "the file and line the match was read from"
+      ],
+      "family": "secrets",
+      "id": "WK-037",
+      "limitations": [
+        "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
+        "The scanner reads the uploaded tree, not its history, so a secret that was committed and later removed is not found.",
+        "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
+      ],
+      "name": "Private key committed in source",
+      "remediation": "Treat the key as compromised, replace it at whatever it authenticates to, remove it from the file, and keep the replacement outside the repository.",
+      "rule_refs": [
+        "gitleaks.private-key"
+      ],
+      "source_version": "gitleaks-8.30.1"
     },
     "WK-039": {
       "capability_refs": [

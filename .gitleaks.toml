@@ -23,6 +23,12 @@ regexes = [
   # API_TOKEN to a monotone alphabet run, which is a test value by construction and not a credential shape.
   # Anchored, so this entry covers that exact value and nothing that merely contains it.
   '''^abcd1234efgh5678$''',
+  # Synthetic values the new secret fixtures hold (1.4). One anchored entry per value, never a pattern: a later
+  # synthetic credential gets its own entry here and none of these is widened.
+  '''^ghp_K7mQ2xR9tB4vL8nD3sF6hJ1wY5zA0cE2pGrT$''',
+  '''^github_pat_11ABCDEFG0123456789_aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0hJ3lM6nP9rS2tU5wX8zA1bD4eG7jK0mN3pQ6sT9vW2yZ5cF8hJ1$''',
+  '''^glpat-Qz7Xm2Rt9Bv4Ln8Ds6Fh$''',
+  '''^AIzaSyC4mQ7xR2tB9vL5nD8sF1hJ6wY3zA0pGrT$''',
 ]
 paths = [
   # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.
@@ -47,4 +53,7 @@ paths = [
   '''^rules/configuration/manifest\.json$''',
   '''^backend/tests/fixtures/registry-baseline\.json$''',
   '''^evaluation/datasets/express-config-corpus/sources\.digests\.json$''',
+  # A PEM block is a multi-line secret, so the private-key fixture is allowlisted by path rather than by value:
+  # the block is synthetic and cannot be a key. Two files, the positive run and the partial run.
+  '''^catalog/checks/CAP-WK-037-private-key/fixtures/(positive|partial)/settings\.py$''',
 ]

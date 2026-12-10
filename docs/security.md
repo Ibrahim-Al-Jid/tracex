@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 21 concepts, 41 capabilities, 5 supported capabilities.
-- 41 checks over 21 weaknesses, using 5 tools.
-- Support states: implemented 36, supported 5.
-- Languages: any 2, dockerfile 3, javascript 7, json 7, python 8, terraform 5, text 6, toml 1, typescript 7, yaml 4.
-- Ecosystems: npm 6, pypi 6, and 29 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 12.
+- 24 concepts, 46 capabilities, 5 supported capabilities.
+- 46 checks over 24 weaknesses, using 5 tools.
+- Support states: implemented 41, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 8, terraform 5, text 6, toml 1, typescript 7, yaml 4.
+- Ecosystems: npm 6, pypi 6, and 34 not tied to one ecosystem.
+- Tools: gitleaks 7, internal-checks 10, osv-scanner 2, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 40 CWEs named, 1 of 21 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 41 CWEs named, 1 of 24 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -211,6 +211,11 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-033-kubernetes-no-mounted-hostpath | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-033-kubernetes-no-privileged-containers | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-034-kubernetes-no-auto-mount-service-token | WK-034 | CWE-522 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-035-gcp-api-key | WK-035 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-github-fine-grained-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-github-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-gitlab-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
+| CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 
@@ -397,6 +402,37 @@ One entry per check, as its record states it. A limitation is what the check can
 - A Deployment that mounts the service account path in a container is reported by a separate condition of the same check. That finding does not prove automount coverage, and it is not this capability's evidence.
 - The near_miss fixture, a Pod that mounts a projected service account token explicitly with automounting off, is unverified: the probe run that settled the Pod and Deployment cases did not cover it. It stays marked unverified until it runs against the pinned binary, and this capability does not earn a state on an unverified near_miss.
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-035-gcp-api-key
+
+- Only the gcp-api-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- The pinned Gitleaks 8.30.1 configuration has no Azure storage account key rule, so Azure storage account keys are not detected by this capability; its azure-ad-client-secret rule matches a different credential.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+
+#### CAP-WK-036-github-fine-grained-pat
+
+- Only the github-fine-grained-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+
+#### CAP-WK-036-github-pat
+
+- Only the github-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+
+#### CAP-WK-036-gitlab-pat
+
+- Only the gitlab-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+
+#### CAP-WK-037-private-key
+
+- Only the private-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
 
 #### CAP-WK-039-aws-s3-block-public-acls
 

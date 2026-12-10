@@ -171,3 +171,25 @@ fixed by renumbering either side. One line per number, with what the Blueprint c
 - WK-031: the Blueprint calls it observed sensitive response exposure, a Phase 2 candidate. The catalogue's WK-031 is an administrative port open to any address (CWE-284), implemented as `CAP-WK-031-aws-ec2-no-public-ingress-sgr` and `CAP-WK-031-aws-ec2-no-public-ingress-acl`, and it is the concept the deleted WK-027 record described.
 - WK-032: the Blueprint calls it business invariant violation, a Phase 3 candidate. The catalogue has no WK-032 record: the number was reserved for a Terraform unencrypted-storage check that was dropped, and it stays reserved and unused.
 - WK-033, WK-034 and WK-039: the Blueprint's table ends at WK-032, so these numbers have no Blueprint row to disagree with. The catalogue defines them: a privileged container or a host filesystem mount (CWE-250), a pod that mounts a service account token it does not need (CWE-522), and a storage bucket readable by anyone (CWE-732).
+
+## Phase 5 step 1.4: the secret concepts, and what the sheet asked for that the tree does not carry (10 December 2026)
+
+Appended with the secret checks. Same rule as the sections above: what the decision sheet asked for and what ships are
+recorded here side by side, and a difference is written down rather than papered over.
+
+- WK-035 is the GCP API key only, not the three cloud providers the sheet lists. The pinned Gitleaks 8.30.1 rule set has
+  no Azure storage account key rule: its `azure-ad-client-secret` rule matches an Azure AD client secret, a different
+  credential, and using it for storage account keys would report the wrong thing. The AWS access key id is already
+  published under WK-025 by `CAP-WK-025-aws-access-token`, and a rule maps to one weakness in the registry, so WK-035
+  does not claim it. The capability's limitations say both things to the user.
+- WK-038 (a database connection URI carrying a user and a password) left step 1.4. The pinned rule set has no rule for a
+  connection URI: its only rules that match a URL with credentials are `curl-auth-user` (a `curl -u` argument) and
+  `sidekiq-sensitive-url` (one vendor's gem server). It becomes a rule we author in step 1.6, alongside the two image
+  rules, and its false-positive limits are documented there. The number stays reserved and no capability carries it.
+- The sheet's evidence row lists a digest of the matched value. The normaliser carries no digest and no redacted
+  reference: the observation holds the path, the line range, the rule id and an empty payload, and the identity string is
+  built from the path, the rule and the line. A digest is a stable fingerprint of a credential and nothing in the product
+  needs one, so the stricter shape ships. `backend/tests/test_gitleaks_secret_evidence.py` asserts the value, any prefix
+  or suffix of it, and a decoded form of the private key body are absent from the observation.
+- CWE-321 is read into the taxonomy for WK-037. MITRE allows the entry to map a real-world vulnerability and its page
+  does not state a status in the form `catalog/taxonomies/cwe.json` records, so the entry carries a note and no status.
