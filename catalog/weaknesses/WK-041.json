@@ -1,0 +1,29 @@
+{
+  "id": "WK-041",
+  "name": "Shell command built from request data",
+  "cwe": [
+    "CWE-78"
+  ],
+  "family": "injection",
+  "description": "A route handler builds a shell command out of request data and hands it to a process-spawning call, so the request decides what the shell runs.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+    "the flow check reported the process-spawning call the request data reached, with the line it is on",
+    "the handler-only rule was proved by two undecorated near-misses, a plain parameter and a plain request-property read, on which the flow check reported nothing"
+  ],
+  "rule_refs": [
+    "fc.python.shell-command-from-string"
+  ],
+  "capability_refs": [
+    "CAP-WK-041-shell-command-from-string"
+  ],
+  "remediation": "Do not build a command out of request data. Select from a fixed table of commands, or pass the value as one element of an argument list with no shell, and quote it for the shell only where a shell cannot be avoided.",
+  "limitations": [
+    "The flow is proved inside one function body only. A value that crosses a function call, comes back from a call, travels through a closure, a module-level name, a class field or another file is not followed, so a flow that leaves the handler is not reported.",
+    "Sources are the handler's own parameters, a read of a request property, and a local assigned from either. A value that reaches the handler through a framework hook, a decorator, a thread or a queue is not seen.",
+    "The check reads Python source. A command assembled in a template, a configuration file or a shell script the Python calls is not seen.",
+    "A handler is recognised by its route decorator. A handler registered by a table, a router object or a framework convention outside that list is not treated as a source. Two near-miss fixtures are that rule's evidence: a plain function taking a parameter and a plain function reading a request property, both building the same command at the same sink with no decorator, on neither of which the check reports anything.",
+    "A request property read through a method call, such as request.args.get(\"host\"), is not a source: the read has to be the property itself, as in request.args[\"host\"]. A value a helper call takes out of the request is not followed."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}
