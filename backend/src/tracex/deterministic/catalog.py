@@ -12,6 +12,7 @@ carries one of them is not read through a fallback. A check the engine does not 
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -137,12 +138,59 @@ def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
                 _load_rules(reg, f, root, check=folder.name)
 
 
+def derived_ro_binds(root: Path, entry: str, errors: list[str]) -> list[list[str]]:
+    """The files a tool's entry module imports from its own folder, as the binds the sandbox needs.
+
+    A reviewed tool's code is its own: the entry module and every module it imports from the same folder have to be
+    readable inside the sandbox, and listing them by hand made every new predicate module a config edit waiting to be
+    forgotten. A missing bind is not a wrong finding: the tool dies at import and the whole run is reported as a tool
+    failure, which is what happened when the first per-concept predicate landed. The list is computed from the imports
+    themselves, so a module the entry module imports is bound without being named anywhere, and it is sorted so the same
+    tree always produces the same binds.
+    """
+    entry_path = root / entry
+    if not entry_path.is_file():
+        errors.append(f"derive_ro_binds names a file that is not there: {entry}")
+        return []
+    folder = entry_path.parent
+    seen: set[str] = set()
+    pending = [entry_path]
+    while pending:
+        path = pending.pop()
+        rel = path.relative_to(root).as_posix()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:
+            errors.append(f"{rel}: cannot be parsed while deriving its binds")
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            for name in names:
+                candidate = folder / (name.split(".")[0] + ".py")
+                if candidate.is_file():
+                    pending.append(candidate)
+    return [[rel, "/work/checks/" + Path(rel).name] for rel in sorted(seen)]
+
+
 def load_registry(root: Path | None = None) -> Registry:
     root = root or repo_root()
     reg = Registry()
     reg.weaknesses = _json_dir(engine_root(root) / "weaknesses", reg.errors)
     tools_dir = engine_root(root) / "tools"
     reg.tools = _json_dir(tools_dir, reg.errors)
+    for tool in reg.tools.values():
+        # A tool that names its entry module has its binds derived from that module's imports, so the tool record never
+        # lists the files its own code is made of.
+        if tool.get("derive_ro_binds"):
+            tool["extra_ro_binds"] = derived_ro_binds(root, str(tool["derive_ro_binds"]), reg.errors)
     checks = engine_root(root) / "checks"
     if checks.is_dir():
         _load_check_folders(reg, checks, root)
