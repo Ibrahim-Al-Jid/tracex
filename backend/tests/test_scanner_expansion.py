@@ -36,10 +36,45 @@ def test_python_index_links_django_views_and_flask_handlers(tmp_path):
     (tmp_path / "app.py").write_text("from flask import Flask\napp = Flask(__name__)\n@app.get('/')\ndef home():\n    pass\n")
     files = [SnapshotFile(path.name, "", path.stat().st_size, "python") for path in tmp_path.iterdir()]
     indexed = index_snapshot(Snapshot(tmp_path, "", files, []), 10000)
-    assert "python-ast-1" in indexed.parser_version
+    assert "python-ast-2" in indexed.parser_version
     assert "django.urls" in indexed.summary()["external_modules"]
     routes = [edge for edge in indexed.edges if edge.relation == "handled_by"]
     assert len(routes) == 2 and all(edge.state == "resolved" for edge in routes)
+
+
+def test_python_index_follows_an_imported_router_a_url_rule_and_a_class_based_view(tmp_path):
+    """The three gaps the route-table family needs: a router imported from another module, `add_url_rule`, and a class.
+
+    A blueprint is normally built in one module and decorated with in another, a class-based view is mounted through
+    `as_view`, and both Flask and Django write routes as calls rather than decorators. Each of those used to produce no
+    route at all, which is invisible in a summary and fatal to a rule that asks whether a route has its guard.
+    """
+    (tmp_path / "blueprints.py").write_text("from flask import Blueprint\nbp = Blueprint('bp', __name__)\n")
+    (tmp_path / "views.py").write_text(
+        "from flask.views import MethodView\n"
+        "from blueprints import bp\n\n\n"
+        "class ItemView(MethodView):\n"
+        "    @bp.get('/items')\n"
+        "    def get(self):\n"
+        "        return ''\n")
+    (tmp_path / "app.py").write_text(
+        "from flask import Flask\n"
+        "from views import ItemView\n\n"
+        "app = Flask(__name__)\n"
+        "app.add_url_rule('/mounted', view_func=ItemView.as_view('mounted'))\n")
+    (tmp_path / "urls.py").write_text(
+        "from django.urls import path\n"
+        "from views import ItemView\n\n"
+        "urlpatterns = [path('django-items', ItemView.as_view())]\n")
+    files = [SnapshotFile(path.name, "", path.stat().st_size, "python") for path in tmp_path.iterdir()]
+    indexed = index_snapshot(Snapshot(tmp_path, "", files, []), 10000)
+    routes = {(entry.name, entry.path) for entry in indexed.symbols if entry.kind == "route"}
+    assert ("ItemView.get", "views.py") in routes
+    assert ("/mounted", "app.py") in routes
+    assert ("django.url", "urls.py") in routes
+    handled = [edge for edge in indexed.edges if edge.relation == "handled_by"]
+    assert len(handled) == 3, [edge for edge in handled]
+    assert all(edge.state == "resolved" for edge in handled), [edge for edge in handled]
 
 
 @needs_tools
