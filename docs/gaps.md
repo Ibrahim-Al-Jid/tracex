@@ -189,7 +189,9 @@ recorded here side by side, and a difference is written down rather than papered
 - The sheet's evidence row lists a digest of the matched value. The normaliser carries no digest and no redacted
   reference: the observation holds the path, the line range, the rule id and an empty payload, and the identity string is
   built from the path, the rule and the line. A digest is a stable fingerprint of a credential and nothing in the product
-  needs one, so the stricter shape ships. `backend/tests/test_gitleaks_secret_evidence.py` asserts the value, any prefix
+  needs one. The reason is not storage cost: a digest of the matched value lets someone test candidate secret values
+  offline, and a short or low-entropy secret is easy to guess, so the digest would be a guessing oracle. No digest is
+  stored, and the stricter shape ships. `backend/tests/test_gitleaks_secret_evidence.py` asserts the value, any prefix
   or suffix of it, and a decoded form of the private key body are absent from the observation.
 - CWE-321 is read into the taxonomy for WK-037. MITRE allows the entry to map a real-world vulnerability and its page
   does not state a status in the form `catalog/taxonomies/cwe.json` records, so the entry carries a note and no status.
@@ -222,3 +224,10 @@ What extending the snapshot would take, if that is the decision: fetch and pin O
 tool binds the snapshot into the sandbox, re-run the offline match for a fixture in each ecosystem, and check the licence
 policy covers the three exports the way it covers npm and PyPI. Until then no capability in those three claims a state it
 cannot demonstrate.
+
+- Go, cargo and maven are not catalogued at all in this step, not even as `implemented`. The readers exist in
+  `backend/src/tracex/modules/dependencies/lockfiles.py` and each one parses the layout the sheet names, but a capability
+  record has to name a rule the registry defines, and the only honest rule for these three is a matcher whose data is not
+  in the snapshot. The plan fails "an ecosystem claimed with no fixture lockfile that produces an advisory offline", so a
+  record with a not-proved limitation would still be a claim. They land when the snapshot carries them, which is the
+  decision above.
