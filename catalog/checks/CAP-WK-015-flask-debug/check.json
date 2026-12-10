@@ -19,7 +19,7 @@
       "flask"
     ]
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -31,5 +31,6 @@
   },
   "limitations": [
     "A Flask app starts its development server with debug explicitly enabled. Deployment configuration is outside this check."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-phase5-promotion-scans.md"
 }

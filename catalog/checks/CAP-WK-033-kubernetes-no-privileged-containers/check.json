@@ -21,7 +21,7 @@
     ],
     "not_applicable_reason": "no YAML file in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -34,5 +34,6 @@
   "limitations": [
     "This check reads the privileged flag. hostNetwork, hostPID and hostPath are separate checks, and the hostPath one is a capability of its own in this group.",
     "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-phase5-promotion-scans.md"
 }

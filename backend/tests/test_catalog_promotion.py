@@ -151,6 +151,9 @@ def test_new_earned_states_have_a_completed_corpus_and_applicable_benchmark() ->
     if not earned:
         assert not PHASE5_PROOF.exists(), "promotion evidence exists but no new state was earned"
         return
+    from tests.test_fixture_suite import PHASE5_PROMOTED
+
+    assert {cid for cid, cap in earned.items() if cap["support_state"] == "supported"} == PHASE5_PROMOTED
     records = json.loads(PHASE5_PROOF.read_text(encoding="utf-8"))
     assert set(records) == set(earned), "each new earned state must have a matching proof row"
     corpus = json.loads((ROOT / "docs/records/corpus/near-miss-baseline.json").read_text(encoding="utf-8"))
@@ -165,7 +168,10 @@ def test_new_earned_states_have_a_completed_corpus_and_applicable_benchmark() ->
             assert outcome["path"] == cap["fixtures"][kind], (cid, kind)
             assert outcome["tree_digest"] == _fixture_digest(cap, kind), (cid, kind)
             assert outcome["state"] == "completed" and outcome["reviewed_count"] > 0, (cid, kind)
-            assert outcome["own_rule_findings"] > 0 if kind == "positive" else outcome["own_rule_findings"] == 0
+            if kind == "positive":
+                assert outcome["own_rule_findings"] > 0, cid
+            else:
+                assert outcome["own_rule_findings"] == 0, (cid, kind)
             if cap["support_state"] == "supported" and kind == "positive":
                 assert outcome["own_rule_validated"] > 0, cid
         cwes = {cwe.removeprefix("CWE-") for cwe in REGISTRY.weaknesses[cap["weakness_id"]]["cwe"]}

@@ -21,7 +21,7 @@
     ],
     "not_applicable_reason": "no YAML file in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -34,5 +34,6 @@
   "limitations": [
     "The check reads hostPath volumes. A volume that reaches the host through a CSI driver or a privileged sidecar is not seen here.",
     "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-phase5-promotion-scans.md"
 }

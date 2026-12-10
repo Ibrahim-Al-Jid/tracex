@@ -5,7 +5,7 @@ been promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed W
 published `validated`, CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot,
 CAP-WK-025-aws-access-token on 7 December 2026, on its own rule, CAP-WK-017-npm-non-registry-dependency on
 7 December 2026, on its own check, and CAP-WK-016-cors-any-origin-credentials on 7 December 2026, on its own rule.
-Every other capability is still `implemented`, so its candidates stay at E2/`needs_review`. This test pins the exact
+Phase 5 adds fifteen more on recorded scan evidence. Every remaining capability is still `implemented`. This test pins the exact
 promoted set so a further promotion cannot happen silently: it fails, and whoever promotes a capability updates the
 record with it.
 """
@@ -29,6 +29,23 @@ PROMOTED = {"CAP-WK-001-express-session": "supported", "CAP-WK-002-pypi-lockfile
             "CAP-WK-025-aws-access-token": "supported", "CAP-WK-017-npm-non-registry-dependency": "supported",
             "CAP-WK-016-cors-any-origin-credentials": "supported"}
 
+PROMOTED.update({cap: "supported" for cap in (
+    "CAP-WK-014-django-cookie-httponly",
+    "CAP-WK-014-flask-cookie-httponly",
+    "CAP-WK-015-django-debug",
+    "CAP-WK-015-flask-debug",
+    "CAP-WK-027-kubernetes-use-specific-tags",
+    "CAP-WK-033-kubernetes-no-mounted-hostpath",
+    "CAP-WK-033-kubernetes-no-privileged-containers",
+    "CAP-WK-034-kubernetes-no-auto-mount-service-token",
+    "CAP-WK-035-gcp-api-key",
+    "CAP-WK-036-github-fine-grained-pat",
+    "CAP-WK-036-github-pat",
+    "CAP-WK-036-gitlab-pat",
+    "CAP-WK-037-private-key",
+    "CAP-WK-038-connection-uri-password",
+    "CAP-WK-039-aws-s3-block-public-acls",
+)})
 
 def test_the_promoted_set_is_exactly_this() -> None:
     states = _states()

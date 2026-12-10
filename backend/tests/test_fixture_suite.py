@@ -156,6 +156,27 @@ E3_PROVEN = {"CAP-WK-001-express-session", "CAP-WK-002-pypi-lockfile",
              "CAP-WK-025-aws-access-token", "CAP-WK-017-npm-non-registry-dependency",
              "CAP-WK-016-cors-any-origin-credentials"}
 
+# Named separately so an unproved state edit cannot opt itself into the promotion proof.
+PHASE5_PROMOTED = {
+    "CAP-WK-014-django-cookie-httponly",
+    "CAP-WK-014-flask-cookie-httponly",
+    "CAP-WK-015-django-debug",
+    "CAP-WK-015-flask-debug",
+    "CAP-WK-027-kubernetes-use-specific-tags",
+    "CAP-WK-033-kubernetes-no-mounted-hostpath",
+    "CAP-WK-033-kubernetes-no-privileged-containers",
+    "CAP-WK-034-kubernetes-no-auto-mount-service-token",
+    "CAP-WK-035-gcp-api-key",
+    "CAP-WK-036-github-fine-grained-pat",
+    "CAP-WK-036-github-pat",
+    "CAP-WK-036-gitlab-pat",
+    "CAP-WK-037-private-key",
+    "CAP-WK-038-connection-uri-password",
+    "CAP-WK-039-aws-s3-block-public-acls",
+}
+E3_PROVEN |= PHASE5_PROMOTED
+
+
 PARTIAL_BY_DESIGN = {
     ("CAP-WK-023-pypi-non-registry-dependency", "positive"): (
         "CAP-WK-002-pypi-lockfile",
@@ -169,6 +190,14 @@ def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, f
     cap = REGISTRY.capabilities[cap_id]
     with _database(pg_admin_url) as url:
         state, payload = run_fixture(url, tmp_path, fixture)
+        if cap_id in PHASE5_PROMOTED:
+            coverage, exact = completed_fixture_evidence(url, cap, payload)
+            assert any(row["state"] == "executed" and row["reviewed_count"] > 0 for row in coverage), cap_id
+            if kind == "positive":
+                assert any(row["validation_state"] == "validated" and row["validation"]["evidence_level"] == "E3"
+                           for row in exact), cap_id
+            else:
+                assert not exact, cap_id
     expected = "partial" if (cap_id, kind) in PARTIAL_BY_DESIGN else "completed"
     assert state == expected, payload.get("limitations")
     if expected == "partial":
@@ -205,3 +234,16 @@ def test_same_snapshot_gives_the_same_report(pg_admin_url, tmp_path, cap_id, kin
     assert s1 == s2
     assert parity_projection(p1) == parity_projection(p2)
     assert p1["snapshot_digest"] == p2["snapshot_digest"]
+
+
+@pytest.mark.parametrize("cap_id", sorted(PHASE5_PROMOTED))
+@pytest.mark.parametrize("kind", ["fixed", "near_miss"])
+def test_phase5_promotion_quiet_trees_are_actually_reviewed(pg_admin_url, tmp_path, cap_id, kind):
+    cap = REGISTRY.capabilities[cap_id]
+    with _database(pg_admin_url) as url:
+        state, payload = run_fixture(url, tmp_path, cap["fixtures"][kind])
+        coverage, exact = completed_fixture_evidence(url, cap, payload)
+    assert state == "completed", payload["limitations"]
+    assert any(row["state"] == "executed" and row["reviewed_count"] > 0 for row in coverage), cap_id
+    assert not exact, cap_id
+    assert not [row for row in payload["findings"] if row["weakness_id"] == cap["weakness_id"]], cap_id

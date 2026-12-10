@@ -20,7 +20,7 @@
       "reason": "the uploaded source has no files to scan"
     }
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "secret_path_rule_and_line_never_the_value"
   ],
@@ -41,5 +41,6 @@
     "Gitleaks skips lock files by a built-in path allowlist, so a connection URI in package-lock.json, yarn.lock or go.sum is never reported by this check.",
     "A match says a URI of this shape carries a string in the password position. It does not prove the credential is live, that it grants access to anything, or that the value is not a placeholder the allowlist did not name.",
     "The value is never carried into a finding, a report or a log: only the path, the line and the rule are, and the tool runs with --redact as the second lock on that door."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-phase5-promotion-scans.md"
 }

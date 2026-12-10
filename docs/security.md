@@ -159,13 +159,13 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 40 concepts, 65 capabilities, 5 supported capabilities.
+- 40 concepts, 65 capabilities, 20 supported capabilities.
 - 65 checks over 40 weaknesses, using 7 tools.
-- Support states: implemented 60, supported 5.
+- Support states: implemented 45, supported 20.
 - Languages: any 8, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
 - Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 51 not tied to one ecosystem.
 - Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
-- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
+- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-014-django-cookie-httponly, CAP-WK-014-flask-cookie-httponly, CAP-WK-015-django-debug, CAP-WK-015-flask-debug, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token, CAP-WK-027-kubernetes-use-specific-tags, CAP-WK-033-kubernetes-no-mounted-hostpath, CAP-WK-033-kubernetes-no-privileged-containers, CAP-WK-034-kubernetes-no-auto-mount-service-token, CAP-WK-035-gcp-api-key, CAP-WK-036-github-fine-grained-pat, CAP-WK-036-github-pat, CAP-WK-036-gitlab-pat, CAP-WK-037-private-key, CAP-WK-038-connection-uri-password, CAP-WK-039-aws-s3-block-public-acls.
 - Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 40 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
@@ -182,12 +182,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-002-yarn-lockfile | WK-002 | CWE-1395 | yaml | yarn | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-003-npm-lifecycle-script | WK-003 | CWE-829, CWE-1104 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
 | CAP-WK-003-npm-unpinned-range | WK-003 | CWE-829, CWE-1104 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
-| CAP-WK-014-django-cookie-httponly | WK-014 | CWE-1004 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-014-django-cookie-httponly | WK-014 | CWE-1004 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-014-express-session-httponly | WK-014 | CWE-1004 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-014-flask-cookie-httponly | WK-014 | CWE-1004 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-015-django-debug | WK-015 | CWE-215 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-014-flask-cookie-httponly | WK-014 | CWE-1004 | python | flask | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-015-django-debug | WK-015 | CWE-215 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-015-errorhandler-unconditional | WK-015 | CWE-215 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-015-flask-debug | WK-015 | CWE-215 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-015-flask-debug | WK-015 | CWE-215 | python | flask | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-016-cors-any-origin-credentials | WK-016 | CWE-942 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-016-django-cors | WK-016 | CWE-942 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-016-fastify-cors | WK-016 | CWE-942 | javascript, typescript | fastify | semgrep 1.187.0 | implemented | no | file_and_line_locator |
@@ -206,23 +206,23 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-025-generic-api-key | WK-025 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | CWE-250 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-027-dockerfile-use-specific-tags | WK-027 | CWE-1104 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-027-kubernetes-use-specific-tags | WK-027 | CWE-1104 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-027-kubernetes-use-specific-tags | WK-027 | CWE-1104 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
 | CAP-WK-028-dockerfile-remote-add | WK-028 | CWE-829 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-029-dockerfile-download-execute | WK-029 | CWE-494 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-030-aws-ecs-no-plaintext-secrets | WK-030 | CWE-798 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-030-dockerfile-do-not-pass-secrets | WK-030 | CWE-798 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-031-aws-ec2-no-public-ingress-acl | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-031-aws-ec2-no-public-ingress-sgr | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-033-kubernetes-no-mounted-hostpath | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-033-kubernetes-no-privileged-containers | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-034-kubernetes-no-auto-mount-service-token | WK-034 | CWE-522 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-035-gcp-api-key | WK-035 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
-| CAP-WK-036-github-fine-grained-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
-| CAP-WK-036-github-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
-| CAP-WK-036-gitlab-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
-| CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
-| CAP-WK-038-connection-uri-password | WK-038 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
-| CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-033-kubernetes-no-mounted-hostpath | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-033-kubernetes-no-privileged-containers | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-034-kubernetes-no-auto-mount-service-token | WK-034 | CWE-522 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-035-gcp-api-key | WK-035 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-github-fine-grained-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-github-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-gitlab-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-038-connection-uri-password | WK-038 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | supported | yes | file_and_line_locator |
 | CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-042-code-evaluated-from-value | WK-042 | CWE-95 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |

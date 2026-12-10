@@ -21,7 +21,7 @@
     ],
     "not_applicable_reason": "no Terraform file in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -34,5 +34,6 @@
   "limitations": [
     "This check reads block_public_acls only. The other three settings of the same resource are read by checks this capability does not ship, so a bucket with one of them off is not a finding here.",
     "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-phase5-promotion-scans.md"
 }

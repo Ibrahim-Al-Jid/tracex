@@ -21,6 +21,12 @@ counts. This is an external measurement, not a substitute for the capability's o
 cases, the record lists no OWASP categories and uses the fixture proofs and measured near-miss corpus. An unrelated
 benchmark number does not count as evidence.
 
+## 10 December 2026: Phase 5 promotion pass
+
+Fifteen more capabilities now publish `validated` findings, bringing the total to twenty. The
+[run record](../records/live-runs/2026-12-10-phase5-promotion-scans.md) lists all fifteen and links the exact fixture
+and corpus proof for each. The original five and their earlier evidence are recorded below.
+
 ## What moved
 
 `CAP-WK-001-express-session` went from `implemented` to `supported` (`catalog/checks/CAP-WK-001-express-session/check.json`).
