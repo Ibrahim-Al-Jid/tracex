@@ -68,6 +68,16 @@ def test_terms_the_catalogue_does_not_accept_are_refused(tmp_path: Path, row: di
     assert any(expected in e for e in errors), errors
 
 
+def test_first_party_is_refused_when_the_row_names_a_source_that_is_not_this_repository(tmp_path: Path) -> None:
+    """The family is a claim that this repository wrote the rule, so the row has to say so by naming the tree root."""
+    tree(tmp_path, licence_rows=[
+        licence_row("catalog/checks/CAP-WK-001-test/rules/test-rule.yml"),
+        licence_row("catalog/checks/CAP-WK-001-test/rules/gitleaks.toml",
+                    source="https://github.com/someone/some-rules")])
+    errors = load_registry(tmp_path).errors
+    assert any("is first_party and names source" in e and "not this repository" in e for e in errors), errors
+
+
 def test_copyleft_is_accepted_when_the_rule_does_not_ship(tmp_path: Path) -> None:
     tree(tmp_path, licence_rows=[
         licence_row("catalog/checks/CAP-WK-001-test/rules/test-rule.yml"),

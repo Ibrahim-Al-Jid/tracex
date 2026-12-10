@@ -34,12 +34,21 @@ def digest(path: Path) -> str:
 
 def licence_row(path: str, **extra: object) -> dict:
     """One licence register row, first-party unless a test says otherwise."""
-    row = {"rule_file": path, "source": "TraceX (this repository)", "source_url": "this repository",
+    row = {"rule_file": path, "source": ".", "source_url": "this repository",
            "licence": "LicenseRef-TraceX", "family": "first_party", "modified": False, "ships": True,
            "notice": None, "reviewed_by": "TraceX-authored: no third-party licence to review",
            "reviewed_at": "2026-12-10"}
     row.update(extra)
     return row
+
+
+def write_register(root: Path, rows: list[dict] | None = None) -> None:
+    """Write a licence register covering every rule file the tree holds, unless a test supplies its own rows."""
+    if rows is None:
+        rows = [licence_row(path.relative_to(root).as_posix())
+                for path in sorted((root / "catalog" / "checks").glob("*/rules/*")) if path.is_file()]
+    (root / "catalog" / "licence.json").write_text(json.dumps({"schema": 1, "rules": rows}, indent=2),
+                                                   encoding="utf-8")
 
 
 def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None = None,

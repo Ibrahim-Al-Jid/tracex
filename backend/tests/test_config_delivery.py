@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.rule_integrity_tree import RULE, TOML, digest, tree
+from tests.rule_integrity_tree import RULE, TOML, digest, tree, write_register
 
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.failure import ToolFailure
@@ -67,6 +67,7 @@ def _registry_with_two_checks(root: Path, first: str, second: str) -> object:
         "capability_refs": ["CAP-WK-001-test", "CAP-WK-001-test-two"],
         "rule_refs": ["tracex.wk-001.test-rule", "tracex.wk-001.test-rule-two"], "cwe": ["CWE-614"]}),
         encoding="utf-8")
+    write_register(root)  # both folders' rule and config files, so the licence register covers them
     return load_registry(root)
 
 

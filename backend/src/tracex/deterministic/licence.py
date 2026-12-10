@@ -9,7 +9,9 @@ arriving without its licence being read; the other two stop a rule shipping unde
 
 ``first_party`` is the family for the rules this project writes: there is no third-party licence to read and no
 attribution to carry, and calling such a rule ``permissive`` would describe terms nobody granted. It is the one family
-the sheet that specified this step did not name, because the sheet was written for rules taken from elsewhere.
+the sheet that specified this step did not name, because the sheet was written for rules taken from elsewhere, and it is
+guarded: a first_party row has to name this repository (``.``) as its source, so a rule copied from somewhere else
+cannot claim the family.
 """
 
 from __future__ import annotations
@@ -24,6 +26,10 @@ LICENCE_FILE = "licence.json"
 
 #: The families a row may name. ``first_party`` is this project's own rules; ``unknown`` is a licence nobody has read.
 FAMILIES = ("permissive", "weak_copyleft", "copyleft", "public_domain", "unknown", "first_party")
+
+#: The only source a first_party row may name: the repository root, as a path in the tree. A rule copied from elsewhere
+#: keeps its real source and its real licence, so the family cannot be claimed by writing first_party next to a URL.
+FIRST_PARTY_SOURCE = "."
 
 REQUIRED_FIELDS = ("rule_file", "source", "source_url", "licence", "family", "modified", "ships", "notice",
                    "reviewed_by", "reviewed_at")
@@ -92,6 +98,9 @@ def _row(entry: object, where: str, errors: list[str]) -> Row | None:
         errors.append(f"{where}: {entry['rule_file']} ships under {entry['licence']}, whose family is copyleft")
     if entry["ships"] and entry["licence"].strip().lower() == "unknown":
         errors.append(f"{where}: {entry['rule_file']} ships with licence unknown")
+    if entry["family"] == "first_party" and entry["source"].strip() != FIRST_PARTY_SOURCE:
+        errors.append(f"{where}: {entry['rule_file']} is first_party and names source {entry['source']!r}, "
+                      f"which is not this repository ({FIRST_PARTY_SOURCE!r})")
     return Row(**{name: entry[name] for name in REQUIRED_FIELDS})
 
 

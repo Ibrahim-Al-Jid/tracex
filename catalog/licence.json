@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "comment": "One row per rule or config file a check folder owns, keyed by the file's path in the repository. The registry refuses a rule file with no row, a row whose licence is unknown while it ships, and a row whose family is copyleft while it ships. licence is an SPDX identifier or unknown; family is permissive, weak_copyleft, copyleft, public_domain, unknown, or first_party for the rules this project writes itself; notice is the exact attribution text the licence requires, if any; ships says whether the file is in the catalogue that goes to users. The report's data line is derived from the family, not written by hand.",
+  "comment": "One row per rule or config file a check folder owns, keyed by the file's path in the repository. The registry refuses a rule file with no row, a row whose licence is unknown while it ships, and a row whose family is copyleft while it ships. licence is an SPDX identifier or unknown; family is permissive, weak_copyleft, copyleft, public_domain, unknown, or first_party for the rules this project writes itself, whose source must be the repository root (.); notice is the exact attribution text the licence requires, if any; ships says whether the file is in the catalogue that goes to users. The report's data line is derived from the family, not written by hand.",
   "rules": [
     {
       "rule_file": "catalog/checks/CAP-WK-001-django-cookie-secure/rules/wk-001-django-cookie-secure.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -16,7 +16,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-001-express-session/rules/wk-001-session-cookie-secure.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -28,7 +28,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-001-flask-cookie-secure/rules/wk-001-flask-cookie-secure.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -40,7 +40,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-014-django-cookie-httponly/rules/wk-014-django-cookie-httponly.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -52,7 +52,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-014-express-session-httponly/rules/wk-014-session-cookie-httponly.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -64,7 +64,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-014-flask-cookie-httponly/rules/wk-014-flask-cookie-httponly.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -76,7 +76,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-015-django-debug/rules/wk-015-django-debug.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -88,7 +88,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-015-errorhandler-unconditional/rules/wk-015-errorhandler-unconditional.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -100,7 +100,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-015-flask-debug/rules/wk-015-flask-debug.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -112,7 +112,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-016-cors-any-origin-credentials/rules/wk-016-cors-reflect-with-credentials.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -124,7 +124,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-016-django-cors/rules/wk-016-django-cors.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -136,7 +136,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-016-fastify-cors/rules/wk-016-fastify-cors.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -148,7 +148,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-016-flask-cors/rules/wk-016-flask-cors.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -160,7 +160,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-016-koa-cors/rules/wk-016-koa-cors.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -172,7 +172,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-016-nestjs-cors/rules/wk-016-nestjs-cors.yml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -184,7 +184,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -196,7 +196,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-025-generic-api-key/rules/gitleaks.toml",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",
@@ -208,7 +208,7 @@
     },
     {
       "rule_file": "catalog/checks/CAP-WK-026-dockerfile-root-user/rules/.trivyignore",
-      "source": "TraceX (this repository)",
+      "source": ".",
       "source_url": "this repository",
       "licence": "LicenseRef-TraceX",
       "family": "first_party",

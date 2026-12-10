@@ -165,6 +165,14 @@ def test_a_toml_config_changes_the_digest_a_cache_keys_on(repo_copy: Path) -> No
     before = capability_digest(load_registry(repo_copy), cap, repo_copy)
     (folder / "gitleaks.toml").write_text("[allowlist]\ndescription = 'x'\n", encoding="utf-8")
     _edit(_record(repo_copy, cap), lambda d: d["rules"].update({"gitleaks.toml": "sha256:" + file_sha256(folder / "gitleaks.toml")}))
+    # A new rule file needs its licence row as well, or the registry refuses the tree before the digest is read.
+    register = repo_copy / "catalog" / "licence.json"
+    document = json.loads(register.read_text(encoding="utf-8"))
+    document["rules"].append({"rule_file": f"catalog/checks/{cap}/rules/gitleaks.toml", "source": ".",
+                              "source_url": "this repository", "licence": "LicenseRef-TraceX",
+                              "family": "first_party", "modified": False, "ships": True, "notice": None,
+                              "reviewed_by": "test", "reviewed_at": "2026-12-10"})
+    register.write_text(json.dumps(document, indent=2), encoding="utf-8")
     assert load_registry(repo_copy).errors == []
     after = capability_digest(load_registry(repo_copy), cap, repo_copy)
     assert after != before
