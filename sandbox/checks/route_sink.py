@@ -84,13 +84,36 @@ def _request_property(node: ast.AST, concept: Concept) -> bool:
             and isinstance(node.value, ast.Name) and node.value.id in REQUEST_OBJECTS)
 
 
-def _call_name(node: ast.Call) -> str | None:
+def _dotted(node: ast.AST) -> str | None:
+    """``subprocess.run`` for an attribute chain of names, ``None`` for anything computed."""
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    parts.append(node.id)
+    return ".".join(reversed(parts))
+
+
+def _call_names(node: ast.Call) -> set[str]:
+    """The names a call answers to: its bare name and, where it is written that way, its dotted name.
+
+    A concept lists the form it means. ``shlex.quote`` and ``urllib.parse.quote`` share the bare name ``quote``, so a
+    sanitiser list written with bare names would silence a shell concept on an unrelated URL encoder, which is a false
+    negative in the direction that matters. The dotted name is offered so a concept can say exactly what it means, and
+    the bare name stays for a concept that genuinely means any call of that name.
+    """
     func = node.func
+    names: set[str] = set()
     if isinstance(func, ast.Name):
-        return func.id
-    if isinstance(func, ast.Attribute):
-        return func.attr
-    return None
+        names.add(func.id)
+    elif isinstance(func, ast.Attribute):
+        names.add(func.attr)
+        dotted = _dotted(func)
+        if dotted is not None:
+            names.add(dotted)
+    return names
 
 
 def _is_tainted(node: ast.AST, tainted: set[str], concept: Concept) -> bool:
@@ -99,6 +122,11 @@ def _is_tainted(node: ast.AST, tainted: set[str], concept: Concept) -> bool:
         return node.id in tainted
     if _request_property(node, concept):
         return True
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        # A value put into a container is still that value: ``run(["ping", host])`` carries the request data too.
+        return any(_is_tainted(element, tainted, concept) for element in node.elts)
+    if isinstance(node, ast.Dict):
+        return any(_is_tainted(v, tainted, concept) for v in node.values if v is not None)
     if isinstance(node, ast.Subscript):
         # ``request.args["cmd"]`` and ``request.json["path"]``: reading into a request property is still the request.
         return _is_tainted(node.value, tainted, concept)
@@ -109,10 +137,10 @@ def _is_tainted(node: ast.AST, tainted: set[str], concept: Concept) -> bool:
     if isinstance(node, ast.FormattedValue):
         return _is_tainted(node.value, tainted, concept)
     if isinstance(node, ast.Call):
-        name = _call_name(node)
-        if name in concept.sanitisers:
+        names = _call_names(node)
+        if names & concept.sanitisers:
             return False
-        if name in BUILDERS or name is None:
+        if names & BUILDERS or not names:
             args = list(node.args) + [kw.value for kw in node.keywords]
             return any(_is_tainted(arg, tainted, concept) for arg in args)
     return False
@@ -158,10 +186,11 @@ def reach(source: str, concept: Concept, *, filename: str = "<source>") -> list[
                 if _is_tainted(node.value, tainted, concept) and isinstance(node.target, ast.Name):
                     tainted.add(node.target.id)
                 continue
-            if isinstance(node, ast.Call) and _call_name(node) in concept.sink_calls:
+            if isinstance(node, ast.Call) and (_call_names(node) & concept.sink_calls):
                 args = list(node.args) + [kw.value for kw in node.keywords]
                 if any(_is_tainted(arg, tainted, concept) for arg in args):
-                    found.append(Reach(function=handler.name, sink=_call_name(node) or "", line=node.lineno,
-                                       column=node.col_offset))
+                    names = _call_names(node)
+                    sink = min(names & concept.sink_calls)
+                    found.append(Reach(function=handler.name, sink=sink, line=node.lineno, column=node.col_offset))
     found.sort(key=lambda r: (r.line, r.column))
     return found

@@ -36,7 +36,7 @@ CONCEPT = Concept(
     weakness_id="WK-900",
     sink_calls=frozenset({"run", "call", "execute"}),
     source_properties=frozenset({"args", "form", "json", "data", "values"}),
-    sanitisers=frozenset({"shlex_quote", "escape"}),
+    sanitisers=frozenset({"shlex_quote", "shlex.quote", "escape"}),
 )
 
 
@@ -152,6 +152,61 @@ def handler(command):
     print(command)
 """
     assert _reaches(source) == []
+
+
+def test_a_value_inside_a_container_is_still_the_source() -> None:
+    source = """
+@app.route("/run")
+def handler():
+    subprocess.run(["ping", "-c", "1", request.args["host"]], shell=False)
+"""
+    assert _reaches(source) == [("handler", "run", 4)]
+
+
+def test_a_sanitiser_named_dotted_breaks_the_flow_and_a_lookalike_does_not() -> None:
+    """``shlex.quote`` cleans a shell argument; ``urllib.parse.quote`` percent-encodes a URL and cleans nothing here.
+
+    Both answer to the bare name ``quote``, which is why a concept may name a sanitiser by its dotted name: written
+    with bare names, the URL encoder would silence the shell concept, and that is a false negative in the direction
+    that matters.
+    """
+    sanitised = """
+import shlex
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + shlex.quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(sanitised) == []
+    lookalike = """
+from urllib.parse import quote
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(lookalike) == [("handler", "run", 6)]
+
+
+def test_a_concept_that_names_a_dotted_sink_ignores_another_calls_bare_name() -> None:
+    concept = Concept(
+        id="test.dotted-sink",
+        weakness_id="WK-901",
+        sink_calls=frozenset({"subprocess.run"}),
+        source_properties=frozenset({"args"}),
+    )
+    other = """
+@app.route("/run")
+def handler():
+    client.run(request.args["cmd"])
+"""
+    assert reach(other, concept) == []
+    dotted = """
+@app.route("/run")
+def handler():
+    subprocess.run(request.args["cmd"], shell=True)
+"""
+    assert [(r.sink, r.line) for r in reach(dotted, concept)] == [("subprocess.run", 4)]
 
 
 def test_source_that_does_not_parse_raises_rather_than_guessing() -> None:
