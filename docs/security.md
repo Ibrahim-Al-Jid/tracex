@@ -566,6 +566,35 @@ One entry per check, as its record states it. A limitation is what the check can
 
 <!-- /generated: coverage-matrix -->
 
+## What a reviewed check can read inside the sandbox
+
+A reviewed check runs in a namespace that holds the snapshot, an output directory, the pinned tool, and the files the
+check's own record says it needs. Everything it reads is bound read-only; nothing in the namespace is the worker's
+credentials or its network.
+
+The files a check's own code is made of are bound from the check's record in `catalog/tools/`. The record names the module
+the check starts from (`derive_ro_binds`, for the flow checks `sandbox/checks/flow_checks.py`), and the list of binds is
+computed when the registry loads from what that module imports from its own folder, transitively and sorted. Two
+consequences a reader should rely on:
+
+- **Only files under `sandbox/checks` are ever bound this way.** The entry module's own folder is the whole reach of the
+  derivation, so a predicate module added beside the others is bound and a path outside that folder is not.
+- **A request cannot widen the list.** The binds come from the reviewed record, read again by the runner in
+  `sandbox/runner/runner.py` before it mounts anything. A run request carries the targets to scan, never the mounts, so a
+  caller has no field in which to ask for another file.
+
+At the current head the flow checks bind eight files: `sandbox/checks/flow_checks.py` and the seven modules beside it
+(`authz_role.py`, `entry_guard.py`, `file_read.py`, `object_loader.py`, `route_sink.py`, `upload_path.py`,
+`value_flow.py`). The internal checks bind one, `sandbox/checks/internal_checks.py`. The other tools bind no code at all:
+semgrep, gitleaks and trivy read the rule packs the dispatcher mounts, and osv-scanner reads the pinned advisory snapshot
+at `catalog/advisories/osv-snapshot`.
+
+The list is derived rather than written out because a hand-written one fails quietly in the worst way: a new predicate
+module lands, the record still names the old files, the check dies at import, and the run reports the check as a tool
+failure instead of reporting a finding. That is what happened when WK-046's predicate arrived. A test holds the runner's
+derivation and the registry's to the same answer, so the two cannot drift apart.
+
+
 ## Tool and capability coverage
 
 The current registry is in `catalog/checks/`, one folder per check. In addition to Express and npm, it contains a PyPI advisory check
