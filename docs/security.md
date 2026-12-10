@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 33 concepts, 58 capabilities, 5 supported capabilities.
-- 58 checks over 33 weaknesses, using 6 tools.
-- Support states: implemented 53, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 17, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 44 not tied to one ecosystem.
-- Tools: flow-checks 9, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 34 concepts, 59 capabilities, 5 supported capabilities.
+- 59 checks over 34 weaknesses, using 6 tools.
+- Support states: implemented 54, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 18, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 45 not tied to one ecosystem.
+- Tools: flow-checks 10, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 9 of 33 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 10 of 34 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -230,6 +230,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-052-request-url-outbound | WK-052 | CWE-918 (#22) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -563,6 +564,16 @@ One entry per check, as its record states it. A limitation is what the check can
 - The test has to speak of a role, a permission or a privilege, by a name or a string literal that says so. A request-supplied value compared against a constant under a name that does not say so is not reported.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - Two near-miss fixtures are the evidence for the narrowing, named for it: near_miss/renders.py compares a request role in a branch that only renders a page, and near_miss/not_a_role.py compares a request value that is a sort order, and the check reports nothing on either.
+
+#### CAP-WK-052-request-url-outbound
+
+- The check reads the URL argument and only that: the first positional argument of the outbound call. A request value passed beside the URL - a query parameter, a body, a header - is not a flow, because the request does not choose where the call goes.
+- The outbound calls are the ones the concept names: the requests and httpx verb functions, urllib.request.urlopen, urllib.request.Request and urlretrieve. A call issued through a session object, session.get(...), is not read, because a bare get would match any object that happens to have that method; and requests.request(method, url) is not read, because its URL is the second argument rather than the first.
+- A URL validated against a host allow-list before the call is still reported. The check reads where the URL came from, and no validation is recognised as a sanitiser for this concept, so this is a false positive on a real safe shape, accepted in exchange for not reading validation the rule cannot verify.
+- A URL built by a call this rule does not name is not followed, so a destination assembled by an unlisted helper is not reported.
+- The check does not know whether the destination is internal. Any URL taken from the request is reported, whether it points inside the network or at a public service.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/table.py takes the URL from a fixed table the request only picks a key from, and the check reports nothing on it.
 
 <!-- /generated: coverage-matrix -->
 

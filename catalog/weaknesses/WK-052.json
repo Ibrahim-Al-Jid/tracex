@@ -1,0 +1,28 @@
+{
+  "id": "WK-052",
+  "name": "outbound request to a URL taken from request data",
+  "cwe": [
+    "CWE-918"
+  ],
+  "family": "injection",
+  "description": "A route handler issues an outbound request to a URL that is request data, or built from it, so the caller decides where the server connects. The check reports the outbound call whose URL argument is a request value or a value built from one.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+    "the flow check reported the outbound call whose URL argument carries request data, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.request-url-outbound"
+  ],
+  "capability_refs": [
+    "CAP-WK-052-request-url-outbound"
+  ],
+  "remediation": "Do not take the destination from the request. Map a request-supplied identifier onto a fixed set of URLs, or resolve the URL and refuse any host that is not on an allow-list, before the call is made.",
+  "limitations": [
+    "The check reads the URL argument, the first positional argument of the outbound call, and nothing else in it: a request value passed as a query parameter or a body is not a flow.",
+    "A URL validated against a host allow-list before the call is still reported: no validation is recognised as a sanitiser for this concept.",
+    "A call issued through a session object is not read, and neither is requests.request(method, url), whose URL is the second argument.",
+    "A URL built by a call the rule does not name is not followed, so a destination assembled by an unlisted helper is not reported.",
+    "The check does not know whether the destination is internal: any URL taken from the request is reported."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

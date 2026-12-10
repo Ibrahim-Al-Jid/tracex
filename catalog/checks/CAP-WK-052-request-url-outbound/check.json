@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-052-request-url-outbound",
+  "version": "1",
+  "weakness_id": "WK-052",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.request-url-outbound",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reads the URL argument and only that: the first positional argument of the outbound call. A request value passed beside the URL - a query parameter, a body, a header - is not a flow, because the request does not choose where the call goes.",
+    "The outbound calls are the ones the concept names: the requests and httpx verb functions, urllib.request.urlopen, urllib.request.Request and urlretrieve. A call issued through a session object, session.get(...), is not read, because a bare get would match any object that happens to have that method; and requests.request(method, url) is not read, because its URL is the second argument rather than the first.",
+    "A URL validated against a host allow-list before the call is still reported. The check reads where the URL came from, and no validation is recognised as a sanitiser for this concept, so this is a false positive on a real safe shape, accepted in exchange for not reading validation the rule cannot verify.",
+    "A URL built by a call this rule does not name is not followed, so a destination assembled by an unlisted helper is not reported.",
+    "The check does not know whether the destination is internal. Any URL taken from the request is reported, whether it points inside the network or at a public service.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+    "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/table.py takes the URL from a fixed table the request only picks a key from, and the check reports nothing on it."
+  ]
+}

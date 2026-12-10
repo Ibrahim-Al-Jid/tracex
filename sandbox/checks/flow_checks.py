@@ -81,6 +81,24 @@ CONCEPTS: tuple[Concept, ...] = (
         # context it lands in, so it is not a flow; a JSON response is not a sink here, because the value is data there.
         sanitisers=frozenset({"escape", "markupsafe.escape", "html.escape", "clean", "bleach.clean"}),
     ),
+    Concept(
+        id="fc.python.request-url-outbound",
+        weakness_id="WK-052",
+        sink_calls=frozenset({
+            "requests.get", "requests.post", "requests.put", "requests.patch", "requests.delete", "requests.head",
+            "requests.options", "httpx.get", "httpx.post", "httpx.put", "httpx.patch", "httpx.delete", "httpx.head",
+            "httpx.options", "urllib.request.urlopen", "urllib.request.Request", "urlopen", "urlretrieve",
+        }),
+        source_properties=REQUEST_PROPERTIES,
+        # No sanitiser: an allow-list check before the call is a gate, not a value transform, and this predicate reads
+        # value flow only. The record states that cost rather than pretending the check sees the gate.
+        sanitisers=frozenset(),
+        # The URL is the dangerous argument and it is the first one, so a request value passed beside it as a query
+        # parameter or a body is the safe form rather than a flow. Dotted sinks only: a bare ``get`` would match any
+        # object that happens to have that method, and requests.request(method, url) is left out because its URL is the
+        # second argument, which a position cannot express.
+        sink_argument=0,
+    ),
 )
 
 
