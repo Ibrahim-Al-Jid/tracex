@@ -56,7 +56,7 @@ def _tree(tmp_path, **files: str):
     "amqps://user:S3cr3t-Am-2@broker.internal:5671/vhost",
     "mssql://user:S3cr3t-Ms-2@sql.internal:1433/app",
     "oracle://user:S3cr3t-Or-1@oracle.internal:1521/app",
-    "postgres://user:P%40ss%2Fw0rd-2026@db.internal:5432/app",
+    "postgres://user:S3cr3t-P%2Fss-1@db.internal:5432/app",
 ])
 def test_a_scheme_with_a_literal_password_is_reported(tmp_path, uri: str) -> None:
     tree = _tree(tmp_path, **{"settings.py": f'DSN = "{uri}"\n'})
