@@ -15,3 +15,9 @@ RUN sh -c "$(curl -fsSL https://example.invalid/install.sh)"
 RUN curl -fsSL -o /tmp/install.sh https://example.invalid/install.sh \
     && chmod +x /tmp/install.sh \
     && /tmp/install.sh
+
+# A download written under the name the URL carries, then that file run by a relative path.
+RUN curl -fsSLO https://example.invalid/i.sh && ./i.sh
+
+# A download written to a bare name, then the same name handed to a shell.
+RUN curl -fsSL https://example.invalid/i.sh -o i.sh && sh i.sh

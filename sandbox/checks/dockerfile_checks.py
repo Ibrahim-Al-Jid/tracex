@@ -13,9 +13,11 @@ Output: {"results": [{check_id, path, start, end}], "scanned": [paths], "parse_e
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DOCKERFILE_NAME = "Dockerfile"
 SKIP_DIRS = {"node_modules", ".git"}
@@ -189,36 +191,66 @@ def _substitutions(command: str) -> list[str]:
     return bodies
 
 
-def _download(command: str) -> tuple[str, str | None] | None:
-    """(url, destination) for a curl or wget in this command, or None. A destination of None means stdout."""
+def _file_key(path: str) -> str:
+    """The name two paths share when they name one file: a bare name and ./name are the same file."""
+    return posixpath.normpath(path)
+
+
+def _remote_name(url: str) -> str:
+    """The file curl -O writes for this URL: the last segment of its path, empty when the path names no file."""
+    return posixpath.basename(urlsplit(url).path)
+
+
+def _download(command: str) -> tuple[str, set[str]] | None:
+    """(url, files) for a curl or wget in this command, or None. An empty file set means the body goes to stdout.
+
+    The files are the destinations the downloader itself writes, resolved the way it resolves them: a short option
+    cluster carries its own value (``-fsSLo out.sh``, ``-qO-``), and curl's ``-O`` names each file after the basename of
+    the URL it was given rather than writing the body to stdout.
+    """
     words = _tokens(command)
     while words and "=" in words[0] and not words[0].startswith("-"):
         words.pop(0)  # an inline environment assignment in front of the program
     if not words or _program(words[0]) not in DOWNLOADERS:
         return None
     program = _program(words[0])
-    url = next((word for word in words[1:] if REMOTE_SCHEME.match(word)), None)
-    if url is None:
+    urls = [word for word in words[1:] if REMOTE_SCHEME.match(word)]
+    if not urls:
         return None
+    remote_name = False
     destination: str | None = None
     for position, word in enumerate(words[1:], 1):
         following = words[position + 1] if position + 1 < len(words) else ""
         if program == "curl":
-            if word in ("-o", "--output") and following:
-                destination = following
-            elif word.startswith("--output="):
-                destination = word.split("=", 1)[1]
-            elif word in ("-O", "--remote-name"):
-                destination = "<remote-name>"
+            if word.startswith("--"):
+                name, _, value = word.partition("=")
+                if name == "--output":
+                    destination = value or following or None
+                elif name == "--remote-name":
+                    remote_name = True
+            elif word.startswith("-") and len(word) > 1:
+                cluster = word[1:]
+                if "o" in cluster:
+                    destination = cluster.split("o", 1)[1] or following or None
+                if "O" in cluster:
+                    remote_name = True
         else:
-            if word in ("-O", "--output-document") and following:
-                destination = None if following == "-" else following
-            elif word.startswith("--output-document="):
-                value = word.split("=", 1)[1]
-                destination = None if value == "-" else value
-            elif word == "-O-":
-                destination = None
-    return url, destination
+            if word.startswith("--"):
+                name, _, value = word.partition("=")
+                if name == "--output-document":
+                    document = value or following
+                    destination = None if document == "-" else (document or None)
+            elif word.startswith("-") and len(word) > 1:
+                cluster = word[1:]
+                if "O" in cluster:
+                    document = cluster.split("O", 1)[1] or following
+                    destination = None if document == "-" else (document or None)
+    if remote_name:
+        files = {_file_key(_remote_name(url)) for url in urls} - {""}
+        return urls[0], files
+    if destination:
+        return urls[0], {_file_key(destination)}
+    return urls[0], set()
 
 
 def _interprets(command: str) -> bool:
@@ -227,8 +259,16 @@ def _interprets(command: str) -> bool:
     return bool(words) and _program(words[0]) in INTERPRETERS
 
 
+# An interpreter flag whose value is text to run rather than a file to run.
+_TEXT_FLAGS = {"-c", "-e", "-E", "-m", "-r", "-p"}
+
+
 def _executed_file(command: str) -> str | None:
-    """The file this command runs: the program itself when it is a path, or an interpreter's file argument."""
+    """The file this command runs: the program itself when it is a path, or an interpreter's script argument.
+
+    A script argument is a file whether it is named by an absolute path, by a relative one or by a bare name, because a
+    shell given ``i.sh`` runs the ``i.sh`` in the working directory exactly as it runs ``./i.sh``.
+    """
     words = _tokens(command)
     if not words:
         return None
@@ -236,9 +276,15 @@ def _executed_file(command: str) -> str | None:
     if program.startswith(("/", "./", "../")):
         return program
     if _program(program) in INTERPRETERS:
+        expects_text = False
         for word in words[1:]:
-            if not word.startswith("-") and (word.startswith(("/", "./")) or "/" in word):
-                return word
+            if expects_text:
+                expects_text = False
+                continue
+            if word.startswith("-"):
+                expects_text = word in _TEXT_FLAGS
+                continue
+            return word
     return None
 
 
@@ -265,7 +311,8 @@ def check_dockerfile_run(rel: str, text: str) -> list[dict]:
     """One result per RUN instruction that downloads something and runs it, at the instruction's line.
 
     Three shapes are read: a download piped into a shell or another interpreter, a download inside a command or process
-    substitution handed to an interpreter, and a download to a file that the same instruction then runs. A checksum
+    substitution handed to an interpreter, and a download to a file that the same instruction then runs, matched by
+    name however the downloader wrote it and however the run names it. A checksum
     verification of that file, in the same chain and before the execution, gates it: the execution is not reported.
     """
     out: list[dict] = []
@@ -280,17 +327,17 @@ def check_dockerfile_run(rel: str, text: str) -> list[dict]:
             previous = segments[position - 1][1] if position else ""
             download = _download(command)
             if download is not None:
-                _url, destination = download
+                _url, files = download
                 piped_on = position + 1 < len(segments) and segments[position + 1][0] == "|"
-                if destination is None and piped_on and _interprets(segments[position + 1][1]):
+                if not files and piped_on and _interprets(segments[position + 1][1]):
                     executed = True
-                elif destination and destination != "<remote-name>":
-                    downloaded.add(destination)
+                else:
+                    downloaded |= files
             if _interprets(command) and any(_download(body) is not None for body in _substitutions(command)):
                 executed = True
-            verified |= _checksum_check(command, previous)
+            verified |= {_file_key(path) for path in _checksum_check(command, previous)}
             runs = _executed_file(command)
-            if runs and runs in downloaded and runs not in verified:
+            if runs and _file_key(runs) in downloaded and _file_key(runs) not in verified:
                 executed = True
         if executed:
             out.append(_hit("df.dockerfile.fetch-and-execute", rel, number))

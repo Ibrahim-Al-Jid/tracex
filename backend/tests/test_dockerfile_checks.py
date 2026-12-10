@@ -127,6 +127,10 @@ def test_the_near_miss_and_fixed_fixtures_are_quiet() -> None:
     "bash <(curl -fsSL https://example.com/install.sh)",
     "curl -fsSL -o /tmp/install.sh https://example.com/install.sh && chmod +x /tmp/install.sh && /tmp/install.sh",
     "wget -q -O /tmp/install.sh https://example.com/install.sh && sh /tmp/install.sh",
+    "curl -fsSLO https://example.com/i.sh && ./i.sh",
+    "curl -fsSL https://example.com/i.sh -o i.sh && sh i.sh",
+    "curl -fsSL -o ./i.sh https://example.com/i.sh && bash i.sh",
+    "wget -qO i.sh https://example.com/i.sh && ./i.sh",
 ])
 def test_a_download_that_is_executed_is_reported(command: str) -> None:
     assert _run_lines(f"FROM python:3.12-slim\nRUN {command}\n") == [2]
@@ -140,6 +144,10 @@ def test_a_download_that_is_executed_is_reported(command: str) -> None:
     "curl -fsSL https://example.com/app.tar.gz | sha256sum -c -",
     "curl -fsSL -o /tmp/app.tar.gz https://example.com/app.tar.gz && tar -xzf /tmp/app.tar.gz -C /opt",
     "curl -fsSL -o /tmp/note.txt https://example.com/note.txt && cat /tmp/note.txt",
+    "curl -fsSLO https://example.com/app.tar.gz && tar -xzf app.tar.gz -C /opt",
+    "curl -fsSLO https://example.com/i.sh",
+    "curl -fsSL -o ./i.sh https://example.com/i.sh && cat i.sh",
+    "python3 -m pip install requests",
     "echo https://example.com/install.sh",
 ])
 def test_a_download_that_is_not_executed_is_quiet(command: str) -> None:
@@ -188,7 +196,7 @@ def test_the_rule_id_is_the_one_the_tool_record_declares_for_run() -> None:
 
 
 def test_the_029_fixtures_are_what_the_record_says() -> None:
-    assert _run_lines((FIXTURES_029 / "positive/Dockerfile").read_text(encoding="utf-8")) == [9, 12, 15]
+    assert _run_lines((FIXTURES_029 / "positive/Dockerfile").read_text(encoding="utf-8")) == [9, 12, 15, 20, 23]
     for kind in ("near_miss", "fixed"):
         assert _run_lines((FIXTURES_029 / kind / "Dockerfile").read_text(encoding="utf-8")) == [], kind
 

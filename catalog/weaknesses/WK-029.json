@@ -19,8 +19,8 @@
   "remediation": "Download to a file, verify it against a digest pinned in the build, and run it only when the verification passed. Where the artifact is yours, vendor it into the build context and COPY it instead.",
   "limitations": [
     "Only a file named exactly Dockerfile is read; a Containerfile or a Dockerfile under another name is not read at all.",
-    "The flow is followed inside one instruction. A download in one RUN and an execution in another are not connected, and neither is a file downloaded during the build and run by the image's entrypoint.",
-    "A download piped into a program the reader does not name as an interpreter is not reported, and neither is a download whose command is assembled at build time.",
+    "The flow is followed inside one instruction: a download in one RUN and the execution of that file in a later RUN are not connected, and neither is a file downloaded during the build and run by the image's entrypoint.",
+    "A download piped into a program the reader does not name as an interpreter is not reported, and neither is a download whose command is assembled at build time. A downloaded file and the run of it are matched by name inside the instruction, so a bare name, ./name and the basename curl -O writes name one file.",
     "The checksum gate is read only in the same chain, before the execution, and only when the verification names the file that is run.",
     "A finding says one instruction downloads and runs in the same step. It does not say the content is malicious, that the download succeeded, or that the build ran.",
     "This tool has no normalizer under dispatch/normalizers yet, which the run side owns, so the concept is proved at unit level and not end to end: a run that plans it fails with no_normalizer until that lands."
