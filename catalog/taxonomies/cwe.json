@@ -1,0 +1,230 @@
+{
+  "taxonomy": "CWE",
+  "source": "https://cwe-api.mitre.org/api/v1/cwe/weakness/{id}",
+  "retrieved": "2026-12-10",
+  "note": "The weaknesses this catalogue names, each read from the MITRE CWE API on the retrieval date so a name and a status are the publisher's rather than a copy kept in code. A weakness record may only name a CWE listed here: the registry refuses one that does not.",
+  "entries": [
+    {
+      "id": "CWE-20",
+      "name": "Improper Input Validation",
+      "status": "Stable",
+      "abstraction": "Class"
+    },
+    {
+      "id": "CWE-22",
+      "name": "Improper Limitation of a Pathname to a Restricted Directory",
+      "status": "Stable",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-77",
+      "name": "Improper Neutralization of Special Elements used in a Command",
+      "status": "Draft",
+      "abstraction": "Class"
+    },
+    {
+      "id": "CWE-78",
+      "name": "Improper Neutralization of Special Elements used in an OS Command",
+      "status": "Stable",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-79",
+      "name": "Improper Neutralization of Input During Web Page Generation",
+      "status": "Stable",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-89",
+      "name": "Improper Neutralization of Special Elements used in an SQL Command",
+      "status": "Stable",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-94",
+      "name": "Improper Control of Generation of Code",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-120",
+      "name": "Buffer Copy without Checking Size of Input",
+      "status": "Incomplete",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-121",
+      "name": "Stack-based Buffer Overflow",
+      "status": "Draft",
+      "abstraction": "Variant"
+    },
+    {
+      "id": "CWE-122",
+      "name": "Heap-based Buffer Overflow",
+      "status": "Draft",
+      "abstraction": "Variant"
+    },
+    {
+      "id": "CWE-125",
+      "name": "Out-of-bounds Read",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-200",
+      "name": "Exposure of Sensitive Information to an Unauthorized Actor",
+      "status": "Draft",
+      "abstraction": "Class"
+    },
+    {
+      "id": "CWE-215",
+      "name": "Insertion of Sensitive Information Into Debugging Code",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-250",
+      "name": "Execution with Unnecessary Privileges",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-284",
+      "name": "Improper Access Control",
+      "status": "Incomplete",
+      "abstraction": "Pillar"
+    },
+    {
+      "id": "CWE-295",
+      "name": "Improper Certificate Validation",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-306",
+      "name": "Missing Authentication for Critical Functionality",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-319",
+      "name": "Cleartext Transmission of Sensitive Information",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-352",
+      "name": "Cross-Site Request Forgery",
+      "status": "Stable",
+      "abstraction": "Compound"
+    },
+    {
+      "id": "CWE-416",
+      "name": "Use After Free",
+      "status": "Stable",
+      "abstraction": "Variant"
+    },
+    {
+      "id": "CWE-434",
+      "name": "Unrestricted Upload of File with Dangerous Type",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-476",
+      "name": "NULL Pointer Dereference",
+      "status": "Stable",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-494",
+      "name": "Download of Code Without Integrity Check",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-502",
+      "name": "Deserialization of Untrusted Data",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-614",
+      "name": "Sensitive Cookie in HTTPS Session Without 'Secure' Attribute",
+      "status": "Draft",
+      "abstraction": "Variant"
+    },
+    {
+      "id": "CWE-639",
+      "name": "Authorization Bypass Through User-Controlled Key",
+      "status": "Incomplete",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-770",
+      "name": "Allocation of Resources Without Limits or Throttling",
+      "status": "Incomplete",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-787",
+      "name": "Out-of-bounds Write",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-798",
+      "name": "Use of Hard-coded Credentials",
+      "status": "Draft",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-829",
+      "name": "Inclusion of Functionality from Untrusted Control Sphere",
+      "status": "Incomplete",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-862",
+      "name": "Missing Authorization",
+      "status": "Incomplete",
+      "abstraction": "Class"
+    },
+    {
+      "id": "CWE-863",
+      "name": "Incorrect Authorization",
+      "status": "Incomplete",
+      "abstraction": "Class"
+    },
+    {
+      "id": "CWE-918",
+      "name": "Server-Side Request Forgery",
+      "status": "Incomplete",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-942",
+      "name": "Permissive Cross-domain Security Policy with Untrusted Domains",
+      "status": "Incomplete",
+      "abstraction": "Variant"
+    },
+    {
+      "id": "CWE-1004",
+      "name": "Sensitive Cookie Without 'HttpOnly' Flag",
+      "status": "Incomplete",
+      "abstraction": "Variant"
+    },
+    {
+      "id": "CWE-1104",
+      "name": "Use of Unmaintained Third Party Components",
+      "status": "Incomplete",
+      "abstraction": "Base"
+    },
+    {
+      "id": "CWE-1395",
+      "name": "Dependency on Vulnerable Third-Party Component",
+      "status": "Incomplete",
+      "abstraction": "Class"
+    }
+  ]
+}

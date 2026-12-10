@@ -1,0 +1,59 @@
+{
+  "taxonomy": "OWASP API Security Top 10",
+  "version": "2023",
+  "source": "https://owasp.org/API-Security/editions/2023/en/0x11-t10/",
+  "retrieved": "2026-12-10",
+  "note": "The ten API categories and their order, as the edition publishes them.",
+  "entries": [
+    {
+      "id": "API1:2023",
+      "rank": 1,
+      "name": "Broken Object Level Authorization"
+    },
+    {
+      "id": "API2:2023",
+      "rank": 2,
+      "name": "Broken Authentication"
+    },
+    {
+      "id": "API3:2023",
+      "rank": 3,
+      "name": "Broken Object Property Level Authorization"
+    },
+    {
+      "id": "API4:2023",
+      "rank": 4,
+      "name": "Unrestricted Resource Consumption"
+    },
+    {
+      "id": "API5:2023",
+      "rank": 5,
+      "name": "Broken Function Level Authorization"
+    },
+    {
+      "id": "API6:2023",
+      "rank": 6,
+      "name": "Unrestricted Access to Sensitive Business Flows"
+    },
+    {
+      "id": "API7:2023",
+      "rank": 7,
+      "name": "Server Side Request Forgery"
+    },
+    {
+      "id": "API8:2023",
+      "rank": 8,
+      "name": "Security Misconfiguration"
+    },
+    {
+      "id": "API9:2023",
+      "rank": 9,
+      "name": "Improper Inventory Management"
+    },
+    {
+      "id": "API10:2023",
+      "rank": 10,
+      "name": "Unsafe Consumption of APIs"
+    }
+  ]
+}

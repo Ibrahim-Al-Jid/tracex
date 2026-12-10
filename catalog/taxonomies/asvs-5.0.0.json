@@ -1,0 +1,95 @@
+{
+  "taxonomy": "OWASP Application Security Verification Standard",
+  "version": "5.0.0",
+  "published": "2025-05-30",
+  "source": "https://owasp.org/www-project-application-security-verification-standard/",
+  "retrieved": "2026-12-10",
+  "note": "The seventeen chapters of the 5.0.0 edition, read from the published PDF. The file stops at chapter level: a requirement identifier is cited by a person who has read the requirement, and this file does not claim to hold the requirements themselves.",
+  "entries": [
+    {
+      "id": "V1",
+      "rank": 1,
+      "name": "Encoding and Sanitization"
+    },
+    {
+      "id": "V2",
+      "rank": 2,
+      "name": "Validation and Business Logic"
+    },
+    {
+      "id": "V3",
+      "rank": 3,
+      "name": "Web Frontend Security"
+    },
+    {
+      "id": "V4",
+      "rank": 4,
+      "name": "API and Web Service"
+    },
+    {
+      "id": "V5",
+      "rank": 5,
+      "name": "File Handling"
+    },
+    {
+      "id": "V6",
+      "rank": 6,
+      "name": "Authentication"
+    },
+    {
+      "id": "V7",
+      "rank": 7,
+      "name": "Session Management"
+    },
+    {
+      "id": "V8",
+      "rank": 8,
+      "name": "Authorization"
+    },
+    {
+      "id": "V9",
+      "rank": 9,
+      "name": "Self-contained Tokens"
+    },
+    {
+      "id": "V10",
+      "rank": 10,
+      "name": "OAuth and OIDC"
+    },
+    {
+      "id": "V11",
+      "rank": 11,
+      "name": "Cryptography"
+    },
+    {
+      "id": "V12",
+      "rank": 12,
+      "name": "Secure Communication"
+    },
+    {
+      "id": "V13",
+      "rank": 13,
+      "name": "Configuration"
+    },
+    {
+      "id": "V14",
+      "rank": 14,
+      "name": "Data Protection"
+    },
+    {
+      "id": "V15",
+      "rank": 15,
+      "name": "Secure Coding and Architecture"
+    },
+    {
+      "id": "V16",
+      "rank": 16,
+      "name": "Security Logging and Error Handling"
+    },
+    {
+      "id": "V17",
+      "rank": 17,
+      "name": "WebRTC"
+    }
+  ]
+}

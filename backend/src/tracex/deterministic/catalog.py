@@ -23,6 +23,7 @@ from typing import Any
 import yaml
 
 from tracex.core.limits import repo_root
+from tracex.deterministic.taxonomy import CWE_FILE, TaxonomyUnavailable, taxonomies
 from tracex.deterministic.vocabulary import LANGUAGES_FILE, LanguagesUnavailable, languages
 
 ENGINE_DIR = "catalog"
@@ -187,7 +188,27 @@ def validate(reg: Registry, root: Path) -> None:
                 reg.errors.append(f"tool {tool['id']}: argv uses {{config}} but config_file is not a plain file name")
         elif config_file:
             reg.errors.append(f"tool {tool['id']}: config_file {config_file} is declared but argv never uses {{config}}")
+    validate_taxonomy_refs(reg, root)
     validate_catalog(reg, root)
+
+
+def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
+    """Every CWE a weakness names has to be one the taxonomy files hold (phase 5, step 0.5).
+
+    A weakness record is where the classification lives, so a token nothing can resolve there is the same defect as a
+    dangling capability reference: a name in a report that no published list backs. A tree with no readable taxonomy
+    fails for the same reason a tree with no readable language vocabulary does, rather than passing on the strength of
+    the CWEs it happens not to check.
+    """
+    try:
+        known = taxonomies(root)
+    except TaxonomyUnavailable as exc:
+        reg.errors.append(f"taxonomies: {exc}")
+        return
+    for wk in reg.weaknesses.values():
+        for cwe_id in wk.get("cwe", []):
+            if not known.is_known_cwe(cwe_id):
+                reg.errors.append(f"{wk['id']}: CWE {cwe_id} is not in {CWE_FILE}")
 
 
 class RegistryError(Exception):
