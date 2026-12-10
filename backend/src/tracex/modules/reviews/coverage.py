@@ -159,13 +159,15 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
             if target == ".":
                 state, reason = record.state, record.reason
                 eligible_n, reviewed_n = record.eligible, record.reviewed
+            elif record.state != "executed":
+                # the record's verdict is the row's verdict, whatever the tool opened: a check that does not apply to
+                # this tree did not run because it read a file, and a failure stays a failure on every target
+                state, reason, eligible_n, reviewed_n = record.state, record.reason, 1, 0
             elif read:
                 state, reason, eligible_n, reviewed_n = "executed", None, 1, 1
-            elif record.state == "executed":
+            else:
                 # the record says the check ran, and for this target it did not: one row says which
                 state, reason, eligible_n, reviewed_n = "skipped", f"{tool_id} did not read {target}", 1, 0
-            else:
-                state, reason, eligible_n, reviewed_n = record.state, record.reason, 1, 0
             rows.append({"check_id": record.check_id, "target": target, "state": state, "reason": reason,
                          "eligible_count": eligible_n, "reviewed_count": reviewed_n,
                          "config_path": record.config_path})

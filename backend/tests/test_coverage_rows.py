@@ -82,3 +82,12 @@ def test_a_record_that_is_not_a_capability_still_writes_a_row() -> None:
     assert rows == [{"check_id": "framework:fastify", "target": ".", "state": "unsupported",
                      "reason": "framework not supported in R1", "eligible_count": 0, "reviewed_count": 0,
                      "config_path": None}]
+
+
+def test_a_check_that_does_not_apply_is_not_executed_because_its_tool_read_the_file() -> None:
+    """The record's verdict is the row's verdict: a tool reading a file does not make a check that does not apply run."""
+    records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "not_applicable", "no dependency manager declared", 2, 0)]
+    rows = coverage_rows(CAPABILITIES, FILES, records,
+                         {"osv-scanner": ["requirements.lock", "poetry.lock"]}, TOOLS)
+    assert {row["state"] for row in rows} == {"not_applicable"}
+    assert {row["reason"] for row in rows} == {"no dependency manager declared"}
