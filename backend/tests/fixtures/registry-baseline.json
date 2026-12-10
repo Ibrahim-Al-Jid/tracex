@@ -16,6 +16,12 @@
         "clean": {
           "settings.py": "37ce983bc6d79ca6c164f3a2aa492622aca66e9ff4c6cb2411ace6526666955a"
         },
+        "fixed": {
+          "settings.py": "37ce983bc6d79ca6c164f3a2aa492622aca66e9ff4c6cb2411ace6526666955a"
+        },
+        "near_miss": {
+          "settings.py": "db61f89879f29c56bb8d2b8f9a017e2e3728de2b81b0650140ddf9c9d154cd3a"
+        },
         "positive": {
           "settings.py": "e7a207230befda8a9c2b35850172ed37d1a5d4729f37747c9c9b2c125047ad22"
         }
@@ -111,6 +117,12 @@
       "fixtures": {
         "clean": {
           "app.py": "8a514b791aa53adbe8c2a231c89b02b1503963937b6ae2448af61e67d539f80a"
+        },
+        "fixed": {
+          "app.py": "8a514b791aa53adbe8c2a231c89b02b1503963937b6ae2448af61e67d539f80a"
+        },
+        "near_miss": {
+          "app.py": "4e3e2c203d072041caf1298d2f1875a3acd2779d410ff3ae7debffdf4ecce530"
         },
         "positive": {
           "app.py": "e8ae54c4b20447786c956ff17bb57a31ef26d03da28db511b05290899e746d7c"
@@ -448,6 +460,12 @@
         "clean": {
           "settings.py": "f78f7dab7e91b3c3ebf59653782bfec1830c34241c293392e1011805fe7b5ee5"
         },
+        "fixed": {
+          "settings.py": "f78f7dab7e91b3c3ebf59653782bfec1830c34241c293392e1011805fe7b5ee5"
+        },
+        "near_miss": {
+          "settings.py": "23fb64d82512675229b6c9f504ffe145b2a8e1389c5ad294c0160b50c07c73a7"
+        },
         "positive": {
           "settings.py": "6e62696dd3954749507a89f65cdc2a27978a8c65d9fb9c3e40b7d468c7e9d2fd"
         }
@@ -539,6 +557,12 @@
         "clean": {
           "app.py": "4e359a3201a394d34e5c2aeb06d432c00ee546ab70478fcad4911aa6c63ad2f2"
         },
+        "fixed": {
+          "app.py": "4e359a3201a394d34e5c2aeb06d432c00ee546ab70478fcad4911aa6c63ad2f2"
+        },
+        "near_miss": {
+          "app.py": "af792c7f18bfb13a23a8b655a74214b484c2f054293ae5727c7cd4b172966d3f"
+        },
         "positive": {
           "app.py": "1d838235eecfb66cb9c6133e0cbab36118945e50132f68f271f388ff06e1933d"
         }
@@ -578,6 +602,12 @@
       "fixtures": {
         "clean": {
           "settings.py": "bbf3e29cc11c9989e4f6842b0f36d7cbbd28bd5c3cd2f3376b24e1964a73ef72"
+        },
+        "fixed": {
+          "settings.py": "bbf3e29cc11c9989e4f6842b0f36d7cbbd28bd5c3cd2f3376b24e1964a73ef72"
+        },
+        "near_miss": {
+          "settings.py": "45ddab91eea65e1713998bbac6aa161bd4707e1d85f3cab2577ffecd9943058d"
         },
         "positive": {
           "settings.py": "8a40364fdb6980c3f674b612e0c9246a6588c051bde3ed62d910660892da5890"
@@ -669,6 +699,12 @@
       "fixtures": {
         "clean": {
           "app.py": "e1323506ab46f12dc86a389de8e4c5433bb855c6510284749b6703a1e11fef21"
+        },
+        "fixed": {
+          "app.py": "e1323506ab46f12dc86a389de8e4c5433bb855c6510284749b6703a1e11fef21"
+        },
+        "near_miss": {
+          "app.py": "ba8ebe91319bb03ce782e39c7c2c02d9c527b067ab78ccab311e8b7f68b8ffeb"
         },
         "positive": {
           "app.py": "ecea657eb5e3e3eb2317040c8778e5c0029b7e0cbed9f8d56a3883e6c5d014f6"

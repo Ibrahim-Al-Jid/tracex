@@ -1,11 +1,41 @@
 {
   "capabilities": {
+    "CAP-WK-001-django-cookie-secure": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-001-express-session": {
       "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
+    "CAP-WK-001-flask-cookie-secure": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-002-pypi-lockfile": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-014-django-cookie-httponly": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-014-flask-cookie-httponly": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-015-django-debug": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-015-flask-debug": {
       "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
@@ -192,5 +222,5 @@
     }
   },
   "own_weakness_total": 2,
-  "trees": 37
+  "trees": 43
 }

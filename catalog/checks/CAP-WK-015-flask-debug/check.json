@@ -25,7 +25,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
   },
   "limitations": [
     "A Flask app starts its development server with debug explicitly enabled. Deployment configuration is outside this check."
