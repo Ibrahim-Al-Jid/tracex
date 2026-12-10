@@ -75,7 +75,7 @@ def test_the_two_undecorated_near_misses_read_the_same_source_and_sink_the_posit
         source = (CAPABILITY / "fixtures" / "near_miss" / name).read_text()
         assert "@route(" not in source, name
         assert "subprocess.run(command, shell=True" in source, name
-    assert 'request.args["host"]' in (
+    assert 'request.args.get("host", "")' in (
         CAPABILITY / "fixtures" / "near_miss" / "undecorated_request_property.py").read_text()
 
 

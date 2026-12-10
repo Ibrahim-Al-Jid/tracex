@@ -264,6 +264,33 @@ def handler():
     assert _reaches(lookalike) == [("handler", "run", 6)]
 
 
+def test_a_request_property_read_through_get_is_a_source() -> None:
+    """``request.args.get("x")`` is the dominant idiom, and it reads the property the concept names."""
+    source = """
+@app.route("/run")
+def handler():
+    command = "ping -c 1 " + request.args.get("host", "")
+    subprocess.run(command, shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 5)]
+
+
+def test_a_request_property_read_through_another_method_is_not_a_source() -> None:
+    """Only ``get`` is read as a source: ``getlist`` and ``to_dict`` are calls the predicate does not follow."""
+    getlist = """
+@app.route("/run")
+def handler():
+    subprocess.run("ping -c 1 " + request.args.getlist("host")[0], shell=True)
+"""
+    assert _reaches(getlist) == []
+    to_dict = """
+@app.route("/run")
+def handler():
+    subprocess.run("ping -c 1 " + request.args.to_dict()["host"], shell=True)
+"""
+    assert _reaches(to_dict) == []
+
+
 def test_a_from_imported_sanitiser_is_the_sanitiser_it_names() -> None:
     """``from shlex import quote`` then ``quote(value)`` cleans the value exactly as ``shlex.quote`` does.
 

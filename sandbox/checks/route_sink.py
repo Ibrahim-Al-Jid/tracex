@@ -10,7 +10,8 @@ A value that arrives as a parameter of a helper the handler calls is not a sourc
 claim a flow that leaves the function it started in.
 
 Sources are only these, and only inside the handler's own body: the handler's parameters, a read of a request object's
-property named by the concept, and a local name assigned from either of those. Sinks are a closed list the concept
+property named by the concept (``request.args["x"]`` or ``request.args.get("x")``), and a local name assigned from either
+of those. Sinks are a closed list the concept
 declares. Sanitisers are a closed list the concept declares. Adding a source, a sink or a sanitiser is a change to the
 concept record, which is reviewed as a catalogue change, not a change to a rule.
 
@@ -84,7 +85,17 @@ def _handler_parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str
 
 
 def _request_property(node: ast.AST, concept: Concept, imports: dict[str, str]) -> bool:
-    """A read of a request object's property the concept names, e.g. ``request.args``."""
+    """A read of a request object's property the concept names: ``request.args``, or ``request.args.get(...)``.
+
+    The ``get`` call is the dominant idiom in Flask and in DRF, so a concept claiming request data would miss the common
+    case without it. It reads the property the concept names, which is what makes it a source; any other method on that
+    property is not one.
+    """
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Attribute) and func.attr == "get":
+            return _request_property(func.value, concept, imports)
+        return False
     if not (isinstance(node, ast.Attribute) and node.attr in concept.source_properties):
         return False
     if not isinstance(node.value, ast.Name):
