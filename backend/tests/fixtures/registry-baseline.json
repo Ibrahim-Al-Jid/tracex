@@ -2322,6 +2322,54 @@
       "version": "1",
       "weakness_id": "WK-044"
     },
+    "CAP-WK-045-archive-extract-entry-paths": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "491079376c868a0ac3f3b3773c6aaf6b6f50fa7db16680f44255c1fcec25c4c8"
+        },
+        "fixed": {
+          "app.py": "3a48fa25a22b2ea9511e163fb6020a03d3697d3f2bca45a323e065faaed3ff7e"
+        },
+        "near_miss": {
+          "constant_member.py": "7674323d521ed1990b0a1bf5ddfa2fa537beb26cc682bd4ab35034cb49a5258e",
+          "undecorated_parameter.py": "230087f7d034ca9e07eab61c641b93dea8a7dc0341c3282d880551a115638392"
+        },
+        "positive": {
+          "app.py": "dc2664cad6c2e4c2d9409ddc021475f2c89f5452ed905303e133c2f2d925449a"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-045-archive-extract-entry-paths",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it. A check written without one of those calls, such as a prefix test or a search for a parent-directory segment, is not read as a check and the extraction is still reported.",
+        "The result has to gate the extraction: the branch that fails must leave the block before the extraction runs, or the extraction must sit inside the branch that passed. A check that only logs, or that raises after the extraction has run, does not count.",
+        "A check in a same-file helper counts only when the helper returns the containment result and the handler branches on that result, and the helper is read one level deep. A helper that calls another helper, or one in another file, is not followed and the extraction it guards is reported.",
+        "Normalising an entry path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding.",
+        "The check has to name the directory the extraction writes into, or a directory that destination is built from. A check against a different directory is not read as a check and the extraction is reported.",
+        "The receiver has to be the archive. An extraction counts when it is called on the object a listing call was made on, or on one built from an archive class this record names - ZipFile, zipfile.ZipFile, TarFile, tarfile.TarFile and tarfile.open. The construction is followed whether it is assigned to a name, bound by a with statement, or used inline as the receiver of the extraction or of a listing. The price of that rule, stated plainly: a handler that receives an archive as a parameter and extracts it without ever listing it, def unpack(archive): archive.extractall(dest), is not reported, because the source does not say the parameter is an archive. That is a false negative on a real shape, accepted in exchange for not reporting every object's extract or extractall.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+        "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py writes the archive's entries from a plain function, and near_miss/constant_member.py extracts a member it names itself, and the check reports nothing on either."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.archive-extract-entry-paths",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-045"
+    },
     "CAP-WK-046-upload-served-scriptable-ext": {
       "applicability": {
         "not_applicable_reason": "no Python source in the snapshot",
@@ -2512,6 +2560,15 @@
     }
   },
   "rules": {
+    "fc.python.archive-extract-entry-paths": {
+      "builtin": true,
+      "cwe": [
+        "CWE-22"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-045"
+    },
     "fc.python.authz-from-client-role": {
       "builtin": true,
       "cwe": [
@@ -3016,6 +3073,7 @@
         "/work/out/flow-checks.json"
       ],
       "builtin_rules": {
+        "fc.python.archive-extract-entry-paths": "WK-045",
         "fc.python.authz-from-client-role": "WK-051",
         "fc.python.code-evaluated-from-value": "WK-042",
         "fc.python.html-response-unencoded": "WK-044",
@@ -3028,7 +3086,7 @@
       "id": "flow-checks",
       "license": "TraceX-authored",
       "name": "TraceX request-to-sink flow checks (TOOL-010)",
-      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044 and WK-046 to WK-051; the other flow concepts are added one at a time, each with its own fixtures.",
+      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-051; the other flow concepts are added one at a time, each with its own fixtures.",
       "ok_exit_codes": [
         0
       ],
@@ -4016,6 +4074,34 @@
       "remediation": "Encode the value for the context it is placed in before it goes into the response: escape it as HTML text with the framework's escaper, or render it through a template that escapes it. Never build an HTML response by joining request data.",
       "rule_refs": [
         "fc.python.html-response-unencoded"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-045": {
+      "capability_refs": [
+        "CAP-WK-045-archive-extract-entry-paths"
+      ],
+      "cwe": [
+        "CWE-22"
+      ],
+      "description": "A route handler extracts the entries an archive supplies without checking that each entry path stays inside the destination, so an entry named with a parent-directory segment can be written outside it. The check reports an extraction whose members come from the archive's own listing, or every member when the call names none, in a handler that carries no containment check.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+        "the flow check reported the extraction call the archive's own entries reach, with the line it is on"
+      ],
+      "family": "injection",
+      "id": "WK-045",
+      "limitations": [
+        "The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it; a prefix test or a membership search is not a check.",
+        "The result has to gate the extraction: a check that only logs, or that raises after the extraction has run, does not count.",
+        "A check in a same-file helper counts only when the helper returns the containment result and the handler branches on it, one level deep.",
+        "Normalising an entry path is not a check by itself.",
+        "The check has to name the directory the extraction writes into, or a directory that destination is built from; a check against a different directory is not read as a check."
+      ],
+      "name": "archive extracted without normalising entry paths",
+      "remediation": "Normalise each entry path against the destination and refuse any entry that does not stay inside it, for example os.path.realpath with os.path.commonpath, or Path.resolve with is_relative_to, before extracting.",
+      "rule_refs": [
+        "fc.python.archive-extract-entry-paths"
       ],
       "source_version": "tracex-flow-checks-1"
     },

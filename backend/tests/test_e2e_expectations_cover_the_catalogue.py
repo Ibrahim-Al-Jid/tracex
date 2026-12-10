@@ -61,6 +61,7 @@ POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
     "CAP-WK-049-request-path-built-filename": "not applicable: this tree has no Python source",
     "CAP-WK-050-unsafe-object-loader-untrusted": "not applicable: this tree has no Python source",
     "CAP-WK-051-authz-from-client-role": "not applicable: this tree has no Python source",
+    "CAP-WK-045-archive-extract-entry-paths": "not applicable: this tree has no Python source",
     "CAP-WK-002-pnpm-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-002-poetry-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-002-pypi-lockfile": "not applicable: no file of its type and no import of its framework in this tree",
