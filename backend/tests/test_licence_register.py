@@ -1,12 +1,16 @@
 """The licence register as a gate (rebuild plan section 4).
 
-``catalog/tools/licence-register.json`` holds one row per tool and per rule base. The build fails when a tool appears
-in ``catalog/tools`` without a row, when a row's licence is ``unknown``, or when a row says ``permitted`` without a
-licence source. A capability cannot reach ``implemented`` while the licence behind its rule is uncleared.
+``catalog/licence-register.json`` holds one row per tool and per rule base, and each row names the rule ids it supplies.
+The build fails when a tool appears in ``catalog/tools`` without a row, when a row's licence is ``unknown``, when a row
+says ``permitted`` without a licence source, when a rule id in the tree is supplied by no row, when one is supplied by
+two, and when a capability sits above ``planned`` on a rule base that is not cleared.
 
-The three failures are computed by :func:`violations` rather than asserted inline, so the same function the register is
-held to can be run against a mutated copy: each failure below is shown firing on the register with one thing broken,
-not assumed from reading the code.
+The register sits at the catalog root rather than inside ``catalog/tools``: the tool-definition directory holds tool
+definitions, and the sandbox suite reads every file in it as one.
+
+The failures are computed by functions that take a register, rather than asserted inline, so each one can be run
+against a mutated copy: every failure below is shown firing on the register with one thing broken, not assumed from
+reading the code.
 """
 
 from __future__ import annotations
@@ -19,11 +23,12 @@ from tracex.core.limits import repo_root
 from tracex.deterministic.catalog import load_registry
 
 ROOT = repo_root()
-REGISTER = ROOT / "catalog/tools/licence-register.json"
+REGISTER = ROOT / "catalog/licence-register.json"
 TOOLS = ROOT / "catalog/tools"
 
 #: Every field a row carries. A row missing one is a row a reviewer cannot argue with.
-FIELDS = ("tool_id", "version", "licence", "licence_source", "use", "obligation", "decision", "reason", "confirmed_on")
+FIELDS = ("tool_id", "version", "licence", "licence_source", "use", "obligation", "decision", "reason",
+          "confirmed_on", "provides")
 
 #: The states that claim a rule is proved, and therefore need the licence behind it cleared.
 PROVEN_STATES = frozenset({"implemented", "integrated", "functionally_verified", "supported"})
@@ -31,18 +36,26 @@ PROVEN_STATES = frozenset({"implemented", "integrated", "functionally_verified",
 UNKNOWN_LICENCES = ("", "unknown", "noassertion", "none")
 
 
-def rows() -> list[dict[str, str]]:
+def rows() -> list[dict]:
     return json.loads(REGISTER.read_text())
 
 
-def _definitions() -> list[dict[str, str]]:
-    """Every tool definition in catalog/tools. The register lives there too and is a list, so it is skipped by shape."""
-    docs = [json.loads(path.read_text()) for path in TOOLS.glob("*.json")]
-    return [doc for doc in docs if isinstance(doc, dict)]
+def _definitions() -> list[dict]:
+    """Every tool definition in catalog/tools, which holds definitions and nothing else."""
+    return [json.loads(path.read_text()) for path in TOOLS.glob("*.json")]
 
 
-def violations(register: list[dict[str, str]]) -> dict[str, list[str]]:
-    """The three failures the plan names, as lists of tool ids, computed from a register passed in."""
+def _supplied(register: list[dict]) -> dict[str, list[str]]:
+    """rule id -> the rows that claim to supply it. The row that matters is the corpus, not the engine."""
+    out: dict[str, list[str]] = {}
+    for row in register:
+        for rule_id in row.get("provides") or []:
+            out.setdefault(rule_id, []).append(row["tool_id"])
+    return out
+
+
+def violations(register: list[dict]) -> dict[str, list[str]]:
+    """The three failures the plan names, plus the field check, computed from a register passed in."""
     registered = {row["tool_id"] for row in register}
     defined = {doc["id"] for doc in _definitions()}
     return {
@@ -58,16 +71,40 @@ def violations(register: list[dict[str, str]]) -> dict[str, list[str]]:
     }
 
 
+def provenance_violations(register: list[dict]) -> dict[str, list[str]]:
+    """Every rule id the catalogue knows, and the rows that answer for it: none is a gap, two is an ambiguity."""
+    supplied = _supplied(register)
+    known = sorted(load_registry().rules)
+    return {
+        "no_row": [rule_id for rule_id in known if rule_id not in supplied],
+        "ambiguous": sorted(rule_id for rule_id, owners in supplied.items() if len(owners) > 1),
+        "orphan": sorted(rule_id for rule_id in supplied if rule_id not in known),
+    }
+
+
+def corpus_violations(register: list[dict]) -> list[str]:
+    """Capabilities above ``planned`` whose rule base is not cleared. The row that matters is the corpus."""
+    supplied = _supplied(register)
+    by_tool = {row["tool_id"]: row for row in register}
+    bad: list[str] = []
+    for capability in load_registry().capabilities.values():
+        if capability["support_state"] not in PROVEN_STATES:
+            continue
+        owners = supplied.get(capability["rule_id"]) or []
+        if len(owners) != 1:
+            bad.append(f"{capability['id']}: rule {capability['rule_id']} is supplied by {len(owners)} rows")
+        elif by_tool[owners[0]]["decision"] != "permitted":
+            bad.append(f"{capability['id']}: its rule base {owners[0]} is {by_tool[owners[0]]['decision']}")
+    return bad
+
+
 def test_the_register_has_no_violations() -> None:
     found = {name: bad for name, bad in violations(rows()).items() if bad}
     assert found == {}, found
 
 
 def test_a_tool_definition_without_a_row_is_caught() -> None:
-    """The first failure, shown on the register with the ast-grep row removed."""
-    without = [row for row in rows() if row["tool_id"] != "ast-grep"]
-    # ast-grep has no tool definition yet, so removing its row must be caught by the adapter rule instead; the row
-    # removed here is one the definitions do carry.
+    """The first failure, shown on the register with the gitleaks row removed."""
     without = [row for row in rows() if row["tool_id"] != "gitleaks"]
     assert violations(without)["no_row"] == ["gitleaks"]
 
@@ -95,17 +132,67 @@ def test_a_row_missing_a_field_or_a_date_is_caught() -> None:
     assert violations(mutated)["incomplete"] == [mutated[0]["tool_id"]]
 
 
-def test_a_proved_capability_needs_a_cleared_licence_behind_its_rule() -> None:
-    """The check the plan says stops the catalogue becoming unusable: no rung above planned on an uncleared rule base."""
-    register = {row["tool_id"]: row for row in rows()}
+def test_a_row_that_does_not_say_what_it_supplies_is_caught() -> None:
+    """Provenance is a field, so a row without it is a row whose rules nobody answered for."""
+    mutated = [dict(row) for row in rows()]
+    mutated[0].pop("provides")
+    assert violations(mutated)["incomplete"] == [mutated[0]["tool_id"]]
+
+
+def test_every_rule_id_in_the_tree_is_supplied_by_exactly_one_row() -> None:
     registry = load_registry()
     assert registry.errors == [], registry.errors[:3]
-    for capability in registry.capabilities.values():
-        if capability["support_state"] not in PROVEN_STATES:
-            continue
-        tool = register.get(capability["tool_id"])
-        assert tool is not None, f"{capability['id']} runs {capability['tool_id']}, which has no licence row"
-        assert tool["decision"] == "permitted", f"{capability['id']} runs {capability['tool_id']}, which is {tool['decision']}"
+    assert provenance_violations(rows()) == {"no_row": [], "ambiguous": [], "orphan": []}
+
+
+def test_a_rule_id_with_no_row_is_caught() -> None:
+    mutated = [dict(row) for row in rows()]
+    for row in mutated:
+        row["provides"] = [rule_id for rule_id in row["provides"] if rule_id != "ic.pypi.install-hook"]
+    assert provenance_violations(mutated)["no_row"] == ["ic.pypi.install-hook"]
+
+
+def test_a_rule_id_claimed_by_two_rows_is_caught_as_ambiguous() -> None:
+    """Two corpora claiming one rule is a licence question nobody can answer from the register."""
+    mutated = [dict(row) for row in rows()]
+    for row in mutated:
+        if row["tool_id"] == "tracex-semgrep-rules":
+            row["provides"] = [*row["provides"], "ic.pypi.install-hook"]
+    assert provenance_violations(mutated)["ambiguous"] == ["ic.pypi.install-hook"]
+
+
+def test_a_corpus_naming_a_rule_the_catalogue_does_not_have_is_caught() -> None:
+    """A row claiming a rule that is not in the tree is a decision about something that is not here."""
+    mutated = [dict(row) for row in rows()]
+    for row in mutated:
+        if row["tool_id"] == "patched-codes-semgrep-rules":
+            row["provides"] = ["patched-codes.some-rule-that-was-never-imported"]
+    assert provenance_violations(mutated)["orphan"] == ["patched-codes.some-rule-that-was-never-imported"]
+
+
+def test_the_corpus_gate_is_clean() -> None:
+    assert corpus_violations(rows()) == []
+
+
+def test_a_blocked_corpus_stops_the_capability_that_runs_its_rule() -> None:
+    """The check the plan says stops the catalogue becoming unusable: the gate follows the rule to its corpus."""
+    mutated = [dict(row) for row in rows()]
+    for row in mutated:
+        if row["tool_id"] == "tracex-semgrep-rules":
+            row["decision"] = "blocked"
+    found = corpus_violations(mutated)
+    assert found, "blocking the corpus that supplies every tracex rule left every capability proved"
+    assert all("tracex-semgrep-rules" in line for line in found), found
+    assert any("CAP-WK-001" in line for line in found), found
+
+
+def test_the_engine_row_does_not_answer_for_a_rule_it_does_not_supply() -> None:
+    """Semgrep the engine supplies no rules of its own, so blocking it must not clear or condemn the catalogue's."""
+    mutated = [dict(row) for row in rows()]
+    for row in mutated:
+        if row["tool_id"] == "semgrep":
+            row["decision"] = "blocked"
+    assert corpus_violations(mutated) == []
 
 
 def test_the_register_and_the_policy_file_do_not_disagree_about_a_tool() -> None:
@@ -142,9 +229,10 @@ def test_every_permitted_row_gives_a_reason_a_reviewer_can_argue_with() -> None:
         assert row["obligation"].strip(), row["tool_id"]
 
 
-def test_the_register_lives_beside_the_definitions_without_being_one() -> None:
-    """The register is a list, not a tool definition, and the registry loader must still load every tool around it."""
+def test_the_register_is_a_list_at_the_catalog_root() -> None:
+    """The tool-definition directory holds definitions; the sandbox suite reads every file in it as one."""
     assert isinstance(json.loads(REGISTER.read_text()), list)
+    assert Path(REGISTER).parent == ROOT / "catalog"
+    assert not (TOOLS / "licence-register.json").exists()
     registry = load_registry()
     assert set(registry.tools) == {doc["id"] for doc in _definitions()}
-    assert Path(REGISTER).parent == TOOLS

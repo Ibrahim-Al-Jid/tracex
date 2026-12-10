@@ -206,9 +206,6 @@ def check() -> list[str]:
     errors += [f"tool {t} has no recorded licence" for t in data["tools"] if t not in policy["tools"]]
     for tool_file in sorted((ROOT / "catalog" / "tools").glob("*.json")):
         tool = json.loads(tool_file.read_text())
-        if isinstance(tool, list):
-            # The licence register lives beside the tool definitions and is a list of rows, not a definition.
-            continue
         if tool["id"] not in policy["tools"]:
             errors.append(f"tool definition {tool['id']} has no recorded licence in configs/licence-policy.json")
         if tool["id"] in data["tools"] and tool["version"] != data["tools"][tool["id"]]:

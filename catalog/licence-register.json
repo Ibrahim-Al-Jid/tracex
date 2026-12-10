@@ -8,7 +8,8 @@
     "obligation": "none while the binary is used unmodified and not redistributed; if TraceX ever ships the engine, its licence text and the relink right go with it",
     "decision": "permitted",
     "reason": "The LGPL constrains distribution of the library, not its use: the engine runs as a separate process, unmodified, and no TraceX code links against it. Running it creates no obligation.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": []
   },
   {
     "tool_id": "gitleaks",
@@ -19,7 +20,11 @@
     "obligation": "attribution in the repository's notices",
     "decision": "permitted",
     "reason": "MIT permits use, modification and redistribution with the notice kept; the binary is used unmodified and its notice ships with the notices file.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": [
+      "gitleaks.aws-access-token",
+      "gitleaks.generic-api-key"
+    ]
   },
   {
     "tool_id": "osv-scanner",
@@ -30,7 +35,11 @@
     "obligation": "notice and licence text if redistributed; none for running it",
     "decision": "permitted",
     "reason": "Apache-2.0 permits commercial and hosted use, with a patent grant and a notice requirement that the notices file meets.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": [
+      "osv.npm.advisory-match",
+      "osv.pypi.advisory-match"
+    ]
   },
   {
     "tool_id": "trivy",
@@ -41,7 +50,10 @@
     "obligation": "notice and licence text if redistributed; none for running it",
     "decision": "permitted",
     "reason": "Apache-2.0, the same terms as OSV-Scanner. The checks are bundled in the binary and are not fetched at run time.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": [
+      "trivy.dockerfile-root-user"
+    ]
   },
   {
     "tool_id": "ast-grep",
@@ -52,7 +64,8 @@
     "obligation": "attribution in the repository's notices",
     "decision": "permitted",
     "reason": "MIT, and it is a second pattern engine rather than a fork of the one already running, so it adds detection instead of a parity burden.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": []
   },
   {
     "tool_id": "internal-checks",
@@ -63,7 +76,19 @@
     "obligation": "none beyond the repository's own licence",
     "decision": "permitted",
     "reason": "Written here, so the licence is the repository's own: AGPL-3.0.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": [
+      "ic.npm.insecure-lockfile-source",
+      "ic.npm.insecure-npmrc",
+      "ic.npm.lifecycle-script",
+      "ic.npm.non-registry-dependency",
+      "ic.npm.unpinned-dependency-range",
+      "ic.pypi.insecure-index-url",
+      "ic.pypi.insecure-lockfile-source",
+      "ic.pypi.install-hook",
+      "ic.pypi.non-registry-dependency",
+      "ic.pypi.unpinned-dependency-range"
+    ]
   },
   {
     "tool_id": "tracex-semgrep-rules",
@@ -74,7 +99,24 @@
     "obligation": "none beyond the repository's own licence",
     "decision": "permitted",
     "reason": "TraceX-authored rules, which is what makes the catalogue's core asset ours rather than licensed in.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": [
+      "tracex.wk-001.django-cookie-secure",
+      "tracex.wk-001.flask-cookie-secure",
+      "tracex.wk-001.session-cookie-secure-false",
+      "tracex.wk-014.django-cookie-httponly",
+      "tracex.wk-014.flask-cookie-httponly",
+      "tracex.wk-014.session-cookie-httponly-false",
+      "tracex.wk-015.django-debug",
+      "tracex.wk-015.errorhandler-unconditional",
+      "tracex.wk-015.flask-debug",
+      "tracex.wk-016.cors-any-origin-with-credentials",
+      "tracex.wk-016.django-cors",
+      "tracex.wk-016.fastify-cors",
+      "tracex.wk-016.flask-cors",
+      "tracex.wk-016.koa-cors",
+      "tracex.wk-016.nestjs-cors"
+    ]
   },
   {
     "tool_id": "trailofbits-semgrep-rules",
@@ -85,7 +127,8 @@
     "obligation": "the imported rule files keep their notice; the catalogue carries the same licence the repository already has",
     "decision": "permitted",
     "reason": "AGPL-3.0 is the licence this repository already carries, so importing these rules adds no licence the product does not already have. Thin: 24 Python files, 7 JavaScript, none in TypeScript.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": []
   },
   {
     "tool_id": "patched-codes-semgrep-rules",
@@ -96,6 +139,7 @@
     "obligation": "attribution in the repository's notices",
     "decision": "permitted",
     "reason": "MIT, the only permissive Semgrep corpus of any size found. Small and unvetted, so every imported rule is proved like one we write.",
-    "confirmed_on": "2026-12-10"
+    "confirmed_on": "2026-12-10",
+    "provides": []
   }
 ]
