@@ -1690,6 +1690,8 @@
         "trivy.dockerfile-root-user": "WK-026"
       },
       "check_ids": {
+        "AWS-0092": "trivy.s3-public-acl",
+        "AWS-0107": "trivy.terraform-unrestricted-admin-port",
         "DS-0002": "trivy.dockerfile-root-user"
       },
       "config_file": ".trivyignore",
@@ -2100,6 +2102,52 @@
       "rule_refs": [
         "trivy.dockerfile-root-user"
       ],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-027": {
+      "capability_refs": [],
+      "cwe": [
+        "CWE-284"
+      ],
+      "description": "A Terraform security group or network rule admits SSH or RDP from any address, so the administrative port is reachable by anyone who can route to the host.",
+      "evidence_predicates": [
+        "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing security group rule with the lines it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-027",
+      "limitations": [
+        "The check proves unrestricted ingress to SSH or RDP from any address. It does not prove that any other administrative port is open, and this record is narrowed to what the check reads.",
+        "Only the Terraform as written is read. A rule narrowed by a variable, a module input or a security group attached at apply time is not resolved.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "SSH or RDP open to any address",
+      "rank": 46,
+      "remediation": "Restrict the ingress rule to the addresses that need administrative access, or reach the host through a bastion or a private network instead of an open port.",
+      "rule_refs": [],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-028": {
+      "capability_refs": [],
+      "cwe": [
+        "CWE-284"
+      ],
+      "description": "A Terraform bucket carries an S3 ACL that grants public read, so the objects in it are readable by anyone who knows the bucket's name.",
+      "evidence_predicates": [
+        "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing bucket ACL with the lines it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-028",
+      "limitations": [
+        "The check proves public access through an S3 ACL specifically. A bucket made public by a bucket policy, by an account-level setting or by an absent block-public-access configuration is not covered by it, and this record does not claim those paths.",
+        "Only the Terraform as written is read. An ACL applied outside the configuration is not seen.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "Storage bucket readable by anyone through an S3 ACL",
+      "rank": 48,
+      "remediation": "Remove the public-read ACL and grant read through a bucket policy limited to the principals that need it.",
+      "rule_refs": [],
       "source_version": "trivy-0.77.0"
     }
   }
