@@ -320,9 +320,38 @@ def test_a_decision_stored_under_the_old_version_still_reads_back_with_it() -> N
         conn, project_id=uuid.uuid4(), run_id=uuid.uuid4(), scope_id=uuid.uuid4(), weakness_id="WK-001",
         evidence_ids=[], status=stored.state, candidate_rationale="the check saw it", decision_rationale=stored.rationale,
         policy_version=stored.policy_version, decisions=[stored])
-    assert validation.POLICY_VERSION == "validation-policy-2"
+    assert validation.POLICY_VERSION == "validation-policy-3"
     assert validation.Decision("needs_review", "E2", "m", (), (), "r").policy_version == validation.POLICY_VERSION
     assert [row["v"] for row in conn.decisions] == ["validation-policy-1"]
     assert conn.decisions[0]["s"] == "needs_review"
     assert conn.decisions[0]["l"] == "E2"
     assert conn.decisions[0]["ra"] == "decided then"
+
+
+@pytest.mark.parametrize(
+    ("weakness", "tool", "kind"),
+    [("WK-020", "internal-checks", "rule_match"), ("WK-035", "gitleaks", "secret_match"),
+     ("WK-039", "trivy", "misconfiguration"), ("WK-028", "dockerfile-checks", "rule_match"),
+     ("WK-041", "flow-checks", "rule_match")],
+)
+def test_new_families_bind_source_rule_and_span(weakness: str, tool: str, kind: str) -> None:
+    rule = "reviewed-check"
+    cap = {"id": "test-capability", "weakness_id": weakness, "tool_id": tool,
+           "rule_id": rule, "support_state": "supported"}
+    observation = {"capability": cap, "weakness_id": weakness, "tool_id": tool, "rule_id": rule, "kind": kind,
+                   "locator": {"path": "test.txt", "start_line": 2, "end_line": 2}, "payload": {}}
+
+    def decision(**changes: object) -> validation.Decision:
+        return validation.evaluate(validation.Subject(
+            weakness, ({**observation, **changes},), {"test.txt": 3}, frozenset({"test.txt"}), frozenset({rule}),
+        ))
+
+    assert decision().level == "E3"
+    assert decision(tool_id="wrong-tool").level == "E2"
+    assert decision(rule_id="unreviewed-check").level == "E2"
+    assert decision(capability={**cap, "rule_id": "different-rule"}).level == "E2"
+    assert decision(locator={"path": "test.txt"}).level == "E2"
+    assert decision(locator={"path": "test.txt", "start_line": 2, "end_line": 4}).level == "E0"
+    assert decision(capability={**cap, "support_state": "implemented"}).level == "E2"
+    if kind == "secret_match":
+        assert decision(payload={"metadata": "nonempty"}).level == "E2"
