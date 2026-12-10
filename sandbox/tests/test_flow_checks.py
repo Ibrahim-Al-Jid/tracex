@@ -79,11 +79,24 @@ def test_the_two_undecorated_near_misses_read_the_same_source_and_sink_the_posit
         CAPABILITY / "fixtures" / "near_miss" / "undecorated_request_property.py").read_text()
 
 
-def test_a_file_that_does_not_parse_is_recorded_rather_than_skipped(tmp_path: Path) -> None:
+def test_a_file_that_does_not_parse_is_not_counted_as_read(tmp_path: Path) -> None:
+    """A file the checker could not parse was not read, so it is not scanned, and the report is told which file it is.
+
+    Counting it as scanned is the false coverage this guards: the file would publish as reviewed with nothing in it.
+    """
     (tmp_path / "broken.py").write_text("def handler(:\n")
+    (tmp_path / "read.py").write_text("value = 1\n")
     out = checker.scan(tmp_path)
     assert out["parse_errors"] == ["broken.py"]
+    assert out["scanned"] == ["read.py"]
     assert out["results"] == []
+    assert out["errors"] == [{"type": "PartialParsing", "level": "warn", "path": "/work/src/broken.py"}]
+
+
+def test_a_tree_that_parses_reports_no_errors(tmp_path: Path) -> None:
+    (tmp_path / "read.py").write_text("value = 1\n")
+    out = checker.scan(tmp_path)
+    assert out["errors"] == [] and out["parse_errors"] == [] and out["scanned"] == ["read.py"]
 
 
 def test_the_concepts_are_exactly_the_rules_the_tool_record_declares() -> None:

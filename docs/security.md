@@ -478,6 +478,7 @@ One entry per check, as its record states it. A limitation is what the check can
 - A command passed as an argument list with no shell is still a sink when request data reaches it: the check reports the flow, not the absence of shell=True, and quoting or allow-listing the value is what makes it safe.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/undecorated_request_property.py reads a request property, both build the same command and call the same sink as the positive, and the check reports nothing on either.
 - A request property read through a method call, such as request.args.get("host"), is not a source: the read has to be the property itself, as in request.args["host"]. A value a helper call takes out of the request is not followed.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 
 <!-- /generated: coverage-matrix -->
 

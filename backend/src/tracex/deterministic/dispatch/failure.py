@@ -178,4 +178,8 @@ class ToolCancelled(Exception):
 NON_FATAL_TOOL_ERRORS: frozenset[tuple[str, str, str]] = frozenset({
     ("semgrep", "PartialParsing", "warn"),
     ("semgrep", "Timeout", "warn"),
+    # The flow checks parse Python themselves, and a file they cannot parse is a file they did not read. It is the same
+    # meaning semgrep's entry carries, for the same reason: the tool finished, one file did not, and the report names it
+    # as a limitation instead of publishing a scan that silently reviewed nothing there.
+    ("flow-checks", "PartialParsing", "warn"),
 })

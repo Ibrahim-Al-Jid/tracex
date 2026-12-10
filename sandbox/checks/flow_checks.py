@@ -5,17 +5,25 @@ One concept per rule id, each a ``route_sink`` concept record: the sources are r
 list the concept names, the sanitisers are the closed list it names, and the flow has to stay inside one function body.
 The predicate decides; this file only walks the tree and writes what it decided.
 
-Output: {"results": [{check_id, path, start, end, function}], "scanned": [paths], "parse_errors": [paths]}.
-Reports locators only, never file content. A file that does not parse is recorded as a parse error rather than skipped
-in silence: a check that quietly read nothing must not look like a check that found nothing.
+Output: {"results": [{check_id, path, start, end, function}], "scanned": [paths], "parse_errors": [paths],
+"errors": [{type, level, path}]}. Reports locators only, never file content.
+
+A file that does not parse is not read, so it is not counted as scanned, and it is named in both ``parse_errors`` and
+``errors``. ``errors`` is the runner's own channel for a non-fatal tool error: an entry the policy allows there becomes a
+coverage limitation on the report, which is what a file this check could not read has to be. A check that quietly read
+nothing must not look like a check that found nothing.
 """
 from __future__ import annotations
 
+import ast
 import json
 import sys
 from pathlib import Path
 
 from route_sink import Concept, reach
+
+#: Where the sandbox mounts the tree it reads, so a parse error names the path the report's other tools name.
+SRC_ROOT = "/work/src"
 
 SKIP_DIRS = {"node_modules", ".git", ".venv", "venv", "site-packages", "build", "dist", "__pycache__", ".tox"}
 
@@ -49,16 +57,21 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS) -> dict:
         if SKIP_DIRS & set(rel.parts) or path.is_symlink() or not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        # Read before counting: a file this check cannot parse is not a file it read, so it is not scanned, and the
+        # report says so through ``errors`` rather than letting it pass as reviewed with nothing in it.
+        try:
+            ast.parse(text, filename=rel.as_posix())
+        except SyntaxError:
+            bad.append(rel.as_posix())
+            continue
         scanned.append(rel.as_posix())
         for concept in concepts:
-            try:
-                found = reach(text, concept, filename=rel.as_posix())
-            except SyntaxError:
-                bad.append(rel.as_posix())
-                break
+            found = reach(text, concept, filename=rel.as_posix())
             results += [{"check_id": concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in found]
-    return {"results": results, "scanned": sorted(set(scanned)), "parse_errors": sorted(set(bad))}
+    unread = sorted(set(bad))
+    return {"results": results, "scanned": sorted(set(scanned)), "parse_errors": unread,
+            "errors": [{"type": "PartialParsing", "level": "warn", "path": f"{SRC_ROOT}/{rel}"} for rel in unread]}
 
 
 def main(src: Path, dest: Path) -> int:
