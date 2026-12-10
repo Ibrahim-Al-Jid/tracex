@@ -1,0 +1,31 @@
+{
+  "id": "flow-checks",
+  "name": "TraceX request-to-sink flow checks (TOOL-010)",
+  "version": "1",
+  "license": "TraceX-authored",
+  "profile": "static-offline",
+  "argv": [
+    "/usr/bin/python3",
+    "/work/checks/flow_checks.py",
+    "/work/src",
+    "/work/out/flow-checks.json"
+  ],
+  "ok_exit_codes": [
+    0
+  ],
+  "output_file": "flow-checks.json",
+  "extra_ro_binds": [
+    [
+      "sandbox/checks/flow_checks.py",
+      "/work/checks/flow_checks.py"
+    ],
+    [
+      "sandbox/checks/route_sink.py",
+      "/work/checks/route_sink.py"
+    ]
+  ],
+  "builtin_rules": {
+    "fc.python.shell-command-built-string": "WK-041"
+  },
+  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 only; the other flow concepts are added one at a time, each with its own fixtures."
+}

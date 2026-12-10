@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 24 concepts, 49 capabilities, 5 supported capabilities.
-- 49 checks over 24 weaknesses, using 5 tools.
-- Support states: implemented 44, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 8, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 35 not tied to one ecosystem.
-- Tools: gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 25 concepts, 50 capabilities, 5 supported capabilities.
+- 50 checks over 25 weaknesses, using 6 tools.
+- Support states: implemented 45, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 9, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 36 not tied to one ecosystem.
+- Tools: flow-checks 1, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 41 CWEs named, 1 of 24 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 41 CWEs named, 2 of 25 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -221,6 +221,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -469,6 +470,14 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - The check reads the bucket ACL as written. A bucket made public by a policy, or by an account-level setting outside the Terraform, is not seen by this check.
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-041-shell-command-built-string
+
+- The flow is proved inside one function body. Request data that reaches the command through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed, and the check says nothing about it either way.
+- Sources are the handler's own parameters, a read of a request property, and a local assigned from either in the same body. Data that arrives through a framework hook, a decorator, a thread or a queue is not seen.
+- A command passed as an argument list with no shell is still a sink when request data reaches it: the check reports the flow, not the absence of shell=True, and quoting or allow-listing the value is what makes it safe.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/undecorated_request_property.py reads a request property, both build the same command and call the same sink as the positive, and the check reports nothing on either.
+- A request property read through a method call, such as request.args.get("host"), is not a source: the read has to be the property itself, as in request.args["host"]. A value a helper call takes out of the request is not followed.
 
 <!-- /generated: coverage-matrix -->
 

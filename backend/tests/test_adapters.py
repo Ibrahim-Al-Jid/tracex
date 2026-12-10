@@ -26,11 +26,14 @@ OSV = {"results": [
     {"source": {"path": "node_modules/left-pad/package.json"}, "packages": [
         {"package": {"ecosystem": "npm", "name": "left-pad", "version": "1.0.0"}, "groups": [{"ids": ["CVE-2"]}]}]}]}
 INTERNAL = {"results": [{"check_id": "tracex.wk-003", "path": "a.py", "start": 1, "end": 1}], "scanned": ["a.py"]}
-TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner": OSV, "internal-checks": INTERNAL}
+FLOW = {"results": [{"check_id": "fc.python.shell-command-built-string", "path": "app.py", "start": 9, "end": 9}],
+        "scanned": ["app.py"]}
+TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner": OSV, "internal-checks": INTERNAL,
+         "flow-checks": FLOW}
 
 
 def test_every_registered_engine_has_an_adapter() -> None:
-    assert set(ADAPTERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy"}
+    assert set(ADAPTERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy", "flow-checks"}
 
 
 @pytest.mark.parametrize("tool_id", sorted(TOOLS))
