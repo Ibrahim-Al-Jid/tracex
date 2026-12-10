@@ -197,13 +197,45 @@ def test_the_only_path_exception_for_the_generated_config_is_that_one_file() -> 
     assert matching[0].startswith("^") and matching[0].endswith("$"), matching[0]
 
 
+def _compares_bytes(node: object, names: set[str]) -> bool:
+    """True when this node is a comparison whose two sides both read bytes, one from each of the given names.
+
+    Read structurally rather than by searching the file text: a guard that greps for its own assertion string passes even
+    when the assertion it looks for has been replaced, which is how this guard failed the first time.
+    """
+    import ast
+
+    if not isinstance(node, ast.Compare) or not isinstance(node.ops[0], ast.Eq) or len(node.comparators) != 1:
+        return False
+    sides = (node.left, node.comparators[0])
+    seen: set[str] = set()
+    for side in sides:
+        if not (isinstance(side, ast.Call) and isinstance(side.func, ast.Attribute)
+                and side.func.attr == "read_bytes" and isinstance(side.func.value, ast.Name)):
+            return False
+        seen.add(side.func.value.id)
+    return seen == names
+
+
 def test_the_regeneration_compares_the_exact_file_the_scan_excludes() -> None:
-    """The excluded path and the compared path are the same file: the regeneration writes a fresh copy from the pinned
-    binary and compares it byte for byte against the committed file at that path."""
+    """The excluded path and the compared path are the same file, and the comparison is of bytes.
+
+    The regeneration test writes a fresh copy from the pinned binary and compares it to the committed file. This test
+    walks that function's own body, so replacing the byte comparison with a size comparison, a hash of one side or
+    anything weaker fails here rather than passing because the words are still somewhere in the file.
+    """
+    import ast
     import re
 
     relative = CONFIG.relative_to(ROOT).as_posix()
     assert any(re.search(entry, relative) for entry in _allowlist_paths()), relative
     assert CONFIG == ROOT / "catalog" / "advisories" / "gitleaks-config" / "8.30.1.toml"
-    source = (ROOT / "backend" / "tests" / "test_gitleaks_config.py").read_text(encoding="utf-8")
-    assert "out.read_bytes() == CONFIG.read_bytes()" in source
+    tree = ast.parse((ROOT / "backend" / "tests" / "test_gitleaks_config.py").read_text(encoding="utf-8"))
+    body = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "test_regenerating_from_the_pinned_binary_gives_both_files_back":
+            body = node
+            break
+    assert body is not None, "the regeneration test is gone"
+    comparisons = [n for n in ast.walk(body) if _compares_bytes(n, {"out", "CONFIG"})]
+    assert comparisons, "the regeneration test no longer compares the written bytes to the committed bytes"
