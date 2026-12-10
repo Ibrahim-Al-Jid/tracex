@@ -1,10 +1,8 @@
 """The OWASP Benchmark for Python: one scan of the corpus, scored against the benchmark's own expected results.
 
 The benchmark ships 1,230 test cases and a CSV that says, for each one, whether it is a real vulnerability and which CWE
-it belongs to. This runner scans the corpus once through the real pipeline and scores the run the way the benchmark
-defines it: a case that is really vulnerable and reported is a true positive, one that is really vulnerable and not
-reported is a false negative, a case that is not vulnerable and reported is a false positive, and one that is not
-vulnerable and not reported is a true negative. The score is TPR minus FPR.
+it belongs to. This runner scores a finding only when its file and the expected CWE both match the case. It uses
+the benchmark scorecard's arithmetic: mean category TPR minus mean category FPR.
 
 Like the near-miss corpus, this is a report and never a gate on quality: a low score is not a failure. The run fails only
 when a number differs from the committed baseline, because that is a change nobody has read yet.
@@ -21,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import io
 import json
 import os
@@ -41,6 +40,7 @@ from tests.conftest import _swap_db, alembic_config, run_attempt  # noqa: E402
 from tests.helpers import make_world  # noqa: E402
 
 from tracex.core.limits import repo_root  # noqa: E402
+from tracex.deterministic.catalog import load_registry  # noqa: E402
 from tracex.engine.run import process_job  # noqa: E402
 from tracex.infrastructure.jobs import leases  # noqa: E402
 from tracex.infrastructure.storage.objects import LocalObjectStore  # noqa: E402
@@ -82,6 +82,9 @@ def fresh_database(admin_url: str):
 
 def extract_corpus(archive: Path, workdir: Path) -> tuple[Path, Path]:
     """The corpus's testcode directory and its expected-results CSV, from the pinned archive."""
+    with archive.open("rb") as fh:
+        if hashlib.file_digest(fh, "sha256").hexdigest() != PINNED_SHA256:
+            raise SystemExit("archive digest differs from the pinned benchmark")
     with tarfile.open(archive) as tar:
         members = [m for m in tar.getmembers() if m.name.endswith(("expectedresults-0.1.csv",)) or "/testcode/" in m.name]
         if not members:
@@ -136,34 +139,46 @@ def scan_tree(db_url: str, workdir: Path, tree: Path) -> tuple[str, dict]:
     return state, payload
 
 
-def score(expected: dict[str, dict], payload: dict) -> dict:
-    """The benchmark's own arithmetic, over the cases this run reported."""
-    reported: dict[str, list[str]] = {}
+def score(expected: dict[str, dict], payload: dict, cwes_by_weakness: dict[str, set[str]]) -> dict:
+    """Score findings on the expected file and CWE; unrelated findings never count as benchmark hits."""
+    reported: set[str] = set()
     for finding in payload.get("findings", []):
         path = (finding.get("locator") or {}).get("path") or ""
         name = Path(path).stem
-        reported.setdefault(name, []).append(finding.get("weakness_id", ""))
-    tp = sorted(n for n, e in expected.items() if e["real"] and n in reported)
-    fn = sorted(n for n, e in expected.items() if e["real"] and n not in reported)
-    fp = sorted(n for n, e in expected.items() if not e["real"] and n in reported)
-    tn = sorted(n for n, e in expected.items() if not e["real"] and n not in reported)
-    tpr = round(len(tp) / (len(tp) + len(fn)), 4) if (tp or fn) else 0.0
-    fpr = round(len(fp) / (len(fp) + len(tn)), 4) if (fp or tn) else 0.0
-    by_category: dict[str, dict[str, int]] = {}
-    for name, e in expected.items():
-        row = by_category.setdefault(e["category"], {"cases": 0, "real": 0, "reported": 0})
-        row["cases"] += 1
-        row["real"] += 1 if e["real"] else 0
-        row["reported"] += 1 if name in reported else 0
+        if name not in expected or path != f"{name}.py":
+            continue
+        cwe = f"CWE-{expected[name]['cwe']}"
+        if cwe in cwes_by_weakness.get(finding.get("weakness_id", ""), set()):
+            reported.add(name)
+
+    by_category: dict[str, dict] = {}
+    counts = ("true_positive", "false_negative", "false_positive", "true_negative")
+    for name, outcome in expected.items():
+        row = by_category.setdefault(outcome["category"], dict.fromkeys(counts, 0))
+        if outcome["real"]:
+            row["true_positive" if name in reported else "false_negative"] += 1
+        else:
+            row["false_positive" if name in reported else "true_negative"] += 1
+
+    def rate(hits: int, misses: int) -> float:
+        return hits / (hits + misses) if hits + misses else 0.0
+
+    tprs, fprs = [], []
+    for category, row in by_category.items():
+        tp, fn, fp, tn = (row[key] for key in counts)
+        tprs.append(rate(tp, fn))
+        fprs.append(rate(fp, tn))
+        row.update(cases=tp + fn + fp + tn, real=tp + fn, reported=tp + fp,
+                   true_positive_rate=round(tprs[-1], 4), false_positive_rate=round(fprs[-1], 4),
+                   cwe=sorted({case["cwe"] for case in expected.values() if case["category"] == category}))
+    tpr = sum(tprs) / len(tprs) if tprs else 0.0
+    fpr = sum(fprs) / len(fprs) if fprs else 0.0
     return {
         "cases": len(expected),
         "reported_cases": len(reported),
-        "true_positive": len(tp),
-        "false_negative": len(fn),
-        "false_positive": len(fp),
-        "true_negative": len(tn),
-        "true_positive_rate": tpr,
-        "false_positive_rate": fpr,
+        **{key: sum(row[key] for row in by_category.values()) for key in counts},
+        "true_positive_rate": round(tpr, 4),
+        "false_positive_rate": round(fpr, 4),
         "score": round(tpr - fpr, 4),
         "by_category": by_category,
     }
@@ -182,14 +197,21 @@ def main(argv: list[str] | None = None) -> int:
         work = Path(tmp)
         tree, csv_path = extract_corpus(args.archive, work)
         expected = expected_results(csv_path)
+        names = {f"{name}.py" for name in expected}
+        if len(expected) != 1230 or not names <= {p.name for p in tree.glob("*.py")}:
+            raise SystemExit("pinned corpus does not contain the expected 1,230 cases")
         with admin_database() as admin, fresh_database(admin) as url:
             state, payload = scan_tree(url, work, tree)
-        numbers = score(expected, payload)
+        registry = load_registry()
+        numbers = score(expected, payload, {w: set(record["cwe"]) for w, record in registry.weaknesses.items()})
         numbers["state"] = state
         numbers["corpus_commit"] = PINNED_COMMIT
         numbers["corpus_sha256"] = PINNED_SHA256
 
     path = repo / BASELINE
+    if state != "completed":
+        print(f"incomplete benchmark scan: {state}; cannot use these numbers as evidence", file=sys.stderr)
+        return 2
     if args.write:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(numbers, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -198,15 +220,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not path.is_file():
-        # The first run has nothing to compare against, so it reports the numbers and passes. The baseline is written
-        # from those numbers and committed, and from then on the job fails only when one of them moves.
-        print(f"{BASELINE} does not exist yet: this run is the measurement it will hold", file=sys.stderr)
+        print(f"{BASELINE} is missing", file=sys.stderr)
         print(json.dumps(numbers, indent=2, sort_keys=True))
-        return 0
+        return 2
     before = json.loads(path.read_text(encoding="utf-8"))
-    keys = ("cases", "reported_cases", "true_positive", "false_negative", "false_positive", "true_negative",
-            "true_positive_rate", "false_positive_rate", "score", "state", "by_category")
-    moved = [f"{k}: was {before.get(k)}, now {numbers[k]}" for k in keys if before.get(k) != numbers[k]]
+    keys = sorted(before.keys() | numbers.keys())
+    moved = [f"{k}: was {before.get(k)}, now {numbers.get(k)}" for k in keys if before.get(k) != numbers.get(k)]
     print(f"owasp benchmark python: score {numbers['score']}, TPR {numbers['true_positive_rate']}, "
           f"FPR {numbers['false_positive_rate']} over {numbers['cases']} cases")
     if moved:

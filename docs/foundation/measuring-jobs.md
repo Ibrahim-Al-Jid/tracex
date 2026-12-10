@@ -35,19 +35,15 @@ capability's own weakness (`CAP-WK-030-dockerfile-do-not-pass-secrets` and `CAP-
 vendored here. The CI job downloads the tarball, checks it against sha256
 `0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096`, and scans it.
 
-The benchmark's own scoring is the one the runner uses. A case is a true positive when the engine reports a finding on a
-real vulnerability, a false positive when it reports one on a case the benchmark calls safe, a false negative when a
-real vulnerability gets no finding, and a true negative when a safe case gets none. The score is `TPR - FPR`, and the
-baseline is `docs/records/corpus/owasp-python-baseline.json`, which also records the per-category counts so a change in
-one family is readable without rerunning the corpus.
+The runner follows the [OWASP scorecard's](https://github.com/OWASP-Benchmark/BenchmarkUtils) matching rule: a
+finding counts only when the file and its expected CWE both match. Each category records true positives, false positives,
+false negatives and true negatives. The topline rates are the means of the per-category rates, and the score is their
+difference. The job refuses to use a partial scan as the baseline.
 
-Measured on 10 December 2026, the first run: 1,230 cases, 452 of them real vulnerabilities. The engine reported a
-finding on 17 cases: 7 true positives and 10 false positives. That is a true positive rate of 0.0155, a false positive
-rate of 0.0129, and a score of 0.0026. The score is low because the benchmark's categories are mostly ones this
-catalogue does not target yet (path traversal, command injection, cross-site scripting, SQL injection, weak hashing);
-it is a measurement of where the catalogue stands, not a target it is being held to. What matters for step 1.8 is the
-per-category column: a capability's promotion record cites the category its rule answers, and a category where the
-engine reports nothing is a category with no capability to promote.
+The initial file-only count was a diagnostic, not a scorecard. A finding in a case does not show that the expected
+weakness was detected. Only a completed run using the corrected scorer supplies an OWASP number for promotion. A
+benchmark category is not evidence for capabilities whose CWEs it does not cover, and a category row is not by itself
+proof that a particular capability fired.
 
 ## Why they are separate jobs
 

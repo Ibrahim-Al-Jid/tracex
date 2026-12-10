@@ -106,13 +106,18 @@ def main(argv: list[str] | None = None) -> int:
     with admin_database() as admin:
         counts = measure(admin, trees, args.only)
     total = sum(c["own_weakness"] for c in counts.values())
+    if not counts:
+        print("no near-miss trees matched the requested capabilities", file=sys.stderr)
+        return 2
+    incomplete = sorted(cap for cap, row in counts.items() if row["state"] != "completed")
+    if incomplete:
+        print("incomplete near-miss scans: " + ", ".join(incomplete), file=sys.stderr)
+        return 2
 
     if args.write:
-        # A partial run keeps what the baseline already holds for the trees it did not measure, so a long corpus can be
-        # measured in several sittings without losing the earlier numbers. --check still refuses a tree the baseline has
-        # never seen, which is what stops a partial file from passing as the whole picture.
+        # Only an explicitly selected subset may preserve the unmeasured rows. A full rebuild drops deleted trees.
         path = repo / BASELINE
-        merged = dict(_load_baseline(repo) or {})
+        merged = dict(_load_baseline(repo) or {}) if args.only else {}
         merged.update(counts)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"trees": len(merged),
@@ -127,14 +132,14 @@ def main(argv: list[str] | None = None) -> int:
     if baseline is None:
         print(f"{BASELINE} is missing: run --write once and commit it", file=sys.stderr)
         return 2
-    moved = []
+    moved = [f"{cap_id}: still in the baseline but no longer has a near-miss tree"
+             for cap_id in sorted(baseline.keys() - counts.keys())] if not args.only else []
     for cap_id, now in sorted(counts.items()):
         before = baseline.get(cap_id)
         if before is None:
             moved.append(f"{cap_id}: not in the baseline")
-        elif (before["own_weakness"], before["other_findings"]) != (now["own_weakness"], now["other_findings"]):
-            moved.append(f"{cap_id}: was {before['own_weakness']} own / {before['other_findings']}, "
-                         f"now {now['own_weakness']} own / {now['other_findings']}")
+        elif before != now:
+            moved.append(f"{cap_id}: was {before}, now {now}")
     print(f"near-miss corpus: {len(counts)} trees, {total} finding(s) on a near miss, baseline "
           f"{baseline and sum(c['own_weakness'] for c in baseline.values())}")
     if moved:
