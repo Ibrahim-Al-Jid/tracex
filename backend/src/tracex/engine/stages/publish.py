@@ -32,7 +32,7 @@ from tracex.modules.model_connections import selection as connection_selection
 from tracex.modules.projects import service as projects
 from tracex.modules.reviews import projection, report, runs
 from tracex.modules.reviews import stages as stage_rows
-from tracex.modules.reviews.coverage import compute_coverage
+from tracex.modules.reviews.coverage import compute_coverage, coverage_row_plan
 from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
@@ -245,6 +245,14 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                      "eligible_count,reviewed_count,config_path) VALUES (:p,:r,:s,:k,:st,:re,:e,:rv,:cp)"),
                 {"p": p, "r": r, "s": scope, "k": rec.check_id, "st": rec.state, "re": rec.reason,
                  "e": rec.eligible, "rv": rec.reviewed, "cp": rec.config_path})
+        # The row per capability per target, beside the record per check: the record is what the report reads, the row
+        # is what a query can ask "was this capability pointed at this target, and if not, why" (phase 5, step 0.3).
+        for row in coverage_row_plan(reg.capabilities, snap.files, records, tool_scanned, reg.tools):
+            c.execute(
+                text("INSERT INTO coverage_rows(project_id,run_id,scope_id,capability_id,target,state,reason_code,"
+                     "tool_id,tool_version) VALUES (:p,:r,:s,:cap,:target,:st,:re,:tool,:ver)"),
+                {"p": p, "r": r, "s": scope, "cap": row["capability_id"], "target": row["target"], "st": row["state"],
+                 "re": row["reason_code"], "tool": row["tool_id"], "ver": row["tool_version"]})
         # The report merges the capability records with the agents' own so its coverage says exactly what
         # ran, model work included.
         for ag in analysis.agents:  # (D5) specialists and the reviewer appear in coverage like any check (TRX-05)
