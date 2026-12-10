@@ -169,7 +169,26 @@ def unpack():
 
 # Case 9: the member comes from the archive listing rather than the request, with the containment check in place.
 def test_case_9_a_listed_member_with_the_check_in_place_is_quiet() -> None:
-    """The rule is about archive-supplied members: request data in the handler neither triggers it nor silences it."""
+    """The rule is about archive-supplied members: request data in the handler neither triggers it nor silences it.
+
+    The check is against the destination the extraction writes into, which is where the entries land. Checking against a
+    directory above it would be the wrong-directory case below, not this one.
+    """
+    source = """
+@app.route("/unpack")
+def unpack():
+    destination = os.path.join(UPLOADS, request.args["dir"])
+    for entry in archive.namelist():
+        target = os.path.realpath(os.path.join(destination, entry))
+        if not target.is_relative_to(destination):
+            raise ValueError("entry escapes")
+        archive.extract(entry, destination)
+"""
+    assert _findings(source) == []
+
+
+def test_a_check_against_a_directory_above_the_destination_is_reported() -> None:
+    """Containment in the upload root says nothing about staying inside the subdirectory the extraction writes into."""
     source = """
 @app.route("/unpack")
 def unpack():
@@ -177,10 +196,26 @@ def unpack():
     for entry in archive.namelist():
         target = os.path.realpath(os.path.join(destination, entry))
         if not target.is_relative_to(UPLOADS):
-            raise ValueError("entry escapes")
+            raise ValueError("entry escapes the upload root")
         archive.extract(entry, destination)
 """
-    assert _findings(source) == []
+    assert _findings(source) == [("unpack", "extract", 9)]
+
+
+# Case 10: the check tests one directory and the extraction writes into another.
+def test_case_10_a_check_against_a_different_directory_is_reported() -> None:
+    """A check on a directory the extraction does not write into shows nothing about where the entries land."""
+    source = """
+@app.route("/unpack")
+def unpack():
+    public = os.path.join(UPLOADS, "public")
+    for entry in archive.namelist():
+        target = os.path.realpath(os.path.join(UPLOADS, entry))
+        if os.path.commonpath([public, target]) != public:
+            raise ValueError("entry escapes the public directory")
+        archive.extract(entry, INBOX)
+"""
+    assert _findings(source) == [("unpack", "extract", 9)]
 
 
 # The rule's own edges, beyond the matrix.

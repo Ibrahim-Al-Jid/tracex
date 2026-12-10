@@ -10,12 +10,15 @@ It is separate on purpose. Every other concept is answered by ``route_sink`` exa
 no listing calls never reaches this file. What it borrows from ``route_sink`` is only the rules for what a handler is and
 what a call is named: those are the same rules, so they are read from the one place that defines them.
 
-A check counts only when all three hold, and each is a case in the tests:
+A check counts only when all four hold, and each is a case in the tests:
 
 - it is a containment test on the entry's own path: ``commonpath([destination, target]) == destination`` or
   ``target.is_relative_to(destination)``, where ``target`` is the entry's path after the normalisers;
 - the path it tests is the entry's, built from the listing's own name through realpath, resolve, abspath, normpath and
   the builders, so a check on another path in the same function, or on the destination alone, is not this check;
+- it names the directory the extraction writes into, compared as the expression itself: a check against one directory
+  with the extraction writing into another protects nothing, and containment in a directory above the destination does not
+  keep an entry inside the destination;
 - it gates the extraction: the branch that fails terminates the path before the extraction runs, or the extraction sits
   inside the branch that passed. A check that only logs, or that raises after the extraction has already run, gates
   nothing.
@@ -137,19 +140,67 @@ def _is_destination_like(node: ast.AST) -> bool:
     return isinstance(node, (ast.Name, ast.Attribute, ast.Subscript))
 
 
+def _destination(node: ast.Call, names: set[str], concept: ArchiveConcept) -> ast.AST | None:
+    """The directory this extraction writes into: the sink's other argument, which the sink-argument selector names.
+
+    ``extract`` takes the member first and the destination second; ``extractall`` takes the destination first and the
+    members after it, so the position is the concept's to say rather than one rule for both.
+    """
+    if names & concept.all_entries_sinks:
+        if node.args:
+            return node.args[0]
+        return next((keyword.value for keyword in node.keywords if keyword.arg == "path"), None)
+    if len(node.args) > 1:
+        return node.args[1]
+    return next((keyword.value for keyword in node.keywords if keyword.arg in {"path", "targetpath", "dst"}), None)
+
+
+def _bindings(handler: ast.AST) -> dict[str, ast.AST]:
+    """What each local name in the handler stands for, so a destination held in a name can be read."""
+    bound: dict[str, ast.AST] = {}
+    for node in _walk_body(handler):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    bound[target.id] = node.value
+    return bound
+
+
+def _expand(node: ast.AST, bound: dict[str, ast.AST], depth: int = 3) -> ast.AST:
+    """A name replaced by what it was bound to, a few levels deep, so ``destination`` reads as the path it holds."""
+    while depth and isinstance(node, ast.Name) and node.id in bound:
+        node = bound[node.id]
+        depth -= 1
+    return node
+
+
+def _is_the_destination(other: ast.AST, destination: ast.AST | None, bound: dict[str, ast.AST]) -> bool:
+    """Whether a check tests the directory this extraction writes into, and not some other directory.
+
+    The comparison is the expression itself, so a check against one directory with the extraction writing into another is
+    not this check. A name is read as what the handler bound it to, so the same directory written once as a name and once
+    as the expression it holds is one directory and not two.
+    """
+    if destination is None or not _is_destination_like(other):
+        return False
+    return ast.dump(_expand(other, bound)) == ast.dump(_expand(destination, bound))
+
+
 def _containment_call(node: ast.AST, other: ast.AST, derived: set[str], concept: ArchiveConcept,
-                      imports: dict[str, str]) -> bool:
-    """``commonpath([destination, target])`` where ``target`` is the entry's path, compared against the destination."""
+                      imports: dict[str, str], destination: ast.AST | None,
+                      bound: dict[str, ast.AST]) -> bool:
+    """``commonpath([destination, target])`` where ``target`` is the entry's path and the directory is this extraction's."""
     if not isinstance(node, ast.Call) or not (_call_names(node, imports) & concept.containment_checks):
         return False
     arguments = list(node.args) + [keyword.value for keyword in node.keywords]
     if not any(_derived(argument, derived, concept, imports) for argument in arguments):
         return False
-    return _is_destination_like(other)
+    return _is_the_destination(other, destination, bound)
 
 
 def _helper_polarity(node: ast.Call, derived: set[str], concept: ArchiveConcept, imports: dict[str, str],
-                     helpers: dict[str, ast.FunctionDef]) -> int:
+                     helpers: dict[str, ast.FunctionDef], destination: ast.AST | None,
+                     bound: dict[str, ast.AST]) -> int:
     """A same-file helper that returns the containment result, read one level deep.
 
     One level is the limit: the helper's own parameter stands for the argument the handler passed, so the argument's
@@ -170,26 +221,28 @@ def _helper_polarity(node: ast.Call, derived: set[str], concept: ArchiveConcept,
     returns = [child for child in _walk_body(definition) if isinstance(child, ast.Return) and child.value is not None]
     if len(returns) != 1:
         return 0
-    return _polarity(returns[0].value, _path_names(definition, seeded, concept, imports), concept, imports, {})
+    return _polarity(returns[0].value, _path_names(definition, seeded, concept, imports), concept, imports, {},
+                     destination, bound)
 
 
 def _polarity(node: ast.AST, derived: set[str], concept: ArchiveConcept, imports: dict[str, str],
-              helpers: dict[str, ast.FunctionDef]) -> int:
+              helpers: dict[str, ast.FunctionDef], destination: ast.AST | None,
+              bound: dict[str, ast.AST]) -> int:
     """1 when this expression holds exactly when the entry is contained, -1 when it holds when it is not, 0 otherwise."""
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-        inner = _polarity(node.operand, derived, concept, imports, helpers)
+        inner = _polarity(node.operand, derived, concept, imports, helpers, destination, bound)
         return -inner if inner else 0
     if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
         for value in node.values:
-            polarity = _polarity(value, derived, concept, imports, helpers)
+            polarity = _polarity(value, derived, concept, imports, helpers, destination, bound)
             if polarity:
                 return polarity
         return 0
     if isinstance(node, ast.Compare) and len(node.ops) == 1:
         left, operator, right = node.left, node.ops[0], node.comparators[0]
         if isinstance(operator, (ast.Eq, ast.NotEq)):
-            if _containment_call(left, right, derived, concept, imports) \
-                    or _containment_call(right, left, derived, concept, imports):
+            if _containment_call(left, right, derived, concept, imports, destination, bound) \
+                    or _containment_call(right, left, derived, concept, imports, destination, bound):
                 return 1 if isinstance(operator, ast.Eq) else -1
             return 0
         if isinstance(operator, (ast.LtE, ast.Lt)):
@@ -200,10 +253,9 @@ def _polarity(node: ast.AST, derived: set[str], concept: ArchiveConcept, imports
         names = _call_names(node, imports)
         if "is_relative_to" in names and isinstance(node.func, ast.Attribute) \
                 and _derived(node.func.value, derived, concept, imports) \
-                and all(_is_destination_like(argument) or _derived(argument, derived, concept, imports)
-                        for argument in node.args):
+                and any(_is_the_destination(argument, destination, bound) for argument in node.args):
             return 1
-        return _helper_polarity(node, derived, concept, imports, helpers)
+        return _helper_polarity(node, derived, concept, imports, helpers, destination, bound)
     return 0
 
 
@@ -240,11 +292,12 @@ def _blocks(node: ast.AST):
 
 
 def _protected(statements: list[ast.stmt], derived: set[str], concept: ArchiveConcept, imports: dict[str, str],
-               helpers: dict[str, ast.FunctionDef], spans: list[tuple[int, int]]) -> None:
+               helpers: dict[str, ast.FunctionDef], spans: list[tuple[int, int]], destination: ast.AST | None,
+               bound: dict[str, ast.AST]) -> None:
     """The line spans that run only when the entry is contained, from the checks that gate this block."""
     for index, statement in enumerate(statements):
         if isinstance(statement, ast.If):
-            polarity = _polarity(statement.test, derived, concept, imports, helpers)
+            polarity = _polarity(statement.test, derived, concept, imports, helpers, destination, bound)
             if polarity < 0 and _terminates(statement.body):
                 # ``if not contained: raise``: everything after it in this block runs only when the entry was contained.
                 span = _span(statements[index + 1:])
@@ -256,7 +309,7 @@ def _protected(statements: list[ast.stmt], derived: set[str], concept: ArchiveCo
                 if span:
                     spans.append(span)
         for block in _blocks(statement):
-            _protected(block, derived, concept, imports, helpers, spans)
+            _protected(block, derived, concept, imports, helpers, spans, destination, bound)
 
 
 def unguarded_extractions(tree: ast.Module, concept: ArchiveConcept, *, filename: str = "<source>") -> list[Extraction]:
@@ -267,8 +320,7 @@ def unguarded_extractions(tree: ast.Module, concept: ArchiveConcept, *, filename
     for handler in _handlers(tree):
         members = _member_names(handler, concept, imports)
         derived = _path_names(handler, members, concept, imports)
-        spans: list[tuple[int, int]] = []
-        _protected(handler.body, derived, concept, imports, helpers, spans)
+        bound = _bindings(handler)
         for node in sorted((child for child in _walk_body(handler) if isinstance(child, ast.Call)),
                            key=lambda child: (child.lineno, child.col_offset)):
             names = _call_names(node, imports) & concept.sink_calls
@@ -278,6 +330,10 @@ def unguarded_extractions(tree: ast.Module, concept: ArchiveConcept, *, filename
             supplied = any(_is_member(argument, members, concept, imports) for argument in arguments)
             if not supplied and not (names & concept.all_entries_sinks):
                 continue
+            # The check has to be about the directory this extraction writes into, so the spans are read per extraction.
+            spans: list[tuple[int, int]] = []
+            _protected(handler.body, derived, concept, imports, helpers, spans,
+                       _destination(node, names, concept), bound)
             if any(start <= node.lineno <= end for start, end in spans):
                 continue
             found.append(Extraction(function=handler.name, sink=min(names), line=node.lineno, column=node.col_offset))
