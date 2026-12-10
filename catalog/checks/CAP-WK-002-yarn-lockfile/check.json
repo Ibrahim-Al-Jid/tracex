@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-002-yarn-lockfile",
+  "version": "1",
+  "weakness_id": "WK-002",
+  "languages": [
+    "yaml"
+  ],
+  "frameworks": [
+    "yarn"
+  ],
+  "tool_id": "osv-scanner",
+  "tool_version": "2.7.1",
+  "rules": {},
+  "rule_id": "osv.npm.advisory-match",
+  "applicability": {
+    "requires_any_file_named": [
+      "yarn.lock"
+    ],
+    "when_missing": {
+      "state": "skipped",
+      "reason": "no yarn.lock found, so the dependency task was skipped"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "lockfile_path_package_version_advisory_id"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "no_lockfile": "fixtures/no_lockfile"
+  },
+  "limitations": [
+    "Only the lockfile's resolved versions are read, so a dependency range in package.json is not this check's question.",
+    "Both yarn formats are read by one reader: the v1 format and the berry format resolve to the same pins.",
+    "The advisory match is offline against the pinned OSV npm snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup."
+  ]
+}

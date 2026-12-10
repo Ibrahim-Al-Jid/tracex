@@ -159,12 +159,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 24 concepts, 46 capabilities, 5 supported capabilities.
-- 46 checks over 24 weaknesses, using 5 tools.
-- Support states: implemented 41, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 8, terraform 5, text 6, toml 1, typescript 7, yaml 4.
-- Ecosystems: npm 6, pypi 6, and 34 not tied to one ecosystem.
-- Tools: gitleaks 7, internal-checks 10, osv-scanner 2, semgrep 15, trivy 12.
+- 24 concepts, 48 capabilities, 5 supported capabilities.
+- 48 checks over 24 weaknesses, using 5 tools.
+- Support states: implemented 43, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 8, terraform 5, text 6, toml 1, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 34 not tied to one ecosystem.
+- Tools: gitleaks 7, internal-checks 10, osv-scanner 4, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
 - Taxonomies, read from catalog/taxonomies/: 41 CWEs named, 1 of 24 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
@@ -176,7 +176,9 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-001-express-session | WK-001 | CWE-614 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-001-flask-cookie-secure | WK-001 | CWE-614 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-002-npm-lockfile | WK-002 | CWE-1395 | json | npm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-pnpm-lockfile | WK-002 | CWE-1395 | yaml | pnpm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-pypi-lockfile | WK-002 | CWE-1395 | text, json, toml | pypi | osv-scanner 2.7.1 | supported | yes | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-yarn-lockfile | WK-002 | CWE-1395 | yaml | yarn | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-003-npm-lifecycle-script | WK-003 | CWE-829, CWE-1104 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
 | CAP-WK-003-npm-unpinned-range | WK-003 | CWE-829, CWE-1104 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
 | CAP-WK-014-django-cookie-httponly | WK-014 | CWE-1004 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
@@ -240,10 +242,22 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - No limitation is recorded for this check.
 
+#### CAP-WK-002-pnpm-lockfile
+
+- Only the resolved versions are read, from the importers and packages blocks of the v9 layout and the packages block of the v6 layout.
+- A dependency listed in the importers block with no packages entry resolves to no pin, and nothing is guessed for it.
+- The advisory match is offline against the pinned OSV npm snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup.
+
 #### CAP-WK-002-pypi-lockfile
 
 - Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability.
 - A match does not establish runtime reachability, and only the 1,727 packages in the pinned PyPI snapshot are covered.
+
+#### CAP-WK-002-yarn-lockfile
+
+- Only the lockfile's resolved versions are read, so a dependency range in package.json is not this check's question.
+- Both yarn formats are read by one reader: the v1 format and the berry format resolve to the same pins.
+- The advisory match is offline against the pinned OSV npm snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup.
 
 #### CAP-WK-003-npm-lifecycle-script
 

@@ -181,6 +181,52 @@
       "version": "1",
       "weakness_id": "WK-002"
     },
+    "CAP-WK-002-pnpm-lockfile": {
+      "applicability": {
+        "requires_any_file_named": [
+          "pnpm-lock.yaml"
+        ],
+        "when_missing": {
+          "reason": "no pnpm-lock.yaml found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
+          "pnpm-lock.yaml": "ed56aca0bdc015d9872ab20a9d66532acfb0168e6be685373b003f3a528eb8ff"
+        },
+        "no_lockfile": {
+          "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
+        },
+        "positive": {
+          "package.json": "15317c568b33010246d6cc8ca31aad5e5d199a612081800dd36465f90820be1e",
+          "pnpm-lock.yaml": "b6896f85ee591a6e655b233be3040600f790e813b2e0868634c3a81226332c3a"
+        }
+      },
+      "frameworks": [
+        "pnpm"
+      ],
+      "id": "CAP-WK-002-pnpm-lockfile",
+      "languages": [
+        "yaml"
+      ],
+      "limitations": [
+        "Only the resolved versions are read, from the importers and packages blocks of the v9 layout and the packages block of the v6 layout.",
+        "A dependency listed in the importers block with no packages entry resolves to no pin, and nothing is guessed for it.",
+        "The advisory match is offline against the pinned OSV npm snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.npm.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
     "CAP-WK-002-pypi-lockfile": {
       "applicability": {
         "not_applicable_reason": "no supported PyPI dependency file in the snapshot",
@@ -223,6 +269,52 @@
       "rule_files": {},
       "rule_id": "osv.pypi.advisory-match",
       "support_state": "supported",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
+    "CAP-WK-002-yarn-lockfile": {
+      "applicability": {
+        "requires_any_file_named": [
+          "yarn.lock"
+        ],
+        "when_missing": {
+          "reason": "no yarn.lock found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
+          "yarn.lock": "bb8f211f826b9fba9c8400464eb9748a30bc2477364923c8ddde92df494e80ef"
+        },
+        "no_lockfile": {
+          "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
+        },
+        "positive": {
+          "package.json": "15317c568b33010246d6cc8ca31aad5e5d199a612081800dd36465f90820be1e",
+          "yarn.lock": "57e6c3a5c439017c4951ff4c8b31956f78dd6e3241ad68dda7e368726b03319e"
+        }
+      },
+      "frameworks": [
+        "yarn"
+      ],
+      "id": "CAP-WK-002-yarn-lockfile",
+      "languages": [
+        "yaml"
+      ],
+      "limitations": [
+        "Only the lockfile's resolved versions are read, so a dependency range in package.json is not this check's question.",
+        "Both yarn formats are read by one reader: the v1 format and the berry format resolve to the same pins.",
+        "The advisory match is offline against the pinned OSV npm snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.npm.advisory-match",
+      "support_state": "implemented",
       "tool_id": "osv-scanner",
       "tool_version": "2.7.1",
       "version": "1",
@@ -2687,7 +2779,9 @@
     "WK-002": {
       "capability_refs": [
         "CAP-WK-002-npm-lockfile",
-        "CAP-WK-002-pypi-lockfile"
+        "CAP-WK-002-pypi-lockfile",
+        "CAP-WK-002-yarn-lockfile",
+        "CAP-WK-002-pnpm-lockfile"
       ],
       "cwe": [
         "CWE-1395"
@@ -3198,7 +3292,7 @@
       "cwe": [
         "CWE-798"
       ],
-      "description": "A file in the uploaded source contains a value shaped like a cloud provider credential: an AWS access key id or a GCP API key. The finding names where it is and which rule matched, and never the value itself.",
+      "description": "A file in the uploaded source contains a value shaped like a cloud provider credential: a GCP API key. AWS access key ids are detected by WK-025, which is existing coverage for that provider rather than a gap in this one. The finding names where it is and which rule matched, and never the value itself.",
       "evidence_predicates": [
         "a rule in the pinned gitleaks rule set matched a file in the extracted source",
         "the file and line the match was read from"

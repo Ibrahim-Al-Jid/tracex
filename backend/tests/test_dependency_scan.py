@@ -71,7 +71,10 @@ def test_registry_knows_both_new_tools_and_is_valid():
 
 def test_dangling_builtin_rule_is_detected(tmp_path):
     shutil.copytree(REPO / "catalog", tmp_path / "catalog")
-    shutil.rmtree(tmp_path / "catalog" / "checks" / "CAP-WK-002-npm-lockfile")
+    # Every capability that cites the rule has to go, not one of them: npm, yarn and pnpm lockfiles all match against
+    # the same builtin rule, so removing one leaves the rule referenced and the error this test looks for absent.
+    for cap in ("CAP-WK-002-npm-lockfile", "CAP-WK-002-yarn-lockfile", "CAP-WK-002-pnpm-lockfile"):
+        shutil.rmtree(tmp_path / "catalog" / "checks" / cap)
     assert any("not referenced by any capability" in e for e in load_registry(tmp_path).errors)
 
 
