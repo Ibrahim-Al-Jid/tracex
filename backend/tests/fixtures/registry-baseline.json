@@ -1862,12 +1862,12 @@
         "partial": {
           "package-lock.json": "e52403a45ef66368cf6138e12539b7d607b4de2c57e275a9eea602a03b773c94",
           "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
-          "settings.py": "1963631c0fe862eb6c50e843fdf1ecf96b0f444786396d195c405b1972ce336c"
+          "settings.py": "a3da53ceddbae773d708dc31ce07f1d27d39f9671b6511971bc768bb5fa7e186"
         },
         "positive": {
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "1edbae23adee96abd2d1acbc0f1dd98a1424d2d214cb34b76fa64cc832553313",
-          "settings.py": "a7d1a7d18491661ef73f0299a30a7745fdbc731f5af4325e45f2f745143340da"
+          "settings.py": "78e7857b9bfa790c00aa8cb7a5145e5b1cd717fee2e528990b7deae384deaf95"
         }
       },
       "frameworks": [

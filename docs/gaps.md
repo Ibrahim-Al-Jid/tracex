@@ -225,9 +225,10 @@ tool binds the snapshot into the sandbox, re-run the offline match for a fixture
 policy covers the three exports the way it covers npm and PyPI. Until then no capability in those three claims a state it
 cannot demonstrate.
 
-- Go, cargo and maven are not catalogued at all in this step, not even as `implemented`. The readers exist in
-  `backend/src/tracex/modules/dependencies/lockfiles.py` and each one parses the layout the sheet names, but a capability
-  record has to name a rule the registry defines, and the only honest rule for these three is a matcher whose data is not
-  in the snapshot. The plan fails "an ecosystem claimed with no fixture lockfile that produces an advisory offline", so a
-  record with a not-proved limitation would still be a claim. They land when the snapshot carries them, which is the
-  decision above.
+- Go, cargo and maven are not in the capability catalogue, and none of them is counted as proved. The readers exist in
+  `backend/src/tracex/modules/dependencies/lockfiles.py` and each one parses the layout the sheet names: `go.sum` lines
+  with a version and a hash, `Cargo.lock`'s `[[package]]` blocks, and `pom.xml`'s `dependency` blocks including
+  `dependencyManagement`, with a pom dependency that states no version resolving to no pin. What they cannot do is produce
+  an advisory: advisory coverage for those three awaits the snapshot extension described above, and until it lands a
+  capability record would be an ecosystem claimed with no fixture that produces an advisory offline, which is the plan's
+  own failing condition. A parser without data is not proven coverage.
