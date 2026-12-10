@@ -197,7 +197,7 @@
       "fixtures": {
         "clean": {
           "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
-          "pnpm-lock.yaml": "ed56aca0bdc015d9872ab20a9d66532acfb0168e6be685373b003f3a528eb8ff"
+          "pnpm-lock.yaml": "f9a855a79bf2b361fce51e533af6d33a5bc4c06a8b26d990b15dadba54b9f7ef"
         },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
@@ -242,7 +242,7 @@
       ],
       "fixtures": {
         "clean": {
-          "poetry.lock": "f26dee66e94d6b1e3e6daaade8c1524cc9c8c31c5fed38daaf6f3741275a0e01"
+          "poetry.lock": "e6583614b1df3db49e88934444b3458e0fa05dfa09847563864c89a3ec2d6565"
         },
         "no_lockfile": {
           "pyproject.toml": "1875e48a7129a0d963628ac88f3faee1d643c5b42036dde1430829d2ba51937b"
@@ -334,7 +334,7 @@
       "fixtures": {
         "clean": {
           "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
-          "yarn.lock": "bb8f211f826b9fba9c8400464eb9748a30bc2477364923c8ddde92df494e80ef"
+          "yarn.lock": "8b438a54604d02ae71a4b519de16e828ff661d8f555fe0e335c1155a0971a6f1"
         },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
@@ -1190,10 +1190,10 @@
       ],
       "fixtures": {
         "clean": {
-          "requirements.txt": "e85104eedbe624d4e96dfe19016e2f32a62cade9fa8a1d40b04c545f30c1a3d3"
+          "requirements.txt": "978d726dfa2651aeaf7f7ce67671ecfae75b239c65b75a3be2a92eacb094498c"
         },
         "positive": {
-          "requirements.txt": "c816b9759bde7e501eae589f689079ffdb9d15db51443bc3c699f96096685cbb"
+          "requirements.txt": "f2861d351d7677b2b80da8bd3d2d6fb5e954a76d1bb81940cd6c26e03167ed64"
         }
       },
       "frameworks": [
@@ -1228,7 +1228,7 @@
       ],
       "fixtures": {
         "clean": {
-          "requirements.txt": "8acd497c94d4a69dcf78bda98f9550f5f3197503a3e952e1a3dd209d3c8cf968"
+          "requirements.txt": "86f2b91362bf2502543d7bdd1d777027cace1da8d18a2815cfec57fedbef7363"
         },
         "positive": {
           "requirements.txt": "70a2eb4fd6963bcd1bf26fe556845ff7d04c7e5d411e6d9138301510b84cdaa6"
@@ -2138,9 +2138,64 @@
       "tool_version": "0.77.0",
       "version": "1",
       "weakness_id": "WK-039"
+    },
+    "CAP-WK-041-shell-command-built-string": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "0e93e280647c2a60cae5e5179e4cc18b175048809c8b0c7f4a8f2f7d9e7103f7"
+        },
+        "fixed": {
+          "app.py": "5bdab6134f6771cada614371ef1e821c1227b8ef3781a512a0c17d0f991d91fb"
+        },
+        "near_miss": {
+          "app.py": "51a2266b6d793a17851cca2ee46e54ba0cc5e6e3ba6a64ada0fadbc2185048e0",
+          "undecorated_parameter.py": "299957a44ca51196d8a99dc4bba1bb1443fde26cfbf42a3a42e560dac0e254dc",
+          "undecorated_request_property.py": "1958ca30907f6af93cea7fcb2b1d00f4b65c6b616fb6065fa444ca978e4bf8ad"
+        },
+        "positive": {
+          "app.py": "07caee3b7879eb3c61dbcd193f5f2d12ce6e8748ba6be29698e8c1d7f7a7021f"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-041-shell-command-built-string",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The flow is proved inside one function body. Request data that reaches the command through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed, and the check says nothing about it either way.",
+        "Sources are the handler's own parameters, a read of a request property, and a local assigned from either in the same body. Data that arrives through a framework hook, a decorator, a thread or a queue is not seen.",
+        "A command passed as an argument list with no shell is still a sink when request data reaches it: the check reports the flow, not the absence of shell=True, and quoting or allow-listing the value is what makes it safe.",
+        "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/undecorated_request_property.py reads a request property, both build the same command and call the same sink as the positive, and the check reports nothing on either.",
+        "A request property read through a method call, such as request.args.get(\"host\"), is not a source: the read has to be the property itself, as in request.args[\"host\"]. A value a helper call takes out of the request is not followed."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.shell-command-built-string",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-041"
     }
   },
   "rules": {
+    "fc.python.shell-command-built-string": {
+      "builtin": true,
+      "cwe": [
+        "CWE-78"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-041"
+    },
     "gitleaks.aws-access-token": {
       "builtin": true,
       "cwe": [
@@ -2565,6 +2620,27 @@
     }
   },
   "tools": {
+    "flow-checks": {
+      "argv": [
+        "/usr/bin/python3",
+        "/work/checks/flow_checks.py",
+        "/work/src",
+        "/work/out/flow-checks.json"
+      ],
+      "builtin_rules": {
+        "fc.python.shell-command-built-string": "WK-041"
+      },
+      "id": "flow-checks",
+      "license": "TraceX-authored",
+      "name": "TraceX request-to-sink flow checks (TOOL-010)",
+      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 only; the other flow concepts are added one at a time, each with its own fixtures.",
+      "ok_exit_codes": [
+        0
+      ],
+      "output_file": "flow-checks.json",
+      "profile": "static-offline",
+      "version": "1"
+    },
     "gitleaks": {
       "argv": [
         "{tool_root}/bin/gitleaks",
@@ -3438,6 +3514,35 @@
         "trivy.aws-s3-block-public-acls"
       ],
       "source_version": "trivy-0.77.0"
+    },
+    "WK-041": {
+      "capability_refs": [
+        "CAP-WK-041-shell-command-built-string"
+      ],
+      "cwe": [
+        "CWE-78"
+      ],
+      "description": "A route handler builds a shell command out of request data and hands it to a process-spawning call, so the request decides what the shell runs.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+        "the flow check reported the process-spawning call the request data reached, with the line it is on",
+        "the handler-only rule was proved by two undecorated near-misses, a plain parameter and a plain request-property read, on which the flow check reported nothing"
+      ],
+      "family": "injection",
+      "id": "WK-041",
+      "limitations": [
+        "The flow is proved inside one function body only. A value that crosses a function call, comes back from a call, travels through a closure, a module-level name, a class field or another file is not followed, so a flow that leaves the handler is not reported.",
+        "Sources are the handler's own parameters, a read of a request property, and a local assigned from either. A value that reaches the handler through a framework hook, a decorator, a thread or a queue is not seen.",
+        "The check reads Python source. A command assembled in a template, a configuration file or a shell script the Python calls is not seen.",
+        "A handler is recognised by its route decorator. A handler registered by a table, a router object or a framework convention outside that list is not treated as a source. Two near-miss fixtures are that rule's evidence: a plain function taking a parameter and a plain function reading a request property, both building the same command at the same sink with no decorator, on neither of which the check reports anything.",
+        "A request property read through a method call, such as request.args.get(\"host\"), is not a source: the read has to be the property itself, as in request.args[\"host\"]. A value a helper call takes out of the request is not followed."
+      ],
+      "name": "Shell command built from request data",
+      "remediation": "Do not build a command out of request data. Select from a fixed table of commands, or pass the value as one element of an argument list with no shell, and quote it for the shell only where a shell cannot be avoided.",
+      "rule_refs": [
+        "fc.python.shell-command-built-string"
+      ],
+      "source_version": "tracex-flow-checks-1"
     }
   }
 }
