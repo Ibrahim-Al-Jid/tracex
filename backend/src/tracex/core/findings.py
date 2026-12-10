@@ -1,5 +1,9 @@
 """The finding schema: the one shape every tool speaks through, and the identity rule behind it.
 
+It lives in ``core`` for the reason the model contracts do: both sides of the work import it, and ``core`` is the one
+layer every other layer may reach. ``tracex.seam`` stays the agent-to-engine boundary it already was; the schema is the
+boundary between the adapters and everything downstream, which is a different seam with a different pair of sides.
+
 Rebuild plan section 3. Nothing downstream of an adapter reads a tool's own JSON: the pipeline, the report and the
 coverage matrix read this object, so a new tool costs an adapter and nothing else. ``SCHEMA_VERSION`` is carried in
 every finding, and a change to this module is a change the adapters and the golden finding sets make in the same

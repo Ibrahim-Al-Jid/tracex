@@ -12,8 +12,7 @@ import hashlib
 import pytest
 from pydantic import ValidationError
 
-from tracex.modules.findings.identity import FP_VERSION, fingerprint
-from tracex.seam.findings import (
+from tracex.core.findings import (
     SCHEMA_VERSION,
     SEVERITY_LEVELS,
     Confidence,
@@ -26,6 +25,7 @@ from tracex.seam.findings import (
     finding_id_for,
     merge_reports,
 )
+from tracex.modules.findings.identity import FP_VERSION, fingerprint
 
 
 def _finding(**overrides: object) -> Finding:

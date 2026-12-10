@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from tracex.core.findings import Weakness
 from tracex.deterministic.adapters.base import (
     Adapter,
     AdapterRefused,
@@ -21,7 +22,6 @@ from tracex.deterministic.adapters.base import (
     load_json,
     payload_hash,
 )
-from tracex.seam.findings import Weakness
 
 
 class SemgrepAdapter(Adapter):

@@ -15,8 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from tracex.core.findings import finding_id_for
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedSymbol
-from tracex.seam.findings import finding_id_for
 
 FP_VERSION = 2
 ANCHOR_KINDS = {"function", "method", "route", "middleware", "class", "router"}
@@ -40,7 +40,7 @@ class Cluster:
 def fingerprint(weakness_id: str, path: str, anchor: str, ordinal: int) -> str:
     """The finding's stable id, computed by the seam so one rule serves the schema and the database.
 
-    ``FP_VERSION`` stays here because the database reads it, and :func:`tracex.seam.findings.finding_id_for` produces
+    ``FP_VERSION`` stays here because the database reads it, and :func:`tracex.core.findings.finding_id_for` produces
     exactly ``fp{FP_VERSION}|...`` hashed: the two cannot drift apart without the parity test failing.
     """
     return finding_id_for(weakness_id, path, anchor, ordinal)

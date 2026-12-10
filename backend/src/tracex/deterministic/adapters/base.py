@@ -1,7 +1,7 @@
 """The adapter contract: what an adapter owns, what it must not do, and the two numbers every run states.
 
 Rebuild plan section 3.4. An adapter is the only place a tool's own output is read, and it reads exactly one tool at
-one pinned version. Everything after it reads :class:`tracex.seam.findings.Finding`.
+one pinned version. Everything after it reads :class:`tracex.core.findings.Finding`.
 
 What an adapter owns: reading one tool's output at one pinned version; emitting every result it was given, including
 the ones it cannot map, as :class:`Unmapped` with the hash of the raw record; declaring its tool id, version and the
@@ -21,7 +21,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
-from tracex.seam.findings import (
+from tracex.core.findings import (
     Confidence,
     Evidence,
     Finding,
