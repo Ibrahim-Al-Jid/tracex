@@ -20,6 +20,7 @@ import json
 import sys
 from pathlib import Path
 
+from file_read import FileReadConcept, unguarded_reads
 from route_sink import Concept, reach_in_tree
 from upload_path import UploadConcept, unguarded_saves
 
@@ -99,8 +100,31 @@ UPLOAD_CONCEPTS: tuple[UploadConcept, ...] = (
 )
 
 
+#: The file-read concepts, answered by their own predicate: a read whose path is built from request data with nothing
+#: constraining it first. The flow predicate loses that shape as soon as the path passes through a call it does not know,
+#: so the concept is answered where the read happens rather than where the request data starts.
+FILE_READ_CONCEPTS: tuple[FileReadConcept, ...] = (
+    FileReadConcept(
+        id="fc.python.request-path-built-filename",
+        weakness_id="WK-049",
+        read_calls=frozenset({"open", "send_file", "send_from_directory", "FileResponse", "read_text", "read_bytes"}),
+        path_argument_name="path",
+        path_arguments=(("send_from_directory", 1),),
+        path_builders=frozenset({"join", "path.join", "os.path.join", "abspath", "realpath", "normpath", "relpath",
+                                 "expanduser", "expandvars", "resolve", "Path", "PurePath", "PurePosixPath", "format",
+                                 "replace", "strip", "rstrip", "lstrip", "lower", "upper", "decode", "encode", "str",
+                                 "f", "concat", "absolute", "as_posix", "with_name", "with_suffix", "split", "rsplit"}),
+        sanitisers=frozenset({"basename", "secure_filename", "safe_join", "filename_only", "quote_filename"}),
+        containment_calls=frozenset({"startswith", "is_relative_to", "commonpath", "commonprefix", "relative_to",
+                                     "samefile", "startswith_", "within"}),
+        allow_list_hints=("allow", "permit", "whitelist", "white_list", "safe", "known", "public", "valid"),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
-         upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS) -> dict:
+         upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
+         file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -127,6 +151,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             saves = unguarded_saves(tree, upload_concept, filename=rel.as_posix())
             results += [{"check_id": upload_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in saves]
+        for file_read_concept in file_read_concepts:
+            reads = unguarded_reads(tree, file_read_concept, filename=rel.as_posix())
+            results += [{"check_id": file_read_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in reads]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.
