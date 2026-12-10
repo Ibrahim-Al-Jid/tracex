@@ -173,8 +173,12 @@ def coverage_row_plan(capabilities: dict[str, dict[str, Any]], files: list[Snaps
         tool_version = cap.get("tool_version") or tool.get("version")
         # A framework the engine does not support is not a failure of the check: the row says not_applicable with the
         # reason, which is what the record already means. Anything else unrecognised is a failure, never a silent pass.
-        state = record.state if record.state in ROW_STATES else ("not_applicable" if record.state == "unsupported"
-                                                                 else "failed")
+        # `coverage_records` holds six states; a row holds four. Two of the six are not a per-target outcome:
+        # `unsupported` is a framework the engine does not support, which is not_applicable here, and `budget_limited`
+        # is a run that ran out of budget before it finished, which is skipped with the reason rather than failed. A
+        # capability that failed is failed, and anything unrecognised is failed too, never a silent pass.
+        state = record.state if record.state in ROW_STATES else {
+            "unsupported": "not_applicable", "budget_limited": "skipped"}.get(record.state, "failed")
         if state != "executed":
             rows.append({"capability_id": cap["id"], "target": ".", "state": state,
                          "reason_code": reason_code(record.reason), "tool_id": tool_id, "tool_version": tool_version})

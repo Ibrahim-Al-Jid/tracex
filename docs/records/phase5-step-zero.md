@@ -15,16 +15,16 @@ closed.
 | 0.3 Coverage rows | `9761adb` | `coverage_row_plan()` derives one row per capability per target from the records the run already computes, and `publish()` writes them beside those records in the same transaction. A tree scanner writes one row for the snapshot, a lockfile reader one per lockfile it read, and a capability that did not run writes `failed` with a reason code instead of leaving a gap | `backend/tests/test_coverage_rows.py` (7 tests); 98 tests across the publish, run and coverage paths against a real database |
 | 0.4 Four dedupe rules | `74e6f06` | The three merge behaviours the clusterer already had are written down where they apply, and the fourth is fixed: a dependency advisory collapses to the one name it shares, so one advisory reported as GHSA-xxxx by one scan and CVE-yyyy by another is one finding | `backend/tests/test_dedupe_rules.py`, one test per rule, plus the three cross-engine fixtures closing check 1 runs; `test_findings_identity.py` and the neighbouring suites (63 tests) still pass |
 | 0.5 Taxonomies as data | `aa919b9` | `catalog/taxonomies/` holds CWE, the CWE Top 25 for 2025, OWASP Top 10:2025, the OWASP API Security Top 10 for 2023 and ASVS 5.0.0, each with its source and the day it was read. `deterministic/taxonomy.py` reads them; the registry refuses a weakness naming a CWE no file holds, and a tree with no readable taxonomy. The coverage matrix gains the CWE its row is built from, with its Top 25 rank where it has one | `backend/tests/test_taxonomies.py` (5 tests), `test_generate_coverage_matrix.py`, and `python scripts/generate_coverage_matrix.py --check` exit 0 against the regenerated `docs/security.md` |
+| 0.6 The state bar, enforced | `bc0aba5` | `FIXTURE_KINDS` gains `fixed` (the positive tree with the problem corrected, on which the check must stay quiet) and `near_miss` (a tree that looks like the problem and is not). `test_catalog_promotion.py` refuses `integrated`, `functionally_verified` and `supported` without all four kinds on disk and without a scan record under `docs/records/` naming the capability. The five `supported` checks got both new trees and were re-run against all four kinds with the pinned engines; none was demoted | `backend/tests/test_catalog_promotion.py`; the scans and their counts in `docs/records/live-runs/2026-12-10-step-zero-promotion-scans.md`; the matrix names the five as re-proved |
 | 0.7 The vocabulary closes | `02b8b8f` | `catalog/languages.json` names `text`, `toml`, `dockerfile` and the `any` sentinel; the registry refuses a record token the vocabulary does not name and a tree with no readable vocabulary; the language reader moved to `deterministic/vocabulary.py`, which removed one pinned boundary exception rather than adding one | 120 tests across the affected modules, including `test_language_vocabulary.py`, `test_check_folder_rules.py` and `test_backend_boundaries.py` with `COUNT_B_SIZE` lowered 3 to 2 |
 
 ## The steps that did not land
 
 | Step | State | What is left |
 |---|---|---|
-| 0.6 The state bar, enforced | Not started | The `fixed` and `near_miss` fixture kinds, the promotion check demanding a real scan plus both, the five `supported` checks re-proved or demoted, and `docs/foundation/validation-ceiling.md` reconciled |
 
-What is left is not half-done anywhere in the tree: nothing was left uncommitted, and no check state, fixture or document
-was changed on its account.
+Nothing in the step is half-done anywhere in the tree: nothing was left uncommitted, and every step either landed with
+its proving check or did not start.
 
 ## The closing checks re-run at step zero
 
@@ -34,8 +34,8 @@ Checks 1, 3, 4, 5 and 6 are the ones the plan re-runs here (section 6). Each res
 |---|---|---|
 | 1. The three cross-engine fixtures pass, each producing two observations and one finding that keeps both observation ids | pass | `backend/tests/test_dedupe_rules.py::test_a_cross_engine_fixture_is_two_observations_and_one_finding`, parametrised over configuration, dependency and secret, each asserting one cluster and both observation ids |
 | 2. Every capability that ran has a coverage row, a deliberately removed binary produces `failed`, and the report says the check did not run | partly met | The rows are written per capability per target and a capability that did not run writes `failed` with its reason (`test_coverage_rows.py`). The end-to-end case - a binary removed from the sandbox and the report read back - was not run: it needs the sandbox this pass could not build. The plan runs this check at the close of 5.3, not at step zero |
-| 3. Every record above `planned` has all four fixture kinds, and the promotion check refuses a state without a real scan, a fixed fixture and a near-miss fixture | fail, not implemented | `FIXTURE_KINDS` in `deterministic/catalog.py` still holds `positive`, `clean`, `no_lockfile`, `partial`, `unmapped`, and `test_catalog_promotion.py` still does not demand the three proofs its docstring promises. This is step 0.6 |
-| 4. The five `supported` checks are re-proved under that bar or demoted, and the matrix says which happened to each | not run | The bar does not exist yet, so there is nothing to re-prove under. The five are unchanged and the matrix still shows them `supported` |
+| 3. Every record above `planned` has all four fixture kinds, and the promotion check refuses a state without a real scan, a fixed fixture and a near-miss fixture | pass | `FIXTURE_KINDS` holds `fixed` and `near_miss`; `test_catalog_promotion.py::test_an_earned_state_needs_a_scan_a_fix_and_a_near_miss` and `::test_the_fixture_kinds_the_bar_needs_are_declared`, on `bc0aba5` |
+| 4. The five `supported` checks are re-proved under that bar or demoted, and the matrix says which happened to each | pass | All five re-proved, none demoted: `docs/records/live-runs/2026-12-10-step-zero-promotion-scans.md` carries the counts per fixture kind and the command per tool, and the coverage matrix carries the line naming the five as re-proved against a scan record |
 | 5. The near-duplicate check passes: two concepts firing on the same line is a failure, not a merge | pass | `backend/tests/test_dedupe_rules.py::test_two_concepts_on_one_line_never_merge` |
 | 6. The registry rejects a language token that is not in the vocabulary, and no record declares one | pass | `backend/tests/test_language_vocabulary.py`, on `02b8b8f`, re-run on `74e6f06` |
 
@@ -62,3 +62,38 @@ success were skipped by a path filter, which is recorded here as skipped rather 
   nothing else here.
 - The phase 1 to 4 close-out reads the merge commits and their checks. It does not re-verify the proof each of those
   phases claimed at the time; their own records, where they exist, are the evidence for that.
+
+## What the seam added, column by column
+
+Step 0.1's failure condition is "a column duplicates something already on the record", which cannot be judged from a
+summary, so the columns are named here. Both records existed before this step: nothing was created for observations,
+findings or occurrences, and the step added columns to each.
+
+| Table | Columns added | Why they are not already there |
+|---|---|---|
+| `observations` | `capability_id`, `rule_version`, `identity`, `payload_digest` | An observation carried `rule_id`, which names the rule but not the capability that ships it, nor the rule's version, nor what the observation is about beyond its locator. `identity` is the stable subject - a package and version, a secret's path and rule, a check and its line - which the merge groups on. `payload_digest` is the hash of the normalised payload, so a changed payload is visible without diffing JSON |
+| `findings` | `cwe_id`, `severity`, `remediation` | The finding carried none of the three. `severity` on the risk assessment is per occurrence and policy-computed; this one is the weakness's declared default. `remediation` is the sentence a reader gets on the finding rather than after opening the weakness record |
+| `finding_occurrences` | `observations` (JSONB) | The occurrence linked its evidence through a join table. The typed array is the same evidence as the report reads it, in one row, ordered, so a reader of one occurrence does not have to reconstruct it |
+
+One of these is a copy and is worth saying so: `findings.cwe_id` restates the weakness record's `cwe` list. It exists so a
+report can show the CWE without joining the weakness, and since step 0.5 the taxonomy resolves that CWE's name from the
+weakness anyway, which weakens the case for the column. It is nullable and nothing reads it yet. If he would rather not
+carry a copy, dropping it is one migration and one line of schema, and no reader changes.
+
+## The two vocabularies: six states on the record, four on the row
+
+`coverage_records`, which the report reads, has held six states since long before this phase: `executed`, `skipped`,
+`unsupported`, `not_applicable`, `failed` and `budget_limited`. The new `coverage_rows` table has four: `executed`,
+`failed`, `skipped`, `not_applicable`. That is deliberate, and the mapping is in `coverage_row_plan()`:
+
+- `unsupported` becomes `not_applicable`: the engine does not support that framework, which is not a failure of the check
+  and not a target it was pointed at.
+- `budget_limited` becomes `skipped` with the reason on the row: the run stopped before it finished, which is what a skip
+  says. It is produced by the validation and specialist stages for an agent, not by a capability, so no capability row
+  carries it today; the mapping is there so that if one ever does, it does not read as a failure.
+- anything unrecognised becomes `failed`, never a silent pass.
+
+The plan asks for four states and a reason code on the row, so the row holds four. The record keeps six because the report
+distinguishes an unsupported framework from a skipped check, and a budget-limited run from a failed one, and those
+distinctions are the report's to make. Two vocabularies for one idea is a cost; the alternative was a row table that
+cannot say "the run ran out of budget" without inventing a sixth state per target.
