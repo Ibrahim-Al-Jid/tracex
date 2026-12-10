@@ -972,7 +972,7 @@ jobs:
       - name: Backup and restore smoke
         run: |
           pg_dump --version
-          scripts/backup_restore_smoke.sh 'postgresql://tracex:tracex@localhost:5432/tracex_rollback_test'
+          scripts/backup_restore_smoke.sh "postgresql://tracex:${POSTGRES_PASSWORD}@localhost:5432/tracex_rollback_test"
   # Every Blueprint requirement has a row in docs/requirements-traceability.md, every file that row names exists, and no
   # row claims a proof it does not have (scripts/check_traceability.py). A row names the module or the test file that
   # proves it, so a rename that leaves a row behind fails here instead of being found by a reader months later.
