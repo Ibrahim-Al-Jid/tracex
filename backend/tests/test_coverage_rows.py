@@ -53,13 +53,21 @@ def test_a_check_that_did_not_run_writes_its_own_state_and_reason() -> None:
                      "reason": "tool_missing", "eligible_count": 1, "reviewed_count": 0, "config_path": None}]
 
 
-def test_a_declared_skip_reaches_every_target_it_could_have_read() -> None:
+def test_a_check_that_did_not_run_writes_one_row_whatever_it_could_have_read() -> None:
     records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "skipped", "no lockfile in the snapshot", 0, 0,
                               declared=True)]
     rows = coverage_rows(CAPABILITIES, FILES, records, {}, TOOLS)
-    assert [(row["target"], row["state"]) for row in rows] == [("poetry.lock", "skipped"),
-                                                              ("requirements.lock", "skipped")]
-    assert {row["reason"] for row in rows} == {"no lockfile in the snapshot"}
+    assert [(row["target"], row["state"], row["reason"]) for row in rows] == [
+        (".", "skipped", "no lockfile in the snapshot")]
+
+
+def test_a_reader_that_read_every_target_writes_one_row_with_the_record_s_counts() -> None:
+    """Nothing went unread, so there is nothing to say per target: the snapshot row carries the check's numbers."""
+    records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "executed", None, 2, 2)]
+    rows = coverage_rows(CAPABILITIES, FILES, records,
+                         {"osv-scanner": ["requirements.lock", "poetry.lock"]}, TOOLS)
+    assert [(row["target"], row["state"], row["eligible_count"], row["reviewed_count"]) for row in rows] == [
+        (".", "executed", 2, 2)]
 
 
 def test_the_record_s_state_is_carried_through_not_translated() -> None:
@@ -89,5 +97,5 @@ def test_a_check_that_does_not_apply_is_not_executed_because_its_tool_read_the_f
     records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "not_applicable", "no dependency manager declared", 2, 0)]
     rows = coverage_rows(CAPABILITIES, FILES, records,
                          {"osv-scanner": ["requirements.lock", "poetry.lock"]}, TOOLS)
-    assert {row["state"] for row in rows} == {"not_applicable"}
-    assert {row["reason"] for row in rows} == {"no dependency manager declared"}
+    assert [(row["target"], row["state"], row["reason"]) for row in rows] == [
+        (".", "not_applicable", "no dependency manager declared")]

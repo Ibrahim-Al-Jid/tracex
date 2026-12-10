@@ -137,15 +137,19 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
 def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
                   records: list[CoverageRecord], tool_scanned: dict[str, list[str]] | None = None,
                   tools: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """The ``coverage_records`` rows a run writes: one per check per target, in the record's own vocabulary.
+    """The ``coverage_records`` rows a run writes: one per check, and one per target when a target went unread.
 
     A target is what the check was pointed at, not every file it opened. A tree scanner is pointed at the snapshot and
-    writes one row for it. A tool that reads named files - a lockfile reader - is pointed at each of them and writes one
-    row for each, so a run that read three lockfiles and failed on one can say which one it failed on, and a lockfile it
-    never opened is a row that says so rather than an absence. Nothing here invents a state: the row carries the state
-    the record already computed, from the same six values, and only the per-target case narrows it (an eligible target
-    the tool did not read is ``skipped`` with the reason, never a silent pass). A check that did not run writes a single
-    row against the snapshot carrying the record's state and reason, so "not executed" can never read as "nothing found".
+    writes one row for it, carrying the record's own counts. So does a check that did not execute: its verdict is the
+    row's verdict, and it is one row because there is one thing to say.
+
+    A tool that reads named files - a lockfile reader - splits into one row per target only when it left one unread.
+    That is the case the target column exists for: a run that read two of three lockfiles says which one it did not
+    open, with the state ``skipped`` and a reason naming it, instead of leaving an absence that reads as clean. When it
+    read every target, the single row against the snapshot says the same thing with fewer rows.
+
+    Nothing here invents a state. The row carries the state the record computed, from the same six values, and only the
+    unread target narrows it.
     """
     tools = tools or {}
     scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
@@ -155,22 +159,21 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
         tool = tools.get((cap or {}).get("tool_id") or "", {})
         tool_id = (cap or {}).get("tool_id")
         targets = coverage_targets(cap, files, record, tool, scanned_by_tool)
-        for target, read in targets:
-            if target == ".":
-                state, reason = record.state, record.reason
-                eligible_n, reviewed_n = record.eligible, record.reviewed
-            elif record.state != "executed":
-                # the record's verdict is the row's verdict, whatever the tool opened: a check that does not apply to
-                # this tree did not run because it read a file, and a failure stays a failure on every target
-                state, reason, eligible_n, reviewed_n = record.state, record.reason, 1, 0
-            elif read:
-                state, reason, eligible_n, reviewed_n = "executed", None, 1, 1
-            else:
-                # the record says the check ran, and for this target it did not: one row says which
-                state, reason, eligible_n, reviewed_n = "skipped", f"{tool_id} did not read {target}", 1, 0
-            rows.append({"check_id": record.check_id, "target": target, "state": state, "reason": reason,
-                         "eligible_count": eligible_n, "reviewed_count": reviewed_n,
+        unread = [path for path, read in targets if not read]
+        if record.state != "executed" or not unread:
+            # one row: the record's verdict, and the record's counts, which are the check's numbers
+            rows.append({"check_id": record.check_id, "target": ".", "state": record.state, "reason": record.reason,
+                         "eligible_count": record.eligible, "reviewed_count": record.reviewed,
                          "config_path": record.config_path})
+            continue
+        for target, read in targets:
+            if read:
+                rows.append({"check_id": record.check_id, "target": target, "state": "executed", "reason": None,
+                             "eligible_count": 1, "reviewed_count": 1, "config_path": record.config_path})
+            else:
+                rows.append({"check_id": record.check_id, "target": target, "state": "skipped",
+                             "reason": f"{tool_id} did not read {target}", "eligible_count": 1, "reviewed_count": 0,
+                             "config_path": record.config_path})
     return rows
 
 
