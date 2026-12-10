@@ -14,8 +14,8 @@ from tests.test_foundation_units import NOW
 
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
-from tracex.deterministic.plan import plan_scan, tools_to_run
 from tracex.deterministic.dispatch.failure import ToolFailure
+from tracex.deterministic.plan import plan_scan, tools_to_run
 from tracex.engine.run import Attempt, process_job
 from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
