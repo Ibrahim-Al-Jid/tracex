@@ -102,7 +102,7 @@ POSITIVE_FIXTURE_EXECUTED = {
     "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key",
     "CAP-WK-035-gcp-api-key", "CAP-WK-036-github-pat",
     "CAP-WK-036-github-fine-grained-pat", "CAP-WK-036-gitlab-pat",
-    "CAP-WK-037-private-key",
+    "CAP-WK-037-private-key", "CAP-WK-038-connection-uri-password",
 }
 
 

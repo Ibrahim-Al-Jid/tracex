@@ -47,6 +47,8 @@ NO_JAVASCRIPT_EXPECTED_EXEMPT = {
     "CAP-WK-034-kubernetes-no-auto-mount-service-token": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-039-aws-s3-block-public-acls": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-039-aws-s3-no-public-access-with-acl": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-028-dockerfile-remote-add": "not applicable: no Dockerfile in this tree",
+    "CAP-WK-029-dockerfile-download-execute": "not applicable: no Dockerfile in this tree",
 }
 
 POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
@@ -103,6 +105,8 @@ POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
     "CAP-WK-034-kubernetes-no-auto-mount-service-token": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-039-aws-s3-block-public-acls": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-039-aws-s3-no-public-access-with-acl": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-028-dockerfile-remote-add": "not applicable: no Dockerfile in this tree",
+    "CAP-WK-029-dockerfile-download-execute": "not applicable: no Dockerfile in this tree",
 }
 
 

@@ -226,6 +226,8 @@ NO_JAVASCRIPT_EXPECTED: dict[str, str] = {
     "CAP-WK-036-github-fine-grained-pat": "executed",
     "CAP-WK-036-gitlab-pat": "executed",
     "CAP-WK-037-private-key": "executed",
+    # the connection-URI rule reads every file too, so it executes on a tree with no .env in it and reports nothing
+    "CAP-WK-038-connection-uri-password": "executed",
 }
 
 @needs_tool
