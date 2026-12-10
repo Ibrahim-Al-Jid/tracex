@@ -93,3 +93,26 @@ def test_every_shared_rule_id_in_the_catalogue_resolves_to_the_eligible_sibling(
             plan = _plan(**{c["id"]: (tuple(eligible) if c["id"] == cap["id"] else ()) for c in caps})
             got = capability_for(reg, plan, rule_id, tool_id, eligible[0])
             assert got is not None and got["id"] == cap["id"], f"{rule_id} on {eligible[0]} went to {got and got['id']}"
+
+def test_a_result_refused_for_a_check_we_ship_is_counted_with_its_reason() -> None:
+    """The filter refuses in two ways for a rule the catalogue carries, and neither is a silence.
+
+    A path outside the snapshot and a file no capability for that rule was planned to read are both results the engine
+    produced for a check we ship, so the report has to say how many were not published and why. The third way, a rule no
+    capability ships, is not counted here: ``static._unclaimed`` records it per check id with its severity and count.
+    """
+    requirements = _cap("CAP-requirements", "osv.pypi.advisory-match")
+    reg = _reg(requirements)
+    plan = _plan(**{"CAP-requirements": ("requirements.txt",)})
+    rows = [_row("osv.pypi.advisory-match", "requirements.txt"),
+            _row("osv.pypi.advisory-match", "poetry.lock"),
+            _row("osv.pypi.advisory-match", "outside/requirements.txt"),
+            _row("osv.unknown.rule", "requirements.txt")]
+    refused: dict[str, dict[str, Any]] = {}
+
+    kept = publishable_observations(reg, plan, {"requirements.txt": object(), "poetry.lock": object()}, rows, refused)
+
+    assert [k["capability"]["id"] for k in kept] == ["CAP-requirements"]
+    assert refused == {"osv-scanner": {"no_eligible_file": {"count": 1, "example_path": "poetry.lock"},
+                                       "path_outside_snapshot": {"count": 1,
+                                                                 "example_path": "outside/requirements.txt"}}}

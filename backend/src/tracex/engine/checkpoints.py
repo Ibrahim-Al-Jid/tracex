@@ -28,6 +28,10 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 
+#: Why the publish filter refused a result for a check this catalogue ships, in the words the coverage row uses.
+REFUSAL_WHY = {"path_outside_snapshot": "the path is not in the snapshot",
+               "no_eligible_file": "no capability for that rule was planned to read that file"}
+
 
 @dataclass(frozen=True)
 class ObsRow:
@@ -98,8 +102,18 @@ def capability_for(reg: Registry, plan: ScanPlan, rule_id: str, tool_id: str, pa
     return next((cap for cap in candidates if plan.capabilities.get(cap["id"]) is None), None)
 
 
+def _refuse(refused: dict[str, dict[str, Any]] | None, tool_id: str, reason: str, path: str) -> None:
+    """Count one result the filter refused, by tool and reason, keeping one example path for the report."""
+    if refused is None:
+        return
+    by_reason = refused.setdefault(tool_id, {})
+    row = by_reason.setdefault(reason, {"count": 0, "example_path": path})
+    row["count"] += 1
+
+
 def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile],
-                             rows: list[Any]) -> list[dict[str, Any]]:
+                             rows: list[Any], refused: dict[str, dict[str, Any]] | None = None
+                             ) -> list[dict[str, Any]]:
     """The observations that may be published: known rule, path inside the snapshot, eligible.
 
     Each row needs ``rule_id``, ``tool_id``, ``locator``, ``payload`` and ``tool_run_id``; committed
@@ -111,10 +125,16 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
     for row in rows:
         locator = dict(row.locator)
         if locator["path"] not in files:
+            _refuse(refused, row.tool_id, "path_outside_snapshot", locator["path"])
             continue  # path outside the snapshot: never publish
         cap = capability_for(reg, plan, row.rule_id, row.tool_id, locator["path"])
         if cap is None:
-            continue  # no capability owns this rule on a file its plan carries: never publish
+            # A rule no capability ships is not counted here: ``static._unclaimed`` records it per check id, with its
+            # severity and its count, which is the better record. What is counted here is a rule we do ship, on a file
+            # no capability for it was planned to read.
+            if any(c["rule_id"] == row.rule_id and c["tool_id"] == row.tool_id for c in reg.capabilities.values()):
+                _refuse(refused, row.tool_id, "no_eligible_file", locator["path"])
+            continue
         known.append({"rule_id": row.rule_id, "locator": locator, "payload": dict(row.payload),
                       "weakness_id": cap["weakness_id"], "capability": cap, "tool_run": row.tool_run_id,
                       "tool_id": row.tool_id, "observation_id": getattr(row, "id", None),
@@ -141,6 +161,8 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
         runs.require_not_cancelled(c, job.run_id)
         stage = stage_rows.stage_run_id(c, job.project_id, job.run_id, stage_rows.STATIC_ANALYSIS)
         scope = runs.scope_id(c, job.project_id, job.run_id)
+        # What the publish filter refused, by tool and reason: carried to the checkpoint so the report can say it
+        refused: dict[str, dict[str, Any]] = {}
         for res in results:
             # The config digest is the tool plus every check this run can report on, each by its own digest (C2): a
             # check owns its rules, so a run is identified by its checks rather than by the folder they used to share.
@@ -169,7 +191,7 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
             fresh = [ObsRow(None, tool_run_id, o["rule_id"], o["locator"], res.tool_id, dict(o.get("payload", {})),
                             o.get("identity"), o.get("kind") or "rule_match")
                      for o in res.observations]
-            for obs in publishable_observations(reg, plan, files, fresh):
+            for obs in publishable_observations(reg, plan, files, fresh, refused):
                 c.execute(
                     text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,"
                          "capability_id,rule_fingerprint,locator,normalized_payload) "
@@ -188,7 +210,14 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                         "advisory_notes": list(advisory_notes or []),
                         # findings no registered capability owns: carried through a resume so a committed unit reports
                         # the same unclaimed list as the run that executed it
-                        "unclaimed": list(unclaimed or []),
+                        "unclaimed": list(unclaimed or []) + [
+                            {"tool_id": tool_id, "check": f"refused:{reason}", "severity": "-",
+                             "count": row["count"], "example_path": row["example_path"],
+                             "reason": f"{row['count']} result(s) for checks this catalogue ships, example "
+                                       f"{row['example_path']}: {REFUSAL_WHY[reason]}, so they are recorded and not "
+                                       f"reviewed"}
+                            for tool_id, by_reason in sorted(refused.items())
+                            for reason, row in sorted(by_reason.items())],
                         # registered checks the tool never reported, so a resumed unit marks the same ones not observed
                         "unreported": list(unreported or []),
                         "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
