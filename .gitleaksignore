@@ -1,0 +1,12 @@
+# Findings gitleaks reports in the history of this branch and nowhere else.
+#
+# One fingerprint per line: commit:file:rule:line. Each names a single finding in a single commit, so the file it
+# names stays fully scanned in every other commit and in the working tree, and a different value on the same line is
+# still reported.
+#
+# 8bcfd55c introduced the two fine-grained-token fixtures with a synthetic value in the shape the rule matches. Its
+# author reshaped both fixtures in a7765f6d to the exact shape the check exists to find, and the working tree scan is
+# clean, but the commit that carried the first shape is still in the branch's history. Neither entry is a path or a
+# rule exception: the same files are scanned in every other commit, and the same rule still fires anywhere else.
+8bcfd55c3a5a9891af715879fa33ce22466466dc:catalog/checks/CAP-WK-036-github-fine-grained-pat/fixtures/partial/settings.py:github-fine-grained-pat:3
+8bcfd55c3a5a9891af715879fa33ce22466466dc:catalog/checks/CAP-WK-036-github-fine-grained-pat/fixtures/positive/settings.py:github-fine-grained-pat:4
