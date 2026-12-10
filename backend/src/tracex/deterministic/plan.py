@@ -142,7 +142,8 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
         # A check that names a format the scanner reads but does not analyse - a Dockerfile, a Terraform file - is
         # planned against the snapshot files carrying that format. The analysed-source list decides what the source
         # scanner is pointed at and what a model request may contain, not which files a check may read (step 1.1).
-        candidates = files if named or declared & read_only else analysable
+        reads_every_file = ANY_LANGUAGE in declared
+        candidates = files if named or declared & read_only or reads_every_file else analysable
         eligible = tuple(file.path for file in candidates if file_matches(cap, file))
         deps = app.get("requires_any_dependency", [])
         missing = app.get("when_missing", {})
