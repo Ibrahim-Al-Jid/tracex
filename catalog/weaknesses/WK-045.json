@@ -22,7 +22,7 @@
     "The result has to gate the extraction: a check that only logs, or that raises after the extraction has run, does not count.",
     "A check in a same-file helper counts only when the helper returns the containment result, the handler branches on it, and the helper closes over the destination the extraction writes into: the comparison is the expression, so a helper that receives the destination as a differently named parameter of its own is not read as naming it. The helper is read one level deep.",
     "Normalising an entry path is not a check by itself.",
-    "The check has to name the directory the extraction writes into, or a directory that destination is built from; a check against a different directory is not read as a check."
+    "The check has to name the directory the extraction writes into, compared as the expression, with a name read as what the handler assigned it to. A check against a different directory is not a check, and neither is one against a directory the destination path is built from."
   ],
   "source_version": "tracex-flow-checks-1"
 }
