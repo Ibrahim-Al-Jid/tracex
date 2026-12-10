@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 27 concepts, 52 capabilities, 5 supported capabilities.
-- 52 checks over 27 weaknesses, using 6 tools.
-- Support states: implemented 47, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 11, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 38 not tied to one ecosystem.
-- Tools: flow-checks 3, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 28 concepts, 53 capabilities, 5 supported capabilities.
+- 53 checks over 28 weaknesses, using 6 tools.
+- Support states: implemented 48, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 12, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 39 not tied to one ecosystem.
+- Tools: flow-checks 4, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 3 of 27 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 4 of 28 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -224,6 +224,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-042-code-evaluated-from-value | WK-042 | CWE-95 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-043-sql-statement-built-strings | WK-043 | CWE-89 (#2) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -497,6 +498,15 @@ One entry per check, as its record states it. A limitation is what the check can
 - A value that reaches the statement through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/call_result_statement.py executes a statement that is a call's result, and the check reports nothing on either.
+
+#### CAP-WK-044-html-response-unencoded
+
+- Contextual encoding is read as an escaper from the concept's list. A value encoded by a helper the handler calls, or by the template engine because it was passed as a variable, is not seen as a flow either way.
+- A value that reaches the response through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.
+- A response that is not HTML is not a sink: a JSON response built with JsonResponse is not reported, because the value is data there rather than markup.
+- A call whose bare name is HttpResponse or Response is a sink whatever object it belongs to.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/json_response.py puts it in a JSON response, where it is data, and the check reports nothing on either.
 
 <!-- /generated: coverage-matrix -->
 

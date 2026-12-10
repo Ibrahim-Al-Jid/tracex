@@ -26,8 +26,9 @@
   ],
   "builtin_rules": {
     "fc.python.code-evaluated-from-value": "WK-042",
+    "fc.python.html-response-unencoded": "WK-044",
     "fc.python.shell-command-built-string": "WK-041",
     "fc.python.sql-statement-built-strings": "WK-043"
   },
-  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041, WK-042 and WK-043; the other flow concepts are added one at a time, each with its own fixtures."
+  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044; the other flow concepts are added one at a time, each with its own fixtures."
 }
