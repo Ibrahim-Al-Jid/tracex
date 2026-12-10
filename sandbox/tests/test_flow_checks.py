@@ -11,10 +11,22 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 CHECKER = Path(__file__).resolve().parents[1] / "checks" / "flow_checks.py"
 TOOL = Path(__file__).resolve().parents[2] / "catalog" / "tools" / "flow-checks.json"
-CAPABILITY = (Path(__file__).resolve().parents[2] / "catalog" / "checks"
-              / "CAP-WK-041-shell-command-built-string")
+CHECKS = Path(__file__).resolve().parents[2] / "catalog" / "checks"
+CAPABILITY = CHECKS / "CAP-WK-041-shell-command-built-string"
+
+
+def _flow_capabilities() -> tuple[str, ...]:
+    """Every capability the flow tool carries, one per concept, discovered so a new concept needs no edit here."""
+    return tuple(sorted(entry.name for entry in CHECKS.glob("CAP-*")
+                        if (entry / "check.json").is_file()
+                        and json.loads((entry / "check.json").read_text())["tool_id"] == "flow-checks"))
+
+
+FLOW_CAPABILITIES = _flow_capabilities()
 
 
 def _load():
@@ -111,8 +123,19 @@ def test_the_concepts_are_exactly_the_rules_the_tool_record_declares() -> None:
 
 
 def test_every_concept_names_the_weakness_its_capability_record_names() -> None:
-    record = json.loads((CAPABILITY / "check.json").read_text())
-    assert [c.weakness_id for c in checker.CONCEPTS] == [record["weakness_id"]]
+    """One capability record per concept, and the record, the weakness and the concept agree."""
+    records = {}
+    for cap_id in FLOW_CAPABILITIES:
+        record = json.loads((CHECKS / cap_id / "check.json").read_text())
+        assert record["tool_id"] == "flow-checks" and record["tool_version"] == "1"
+        records[record["rule_id"]] = record
+    assert {concept.id for concept in checker.CONCEPTS} == set(records)
+    for concept in checker.CONCEPTS:
+        record = records[concept.id]
+        assert concept.weakness_id == record["weakness_id"], concept.id
+        weakness = json.loads((Path(__file__).resolve().parents[2] / "catalog" / "weaknesses"
+                               / f"{record['weakness_id']}.json").read_text())
+        assert concept.id in weakness["rule_refs"] and record["id"] in weakness["capability_refs"]
 
 
 # The fixtures are static input to the checker. Nothing in this suite imports or runs them: the proof that they cannot
@@ -260,3 +283,47 @@ def test_two_concepts_read_one_tree_and_each_reports_its_own_flows(tmp_path: Pat
         ("fc.python.shell-command-built-string", 6)]
     assert checker.scan(tmp_path, (shell,))["results"] == [r for r in both["results"]
                                                           if r["check_id"] == shell.id]
+
+
+@pytest.mark.parametrize("cap_id", FLOW_CAPABILITIES)
+def test_each_flow_capability_reports_exactly_the_flows_it_claims(cap_id: str) -> None:
+    """One finding on the positive, none on the fixed, the near-miss or the clean tree, for every concept."""
+    fixtures = CHECKS / cap_id / "fixtures"
+    positive = checker.scan(fixtures / "positive")
+    assert len(positive["results"]) == 1, (cap_id, positive["results"])
+    assert positive["parse_errors"] == [] and positive["errors"] == []
+    assert checker.scan(fixtures / "fixed")["results"] == [], cap_id
+    assert checker.scan(fixtures / "near_miss")["results"] == [], cap_id
+    assert checker.scan(fixtures / "clean")["results"] == [], cap_id
+
+
+@pytest.mark.parametrize("cap_id", FLOW_CAPABILITIES)
+def test_every_flow_fixture_is_static_and_cannot_execute(cap_id: str) -> None:
+    """No fixture imports what could run or open something, and every sink it calls is a locally bound inert object."""
+    fixtures = CHECKS / cap_id / "fixtures"
+    rule = json.loads((CHECKS / cap_id / "check.json").read_text())["rule_id"]
+    concept = next(c for c in checker.CONCEPTS if c.id == rule)
+    sink_roots = {name.split(".")[0] for name in concept.sink_calls}
+    for path in sorted(fixtures.rglob("*.py")):
+        tree = ast.parse(path.read_text())
+        imported = _imported_modules(tree)
+        assert not (imported & (sink_roots | {"builtins"})), (path, imported)
+        for root in sorted({name.split(".")[0] for name in _called_names(tree)} & sink_roots):
+            bound = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == root]
+            assigned = [node for node in tree.body if isinstance(node, ast.Assign)
+                        and isinstance(node.targets[0], ast.Name) and node.targets[0].id == root]
+            assert len(bound) + len(assigned) == 1, (path, root)
+            definition = bound[0] if bound else assigned[0]
+            if isinstance(definition, ast.FunctionDef):
+                body = definition
+            else:
+                assert isinstance(definition.value, ast.Call), (path, root)
+                classes = {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
+                assert getattr(definition.value.func, "id", None) in classes, (path, root)
+                cls = next(node for node in tree.body
+                           if isinstance(node, ast.ClassDef) and node.name == definition.value.func.id)
+                body = next(node for node in cls.body
+                            if isinstance(node, ast.FunctionDef) and node.name != "__init__")
+            calls = [node for node in ast.walk(body) if isinstance(node, ast.Call)]
+            assert all(isinstance(call.func, ast.Attribute) and call.func.attr == "append" for call in calls), \
+                (path, root, [ast.unparse(call) for call in calls])

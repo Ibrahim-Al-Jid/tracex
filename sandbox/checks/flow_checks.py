@@ -44,6 +44,16 @@ CONCEPTS: tuple[Concept, ...] = (
         # it percent-encodes for a URL and quotes nothing for a shell.
         sanitisers=frozenset({"shlex.quote", "shlex_quote", "pipes.quote"}),
     ),
+    Concept(
+        id="fc.python.code-evaluated-from-value",
+        weakness_id="WK-042",
+        sink_calls=frozenset({"eval", "exec"}),
+        source_properties=REQUEST_PROPERTIES,
+        # Nothing applied to a string makes eval safe: the fix is to stop evaluating it, which is what the fixed fixture
+        # does, so this concept names no sanitiser. ``compile`` is deliberately absent: the predicate matches a bare
+        # name, so naming it would report re.compile too.
+        sanitisers=frozenset(),
+    ),
 )
 
 
