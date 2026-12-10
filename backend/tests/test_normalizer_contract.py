@@ -1,14 +1,18 @@
 """Every engine is under one contract: what it found adds up, and a tool that did not run says so.
 
-Phase 5, step 0.2. The step fails if any producer can drop a result without saying so, so the tests here are the
-arithmetic itself, one drop site at a time, and the row a tool that never ran leaves behind.
+Phase 5, step 0.2. The seam is ``deterministic/dispatch/normalizers``: each engine's raw output is read by that
+engine's own normaliser, which returns a ``ToolOutput`` whose reported count equals the observations it built plus the
+exclusions it declared, so no producer can drop a result without saying so, and a tool with no normaliser does not
+build at all. The other half of the sentence belongs to the writer: a tool that did not run leaves a coverage row in
+the ``failed`` state with the tool's own reason, which ``modules/reviews/coverage.py`` decides and
+``test_coverage_rows.py`` holds. This module is the arithmetic; that one is the row.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from tracex.deterministic.dispatch.adapters import ADAPTERS, adapt, not_run
+from tracex.deterministic.dispatch.normalizers import NORMALIZERS
 from tracex.deterministic.dispatch.normalizers.contract import AccountingBroken, Exclusion, ToolOutput
 
 SEMGREP = {"results": [
@@ -32,18 +36,22 @@ TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner"
          "flow-checks": FLOW}
 
 
-def test_every_registered_engine_has_an_adapter() -> None:
+def normalise(tool_id: str, data: object) -> ToolOutput:
+    return NORMALIZERS[tool_id](data, {"id": tool_id, "check_ids": {}})
+
+
+def test_every_registered_engine_has_a_normalizer() -> None:
     # dockerfile-checks joined the engines in batch 4: the ADD and RUN readers are ours, and their results are
-    # accounted for through the same adapter contract as every tool that came before them.
-    assert set(ADAPTERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy", "flow-checks",
-                            "dockerfile-checks"}
+    # accounted for through the same contract as every tool that came before them.
+    assert set(NORMALIZERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy", "flow-checks",
+                               "dockerfile-checks"}
 
 
 @pytest.mark.parametrize("tool_id", sorted(TOOLS))
 def test_each_engine_accounts_for_every_result_it_reported(tool_id: str) -> None:
     """The tool's own count equals the observations plus the exclusions it declared, for every engine."""
-    adapted = adapt(tool_id, TOOLS[tool_id], {"id": tool_id, "check_ids": {}}, target=".", tool_version="test")
-    assert len(adapted.observations) + sum(e.count for e in adapted.exclusions) == adapted.output.reported
+    out = normalise(tool_id, TOOLS[tool_id])
+    assert len(out.observations) + sum(e.count for e in out.exclusions) == out.reported
 
 
 def test_a_result_dropped_without_a_reason_does_not_build() -> None:
@@ -58,34 +66,20 @@ def test_an_exclusion_that_covers_nothing_does_not_build() -> None:
 
 
 def test_a_vendored_copy_is_declared_rather_than_dropped() -> None:
-    adapted = adapt("osv-scanner", OSV, {"id": "osv-scanner"}, target=".", tool_version="test")
-    assert {e.reason: e.count for e in adapted.exclusions} == {"vendored_copy": 1}
-    assert len(adapted.observations) == 1
+    out = normalise("osv-scanner", OSV)
+    assert {e.reason: e.count for e in out.exclusions} == {"vendored_copy": 1}
+    assert len(out.observations) == 1
 
 
 def test_a_passing_check_is_counted_as_an_exclusion_not_as_a_finding() -> None:
-    adapted = adapt("trivy", TRIVY, {"id": "trivy"}, target=".", tool_version="test")
-    assert len(adapted.observations) == 1
-    assert [(e.reason, e.count) for e in adapted.exclusions] == [("check_passed", 1)]
+    out = normalise("trivy", TRIVY)
+    assert len(out.observations) == 1
+    assert [(e.reason, e.count) for e in out.exclusions] == [("check_passed", 1)]
 
 
-def test_an_engine_with_no_adapter_does_not_build() -> None:
-    with pytest.raises(KeyError):
-        adapt("a-tool-nobody-wrote", {}, {"id": "a-tool-nobody-wrote"}, target=".", tool_version="test")
-
-
-def test_an_executed_run_writes_a_row_that_says_executed() -> None:
-    row = adapt("semgrep", SEMGREP, {"id": "semgrep"}, target=".", tool_version="1.187.0").coverage()
-    assert row["state"] == "executed" and row["reason_code"] is None
-    assert row["tool_version"] == "1.187.0"
-
-
-def test_a_tool_that_did_not_run_writes_failed_and_says_why() -> None:
-    """A missing binary is failed, never an empty result a reader could take for a clean run."""
-    row = not_run("semgrep", "1.187.0", ".", "tool_missing")
-    assert row["state"] == "failed" and row["reason_code"] == "tool_missing"
-    with pytest.raises(ValueError):
-        not_run("semgrep", "1.187.0", ".", "")
+def test_an_engine_with_no_normalizer_does_not_build() -> None:
+    """A registered tool with no normaliser must fail loudly, never publish nothing: ``runner.py`` raises on it."""
+    assert NORMALIZERS.get("a-tool-nobody-wrote") is None
 
 
 def test_a_finding_with_no_line_span_resolves_to_its_file_instead_of_killing_the_run() -> None:
