@@ -107,6 +107,13 @@
       "abstraction": "Base"
     },
     {
+      "id": "CWE-311",
+      "name": "Missing Encryption of Sensitive Data",
+      "status": "Draft",
+      "abstraction": "Class",
+      "note": "MITRE marks this entry's vulnerability mapping DISCOURAGED: it should not be used to map a real-world vulnerability. Read from https://cwe.mitre.org/data/definitions/311.html on 2026-12-10."
+    },
+    {
       "id": "CWE-319",
       "name": "Cleartext Transmission of Sensitive Information",
       "status": "Draft",
@@ -147,6 +154,13 @@
       "name": "Deserialization of Untrusted Data",
       "status": "Draft",
       "abstraction": "Base"
+    },
+    {
+      "id": "CWE-522",
+      "name": "Insufficiently Protected Credentials",
+      "status": "Draft",
+      "abstraction": "Class",
+      "note": "MITRE allows this entry to map a real-world vulnerability in limited situations. Read from https://cwe.mitre.org/data/definitions/522.html on 2026-12-10."
     },
     {
       "id": "CWE-614",
