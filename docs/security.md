@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 31 concepts, 56 capabilities, 5 supported capabilities.
-- 56 checks over 31 weaknesses, using 6 tools.
-- Support states: implemented 51, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 15, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 42 not tied to one ecosystem.
-- Tools: flow-checks 7, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 32 concepts, 57 capabilities, 5 supported capabilities.
+- 57 checks over 32 weaknesses, using 6 tools.
+- Support states: implemented 52, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 16, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 43 not tied to one ecosystem.
+- Tools: flow-checks 8, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 7 of 31 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 8 of 32 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -228,6 +228,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -539,6 +540,17 @@ One entry per check, as its record states it. A limitation is what the check can
 - The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.
 - A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+
+#### CAP-WK-051-authz-from-client-role
+
+- The claim is the one the concept record states: a role, permission or privilege value from the request reaches an authorization comparison, so the decision depends on a caller-supplied value. The check establishes that a request-derived value reaches a comparison that gates a privileged action. It does not establish that this is the only authorization decision in the handler, and it does not model authorization performed by a framework decorator, a middleware or a policy layer outside the handler body.
+- A privilege value bound directly to a route or framework parameter is not reported in this version, because handler parameters are not seeded as caller data. That is a known gap in this version, not evidence that the form is safe.
+- The comparison is read only inside a route handler, and only when the compared value comes from the request: a property of the request object, a header or cookie read from it, or a name assigned from one of those. The server-side counterpart - a role read from the session, a token or the authenticated user - is the safe form and is not reported.
+- The branch the comparison opens has to perform an action the concept lists. A comparison whose branch renders a page or reads a record is not reported, so an authorization check that only gates a read is not the finding.
+- The comparison is recognised in the shapes a decision is written in: equality or inequality, a membership test, a truthiness test on the request value, and a call that takes the request value as its argument. A decision written another way is not read as a decision.
+- The test has to speak of a role, a permission or a privilege, by a name or a string literal that says so. A request-supplied value compared against a constant under a name that does not say so is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are the evidence for the narrowing, named for it: near_miss/renders.py compares a request role in a branch that only renders a page, and near_miss/not_a_role.py compares a request value that is a sort order, and the check reports nothing on either.
 
 <!-- /generated: coverage-matrix -->
 

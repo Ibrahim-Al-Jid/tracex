@@ -20,6 +20,7 @@ import json
 import sys
 from pathlib import Path
 
+from authz_role import AuthzConcept, decisions
 from file_read import FileReadConcept, unguarded_reads
 from object_loader import LoaderConcept, untrusted_loads
 from route_sink import Concept, reach_in_tree
@@ -143,10 +144,27 @@ OBJECT_LOADER_CONCEPTS: tuple[LoaderConcept, ...] = (
 )
 
 
+#: The authorization concepts, answered by their own predicate: a role or permission from the request deciding a branch
+#: that performs a privileged action. The flow predicate's sinks are calls and an authorization decision is usually a
+#: comparison, which is not a call, so the concept is answered at the comparison.
+AUTHZ_CONCEPTS: tuple[AuthzConcept, ...] = (
+    AuthzConcept(
+        id="fc.python.authz-from-client-role",
+        weakness_id="WK-051",
+        action_calls=frozenset({"delete", "remove", "drop", "update", "create", "insert", "execute", "commit",
+                                "publish", "approve", "transfer", "grant", "revoke", "save", "write", "set_role",
+                                "delete_user", "delete_record", "update_user", "grant_role", "revoke_role"}),
+        role_hints=("role", "permission", "perm", "privilege", "admin", "authoriz", "scope", "is_staff", "is_superuser",
+                    "staff", "superuser"),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
          file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS,
-         loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS) -> dict:
+         loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS,
+         authz_concepts: tuple[AuthzConcept, ...] = AUTHZ_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -181,6 +199,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             loads = untrusted_loads(tree, loader_concept, filename=rel.as_posix())
             results += [{"check_id": loader_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in loads]
+        for authz_concept in authz_concepts:
+            decided = decisions(tree, authz_concept, filename=rel.as_posix())
+            results += [{"check_id": authz_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in decided]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.
