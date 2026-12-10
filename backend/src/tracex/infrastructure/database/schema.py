@@ -439,8 +439,18 @@ check(run_checkpoints, "generation_nonnegative", "generation >= 0")
 # --- observations, evidence, candidates, findings -------------------------------------------------
 observations = table(
     "observations", c("run_id", UUID), c("scope_id", UUID), c("tool_run_id", UUID, nullable=True), c("kind", sa.Text),
-    c("rule_id", sa.Text), c("locator", JSONB), c("normalized_payload", JSONB), run_scoped_parent=True,
+    c("rule_id", sa.Text), c("locator", JSONB), c("normalized_payload", JSONB),
+    # Provenance, written with the row (phase 5, step 0.1). The tool id and version are on ``tool_runs``; what a row
+    # could not say before is which check it belongs to (only the rule id was stored, and the registry resolved the
+    # check at read time), which rule version produced it, the identity a dependency advisory or a secret carries
+    # (it used to live inside ``normalized_payload``), and a digest of the payload so an assertion can prove what it
+    # rested on. Null on every row written before this column existed, and that is a real state: an old row's check
+    # is the one the registry resolves for its rule today.
+    c("capability_id", sa.Text, nullable=True), c("rule_version", sa.Text, nullable=True),
+    c("identity", sa.Text, nullable=True), c("payload_digest", sa.Text, nullable=True),
+    run_scoped_parent=True,
 )
+check(observations, "payload_digest_sha256", "payload_digest IS NULL OR payload_digest ~ '^[0-9a-f]{64}$'")
 project_fk(observations, "run_id", "review_runs")
 run_fk(observations, "scope_id", "run_scopes")
 run_fk(observations, "tool_run_id", "tool_runs")
@@ -484,8 +494,17 @@ check(validation_decisions, "status", _in("status", VALIDATION_STATES))
 
 findings = table(
     "findings", c("fingerprint_version", sa.Integer), c("fingerprint", sa.Text), c("weakness_id", sa.Text),
-    c("remediation_state", sa.Text, default="'open'"), mutable=True,
+    c("remediation_state", sa.Text, default="'open'"),
+    # What TraceX asserted about this finding when it was first published (phase 5, step 0.1): the CWE it named, the
+    # severity the weakness record declared, and the remediation it offered. Recorded here rather than read from the
+    # catalogue at display time, so a later edit to the concept cannot rewrite what an earlier report said (the same
+    # reasoning as ``risk_assessments.exposure``, ADR-036). The state of an assertion is per run and stays on the
+    # occurrence, where it already lives: a finding is re-asserted by every scan.
+    c("cwe_id", sa.Text, nullable=True), c("severity", sa.Text, nullable=True),
+    c("remediation", sa.Text, nullable=True), mutable=True,
 )
+check(findings, "severity", "severity IS NULL OR severity IN ('none', 'low', 'medium', 'high', 'critical')")
+check(findings, "cwe_id_shape", "cwe_id IS NULL OR cwe_id ~ '^CWE-[0-9]{1,5}$'")
 findings.append_constraint(sa.UniqueConstraint("project_id", "fingerprint_version", "fingerprint"))
 check(findings, "remediation_state", _in("remediation_state", ("open",)))  # R4 adds dispositions
 check(findings, "fingerprint_version_positive", "fingerprint_version >= 1")
@@ -502,8 +521,14 @@ check(finding_overrides, "reason_len", "length(reason) BETWEEN 3 AND 500")
 
 finding_occurrences = table(
     "finding_occurrences", c("finding_id", UUID), c("run_id", UUID), c("scope_id", UUID),
-    c("validation_state", sa.Text), c("observation_state", sa.Text, default="'observed'"), run_scoped_parent=True,
+    c("validation_state", sa.Text), c("observation_state", sa.Text, default="'observed'"),
+    # The typed evidence array (phase 5, step 0.1): one entry per observation behind this assertion, each naming the
+    # observation, its tool and version, its rule and its locator. It is the shape the report reads instead of
+    # re-joining observations at display time, and it is written in the publish transaction with the assertion it
+    # belongs to. Null on an occurrence written before this column existed.
+    c("observations", JSONB, nullable=True), run_scoped_parent=True,
 )
+check(finding_occurrences, "observations_is_array", "observations IS NULL OR jsonb_typeof(observations) = 'array'")
 project_fk(finding_occurrences, "finding_id", "findings")
 project_fk(finding_occurrences, "run_id", "review_runs")
 run_fk(finding_occurrences, "scope_id", "run_scopes")
@@ -546,6 +571,26 @@ check(coverage_records, "state", _in("state", COVERAGE_STATES))
 check(coverage_records, "counts_nonnegative", "eligible_count >= 0 AND reviewed_count >= 0")
 check(coverage_records, "reviewed_within_eligible", "reviewed_count <= eligible_count")
 check(coverage_records, "non_executed_has_reason", "state = 'executed' OR reason IS NOT NULL")
+
+COVERAGE_ROW_STATES = ("executed", "failed", "skipped", "not_applicable")
+
+#: One row per capability per target per run: what was actually run on what, and when it was not, why (phase 5, step
+#: 0.1 creates it, step 0.3 fills it). ``coverage_records`` stays the report's per-check summary; this table is the
+#: seam's own account, so a capability that ran on three lockfiles says so three times and a missing binary is a
+#: ``failed`` row rather than a shorter list.
+coverage_rows = table(
+    "coverage_rows", c("run_id", UUID), c("scope_id", UUID), c("capability_id", sa.Text), c("target", sa.Text),
+    c("state", sa.Text), c("reason_code", sa.Text, nullable=True), c("tool_id", sa.Text, nullable=True),
+    c("tool_version", sa.Text, nullable=True), run_scoped_parent=True,
+)
+project_fk(coverage_rows, "run_id", "review_runs")
+run_fk(coverage_rows, "scope_id", "run_scopes")
+coverage_rows.append_constraint(sa.UniqueConstraint("run_id", "scope_id", "capability_id", "target"))
+check(coverage_rows, "state", _in("state", COVERAGE_ROW_STATES))
+check(coverage_rows, "reason_matches_state", "(state = 'executed') = (reason_code IS NULL)")
+check(coverage_rows, "target_len", "length(target) BETWEEN 1 AND 512")
+check(coverage_rows, "capability_len", "length(capability_id) BETWEEN 1 AND 128")
+check(coverage_rows, "reason_code_len", "reason_code IS NULL OR length(reason_code) BETWEEN 1 AND 64")
 
 cache_entries = table(
     "cache_entries", c("key_digest", sa.Text), c("output_ref", sa.Text), c("versions", JSONB), c("expires_at", TS),
