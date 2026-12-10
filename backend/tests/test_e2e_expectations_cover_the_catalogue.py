@@ -53,6 +53,7 @@ POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
     "CAP-WK-001-django-cookie-secure": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-001-flask-cookie-secure": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-002-npm-lockfile": "documented skip: the lockfile it needs is not in this tree",
+    "CAP-WK-041-shell-command-built-string": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-002-pnpm-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-002-poetry-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-002-pypi-lockfile": "not applicable: no file of its type and no import of its framework in this tree",
