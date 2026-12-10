@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 39 concepts, 64 capabilities, 5 supported capabilities.
-- 64 checks over 39 weaknesses, using 7 tools.
-- Support states: implemented 59, supported 5.
-- Languages: any 7, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 50 not tied to one ecosystem.
-- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 40 concepts, 65 capabilities, 5 supported capabilities.
+- 65 checks over 40 weaknesses, using 7 tools.
+- Support states: implemented 60, supported 5.
+- Languages: any 8, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 51 not tied to one ecosystem.
+- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 39 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 40 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -221,6 +221,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-036-github-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-036-gitlab-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
+| CAP-WK-038-connection-uri-password | WK-038 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
@@ -499,6 +500,17 @@ One entry per check, as its record states it. A limitation is what the check can
 - The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
 - Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
 - The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it.
+
+#### CAP-WK-038-connection-uri-password
+
+- Only this rule's findings are published. Gitleaks runs its whole ruleset over the uploaded tree, so a secret any other rule finds is not a finding here: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- End-to-end integration through the runner is not demonstrated in this batch. The evidence is the digest-matched 8.30.1 binary run standalone over the fixtures, with thirteen schemes and eleven quiet shapes. The runner refuses a run whose covered checks ship different gitleaks.toml digests (config_conflict); running one run per distinct config is a change on their side, and until it lands this is standalone scanner evidence.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a URI removed from the tree before upload is not seen.
+- The rule reads the schemes it names: postgres and postgresql, mysql and mariadb, mongodb and mongodb+srv, redis and rediss, amqp and amqps, mssql and oracle. A URI in another scheme, a JDBC connection string, a key-value pair written as separate fields (host, user, password) and a password handed to a client as an argument are not read.
+- A value the rule treats as a placeholder, an interpolation or a reference is not reported: a value that begins with $, <, {, ( or %, a value that is one of the documented placeholder words (password, passwd, pwd, pass, secret, changeme, example, dummy, placeholder, redacted, todo, fixme, your-password, my-password), a run of one repeated character, and a value that names an environment lookup (os.environ, getenv, process.env, ${...}, %(...), a double underscore).
+- The repository's own secret scan uses the root .gitleaks.toml, which allowlists each synthetic fixture value by an exact anchored entry, one per value. Those entries are for the fixtures and never for a shape: no path is exempted for this rule, and the allowlist does not widen.
+- A match says a URI of this shape carries a string in the password position. It does not prove the credential is live, that it grants access to anything, or that the value is not a placeholder the allowlist did not name.
+- The value is never carried into a finding, a report or a log: only the path, the line and the rule are, and the tool runs with --redact as the second lock on that door.
 
 #### CAP-WK-039-aws-s3-block-public-acls
 

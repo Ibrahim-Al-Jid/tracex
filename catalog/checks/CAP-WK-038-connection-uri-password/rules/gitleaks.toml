@@ -1,0 +1,25 @@
+# The config this check runs gitleaks with. It is this check's own copy: the default ruleset stays on, and the one rule
+# this catalogue adds for WK-038 is declared here. The other secrets checks ship a copy of their own, and the runner is
+# moving to one run per distinct config, so this file is never edited to match theirs.
+title = "TraceX connection-URI password config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "connection-uri-password"
+description = "A connection URI carries a literal password in its userinfo"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis(?:s)?|amqps?|mssql|oracle)://[^\s:@/]*:([^\s@/]+)@'''
+secretGroup = 1
+keywords = ["postgres", "postgresql", "mysql", "mariadb", "mongodb", "redis", "amqp", "mssql", "oracle"]
+
+  # A value that is a placeholder, an interpolation or a reference is not a credential, and neither is an example a
+  # reader is meant to replace. The entries are anchored so they cover exactly those values.
+  [[rules.allowlists]]
+  description = "A placeholder, an interpolation or a reference, not a credential"
+  regexTarget = "secret"
+  regexes = [
+    '''^[$<{(%]''',
+    '''(?i)^(password|passwd|pwd|pass|secret|changeme|change_me|example|dummy|placeholder|redacted|todo|fixme|your[_-]?password|my[_-]?password|x{4,}|\*{3,})$''',
+    '''(?i)(os\.environ|getenv|process\.env|\$\{|%\(|__)''',
+  ]

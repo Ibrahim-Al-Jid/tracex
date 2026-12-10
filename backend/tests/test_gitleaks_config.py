@@ -3,7 +3,7 @@
 Three things are held together here: the committed config and register are what the generator writes for the same
 binary, byte for byte, against the binary itself in the job that installs it; the register names the pinned binary and
 the config by digest and size, with the rule count the file actually carries; and every gitleaks capability names a rule
-the register holds, so a hand-typed rule id cannot reach the catalogue.
+the register holds or one the pack it ships declares, so a hand-typed rule id cannot reach the catalogue.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -89,13 +90,26 @@ def test_every_rule_the_sheet_names_is_in_the_register() -> None:
     assert not [rule for rule in ids if "postgres" in rule or "conn" in rule or "dsn" in rule or "uri" in rule]
 
 
-def test_every_gitleaks_capability_names_a_rule_the_register_holds() -> None:
+def test_every_gitleaks_capability_names_a_rule_the_register_or_its_pack_holds() -> None:
+    """A name comes from the pinned default config or from the pack the check ships, and from nowhere else.
+
+    The register is read out of the pinned binary, so it holds the rules the tool brings. A rule the catalogue adds is
+    declared in the pack every secrets check ships, and that file is the second and only other place a rule id can be
+    read from.
+    """
     ids = read_register(VERSION, ROOT).ids()
     registry = load_registry(ROOT)
     named = {cap["rule_id"].split(".", 1)[1] for cap in registry.capabilities.values()
              if cap["tool_id"] == "gitleaks" and cap["rule_id"].startswith("gitleaks.")}
     assert named, "no gitleaks capability carries a namespaced rule id"
-    assert sorted(named - ids) == []
+    own: set[str] = set()
+    for cap_id, cap in registry.capabilities.items():
+        if cap["tool_id"] != "gitleaks":
+            continue
+        pack = ROOT / "catalog/checks" / cap_id / "rules" / "gitleaks.toml"
+        own |= {str(rule["id"]) for rule in tomllib.loads(pack.read_text(encoding="utf-8")).get("rules", [])}
+    assert own, "no gitleaks check declares a rule of its own, so this test would prove nothing about the pack"
+    assert sorted(named - ids - own) == []
 
 
 def test_regenerating_from_the_pinned_binary_gives_both_files_back(tmp_path: Path) -> None:
