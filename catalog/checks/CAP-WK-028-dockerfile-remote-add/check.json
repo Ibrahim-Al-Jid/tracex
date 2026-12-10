@@ -1,0 +1,42 @@
+{
+  "id": "CAP-WK-028-dockerfile-remote-add",
+  "version": "1",
+  "weakness_id": "WK-028",
+  "languages": [
+    "dockerfile"
+  ],
+  "frameworks": [
+    "docker"
+  ],
+  "tool_id": "dockerfile-checks",
+  "tool_version": "1",
+  "rules": {},
+  "rule_id": "df.dockerfile.remote-add",
+  "applicability": {
+    "requires_any_file_named": [
+      "Dockerfile"
+    ],
+    "not_applicable_reason": "no Dockerfile in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/dockerfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "Only a file named exactly Dockerfile is read. A Containerfile, a Dockerfile.prod or a Dockerfile under another name is not read, so an ADD in one is neither reported nor counted.",
+    "The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.",
+    "The instruction is read as one logical line: a backslash continuation is joined to the line the instruction starts on, a line whose first non-space character is # is dropped, and the keyword is matched in any case. The JSON array form, ADD [\"https://example.invalid/x\", \"/app\"], is not read.",
+    "Flags are read in the --name=value form the builder requires for ADD, plus the bare --link. A source is remote when it carries a scheme, when it is a Git source of the form git@host:path, git:// or ssh://, or when it is a URL whose path ends in an archive suffix. A source built from a build argument or an environment variable, ADD $SOURCE /app, is not read as remote and is not reported.",
+    "The check does not verify pinning. A remote ADD carrying --checksum is still reported, and a remote ADD whose URL names a tag or a branch is reported the same way: the finding is that the build fetches from somewhere the build does not control, not that the fetch is unverified.",
+    "A finding says the instruction fetches from a remote source. It does not say the fetched content is malicious, that the build ran, or that the source is reachable.",
+    "The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.",
+    "One finding per instruction, at the line the instruction starts on. Two remote sources in one ADD are one finding, and a remote source that also appears in a RUN is not this check's finding.",
+    "Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record."
+  ]
+}
