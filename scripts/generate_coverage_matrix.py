@@ -124,6 +124,10 @@ def render(registry: Registry) -> str:
         line += f", and {unmapped} not tied to one ecosystem"
     lines.append(line + ".")
     lines.append(f"- Tools: {_cells([f'{tool} {count}' for tool, count in sorted(tools.items())])}.")
+    proved = sorted(check["id"] for check in checks if check.get("proof_scan"))
+    if proved:
+        lines.append(f"- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: "
+                     f"{_cells(proved)}.")
     known = taxonomies()
     ranked = sum(1 for weakness in weaknesses
                  if any(known.top25_rank(cwe_id) for cwe_id in registry.weaknesses.get(weakness, {}).get("cwe", [])))

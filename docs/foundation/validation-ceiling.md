@@ -106,3 +106,30 @@ options are built elsewhere or the middleware is imported under another name.
 is still `implemented`. A further promotion fails that test on purpose, so it cannot happen without this page and the
 live-run record being updated with it. The same file still proves both directions of the policy: an `implemented`
 capability cannot reach E3, and a `supported` one opens it.
+
+## The bar the five are now held to (10 December 2026)
+
+The promotions recorded above rested on a positive fixture and a clean one: the check fires on the first and stays quiet
+on the second. That shows the rule works and not that its silence means anything. Phase 5, step 0.6 raised the bar and
+made it mechanical. A capability above `implemented` now carries four fixture kinds and names the scan it rests on:
+
+- `positive`, the tree it reports on;
+- `clean`, a tree that never had the problem;
+- `fixed`, the positive tree with the problem corrected, on which the check must stay quiet: a check that fires on the
+  fix reports the repair as the defect;
+- `near_miss`, a tree that looks like the problem and is not, on which the check must also stay quiet: a check that
+  fires here reports a defect nobody has.
+
+`test_catalog_promotion.py` refuses the state without all four and without a record under `docs/records/` that names the
+capability. Nothing can be promoted on the strength of a fixture that only shows the rule firing.
+
+All five were re-run against the four kinds on 10 December 2026 with the pinned engines, and none was demoted. The
+counts and the exact command per tool are in
+`docs/records/live-runs/2026-12-10-step-zero-promotion-scans.md`; the coverage matrix names the five as re-proved.
+
+One limitation came out of that pass and belongs here rather than in a footnote: the pinned OSV snapshot cannot tell a
+fixed Django from a vulnerable one, because every Django version it carries reports advisories (5.2 reports 70, 4.2.20
+reports 54, 1.11.0 reports 48). So the fixed fixture for `CAP-WK-002-pypi-lockfile` proves the removal of the vulnerable
+dependency, which is a real fix, and not the upgrade. Until the snapshot is refreshed, a PyPI advisory on a current
+Django is reported and a reader cannot tell from the check alone that the version is current.
+

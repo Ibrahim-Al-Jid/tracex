@@ -165,6 +165,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 - Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
 - Ecosystems: npm 6, pypi 6, and 18 not tied to one ecosystem.
 - Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
+- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
 - Taxonomies, read from catalog/taxonomies/: 37 CWEs named, 0 of 15 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks

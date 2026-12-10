@@ -1,0 +1,8 @@
+{
+  "name": "fixture-wk-017-near-miss",
+  "version": "1.0.0",
+  "dependencies": {
+    "git-url-parse": "13.1.0",
+    "file-type": "19.0.0"
+  }
+}

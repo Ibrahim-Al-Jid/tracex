@@ -46,6 +46,15 @@ def _tree(root: Path) -> Path:
     (root / "catalog" / "languages.json").write_text(json.dumps({"version": 2, "languages": {
         "javascript": {"extensions": [".js"], "model_visible": True, "analysed": True},
         "any": {"sentinel": True, "model_visible": False, "analysed": False}}}), encoding="utf-8")
+    # A weakness naming a CWE the taxonomy does not hold is an error, so the tree carries the file it points into.
+    (root / "catalog" / "taxonomies").mkdir(parents=True)
+    (root / "catalog" / "taxonomies" / "cwe.json").write_text(json.dumps({
+        "taxonomy": "CWE", "source": "https://example.invalid/cwe", "retrieved": "test",
+        "entries": [{"id": "CWE-614", "name": "Test weakness", "status": "Draft", "abstraction": "Variant"}]}),
+        encoding="utf-8")
+    (root / "catalog" / "taxonomies" / "cwe-top25-2025.json").write_text(json.dumps({
+        "taxonomy": "CWE Top 25", "version": "2025", "source": "https://example.invalid/top25", "retrieved": "test",
+        "entries": [{"rank": 1, "id": "CWE-614", "cwes_in_kev": 0}]}), encoding="utf-8")
     (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
         "id": "WK-001", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
         "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"]}), encoding="utf-8")

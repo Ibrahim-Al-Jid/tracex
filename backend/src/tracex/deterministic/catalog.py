@@ -48,7 +48,11 @@ DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
 #:   unmapped     - a tree whose scan reports checks no capability ships. The scan reads them - they are normalised
 #:                  before the registry boundary sees them - and they are kept out of the published findings there; the
 #:                  report carries one limitations line naming how many and which checks, and the run is marked partial.
-FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped")
+#:   fixed        - the positive tree with the problem corrected. The check must stay quiet on it: a check that fires
+#:                  on the fix reports the repair as the defect.
+#:   near_miss    - a tree that looks like the problem and is not. The check must stay quiet on it: a check that fires
+#:                  here reports a defect nobody has.
+FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped", "fixed", "near_miss")
 
 #: Every placeholder a tool definition's argv may contain. Closed on purpose: a placeholder is a promise that a value
 #: will be supplied at run time, so one the runner does not know is an error when the definition is read, not a literal
