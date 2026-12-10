@@ -922,12 +922,15 @@ the matched line and the commit author never leave the sandbox.
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "partial": "fixtures/partial"
+    "partial": "fixtures/partial",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only the aws-access-token rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: a committed private key is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
     "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-step-zero-promotion-scans.md"
 }
 ```
 

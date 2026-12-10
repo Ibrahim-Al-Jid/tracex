@@ -73,7 +73,7 @@ CROSS_ENGINE_FIXTURES = [
      _observation("WK-002", "package-lock.json", 0, 0, identity="npm:lodash@4.17.20|GHSA-1", aliases=["CVE-1"],
                   observation_id="obs-2")),
     ("secret", _observation("WK-025", "config.py", 7, 7, rule="gitleaks:aws", observation_id="obs-1"),
-     _observation("WK-025", "config.py", 7, 7, rule="internal:secret-scan", observation_id="obs-2")),
+     _observation("WK-025", "config.py", 7, 7, rule="internal:tx-wk-025", observation_id="obs-2")),
 ]
 
 

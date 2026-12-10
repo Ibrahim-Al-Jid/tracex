@@ -14,6 +14,11 @@ regexes = [
   # It is a test-fixture value and never a pattern for secrets tests in general: a later synthetic credential gets its
   # own entry here, and this one is not widened.
   '''^AKIAQZ7X4LMN2PQRSTUV$''',
+  # Not a credential at all: gitleaks' generic-api-key rule reads `rule="internal:secret-scan", observation_id="`
+  # in a dedupe fixture as a key assignment and calls the value `observation_id=`. The fixture no longer carries
+  # that rule name, so the working tree is clean; this entry covers the one commit that did, which the history
+  # scan reads as it was.
+  '''^observation_id=$''',
 ]
 paths = [
   # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.
