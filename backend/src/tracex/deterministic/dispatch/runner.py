@@ -50,8 +50,12 @@ class ToolResult:
     # Coverage limitations the tool reported without failing (see NON_FATAL_TOOL_ERRORS), one sentence each.
     notes: list[str] = field(default_factory=list)
     #: The config file the run used, repository-relative, when the tool declares one. A scan whose verdict a config
-    #: shaped has to be able to name that config afterwards.
+    #: shaped has to be able to name that config afterwards. Set when the run resolved exactly one file; a tool run once
+    #: per distinct config leaves this None and names each check's own file in ``config_paths``.
     config_path: str | None = None
+    #: Which check ran under which config file, repository-relative, for a tool that reads a config file. A check ships
+    #: its own copy, so the file is the check's, not the run's.
+    config_paths: dict[str, str] = field(default_factory=dict)
     failure_reason: str | None = None
 
 
@@ -146,13 +150,43 @@ def _start_runner(runner: Path, request_name: str) -> subprocess.Popen[str]:
     raise ToolFailure("sandbox_unavailable", facts=facts)
 
 
-def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None) -> tuple[str, str]:
-    """The config file this run uses: which check's copy, and its path inside the sandbox.
+def config_groups(reg: Registry, tool: dict[str, Any], checks: list[str] | None) -> list[list[str]]:
+    """The covered checks split by the config each ships, in a stable order: one group per distinct config file.
 
-    A tool that reads a config file names it (``config_file``), and every check the run covers holds its own copy in
-    ``catalog/checks/<id>/rules/``. One run gets one config, so the copies have to agree: no covered check declaring it
-    is a refusal, and two checks declaring different files is a refusal too, because picking one would run a check
-    under a config it did not ship. A run never falls back to a shared path.
+    A tool that reads a config file names it (``config_file``), and every check that reads it holds its own copy in
+    ``catalog/checks/<id>/rules/``. One invocation carries one config, so a run that covers checks shipping different
+    copies is invoked once per distinct copy: each check then runs under the file it shipped, and no check is run under
+    another check's config. A tool that reads no config file is one group holding everything it covers.
+
+    The order is by digest, so the same covered set always splits the same way and a resumed or repeated run resolves
+    the same invocation list.
+    """
+    name = tool.get("config_file")
+    if not name:
+        return [sorted(set(checks or []))]
+    by_digest = _declared_by_digest(reg, tool, checks)
+    if not by_digest:
+        raise ToolFailure("config_not_declared", tool=tool["id"], detail=f"no covered check declares {name}")
+    return [by_digest[digest] for digest in sorted(by_digest)]
+
+
+def _declared_by_digest(reg: Registry, tool: dict[str, Any], checks: list[str] | None) -> dict[str, list[str]]:
+    """The checks that declare the tool's config file, grouped by the digest of the copy each one ships."""
+    name = tool.get("config_file")
+    by_digest: dict[str, list[str]] = {}
+    for check_id in sorted(set(checks or [])):
+        rules = (reg.capabilities.get(check_id) or {}).get("rules") or {}
+        if name in rules:
+            by_digest.setdefault(str(rules[name]), []).append(check_id)
+    return by_digest
+
+
+def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None) -> tuple[str, str]:
+    """The one config file a single invocation uses: which check's copy, and its path inside the sandbox.
+
+    The stage does not ask this of a set of checks that disagree: it splits them with :func:`config_groups` and invokes
+    the tool once per group. This function is the single-invocation view of the same question, so it refuses rather than
+    choosing when the covered checks ship different copies, and it is what a caller that runs one invocation uses.
 
     The path it returns is inside the sandbox, not in the repository. ``/work/rules`` is the mount:
     ``applicability.assemble_rule_dir`` copies each covered check's rules into ``<dest>/<check_id>/``, and
@@ -160,20 +194,39 @@ def resolve_config(reg: Registry, tool: dict[str, Any], checks: list[str] | None
     check's own copy of the file.
     """
     name = tool.get("config_file")
-    declared: list[tuple[str, str]] = []
-    for check_id in sorted(set(checks or [])):
-        rules = (reg.capabilities.get(check_id) or {}).get("rules") or {}
-        if name in rules:
-            declared.append((check_id, str(rules[name])))
-    if not declared:
+    by_digest = _declared_by_digest(reg, tool, checks)
+    if not by_digest:
         raise ToolFailure("config_not_declared", tool=tool["id"], detail=f"no covered check declares {name}")
-    digests = {digest for _, digest in declared}
-    if len(digests) > 1:
-        detail = ", ".join(f"{check_id}={digest}" for check_id, digest in declared)
+    if len(by_digest) > 1:
+        detail = ", ".join(f"{check_id}={digest}" for digest, group in sorted(by_digest.items()) for check_id in group)
         raise ToolFailure("config_conflict", tool=tool["id"],
                           detail=f"covered checks ship different {name}: {detail}")
-    check_id, _digest = declared[0]
+    check_id = next(iter(by_digest.values()))[0]
     return check_id, f"/work/rules/{check_id}/{name}"
+
+
+def merge_results(results: list[ToolResult]) -> ToolResult:
+    """One tool's invocations, one per config, as the single result the stage records.
+
+    A tool run once per distinct config reports separately each time: the observations are the union of what each
+    invocation found, the read set is the union of what each one read, and the timings are sums, so the coverage record
+    describes the tool's whole run. If any invocation failed the tool failed, because a run that could not complete one
+    of its configs has not read the tree under it, and publishing the other invocations' findings as a complete run
+    would say it had.
+    """
+    first = results[0]
+    failed = next((res for res in results if res.failure_reason is not None), None)
+    paths = {check_id: path for res in results for check_id, path in res.config_paths.items()}
+    distinct = sorted(set(paths.values()))
+    return ToolResult(
+        first.tool_id, first.tool_version, "failed" if failed is not None else first.status,
+        sum(res.elapsed_ms for res in results), sum(res.cpu_ms for res in results),
+        sum(res.output_bytes for res in results),
+        observations=[obs for res in results for obs in res.observations],
+        scanned_paths=sorted({path for res in results for path in res.scanned_paths}),
+        notes=sorted({note for res in results for note in res.notes}),
+        config_path=distinct[0] if len(distinct) == 1 else None, config_paths=paths,
+        failure_reason=failed.failure_reason if failed is not None else None)
 
 
 def runner_limits(limits: Limits) -> dict[str, int]:
@@ -292,10 +345,11 @@ def run_registered_tool(
             # executed with every eligible file reviewed, never skipped, for a tool that actually ran.
             scanned = sorted(path.relative_to(snapshot_root).as_posix()
                              for path in snapshot_root.rglob("*") if path.is_file())
+    relative = f"catalog/checks/{config_check}/rules/{tool['config_file']}" if config_path else None
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes,
-                      config_path=(f"catalog/checks/{config_check}/rules/{tool['config_file']}"
-                                   if config_path else None))
+                      config_path=relative,
+                      config_paths={config_check: relative} if relative else {})
 
 
 # The only entries a tool may list in its "errors" without failing the scan: (tool, entry type, level). Each is a file

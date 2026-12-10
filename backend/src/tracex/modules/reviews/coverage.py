@@ -80,7 +80,11 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
     """One record per capability, plus one `unsupported` record per other framework found in `modules` (ADR-017).
     With a scan plan (R1.2 C6), eligibility and the not_applicable reason come from the plan, so framework applicability,
     excluded dependency directories and minified bundles are honoured; without one, language alone decides, as in the
-    foundation spike."""
+    foundation spike.
+
+    ``tool_configs`` is keyed by check id, not by tool: a check that reads a config file ships its own copy and the run
+    invokes the tool once per distinct copy, so the file named for a check is the one that check ran under.
+    """
     records = []
     reviewed_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
     for cap_id in sorted(capabilities):
@@ -125,11 +129,11 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
                    if tool_scanned is not None and len(reviewed) < len(eligible) else None)
             records.append(CoverageRecord(cap["id"], "executed", gap, len(eligible), len(reviewed)))
     if tool_configs:
-        # The config is the tool's, not the check's: one tool run resolves one file for every check it covers, so the
-        # record says which file that was rather than repeating it per check.
-        records = [replace(rec, config_path=tool_configs[capabilities[rec.check_id]["tool_id"]])
-                   if rec.check_id in capabilities and capabilities[rec.check_id].get("tool_id") in tool_configs
-                   else rec for rec in records]
+        # The config is the check's own: every check that reads a config file ships its copy in its rules folder, and the
+        # invocation that covered it ran the tool under that copy, so the record names the file this check ran under
+        # rather than one file standing for a whole tool's run.
+        records = [replace(rec, config_path=tool_configs[rec.check_id])
+                   if rec.check_id in tool_configs else rec for rec in records]
     records.extend(framework_records(capabilities, modules or set()))
     return records
 

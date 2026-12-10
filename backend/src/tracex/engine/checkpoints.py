@@ -188,7 +188,7 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                         # registered checks the tool never reported, so a resumed unit marks the same ones not observed
                         "unreported": list(unreported or []),
                         "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
-                        "tool_configs": {res.tool_id: res.config_path for res in results if res.config_path},
+                        "tool_configs": {check_id: path for res in results for check_id, path in res.config_paths.items()},
                         "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
 
 

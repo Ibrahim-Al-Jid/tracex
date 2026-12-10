@@ -27,7 +27,7 @@ from tracex.deterministic.catalog import Registry
 from tracex.deterministic.dispatch import cache as tool_cache_mod
 from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure
 from tracex.deterministic.dispatch.run_all import run_tools
-from tracex.deterministic.dispatch.runner import ToolResult, run_registered_tool
+from tracex.deterministic.dispatch.runner import ToolResult, config_groups, merge_results, run_registered_tool
 from tracex.deterministic.plan import ScanPlan, assemble_rule_dir, rule_checks, tools_to_run
 from tracex.engine import checkpoints
 from tracex.engine.recovery import RunCancelled
@@ -100,12 +100,19 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
                     provenance[tool_id] = "hit"
                     return hit
             try:
+                covered = rule_checks(reg, plan, tool_id)
+                # One invocation carries one config file, and a check ships its own copy, so a tool that reads a config
+                # is run once per distinct copy: each check runs under the file it shipped, and a check that tunes its
+                # pack does not have to agree with the checks beside it.
+                groups = config_groups(reg, reg.tools[tool_id], covered)
                 with tempfile.TemporaryDirectory(prefix="tx-rules-") as rules:
-                    covered = rule_checks(reg, plan, tool_id)
-                    result = run_registered_tool(
-                        reg, tool_id, snap.root, tool_root, limits, targets=targets,
-                        should_stop=stop, checks=covered,
-                        rules_dir=assemble_rule_dir(reg, covered, Path(rules)))
+                    per_config = [
+                        run_registered_tool(
+                            reg, tool_id, snap.root, tool_root, limits, targets=targets,
+                            should_stop=stop, checks=group,
+                            rules_dir=assemble_rule_dir(reg, group, Path(rules) / str(index)))
+                        for index, group in enumerate(groups)]
+                result = per_config[0] if len(per_config) == 1 else merge_results(per_config)
             except ToolFailure as exc:
                 code = failure_reason(exc)
                 message = pub.reason_message(code) if code != "internal_error" else pub.reason_message("tool_failed")
@@ -128,8 +135,9 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
         scanned = {pth for res in results for pth in res.scanned_paths}
         tool_scanned = {res.tool_id: res.scanned_paths for res in results}
         tool_failures = {res.tool_id: res.failure_reason for res in results if res.failure_reason is not None}
-        # Which config file each tool resolved, so the coverage record can say what shaped a verdict.
-        tool_configs = {res.tool_id: res.config_path for res in results if res.config_path}
+        # Which config file each check ran under, so the coverage record can say what shaped a verdict. The file is the
+        # check's own copy, and a tool run once per distinct config names one per check.
+        tool_configs = {check_id: path for res in results for check_id, path in res.config_paths.items()}
         tool_notes = sorted({n for res in results for n in res.notes})
         unclaimed = _unclaimed(results, reg)
         unreported = _unreported(results, reg)
