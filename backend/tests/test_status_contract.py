@@ -14,10 +14,12 @@ from tests.test_foundation_units import NOW
 
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.plan import plan_scan, tools_to_run
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.engine.run import Attempt, process_job
 from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
+from tracex.modules.ingestion.snapshot import extract_zip
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import build_export
 
@@ -120,7 +122,7 @@ def test_failure_has_a_safe_message_and_marks_later_stages(env, monkeypatch):  #
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()["code"] == "no_report"
 
 
-def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch):  # noqa: F811
+def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch, tmp_path):  # noqa: F811
     """A tool that fails is failed coverage on the checks it served, not a failed review.
 
     The review still publishes what the tools that did finish found, and the stage says so in public words: the
@@ -137,17 +139,24 @@ def test_tool_failure_status_maps_to_a_public_reason(env, monkeypatch):  # noqa:
     assert states["static_analysis"]["reason_code"] == "static_checks_failed"
     assert st["partial"] is True and st["failure"] is None
     failed = {r["check_id"]: r for r in st["coverage"]["records"] if r["state"] == "failed"}
-    # Every check the tool that timed out served is failed coverage, including the two the secrets tool covers: a
-    # tool that did not finish says nothing about the checks it would have run.
-    # Every capability the failing tools serve, derived from the catalogue rather than listed: a check added to either
-    # tool belongs in this set the moment it exists, and a hand-written set silently stops describing the catalogue.
-    from tracex.deterministic.catalog import load_registry
-    assert set(failed) == {cid for cid, cap in load_registry().capabilities.items()
-                           if cap.get("tool_id") in ("semgrep", "gitleaks")}
+    # Every check a tool that timed out was going to run is failed coverage, and nothing else is: a tool that did not
+    # finish says nothing about the checks it would have run, and a check it was never going to run says nothing
+    # either. Both sides are derived - the tools that read this fixture, and the checks the plan calls applicable for
+    # them - never listed: a check added to a tool belongs in this set the moment it exists, and a hand-written set
+    # silently stops describing the catalogue. The plan is the run's own notion of "served": a check the plan leaves
+    # not_applicable for this tree (a Django check on an Express app) has no verdict to fail.
+    reg = load_registry()
+    snap = extract_zip(fixture_zip("positive"), tmp_path / "plan", load_limits())
+    plan = plan_scan(reg, snap.files, snap.root, set())
+    ran = tools_to_run(reg, snap.files)
+    served = {cid for cid, cap in reg.capabilities.items()
+              if cap.get("tool_id") in ran and plan.capabilities[cid].state == "applicable"}
+    assert set(failed) == served
     # The reason names the tool that failed, so a reader knows which one to look at, and it carries nothing the tool
-    # said beyond that.
-    assert {r["reason"].split(":")[0] for r in failed.values()} == {"semgrep", "gitleaks"}
-    assert all(r["reason"].startswith(("semgrep: ", "gitleaks: ")) for r in failed.values())
+    # said beyond that. This fixture is a JavaScript tree, so the source scanner and the secrets scanner are the tools
+    # it gives work to; that is a fact about the fixture, not a list the assertion depends on.
+    assert {r["reason"].split(":")[0] for r in failed.values()} == set(ran) == {"semgrep", "gitleaks"}
+    assert all(r["reason"].startswith(tuple(f"{tool}: " for tool in ran)) for r in failed.values())
     assert "TOKEN-123" not in str(st)
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/report").status_code == 200
 
