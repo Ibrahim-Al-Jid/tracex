@@ -52,7 +52,13 @@ AUTHORIZATION = RouteGuardConcept(
     method_decorators=METHODS, state_changing_methods=STATE, public_names=PUBLIC,
 )
 
-ROUTE = 'def route(path, methods=None):\n    def register(function):\n        return function\n    return register\n\n\n'
+ROUTE = ('class _App:\n'
+         '    def route(self, path, methods=None):\n'
+         '        def register(function):\n'
+         '            return function\n'
+         '        return register\n\n'
+         '    post = put = patch = delete = route\n\n\n'
+         'app = _App()\n\n\n')
 
 
 def found(source: str, concept: RouteGuardConcept = AUTHENTICATION) -> list[str]:
@@ -60,11 +66,11 @@ def found(source: str, concept: RouteGuardConcept = AUTHENTICATION) -> list[str]
 
 
 def test_a_state_changing_route_with_no_guard_is_reported():
-    assert found('@route("/transfer", methods=["POST"])\ndef transfer():\n    return move()\n') == ["transfer"]
+    assert found('@app.route("/transfer", methods=["POST"])\ndef transfer():\n    return move()\n') == ["transfer"]
 
 
 def test_a_read_only_route_is_not_this_shape():
-    assert found('@route("/orders", methods=["GET"])\ndef orders():\n    return list_all()\n') == []
+    assert found('@app.route("/orders", methods=["GET"])\ndef orders():\n    return list_all()\n') == []
 
 
 def test_a_method_named_by_the_decorator_makes_the_route_state_changing():
@@ -74,47 +80,47 @@ def test_a_method_named_by_the_decorator_makes_the_route_state_changing():
 
 
 def test_a_method_tested_in_the_body_makes_the_route_state_changing():
-    source = ('@route("/orders")\n@login_required\ndef orders():\n    if request.method == "POST":\n'
+    source = ('@app.route("/orders")\n@login_required\ndef orders():\n    if request.method == "POST":\n'
               '        save()\n    return 1\n')
     assert found(source, AUTHORIZATION) == ["orders"]
 
 
 def test_a_decorator_guard_is_read():
-    source = '@route("/transfer", methods=["POST"])\n@login_required\ndef transfer():\n    return move()\n'
+    source = '@app.route("/transfer", methods=["POST"])\n@login_required\ndef transfer():\n    return move()\n'
     assert found(source) == []
 
 
 def test_a_guard_called_in_the_body_is_read():
-    source = '@route("/transfer", methods=["POST"])\ndef transfer():\n    require_login()\n    return move()\n'
+    source = '@app.route("/transfer", methods=["POST"])\ndef transfer():\n    require_login()\n    return move()\n'
     assert found(source) == []
 
 
 def test_a_read_of_is_authenticated_is_read():
-    source = ('@route("/transfer", methods=["POST"])\ndef transfer():\n    if not current_user.is_authenticated:\n'
+    source = ('@app.route("/transfer", methods=["POST"])\ndef transfer():\n    if not current_user.is_authenticated:\n'
               '        abort(401)\n    return move()\n')
     assert found(source) == []
 
 
 def test_a_public_handler_name_is_not_reported():
-    assert found('@route("/login", methods=["POST"])\ndef login():\n    return start_session()\n') == []
+    assert found('@app.route("/login", methods=["POST"])\ndef login():\n    return start_session()\n') == []
 
 
 def test_the_authorization_concept_reports_an_authenticated_route_with_no_check():
-    source = ('@route("/orders", methods=["POST"])\n@login_required\ndef update_order():\n'
+    source = ('@app.route("/orders", methods=["POST"])\n@login_required\ndef update_order():\n'
               '    return save_order()\n')
     assert found(source, AUTHORIZATION) == ["update_order"]
 
 
 def test_the_authorization_concept_is_silent_on_a_route_that_never_authenticates():
-    source = '@route("/orders", methods=["POST"])\ndef update_order():\n    return save_order()\n'
+    source = '@app.route("/orders", methods=["POST"])\ndef update_order():\n    return save_order()\n'
     assert found(source, AUTHORIZATION) == []
     assert found(source, AUTHENTICATION) == ["update_order"]
 
 
 def test_an_ownership_test_or_a_permission_is_read_as_authorization():
-    permitted = ('@route("/orders", methods=["POST"])\n@login_required\n@permission_required("orders:write")\n'
+    permitted = ('@app.route("/orders", methods=["POST"])\n@login_required\n@permission_required("orders:write")\n'
                  'def update_order():\n    return save_order()\n')
-    owned = ('@route("/orders", methods=["POST"])\n@login_required\ndef update_order():\n'
+    owned = ('@app.route("/orders", methods=["POST"])\n@login_required\ndef update_order():\n'
              '    if not current_user.is_owner(order):\n        abort(403)\n    return save_order()\n')
     assert found(permitted, AUTHORIZATION) == []
     assert found(owned, AUTHORIZATION) == []

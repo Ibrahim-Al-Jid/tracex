@@ -4,18 +4,24 @@
 support writes the same guard. The route is guarded, so neither concept reports it.
 """
 
+class _App:
+    """A router stand-in: it registers nothing and returns the handler unchanged."""
 
-def route(path, methods=None):
-    def register(function):
-        return function
-    return register
+    def route(self, path, methods=None):
+        def register(function):
+            return function
+        return register
 
+    post = put = patch = delete = route
+
+
+app = _App()
 
 def require_login():
     return None
 
 
-@route("/settings", methods=["PATCH"])
+@app.route("/settings", methods=["PATCH"])
 def update_settings():
     require_login()
     return save_settings(request.form)

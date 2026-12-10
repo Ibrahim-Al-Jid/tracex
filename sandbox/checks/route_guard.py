@@ -150,11 +150,27 @@ def _public(handler: ast.FunctionDef | ast.AsyncFunctionDef, concept: RouteGuard
     return any(word in handler.name.lower() for word in concept.public_names)
 
 
+def _registered_on_an_object(handler: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether a decorator on this handler reaches through an object, as ``@app.route`` and ``@router.post`` do.
+
+    A bare ``@route`` is not read. Flask, FastAPI and Django all register a route through the application or the router
+    they were built with, so the receiver is what says the decorator is a framework route rather than a helper a fixture
+    or a project defines for itself - and a handler decorated that way is not a route this rule can claim.
+    """
+    for decorator in handler.decorator_list:
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if len(_chain(target)) >= 2:
+            return True
+    return False
+
+
 def unguarded_routes(tree: ast.Module, concept: RouteGuardConcept, *, filename: str = "<source>") -> list[Unguarded]:
     """Every state-changing route in this tree whose handler is missing the guard the concept names."""
     imports = _imports(tree)
     found: list[Unguarded] = []
     for handler in _handlers(tree):
+        if not _registered_on_an_object(handler):
+            continue
         methods = _methods(handler, concept) | _body_methods(handler)
         if not (methods & concept.state_changing_methods):
             continue

@@ -4,18 +4,24 @@
 signed in before it moves anything. Inert, as the positive tree is.
 """
 
+class _App:
+    """A router stand-in: it registers nothing and returns the handler unchanged."""
 
-def route(path, methods=None):
-    def register(function):
-        return function
-    return register
+    def route(self, path, methods=None):
+        def register(function):
+            return function
+        return register
 
+    post = put = patch = delete = route
+
+
+app = _App()
 
 def login_required(view):
     return view
 
 
-@route("/transfer", methods=["POST"])
+@app.route("/transfer", methods=["POST"])
 @login_required
 def transfer():
     return move_funds(request.form["account"], request.form["amount"])

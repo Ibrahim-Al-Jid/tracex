@@ -5,13 +5,19 @@ call and no refusal of an anonymous caller. Everything is inert: the decorator a
 so nothing is registered and nothing answers a real request.
 """
 
+class _App:
+    """A router stand-in: it registers nothing and returns the handler unchanged."""
 
-def route(path, methods=None):
-    def register(function):
-        return function
-    return register
+    def route(self, path, methods=None):
+        def register(function):
+            return function
+        return register
+
+    post = put = patch = delete = route
 
 
-@route("/transfer", methods=["POST"])
+app = _App()
+
+@app.route("/transfer", methods=["POST"])
 def transfer():
     return move_funds(request.form["account"], request.form["amount"])

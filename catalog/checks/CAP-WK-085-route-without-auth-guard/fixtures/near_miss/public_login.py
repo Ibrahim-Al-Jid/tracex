@@ -5,13 +5,19 @@ request. The handler's name is what says so, and the record states that this is 
 proof it makes.
 """
 
+class _App:
+    """A router stand-in: it registers nothing and returns the handler unchanged."""
 
-def post(path):
-    def register(function):
-        return function
-    return register
+    def route(self, path, methods=None):
+        def register(function):
+            return function
+        return register
+
+    post = put = patch = delete = route
 
 
-@post("/login")
+app = _App()
+
+@app.post("/login")
 def login():
     return start_session(request.form["email"], request.form["password"])
