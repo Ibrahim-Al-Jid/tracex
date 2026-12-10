@@ -214,6 +214,9 @@ NO_JAVASCRIPT_EXPECTED: dict[str, str] = {
     # the route-guard pair 5.2 added: main.py carries no route, so both run on it and report nothing
     "CAP-WK-085-route-without-auth-guard": "executed",
     "CAP-WK-086-route-without-authz-check": "executed",
+    # the one 5.2 configuration concept that is a flow check rather than a Semgrep rule: it reads main.py, finds no
+    # view and reports nothing
+    "CAP-WK-060-drf-view-drops-authentication": "executed",
     "CAP-WK-002-pypi-lockfile": "not_applicable",  # no when_missing: nothing to run on is not applicable
     "CAP-WK-002-yarn-lockfile": "skipped",
     "CAP-WK-002-go-mod": "skipped",

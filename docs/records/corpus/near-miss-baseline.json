@@ -186,7 +186,9 @@
       "state": "completed"
     },
     "CAP-WK-046-upload-served-scriptable-ext": {
-      "other_findings": [],
+      "other_findings": [
+        "WK-085"
+      ],
       "own_weakness": 0,
       "state": "completed"
     },
@@ -196,7 +198,9 @@
       "state": "completed"
     },
     "CAP-WK-048-failure-path-fails-open": {
-      "other_findings": [],
+      "other_findings": [
+        "WK-085"
+      ],
       "own_weakness": 0,
       "state": "completed"
     },
@@ -206,26 +210,88 @@
       "state": "completed"
     },
     "CAP-WK-050-unsafe-object-loader-untrusted": {
-      "other_findings": [],
+      "other_findings": [
+        "WK-085"
+      ],
       "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-051-authz-from-client-role": {
-      "other_findings": [],
+      "other_findings": [
+        "WK-085"
+      ],
       "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-052-request-url-outbound": {
-      "other_findings": [],
+      "other_findings": [
+        "WK-085"
+      ],
       "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-053-csrf-exempt-route": {
+      "other_findings": [
+        "WK-085"
+      ],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-054-session-cookie-samesite-none": {
       "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-055-django-secret-key-literal": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-056-allowed-hosts-wildcard": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-057-transport-security-off": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-058-password-hasher-md5-or-sha1": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-059-password-validation-off": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-060-drf-view-drops-authentication": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-061-authentication-middleware-missing": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-085-route-without-auth-guard": {
+      "other_findings": [
+        "WK-086"
+      ],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-086-route-without-authz-check": {
+      "other_findings": [
+        "WK-085"
+      ],
       "own_weakness": 0,
       "state": "completed"
     }
   },
   "own_weakness_total": 2,
-  "trees": 44
+  "trees": 54
 }

@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 48 concepts, 76 capabilities, 20 supported capabilities.
-- 76 checks over 48 weaknesses, using 7 tools.
-- Support states: implemented 56, supported 20.
-- Languages: any 8, dockerfile 5, javascript 7, json 7, python 29, terraform 5, text 8, toml 3, typescript 7, yaml 6.
-- Ecosystems: cargo 1, go 1, maven 1, npm 6, pnpm 1, pypi 6, yarn 1, and 59 not tied to one ecosystem.
-- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 8, semgrep 23, trivy 12.
+- 50 concepts, 78 capabilities, 20 supported capabilities.
+- 78 checks over 50 weaknesses, using 7 tools.
+- Support states: implemented 58, supported 20.
+- Languages: any 8, dockerfile 5, javascript 7, json 7, python 31, terraform 5, text 8, toml 3, typescript 7, yaml 6.
+- Ecosystems: cargo 1, go 1, maven 1, npm 6, pnpm 1, pypi 6, yarn 1, and 61 not tied to one ecosystem.
+- Tools: dockerfile-checks 2, flow-checks 15, gitleaks 8, internal-checks 10, osv-scanner 8, semgrep 23, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-014-django-cookie-httponly, CAP-WK-014-flask-cookie-httponly, CAP-WK-015-django-debug, CAP-WK-015-flask-debug, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token, CAP-WK-027-kubernetes-use-specific-tags, CAP-WK-033-kubernetes-no-mounted-hostpath, CAP-WK-033-kubernetes-no-privileged-containers, CAP-WK-034-kubernetes-no-auto-mount-service-token, CAP-WK-035-gcp-api-key, CAP-WK-036-github-fine-grained-pat, CAP-WK-036-github-pat, CAP-WK-036-gitlab-pat, CAP-WK-037-private-key, CAP-WK-038-connection-uri-password, CAP-WK-039-aws-s3-block-public-acls.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 15 of 48 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 17 of 50 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -248,6 +248,8 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-059-password-validation-off | WK-059 | CWE-522 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-060-drf-view-drops-authentication | WK-060 | CWE-306 (#21) | python | django, django-rest-framework | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-061-authentication-middleware-missing | WK-061 | CWE-306 (#21) | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-085-route-without-auth-guard | WK-085 | CWE-306 (#21) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-086-route-without-authz-check | WK-086 | CWE-862 (#4) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -733,6 +735,29 @@ One entry per check, as its record states it. A limitation is what the check can
 - A subclass of AuthenticationMiddleware is recognised by its name, so a project that lists accounts.middleware.CustomAuthenticationMiddleware is not reported, which is the near-miss tree. A subclass whose own name does not end in AuthenticationMiddleware is reported as missing, because the rule reads the dotted strings and cannot follow the class.
 - A project that lists no session middleware at all is not reported and is the clean tree: without the session middleware the concept does not apply.
 - Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so.
+
+#### CAP-WK-085-route-without-auth-guard
+
+- The scan hands this check one file at a time. A guard applied outside the handler's own file - a blueprint or router that carries it for every route on it, a middleware list that authenticates before the view runs, a permission class on a view set, a decorator defined in another module - is invisible, so the route is reported as unguarded. That is a false positive on those shapes, and it is the largest limitation this check has.
+- A guard is read as a decorator whose chain ends in one of the names the concept lists - login_required, jwt_required, require_login, auth_required and the rest - a call in the handler's body to one of them, a read of is_authenticated or is_anonymous, or a refusal that raises 401 or 403. A guard written any other way, such as a base class whose dispatch method authenticates or a token verified in a before_request hook, is not read.
+- A handler whose own name contains one of the words the concept lists as public - login, signin, signup, register, reset, verify, webhook, callback, health, public - is not reported, because a route named that way exists to serve a caller who is not signed in yet. The list is a convention the rule reads, not a proof it makes: a public-looking name on a change that should be guarded is missed, and a guarded route whose name happens to contain one of the words is not read.
+- A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.
+- A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report.
+- The fixtures, one at a time: positive/app.py reports a POST route that moves funds with no guard; fixed/app.py is the same route with the sign-in decorator added, and this rule reports nothing: the caller is authenticated and their right to move funds is still unchecked, which is WK-086's finding and not this one's; clean/app.py carries the sign-in decorator and a permission, and reports nothing; near_miss/public_login.py is the sign-in route itself, a write that is meant to be reachable without a session, and reports nothing; near_miss/guarded_route.py authenticates in the body with require_login() instead of a decorator, and reports nothing.
+- The near-miss corpus records this check reporting a route in six other concepts' near-miss trees (WK-046, WK-048, WK-050, WK-051, WK-052, WK-053). Those trees are small applications whose state-changing routes carry no guard in the handler's own file, so the report is the limitation above and not a separate defect: the corpus keeps the numbers so a change in how many trees it reports shows up as a moved number.
+
+#### CAP-WK-086-route-without-authz-check
+
+- The scan hands this check one file at a time. A guard applied outside the handler's own file - a blueprint or router that carries it for every route on it, a middleware list that authenticates before the view runs, a permission class on a view set, a decorator defined in another module - is invisible, so the route is reported as unguarded. That is a false positive on those shapes, and it is the largest limitation this check has.
+- An authorization check is read as a decorator whose chain ends in one of the names the concept lists - permission_required, require_role, owner_required, permission_classes and the rest - a call in the body to one of them, a read of is_admin, is_staff, is_superuser, has_permission or is_owner, or a refusal that raises 403. A handler that scopes its work instead of testing a right, loading the record with owner_id=current_user.id so another caller's record is never found, is reported: the check reads the guard, not the query.
+- The pair is disjoint. A handler that never authenticates the caller is WK-085's finding, not this one's, so one route is one finding with one reason.
+- A handler whose own name contains one of the words the concept lists as public - login, signin, signup, register, reset, verify, webhook, callback, health, public - is not reported, because a route named that way exists to serve a caller who is not signed in yet. The list is a convention the rule reads, not a proof it makes: a public-looking name on a change that should be guarded is missed, and a guarded route whose name happens to contain one of the words is not read.
+- A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.
+- A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report.
+- The fixtures, one at a time: positive/app.py reports a signed-in POST route that writes the order it was handed with no authorization check; fixed/app.py is the same route with a permission decorator added, and reports nothing; clean/app.py carries a permission and an ownership test, and reports nothing; near_miss/ownership_check.py decides ownership in the body with is_owner and a 403, and reports nothing; near_miss/unauthenticated.py has no guard at all, which is WK-085's finding, and reports nothing here.
+- The near-miss corpus records this check reporting a route in six other concepts' near-miss trees (WK-046, WK-048, WK-050, WK-051, WK-052, WK-053). Those trees are small applications whose state-changing routes carry no authorization check in the handler's own file, so the report is the limitation above and not a separate defect: the corpus keeps the numbers so a change in how many trees it reports shows up as a moved number.
 
 <!-- /generated: coverage-matrix -->
 

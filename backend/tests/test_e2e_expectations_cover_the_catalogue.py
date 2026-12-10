@@ -49,6 +49,13 @@ NO_JAVASCRIPT_EXPECTED_EXEMPT = {
     "CAP-WK-039-aws-s3-no-public-access-with-acl": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-028-dockerfile-remote-add": "not applicable: no Dockerfile in this tree",
     "CAP-WK-029-dockerfile-download-execute": "not applicable: no Dockerfile in this tree",
+    "CAP-WK-054-session-cookie-samesite-none": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-055-django-secret-key-literal": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-056-allowed-hosts-wildcard": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-057-transport-security-off": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-058-password-hasher-md5-or-sha1": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-059-password-validation-off": "not applicable: no file of its type and no import of its framework in this tree",
+    "CAP-WK-061-authentication-middleware-missing": "not applicable: no file of its type and no import of its framework in this tree",
 }
 
 POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
@@ -57,6 +64,14 @@ POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
     "CAP-WK-002-npm-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-041-shell-command-built-string": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-042-code-evaluated-from-value": "not applicable: this tree has no Python source",
+    "CAP-WK-054-session-cookie-samesite-none": "not applicable: this tree has no Python source",
+    "CAP-WK-055-django-secret-key-literal": "not applicable: this tree has no Python source",
+    "CAP-WK-056-allowed-hosts-wildcard": "not applicable: this tree has no Python source",
+    "CAP-WK-057-transport-security-off": "not applicable: this tree has no Python source",
+    "CAP-WK-058-password-hasher-md5-or-sha1": "not applicable: this tree has no Python source",
+    "CAP-WK-059-password-validation-off": "not applicable: this tree has no Python source",
+    "CAP-WK-060-drf-view-drops-authentication": "not applicable: this tree has no Python source",
+    "CAP-WK-061-authentication-middleware-missing": "not applicable: this tree has no Python source",
     "CAP-WK-043-sql-statement-built-strings": "not applicable: this tree has no Python source",
     "CAP-WK-044-html-response-unencoded": "not applicable: this tree has no Python source",
     "CAP-WK-046-upload-served-scriptable-ext": "not applicable: this tree has no Python source",
