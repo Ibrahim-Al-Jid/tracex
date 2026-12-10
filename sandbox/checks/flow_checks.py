@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from authz_role import AuthzConcept, decisions
+from csrf_policy import CsrfConcept, exempted_routes
 from entry_guard import ArchiveConcept, unguarded_extractions
 from file_read import FileReadConcept, unguarded_reads
 from object_loader import LoaderConcept, untrusted_loads
@@ -196,12 +197,38 @@ ARCHIVE_CONCEPTS: tuple[ArchiveConcept, ...] = (
 )
 
 
+#: The CSRF concepts, answered by their own predicate: a state-changing route exempted from the protection the rest of
+#: the application gets. No value flows anywhere, so the flow predicate cannot answer it: the shape is a configuration
+#: decision attached to a handler.
+CSRF_CONCEPTS: tuple[CsrfConcept, ...] = (
+    CsrfConcept(
+        id="fc.python.csrf-exempt-route",
+        weakness_id="WK-053",
+        sink_calls=frozenset({"csrf.exempt", "csrf_exempt", "exempt"}),
+        exempt_names=frozenset({"csrf_exempt"}),
+        exempt_attributes=frozenset({"exempt"}),
+        state_changing_methods=frozenset({"POST", "PUT", "PATCH", "DELETE"}),
+        # The decorators that name one method in the decorator itself, as Flask 2's @app.post does. ``get`` is absent on
+        # purpose: a GET that changes nothing is not what an exemption costs.
+        method_decorators=frozenset({"post", "put", "patch", "delete"}),
+        # The three shapes that say the application protects its routes: the Flask-WTF call that switches the extension
+        # on, a settings or app-config assignment, and a middleware list naming the CSRF middleware. The concept's claim is
+        # a conjunction, and this is its first half, read from the same file as the route.
+        protection_calls=frozenset({"CSRFProtect", "flask_wtf.csrf.CSRFProtect"}),
+        protection_settings=frozenset({"WTF_CSRF_ENABLED", "CSRF_ENABLED"}),
+        middleware_settings=frozenset({"MIDDLEWARE", "MIDDLEWARE_CLASSES"}),
+        middleware_names=frozenset({"django.middleware.csrf.CsrfViewMiddleware", "CsrfViewMiddleware"}),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          archive_concepts: tuple[ArchiveConcept, ...] = ARCHIVE_CONCEPTS,
          upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
          file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS,
          loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS,
-         authz_concepts: tuple[AuthzConcept, ...] = AUTHZ_CONCEPTS) -> dict:
+         authz_concepts: tuple[AuthzConcept, ...] = AUTHZ_CONCEPTS,
+         csrf_concepts: tuple[CsrfConcept, ...] = CSRF_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -244,6 +271,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             decided = decisions(tree, authz_concept, filename=rel.as_posix())
             results += [{"check_id": authz_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in decided]
+        for csrf_concept in csrf_concepts:
+            exemptions = exempted_routes(tree, csrf_concept, filename=rel.as_posix())
+            results += [{"check_id": csrf_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in exemptions]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.

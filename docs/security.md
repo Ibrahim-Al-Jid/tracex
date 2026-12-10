@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 34 concepts, 59 capabilities, 5 supported capabilities.
-- 59 checks over 34 weaknesses, using 6 tools.
-- Support states: implemented 54, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 18, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 45 not tied to one ecosystem.
-- Tools: flow-checks 10, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 35 concepts, 60 capabilities, 5 supported capabilities.
+- 60 checks over 35 weaknesses, using 6 tools.
+- Support states: implemented 55, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 19, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 46 not tied to one ecosystem.
+- Tools: flow-checks 11, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 10 of 34 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 35 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -231,6 +231,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-052-request-url-outbound | WK-052 | CWE-918 (#22) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-053-csrf-exempt-route | WK-053 | CWE-352 (#3) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -574,6 +575,17 @@ One entry per check, as its record states it. A limitation is what the check can
 - The check does not know whether the destination is internal. Any URL taken from the request is reported, whether it points inside the network or at a public service.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/table.py takes the URL from a fixed table the request only picks a key from, and the check reports nothing on it.
+
+#### CAP-WK-053-csrf-exempt-route
+
+- The claim is a conjunction, and both halves are read from the same file: the file has to show the CSRF protection switched on, and it has to show a state-changing route exempted from it. The scan hands this check one file at a time, so an application that declares its middleware in settings.py and its views in another module is not reported. That is a false negative on the common Django shape, not a possibility.
+- The protection is read from module-level statements in three shapes: a CSRFProtect(app) call, an assignment to one of the settings the concept names - WTF_CSRF_ENABLED or CSRF_ENABLED - as a name or as an app config key, and a middleware list naming django.middleware.csrf.CsrfViewMiddleware. A setting assigned inside a function is not read, and a protection switched on by a framework default with nothing in the file to say so is not read either, so those applications are reported as nothing rather than as protected.
+- A setting switched off outright wins over any of the three shapes: a file that assigns False to one of the protection settings is read as unprotected whatever else it contains, and a route exempted there is not reported, because there is no protection for the route to be exempted from.
+- An exemption is read in two forms: a decorator on the route whose name chain names csrf and ends in exempt, and the module-level call that registers the route by name. An exemption written as a middleware exclusion list, a settings entry, a URL-table option or a call made in another module is not read. A bare exempt decorator is not read either, because any decorator could carry that name.
+- A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A route that does neither is read as read-only and is not reported, which is a false negative on a view that accepts a write without ever testing the method.
+- A route is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route), or by carrying the exemption itself, which is the only marker a Django view has. A view registered by a router object, a URL table or a DRF @api_view is not read, so an exemption on one is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Three near-miss fixtures are that rule's evidence, named for it: near_miss/read_only.py exempts a route that accepts no state-changing method, near_miss/disabled_globally.py exempts a state-changing route in a file that switches the protection off, and near_miss/split_configuration.py exempts a state-changing route in a file that never mentions the protection, which is the split-configuration false negative stated above. The check reports nothing on any of them.
 
 <!-- /generated: coverage-matrix -->
 
