@@ -41,6 +41,11 @@
       "used_as": "standard-library Python script run in the sandbox",
       "source": "this repository"
     },
+    "flow-checks": {
+      "licence": "TraceX-authored (sandbox/checks/flow_checks.py)",
+      "used_as": "standard-library Python script run in the sandbox, reading the source the plan extracted",
+      "source": "this repository"
+    },
     "gitleaks": {
       "licence": "MIT",
       "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
