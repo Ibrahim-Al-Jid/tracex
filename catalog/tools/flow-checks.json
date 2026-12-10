@@ -22,6 +22,10 @@
     [
       "sandbox/checks/route_sink.py",
       "/work/checks/route_sink.py"
+    ],
+    [
+      "sandbox/checks/upload_path.py",
+      "/work/checks/upload_path.py"
     ]
   ],
   "builtin_rules": {
