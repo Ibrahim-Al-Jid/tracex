@@ -1,0 +1,28 @@
+{
+  "id": "WK-049",
+  "name": "filesystem read path built from request data",
+  "cwe": [
+    "CWE-22"
+  ],
+  "family": "injection",
+  "description": "A route handler reads a file at a path built from request data - the request's own file name joined onto a directory, taken through realpath, abspath or a Path object - and nothing constrains the result before the read. The check reports the read when its path argument is request data or built only from request data, and no sanitiser or containment check gates it.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the file-read checks",
+    "the check reported the read call whose path argument is built from request data, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.request-path-built-filename"
+  ],
+  "capability_refs": [
+    "CAP-WK-049-request-path-built-filename"
+  ],
+  "remediation": "Do not build a path from request data. Name the file from a fixed set, or take the directory part off the request's name with os.path.basename, and when a path must be built, normalise it and check the result stays inside the intended directory before reading it.",
+  "limitations": [
+    "A containment check is recognised in the forms the concept names: a prefix test, a relative-to test, a common-path test, and a membership test against an allow-list, and it has to gate the read. A prefix test counts only when it is applied to the normalised path, the value after realpath, resolve, abspath or normpath, because the same test on the joined but unnormalised path proves nothing: a parent-directory segment passes it. A guard written in a form this list does not name, such as a custom is_safe_path helper, is not read as a check, and an unrecognised guard form can still produce a finding.",
+    "The result has to gate the read: the branch that fails must leave the block before the read runs, or the read must sit inside the branch that passed. A check that only logs, or that runs after the read, does not count.",
+    "Normalising a path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding on their own.",
+    "The check does not know whether the directory the path is joined to is the one the guard compares against, so a guard that compares against a different directory still reads as a check.",
+    "A path built by a call this rule does not name is not followed, so a read of it is not reported."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

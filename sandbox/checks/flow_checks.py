@@ -20,6 +20,9 @@ import json
 import sys
 from pathlib import Path
 
+from authz_role import AuthzConcept, decisions
+from file_read import FileReadConcept, unguarded_reads
+from object_loader import LoaderConcept, untrusted_loads
 from route_sink import Concept, reach_in_tree
 from upload_path import UploadConcept, unguarded_saves
 
@@ -99,8 +102,69 @@ UPLOAD_CONCEPTS: tuple[UploadConcept, ...] = (
 )
 
 
+#: The file-read concepts, answered by their own predicate: a read whose path is built from request data with nothing
+#: constraining it first. The flow predicate loses that shape as soon as the path passes through a call it does not know,
+#: so the concept is answered where the read happens rather than where the request data starts.
+FILE_READ_CONCEPTS: tuple[FileReadConcept, ...] = (
+    FileReadConcept(
+        id="fc.python.request-path-built-filename",
+        weakness_id="WK-049",
+        read_calls=frozenset({"open", "send_file", "send_from_directory", "FileResponse", "read_text", "read_bytes"}),
+        path_argument_name="path",
+        path_arguments=(("send_from_directory", 1),),
+        path_builders=frozenset({"join", "path.join", "os.path.join", "abspath", "realpath", "normpath", "relpath",
+                                 "expanduser", "expandvars", "resolve", "Path", "PurePath", "PurePosixPath", "format",
+                                 "replace", "strip", "rstrip", "lstrip", "lower", "upper", "decode", "encode", "str",
+                                 "f", "concat", "absolute", "as_posix", "with_name", "with_suffix", "split", "rsplit"}),
+        sanitisers=frozenset({"basename", "secure_filename", "safe_join", "filename_only", "quote_filename"}),
+        containment_calls=frozenset({"startswith", "is_relative_to", "commonpath", "commonprefix", "relative_to",
+                                     "samefile", "startswith_", "within"}),
+        allow_list_hints=("allow", "permit", "whitelist", "white_list", "safe", "known", "public", "valid"),
+    ),
+)
+
+
+#: The object-loader concepts, answered by their own predicate: request bytes reaching the argument of a loader that
+#: rebuilds an object graph. The flow predicate cannot express the safe form - yaml.load with an explicit SafeLoader is the
+#: documented safe call and would be reported beside the unsafe one - so the concept is answered at the loader call.
+OBJECT_LOADER_CONCEPTS: tuple[LoaderConcept, ...] = (
+    LoaderConcept(
+        id="fc.python.unsafe-object-loader-untrusted",
+        weakness_id="WK-050",
+        load_calls=frozenset({"pickle.loads", "pickle.load", "cPickle.loads", "cPickle.load", "marshal.loads",
+                              "dill.loads", "cloudpickle.loads", "yaml.load", "yaml.unsafe_load", "jsonpickle.decode",
+                              "torch.load", "joblib.load", "pandas.read_pickle"}),
+        data_argument_names=("data", "stream", "file", "f", "string", "s", "filename"),
+        safe_loaders=frozenset({"SafeLoader", "CSafeLoader", "BaseLoader"}),
+        loader_argument="Loader",
+        decoders=frozenset({"b64decode", "urlsafe_b64decode", "decodebytes", "standard_b64decode", "decode",
+                            "decompress", "frombuffer", "unhexlify", "unquote", "bytes", "bytearray", "BytesIO",
+                            "StringIO", "getvalue", "read", "format", "replace", "strip", "encode", "str"}),
+    ),
+)
+
+
+#: The authorization concepts, answered by their own predicate: a role or permission from the request deciding a branch
+#: that performs a privileged action. The flow predicate's sinks are calls and an authorization decision is usually a
+#: comparison, which is not a call, so the concept is answered at the comparison.
+AUTHZ_CONCEPTS: tuple[AuthzConcept, ...] = (
+    AuthzConcept(
+        id="fc.python.authz-from-client-role",
+        weakness_id="WK-051",
+        action_calls=frozenset({"delete", "remove", "drop", "update", "create", "insert", "execute", "commit",
+                                "publish", "approve", "transfer", "grant", "revoke", "save", "write", "set_role",
+                                "delete_user", "delete_record", "update_user", "grant_role", "revoke_role"}),
+        role_hints=("role", "permission", "perm", "privilege", "admin", "authoriz", "scope", "is_staff", "is_superuser",
+                    "staff", "superuser"),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
-         upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS) -> dict:
+         upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
+         file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS,
+         loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS,
+         authz_concepts: tuple[AuthzConcept, ...] = AUTHZ_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -127,6 +191,18 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             saves = unguarded_saves(tree, upload_concept, filename=rel.as_posix())
             results += [{"check_id": upload_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in saves]
+        for file_read_concept in file_read_concepts:
+            reads = unguarded_reads(tree, file_read_concept, filename=rel.as_posix())
+            results += [{"check_id": file_read_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in reads]
+        for loader_concept in loader_concepts:
+            loads = untrusted_loads(tree, loader_concept, filename=rel.as_posix())
+            results += [{"check_id": loader_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in loads]
+        for authz_concept in authz_concepts:
+            decided = decisions(tree, authz_concept, filename=rel.as_posix())
+            results += [{"check_id": authz_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in decided]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.

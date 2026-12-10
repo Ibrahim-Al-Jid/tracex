@@ -1,0 +1,28 @@
+{
+  "id": "WK-050",
+  "name": "untrusted data read by an unsafe object loader",
+  "cwe": [
+    "CWE-502"
+  ],
+  "family": "injection",
+  "description": "A route handler hands the request's own bytes to a loader that rebuilds an object graph from them - pickle, marshal, dill, yaml's unsafe load, jsonpickle, torch or joblib - with no safe loader named on the call. The check reports the loader call when the bytes reach the argument the loader rebuilds from and the call names no safe loader.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the object-loader checks",
+    "the check reported the loader call whose data argument is built from the request's bytes, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.unsafe-object-loader-untrusted"
+  ],
+  "capability_refs": [
+    "CAP-WK-050-unsafe-object-loader-untrusted"
+  ],
+  "remediation": "Do not load caller-supplied bytes with a loader that rebuilds objects. Use a format that carries data only, such as JSON with a schema, and where yaml is required, call safe_load or name SafeLoader explicitly.",
+  "limitations": [
+    "The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.",
+    "The safe forms are named here so a reader can see exactly which spellings are treated as safe and which are not: a yaml.load call whose Loader argument names SafeLoader, CSafeLoader or BaseLoader, by keyword or in the position older yaml versions used, is not reported. FullLoader and UnsafeLoader are not safe and are reported, a yaml.load call that names no loader is reported, and yaml.safe_load is not one of the loader calls this rule reads at all.",
+    "The source is the request's body: a property of the request object (data, form, files, values, json, args, query, params, body, stream, GET, POST), or a method on it that returns the body (get_data, get_json, read, readlines, readline, getvalue), carried through a decode or a decompress call the concept lists (base64, urlsafe base64, zlib/gzip decompress, unhexlify, unquote, bytes, bytearray, and the text codecs). Bytes taken through a call this rule does not list are not followed, so a loader fed by an unlisted transform is not reported.",
+    "The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.",
+    "A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

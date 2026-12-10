@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 29 concepts, 54 capabilities, 5 supported capabilities.
-- 54 checks over 29 weaknesses, using 6 tools.
-- Support states: implemented 49, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 13, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 40 not tied to one ecosystem.
-- Tools: flow-checks 5, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 32 concepts, 57 capabilities, 5 supported capabilities.
+- 57 checks over 32 weaknesses, using 6 tools.
+- Support states: implemented 52, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 16, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 43 not tied to one ecosystem.
+- Tools: flow-checks 8, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 5 of 29 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 8 of 32 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -226,6 +226,9 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-043-sql-statement-built-strings | WK-043 | CWE-89 (#2) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -518,6 +521,36 @@ One entry per check, as its record states it. A limitation is what the check can
 - The save is recognised by the call names the concept lists; a write through a library this rule does not name is not seen.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/not_served.py saves under the request's name into a directory that is not served, and near_miss/harmless_extension.py writes a name the handler chose with an extension a server does not execute, and the check reports nothing on either.
+
+#### CAP-WK-049-request-path-built-filename
+
+- A containment check is recognised in the forms the concept names: a prefix test, a relative-to test, a common-path test, and a membership test against an allow-list, and it has to gate the read. A prefix test counts only when it is applied to the normalised path, the value after realpath, resolve, abspath or normpath, because the same test on the joined but unnormalised path proves nothing: a parent-directory segment passes it. A guard written in a form this list does not name, such as a custom is_safe_path helper, is not read as a check, and an unrecognised guard form can still produce a finding.
+- The result has to gate the read: the branch that fails must leave the block before the read runs, or the read must sit inside the branch that passed. A check that only logs, or that runs after the read, does not count.
+- Normalising a path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding on their own.
+- The check does not know whether the directory the path is joined to is the one the guard compares against, so a guard that compares against a different directory still reads as a check.
+- A path built by a call this rule does not name is not followed, so a read of it is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/basename.py takes the directory part off the request's name before reading it, and near_miss/constant.py reads a file the handler names itself, and the check reports nothing on either.
+
+#### CAP-WK-050-unsafe-object-loader-untrusted
+
+- The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.
+- The safe forms are named here so a reader can see exactly which spellings are treated as safe and which are not: a yaml.load call whose Loader argument names SafeLoader, CSafeLoader or BaseLoader, by keyword or in the position older yaml versions used, is not reported. FullLoader and UnsafeLoader are not safe and are reported, a yaml.load call that names no loader is reported, and yaml.safe_load is not one of the loader calls this rule reads at all.
+- The source is the request's body: a property of the request object (data, form, files, values, json, args, query, params, body, stream, GET, POST), or a method on it that returns the body (get_data, get_json, read, readlines, readline, getvalue), carried through a decode or a decompress call the concept lists (base64, urlsafe base64, zlib/gzip decompress, unhexlify, unquote, bytes, bytearray, and the text codecs). Bytes taken through a call this rule does not list are not followed, so a loader fed by an unlisted transform is not reported.
+- The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.
+- A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+
+#### CAP-WK-051-authz-from-client-role
+
+- The claim is the one the concept record states: a role, permission or privilege value from the request reaches an authorization comparison, so the decision depends on a caller-supplied value. The check establishes that a request-derived value reaches a comparison that gates a privileged action. It does not establish that this is the only authorization decision in the handler, and it does not model authorization performed by a framework decorator, a middleware or a policy layer outside the handler body.
+- A privilege value bound directly to a route or framework parameter is not reported in this version, because handler parameters are not seeded as caller data. That is a known gap in this version, not evidence that the form is safe.
+- The comparison is read only inside a route handler, and only when the compared value comes from the request: a property of the request object, a header or cookie read from it, or a name assigned from one of those. The server-side counterpart - a role read from the session, a token or the authenticated user - is the safe form and is not reported.
+- The branch the comparison opens has to perform an action the concept lists. A comparison whose branch renders a page or reads a record is not reported, so an authorization check that only gates a read is not the finding.
+- The comparison is recognised in the shapes a decision is written in: equality or inequality, a membership test, a truthiness test on the request value, and a call that takes the request value as its argument. A decision written another way is not read as a decision.
+- The test has to speak of a role, a permission or a privilege, by a name or a string literal that says so. A request-supplied value compared against a constant under a name that does not say so is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are the evidence for the narrowing, named for it: near_miss/renders.py compares a request role in a branch that only renders a page, and near_miss/not_a_role.py compares a request value that is a sort order, and the check reports nothing on either.
 
 <!-- /generated: coverage-matrix -->
 

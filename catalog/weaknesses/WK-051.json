@@ -1,0 +1,28 @@
+{
+  "id": "WK-051",
+  "name": "authorization decided from a client-supplied role or flag",
+  "cwe": [
+    "CWE-863"
+  ],
+  "family": "access-control",
+  "description": "A route handler decides whether a privileged action may run from a role, permission or privilege value the request supplied, so the caller chooses the outcome. The check reports the comparison when a request-derived value is compared in a test that speaks of a role or a permission and the branch it opens performs a state-changing or privileged call.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the authorization checks",
+    "the check reported the comparison whose operand is request-derived and whose branch performs a privileged action, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.authz-from-client-role"
+  ],
+  "capability_refs": [
+    "CAP-WK-051-authz-from-client-role"
+  ],
+  "remediation": "Decide authorization from the identity the server established - the session, the token or the authenticated user - and never from a role, flag or permission the caller sends. A client-supplied value may select among things the caller is already allowed to do, and nothing more.",
+  "limitations": [
+    "The claim is the one the concept record states: a role, permission or privilege value from the request reaches an authorization comparison, so the decision depends on a caller-supplied value. The check establishes that a request-derived value reaches a comparison that gates a privileged action. It does not establish that this is the only authorization decision in the handler, and it does not model authorization performed by a framework decorator, a middleware or a policy layer outside the handler body.",
+    "A privilege value bound directly to a route or framework parameter is not reported in this version, because handler parameters are not seeded as caller data. That is a known gap in this version, not evidence that the form is safe.",
+    "The comparison is read only inside a route handler, and only when the compared value comes from the request: a property of the request object, a header or cookie read from it, or a name assigned from one of those. The server-side counterpart - a role read from the session, a token or the authenticated user - is the safe form and is not reported.",
+    "The branch the comparison opens has to perform an action the concept lists. A comparison whose branch renders a page or reads a record is not reported, so an authorization check that only gates a read is not the finding.",
+    "The comparison is recognised in the shapes a decision is written in: equality or inequality, a membership test, a truthiness test on the request value, and a call that takes the request value as its argument. A decision written another way is not read as a decision."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}
