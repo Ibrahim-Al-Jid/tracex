@@ -1,23 +1,9 @@
-"""The three mechanical checks the catalogue's growth depends on (plan phase 1, one of its three tests, not a gate).
-
-At fifteen records a support state can be a hand-written string and nobody notices. At a hundred it is the default
-outcome, so the checks that keep it honest are written before the growth rather than after it:
-
-1. A support state cannot be claimed without the fixtures that are supposed to prove it. Today that means a positive
-   fixture and a clean fixture on disk, each with at least one file, for every record above `planned`.
-2. Two records whose positive fixtures are the same file are one record, not two. The fixture is the contract, so two
-   capabilities that are proved by identical input are a merge waiting to happen.
-3. Every capability record names a support state from the ladder, so a typo cannot pass as a promotion.
-
-The next rung is deliberately not asserted here. `integrated`, `functionally_verified` and `supported` are earned with
-a real scan, a `fixed` fixture and a `near_miss` fixture, and those two fixture kinds do not exist yet: requiring them
-now would fail the five records that are supported today, which is the phase 5 promotion rule and not this test. What
-this file does assert is that no record claims a state it has no fixtures for at all.
-"""
+"""Catalogue promotion requires real fixture, corpus and applicable benchmark evidence."""
 
 from __future__ import annotations
 
 import hashlib
+import json
 from collections import defaultdict
 from pathlib import Path
 
@@ -148,3 +134,48 @@ def test_an_earned_state_needs_a_scan_a_fix_and_a_near_miss() -> None:
     assert not unproved, "records claiming an earned state with no scan record behind it:\n" + "\n".join(
         f"  {cap_id} names {proof!r}, which is not a record under docs/records/ naming that capability"
         for cap_id, proof in unproved)
+
+
+# These five earned support under the step-zero bar before the step-1.7 measurements existed.
+# They still have to pass the fixture and recorded-scan requirements above.
+PRE_MEASUREMENT = frozenset({
+    "CAP-WK-001-express-session", "CAP-WK-002-pypi-lockfile", "CAP-WK-016-cors-any-origin-credentials",
+    "CAP-WK-017-npm-non-registry-dependency", "CAP-WK-025-aws-access-token",
+})
+PHASE5_PROOF = ROOT / "docs/records/corpus/phase5-promotion-evidence.json"
+
+
+def test_new_earned_states_have_a_completed_corpus_and_applicable_benchmark() -> None:
+    earned = {c["id"]: c for c in REGISTRY.capabilities.values()
+              if c["support_state"] in EARNED_STATES and c["id"] not in PRE_MEASUREMENT}
+    if not earned:
+        assert not PHASE5_PROOF.exists(), "promotion evidence exists but no new state was earned"
+        return
+    from tests.test_fixture_suite import PHASE5_PROMOTED
+
+    assert {cid for cid, cap in earned.items() if cap["support_state"] == "supported"} == PHASE5_PROMOTED
+    records = json.loads(PHASE5_PROOF.read_text(encoding="utf-8"))
+    assert set(records) == set(earned), "each new earned state must have a matching proof row"
+    corpus = json.loads((ROOT / "docs/records/corpus/near-miss-baseline.json").read_text(encoding="utf-8"))
+    owasp = json.loads((ROOT / "docs/records/corpus/owasp-python-baseline.json").read_text(encoding="utf-8"))
+    assert owasp["state"] == "completed"
+    for cid, cap in earned.items():
+        proof = records[cid]
+        assert set(proof["fixtures"]) == set(REQUIRED_KINDS), cid
+        assert proof["near_miss_own_findings"] == corpus["capabilities"][cid]["own_weakness"] == 0, cid
+        assert corpus["capabilities"][cid]["state"] == "completed", cid
+        for kind, outcome in proof["fixtures"].items():
+            assert outcome["path"] == cap["fixtures"][kind], (cid, kind)
+            assert outcome["tree_digest"] == _fixture_digest(cap, kind), (cid, kind)
+            assert outcome["state"] == "completed" and outcome["reviewed_count"] > 0, (cid, kind)
+            if kind == "positive":
+                assert outcome["own_rule_findings"] > 0, cid
+            else:
+                assert outcome["own_rule_findings"] == 0, (cid, kind)
+            if cap["support_state"] == "supported" and kind == "positive":
+                assert outcome["own_rule_validated"] > 0, cid
+        cwes = {cwe.removeprefix("CWE-") for cwe in REGISTRY.weaknesses[cap["weakness_id"]]["cwe"]}
+        applicable = {category: {"cases": row["cases"], "true_positive": row["true_positive"],
+                                 "false_positive": row["false_positive"]}
+                      for category, row in owasp["by_category"].items() if cwes.intersection(row["cwe"])}
+        assert proof["owasp_categories"] == applicable, cid

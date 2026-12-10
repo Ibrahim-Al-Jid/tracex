@@ -30,7 +30,13 @@
   "target_mode": "source_tree",
   "builtin_rules": {
     "gitleaks.generic-api-key": "WK-025",
-    "gitleaks.aws-access-token": "WK-025"
+    "gitleaks.aws-access-token": "WK-025",
+    "gitleaks.github-pat": "WK-036",
+    "gitleaks.github-fine-grained-pat": "WK-036",
+    "gitleaks.gitlab-pat": "WK-036",
+    "gitleaks.private-key": "WK-037",
+    "gitleaks.gcp-api-key": "WK-035",
+    "gitleaks.connection-uri-password": "WK-038"
   },
   "notes": "The whole extracted source is scanned, not a list of files: a secret is found by looking at every file, and naming files one by one would make the caller the authority on where a secret can be. --no-git reads the tree and not a history, because an upload has no history. --redact makes the tool's own report carry no secret, and the normaliser drops the fields that could still carry one, so a finding names a path, a rule and a line and nothing else. The version is the one the repository's own CI pins (8.30.1, sha256 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb).",
   "binary": {

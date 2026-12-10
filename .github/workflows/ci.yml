@@ -280,13 +280,20 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Forty-five, and three parts rather than two. This job has now been re-budgeted twice: twenty minutes cancelled the
+    # second part while its tests were still running, and thirty minutes cancelled it again at 61% of its tests with
+    # every other job green. The time is real work - each case builds a tree and runs the pinned binaries through the
+    # sandbox - and one part carried 350 tests, of which the middle seventy-two took sixteen and a half minutes. Three
+    # parts is the fix that stops the recurrence: it is round-robin over the sorted file list below, so it needs no
+    # maintained list of durations and it keeps working as the catalogue grows. Forty-five minutes per part leaves room
+    # for a part that lands on two slow files by accident without hiding a genuine hang.
+    timeout-minutes: 45
     strategy:
-      # Two parts, not four: sixteen test files, the largest of them twenty-four tests, and every part pays the same
-      # fixed cost for the database and the binaries. Splitting further would spend more time on setup than on tests.
+      # Three parts: every part pays the same fixed cost for the database and the binaries, so the split is as few parts
+      # as give each one a budget it can finish inside.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     services:
       postgres:
         image: postgres:16
@@ -343,13 +350,14 @@ jobs:
           /tmp/sg/bin/trivy --version | grep -q 'Version: 0.77.0'
           /tmp/sg/bin/semgrep --version | grep -qx 1.187.0
           /tmp/sg/bin/osv-scanner --version
-      # Selected by what the tests ask for, so a new tool's tests join this job without editing it. The floor on the
-      # number of files is there so a selection that quietly found nothing cannot pass.
-      # Selected by what the tests ask for, so a new tool's tests join this job without editing it, then split by
-      # position in the sorted list so both parts are the same list every run and no file runs in neither part. The
-      # floor is per part and the parts are checked against the whole list below, so a selection that quietly found
-      # nothing cannot pass.
-      - name: Run every test that needs a real binary (part ${{ matrix.part }} of 2)
+      # Selected by what the tests ask for, so a new tool's tests join this job without editing it, then split
+      # round-robin over the collected node list: every case goes to exactly one part, and the split rebalances itself as
+      # the catalogue grows. The split is by node and not by file because one file holds half the work: at the head this
+      # job was last red on, `tests/test_fixture_suite.py` was 249 of 477 cases, two parametrisations that each build a
+      # tree and run the pinned binaries, so any split by file leaves one part with most of the time. Collection costs a
+      # second and needs no maintained list. The parts are checked against the whole node list by the cover job, so a
+      # selection that quietly found nothing cannot pass.
+      - name: Run every test that needs a real binary (part ${{ matrix.part }} of 3)
         env:
           PART: ${{ matrix.part }}
         run: |
@@ -357,18 +365,20 @@ jobs:
           cd backend
           mapfile -t all < <(grep -rlE 'needs_tools|importorskip|shutil\.which' tests/*.py | sort)
           test "${#all[@]}" -ge 3
-          files=()
+          mapfile -t nodes < <(python -m pytest --collect-only -q "${all[@]}" 2>/dev/null | grep '::' | sort)
+          echo "${#all[@]} files, ${#nodes[@]} cases"
+          test "${#nodes[@]}" -ge "${#all[@]}"
+          picked=()
           i=0
-          for f in "${all[@]}"; do
-            if [ $(( i % 2 )) -eq $(( PART - 1 )) ]; then files+=("$f"); fi
+          for node in "${nodes[@]}"; do
+            if [ $(( i % 3 )) -eq $(( PART - 1 )) ]; then picked+=("$node"); fi
             i=$(( i + 1 ))
           done
-          printf '%s\n' "${files[@]}"
-          test "${#files[@]}" -ge 1
+          test "${#picked[@]}" -ge 1
           # Written before the tests run, so a failing part still uploads the lists the cover job compares.
-          printf '%s\n' "${all[@]}" > /tmp/tool-all.txt
-          printf '%s\n' "${files[@]}" > /tmp/tool-part.txt
-          python -m pytest "${files[@]}" -q -rs | tee /tmp/tool-tests.txt
+          printf '%s\n' "${nodes[@]}" > /tmp/tool-all.txt
+          printf '%s\n' "${picked[@]}" > /tmp/tool-part.txt
+          python -m pytest "${picked[@]}" -q -rs | tee /tmp/tool-tests.txt
       # Every pinned binary is installed here, so a skip cannot be about a tool: it is either a missing credential,
       # which no install can fix, or an install that broke and left the tests quietly not running. The rule is written
       # as "a skip must name a credential" rather than "a skip must not name these four tools", because the second kind
@@ -403,6 +413,130 @@ jobs:
   # The tool tests are split in two so neither part carries the whole install and suite. A split can drop a file, and a
   # file that runs nowhere is exactly the failure this job exists to prevent, so the parts upload their lists and this
   # compares them with the selection: every file in one part, none in both, none missing.
+  corpus-near-miss:
+    # Phase 5 step 1.7: a measuring job, not a gate on the engine's quality. Every capability's near-miss tree is scanned
+    # in one run and the numbers are compared to docs/records/corpus/near-miss-baseline.json. A low number never fails
+    # this job; a number that moved does, because that is a change nobody has read yet.
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TRACEX_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
+      - run: pip install --require-hashes -r backend/requirements.lock
+      - run: pip install --no-deps -e "backend[dev]"
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            /tmp/sg
+            /tmp/dl
+          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1-gitleaks-8.30.1-trivy-0.77.0
+      - name: Install the analyzer binaries
+        run: |
+          set -e
+          mkdir -p /tmp/sg/bin /tmp/dl
+          if [ ! -x /tmp/sg/bin/semgrep ]; then
+            /usr/bin/python3 -m venv /tmp/sg
+            /tmp/sg/bin/pip install semgrep==1.187.0
+          fi
+          fetch() {  # url digest dest
+            if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
+            echo "$2  $3" | sha256sum -c -
+          }
+          fetch https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 /tmp/dl/osv-scanner
+          fetch https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb /tmp/dl/gitleaks.tar.gz
+          fetch https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz \
+            c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 /tmp/dl/trivy.tar.gz
+          install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
+          tar -xzf /tmp/dl/gitleaks.tar.gz -C /tmp/sg/bin gitleaks
+          tar -xzf /tmp/dl/trivy.tar.gz -C /tmp/sg/bin trivy
+          chmod +x /tmp/sg/bin/gitleaks /tmp/sg/bin/trivy
+      - name: The near-miss corpus reports the numbers the baseline holds
+        run: |
+          cd backend
+          python scripts/corpus_near_miss.py --check
+
+  corpus-owasp-python:
+    # Phase 5 step 1.7: the second measuring job. The OWASP Benchmark for Python is downloaded at a pinned commit, its
+    # tarball checked against a digest, and every case scanned in one run. The benchmark is GPL-3.0 and every case is
+    # deliberately vulnerable code, so nothing from it is vendored into this repository. A low score never fails this
+    # job; a number that moved away from docs/records/corpus/owasp-python-baseline.json does, because that is a change
+    # nobody has read yet.
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TRACEX_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
+      - run: pip install --require-hashes -r backend/requirements.lock
+      - run: pip install --no-deps -e "backend[dev]"
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            /tmp/sg
+            /tmp/dl
+          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1-gitleaks-8.30.1-trivy-0.77.0
+      - name: Install the analyzer binaries
+        run: |
+          set -e
+          mkdir -p /tmp/sg/bin /tmp/dl
+          if [ ! -x /tmp/sg/bin/semgrep ]; then
+            /usr/bin/python3 -m venv /tmp/sg
+            /tmp/sg/bin/pip install semgrep==1.187.0
+          fi
+          fetch() {  # url digest dest
+            if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
+            echo "$2  $3" | sha256sum -c -
+          }
+          fetch https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 /tmp/dl/osv-scanner
+          fetch https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb /tmp/dl/gitleaks.tar.gz
+          fetch https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz \
+            c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 /tmp/dl/trivy.tar.gz
+          install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
+          tar -xzf /tmp/dl/gitleaks.tar.gz -C /tmp/sg/bin gitleaks
+          tar -xzf /tmp/dl/trivy.tar.gz -C /tmp/sg/bin trivy
+          chmod +x /tmp/sg/bin/gitleaks /tmp/sg/bin/trivy
+      - name: Fetch the benchmark at its pinned commit
+        run: |
+          set -e
+          curl -fsSL -o /tmp/bp.tar.gz \
+            https://codeload.github.com/OWASP-Benchmark/BenchmarkPython/tar.gz/f1291485808b66e20ddb6b01b10dc71b3df8c8ba
+          echo "0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096  /tmp/bp.tar.gz" | sha256sum -c -
+      - name: The benchmark reports the numbers the baseline holds
+        run: |
+          cd backend
+          python scripts/corpus_owasp_python.py --archive /tmp/bp.tar.gz --check
+
   tool-e2e-cover:
     needs: [changes, tool-e2e]
     if: always() && needs.changes.outputs.backend == 'true'
@@ -411,18 +545,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: {path: /tmp/parts}
-      - name: The parts add up to the whole selection, each file once
+      - name: The parts add up to the whole selection, each case once
         run: |
           set -e
           ls -d /tmp/parts/tool-part-*
-          test "$(ls -d /tmp/parts/tool-part-* | wc -l)" = 2
+          test "$(ls -d /tmp/parts/tool-part-* | wc -l)" = 3
           cat /tmp/parts/tool-part-*/tool-part.txt | sort > /tmp/ran.txt
           sort /tmp/parts/tool-part-1/tool-all.txt > /tmp/all.txt
           for d in /tmp/parts/tool-part-*; do cmp "$d/tool-all.txt" /tmp/parts/tool-part-1/tool-all.txt; done
           echo "selection: $(wc -l < /tmp/all.txt)  ran across parts: $(wc -l < /tmp/ran.txt)"
           test -s /tmp/all.txt
           cmp /tmp/all.txt /tmp/ran.txt
-          echo "no file ran twice: $(sort -u /tmp/ran.txt | wc -l) distinct"
+          echo "no case ran twice: $(sort -u /tmp/ran.txt | wc -l) distinct"
   web:
     needs: [changes]
     if: needs.changes.outputs.frontend == 'true'
@@ -900,6 +1034,9 @@ jobs:
           --health-retries 10
 
     env:
+      # The service container's password is not exported to steps, so the job names it here and the smoke step reads it
+      # by variable name rather than carrying a password inside a connection URI.
+      POSTGRES_PASSWORD: tracex
       TRACEX_DATABASE_URL: postgresql+psycopg://tracex:tracex@localhost:5432/tracex_rollback_test
 
     steps:
@@ -962,7 +1099,7 @@ jobs:
       - name: Backup and restore smoke
         run: |
           pg_dump --version
-          scripts/backup_restore_smoke.sh 'postgresql://tracex:tracex@localhost:5432/tracex_rollback_test'
+          scripts/backup_restore_smoke.sh "postgresql://tracex:${POSTGRES_PASSWORD}@localhost:5432/tracex_rollback_test"
   # Every Blueprint requirement has a row in docs/requirements-traceability.md, every file that row names exists, and no
   # row claims a proof it does not have (scripts/check_traceability.py). A row names the module or the test file that
   # proves it, so a rename that leaves a row behind fails here instead of being found by a reader months later.
@@ -983,9 +1120,9 @@ jobs:
   # check that can leave a pull request waiting forever for a report that will never come.
   ci-required:
     if: always()
-    needs: [changes, backend, backend-static, contract, security-catalog, tool-e2e, tool-e2e-cover, web, web-e2e,
-            web-e2e-real, isolation, docker, secret-scan, coverage-matrix, change-size, docs-paths, migration-rollback,
-            traceability]
+    needs: [changes, backend, backend-static, contract, security-catalog, tool-e2e, tool-e2e-cover, corpus-near-miss, corpus-owasp-python, web,
+            web-e2e, web-e2e-real, isolation, docker, secret-scan, coverage-matrix, change-size, docs-paths,
+            migration-rollback, traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

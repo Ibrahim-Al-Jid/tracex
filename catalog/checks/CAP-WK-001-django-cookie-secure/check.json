@@ -28,7 +28,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
   },
   "limitations": [
     "Django SESSION_COOKIE_SECURE is explicitly False in a conventional settings file. Environment overrides are outside this check.",

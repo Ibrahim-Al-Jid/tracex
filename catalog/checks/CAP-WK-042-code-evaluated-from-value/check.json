@@ -1,0 +1,36 @@
+{
+  "id": "CAP-WK-042-code-evaluated-from-value",
+  "version": "1",
+  "weakness_id": "WK-042",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.code-evaluated-from-value",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "A code object built by compile() and executed later in the same function is not followed, because the value reaches the second call as a call's result.",
+    "A value that reaches eval through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+    "A call whose bare name is eval or exec is a sink whatever object it belongs to, so a method of either name on an unrelated object is reported too.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+    "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/call_result.py evaluates a call's result, and the check reports nothing on either."
+  ]
+}

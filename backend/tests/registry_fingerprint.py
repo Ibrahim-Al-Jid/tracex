@@ -55,7 +55,9 @@ def fingerprint(root: Path | None = None) -> dict[str, Any]:
         rules[rid] = {"weakness_id": meta.get("weakness_id"), "cwe": sorted(meta.get("cwe") or []),
                       "rule_version": meta.get("rule_version"), "rule_pack": meta.get("rule_pack"),
                       "builtin": bool(rule.get("builtin"))}
-    tools = {tid: {k: v for k, v in sorted(tool.items()) if k != "extra_ro_binds"}
+    # The binds are derived from the tool's own imports, so they are a property of the code, not of the record: the code
+    # digest already covers them, and naming the entry module adds nothing a reader of the baseline needs.
+    tools = {tid: {k: v for k, v in sorted(tool.items()) if k not in ("extra_ro_binds", "derive_ro_binds")}
              for tid, tool in sorted(reg.tools.items())}
     return {"weaknesses": {wid: wk for wid, wk in sorted(reg.weaknesses.items())},
             "tools": tools, "checks": checks, "rules": rules}

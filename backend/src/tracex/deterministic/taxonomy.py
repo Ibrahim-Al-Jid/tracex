@@ -39,6 +39,9 @@ TAXONOMY_FILES = (
     TAXONOMY_DIR / "asvs-5.0.0.json",
 )
 CWE_ID_RE = re.compile(r"^CWE-\d+$")
+#: What MITRE's vulnerability mapping status can say about a CWE. ``discouraged`` means the entry must not be used to map
+#: a real weakness; ``limited`` means it may be, in the situations the entry names.
+MAPPING_VALUES = ("discouraged", "limited")
 
 
 class TaxonomyUnavailable(RuntimeError):
@@ -58,6 +61,11 @@ class Taxonomies:
     def name_of(self, cwe_id: str) -> str | None:
         entry = self.cwe.get(cwe_id)
         return entry["name"] if entry else None
+
+    def mapping_of(self, cwe_id: str) -> str | None:
+        """MITRE's vulnerability mapping status for the entry, when the entry carries one."""
+        entry = self.cwe.get(cwe_id)
+        return entry.get("vulnerability_mapping") if entry else None
 
     def top25_rank(self, cwe_id: str) -> int | None:
         return self.top25.get(cwe_id)
@@ -95,6 +103,10 @@ def taxonomies(root: Path | None = None) -> Taxonomies:
         name = entry.get("name")
         if not isinstance(name, str) or not name:
             raise TaxonomyUnavailable(f"{cwe_path}: {cwe_id} has no name")
+        mapping = entry.get("vulnerability_mapping")
+        if mapping is not None and mapping not in MAPPING_VALUES:
+            raise TaxonomyUnavailable(
+                f"{cwe_path}: {cwe_id} has vulnerability_mapping {mapping!r}, not one of {', '.join(MAPPING_VALUES)}")
         cwe[cwe_id] = entry
     top_path = root / TOP25_FILE
     top25: dict[str, int] = {}

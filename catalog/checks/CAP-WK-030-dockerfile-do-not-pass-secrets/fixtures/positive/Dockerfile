@@ -1,0 +1,3 @@
+FROM node:20.11.1
+ENV GITHUB_TOKEN=ghp_example000000000000000000000000000000
+CMD ["node", "server.js"]

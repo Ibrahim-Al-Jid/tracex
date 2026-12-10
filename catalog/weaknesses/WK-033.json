@@ -1,0 +1,28 @@
+{
+  "id": "WK-033",
+  "name": "Container privileged or given the host filesystem",
+  "cwe": [
+    "CWE-250"
+  ],
+  "family": "misconfiguration",
+  "description": "A Kubernetes container runs with privileged: true or mounts a hostPath volume, so it can reach the node's kernel or filesystem rather than only its own.",
+  "evidence_predicates": [
+    "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing securityContext or volume with the line it was read from"
+  ],
+  "rule_refs": [
+    "trivy.kubernetes-no-privileged-containers",
+    "trivy.kubernetes-no-mounted-hostpath"
+  ],
+  "capability_refs": [
+    "CAP-WK-033-kubernetes-no-privileged-containers",
+    "CAP-WK-033-kubernetes-no-mounted-hostpath"
+  ],
+  "remediation": "Drop privileged and mount a directory the pod owns instead of one the node owns.",
+  "limitations": [
+    "hostNetwork and hostPID are separate checks and are not part of this record, so a pod with either is not a finding here.",
+    "A volume that reaches the host through a CSI driver or a privileged sidecar is not seen.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ],
+  "source_version": "trivy-0.77.0"
+}

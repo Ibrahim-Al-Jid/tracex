@@ -55,6 +55,22 @@
       "model_visible": false,
       "analysed": false
     },
+    "yaml": {
+      "extensions": [
+        ".yaml",
+        ".yml"
+      ],
+      "model_visible": false,
+      "analysed": false
+    },
+    "terraform": {
+      "extensions": [
+        ".tf",
+        ".tfvars"
+      ],
+      "model_visible": false,
+      "analysed": false
+    },
     "any": {
       "sentinel": true,
       "model_visible": false,

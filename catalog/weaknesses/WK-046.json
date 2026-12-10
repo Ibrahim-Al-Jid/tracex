@@ -1,0 +1,28 @@
+{
+  "id": "WK-046",
+  "name": "upload stored under the web root with a scriptable extension",
+  "cwe": [
+    "CWE-434"
+  ],
+  "family": "injection",
+  "description": "A route handler saves an upload into a directory the application serves, under a name that ends in an extension a server would execute or an extension the request chose, and no extension check gates the save. The check reports the save when its destination names a served directory and its name carries such an extension, in a handler that carries no extension check on that name.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the upload-path checks",
+    "the check reported the save call whose destination is a served directory under a scriptable name, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.upload-served-scriptable-ext"
+  ],
+  "capability_refs": [
+    "CAP-WK-046-upload-served-scriptable-ext"
+  ],
+  "remediation": "Save uploads outside any directory the application serves, under a name the handler generates, and check the extension against an allow-list before the save if the file has to be served at all.",
+  "limitations": [
+    "The check reads a destination as served when it names one of the directory names the concept lists, as an identifier or as a segment of a string literal. A served directory named some other way is not recognised, and a directory in the list that this application does not serve is read as served, so the finding says the shape is there rather than that the directory is reachable.",
+    "The check does not know whether the server executes the extension. The list is the concept's, and an extension a particular server would not run is still reported.",
+    "An extension check is recognised when it compares the saved name's extension against an allow-list, by a membership test or an endswith test over literal extensions, and that check has to gate the save. A check written another way, or made by a validator the framework runs before the handler, is not seen, so an upload that is checked elsewhere is still reported.",
+    "A check that only logs, or that runs after the save, does not count.",
+    "The save is recognised by the call names the concept lists; a write through a library this rule does not name is not seen."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

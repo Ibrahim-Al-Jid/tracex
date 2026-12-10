@@ -1,0 +1,39 @@
+{
+  "id": "CAP-WK-045-archive-extract-entry-paths",
+  "version": "1",
+  "weakness_id": "WK-045",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.archive-extract-entry-paths",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it. A check written without one of those calls, such as a prefix test or a search for a parent-directory segment, is not read as a check and the extraction is still reported.",
+    "The result has to gate the extraction: the branch that fails must leave the block before the extraction runs, or the extraction must sit inside the branch that passed. A check that only logs, or that raises after the extraction has run, does not count.",
+    "A check in a same-file helper counts only when the helper returns the containment result, the handler branches on that result, and the helper closes over the destination the extraction writes into: the comparison is the expression, so a helper that receives the destination as a differently named parameter of its own is not read as naming it, and the extraction that helper guards is reported. The helper is read one level deep, so a helper that calls another helper, or one in another file, is not followed and the extraction it guards is reported. The comparison is textual, so a helper whose parameter carries the same name as the destination expression is read as naming the destination and the extraction stays quiet: that is a coincidence of names rather than a link the predicate understands.",
+    "Normalising an entry path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding.",
+    "The check has to name the directory the extraction writes into, compared as the expression: a name is read as what the handler assigned it to, so the destination written as a name in one place and as the expression it holds in another is one directory and counts. A check against a different directory is not read as a check and the extraction is reported, and so is a check against a directory the destination path is built from: a guard on BASE where the extraction writes into os.path.join(BASE, \"uploads\") is reported, because containment in a directory above the destination does not keep an entry inside the destination.",
+    "The receiver has to be the archive. An extraction counts when it is called on the object a listing call was made on, or on one built from an archive class this record names - ZipFile, zipfile.ZipFile, TarFile, tarfile.TarFile and tarfile.open. The construction is followed whether it is assigned to a name, bound by a with statement, or used inline as the receiver of the extraction or of a listing. The price of that rule, stated plainly: a handler that receives an archive as a parameter and extracts it without ever listing it, def unpack(archive): archive.extractall(dest), is not reported, because the source does not say the parameter is an archive. That is a false negative on a real shape, accepted in exchange for not reporting every object's extract or extractall.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+    "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py writes the archive's entries from a plain function, and near_miss/constant_member.py extracts a member it names itself, and the check reports nothing on either."
+  ]
+}

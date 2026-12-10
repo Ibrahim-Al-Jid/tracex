@@ -32,7 +32,7 @@ from tracex.core.limits import repo_root
 from tracex.infrastructure.observability.logging import scrub
 from tracex.seam import ReviewerOutput
 
-POLICY_VERSION = "validation-policy-2"
+POLICY_VERSION = "validation-policy-3"
 PredicateState = Literal["pass", "fail", "unknown"]
 Level = Literal["E0", "E1", "E2", "E3"]
 State = Literal["validated", "needs_review", "rejected"]
@@ -86,9 +86,16 @@ def _resolves(subject: Subject) -> Predicate:
         path = str(loc["path"])
         if path not in subject.line_counts:
             bad.append(f"{path}: not in the snapshot")
-        elif "start_line" in loc and not 1 <= int(loc["start_line"]) <= int(loc["end_line"]) <= subject.line_counts[path]:
-            bad.append(f"{path}: lines {loc['start_line']}-{loc['end_line']} are outside the file")
-    detail = "; ".join(sorted(set(bad))[:3]) or "every locator resolves to a file and span"
+            continue
+        start, end = loc.get("start_line"), loc.get("end_line")
+        if start is None or end is None:
+            # A finding the tool reported without a span - a Dockerfile's image user, a Pod's missing security context -
+            # resolves to its file and nothing more. There is no line to convert and no span to compare, and inventing
+            # one would name a place the tool never pointed at.
+            continue
+        if not 1 <= int(start) <= int(end) <= subject.line_counts[path]:
+            bad.append(f"{path}: lines {start}-{end} are outside the file")
+    detail = "; ".join(sorted(set(bad))[:3]) or "every locator resolves to a file and, where the tool gave one, a span"
     return Predicate("locator_resolves", "fail" if bad else "pass", detail)
 
 
@@ -128,11 +135,68 @@ def _advisory_match(subject: Subject) -> Predicate:
                      else "the package, version or advisory id is missing")
 
 
+def _bound_span(subject: Subject, observation: Mapping[str, Any], sources: frozenset[tuple[str, str]]) -> bool:
+    """Check that one observation carries its own registered source, rule and complete line span."""
+    cap = observation.get("capability") or {}
+    locator = observation.get("locator") or {}
+    rule = observation.get("rule_id")
+    tool = observation.get("tool_id")
+    start, end = locator.get("start_line"), locator.get("end_line")
+    path = locator.get("path")
+    return (
+        (tool, observation.get("kind")) in sources
+        and tool == cap.get("tool_id")
+        and rule == cap.get("rule_id")
+        and rule in subject.rule_refs
+        and cap.get("weakness_id") == subject.weakness_id
+        and observation.get("weakness_id") == subject.weakness_id
+        and type(start) is int and type(end) is int
+        and isinstance(path, str)
+        and 1 <= start <= end <= subject.line_counts.get(path, 0)
+    )
+
+
+def _recorded_source(subject: Subject, name: str, sources: frozenset[tuple[str, str]],
+                     *, secret: bool = False) -> Predicate:
+    observations = subject.tool_observations
+    ok = bool(observations) and all(
+        _bound_span(subject, obs, sources) and (not secret or obs.get("payload") == {})
+        for obs in observations
+    )
+    return Predicate(name, "pass" if ok else "fail",
+                     "every observation has the capability's reviewed source, rule and line span"
+                     if ok else "an observation lacks the required source, rule, line span or redaction")
+
+
+def _package_setting(subject: Subject) -> Predicate:
+    return _recorded_source(subject, "package_setting_at_reviewed_span", frozenset({("internal-checks", "rule_match")}))
+
+
+def _redacted_secret(subject: Subject) -> Predicate:
+    return _recorded_source(subject, "secret_rule_and_span_without_payload",
+                            frozenset({("gitleaks", "secret_match")}), secret=True)
+
+
+def _iac_setting(subject: Subject) -> Predicate:
+    return _recorded_source(subject, "iac_check_at_reviewed_span",
+                            frozenset({("trivy", "misconfiguration"), ("dockerfile-checks", "rule_match")}))
+
+
+def _route_observation(subject: Subject) -> Predicate:
+    # The reviewed check establishes the route-specific condition. Validation checks the returned evidence;
+    # a span is not an independent reconstruction of a dataflow path.
+    return _recorded_source(subject, "route_check_at_reviewed_span", frozenset({("flow-checks", "rule_match")}))
+
+
 #: The families a weakness can use, and the predicates each one runs. The predicates are code because they are logic;
 #: which weakness uses which family is data, read below.
 FAMILY_PREDICATES_BY_FAMILY: dict[str, tuple[Callable[[Subject], Predicate], ...]] = {
     "rule": (_rule_matched,),
     "advisory": (_advisory_match,),
+    "package_setting": (_package_setting,),
+    "redacted_secret": (_redacted_secret,),
+    "iac_setting": (_iac_setting,),
+    "route_observation": (_route_observation,),
     "none": (),
 }
 

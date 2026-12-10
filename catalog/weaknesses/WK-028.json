@@ -1,0 +1,28 @@
+{
+  "id": "WK-028",
+  "name": "Remote ADD in a Dockerfile",
+  "cwe": [
+    "CWE-829"
+  ],
+  "family": "misconfiguration",
+  "description": "A Dockerfile ADD instruction takes its source from outside the build context: a URL, a Git repository or a remote archive. The build fetches whatever is at that address and puts it in the image, so what the image contains is decided by a host the build does not control.",
+  "evidence_predicates": [
+    "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",
+    "the check reported the ADD instruction whose source is remote, with the line the instruction starts on"
+  ],
+  "rule_refs": [
+    "df.dockerfile.remote-add"
+  ],
+  "capability_refs": [
+    "CAP-WK-028-dockerfile-remote-add"
+  ],
+  "remediation": "Vendor the archive into the build context and COPY it, so the build fetches nothing. Where a fetch is unavoidable, pin the content by digest and verify it, and treat the fetch as a supply-chain input that has to be reviewed.",
+  "limitations": [
+    "Only a file named exactly Dockerfile is read; a Containerfile or a Dockerfile under another name is not read at all.",
+    "The check reads the instruction's source as written. A source built from a build argument or an environment variable is not read as remote, and the JSON array form of ADD is not read.",
+    "The check does not verify pinning: a remote ADD carrying a checksum or a tag is still reported, and a pinned one is reported the same as an unpinned one.",
+    "A finding says the build fetches from a remote source. It does not say the content is malicious, that the build ran, or that the address resolves.",
+    "This tool has no normalizer under dispatch/normalizers yet, which the run side owns, so the concept is proved at unit level and not end to end: a run that plans it fails with no_normalizer until that lands."
+  ],
+  "source_version": "dockerfile-checks-1"
+}

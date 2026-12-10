@@ -32,8 +32,33 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None = None) -> Path:
-    """One check folder with a rule, a TOML config and two fixtures, and the records it needs to validate."""
+def licence_row(path: str, **extra: object) -> dict:
+    """One licence register row, first-party unless a test says otherwise."""
+    row = {"rule_file": path, "source": ".", "source_url": "this repository",
+           "licence": "LicenseRef-TraceX", "family": "first_party", "modified": False, "ships": True,
+           "notice": None, "reviewed_by": "TraceX-authored: no third-party licence to review",
+           "reviewed_at": "2026-12-10"}
+    row.update(extra)
+    return row
+
+
+def write_register(root: Path, rows: list[dict] | None = None) -> None:
+    """Write a licence register covering every rule file the tree holds, unless a test supplies its own rows."""
+    if rows is None:
+        rows = [licence_row(path.relative_to(root).as_posix())
+                for path in sorted((root / "catalog" / "checks").glob("*/rules/*")) if path.is_file()]
+    (root / "catalog" / "licence.json").write_text(json.dumps({"schema": 1, "rules": rows}, indent=2),
+                                                   encoding="utf-8")
+
+
+def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None = None,
+         licence_rows: list[dict] | None = None) -> Path:
+    """One check folder with a rule, a TOML config and two fixtures, and the records it needs to validate.
+
+    The licence register travels with it: the registry refuses a rule file with no row (phase 5, step 1.2), so a tree
+    that carries rule files carries the register that names them. ``licence_rows`` replaces the default two rows, which
+    is how the refusal tests get a register that is wrong in one way.
+    """
     (root / "catalog" / "weaknesses").mkdir(parents=True)
     (root / "catalog" / "tools").mkdir(parents=True)
     # The registry refuses a language token the vocabulary does not name, so a tree that carries check records carries
@@ -73,4 +98,9 @@ def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None =
         "rules": {"test-rule.yml": digest(folder / "rules" / "test-rule.yml"),
                   "gitleaks.toml": digest(folder / "rules" / "gitleaks.toml")},
         "fixtures": {"positive": "fixtures/positive", "clean": "fixtures/clean"}}, indent=2), encoding="utf-8")
+    rows = licence_rows if licence_rows is not None else [
+        licence_row("catalog/checks/CAP-WK-001-test/rules/test-rule.yml"),
+        licence_row("catalog/checks/CAP-WK-001-test/rules/gitleaks.toml")]
+    (root / "catalog" / "licence.json").write_text(json.dumps({"schema": 1, "rules": rows}, indent=2),
+                                                   encoding="utf-8")
     return folder

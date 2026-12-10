@@ -12,6 +12,7 @@ carries one of them is not read through a fallback. A check the engine does not 
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -53,6 +54,9 @@ DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
 #:   near_miss    - a tree that looks like the problem and is not. The check must stay quiet on it: a check that fires
 #:                  here reports a defect nobody has.
 FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped", "fixed", "near_miss")
+#: The shared clean trees, one per format. A capability points its clean fixture at one of these instead of
+#: carrying a copy, so the tree a format is proved clean against is the same tree for every check of that format.
+SHARED_CLEAN_DIR = f"{ENGINE_DIR}/fixtures/clean"
 
 #: Every placeholder a tool definition's argv may contain. Closed on purpose: a placeholder is a promise that a value
 #: will be supplied at run time, so one the runner does not know is an error when the definition is read, not a literal
@@ -123,12 +127,57 @@ def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
             reg.errors.append(f"check folder {folder.name}: record names check {doc.get('id')}")
         if doc.get("id") in reg.capabilities:
             reg.errors.append(f"check folder {folder.name}: duplicate id {doc.get('id')}")
-        doc["fixtures"] = {kind: (folder / rel).relative_to(root).as_posix()
+        # A path written from the repository root (the shared clean tree) is already in the shape callers join onto the
+        # root; everything else is written from the folder and is resolved here.
+        doc["fixtures"] = {kind: (str(rel) if str(rel).startswith(f"{ENGINE_DIR}/") else
+                                  (folder / rel).relative_to(root).as_posix())
                            for kind, rel in doc.get("fixtures", {}).items()}
         reg.capabilities[doc["id"]] = doc
         for f in _digested_files(folder / "rules"):
             if f.suffix in RULE_SUFFIXES:
                 _load_rules(reg, f, root, check=folder.name)
+
+
+def derived_ro_binds(root: Path, entry: str, errors: list[str]) -> list[list[str]]:
+    """The files a tool's entry module imports from its own folder, as the binds the sandbox needs.
+
+    A reviewed tool's code is its own: the entry module and every module it imports from the same folder have to be
+    readable inside the sandbox, and listing them by hand made every new predicate module a config edit waiting to be
+    forgotten. A missing bind is not a wrong finding: the tool dies at import and the whole run is reported as a tool
+    failure, which is what happened when the first per-concept predicate landed. The list is computed from the imports
+    themselves, so a module the entry module imports is bound without being named anywhere, and it is sorted so the same
+    tree always produces the same binds.
+    """
+    entry_path = root / entry
+    if not entry_path.is_file():
+        errors.append(f"derive_ro_binds names a file that is not there: {entry}")
+        return []
+    folder = entry_path.parent
+    seen: set[str] = set()
+    pending = [entry_path]
+    while pending:
+        path = pending.pop()
+        rel = path.relative_to(root).as_posix()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:
+            errors.append(f"{rel}: cannot be parsed while deriving its binds")
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            for name in names:
+                candidate = folder / (name.split(".")[0] + ".py")
+                if candidate.is_file():
+                    pending.append(candidate)
+    return [[rel, "/work/checks/" + Path(rel).name] for rel in sorted(seen)]
 
 
 def load_registry(root: Path | None = None) -> Registry:
@@ -137,6 +186,11 @@ def load_registry(root: Path | None = None) -> Registry:
     reg.weaknesses = _json_dir(engine_root(root) / "weaknesses", reg.errors)
     tools_dir = engine_root(root) / "tools"
     reg.tools = _json_dir(tools_dir, reg.errors)
+    for tool in reg.tools.values():
+        # A tool that names its entry module has its binds derived from that module's imports, so the tool record never
+        # lists the files its own code is made of.
+        if tool.get("derive_ro_binds"):
+            tool["extra_ro_binds"] = derived_ro_binds(root, str(tool["derive_ro_binds"]), reg.errors)
     checks = engine_root(root) / "checks"
     if checks.is_dir():
         _load_check_folders(reg, checks, root)
@@ -193,7 +247,20 @@ def validate(reg: Registry, root: Path) -> None:
         elif config_file:
             reg.errors.append(f"tool {tool['id']}: config_file {config_file} is declared but argv never uses {{config}}")
     validate_taxonomy_refs(reg, root)
+    validate_licences(reg, root)
     validate_catalog(reg, root)
+
+
+def validate_licences(reg: Registry, root: Path) -> None:
+    """Every rule file has a licence row, and no row ships terms the catalogue does not accept (phase 5, step 1.2).
+
+    Imported here rather than at the top because the register's reader reads the rule-file layout from this module: the
+    import is one-way at load time and stays that way.
+    """
+    from tracex.deterministic.licence import read_register
+
+    _rows, errors = read_register(root)
+    reg.errors.extend(errors)
 
 
 def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
@@ -203,6 +270,10 @@ def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
     dangling capability reference: a name in a report that no published list backs. A tree with no readable taxonomy
     fails for the same reason a tree with no readable language vocabulary does, rather than passing on the strength of
     the CWEs it happens not to check.
+
+    Being in the file is not enough where the publisher says the entry must not be used that way: an entry MITRE marks
+    vulnerability mapping DISCOURAGED is refused as a weakness's CWE, because a report that maps a finding to a class the
+    publisher discourages is a classification the publisher would not stand behind.
     """
     try:
         known = taxonomies(root)
@@ -213,6 +284,11 @@ def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
         for cwe_id in wk.get("cwe", []):
             if not known.is_known_cwe(cwe_id):
                 reg.errors.append(f"{wk['id']}: CWE {cwe_id} is not in {CWE_FILE}")
+                continue
+            if known.mapping_of(cwe_id) == "discouraged":
+                reg.errors.append(
+                    f"{wk['id']}: CWE {cwe_id} is marked vulnerability mapping DISCOURAGED by MITRE, so it cannot map a "
+                    f"weakness record; name the specific weakness it stands for")
 
 
 class RegistryError(Exception):
@@ -283,6 +359,11 @@ def _validate_check_folder_fixtures(reg: Registry, root: Path, folder: Path, cap
     The record is the whole declaration. A fixture the record does not name is a tree nobody proved the check against,
     and a path that climbs out of the folder is a check reading another check's fixtures - or, worse, a path outside
     the engine tree that happens to exist.
+
+    One exception, and only one: ``clean`` may name the shared clean tree for the capability's format, because clean is
+    not that check's own claim about its own rule. It is the format's tree, scanned once for every check of the format,
+    and a copy per check would be eight trees that drift apart. ``positive``, ``fixed``, ``near_miss`` and the rest stay
+    inside the folder: each of those is a statement about this rule and nobody else's.
     """
     declared: dict[str, str] = {}
     folder_abs = folder.resolve()
@@ -294,6 +375,13 @@ def _validate_check_folder_fixtures(reg: Registry, root: Path, folder: Path, cap
             continue
         # A repository-relative path is already written from the tree root; anything else is relative to the folder.
         resolved = (root / rel).resolve() if str(rel).startswith(f"{ENGINE_DIR}/") else (folder / rel).resolve()
+        shared_root = (root / SHARED_CLEAN_DIR).resolve()
+        if kind == "clean" and (resolved == shared_root or shared_root in resolved.parents):
+            if not resolved.is_dir() or not any(p.is_file() for p in resolved.rglob("*")):
+                reg.errors.append(f"{cap['id']}: clean fixture {rel} is a shared clean tree with no files in it")
+                continue
+            declared[kind] = resolved.relative_to(root.resolve()).as_posix()
+            continue
         inside = resolved if resolved == folder_abs or folder_abs in resolved.parents else None
         if inside is None:
             reg.errors.append(f"{cap['id']}: {kind} fixture {rel} is outside the check folder")

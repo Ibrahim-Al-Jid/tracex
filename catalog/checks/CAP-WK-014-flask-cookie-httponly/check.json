@@ -19,15 +19,18 @@
       "flask"
     ]
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
   },
   "limitations": [
     "Flask SESSION_COOKIE_HTTPONLY is explicitly False on an app constructed in the same file. Computed settings are outside this check."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-phase5-promotion-scans.md"
 }

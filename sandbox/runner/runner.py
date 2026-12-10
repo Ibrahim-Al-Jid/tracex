@@ -20,6 +20,7 @@ Isolation applied (each is verified by sandbox/tests/test_isolation.py):
 from __future__ import annotations
 
 import argparse
+import ast
 import functools
 import json
 import logging
@@ -358,6 +359,41 @@ def dir_size(path: Path) -> int:
     return total
 
 
+def derived_binds(root: Path, entry: str) -> list[list[str]]:
+    """The binds a tool whose record names an entry module needs: that module and everything it imports beside it.
+
+    The record states which module the tool starts from, and the files it is made of follow from the imports, so a
+    predicate added later is readable in the sandbox without an edit to the reviewed definition. What the sandbox may read
+    stays what the reviewed record authorises: the record names the entry module, nothing outside its folder is ever
+    bound, and this list is never taken from a request. The engine derives the same list when it loads the registry, for
+    the cache key and the coverage record; a test holds the two derivations to one answer.
+    """
+    entry_path = root / entry
+    if not entry_path.is_file():
+        raise RunnerError(f"derive_ro_binds names a file that is not there: {entry}")
+    folder = entry_path.parent
+    seen: set[str] = set()
+    pending = [entry_path]
+    while pending:
+        path = pending.pop()
+        rel = path.relative_to(root).as_posix()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            for name in names:
+                candidate = folder / (name.split(".")[0] + ".py")
+                if candidate.is_file():
+                    pending.append(candidate)
+    return [[rel, "/work/checks/" + Path(rel).name] for rel in sorted(seen)]
+
+
 def run(request: dict) -> dict:
     profile = load_profile(request.get("profile", ""), Path(request["profiles_dir"]) if request.get("profiles_dir") else None)
     tool = load_tool(request.get("tool_id", ""), Path(request["tool_dir"]) if request.get("tool_dir") else None)
@@ -379,7 +415,11 @@ def run(request: dict) -> dict:
     if backend == "podman" and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@-]{0,200}", image):
         raise RunnerError("TRACEX_ANALYZER_IMAGE must name the image that holds the tools")
     extra_ro = []
-    for host, inside in tool.get("extra_ro_binds", []):
+    binds = tool.get("extra_ro_binds")
+    if tool.get("derive_ro_binds"):
+        # The reviewed record names the module the tool starts from; the files it is made of are read from its imports.
+        binds = derived_binds(REPO_ROOT, str(tool["derive_ro_binds"]))
+    for host, inside in binds or []:
         host_path = (REPO_ROOT / host).resolve()
         if REPO_ROOT not in host_path.parents or not inside.startswith("/work/"):
             raise RunnerError("extra bind outside the repository or outside /work")

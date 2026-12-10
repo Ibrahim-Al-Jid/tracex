@@ -1,0 +1,26 @@
+{
+  "id": "WK-043",
+  "name": "SQL statement built from strings",
+  "cwe": [
+    "CWE-89"
+  ],
+  "family": "injection",
+  "description": "A route handler builds a SQL statement by joining strings that include request data, and executes it, so the request decides what the database runs. The predicate proves the value reaches the statement argument of the execution call inside one function.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+    "the flow check reported the call the request data reached, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.sql-statement-built-strings"
+  ],
+  "capability_refs": [
+    "CAP-WK-043-sql-statement-built-strings"
+  ],
+  "remediation": "Do not build a statement out of request data. Write the statement with placeholders and pass the values as bound parameters, which is the form the check treats as safe, and allow-list any part of the statement that cannot be a parameter, such as a column or a sort direction.",
+  "limitations": [
+    "Only the statement argument is examined. A value passed as a bound parameter is not a flow, which is the safe form.",
+    "A statement executed through an object not named cursor, as in session.execute(...), is not reported.",
+    "A value that reaches the statement through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

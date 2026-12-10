@@ -57,3 +57,39 @@ def test_a_weakness_naming_an_unknown_cwe_is_refused() -> None:
     registry.weaknesses = {"WK-999": {"id": "WK-999", "cwe": ["CWE-999999"], "capability_refs": [], "rule_refs": []}}
     validate(registry, ROOT)
     assert any("CWE-999999" in error for error in registry.errors), registry.errors
+
+
+def test_a_weakness_mapping_to_a_discouraged_cwe_is_refused() -> None:
+    """CWE-311 is in the file, and the publisher still says it must not map a weakness. The file listing it is not enough."""
+    registry = Registry()
+    registry.weaknesses = {"WK-999": {"id": "WK-999", "cwe": ["CWE-311"], "capability_refs": [], "rule_refs": []}}
+    validate(registry, ROOT)
+    assert any("CWE-311" in error and "DISCOURAGED" in error for error in registry.errors), registry.errors
+
+
+def test_a_weakness_mapping_to_a_limited_cwe_is_allowed() -> None:
+    """CWE-522 may map a weakness in the situations the entry names, so the registry records the limit and does not refuse."""
+    registry = Registry()
+    registry.weaknesses = {"WK-999": {"id": "WK-999", "cwe": ["CWE-522"], "capability_refs": [], "rule_refs": []}}
+    validate(registry, ROOT)
+    assert not [error for error in registry.errors if "CWE-522" in error], registry.errors
+
+
+def test_the_two_entries_that_carry_a_mapping_status_record_the_publisher_s_one() -> None:
+    known = taxonomies(ROOT)
+    assert known.mapping_of("CWE-311") == "discouraged"
+    assert known.mapping_of("CWE-522") == "limited"
+    assert known.mapping_of("CWE-312") is None
+
+
+def test_a_mapping_status_outside_the_published_set_does_not_load(tmp_path: Path) -> None:
+    for relative in TAXONOMY_FILES:
+        source = ROOT / relative
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    document = json.loads((tmp_path / CWE_FILE).read_text(encoding="utf-8"))
+    document["entries"][0]["vulnerability_mapping"] = "banned"
+    (tmp_path / CWE_FILE).write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(TaxonomyUnavailable, match="not one of discouraged, limited"):
+        taxonomies(tmp_path)

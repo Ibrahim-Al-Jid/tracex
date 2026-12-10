@@ -11,6 +11,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from tests.rule_integrity_tree import write_register
+
 from tracex.deterministic.catalog import load_registry
 
 RULE = """rules:
@@ -77,6 +79,7 @@ def _tree(root: Path) -> Path:
         "rules": {"test-rule.yml": _digest(folder / "rules" / "test-rule.yml"),
                   "gitleaks.toml": _digest(folder / "rules" / "gitleaks.toml")},
         "fixtures": {"positive": "fixtures/positive", "clean": "fixtures/clean"}}, indent=2), encoding="utf-8")
+    write_register(root)
     return folder
 
 

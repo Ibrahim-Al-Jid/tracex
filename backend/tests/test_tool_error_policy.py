@@ -62,6 +62,23 @@ def test_everything_else_stays_fatal_and_names_the_tool(errors) -> None:
     assert caught.value.status == "tool_reported_errors" and caught.value.tool == "semgrep"
 
 
+def test_a_flow_check_that_could_not_parse_a_file_names_it_as_a_limitation() -> None:
+    """The flow checker parses Python itself, so an unparsed file is a file it did not read, and the report says which."""
+    notes = _tool_error_notes("flow-checks", [{"level": "warn", "type": "PartialParsing", "path": "/work/src/pkg/bad.py"}])
+    assert len(notes) == 1 and "pkg/bad.py" in notes[0] and "/work/src/" not in notes[0]
+    assert "could not be fully parsed" in notes[0]
+
+
+@pytest.mark.parametrize("entry", [
+    {"level": "error", "type": "PartialParsing", "path": "/work/src/a.py"},
+    {"level": "warn", "type": "SyntaxError", "path": "/work/src/a.py"},
+    {"level": "warn", "type": "Timeout", "path": "/work/src/a.py"},
+])
+def test_the_flow_check_has_no_other_non_fatal_entry(entry) -> None:
+    with pytest.raises(ToolFailure):
+        _tool_error_notes("flow-checks", [entry])
+
+
 def test_the_allowed_entries_are_per_tool() -> None:
     with pytest.raises(ToolFailure):
         _tool_error_notes("osv-scanner", [{"level": "warn", "type": "Timeout", "path": "a"}])

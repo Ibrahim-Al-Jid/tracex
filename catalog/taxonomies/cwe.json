@@ -2,7 +2,7 @@
   "taxonomy": "CWE",
   "source": "https://cwe-api.mitre.org/api/v1/cwe/weakness/{id}",
   "retrieved": "2026-12-10",
-  "note": "The weaknesses this catalogue names, each read from the MITRE CWE API on the retrieval date so a name and a status are the publisher's rather than a copy kept in code. A weakness record may only name a CWE listed here: the registry refuses one that does not.",
+  "note": "The weaknesses this catalogue names, each read from the MITRE CWE API on the retrieval date so a name and a status are the publisher's rather than a copy kept in code. A weakness record may only name a CWE listed here: the registry refuses one that does not. Where MITRE publishes a vulnerability mapping status for an entry, it is recorded as vulnerability_mapping, and the registry refuses a weakness record that names an entry marked discouraged.",
   "entries": [
     {
       "id": "CWE-20",
@@ -47,6 +47,13 @@
       "abstraction": "Base"
     },
     {
+      "id": "CWE-95",
+      "name": "Improper Neutralization of Directives in Dynamically Evaluated Code",
+      "status": "Incomplete",
+      "abstraction": "Variant",
+      "note": "MITRE allows this entry to map a real-world vulnerability (vulnerability mapping ALLOWED), so no restriction is recorded here. Read from https://cwe.mitre.org/data/definitions/95.html on 2026-12-10."
+    },
+    {
       "id": "CWE-120",
       "name": "Buffer Copy without Checking Size of Input",
       "status": "Incomplete",
@@ -75,6 +82,13 @@
       "name": "Exposure of Sensitive Information to an Unauthorized Actor",
       "status": "Draft",
       "abstraction": "Class"
+    },
+    {
+      "id": "CWE-209",
+      "name": "Generation of Error Message Containing Sensitive Information",
+      "status": "Draft",
+      "abstraction": "Base",
+      "note": "MITRE allows this entry to map a real-world vulnerability (vulnerability mapping ALLOWED), so no restriction is recorded here. Read from https://cwe.mitre.org/data/definitions/209.html on 2026-12-10."
     },
     {
       "id": "CWE-215",
@@ -107,10 +121,24 @@
       "abstraction": "Base"
     },
     {
+      "id": "CWE-311",
+      "name": "Missing Encryption of Sensitive Data",
+      "status": "Draft",
+      "abstraction": "Class",
+      "note": "MITRE marks this entry's vulnerability mapping DISCOURAGED: it should not be used to map a real-world vulnerability. Read from https://cwe.mitre.org/data/definitions/311.html on 2026-12-10.",
+      "vulnerability_mapping": "discouraged"
+    },
+    {
       "id": "CWE-319",
       "name": "Cleartext Transmission of Sensitive Information",
       "status": "Draft",
       "abstraction": "Base"
+    },
+    {
+      "id": "CWE-321",
+      "name": "Use of Hard-coded Cryptographic Key",
+      "abstraction": "Variant",
+      "note": "MITRE allows this entry to map a real-world vulnerability (vulnerability mapping ALLOWED), so no restriction is recorded here. The publisher's page did not state the entry's status in the form this file records it, so no status is recorded. Read from https://cwe.mitre.org/data/definitions/321.html on 2026-12-10."
     },
     {
       "id": "CWE-352",
@@ -149,16 +177,39 @@
       "abstraction": "Base"
     },
     {
+      "id": "CWE-522",
+      "name": "Insufficiently Protected Credentials",
+      "status": "Draft",
+      "abstraction": "Class",
+      "note": "MITRE allows this entry to map a real-world vulnerability in limited situations. Read from https://cwe.mitre.org/data/definitions/522.html on 2026-12-10.",
+      "vulnerability_mapping": "limited"
+    },
+    {
       "id": "CWE-614",
       "name": "Sensitive Cookie in HTTPS Session Without 'Secure' Attribute",
       "status": "Draft",
       "abstraction": "Variant"
     },
     {
+      "id": "CWE-636",
+      "name": "Not Failing Securely",
+      "status": "Draft",
+      "abstraction": "Class",
+      "vulnerability_mapping": "limited",
+      "note": "MITRE allows this entry to map a real-world vulnerability only with review (vulnerability mapping ALLOWED-WITH-REVIEW), because it is a Class and a Base-level child is usually the better fit, so it is recorded as limited here. Read from https://cwe.mitre.org/data/definitions/636.html on 2026-12-10."
+    },
+    {
       "id": "CWE-639",
       "name": "Authorization Bypass Through User-Controlled Key",
       "status": "Incomplete",
       "abstraction": "Base"
+    },
+    {
+      "id": "CWE-732",
+      "name": "Incorrect Permission Assignment for Critical Resource",
+      "abstraction": "Class",
+      "vulnerability_mapping": "limited",
+      "note": "MITRE marks this entry vulnerability mapping ALLOWED-WITH-REVIEW: it may map a real-world vulnerability in limited situations requiring careful review, because the name is often misused for a vulnerability where permissions are not checked at all (an authorization weakness, CWE-285 or a descendant). The publisher's page did not state the entry's status in the form this file records it, so no status is recorded here. Read from https://cwe.mitre.org/data/definitions/732.html on 2026-12-10."
     },
     {
       "id": "CWE-770",

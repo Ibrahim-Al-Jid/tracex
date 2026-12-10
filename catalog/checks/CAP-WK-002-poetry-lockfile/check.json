@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-002-poetry-lockfile",
+  "version": "1",
+  "weakness_id": "WK-002",
+  "languages": [
+    "toml"
+  ],
+  "frameworks": [
+    "poetry"
+  ],
+  "tool_id": "osv-scanner",
+  "tool_version": "2.7.1",
+  "rules": {},
+  "rule_id": "osv.pypi.advisory-match",
+  "applicability": {
+    "requires_any_file_named": [
+      "poetry.lock"
+    ],
+    "when_missing": {
+      "state": "skipped",
+      "reason": "no poetry.lock found, so the dependency task was skipped"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "lockfile_path_package_version_advisory_id"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "no_lockfile": "fixtures/no_lockfile"
+  },
+  "limitations": [
+    "Only the [[package]] blocks are read; a constraint in pyproject.toml is not this check's question.",
+    "A package block that carries no version resolves to no pin, and nothing is guessed for it.",
+    "The advisory match is offline against the pinned OSV PyPI snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup."
+  ]
+}

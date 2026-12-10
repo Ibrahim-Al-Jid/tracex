@@ -1,6 +1,7 @@
 """Bounded parallel execution of the static-analysis tools against the serial baseline (R1.7, F3)."""
 from __future__ import annotations
 
+import contextlib
 import json
 import random
 import re
@@ -38,19 +39,34 @@ def test_parallel_results_equal_the_serial_baseline(parallelism):
 
 
 def test_no_more_tools_run_at_once_than_the_bound():
-    lock, state = threading.Lock(), {"now": 0, "peak": 0}
+    """The peak is measured, not raced: the first ``bound`` tasks wait until all of them are running.
 
-    def run_one(tool_id, stop):
-        with lock:
-            state["now"] += 1
-            state["peak"] = max(state["peak"], state["now"])
-        time.sleep(0.02)
-        with lock:
-            state["now"] -= 1
-        return tool_id
-
+    Asserting the observed peak without that wait made the case a coin toss on a loaded runner - the third worker can
+    start after the first has finished, and the peak reads one lower - while a runner that never reached the bound looked
+    the same as one that never exceeded it. Holding the first ``bound`` tasks at a barrier makes reaching the bound a
+    fact of the run, so the assertion still fails in both directions: a peak above the bound, and a peak below it, which
+    is what a runner that runs fewer tools at once than it was asked to produces.
+    """
     for bound in (1, 2, 3):
-        state.update(now=0, peak=0)
+        lock, state = threading.Lock(), {"now": 0, "peak": 0, "started": 0}
+        barrier = threading.Barrier(bound)
+
+        def run_one(tool_id, stop, lock=lock, state=state, barrier=barrier, bound=bound):
+            with lock:
+                state["now"] += 1
+                state["peak"] = max(state["peak"], state["now"])
+                index = state["started"]
+                state["started"] += 1
+            if index < bound:
+                # Every task up to the bound is inside the tool at the same time: the bound is reached by construction.
+                # A runner that never reaches the bound breaks the barrier on the timeout, and the assertion below fails.
+                with contextlib.suppress(threading.BrokenBarrierError):
+                    barrier.wait(timeout=30)
+            time.sleep(0.02)
+            with lock:
+                state["now"] -= 1
+            return tool_id
+
         run_tools(IDS, run_one, lambda: False, bound)
         assert state["peak"] == min(bound, len(IDS))
 

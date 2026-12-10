@@ -1,0 +1,6 @@
+[tool.poetry]
+name = "fixture"
+version = "0.1.0"
+
+[tool.poetry.dependencies]
+django = "^1.11"

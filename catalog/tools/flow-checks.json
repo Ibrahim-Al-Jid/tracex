@@ -1,0 +1,34 @@
+{
+  "id": "flow-checks",
+  "name": "TraceX request-to-sink flow checks (TOOL-010)",
+  "version": "1",
+  "license": "TraceX-authored",
+  "profile": "static-offline",
+  "argv": [
+    "/usr/bin/python3",
+    "/work/checks/flow_checks.py",
+    "/work/src",
+    "/work/out/flow-checks.json"
+  ],
+  "ok_exit_codes": [
+    0
+  ],
+  "output_file": "flow-checks.json",
+  "builtin_rules": {
+    "fc.python.archive-extract-entry-paths": "WK-045",
+    "fc.python.authz-from-client-role": "WK-051",
+    "fc.python.code-evaluated-from-value": "WK-042",
+    "fc.python.html-response-unencoded": "WK-044",
+    "fc.python.request-path-built-filename": "WK-049",
+    "fc.python.shell-command-built-string": "WK-041",
+    "fc.python.sql-statement-built-strings": "WK-043",
+    "fc.python.unsafe-object-loader-untrusted": "WK-050",
+    "fc.python.upload-served-scriptable-ext": "WK-046",
+    "fc.python.request-url-outbound": "WK-052",
+    "fc.python.csrf-exempt-route": "WK-053",
+    "fc.python.exception-detail-to-client": "WK-047",
+    "fc.python.failure-path-fails-open": "WK-048"
+  },
+  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-053; the other flow concepts are added one at a time, each with its own fixtures.",
+  "derive_ro_binds": "sandbox/checks/flow_checks.py"
+}

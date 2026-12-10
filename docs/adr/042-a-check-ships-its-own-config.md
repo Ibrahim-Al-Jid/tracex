@@ -68,3 +68,26 @@ tool that asks for `{config}` without a plain file name and one that declares a 
 path is exercised rather than inert. What is still outstanding is the control run the ADR asks for: the same scan with
 the config removed, showing the result changes. That is issue #268 and it belongs to the pull request that brings the
 next config-reading check, not to this note.
+
+## Update (10 December 2026): one invocation gets one config, a run gets one per distinct config
+
+The decision above says one run gets one config and refuses when the covered checks disagree. That refusal was the wrong
+answer to the case it named: it made the tool's config shared property, so a check that needed its own rule in it could
+not have one without editing every other check's copy and re-verifying them, and a check that does not own that pack could
+not be added at all. What the ADR wanted - a check folder is its own pack, and no check runs under a file it did not ship
+- does not require the copies to be identical.
+
+- The stage groups the covered checks by the digest of the copy each ships (`config_groups` in
+  `backend/src/tracex/deterministic/dispatch/runner.py`) and invokes the tool once per distinct copy. Each check runs
+  under the file it shipped, and a check that tunes its pack is a second invocation rather than a conflict.
+- The invocations merge into the one result the stage records: the union of the observations and the read sets, the sum
+  of the timings, and a failed invocation fails the tool, because a run that could not read the tree under one of its
+  configs has not read the tree.
+- `resolve_config` stays as the single-invocation view and keeps both refusals, so a caller that runs one invocation is
+  still refused rather than choosing.
+- A coverage record now names the file the check itself ran under. The map is keyed by check id rather than by tool,
+  because with per-check configs one file no longer stands for a whole tool's run. The checkpoint carries the same map,
+  so a resumed unit reports what the executing run reported.
+- The cost in the consequences above changes shape: two checks that share a config still ship two copies whose digests
+  have to move together, and that is now the only thing that couples them. They no longer have to agree with a third
+  check that ships something else.

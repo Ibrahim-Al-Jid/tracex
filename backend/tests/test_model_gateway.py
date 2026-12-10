@@ -584,7 +584,11 @@ def test_verification_cancels_the_probe_at_the_total_deadline():
             cancelled.append(True)
 
     model_gateway, adapter = gateway(verify=AsyncMock(side_effect=stalled))
-    model_gateway.verification_timeout = 0.05
+    # A deadline the probe can reach its first await inside. The property under test is that the probe is cancelled when
+    # the deadline passes, not that it is cancelled within a fiftieth of a second: at 0.05 s a loaded runner cancelled the
+    # task before its first step, so the coroutine never entered its try and the finally that records the cancellation
+    # never ran, and the case failed on a scheduler delay rather than on anything the gateway did.
+    model_gateway.verification_timeout = 1.0
     result = asyncio.run(model_gateway.verify(CONNECTION))
     assert result.status == "timeout" and result.error_code == "verification_timeout"
     assert cancelled == [True]

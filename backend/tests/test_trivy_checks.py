@@ -1,174 +1,187 @@
-"""PR 4: the misconfiguration check (WK-026) and the trivy normaliser.
+"""The Trivy concept map, the register of the checks the pinned binary carries, and the generator that writes it (1.3).
 
-The unit cases run anywhere. The end-to-end case needs the sandbox and the trivy binary, which the worker image
-installs, so it runs in the docker job and skips where the binary is absent.
+A check id typed by hand is a label with nothing behind it, so every id the concept map names is checked against a
+register read out of the pinned binary. These tests hold three things together: the committed register is exactly what
+the generator writes for the same binary (byte for byte, in CI, against the binary itself); the register names the binary
+by digest, revision and modified flag rather than by a version string alone; and both the loader and the generator refuse
+rather than pass with nothing to compare against.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
-from tests.test_dependency_scan import _coverage, _report, _run, needs_tools
+from tests.tool_requirements import DEFAULT_TOOL_ROOT, tool_reason
 
-from tracex.core.limits import load_limits, repo_root
-from tracex.deterministic.catalog import load_registry
-from tracex.deterministic.dispatch import runner as execution
-from tracex.deterministic.dispatch.failure import ToolFailure
-from tracex.deterministic.dispatch.normalizers import NORMALIZERS
-from tracex.deterministic.dispatch.runner import ToolResult, run_registered_tool
-from tracex.engine.stages.static import _unmapped_findings
+from tracex.core.limits import repo_root
+from tracex.deterministic.trivy_checks import (
+    CONCEPTS_FILE,
+    TrivyChecksUnavailable,
+    read_concepts,
+    read_register,
+    register_path,
+    render_register,
+)
 
-REPO = repo_root()
-TOOL = load_registry(REPO).tools["trivy"]
-
-RAW = {"Results": [{
-    "Target": "Dockerfile", "Class": "config", "Type": "dockerfile",
-    "Misconfigurations": [
-        {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "FAIL",
-         "Message": "Specify at least 1 USER command in Dockerfile with non-root user as argument",
-         "CauseMetadata": {"StartLine": 5, "EndLine": 5,
-                           "Code": {"Lines": [{"Number": 5, "Content": "USER root"}]}}},
-        {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "PASS"},
-    ],
-}]}
-
-
-class _Started(Exception):
-    """Raised where the sandbox would be started, so the request the dispatcher wrote can be read and nothing runs."""
+ROOT = repo_root()
+#: Where the analyzer tools are installed: the same root every other tool test resolves its binaries under.
+TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", str(DEFAULT_TOOL_ROOT)))
+VERSION = "0.77.0"
+REGISTER = register_path(VERSION)
+CONCEPTS = json.loads((ROOT / CONCEPTS_FILE).read_text(encoding="utf-8"))
+REQUIRED_IDS = sorted({check for concept in CONCEPTS["concepts"] for check in concept["checks"]})
+#: The pinned binary, as the register records it. The digest is the release tarball's, pinned in catalog/tools/trivy.json.
+PINNED_SHA256 = "ced1c210b96d6c27142c6d08b2abcd5a818cc3248c9d98deb23e8f93ed39ac37"
+PINNED_SIZE = 177332384
+PINNED_REVISION = "4443afacf0ed5869ea54462418ba06d9aaecdc0d"
 
 
-def test_the_definition_is_what_the_registry_reads() -> None:
-    reg = load_registry(REPO)
-    assert not reg.errors
-    tool = reg.tools["trivy"]
-    assert tool["version"] == "0.77.0" and tool["target_mode"] == "source_tree"
-    assert tool["ok_exit_codes"] == [0] and tool["output_file"] == "trivy.json"
-    assert "rule_pack" not in tool  # the pack folder it used to name is gone with the compatibility layout
-    assert tool["builtin_rules"] == {"trivy.dockerfile-root-user": "WK-026"}
-    assert "--skip-check-update" in tool["argv"] and "--offline-scan" in tool["argv"]
-    assert tool["binary"]["sha256"] == "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+def _generator():
+    spec = importlib.util.spec_from_file_location("extract_trivy_checks", ROOT / "tools" / "extract_trivy_checks.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def test_registry_declares_the_misconfiguration_check_consistently() -> None:
-    reg = load_registry(REPO)
-    wk = reg.weaknesses["WK-026"]
-    assert wk["capability_refs"] == ["CAP-WK-026-dockerfile-root-user"]
-    assert wk["rule_refs"] == ["trivy.dockerfile-root-user"]
-    cap = reg.capabilities["CAP-WK-026-dockerfile-root-user"]
-    assert cap["tool_id"] == "trivy" and cap["support_state"] == "implemented"
-    assert cap["tool_version"] == reg.tools["trivy"]["version"] == "0.77.0"
-    assert cap["applicability"]["requires_any_file_named"] == ["Dockerfile"]
-    for kind in ("positive", "clean"):
-        assert (REPO / cap["fixtures"][kind]).is_dir()
+def test_the_concept_map_names_the_six_concepts_their_weaknesses_and_their_fixture_lines() -> None:
+    concepts = {entry["concept"]: entry for entry in CONCEPTS["concepts"]}
+    assert set(concepts) == {"IMG-UNPINNED-BASE", "IMG-SECRET-ENV", "TF-OPEN-INGRESS", "TF-PUBLIC-STORAGE",
+                             "K8S-PRIVILEGED", "K8S-TOKEN-AUTOMOUNT"}
+    assert {entry["weakness_id"] for entry in concepts.values()} == {"WK-027", "WK-030", "WK-031", "WK-039", "WK-033",
+                                                                    "WK-034"}
+    assert all(set(entry["fixtures"]) == {"positive", "clean", "fixed", "near_miss"} for entry in concepts.values())
+    assert len(REQUIRED_IDS) == 11
+    assert concepts["TF-PUBLIC-STORAGE"]["cwe"] == "CWE-732"
+    assert {entry["weakness_id"] for entry in CONCEPTS["reserved"]} >= {"WK-028", "WK-029", "WK-032"}
 
 
-def test_a_failing_check_is_a_finding_and_a_passing_one_is_not() -> None:
-    _adapted = NORMALIZERS["trivy"](RAW, TOOL)
-    observations, scanned = _adapted.observations, _adapted.scanned
-    assert len(observations) == 1
-    found = observations[0]
-    assert found["rule_id"] == "trivy.dockerfile-root-user" and found["kind"] == "misconfiguration"
-    assert found["locator"] == {"path": "Dockerfile", "start_line": 5, "end_line": 5}
-    assert found["payload"]["check"] == "DS-0002" and found["payload"]["severity"] == "HIGH"
-    assert scanned == []
+def test_the_shipped_concept_map_loads_against_the_shipped_register() -> None:
+    register = read_register(ROOT, VERSION)
+    concepts = read_concepts(ROOT)
+    assert set(concepts.concepts) == {entry["concept"] for entry in CONCEPTS["concepts"]}
+    for concept in concepts.concepts.values():
+        assert all(register.holds(check_id) for check_id in concept.checks)
+        assert not any(register.checks[check_id].deprecated for check_id in concept.checks)
 
 
-def test_the_lines_the_check_read_never_reach_the_observation() -> None:
-    _adapted = NORMALIZERS["trivy"](RAW, TOOL)
-    observations, _ = _adapted.observations, _adapted.scanned
-    blob = json.dumps(observations)
-    assert "USER root" not in blob and "Specify at least 1 USER" not in blob
+def test_the_register_names_the_pinned_binary_by_digest_revision_and_modified_flag() -> None:
+    register = read_register(ROOT, VERSION)
+    assert register.sha256 == PINNED_SHA256
+    assert register.size_bytes == PINNED_SIZE
+    assert register.vcs_revision == PINNED_REVISION
+    assert register.vcs_time == "2026-12-01T10:00:58Z"
+    header = json.loads((ROOT / REGISTER).read_text(encoding="utf-8"))["header"]
+    assert header["vcs_modified"] == "false"
+    assert (header["goos"], header["goarch"]) == ("linux", "amd64")
+    assert "extracted_at_utc" not in header, "the committed register carries no run timestamp"
 
 
-def test_a_check_with_no_capability_keeps_its_own_id_and_is_not_published() -> None:
-    raw = {"Results": [{"Target": "Dockerfile", "Misconfigurations": [
-        {"ID": "DS-0001", "Title": "Image tag is not pinned", "Severity": "HIGH", "Status": "FAIL",
-         "CauseMetadata": {"StartLine": 2}}]}]}
-    _adapted = NORMALIZERS["trivy"](raw, TOOL)
-    observations, _ = _adapted.observations, _adapted.scanned
-    assert observations[0]["rule_id"] == "trivy.ds-0001"  # unregistered: the pipeline drops it, never a finding
-    reg = load_registry(REPO)
-    assert "trivy.ds-0001" not in reg.rules
+def test_the_committed_register_is_exactly_what_the_generator_writes() -> None:
+    """Byte identity without the binary: the committed file is the generator's own output for its own content."""
+    committed = (ROOT / REGISTER).read_text(encoding="utf-8")
+    generator = _generator()
+    assert generator.render(json.loads(committed)) == committed
+    assert render_register(json.loads(committed)) == generator.render(json.loads(committed))
 
 
-def test_output_that_is_not_a_report_is_a_tool_failure() -> None:
-    with pytest.raises(ToolFailure):
-        NORMALIZERS["trivy"]([], TOOL)
-    with pytest.raises(ToolFailure):
-        NORMALIZERS["trivy"]({"Results": [{"Misconfigurations": [{"ID": "DS-0002", "Status": "FAIL"}]}]}, TOOL)
+def test_regenerating_from_the_pinned_binary_gives_the_committed_file_back(tmp_path: Path) -> None:
+    """The real regeneration: the pinned binary in, the committed register out, byte for byte."""
+    # The repo's convention for a tool binary: an absolute path under the analyzer tool root, never PATH and never a
+    # per-tool environment variable. The tool-e2e job installs the pinned binary at <root>/bin/trivy with
+    # TRACEX_ANALYZER_TOOL_ROOT set, and that job fails a skip whose reason does not name a credential, so this test has
+    # to find the binary and run there rather than skip quietly.
+    binary = TOOL_ROOT / "bin" / "trivy"
+    if not binary.is_file():
+        pytest.skip(tool_reason("trivy", root=TOOL_ROOT))
+    out = tmp_path / REGISTER.name
+    finished = subprocess.run([os.sys.executable, str(ROOT / "tools" / "extract_trivy_checks.py"),
+                               "--binary", str(binary), "--out", str(out)],
+                              capture_output=True, text=True, check=False)
+    assert finished.returncode == 0, finished.stderr
+    assert out.read_bytes() == (ROOT / REGISTER).read_bytes()
 
 
-def test_the_tree_is_the_target_and_an_empty_tree_is_skipped(tmp_path: Path, monkeypatch) -> None:
-    reg = load_registry(REPO)
-    seen: dict[str, object] = {}
+def test_the_generator_reads_the_binary_and_refuses_rather_than_writes_a_short_register(tmp_path: Path) -> None:
+    generator = _generator()
+    data = (b"# METADATA\n# title: latest tag used\n# custom:\n#   id: DS-0001\n#   severity: MEDIUM\n"
+            b"package builtin.dockerfile.DS001\n")
+    blocks = [generator.parse_block(data, start) for start in generator.metadata_offsets(data)]
+    assert [row["id"] for row in generator.check_rows(blocks)] == ["DS-0001"]
+    assert generator.check_rows(blocks)[0]["category"] == "dockerfile"
 
-    def fake_start(runner: Path, request_name: str) -> None:
-        seen.update(json.loads(Path(request_name).read_text(encoding="utf-8")))
-        raise _Started
-
-    monkeypatch.setattr(execution, "_start_runner", fake_start)
-    # The ignore file comes from the covered check now, so the call names the check it covers: one run, one config.
-    covered = ["CAP-WK-026-dockerfile-root-user"]
-    empty = run_registered_tool(reg, "trivy", tmp_path, tmp_path / "tools", load_limits(),
-                                checks=covered)
-    assert empty.status == "no_targets" and seen == {}
-    (tmp_path / "Dockerfile").write_text("FROM python:3.12-slim\nUSER root\n", encoding="utf-8")
-    with pytest.raises(_Started):
-        run_registered_tool(reg, "trivy", tmp_path, tmp_path / "tools", load_limits(),
-                            checks=covered)
-    assert seen["targets"] is None and seen["tool_id"] == "trivy"
+    with pytest.raises(generator.ExtractionError, match="did not report a version"):
+        generator.document_for(Path("trivy"), data, blocks, None, None)
+    with pytest.raises(generator.ExtractionError, match="no checks were found"):
+        generator.document_for(Path("trivy"), b"", [], VERSION, None)
+    with pytest.raises(generator.ExtractionError, match="which this binary does not carry"):
+        generator.document_for(Path("trivy"), data, blocks, VERSION, None)
 
 
-@needs_tools
-def test_the_positive_fixture_finds_a_root_user_and_the_clean_one_does_not(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "pos", REPO / "catalog/checks/CAP-WK-026-dockerfile-root-user/fixtures/positive")
-    assert state == "completed"
-    findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == "WK-026"]
-    assert findings and findings[0]["locator"]["path"] == "Dockerfile"
-    # The line the check read, not zero: a reader opens the file at the line the finding names.
-    assert findings[0]["locator"]["start_line"] == 5 and findings[0]["locator"]["end_line"] == 5
-    assert findings[0]["validation_state"] == "needs_review"
-    assert _coverage(eng)["CAP-WK-026-dockerfile-root-user"][0] == "executed"
+def _register_text(**override: object) -> str:
+    document = json.loads((ROOT / REGISTER).read_text(encoding="utf-8"))
+    for key, value in override.items():
+        document["header"][key] = value
+    return json.dumps(document, indent=1, ensure_ascii=False)
 
 
-def _result(observations: list[dict]) -> ToolResult:
-    return ToolResult("trivy", "0.77.0", "ok", 1, 1, 1, observations=observations)
+def _tree(tmp_path: Path, text: str | None = None) -> Path:
+    (tmp_path / CONCEPTS_FILE).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / CONCEPTS_FILE, tmp_path / CONCEPTS_FILE)
+    path = tmp_path / REGISTER
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_register_text() if text is None else text, encoding="utf-8")
+    return tmp_path
 
 
-def test_findings_outside_registered_capabilities_are_disclosed_by_count_and_check_id() -> None:
-    reg = load_registry(REPO)
-    raw = {"Results": [{"Target": "Dockerfile", "Misconfigurations": [
-        {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "FAIL",
-         "CauseMetadata": {"StartLine": 5}},
-        {"ID": "DS-0029", "Title": "apt-get missing --no-install-recommends", "Severity": "HIGH", "Status": "FAIL",
-         "CauseMetadata": {"StartLine": 3}},
-        {"ID": "DS-0031", "Title": "Secrets passed via envs", "Severity": "CRITICAL", "Status": "FAIL",
-         "CauseMetadata": {"StartLine": 4}},
-    ]}]}
-    _adapted = NORMALIZERS["trivy"](raw, TOOL)
-    observations, _ = _adapted.observations, _adapted.scanned
-    lines = _unmapped_findings([_result(observations)], reg)
-    assert lines == ["trivy reported 2 finding(s) outside registered capabilities (DS-0029, DS-0031); "
-                     "they are not published, and nothing about them is reviewed"]
-    # Count and check ids only: no path, no line, no title, no severity.
-    assert "Dockerfile" not in lines[0] and "3" not in lines[0].split("(")[0]
+@pytest.mark.parametrize(("override", "message"), [
+    ({"version": None}, "names no binary"),
+    ({"version": "0.76.0"}, "was generated from trivy"),
+    ({"sha256": "not-a-digest"}, "not the digest of the pinned binary"),
+    ({"size_bytes": 0}, "not a byte count"),
+    ({"vcs_revision": "not-a-revision"}, "not the commit the binary was built from"),
+    ({"vcs_time": None}, "the binary's build has no recorded date"),
+    ({"checks_source": ""}, "where the checks came from is unknown"),
+    ({"count": 4}, "and the register lists"),
+    ({"deprecated_count": 0}, "rows say deprecated"),
+])
+def test_a_register_that_cannot_be_verified_is_refused(tmp_path: Path, override: dict, message: str) -> None:
+    with pytest.raises(TrivyChecksUnavailable, match=message):
+        read_concepts(_tree(tmp_path, _register_text(**override)))
 
 
-def test_a_run_where_every_finding_is_registered_says_nothing_extra() -> None:
-    reg = load_registry(REPO)
-    _adapted = NORMALIZERS["trivy"](RAW, TOOL)  # DS-0002 only, which a capability ships
-    observations, _ = _adapted.observations, _adapted.scanned
-    assert _unmapped_findings([_result(observations)], reg) == []
+def test_a_missing_register_is_refused_rather_than_read_as_nothing_to_check(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    (root / REGISTER).unlink()
+    with pytest.raises(TrivyChecksUnavailable, match="the pinned binary's register is missing"):
+        read_concepts(root)
 
 
-@needs_tools
-def test_an_unmapped_check_is_disclosed_in_the_report_and_the_run_is_partial(fresh_db_url, tmp_path) -> None:
-    eng, state = _run(fresh_db_url, tmp_path / "unmapped", REPO / "catalog/checks/CAP-WK-026-dockerfile-root-user/fixtures/unmapped")
-    assert state == "partial"  # no lockfile in that fixture: a declared skip, plus the unmapped line
-    report = _report(eng)
-    assert [f for f in report["findings"] if f["weakness_id"] == "WK-026"]  # the shipped check still reports
-    line = next(text for text in report["limitations"] if "outside registered capabilities" in text)
-    assert "DS-0029" in line and "DS-0031" in line and "2 finding(s)" in line
-    assert report["partial"] is True
+def test_a_register_that_holds_no_checks_is_refused(tmp_path: Path) -> None:
+    document = json.loads((ROOT / REGISTER).read_text(encoding="utf-8"))
+    document["checks"] = []
+    with pytest.raises(TrivyChecksUnavailable, match="holds no checks"):
+        read_concepts(_tree(tmp_path, json.dumps(document, indent=1, ensure_ascii=False)))
+
+
+def test_an_id_the_register_does_not_hold_is_refused(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    document = json.loads((root / CONCEPTS_FILE).read_text(encoding="utf-8"))
+    document["concepts"][0]["checks"] = ["DS-9999"]
+    (root / CONCEPTS_FILE).write_text(json.dumps(document, indent=2), encoding="utf-8")
+    with pytest.raises(TrivyChecksUnavailable, match="is not a check id the 0.77.0 register holds"):
+        read_concepts(root)
+
+
+def test_a_concept_without_its_four_fixture_lines_is_refused(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    document = json.loads((root / CONCEPTS_FILE).read_text(encoding="utf-8"))
+    del document["concepts"][0]["fixtures"]["near_miss"]
+    (root / CONCEPTS_FILE).write_text(json.dumps(document, indent=2), encoding="utf-8")
+    with pytest.raises(TrivyChecksUnavailable, match="four fixture lines"):
+        read_concepts(root)

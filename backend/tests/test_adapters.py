@@ -26,11 +26,17 @@ OSV = {"results": [
     {"source": {"path": "node_modules/left-pad/package.json"}, "packages": [
         {"package": {"ecosystem": "npm", "name": "left-pad", "version": "1.0.0"}, "groups": [{"ids": ["CVE-2"]}]}]}]}
 INTERNAL = {"results": [{"check_id": "tracex.wk-003", "path": "a.py", "start": 1, "end": 1}], "scanned": ["a.py"]}
-TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner": OSV, "internal-checks": INTERNAL}
+FLOW = {"results": [{"check_id": "fc.python.shell-command-built-string", "path": "app.py", "start": 9, "end": 9}],
+        "scanned": ["app.py"]}
+TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner": OSV, "internal-checks": INTERNAL,
+         "flow-checks": FLOW}
 
 
 def test_every_registered_engine_has_an_adapter() -> None:
-    assert set(ADAPTERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy"}
+    # dockerfile-checks joined the engines in batch 4: the ADD and RUN readers are ours, and their results are
+    # accounted for through the same adapter contract as every tool that came before them.
+    assert set(ADAPTERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy", "flow-checks",
+                            "dockerfile-checks"}
 
 
 @pytest.mark.parametrize("tool_id", sorted(TOOLS))
@@ -80,3 +86,32 @@ def test_a_tool_that_did_not_run_writes_failed_and_says_why() -> None:
     assert row["state"] == "failed" and row["reason_code"] == "tool_missing"
     with pytest.raises(ValueError):
         not_run("semgrep", "1.187.0", ".", "")
+
+
+def test_a_finding_with_no_line_span_resolves_to_its_file_instead_of_killing_the_run() -> None:
+    """Trivy reports DS-0002 and DS-0026 with no cause lines at all, and a span of None used to end the whole run.
+
+    A locator whose start and end are present and None is not a span: adjudication converted the None to a line number
+    and raised, so a Dockerfile scan reporting the image user or a missing HEALTHCHECK produced no report at all. A
+    finding with no span now carries its file and no line keys, resolves to the file, and is named without a line.
+    """
+    from tracex.deterministic.adjudicate import validation as adjudicate
+    from tracex.deterministic.dispatch.normalizers.trivy import _trivy
+    from tracex.modules.findings.identity import cluster_observations
+    from tracex.modules.reviews.report_pdf import _location
+
+    report = {"Results": [{"Target": "Dockerfile", "Type": "dockerfile", "Misconfigurations": [
+        {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "FAIL",
+         "CauseMetadata": {"Provider": "Dockerfile", "Service": "general"}}]}]}
+    (observation,) = _trivy(report, {"check_ids": {"DS-0002": "trivy.dockerfile-root-user"}}).observations
+
+    assert observation["locator"] == {"path": "Dockerfile"}
+    assert _location(observation["locator"]) == "Dockerfile"
+
+    (cluster,) = cluster_observations([{**observation, "weakness_id": "WK-026"}], None)
+    assert (cluster.start_line, cluster.end_line) == (0, 0)  # zero is the span a finding with no span carries
+
+    subject = adjudicate.Subject("WK-026", tuple(cluster.observations), {"Dockerfile": 3},
+                                 frozenset({"Dockerfile"}), frozenset())
+    resolved = next(p for p in adjudicate.evaluate(subject).predicates if p.name == "locator_resolves")
+    assert resolved.state == "pass", resolved.detail

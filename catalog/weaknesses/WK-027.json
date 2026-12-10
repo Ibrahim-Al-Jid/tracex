@@ -1,0 +1,29 @@
+{
+  "id": "WK-027",
+  "name": "Container image built from or running an unpinned image tag",
+  "cwe": [
+    "CWE-1104"
+  ],
+  "family": "misconfiguration",
+  "description": "A Dockerfile FROM line or a Kubernetes container image names no tag, or names latest, so the image that runs is whatever the registry holds at that moment rather than the one that was reviewed.",
+  "evidence_predicates": [
+    "a Dockerfile or Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing FROM or image line with the line it was read from"
+  ],
+  "rule_refs": [
+    "trivy.docker-use-specific-tags",
+    "trivy.kubernetes-use-specific-tags"
+  ],
+  "capability_refs": [
+    "CAP-WK-027-dockerfile-use-specific-tags",
+    "CAP-WK-027-kubernetes-use-specific-tags"
+  ],
+  "remediation": "Name a tag other than latest on every FROM line and every container image, and move it under a policy that updates it.",
+  "limitations": [
+    "A tag other than latest is not a finding: a mutable tag such as node:20 passes, so the check says the tag is specific, not that the image is immutable.",
+    "Only the Dockerfile and the manifests are read. An image reference resolved by a deployment tool, a Helm value or a policy outside the snapshot is not seen.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ],
+  "id_note": "This id was the record catalog/weaknesses/WK-027.json deleted in e54085f9, which described a Terraform security group open to any address. That concept lives at WK-031 now. The id is deliberately reused for this concept, and an older finding that says WK-027 refers to the deleted record, not this one.",
+  "source_version": "trivy-0.77.0"
+}

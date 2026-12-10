@@ -181,11 +181,18 @@ def test_each_file_carries_the_capabilities_that_apply_to_it(env, monkeypatch): 
     assert js and "CAP-WK-002-npm-lockfile" not in js
     # A lockfile is eligible for the lockfile capability by name.
     assert "CAP-WK-002-npm-lockfile" in lock and "CAP-WK-001-express-session" not in lock
-    # A README is eligible for the generic secret check, because a key gets committed into markdown as readily as into
-    # a source file. This is a widening of what the coverage view claims and it is asserted rather than assumed: with
-    # the shipped registry there is no longer any file that no capability applies to.
+    # A README is eligible for the generic secret checks, because a key or a password-bearing connection string gets
+    # committed into markdown as readily as into a source file. This is a widening of what the coverage view claims and
+    # it is asserted rather than assumed: with the shipped registry there is no longer any file that no capability
+    # applies to.
     assert items["README.md"]["eligible_capabilities"] == ["CAP-WK-025-aws-access-token",
-                                                          "CAP-WK-025-generic-api-key"]
+                                                          "CAP-WK-025-generic-api-key",
+                                                          "CAP-WK-035-gcp-api-key",
+                                                          "CAP-WK-036-github-fine-grained-pat",
+                                                          "CAP-WK-036-github-pat",
+                                                          "CAP-WK-036-gitlab-pat",
+                                                          "CAP-WK-037-private-key",
+                                                          "CAP-WK-038-connection-uri-password"]
     # The other half of the same rule still holds: where a capability set does leave a file uncovered, the answer is an
     # empty list rather than a guess. Narrowing the table here keeps that case tested instead of letting a README stand
     # in for a file nothing covers.

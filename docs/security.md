@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 15 concepts, 30 capabilities, 5 supported capabilities.
-- 30 checks over 15 weaknesses, using 5 tools.
-- Support states: implemented 25, supported 5.
-- Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 18 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
-- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 37 CWEs named, 0 of 15 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- 40 concepts, 65 capabilities, 20 supported capabilities.
+- 65 checks over 40 weaknesses, using 7 tools.
+- Support states: implemented 45, supported 20.
+- Languages: any 8, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 51 not tied to one ecosystem.
+- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-014-django-cookie-httponly, CAP-WK-014-flask-cookie-httponly, CAP-WK-015-django-debug, CAP-WK-015-flask-debug, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token, CAP-WK-027-kubernetes-use-specific-tags, CAP-WK-033-kubernetes-no-mounted-hostpath, CAP-WK-033-kubernetes-no-privileged-containers, CAP-WK-034-kubernetes-no-auto-mount-service-token, CAP-WK-035-gcp-api-key, CAP-WK-036-github-fine-grained-pat, CAP-WK-036-github-pat, CAP-WK-036-gitlab-pat, CAP-WK-037-private-key, CAP-WK-038-connection-uri-password, CAP-WK-039-aws-s3-block-public-acls.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 40 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -176,15 +176,18 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-001-express-session | WK-001 | CWE-614 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-001-flask-cookie-secure | WK-001 | CWE-614 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-002-npm-lockfile | WK-002 | CWE-1395 | json | npm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-pnpm-lockfile | WK-002 | CWE-1395 | yaml | pnpm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-poetry-lockfile | WK-002 | CWE-1395 | toml | poetry | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-pypi-lockfile | WK-002 | CWE-1395 | text, json, toml | pypi | osv-scanner 2.7.1 | supported | yes | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-yarn-lockfile | WK-002 | CWE-1395 | yaml | yarn | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-003-npm-lifecycle-script | WK-003 | CWE-829, CWE-1104 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
 | CAP-WK-003-npm-unpinned-range | WK-003 | CWE-829, CWE-1104 | json | npm | internal-checks 3 | implemented | no | file_and_line_locator |
-| CAP-WK-014-django-cookie-httponly | WK-014 | CWE-1004 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-014-django-cookie-httponly | WK-014 | CWE-1004 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-014-express-session-httponly | WK-014 | CWE-1004 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-014-flask-cookie-httponly | WK-014 | CWE-1004 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-015-django-debug | WK-015 | CWE-215 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-014-flask-cookie-httponly | WK-014 | CWE-1004 | python | flask | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-015-django-debug | WK-015 | CWE-215 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-015-errorhandler-unconditional | WK-015 | CWE-215 | javascript, typescript | express | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-015-flask-debug | WK-015 | CWE-215 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-015-flask-debug | WK-015 | CWE-215 | python | flask | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-016-cors-any-origin-credentials | WK-016 | CWE-942 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-016-django-cors | WK-016 | CWE-942 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-016-fastify-cors | WK-016 | CWE-942 | javascript, typescript | fastify | semgrep 1.187.0 | implemented | no | file_and_line_locator |
@@ -202,6 +205,38 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-025-aws-access-token | WK-025 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
 | CAP-WK-025-generic-api-key | WK-025 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | CWE-250 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-027-dockerfile-use-specific-tags | WK-027 | CWE-1104 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-027-kubernetes-use-specific-tags | WK-027 | CWE-1104 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-028-dockerfile-remote-add | WK-028 | CWE-829 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-029-dockerfile-download-execute | WK-029 | CWE-494 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-030-aws-ecs-no-plaintext-secrets | WK-030 | CWE-798 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-030-dockerfile-do-not-pass-secrets | WK-030 | CWE-798 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-031-aws-ec2-no-public-ingress-acl | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-031-aws-ec2-no-public-ingress-sgr | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-033-kubernetes-no-mounted-hostpath | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-033-kubernetes-no-privileged-containers | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-034-kubernetes-no-auto-mount-service-token | WK-034 | CWE-522 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-035-gcp-api-key | WK-035 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-github-fine-grained-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-github-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-036-gitlab-pat | WK-036 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-038-connection-uri-password | WK-038 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
+| CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | supported | yes | file_and_line_locator |
+| CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-042-code-evaluated-from-value | WK-042 | CWE-95 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-043-sql-statement-built-strings | WK-043 | CWE-89 (#2) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-045-archive-extract-entry-paths | WK-045 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-047-exception-detail-to-client | WK-047 | CWE-209 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-048-failure-path-fails-open | WK-048 | CWE-636 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-052-request-url-outbound | WK-052 | CWE-918 (#22) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-053-csrf-exempt-route | WK-053 | CWE-352 (#3) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -224,10 +259,28 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - No limitation is recorded for this check.
 
+#### CAP-WK-002-pnpm-lockfile
+
+- Only the resolved versions are read, from the importers and packages blocks of the v9 layout and the packages block of the v6 layout.
+- A dependency listed in the importers block with no packages entry resolves to no pin, and nothing is guessed for it.
+- The advisory match is offline against the pinned OSV npm snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup.
+
+#### CAP-WK-002-poetry-lockfile
+
+- Only the [[package]] blocks are read; a constraint in pyproject.toml is not this check's question.
+- A package block that carries no version resolves to no pin, and nothing is guessed for it.
+- The advisory match is offline against the pinned OSV PyPI snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup.
+
 #### CAP-WK-002-pypi-lockfile
 
 - Uses exact versions from supported files and a pinned reviewed advisory database. No installed-environment inventory, live resolution or runtime reachability.
 - A match does not establish runtime reachability, and only the 1,727 packages in the pinned PyPI snapshot are covered.
+
+#### CAP-WK-002-yarn-lockfile
+
+- Only the lockfile's resolved versions are read, so a dependency range in package.json is not this check's question.
+- Both yarn formats are read by one reader: the v1 format and the berry format resolve to the same pins.
+- The advisory match is offline against the pinned OSV npm snapshot, so a package the snapshot does not carry produces no finding rather than a network lookup.
 
 #### CAP-WK-003-npm-lifecycle-script
 
@@ -338,7 +391,339 @@ One entry per check, as its record states it. A limitation is what the check can
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.
 - The check applies only when the snapshot holds a file named exactly Dockerfile. A Dockerfile under another name (a Containerfile, a Dockerfile.prod) is not checked: the check reports not applicable and trivy does not run, so a root user in such a file is neither reported nor counted.
 
+#### CAP-WK-027-dockerfile-use-specific-tags
+
+- Only the Dockerfile's FROM lines are read. An image digest pinning is a different question and is not this check.
+- A tag other than latest is not a finding here, so a mutable tag such as node:20 passes.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-027-kubernetes-use-specific-tags
+
+- The check reads container image fields in Kubernetes manifests. An image pulled by digest elsewhere, or a tag that moves under a policy outside the manifest, is not seen.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-028-dockerfile-remote-add
+
+- Only a file named exactly Dockerfile is read. A Containerfile, a Dockerfile.prod or a Dockerfile under another name is not read, so an ADD in one is neither reported nor counted.
+- The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.
+- The instruction is read as one logical line: a backslash continuation is joined to the line the instruction starts on, a line whose first non-space character is # is dropped, and the keyword is matched in any case. The JSON array form, ADD ["https://example.invalid/x", "/app"], is not read.
+- Flags are read in the --name=value form the builder requires for ADD, plus the bare --link. A source is remote when it carries a scheme, when it is a Git source of the form git@host:path, git:// or ssh://, or when it is a URL whose path ends in an archive suffix. A source built from a build argument or an environment variable, ADD $SOURCE /app, is not read as remote and is not reported.
+- The check does not verify pinning. A remote ADD carrying --checksum is still reported, and a remote ADD whose URL names a tag or a branch is reported the same way: the finding is that the build fetches from somewhere the build does not control, not that the fetch is unverified.
+- A finding says the instruction fetches from a remote source. It does not say the fetched content is malicious, that the build ran, or that the source is reachable.
+- The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.
+- One finding per instruction, at the line the instruction starts on. Two remote sources in one ADD are one finding, and a remote source that also appears in a RUN is not this check's finding.
+- Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record.
+
+#### CAP-WK-029-dockerfile-download-execute
+
+- Only a file named exactly Dockerfile is read. A Containerfile or a Dockerfile under another name is not read, so a download-and-run in one is neither reported nor counted.
+- The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.
+- The flow is read inside one RUN instruction: a download in one RUN and the execution of that file in a later RUN are not connected, and neither is a file downloaded during the build and run by the image's entrypoint.
+- Three shapes are read: a download piped into an interpreter, a download inside a command substitution or a process substitution handed to an interpreter, and a download to a file that the same instruction then runs. A download piped into anything the reader does not name as an interpreter - tee, xargs, a build tool, a package manager - is not reported, and neither is a file written by a shell redirect rather than by the downloader's own output flag. A downloaded file and the run of it are matched by name inside the instruction, resolved the way the downloader resolves it: a bare name and ./name are the same file, and curl -O writes the basename of the URL rather than the body to stdout.
+- The interpreters are the shells (sh, bash, dash, zsh, ash, ksh) and python, python2, python3, node, nodejs, perl, ruby and php. A download executed by anything else, or by a program the instruction builds first, is not reported.
+- The checksum gate is read only inside the same chain and before the execution, and only when the verification names the file that is run: sha256sum, sha1sum, sha512sum, md5sum, shasum and openssl dgst with a check flag, covering the file as an argument or as a path in the text piped into them. A verification made in an earlier instruction, by a script, or against a file that is then renamed does not gate anything here, and a verification that runs after the execution gates nothing either.
+- The JSON array form of RUN is not read, and neither is a heredoc. A download whose command is assembled at build time, for example through a build argument, is not recognised as a download.
+- A finding says one instruction downloads and runs in the same step. It does not say the downloaded content is malicious, that the download succeeded, or that the build ran.
+- The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.
+- Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record.
+
+#### CAP-WK-030-aws-ecs-no-plaintext-secrets
+
+- The check reads a task definition's environment entries against the secret names it knows, in Terraform as written. A secret passed in some other way, or under a name it does not know, is not reported.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-030-dockerfile-do-not-pass-secrets
+
+- The check matches the variable names it knows (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and the rest of its list) in the final build stage. A real secret under a name that list does not hold is not reported, and this capability does not claim it.
+- A secret passed through a file that the Dockerfile copies is reported by a separate condition of the same check; this fixture set does not cover it.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-031-aws-ec2-no-public-ingress-acl
+
+- The check reads network ACL rules, not security groups: a security group rule open to the world is a different check in this same capability group. A rule resolved from a variable or a module is not read.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-031-aws-ec2-no-public-ingress-sgr
+
+- The check reads security group rules for unrestricted ingress to the administrative ports it names. A rule narrowed by a variable, a module input or a rule attached at apply time is not resolved.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-033-kubernetes-no-mounted-hostpath
+
+- The check reads hostPath volumes. A volume that reaches the host through a CSI driver or a privileged sidecar is not seen here.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-033-kubernetes-no-privileged-containers
+
+- This check reads the privileged flag. hostNetwork, hostPID and hostPath are separate checks, and the hostPath one is a capability of its own in this group.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-034-kubernetes-no-auto-mount-service-token
+
+- The check reads automountServiceAccountToken from the resource's spec, which is the pod spec only for a Pod. A Deployment keeps the field under spec.template.spec, and measured on the pinned 0.77.0 binary a Deployment with the field true or false, or absent, reports nothing at all. Other workload kinds with that layout were not tested, so this capability is proved on Pods only.
+- A Deployment that mounts the service account path in a container is reported by a separate condition of the same check. That finding does not prove automount coverage, and it is not this capability's evidence.
+- The near_miss fixture, a Pod that mounts a projected service account token explicitly with automounting off, is unverified: the probe run that settled the Pod and Deployment cases did not cover it. It stays marked unverified until it runs against the pinned binary, and this capability does not earn a state on an unverified near_miss.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-035-gcp-api-key
+
+- Only the gcp-api-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- The pinned Gitleaks 8.30.1 configuration has no Azure storage account key rule, so Azure storage account keys are not detected by this capability; its azure-ad-client-secret rule matches a different credential.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+- The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it.
+
+#### CAP-WK-036-github-fine-grained-pat
+
+- Only the github-fine-grained-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+- The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it.
+
+#### CAP-WK-036-github-pat
+
+- Only the github-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+- The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it.
+
+#### CAP-WK-036-gitlab-pat
+
+- Only the gitlab-pat rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+- The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it.
+
+#### CAP-WK-037-private-key
+
+- Only the private-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.
+- Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.
+- The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it.
+
+#### CAP-WK-038-connection-uri-password
+
+- Only this rule's findings are published. Gitleaks runs its whole ruleset over the uploaded tree, so a secret any other rule finds is not a finding here: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.
+- End-to-end integration through the runner is not demonstrated in this batch. The evidence is the digest-matched 8.30.1 binary run standalone over the fixtures, with thirteen schemes and eleven quiet shapes. The runner refuses a run whose covered checks ship different gitleaks.toml digests (config_conflict); running one run per distinct config is a change on their side, and until it lands this is standalone scanner evidence. Update (10 December 2026): the static stage now groups the covered checks by config digest and runs the tool once per group, so the config_conflict refusal this limitation described survives only in the single-invocation view, and the fixture suite exercises the grouped path end to end.
+- The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a URI removed from the tree before upload is not seen.
+- The rule reads the schemes it names: postgres and postgresql, mysql and mariadb, mongodb and mongodb+srv, redis and rediss, amqp and amqps, mssql and oracle. A URI in another scheme, a JDBC connection string, a key-value pair written as separate fields (host, user, password) and a password handed to a client as an argument are not read.
+- A value the rule treats as a placeholder, an interpolation or a reference is not reported: a value that begins with $, <, {, ( or %, a value that is one of the documented placeholder words (password, passwd, pwd, pass, secret, changeme, example, dummy, placeholder, redacted, todo, fixme, your-password, my-password), a run of one repeated character, and a value that names an environment lookup (os.environ, getenv, process.env, ${...}, %(...), a double underscore).
+- The repository's own secret scan uses the root .gitleaks.toml, which allowlists each synthetic fixture value by an exact anchored entry, one per value. Those entries are for the fixtures and never for a shape: no path is exempted for this rule, and the allowlist does not widen. The fixture literals themselves are obviously fabricated (the S3cr3t-XX-N shape), so none of them can be mistaken for a live credential once the allowlist entry is removed.
+- Gitleaks skips lock files by a built-in path allowlist, so a connection URI in package-lock.json, yarn.lock or go.sum is never reported by this check.
+- A match says a URI of this shape carries a string in the password position. It does not prove the credential is live, that it grants access to anything, or that the value is not a placeholder the allowlist did not name.
+- The value is never carried into a finding, a report or a log: only the path, the line and the rule are, and the tool runs with --redact as the second lock on that door.
+
+#### CAP-WK-039-aws-s3-block-public-acls
+
+- This check reads block_public_acls only. The other three settings of the same resource are read by checks this capability does not ship, so a bucket with one of them off is not a finding here.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-039-aws-s3-no-public-access-with-acl
+
+- The check reads the bucket ACL as written. A bucket made public by a policy, or by an account-level setting outside the Terraform, is not seen by this check.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-041-shell-command-built-string
+
+- The flow is proved inside one function body. Request data that reaches the command through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed, and the check says nothing about it either way.
+- Sources are the handler's own parameters, a read of a request property, and a local assigned from either in the same body. Data that arrives through a framework hook, a decorator, a thread or a queue is not seen.
+- A command passed as an argument list with no shell is still a sink when request data reaches it: the check reports the flow, not the absence of shell=True, and quoting or allow-listing the value is what makes it safe.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/undecorated_request_property.py reads a request property, both build the same command and call the same sink as the positive, and the check reports nothing on either.
+- A request property read through a method other than get is not a source, so request.args.getlist("x") and request.args.to_dict()["x"] are not followed; the property itself and its get call are.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+
+#### CAP-WK-042-code-evaluated-from-value
+
+- A code object built by compile() and executed later in the same function is not followed, because the value reaches the second call as a call's result.
+- A value that reaches eval through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.
+- A call whose bare name is eval or exec is a sink whatever object it belongs to, so a method of either name on an unrelated object is reported too.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/call_result.py evaluates a call's result, and the check reports nothing on either.
+
+#### CAP-WK-043-sql-statement-built-strings
+
+- Only the statement argument is examined. A value passed as a bound parameter is not a flow, which is the safe form.
+- A statement executed through an object not named cursor, as in session.execute(...), is not reported.
+- A value that reaches the statement through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/call_result_statement.py executes a statement that is a call's result, and the check reports nothing on either.
+
+#### CAP-WK-044-html-response-unencoded
+
+- Contextual encoding is read as an escaper from the concept's list. A value encoded by a helper the handler calls, or by the template engine because it was passed as a variable, is not seen as a flow either way.
+- A value that reaches the response through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.
+- A response that is not HTML is not a sink: a JSON response built with JsonResponse is not reported, because the value is data there rather than markup.
+- A call whose bare name is HttpResponse or Response is a sink whatever object it belongs to.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/json_response.py puts it in a JSON response, where it is data, and the check reports nothing on either.
+
+#### CAP-WK-045-archive-extract-entry-paths
+
+- The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it. A check written without one of those calls, such as a prefix test or a search for a parent-directory segment, is not read as a check and the extraction is still reported.
+- The result has to gate the extraction: the branch that fails must leave the block before the extraction runs, or the extraction must sit inside the branch that passed. A check that only logs, or that raises after the extraction has run, does not count.
+- A check in a same-file helper counts only when the helper returns the containment result, the handler branches on that result, and the helper closes over the destination the extraction writes into: the comparison is the expression, so a helper that receives the destination as a differently named parameter of its own is not read as naming it, and the extraction that helper guards is reported. The helper is read one level deep, so a helper that calls another helper, or one in another file, is not followed and the extraction it guards is reported. The comparison is textual, so a helper whose parameter carries the same name as the destination expression is read as naming the destination and the extraction stays quiet: that is a coincidence of names rather than a link the predicate understands.
+- Normalising an entry path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding.
+- The check has to name the directory the extraction writes into, compared as the expression: a name is read as what the handler assigned it to, so the destination written as a name in one place and as the expression it holds in another is one directory and counts. A check against a different directory is not read as a check and the extraction is reported, and so is a check against a directory the destination path is built from: a guard on BASE where the extraction writes into os.path.join(BASE, "uploads") is reported, because containment in a directory above the destination does not keep an entry inside the destination.
+- The receiver has to be the archive. An extraction counts when it is called on the object a listing call was made on, or on one built from an archive class this record names - ZipFile, zipfile.ZipFile, TarFile, tarfile.TarFile and tarfile.open. The construction is followed whether it is assigned to a name, bound by a with statement, or used inline as the receiver of the extraction or of a listing. The price of that rule, stated plainly: a handler that receives an archive as a parameter and extracts it without ever listing it, def unpack(archive): archive.extractall(dest), is not reported, because the source does not say the parameter is an archive. That is a false negative on a real shape, accepted in exchange for not reporting every object's extract or extractall.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py writes the archive's entries from a plain function, and near_miss/constant_member.py extracts a member it names itself, and the check reports nothing on either.
+
+#### CAP-WK-046-upload-served-scriptable-ext
+
+- The check reads a destination as served when it names one of the directory names the concept lists, as an identifier or as a segment of a string literal. A served directory named some other way is not recognised, and a directory in the list that this application does not serve is read as served, so the finding says the shape is there rather than that the directory is reachable.
+- The check does not know whether the server executes the extension. The list is the concept's, and an extension a particular server would not run is still reported.
+- An extension check is recognised when it compares the saved name's extension against an allow-list, by a membership test or an endswith test over literal extensions, and that check has to gate the save. A check written another way, or made by a validator the framework runs before the handler, is not seen, so an upload that is checked elsewhere is still reported.
+- A check that only logs, or that runs after the save, does not count.
+- The save is recognised by the call names the concept lists; a write through a library this rule does not name is not seen.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/not_served.py saves under the request's name into a directory that is not served, and near_miss/harmless_extension.py writes a name the handler chose with an extension a server does not execute, and the check reports nothing on either.
+
+#### CAP-WK-047-exception-detail-to-client
+
+- The detail is read from two places: the name an except clause binds, and the calls that format a traceback or an exception - traceback.format_exc, format_exception, format_exception_only, format_tb, format_stack and sys.exc_info. A detail the handler receives another way, such as an error object returned by a call, is not followed.
+- The value has to reach what the handler returns, directly or through the response calls the concept names. A detail passed through a call the rule does not name, such as a template renderer or a helper, ends the flow there and is not reported.
+- A detail written to a log, or re-raised for the framework to handle, is not a leak and is not reported. That is the safe form the fixed and near-miss fixtures pin.
+- The check does not read the framework's own error handling: a handler that lets the exception escape, and an application that returns debug pages because of a configuration flag, are outside what this rule reads.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads, so a detail it returns is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are that rule's evidence, named for it: near_miss/re_raised.py catches the failure and raises it on, leaving the response to the framework, and the fixed fixture logs the detail and returns the handler's own message, and the check reports nothing on either.
+
+#### CAP-WK-048-failure-path-fails-open
+
+- The check reports a pair the source shows: an authorisation call inside a try, a failure branch that does not deny, and a statement after the try that answers the request or changes state. It does not follow the exception, and it does not claim a value reaches anything - the claim is that the failure of the check permits the work.
+- The failure branch is read as denying when it leaves the block (raise, return, continue, break), calls a deny (abort, redirect, send_error and the names the concept lists), or sets a name that the statement after the try gates on with a branch that leaves the block. A branch that denies some other way - a decorator, a flag read in a later function, a framework handler - is not read, and the failure is reported.
+- One statement after the try is read. Where the permitted work comes later in the handler, or after an if the source does not settle, the failure is not reported. That is a false negative on a real shape, chosen so the finding is never a guess.
+- A try whose body holds no authorisation call the concept names is not this shape. An authorisation decision written as a comparison rather than a call, such as a role compared inline, is not read.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are that rule's evidence, named for it: near_miss/flag_gate.py denies through a flag the next statement refuses on, and near_miss/unrelated_try.py wraps a parse rather than an authorisation check, and the check reports nothing on either.
+
+#### CAP-WK-049-request-path-built-filename
+
+- A containment check is recognised in the forms the concept names: a prefix test, a relative-to test, a common-path test, and a membership test against an allow-list, and it has to gate the read. A prefix test counts only when it is applied to the normalised path, the value after realpath, resolve, abspath or normpath, because the same test on the joined but unnormalised path proves nothing: a parent-directory segment passes it. A guard written in a form this list does not name, such as a custom is_safe_path helper, is not read as a check, and an unrecognised guard form can still produce a finding.
+- The result has to gate the read: the branch that fails must leave the block before the read runs, or the read must sit inside the branch that passed. A check that only logs, or that runs after the read, does not count.
+- Normalising a path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding on their own.
+- The check does not know whether the directory the path is joined to is the one the guard compares against, so a guard that compares against a different directory still reads as a check.
+- A path built by a call this rule does not name is not followed, so a read of it is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/basename.py takes the directory part off the request's name before reading it, and near_miss/constant.py reads a file the handler names itself, and the check reports nothing on either.
+
+#### CAP-WK-050-unsafe-object-loader-untrusted
+
+- The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.
+- The safe forms are named here so a reader can see exactly which spellings are treated as safe and which are not: a yaml.load call whose Loader argument names SafeLoader, CSafeLoader or BaseLoader, by keyword or in the position older yaml versions used, is not reported. FullLoader and UnsafeLoader are not safe and are reported, a yaml.load call that names no loader is reported, and yaml.safe_load is not one of the loader calls this rule reads at all.
+- The source is the request's body: a property of the request object (data, form, files, values, json, args, query, params, body, stream, GET, POST), or a method on it that returns the body (get_data, get_json, read, readlines, readline, getvalue), carried through a decode or a decompress call the concept lists (base64, urlsafe base64, zlib/gzip decompress, unhexlify, unquote, bytes, bytearray, and the text codecs). Bytes taken through a call this rule does not list are not followed, so a loader fed by an unlisted transform is not reported.
+- The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.
+- A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+
+#### CAP-WK-051-authz-from-client-role
+
+- The claim is the one the concept record states: a role, permission or privilege value from the request reaches an authorization comparison, so the decision depends on a caller-supplied value. The check establishes that a request-derived value reaches a comparison that gates a privileged action. It does not establish that this is the only authorization decision in the handler, and it does not model authorization performed by a framework decorator, a middleware or a policy layer outside the handler body.
+- A privilege value bound directly to a route or framework parameter is not reported in this version, because handler parameters are not seeded as caller data. That is a known gap in this version, not evidence that the form is safe.
+- The comparison is read only inside a route handler, and only when the compared value comes from the request: a property of the request object, a header or cookie read from it, or a name assigned from one of those. The server-side counterpart - a role read from the session, a token or the authenticated user - is the safe form and is not reported.
+- The branch the comparison opens has to perform an action the concept lists. A comparison whose branch renders a page or reads a record is not reported, so an authorization check that only gates a read is not the finding.
+- The comparison is recognised in the shapes a decision is written in: equality or inequality, a membership test, a truthiness test on the request value, and a call that takes the request value as its argument. A decision written another way is not read as a decision.
+- The test has to speak of a role, a permission or a privilege, by a name or a string literal that says so. A request-supplied value compared against a constant under a name that does not say so is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are the evidence for the narrowing, named for it: near_miss/renders.py compares a request role in a branch that only renders a page, and near_miss/not_a_role.py compares a request value that is a sort order, and the check reports nothing on either.
+
+#### CAP-WK-052-request-url-outbound
+
+- The check reads the URL argument and only that: the first positional argument of the outbound call. A request value passed beside the URL - a query parameter, a body, a header - is not a flow, because the request does not choose where the call goes.
+- A host allow-list gates the call and the finding is not reported. The gate is the one the upload-path concept reads, applied to the host: a membership test against an allow-list, by a name that says allow-list or by a collection of literal hosts, and the branch that fails has to leave the block before the call, or the call has to sit inside the branch that passed. The check also has to be made on the host of the URL this call is handed: what each side is read from is followed through the handler's assignments and through a call's arguments, so the host taken off a URL counts as the URL, and the call is gated only when the tested host and the call's URL are read from the same place.
+- A check on a different value gates nothing, and the call is reported. A handler that allow-lists one request value's host and then calls out with a different request value is reported, because the check never looked at the destination; so is a handler whose allow-list is tested against a constant while the call uses a request value. A scheme check, a path check and a length check are the same case: they test something other than the destination's host, and the suite pins the other-value case beside the scheme case.
+- An allow-list check the rule cannot tie to the call is not read: a validator the framework runs before the handler, a decorator, or a check made in another function does not gate anything here, so a URL checked that way is still reported.
+- The outbound calls are the ones the concept names: the requests and httpx verb functions, urllib.request.urlopen, urllib.request.Request and urlretrieve. A call issued through a session object, session.get(...), is not read, because a bare get would match any object that happens to have that method; and requests.request(method, url) is not read, because its URL is the second argument rather than the first.
+- A URL built by a call this rule does not name is not followed, so a destination assembled by an unlisted helper is not reported.
+- The check does not know whether the destination is internal. A URL taken from the request that passes no host check is reported whether it points inside the network or at a public service.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- The fixtures, one at a time: positive/app.py fetches the URL the request named and reports; positive/scheme_only.py checks the URL's scheme only and reports; clean/app.py answers from a value it holds, makes no outbound call, and reports nothing; fixed/app.py is positive/app.py with the host of that same URL checked against an allow-list before the call, and reports nothing; near_miss/table.py lets the request pick a key out of a fixed table and calls out to the URL the table holds, and reports nothing.
+- positive/scheme_only.py sits beside the positive rather than in the near-miss set, and that is a conflict with this catalogue's convention worth stating: a near-miss fixture is a shape the check must stay quiet on, and a scheme check is a shape it must report, so there is no honest near-miss slot for it. It is pinned as a reporting case instead, in the slot the catalogue does support.
+
+#### CAP-WK-053-csrf-exempt-route
+
+- The claim is a conjunction, and both halves are read from the same file: the file has to show the CSRF protection switched on, and it has to show a state-changing route exempted from it. The scan hands this check one file at a time, so an application that declares its middleware in settings.py and its views in another module is not reported. That is a false negative on the common Django shape, not a possibility.
+- The protection is read from module-level statements in four shapes: a CSRFProtect(app) call, the same call assigned to a name so the extension can be used - csrf = CSRFProtect(app), which is the form every application that exempts a route through the handle writes - an assignment to one of the settings the concept names, WTF_CSRF_ENABLED or CSRF_ENABLED, as a name or as an app config key, and a middleware list naming django.middleware.csrf.CsrfViewMiddleware. A setting assigned inside a function is not read, and a protection switched on by a framework default with nothing in the file to say so is not read either, so those applications are reported as nothing rather than as protected.
+- A setting switched off outright wins over any of the four shapes: a file that assigns False to one of the protection settings is read as unprotected whatever else it contains, and a route exempted there is not reported, because there is no protection for the route to be exempted from.
+- An exemption is read in two forms: a decorator on the route whose name chain names csrf and ends in exempt, and the module-level call that registers the route by name. An exemption written as a middleware exclusion list, a settings entry, a URL-table option or a call made in another module is not read. A bare exempt decorator is not read either, because any decorator could carry that name.
+- The check does not verify whether an exempted route is protected another way. An exempt webhook that verifies a shared secret, and an exempt API endpoint that authenticates a bearer token, are both reported: the rule reads the exemption, not the protections around it.
+- A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A route that does neither is read as read-only and is not reported, which is a false negative on a view that accepts a write without ever testing the method.
+- A route is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route), or by carrying the exemption itself, which is the only marker a Django view has. A view registered by a router object, a URL table or a DRF @api_view is not read, so an exemption on one is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- The fixtures, one at a time: positive/app.py switches the protection on with csrf = CSRFProtect(app) and exempts a POST route through that handle, and reports; fixed/app.py is the same module with the exemption decorator removed and nothing else changed, and reports nothing; clean/app.py never switches the protection on and exempts nothing, and reports nothing; near_miss/read_only.py exempts a route that accepts no state-changing method, and reports nothing; near_miss/disabled_globally.py exempts a state-changing route in a file that switches the protection off, and reports nothing; near_miss/split_configuration.py exempts a state-changing route in a file that never mentions the protection, which is the split-configuration false negative stated above, and reports nothing.
+
 <!-- /generated: coverage-matrix -->
+
+## What a reviewed check can read inside the sandbox
+
+A reviewed check runs in a namespace that holds the snapshot, an output directory, the pinned tool, and the files the
+check's own record says it needs. Everything it reads is bound read-only; nothing in the namespace is the worker's
+credentials or its network.
+
+The files a check's own code is made of are bound from the check's record in `catalog/tools/`. The record names the module
+the check starts from (`derive_ro_binds`, for the flow checks `sandbox/checks/flow_checks.py`), and the list of binds is
+computed when the registry loads from what that module imports from its own folder, transitively and sorted. Two
+consequences a reader should rely on:
+
+- **Only files under `sandbox/checks` are ever bound this way.** The entry module's own folder is the whole reach of the
+  derivation, so a predicate module added beside the others is bound and a path outside that folder is not.
+- **A request cannot widen the list.** The binds come from the reviewed record, read again by the runner in
+  `sandbox/runner/runner.py` before it mounts anything. A run request carries the targets to scan, never the mounts, so a
+  caller has no field in which to ask for another file.
+
+At the current head the flow checks bind eight files: `sandbox/checks/flow_checks.py` and the seven modules beside it
+(`authz_role.py`, `entry_guard.py`, `file_read.py`, `object_loader.py`, `route_sink.py`, `upload_path.py`,
+`value_flow.py`). The internal checks bind one, `sandbox/checks/internal_checks.py`. The other tools bind no code at all:
+semgrep, gitleaks and trivy read the rule packs the dispatcher mounts, and osv-scanner reads the pinned advisory snapshot
+at `catalog/advisories/osv-snapshot`.
+
+The list is derived rather than written out because a hand-written one fails quietly in the worst way: a new predicate
+module lands, the record still names the old files, the check dies at import, and the run reports the check as a tool
+failure instead of reporting a finding. That is what happened when WK-046's predicate arrived. A test holds the runner's
+derivation and the registry's to the same answer, so the two cannot drift apart.
+
+
+## What a catalogue change regenerates
+
+Four things are generated from the registry, and a change to a check's record, its rules or its fixtures makes all four
+stale at once. They are regenerated in this order, and every one of them has a check that fails when it is skipped:
+
+1. **The registry baseline**, `backend/tests/fixtures/registry-baseline.json`, with
+   `python -m tests.registry_fingerprint` from `backend/`. It pins the digest of every check the catalogue holds, so a
+   record edited without it leaves the next reader comparing against a fingerprint of a tree that no longer exists.
+2. **Both end-to-end expectation maps**, `NO_JAVASCRIPT_EXPECTED` in `backend/tests/test_rule_packs_e2e.py` and
+   `POSITIVE_FIXTURE_EXECUTED_EXEMPT` in `backend/tests/test_e2e_expectations_cover_the_catalogue.py`. Each new capability
+   is named in both, with the state it actually reports on that tree and not the state of the row above it, because
+   `executed`, `not_applicable` and `skipped` are different claims about the same tree.
+3. **This page**, with `python scripts/generate_coverage_matrix.py`. `--check` fails when the generated section and the
+   registry disagree.
+4. **The public frontend projection**, `frontend/src/generated/security-catalog.ts`, with
+   `node frontend/scripts/generate-security-catalog.mjs`. Its `--check` runs both as the `security-catalog` job and inside
+   the web suite, so a stale projection is two red jobs rather than one.
+
+Three of the four have been missed at least once in this phase, which is why the order is written down rather than
+remembered: the baseline once, the expectation maps twice, and the frontend projection for three heads in a row, where it
+went stale silently because nothing in the local suites regenerates it.
+
+
+## What the fixture kinds mean
+
+Every check folder carries the same four trees, and the state a capability may claim is earned from them rather than
+declared:
+
+- `positive/` is a tree the check must report on. **Every Python file in it has to produce exactly one finding**, so a
+  concept with more than one reporting shape carries more than one file here rather than folding both shapes into one file
+  and one count. `sandbox/tests/test_flow_checks.py` holds the reporting set to the file set for that reason.
+- `fixed/` is the positive tree with the problem corrected, and the check must report nothing on it. When the positive tree
+  holds more than one reporting shape, **every one of those shapes is corrected here**, because a fixed tree that corrects
+  only the first shape proves the concept is fixable for one shape and says nothing about the others.
+- `near_miss/` is a tree that looks like the problem and is not, and `clean/` is a tree with nothing to report. The check
+  must stay quiet on both. A shape the check must report cannot live in either, which is why an insufficient guard, such as
+  a scheme check on an outbound URL, is a second file under `positive/` and not a near miss.
+
+A concept that reports on one file per shape also reports once per shape in a repository scan, so a concept with two
+reporting shapes adds two findings to a scan of the fixture tree. The count is a consequence of the shapes, not a target.
 
 ## Tool and capability coverage
 

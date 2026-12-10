@@ -1,8 +1,8 @@
 """A coverage record says which config file shaped the check's verdict, or that none did.
 
-The dispatcher resolves a tool's config against the checks that declare it and refuses rather than falling back to a
-shared path. This is the other half of that guarantee: the resolution is written where a reader of a report can see it,
-because a digest of a pack cannot be read back into a path.
+The dispatcher resolves a tool's config per check that declares it and refuses rather than falling back to a shared
+path. This is the other half of that guarantee: the resolution is written where a reader of a report can see it,
+because a digest of a pack cannot be read back into a path. A check ships its own copy, so the map is keyed by check.
 
 NULL means the check's tool reads no config file. It is not "not recorded": a row written before the column existed is
 the only other thing NULL can mean, and those rows are not backfilled with a path nobody can prove.
@@ -23,23 +23,24 @@ CONFIG = "catalog/checks/CAP-WK-025-aws-access-token/rules/gitleaks.toml"
 
 
 def test_a_check_whose_tool_runs_with_a_config_carries_its_path() -> None:
-    records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"}, tool_configs={"semgrep": CONFIG})
+    records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"}, tool_configs={CAP["id"]: CONFIG})
     assert [r.config_path for r in records] == [CONFIG]
 
 
 def test_a_check_whose_tool_reads_no_config_carries_none() -> None:
     records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"})
     assert [r.config_path for r in records] == [None]
-    # A tool that is not the one with a config does not pick one up by accident.
-    records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"}, tool_configs={"gitleaks": CONFIG})
+    # A config recorded for another check does not attach to this one by accident.
+    records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"},
+                               tool_configs={"CAP-WK-025-aws-access-token": CONFIG})
     assert [r.config_path for r in records] == [None]
 
 
-def test_the_path_is_recorded_per_check_and_only_for_the_tool_that_resolved_it() -> None:
-    """Two checks, two tools, one config: the record follows the tool, not the run."""
-    other = dict(CAP, id="CAP-WK-001-express-session-copy", rule_id=CAP["rule_id"], tool_id="osv-scanner")
+def test_the_path_is_recorded_per_check_and_only_for_the_check_that_shipped_it() -> None:
+    """Two checks, one config: the record follows the check that ran under it, not the tool or the run."""
+    other = dict(CAP, id="CAP-WK-001-express-session-copy", rule_id=CAP["rule_id"])
     records = compute_coverage({CAP["id"]: CAP, other["id"]: other}, FILES, {"app.js"},
-                               tool_configs={"semgrep": CONFIG})
+                               tool_configs={CAP["id"]: CONFIG})
     by_id = {r.check_id: r for r in records}
     assert by_id[CAP["id"]].config_path == CONFIG
     assert by_id[other["id"]].config_path is None
@@ -47,7 +48,7 @@ def test_the_path_is_recorded_per_check_and_only_for_the_tool_that_resolved_it()
 
 def test_a_framework_record_never_carries_a_config() -> None:
     records = compute_coverage({CAP["id"]: CAP}, FILES, {"app.js"}, modules={"koa"},
-                               tool_configs={"semgrep": CONFIG})
+                               tool_configs={CAP["id"]: CONFIG})
     framework = [r for r in records if r.check_id.startswith("framework:")]
     assert framework and all(r.config_path is None for r in framework)
 

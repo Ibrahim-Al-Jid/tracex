@@ -1,0 +1,41 @@
+{
+  "id": "CAP-WK-037-private-key",
+  "version": "1",
+  "weakness_id": "WK-037",
+  "languages": [
+    "any"
+  ],
+  "frameworks": [
+    "any"
+  ],
+  "tool_id": "gitleaks",
+  "tool_version": "8.30.1",
+  "rules": {
+    "gitleaks.toml": "sha256:606433a837da8b45b3bcf0946e43c4c2da8191c9c2ddc00075caccf45c5bc62e"
+  },
+  "rule_id": "gitleaks.private-key",
+  "applicability": {
+    "when_missing": {
+      "state": "skipped",
+      "reason": "the uploaded source has no files to scan"
+    }
+  },
+  "support_state": "supported",
+  "evidence_requirements": [
+    "secret_path_rule_and_line_never_the_value"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "partial": "fixtures/partial",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "Only the private-key rule's findings are published. Gitleaks runs its whole default ruleset over the uploaded tree, so a secret any other rule finds is not a finding: it is counted and named in the report's limitations, the run is reported as partial, and nothing about it is reviewed.",
+    "The scan reads the uploaded tree, not its history (gitleaks runs with --no-git), so a credential removed from the tree before upload is not seen.",
+    "Structurally valid means the value matches the rule's pattern, passes the rule's entropy floor, and is not a placeholder (example, changeme, dummy, xxxx, <your-key>, one repeated character, or a value from the fixture's own README). The provider is never contacted and the value is never decoded or used.",
+    "The rule id is one of the 222 rules the pinned Gitleaks 8.30.1 default config carries, read out of the pinned binary by tools/extract_gitleaks_config.py into catalog/advisories/gitleaks-config/8.30.1.toml (binary sha256 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509, config sha256 e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf). A rule the register does not hold cannot be named by a capability, and the count is cited from the file rather than from a summary of it."
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-10-phase5-promotion-scans.md"
+}

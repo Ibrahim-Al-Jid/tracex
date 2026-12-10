@@ -55,3 +55,57 @@ def test_a_stray_file_in_the_fixtures_directory_is_an_error(tmp_path: Path) -> N
     (folder / "fixtures" / "stray.txt").write_text("notes\n", encoding="utf-8")
     reg = load_registry(tmp_path)
     assert reg.errors == ["CAP-WK-001-test: fixtures/stray.txt is not declared in check.json"], reg.errors
+
+
+def _shared_tree(root: Path, name: str = "dockerfile") -> Path:
+    """The shared clean tree for a format, with one file in it."""
+    tree_dir = root / "catalog" / "fixtures" / "clean" / name
+    tree_dir.mkdir(parents=True)
+    (tree_dir / "Dockerfile").write_text("FROM node:20.11.1\nUSER node\n", encoding="utf-8")
+    return tree_dir
+
+
+def _declare(folder: Path, kind: str, value: str) -> None:
+    record = json.loads((folder / "check.json").read_text(encoding="utf-8"))
+    record["fixtures"][kind] = value
+    (folder / "check.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+
+def test_a_clean_fixture_may_be_the_shared_clean_tree_for_its_format(tmp_path: Path) -> None:
+    """Clean is the format's tree, not the check's own claim, so a capability points at it instead of copying it."""
+    folder = tree(tmp_path)
+    _shared_tree(tmp_path)
+    (folder / "fixtures" / "clean" / "app.js").unlink()
+    (folder / "fixtures" / "clean").rmdir()
+    _declare(folder, "clean", "catalog/fixtures/clean/dockerfile")
+    reg = load_registry(tmp_path)
+    assert not [error for error in reg.errors if "clean" in error], reg.errors
+
+
+def test_only_the_clean_fixture_may_be_the_shared_tree(tmp_path: Path) -> None:
+    folder = tree(tmp_path)
+    _shared_tree(tmp_path)
+    _declare(folder, "positive", "catalog/fixtures/clean/dockerfile")
+    reg = load_registry(tmp_path)
+    assert any("positive fixture" in error and "is outside the check folder" in error for error in reg.errors), reg.errors
+
+
+def test_a_clean_fixture_outside_the_folder_that_is_not_the_shared_tree_is_refused(tmp_path: Path) -> None:
+    folder = tree(tmp_path)
+    elsewhere = tmp_path / "catalog" / "fixtures" / "other" / "clean"
+    elsewhere.mkdir(parents=True)
+    (elsewhere / "app.js").write_text("const app = 4;\n", encoding="utf-8")
+    _declare(folder, "clean", "catalog/fixtures/other/clean")
+    reg = load_registry(tmp_path)
+    assert any("clean fixture" in error and "is outside the check folder" in error for error in reg.errors), reg.errors
+
+
+def test_a_shared_clean_tree_with_no_files_is_refused(tmp_path: Path) -> None:
+    folder = tree(tmp_path)
+    empty = tmp_path / "catalog" / "fixtures" / "clean" / "dockerfile"
+    empty.mkdir(parents=True)
+    (folder / "fixtures" / "clean" / "app.js").unlink()
+    (folder / "fixtures" / "clean").rmdir()
+    _declare(folder, "clean", "catalog/fixtures/clean/dockerfile")
+    reg = load_registry(tmp_path)
+    assert any("a shared clean tree with no files in it" in error for error in reg.errors), reg.errors

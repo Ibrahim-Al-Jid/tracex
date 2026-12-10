@@ -41,6 +41,10 @@ class ToolOutput:
     scanned: list[str]
     reported: int
     exclusions: list[Exclusion] = field(default_factory=list)
+    # The check ids the tool reported on at all, passed or failed. Empty when a tool does not report per check, which
+    # is every tool but trivy: a check nobody reported is not evidence of a clean file, so coverage can only say
+    # "not observed" for a tool that names the checks it evaluated.
+    checks_seen: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         excluded = sum(exclusion.count for exclusion in self.exclusions)

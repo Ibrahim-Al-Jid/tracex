@@ -34,16 +34,22 @@ def test_the_baseline_covers_every_check_and_rule() -> None:
     reg = load_registry()
     assert set(base["checks"]) == set(reg.capabilities)
     assert set(base["rules"]) == set(reg.rules)
-    assert len(base["checks"]) == 30  # 22 before WK-025 and WK-026, 25 before the Python family; the number is exact on purpose
+    # No count here. A number of checks is a set that changes whenever the catalogue does, so it fails on the addition
+    # it was meant to notice and then has to be edited by whoever adds a check; the set equality above already catches
+    # an addition, and a removal, on its own.
 
 
 def test_every_check_names_a_rule_file_of_its_own() -> None:
     base = _baseline()
+    reg = load_registry()
     for cid, check in base["checks"].items():
         assert check["rule_id"] in base["rules"], f"{cid} names a rule the registry does not define"
         if base["rules"][check["rule_id"]]["builtin"]:
-            # The tool definition is this rule's declaration: there is no rule file of its own to carry.
-            assert check["tool_id"] in {"internal-checks", "osv-scanner", "gitleaks", "trivy"}, cid  # tools whose rules are built in
+            # The tool definition is this rule's declaration: there is no rule file of its own to carry. Which tools
+            # work that way is read from the tool records rather than listed here, so a tool that starts carrying its
+            # rules in its own record never has to edit this test to say so.
+            assert check["rule_id"] in reg.tools[check["tool_id"]].get("builtin_rules", {}), (
+                f"{cid} carries a built-in rule its tool record does not declare")
             assert not check["rule_files"], cid
         else:
             assert check["rule_files"], f"{cid} carries no rule file"

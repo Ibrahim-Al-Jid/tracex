@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-039-aws-s3-no-public-access-with-acl",
+  "version": "1",
+  "weakness_id": "WK-039",
+  "languages": [
+    "terraform"
+  ],
+  "frameworks": [
+    "terraform"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.aws-s3-no-public-access-with-acl",
+  "trivy_check_id": "AWS-0092",
+  "applicability": {
+    "requires_languages": [
+      "terraform"
+    ],
+    "not_applicable_reason": "no Terraform file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/terraform",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reads the bucket ACL as written. A bucket made public by a policy, or by an account-level setting outside the Terraform, is not seen by this check.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

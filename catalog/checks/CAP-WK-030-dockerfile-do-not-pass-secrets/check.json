@@ -1,0 +1,39 @@
+{
+  "id": "CAP-WK-030-dockerfile-do-not-pass-secrets",
+  "version": "1",
+  "weakness_id": "WK-030",
+  "languages": [
+    "dockerfile"
+  ],
+  "frameworks": [
+    "docker"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.docker-do-not-pass-secrets",
+  "trivy_check_id": "DS-0031",
+  "applicability": {
+    "requires_any_file_named": [
+      "Dockerfile"
+    ],
+    "not_applicable_reason": "no Dockerfile in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/dockerfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check matches the variable names it knows (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and the rest of its list) in the final build stage. A real secret under a name that list does not hold is not reported, and this capability does not claim it.",
+    "A secret passed through a file that the Dockerfile copies is reported by a separate condition of the same check; this fixture set does not cover it.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

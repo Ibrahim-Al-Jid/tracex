@@ -152,7 +152,8 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     pool_calls, pool_tokens = shares.reviewer_pool()
     final: dict[str, validation.Decision] = dict(first)
     todo = sorted((cl for cl in clusters if validation.needs_reviewer(first[cl.fingerprint])),
-                  key=lambda cl: (subjects[cl.fingerprint].origin != "agent", cl.weakness_id, cl.path, cl.start_line, cl.fingerprint))
+                  key=lambda cl: (subjects[cl.fingerprint].origin != "agent", cl.weakness_id, cl.path, cl.start_line,
+                                   cl.fingerprint))
     if not todo:
         return final, [AgentRecord(REVIEWER_ID, "skipped", "no_unresolved_candidates", "skipped")], [], False, False
     if specialists_unavailable:  # the model could not be reached for any specialist: the reviewer has no model either

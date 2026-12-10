@@ -9,6 +9,24 @@ recorded.
 6 December 2026 the product owner promoted one capability, so one family can now reach E3 and the rest still cannot.
 This page records which one moved, why that one, and what is still outstanding.
 
+## Evidence for new promotions
+
+The original five capabilities earned support under the step-zero bar. Each later promotion records the positive,
+clean, fixed and near-miss fixtures, a completed scan with reviewed input for each, and the capability's own finding on
+its positive. A supported capability must publish that finding as `validated` at E3. The fixed, clean and near-miss
+scans must remain quiet for the check. The recorded near-miss corpus row must show zero findings for its own weakness.
+
+Where the pinned OWASP Python corpus has cases for the weakness's CWE, the record cites that category and its measured
+counts. This is an external measurement, not a substitute for the capability's own fixture proof. Where OWASP has no
+cases, the record lists no OWASP categories and uses the fixture proofs and measured near-miss corpus. An unrelated
+benchmark number does not count as evidence.
+
+## 10 December 2026: Phase 5 promotion pass
+
+Fifteen more capabilities now publish `validated` findings, bringing the total to twenty. The
+[run record](../records/live-runs/2026-12-10-phase5-promotion-scans.md) lists all fifteen and links the exact fixture
+and corpus proof for each. The original five and their earlier evidence are recorded below.
+
 ## What moved
 
 `CAP-WK-001-express-session` went from `implemented` to `supported` (`catalog/checks/CAP-WK-001-express-session/check.json`).

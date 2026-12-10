@@ -1,0 +1,27 @@
+{
+  "id": "WK-044",
+  "name": "HTML response built from request data without contextual encoding",
+  "cwe": [
+    "CWE-79"
+  ],
+  "family": "injection",
+  "description": "A route handler builds an HTML response out of request data without encoding it for the context it lands in, so the request decides what the page contains. The predicate proves the value reaches the response construction inside one function.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+    "the flow check reported the call the request data reached, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.html-response-unencoded"
+  ],
+  "capability_refs": [
+    "CAP-WK-044-html-response-unencoded"
+  ],
+  "remediation": "Encode the value for the context it is placed in before it goes into the response: escape it as HTML text with the framework's escaper, or render it through a template that escapes it. Never build an HTML response by joining request data.",
+  "limitations": [
+    "Contextual encoding is read as an escaper from the concept's list. A value encoded by a helper the handler calls, or by the template engine because it was passed as a variable, is not seen as a flow either way.",
+    "A value that reaches the response through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+    "A response that is not HTML is not a sink: a JSON response built with JsonResponse is not reported, because the value is data there rather than markup.",
+    "A call whose bare name is HttpResponse or Response is a sink whatever object it belongs to."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

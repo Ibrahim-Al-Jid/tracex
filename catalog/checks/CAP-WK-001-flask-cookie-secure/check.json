@@ -25,7 +25,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
   },
   "limitations": [
     "Flask SESSION_COOKIE_SECURE is explicitly False on an app constructed in the same file. Computed settings are outside this check."

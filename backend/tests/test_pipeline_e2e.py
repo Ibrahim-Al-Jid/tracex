@@ -70,7 +70,11 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
 
 
 def _plain_world(fresh_db_url, tmp_path):
-    """A run whose zip holds no supported source: no tool runs, so no semgrep or bubblewrap is needed.
+    """A run whose zip holds no supported source, with `tool_root` an empty directory: nothing can be executed.
+
+    The whole-tree secrets checks still apply to the one text file in it, so those checks are recorded as failed
+    rather than as never applicable, and the run is `partial`; what no tool running buys is that semgrep and
+    bubblewrap are not needed to exercise the stage bookkeeping.
 
     It lived in ``test_d6_recovery.py`` until phase 4 deleted the model-unit tests from it; the stage-row tests in
     ``test_r15_proofs.py`` need the same empty world and not the unit path.
@@ -94,6 +98,18 @@ def _plain_world(fresh_db_url, tmp_path):
     return eng, w, store, job
 
 
+#: The checks that execute on the express-session positive fixture. Every capability the catalogue holds is either named
+#: here or exempt with a reason in tests/test_e2e_expectations_cover_the_catalogue.py, so a capability added to the
+#: catalogue fails that test rather than a CI cycle.
+POSITIVE_FIXTURE_EXECUTED = {
+    "CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly",
+    "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key",
+    "CAP-WK-035-gcp-api-key", "CAP-WK-036-github-pat",
+    "CAP-WK-036-github-fine-grained-pat", "CAP-WK-036-gitlab-pat",
+    "CAP-WK-037-private-key", "CAP-WK-038-connection-uri-password",
+}
+
+
 def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     state = process_job(run_attempt(eng, job, store))
@@ -110,10 +126,11 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         cov = {r.check_id: (r.state, r.reason) for r in c.execute(text("SELECT check_id, state, reason FROM coverage_records"))}
         # the fixture imports express-session and nothing else: both session-cookie checks ran, and the checks for the
         # other middleware are not applicable, each with the package it would need named in the reason (R1.2 C6).
-        # The two secrets checks apply to every file and gitleaks reads the whole tree, so they run here too (PR 3).
+        # The secrets checks apply to every file and gitleaks reads the whole tree, so they all run here too: the two
+        # from PR 3, and the five the pinned rule set added in 1.4 (the cloud and forge token rules, the private key
+        # rule and the fine-grained token rule).
         executed = {check for check, (state, _) in cov.items() if state == "executed"}
-        assert executed == {"CAP-WK-001-express-session", "CAP-WK-014-express-session-httponly",
-                           "CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"}
+        assert executed == POSITIVE_FIXTURE_EXECUTED
         assert cov["CAP-WK-001-express-session"] == ("executed", None)
         assert cov["CAP-WK-015-errorhandler-unconditional"][0] == "not_applicable"
         assert "errorhandler" in cov["CAP-WK-015-errorhandler-unconditional"][1]

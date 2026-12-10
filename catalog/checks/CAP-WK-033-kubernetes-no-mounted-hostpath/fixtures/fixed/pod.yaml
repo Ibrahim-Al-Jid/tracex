@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hostpath
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: app
+      image: node:20.11.1
+      volumeMounts:
+        - name: scratch
+          mountPath: /tmp
+  volumes:
+    - name: scratch
+      emptyDir: {}

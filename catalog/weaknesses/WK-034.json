@@ -1,0 +1,26 @@
+{
+  "id": "WK-034",
+  "name": "Pod mounts a service account token it does not need",
+  "cwe": [
+    "CWE-522"
+  ],
+  "family": "misconfiguration",
+  "description": "A Pod mounts the default service account token although it makes no API calls, so a compromise of the pod hands over a credential it never needed.",
+  "evidence_predicates": [
+    "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing automountServiceAccountToken with the line it was read from"
+  ],
+  "rule_refs": [
+    "trivy.kubernetes-no-auto-mount-service-token"
+  ],
+  "capability_refs": [
+    "CAP-WK-034-kubernetes-no-auto-mount-service-token"
+  ],
+  "remediation": "Set automountServiceAccountToken: false on the pod spec and mount a projected token with an audience and an expiry where one is genuinely needed.",
+  "limitations": [
+    "The check reads automountServiceAccountToken from the resource's spec, which is the pod spec only for a Pod. A Deployment keeps it under spec.template.spec, and measured on the pinned 0.77.0 binary a Deployment with the field true or false, or absent, reports nothing. Other workload kinds with that layout were not tested.",
+    "The check has no notion of need: a pod that deliberately mounts the token is reported the same as one that does not use it.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ],
+  "source_version": "trivy-0.77.0"
+}

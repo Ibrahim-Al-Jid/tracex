@@ -158,3 +158,77 @@ Appended with the traceability rows in `docs/requirements-traceability.md`. Each
 - NFR-004: the accessibility pass is manual. No automated accessibility check runs, and no assistive-technology pass has been made.
 - Working-tree discipline: never `git add -A` or `git add .` in this repository, stage explicit paths. The checkout carries two local-only trees that are not part of the commit history - the evaluation corpus, and the old layout's leftovers with Playwright output inside them - and a blanket add put 71 of their files into a branch on 7 December, including a corpus environment example that the secret scan reports as fourteen findings and a set of stale documentation paths that failed the docs guard. Both trees are in the ignore file now, which is the actual prevention; the habit is the second line of defence, because a tree that is not ignored today can be swept in tomorrow.
 - Rewritten history is read before it counts: after any rebase, squash or force-push, diff the rewritten branch against main and read the file list before calling the push done. A file in that list the author never touched is a defect in the rewrite, full stop, and the branch's own tests pass either way, so the diff is the check. Two cases on 7 December. A blanket `git add -A` put 71 local-only files into a branch, and that one announced itself: stale documentation paths failed the docs guard and the secret scan reported fourteen findings in a corpus environment example. The second announced nothing. A squash of two commits by one author recorded a deletion of `docs/records/ci-failures/2026-12-07-one-required-check.md`, a record by a different author merged hours earlier: the reset landed on main as it stood after that merge while the worktree still held the older tree, so the squashed commit carried the deletion of a file its author never touched. Its tests were green and the diff against main was the only place it showed.
+
+## Blueprint weakness numbers the catalogue reads differently (10 December 2026)
+
+Appended with phase 5's misconfiguration checks. The rule is the one recorded above for WK-017 to WK-023: the Blueprint's
+candidate table is the design baseline, the catalogue is what ships, and the difference is recorded here rather than
+fixed by renumbering either side. One line per number, with what the Blueprint calls it and what the catalogue means now.
+
+- WK-027: the Blueprint calls it sensitive information in logs (CWE-532), a Phase 4+ candidate. The catalogue's WK-027 is a container image built from or running an unpinned image tag (CWE-1104), implemented as `CAP-WK-027-dockerfile-use-specific-tags` and `CAP-WK-027-kubernetes-use-specific-tags`. The number is also the id of `catalog/weaknesses/WK-027.json` as it stood before e54085f9 deleted it, where it described a Terraform security group open to any address; that concept is WK-031 now, and the reuse is deliberate.
+- WK-028: the Blueprint calls it cross-site request forgery (CWE-352), a Phase 4+ candidate. The catalogue has no WK-028 record: the number is reserved for the step 1.6 rule over an ADD with a remote URL, a Git source or an archive (CWE-829). It is also the id of the record e54085f9 deleted, which described a Terraform bucket with a public ACL; that concept is WK-039 now.
+- WK-030: the Blueprint calls it an OpenAPI security declaration gap, Phase 2. The catalogue's WK-030 is a credential-named environment variable in a build or task definition (CWE-798), implemented as `CAP-WK-030-dockerfile-do-not-pass-secrets` and `CAP-WK-030-aws-ecs-no-plaintext-secrets`.
+- WK-031: the Blueprint calls it observed sensitive response exposure, a Phase 2 candidate. The catalogue's WK-031 is an administrative port open to any address (CWE-284), implemented as `CAP-WK-031-aws-ec2-no-public-ingress-sgr` and `CAP-WK-031-aws-ec2-no-public-ingress-acl`, and it is the concept the deleted WK-027 record described.
+- WK-032: the Blueprint calls it business invariant violation, a Phase 3 candidate. The catalogue has no WK-032 record: the number was reserved for a Terraform unencrypted-storage check that was dropped, and it stays reserved and unused.
+- WK-033, WK-034 and WK-039: the Blueprint's table ends at WK-032, so these numbers have no Blueprint row to disagree with. The catalogue defines them: a privileged container or a host filesystem mount (CWE-250), a pod that mounts a service account token it does not need (CWE-522), and a storage bucket readable by anyone (CWE-732).
+
+## Phase 5 step 1.4: the secret concepts, and what the sheet asked for that the tree does not carry (10 December 2026)
+
+Appended with the secret checks. Same rule as the sections above: what the decision sheet asked for and what ships are
+recorded here side by side, and a difference is written down rather than papered over.
+
+- WK-035 is the GCP API key only, not the three cloud providers the sheet lists. The pinned Gitleaks 8.30.1 rule set has
+  no Azure storage account key rule: its `azure-ad-client-secret` rule matches an Azure AD client secret, a different
+  credential, and using it for storage account keys would report the wrong thing. The AWS access key id is already
+  published under WK-025 by `CAP-WK-025-aws-access-token`, and a rule maps to one weakness in the registry, so WK-035
+  does not claim it. The capability's limitations say both things to the user.
+- WK-038 (a database connection URI carrying a user and a password) left step 1.4. The pinned rule set has no rule for a
+  connection URI: its only rules that match a URL with credentials are `curl-auth-user` (a `curl -u` argument) and
+  `sidekiq-sensitive-url` (one vendor's gem server). It becomes a rule we author in step 1.6, alongside the two image
+  rules, and its false-positive limits are documented there. The number stays reserved and no capability carries it.
+- The sheet's evidence row lists a digest of the matched value. The normaliser carries no digest and no redacted
+  reference: the observation holds the path, the line range, the rule id and an empty payload, and the identity string is
+  built from the path, the rule and the line. A digest is a stable fingerprint of a credential and nothing in the product
+  needs one. The reason is not storage cost: a digest of the matched value lets someone test candidate secret values
+  offline, and a short or low-entropy secret is easy to guess, so the digest would be a guessing oracle. No digest is
+  stored, and the stricter shape ships. `backend/tests/test_gitleaks_secret_evidence.py` asserts the value, any prefix
+  or suffix of it, and a decoded form of the private key body are absent from the observation.
+- CWE-321 is read into the taxonomy for WK-037. MITRE allows the entry to map a real-world vulnerability and its page
+  does not state a status in the form `catalog/taxonomies/cwe.json` records, so the entry carries a note and no status.
+
+## Decision needed: the pinned OSV snapshot carries two ecosystems, not seven (10 December 2026)
+
+Step 1.5 asks for seven ecosystems under the dependency concept. The snapshot in the tree cannot answer for five of the
+lockfile formats, and this is recorded as a decision rather than worked around, because the fix is data acquisition and a
+licence-policy question, not a reader.
+
+What the snapshot holds, with paths and counts so the reading can be checked without re-deriving it:
+
+- `catalog/advisories/osv-snapshot/SNAPSHOT.json`: ecosystem `npm`, `package_count` 3779, `record_count` 7855, export last
+  modified 7 December 2026, 212787 bytes.
+- `catalog/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: ecosystem `PyPI`, `package_count` 1727, `record_count` 14419,
+  export last modified 7 December 2026, 353919 bytes.
+- `catalog/advisories/osv-snapshot/osv-scalibr/npm/all.zip` (12069169 bytes) and
+  `catalog/advisories/osv-snapshot/osv-scalibr/PyPI/all.zip` (24468542 bytes). There is no third directory.
+- A grep for the ecosystem field across that directory returns `npm` and `PyPI` and nothing else: no `Go`, no
+  `crates.io`, no `Maven`.
+
+So a `go.sum`, a `Cargo.lock` or a `pom.xml` fixture cannot produce an advisory offline from the pinned snapshot, whatever
+the reader does, and the plan's own failing condition for 1.5 is an ecosystem claimed with no fixture lockfile that
+produces an advisory offline. Yarn and pnpm resolve to npm package names, so those two are proved by the npm data; pypi
+by the PyPI data. Go, cargo and maven ship as `implemented` with a limitation saying the pinned snapshot carries no
+advisory data for them and that they can produce nothing today.
+
+What extending the snapshot would take, if that is the decision: fetch and pin OSV exports for `Go`, `crates.io` and
+`Maven` with the same export metadata the two present files carry, add them to the snapshot directory and to whatever
+tool binds the snapshot into the sandbox, re-run the offline match for a fixture in each ecosystem, and check the licence
+policy covers the three exports the way it covers npm and PyPI. Until then no capability in those three claims a state it
+cannot demonstrate.
+
+- Go, cargo and maven are not in the capability catalogue, and none of them is counted as proved. The readers exist in
+  `backend/src/tracex/modules/dependencies/lockfiles.py` and each one parses the layout the sheet names: `go.sum` lines
+  with a version and a hash, `Cargo.lock`'s `[[package]]` blocks, and `pom.xml`'s `dependency` blocks including
+  `dependencyManagement`, with a pom dependency that states no version resolving to no pin. What they cannot do is produce
+  an advisory: advisory coverage for those three awaits the snapshot extension described above, and until it lands a
+  capability record would be an ecosystem claimed with no fixture that produces an advisory offline, which is the plan's
+  own failing condition. A parser without data is not proven coverage.

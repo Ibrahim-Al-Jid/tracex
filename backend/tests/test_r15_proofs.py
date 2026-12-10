@@ -223,7 +223,14 @@ def _seam_none():
     return SpecialistSeam(lambda _r, _b: gen, RunModel("fake", "m"), share_code=True)
 
 
-def test_m1_a_completed_run_on_the_empty_tools_path_has_no_open_stage(fresh_db_url, tmp_path):
+def test_m1_a_run_with_no_installed_tools_leaves_no_open_stage(fresh_db_url, tmp_path):
+    """Fails if close-out leaves a stage running when the tools that applied could not be executed.
+
+    The tree holds one text file and no supported source. The secrets checks read every file in a snapshot, so they
+    apply to it, and with no binaries under `tool_root` they cannot run: the run is `partial`, and the coverage
+    records say which checks did not run and why. That is the honest answer and it is the case this holds: a run
+    that could not do part of its work still closes every stage and still publishes a report.
+    """
     eng, w, store, job = _plain_world(fresh_db_url, tmp_path)
     state = process_job(Attempt(
                             engine=eng,
@@ -235,11 +242,15 @@ def test_m1_a_completed_run_on_the_empty_tools_path_has_no_open_stage(fresh_db_u
                             now=NOW,
                             specialists=_seam_none(),
                         ))
-    assert state == "completed"
+    assert state == "partial"
     states = _stage_states(eng)
     assert set(states) == set(stage_rows.STAGE_IDS)
     assert not {s for s, v in states.items() if v in ("queued", "running")}, states
     assert states["validation"] == "completed" and states["report"] == "completed"
+    with eng.connect() as c:
+        failed = dict(c.execute(text("SELECT check_id, state FROM coverage_records")).all())
+    assert failed["CAP-WK-025-aws-access-token"] == "failed"
+    assert failed["CAP-WK-001-express-session"] == "not_applicable"
 
 
 def test_m1_a_failure_after_analysis_leaves_no_running_stage(fresh_db_url, tmp_path, monkeypatch):
