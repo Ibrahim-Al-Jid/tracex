@@ -11,7 +11,8 @@ no listing calls never reaches this file. What it borrows from ``route_sink`` is
 what a call is named: those are the same rules, so they are read from the one place that defines them.
 
 The receiver has to be the archive: an extraction is read when it is called on the object a listing call was made on, or
-on one built from an archive class the concept names. A handler that receives an archive as a parameter and extracts it
+on one built from an archive class the concept names, whether that construction is assigned, bound by a with
+statement or used inline as the receiver. A handler that receives an archive as a parameter and extracts it
 without listing it is therefore not reported, and the record says so.
 
 A check counts only when all four hold, and each is a case in the tests:
@@ -319,6 +320,10 @@ def _protected(statements: list[ast.stmt], derived: set[str], concept: ArchiveCo
             _protected(block, derived, concept, imports, helpers, spans, destination, bound)
 
 
+#: The receiver name used when the archive is never bound to a name: ``zipfile.ZipFile(p).extractall(dest)``.
+CHAINED_ARCHIVE = "@chained"
+
+
 def _receiver(node: ast.AST) -> str | None:
     """The dotted name an extraction or listing is called on: ``archive`` for ``archive.extractall(...)``."""
     if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
@@ -334,17 +339,32 @@ def _receiver(node: ast.AST) -> str | None:
     return ".".join(reversed(parts))
 
 
+def _is_archive_call(node: ast.AST, concept: ArchiveConcept, imports: dict[str, str]) -> bool:
+    """Whether this expression is the construction of an archive: ``zipfile.ZipFile(payload)``."""
+    return isinstance(node, ast.Call) and bool(_call_names(node, imports) & concept.archive_classes)
+
+
 def _archive_receivers(handler: ast.AST, concept: ArchiveConcept, imports: dict[str, str]) -> set[str]:
-    """The objects in this handler that are archives: one a listing call was made on, or one built from an archive class."""
+    """The objects in this handler that are archives: one a listing call was made on, or one built from an archive class.
+
+    The construction is bound three ways in real code: an assignment, a ``with`` statement's optional variables, and
+    nothing at all when the archive is used inline. The first two name the object; the third is handled at the call, where
+    the receiver expression is itself the construction.
+    """
     receivers: set[str] = set()
     for node in _walk_body(handler):
         if isinstance(node, ast.Call) and (_call_names(node, imports) & concept.listing_calls):
             name = _receiver(node)
             if name is not None:
                 receivers.add(name)
-        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) \
-                and (_call_names(node.value, imports) & concept.archive_classes):
+            elif _is_archive_call(node.func.value, concept, imports):
+                receivers.add(CHAINED_ARCHIVE)
+        elif isinstance(node, ast.Assign) and _is_archive_call(node.value, concept, imports):
             receivers |= {target.id for target in node.targets if isinstance(target, ast.Name)}
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if _is_archive_call(item.context_expr, concept, imports) and isinstance(item.optional_vars, ast.Name):
+                    receivers.add(item.optional_vars.id)
     return receivers
 
 
@@ -364,9 +384,10 @@ def unguarded_extractions(tree: ast.Module, concept: ArchiveConcept, *, filename
             if not names:
                 continue
             receiver = _receiver(node)
-            if receiver is None or receiver not in receivers:
-                # The receiver is not the archive: no listing call was made on it and it is not built from an archive
-                # class, so what is extracted here is not the archive's own entries.
+            chained = _is_archive_call(node.func.value, concept, imports)
+            if not chained and (receiver is None or receiver not in receivers):
+                # The receiver is not the archive: no listing call was made on it, it is not built from an archive class,
+                # and the call itself is not a construction, so what is extracted here is not the archive's own entries.
                 continue
             arguments = list(node.args) + [keyword.value for keyword in node.keywords]
             supplied = any(_is_member(argument, members, concept, imports) for argument in arguments)

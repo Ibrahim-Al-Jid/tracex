@@ -298,3 +298,36 @@ def unpack(archive):
     archive.extractall(DEST)
 """
     assert _findings(source) == []
+
+
+# Case 15, the with form: the archive is bound by the with statement, not by an assignment.
+def test_case_15_a_with_statement_archive_is_reported() -> None:
+    source = """
+@app.route("/unpack")
+def unpack():
+    with zipfile.ZipFile(payload) as archive:
+        archive.extractall(DEST)
+"""
+    assert _findings(source) == [("unpack", "extractall", 5)]
+
+
+# Case 16, the chained form: the archive is never bound, the construction is the receiver.
+def test_case_16_a_chained_construction_is_reported() -> None:
+    source = """
+@app.route("/unpack")
+def unpack():
+    zipfile.ZipFile(payload).extractall(DEST)
+"""
+    assert _findings(source) == [("unpack", "extractall", 4)]
+
+
+# Case 17, a chained construction listed first and extracted after.
+def test_case_17_a_chained_listing_makes_the_receiver_an_archive() -> None:
+    source = """
+@app.route("/unpack")
+def unpack():
+    archive = zipfile.ZipFile(payload)
+    for entry in archive.namelist():
+        archive.extract(entry, DEST)
+"""
+    assert _findings(source) == [("unpack", "extract", 6)]
