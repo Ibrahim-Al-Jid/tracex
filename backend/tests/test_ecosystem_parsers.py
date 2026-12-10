@@ -60,6 +60,16 @@ def test_a_pom_inventories_its_dependencies_and_skips_a_property_version() -> No
     assert inventory.packages == (("com.google.guava:guava", "33.0.0-jre"), ("org.slf4j:slf4j-api", "2.0.12"))
 
 
+@pytest.mark.parametrize("declaration", [
+    '<!DOCTYPE project SYSTEM "http://example.invalid/project.dtd">',
+    '<!ENTITY xxe SYSTEM "file:///etc/passwd">',
+])
+def test_a_pom_declaring_a_document_type_or_an_entity_is_refused(declaration: str) -> None:
+    """The parse is the standard library's, so the one thing that makes it dangerous is refused before it runs."""
+    with pytest.raises(LockfileError, match="document type or entity declaration"):
+        parse_lockfile("pom.xml", f'<?xml version="1.0"?>\n{declaration}\n<project></project>')
+
+
 @pytest.mark.parametrize(("name", "content"), [
     ("go.sum", "not a sum line at all\n"),
     ("Cargo.lock", "[[package]\nname = broken"),

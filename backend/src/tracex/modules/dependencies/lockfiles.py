@@ -16,8 +16,8 @@ import re
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
-from xml.etree import ElementTree
 from pathlib import PurePosixPath
+from xml.etree import ElementTree
 
 from tracex.deterministic.vocabulary import ecosystems
 
@@ -269,8 +269,11 @@ def parse_maven_pom(path: str, text: str) -> Inventory:
     and the capability that reads it says so in its limitations. A version that is a property reference (``${...}``) is
     not a resolved version, so it is skipped rather than recorded as a package at a version nothing can be matched to.
     """
+    if re.search(r"<!(DOCTYPE|ENTITY)", text, re.IGNORECASE):
+        raise LockfileError(f"{path}: a document type or entity declaration is not accepted")
+    # The text is an uploaded snapshot, no entity declaration is accepted above, and a parse failure raises LockfileError.
     try:
-        root = ElementTree.fromstring(text)
+        root = ElementTree.fromstring(text)  # noqa: S314
     except ElementTree.ParseError as exc:
         raise LockfileError(f"{path}: not valid XML") from exc
     found: set[tuple[str, str]] = set()
