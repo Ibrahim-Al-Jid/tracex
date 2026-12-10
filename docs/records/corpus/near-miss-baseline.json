@@ -1,0 +1,196 @@
+{
+  "capabilities": {
+    "CAP-WK-001-express-session": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-002-pypi-lockfile": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-016-cors-any-origin-credentials": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-017-npm-non-registry-dependency": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-025-aws-access-token": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-027-dockerfile-use-specific-tags": {
+      "other_findings": [
+        "WK-026"
+      ],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-027-kubernetes-use-specific-tags": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-028-dockerfile-remote-add": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-029-dockerfile-download-execute": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-030-aws-ecs-no-plaintext-secrets": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-030-dockerfile-do-not-pass-secrets": {
+      "other_findings": [
+        "WK-025",
+        "WK-026"
+      ],
+      "own_weakness": 1,
+      "state": "completed"
+    },
+    "CAP-WK-031-aws-ec2-no-public-ingress-acl": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-031-aws-ec2-no-public-ingress-sgr": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-033-kubernetes-no-mounted-hostpath": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-033-kubernetes-no-privileged-containers": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-034-kubernetes-no-auto-mount-service-token": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-035-gcp-api-key": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-036-github-fine-grained-pat": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-036-github-pat": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-036-gitlab-pat": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-037-private-key": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-038-connection-uri-password": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-039-aws-s3-block-public-acls": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-039-aws-s3-no-public-access-with-acl": {
+      "other_findings": [],
+      "own_weakness": 1,
+      "state": "completed"
+    },
+    "CAP-WK-041-shell-command-built-string": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-042-code-evaluated-from-value": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-043-sql-statement-built-strings": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-044-html-response-unencoded": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-045-archive-extract-entry-paths": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-046-upload-served-scriptable-ext": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-047-exception-detail-to-client": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-048-failure-path-fails-open": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-049-request-path-built-filename": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-050-unsafe-object-loader-untrusted": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-051-authz-from-client-role": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-052-request-url-outbound": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-053-csrf-exempt-route": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    }
+  },
+  "own_weakness_total": 2,
+  "trees": 37
+}
