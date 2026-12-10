@@ -52,12 +52,14 @@
     "WK-052": "route_observation",
     "WK-053": "route_observation",
     "WK-054": "rule",
+    "WK-055": "rule",
     "WK-056": "rule",
     "WK-057": "rule",
     "WK-058": "rule",
     "WK-059": "rule",
     "WK-060": "rule",
     "WK-061": "rule",
-    "WK-055": "rule"
+    "WK-085": "rule",
+    "WK-086": "rule"
   }
 }

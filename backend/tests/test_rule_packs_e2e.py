@@ -211,6 +211,9 @@ NO_JAVASCRIPT_EXPECTED: dict[str, str] = {
     "CAP-WK-052-request-url-outbound": "executed",
     "CAP-WK-053-csrf-exempt-route": "executed",
     "CAP-WK-045-archive-extract-entry-paths": "executed",
+    # the route-guard pair 5.2 added: main.py carries no route, so both run on it and report nothing
+    "CAP-WK-085-route-without-auth-guard": "executed",
+    "CAP-WK-086-route-without-authz-check": "executed",
     "CAP-WK-002-pypi-lockfile": "not_applicable",  # no when_missing: nothing to run on is not applicable
     "CAP-WK-002-yarn-lockfile": "skipped",
     "CAP-WK-002-go-mod": "skipped",

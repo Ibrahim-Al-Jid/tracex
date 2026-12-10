@@ -1,0 +1,29 @@
+{
+  "id": "WK-086",
+  "name": "State-changing route that authenticates the caller and checks no authorization",
+  "cwe": [
+    "CWE-862"
+  ],
+  "family": "rule",
+  "description": "A route accepts POST, PUT, PATCH or DELETE and its handler proves the caller is signed in, then performs the change without asking whether this caller may make it: no permission, role or ownership check, and no refusal of a caller who lacks the right. Any signed-in account can perform the change, which is the escalation a missing authorization check gives an ordinary user. The check reads the authorization guard the same way it reads the authentication guard, and it stays disjoint from WK-085 by reporting only handlers that authenticate.",
+  "evidence_predicates": [
+    "a Python route in the extracted source was read by the route-guard check, its handler accepts a state-changing method, and it carries an authentication guard",
+    "the check reported the route, with the line its handler is written on, because the handler carries no authorization guard"
+  ],
+  "rule_refs": [
+    "fc.python.route-without-authz-check"
+  ],
+  "capability_refs": [
+    "CAP-WK-086-route-without-authz-check"
+  ],
+  "remediation": "Decide in the handler that this caller may make this change: a permission or role decorator, an ownership test against the record being changed, or the call that refuses a caller without the right. Authenticating the caller answers who they are, not what they may do.",
+  "limitations": [
+    "The scan hands the check one file at a time, so an authorization decision made outside the handler's own file is invisible: a permission class on a view set, a policy object consulted by a base class, a filter that scopes every query to the caller, and a decorator defined in another module all leave the handler looking unauthorized, and the route is reported.",
+    "A guard is read as a decorator whose chain ends in one of the names the concept lists, a call in the handler's body to one of them, a read of is_admin, is_staff, is_superuser, has_permission or is_owner, or a denial that raises 403. A handler that scopes its work instead of testing a right - loading the record with owner_id=current_user.id, so another caller's record is not found - is reported, because the check reads the guard and not the query.",
+    "A route with no authentication guard at all is WK-085's and is not reported here: the pair is disjoint so that one route is one finding with one reason.",
+    "A route whose handler name contains one of the words the concept lists as public is not reported, for the same reason WK-085 does not report it, and with the same weakness: the list is a convention, not a proof.",
+    "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
+    "The fixtures, one at a time: positive/app.py reports a signed-in POST route with no authorization check, fixed/app.py is the same route with a permission decorator added and reports nothing, clean/app.py reports nothing because its route carries a permission and an ownership test, and the two near misses - ownership_check.py and unauthenticated.py - each report nothing for the reason their own case states."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}
