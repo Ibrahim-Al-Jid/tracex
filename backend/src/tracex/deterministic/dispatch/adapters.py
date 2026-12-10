@@ -2,7 +2,7 @@
 
 An adapter is the seam between an engine and the pipeline, and it does three things: it reads the engine's own output
 through that engine's normaliser, it carries the arithmetic that proves nothing was dropped (``ToolOutput``), and it
-says what the engine covered - one row per tool run, in the vocabulary ``coverage_rows`` holds, so a tool that did not
+says what the engine covered - one row per tool run, in the state vocabulary ``coverage_records`` holds, so a tool that did not
 run reads ``failed`` with the reason rather than leaving an empty space that looks like a clean result.
 
 ``internal-checks`` is not an external engine, but it is under the same contract: it speaks the pipeline's shape already

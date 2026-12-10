@@ -1,73 +1,84 @@
-"""Every capability that ran has a coverage row, and a capability that did not run says so on its own row.
+"""Every check writes a coverage row for each target it was pointed at, and a check that did not run says so.
 
-Phase 5, step 0.3. The step fails if a missing tool can read as a clean result, so the tests here are the row plan: what
-a row's target is, what a failed capability writes, and that an agent's own coverage record does not become a row about
-a capability.
+Phase 5, step 0.3. The step fails if a missing tool, or a lockfile nobody opened, can read as a clean result, so the
+tests here are the row plan: what a row's target is, what a check that did not run writes, and that the row keeps the
+record's own state rather than translating it into a second vocabulary.
 """
 
 from __future__ import annotations
 
 from typing import NamedTuple
 
-from tracex.modules.reviews.coverage import CoverageRecord, coverage_row_plan, reason_code
+from tracex.modules.reviews.coverage import CoverageRecord, coverage_rows
 
 
 class _File(NamedTuple):
     path: str
+    language: str
 
 
 CAPABILITIES = {
-    "CAP-WK-001-express-session": {"id": "CAP-WK-001-express-session", "tool_id": "semgrep", "tool_version": "1.187.0"},
-    "CAP-WK-002-pypi-lockfile": {"id": "CAP-WK-002-pypi-lockfile", "tool_id": "osv-scanner", "tool_version": "2.7.1"},
+    "CAP-WK-001-express-session": {"id": "CAP-WK-001-express-session", "tool_id": "semgrep",
+                                   "applicability": {"requires_languages": ["javascript"]}},
+    "CAP-WK-002-pypi-lockfile": {"id": "CAP-WK-002-pypi-lockfile", "tool_id": "osv-scanner",
+                                 "applicability": {"requires_any_file_named": ["requirements.lock", "poetry.lock"]}},
 }
-TOOLS = {"semgrep": {"id": "semgrep", "mode": "source_tree", "version": "1.187.0"},
-         "osv-scanner": {"id": "osv-scanner", "mode": "lockfiles", "version": "2.7.1"}}
-FILES = [_File("server.js"), _File("requirements.lock")]
+TOOLS = {"semgrep": {"id": "semgrep", "mode": "source_tree"},
+         "osv-scanner": {"id": "osv-scanner", "mode": "lockfiles"}}
+FILES = [_File("server.js", "javascript"), _File("requirements.lock", None), _File("poetry.lock", None)]
 
 
 def test_a_tree_scanner_writes_one_row_for_the_snapshot() -> None:
     records = [CoverageRecord("CAP-WK-001-express-session", "executed", None, 1, 1)]
-    rows = coverage_row_plan(CAPABILITIES, FILES, records, {"semgrep": ["server.js"]}, TOOLS)
-    assert rows == [{"capability_id": "CAP-WK-001-express-session", "target": ".", "state": "executed",
-                     "reason_code": None, "tool_id": "semgrep", "tool_version": "1.187.0"}]
+    rows = coverage_rows(CAPABILITIES, FILES, records, {"semgrep": ["server.js"]}, TOOLS)
+    assert rows == [{"check_id": "CAP-WK-001-express-session", "target": ".", "state": "executed", "reason": None,
+                     "eligible_count": 1, "reviewed_count": 1, "config_path": None}]
 
 
-def test_a_lockfile_reader_writes_one_row_for_each_lockfile_it_read() -> None:
-    records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "executed", None, 1, 1)]
-    rows = coverage_row_plan(CAPABILITIES, FILES, records, {"osv-scanner": ["requirements.lock"]}, TOOLS)
-    assert [row["target"] for row in rows] == ["requirements.lock"]
-    assert all(row["state"] == "executed" and row["reason_code"] is None for row in rows)
+def test_a_lockfile_reader_writes_a_row_for_every_lockfile_and_says_which_it_did_not_read() -> None:
+    """The gain the target column buys: a reader that opened one of two lockfiles cannot leave the other unmentioned."""
+    records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "executed", None, 2, 1)]
+    rows = coverage_rows(CAPABILITIES, FILES, records, {"osv-scanner": ["requirements.lock"]}, TOOLS)
+    assert [(row["target"], row["state"], row["reason"]) for row in rows] == [
+        ("poetry.lock", "skipped", "osv-scanner did not read poetry.lock"),
+        ("requirements.lock", "executed", None)]
+    assert [(row["eligible_count"], row["reviewed_count"]) for row in rows] == [(1, 0), (1, 1)]
 
 
-def test_a_capability_that_did_not_run_writes_failed_with_a_reason() -> None:
+def test_a_check_that_did_not_run_writes_its_own_state_and_reason() -> None:
     """A missing binary is failed, with the reason on the row: never an empty result a reader takes for clean."""
     records = [CoverageRecord("CAP-WK-001-express-session", "failed", "tool_missing", 1, 0)]
-    rows = coverage_row_plan(CAPABILITIES, FILES, records, {}, TOOLS)
-    assert rows == [{"capability_id": "CAP-WK-001-express-session", "target": ".", "state": "failed",
-                     "reason_code": "tool_missing", "tool_id": "semgrep", "tool_version": "1.187.0"}]
+    rows = coverage_rows(CAPABILITIES, FILES, records, {}, TOOLS)
+    assert rows == [{"check_id": "CAP-WK-001-express-session", "target": ".", "state": "failed",
+                     "reason": "tool_missing", "eligible_count": 1, "reviewed_count": 0, "config_path": None}]
 
 
-def test_every_capability_that_ran_has_a_row() -> None:
-    records = [CoverageRecord("CAP-WK-001-express-session", "executed", None, 1, 1),
-               CoverageRecord("CAP-WK-002-pypi-lockfile", "executed", None, 1, 1)]
-    rows = coverage_row_plan(CAPABILITIES, FILES, records,
-                             {"semgrep": ["server.js"], "osv-scanner": ["requirements.lock"]}, TOOLS)
-    assert {row["capability_id"] for row in rows} == set(CAPABILITIES)
-
-
-def test_an_agents_own_coverage_record_is_not_a_capability_row() -> None:
-    records = [CoverageRecord("agent:reviewer", "executed", None, 0, 0)]
-    assert coverage_row_plan(CAPABILITIES, FILES, records, {}, TOOLS) == []
-
-
-def test_a_declared_skip_keeps_its_reason_as_a_code() -> None:
+def test_a_declared_skip_reaches_every_target_it_could_have_read() -> None:
     records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "skipped", "no lockfile in the snapshot", 0, 0,
                               declared=True)]
-    rows = coverage_row_plan(CAPABILITIES, FILES, records, {}, TOOLS)
-    assert rows[0]["state"] == "skipped"
-    assert rows[0]["reason_code"] == "no_lockfile_in_the_snapshot"
+    rows = coverage_rows(CAPABILITIES, FILES, records, {}, TOOLS)
+    assert [(row["target"], row["state"]) for row in rows] == [("poetry.lock", "skipped"),
+                                                              ("requirements.lock", "skipped")]
+    assert {row["reason"] for row in rows} == {"no lockfile in the snapshot"}
 
 
-def test_a_reason_code_fits_the_column() -> None:
-    assert len(reason_code("a sentence " * 40)) <= 64
-    assert reason_code(None) == "unrecorded_reason"
+def test_the_record_s_state_is_carried_through_not_translated() -> None:
+    """Six states on the record, six in the row: ``budget_limited`` stays itself rather than becoming a second word."""
+    records = [CoverageRecord("CAP-WK-001-express-session", "budget_limited", "budget exhausted", 4, 1)]
+    rows = coverage_rows(CAPABILITIES, FILES, records, {}, TOOLS)
+    assert [(row["state"], row["reason"]) for row in rows] == [("budget_limited", "budget exhausted")]
+
+
+def test_a_check_with_nothing_to_point_at_writes_the_snapshot() -> None:
+    records = [CoverageRecord("CAP-WK-002-pypi-lockfile", "not_applicable", "no lockfile", 0, 0, declared=True)]
+    rows = coverage_rows(CAPABILITIES, [_File("server.js", "javascript")], records, {}, TOOLS)
+    assert [(row["target"], row["state"]) for row in rows] == [(".", "not_applicable")]
+
+
+def test_a_record_that_is_not_a_capability_still_writes_a_row() -> None:
+    """A framework the engine does not support is a record with no capability behind it, and it still has to say so."""
+    records = [CoverageRecord("framework:fastify", "unsupported", "framework not supported in R1", 0, 0)]
+    rows = coverage_rows(CAPABILITIES, FILES, records, {}, TOOLS)
+    assert rows == [{"check_id": "framework:fastify", "target": ".", "state": "unsupported",
+                     "reason": "framework not supported in R1", "eligible_count": 0, "reviewed_count": 0,
+                     "config_path": None}]

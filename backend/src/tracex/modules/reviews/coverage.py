@@ -10,7 +10,6 @@ CHECK has no `not_executed` state). A capability may declare `applicability.when
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -135,60 +134,51 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
     return records
 
 #: The four states a coverage row may hold, and the only ones the table accepts.
-ROW_STATES = ("executed", "failed", "skipped", "not_applicable")
+def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
+                  records: list[CoverageRecord], tool_scanned: dict[str, list[str]] | None = None,
+                  tools: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """The ``coverage_records`` rows a run writes: one per check per target, in the record's own vocabulary.
 
-
-def reason_code(reason: str | None) -> str:
-    """A coverage row's reason code: the record's sentence, reduced to one token, capped where the column is.
-
-    ``coverage_records`` keeps the sentence a person reads; a row keeps a code a query can group by. Deriving it from
-    the sentence rather than inventing a second vocabulary keeps the two in step: there is nothing to forget to update.
-    """
-    if not reason:
-        return "unrecorded_reason"
-    code = re.sub(r"[^a-z0-9]+", "_", reason.lower()).strip("_")
-    return (code or "unrecorded_reason")[:64]
-
-
-def coverage_row_plan(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
-                      records: list[CoverageRecord], tool_scanned: dict[str, list[str]] | None = None,
-                      tools: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """The coverage rows a run writes: one per capability per target, with the state and the reason it holds.
-
-    A target is what the check was pointed at, not every file it opened: a tree scanner is pointed at the snapshot and
-    writes one row for it, while a lockfile reader is pointed at each lockfile it read and writes one row for each. A
-    capability that did not run writes a single row against the snapshot carrying the reason, so "not executed" can
-    never read as "nothing found" (phase 5, step 0.3).
+    A target is what the check was pointed at, not every file it opened. A tree scanner is pointed at the snapshot and
+    writes one row for it. A tool that reads named files - a lockfile reader - is pointed at each of them and writes one
+    row for each, so a run that read three lockfiles and failed on one can say which one it failed on, and a lockfile it
+    never opened is a row that says so rather than an absence. Nothing here invents a state: the row carries the state
+    the record already computed, from the same six values, and only the per-target case narrows it (an eligible target
+    the tool did not read is ``skipped`` with the reason, never a silent pass). A check that did not run writes a single
+    row against the snapshot carrying the record's state and reason, so "not executed" can never read as "nothing found".
     """
     tools = tools or {}
     scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
-    paths_in_tree = {f.path for f in files}
     rows: list[dict[str, Any]] = []
     for record in records:
         cap = capabilities.get(record.check_id)
-        if cap is None:  # a record for something that is not a capability, e.g. an agent's own coverage
-            continue
-        tool_id = cap.get("tool_id")
-        tool = tools.get(tool_id or "", {})
-        tool_version = cap.get("tool_version") or tool.get("version")
-        # A framework the engine does not support is not a failure of the check: the row says not_applicable with the
-        # reason, which is what the record already means. Anything else unrecognised is a failure, never a silent pass.
-        # `coverage_records` holds six states; a row holds four. Two of the six are not a per-target outcome:
-        # `unsupported` is a framework the engine does not support, which is not_applicable here, and `budget_limited`
-        # is a run that ran out of budget before it finished, which is skipped with the reason rather than failed. A
-        # capability that failed is failed, and anything unrecognised is failed too, never a silent pass.
-        state = record.state if record.state in ROW_STATES else {
-            "unsupported": "not_applicable", "budget_limited": "skipped"}.get(record.state, "failed")
-        if state != "executed":
-            rows.append({"capability_id": cap["id"], "target": ".", "state": state,
-                         "reason_code": reason_code(record.reason), "tool_id": tool_id, "tool_version": tool_version})
-            continue
-        if tool.get("mode") == "source_tree":
-            targets = ["."]
-        else:
-            read = scanned_by_tool.get(tool_id or "", set()) & paths_in_tree
-            targets = sorted(read) or ["."]
-        rows.extend({"capability_id": cap["id"], "target": target, "state": "executed", "reason_code": None,
-                     "tool_id": tool_id, "tool_version": tool_version} for target in targets)
+        tool = tools.get((cap or {}).get("tool_id") or "", {})
+        tool_id = (cap or {}).get("tool_id")
+        targets = coverage_targets(cap, files, record, tool, scanned_by_tool)
+        for target, read in targets:
+            if target == ".":
+                state, reason = record.state, record.reason
+                eligible_n, reviewed_n = record.eligible, record.reviewed
+            elif read:
+                state, reason, eligible_n, reviewed_n = "executed", None, 1, 1
+            elif record.state == "executed":
+                # the record says the check ran, and for this target it did not: one row says which
+                state, reason, eligible_n, reviewed_n = "skipped", f"{tool_id} did not read {target}", 1, 0
+            else:
+                state, reason, eligible_n, reviewed_n = record.state, record.reason, 1, 0
+            rows.append({"check_id": record.check_id, "target": target, "state": state, "reason": reason,
+                         "eligible_count": eligible_n, "reviewed_count": reviewed_n,
+                         "config_path": record.config_path})
     return rows
 
+
+def coverage_targets(cap: dict[str, Any] | None, files: list[SnapshotFile], record: CoverageRecord,
+                     tool: dict[str, Any], scanned_by_tool: dict[str, set[str]]) -> list[tuple[str, bool]]:
+    """What this record's check was pointed at, and whether it read it. ``.`` is the snapshot itself."""
+    if cap is None or tool.get("mode") == "source_tree":  # a framework record, an agent record, or a tree scanner
+        return [(".", record.state == "executed")]
+    eligible = sorted(file.path for file in eligible_files(cap, files))
+    if not eligible:  # nothing of this kind in the tree: the snapshot is the target that was looked at and found empty
+        return [(".", record.state == "executed")]
+    read = scanned_by_tool.get(cap.get("tool_id") or "", set())
+    return [(path, path in read) for path in eligible]
