@@ -41,12 +41,15 @@ def test_the_baseline_covers_every_check_and_rule() -> None:
 
 def test_every_check_names_a_rule_file_of_its_own() -> None:
     base = _baseline()
+    reg = load_registry()
     for cid, check in base["checks"].items():
         assert check["rule_id"] in base["rules"], f"{cid} names a rule the registry does not define"
         if base["rules"][check["rule_id"]]["builtin"]:
-            # The tool definition is this rule's declaration: there is no rule file of its own to carry.
-            # Tools whose rules are built in: the tool definition is the rule's declaration.
-            assert check["tool_id"] in {"internal-checks", "osv-scanner", "gitleaks", "trivy", "flow-checks"}, cid
+            # The tool definition is this rule's declaration: there is no rule file of its own to carry. Which tools
+            # work that way is read from the tool records rather than listed here, so a tool that starts carrying its
+            # rules in its own record never has to edit this test to say so.
+            assert check["rule_id"] in reg.tools[check["tool_id"]].get("builtin_rules", {}), (
+                f"{cid} carries a built-in rule its tool record does not declare")
             assert not check["rule_files"], cid
         else:
             assert check["rule_files"], f"{cid} carries no rule file"
