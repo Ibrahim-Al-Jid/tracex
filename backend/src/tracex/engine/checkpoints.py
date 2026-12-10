@@ -20,7 +20,7 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.deterministic.catalog import Registry, config_digest
+from tracex.deterministic.catalog import Registry, config_digest, rule_fingerprint
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine import recovery
 from tracex.infrastructure.jobs import leases
@@ -66,14 +66,16 @@ def digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[Any]]:
         {"p": job.project_id, "r": job.run_id},
     ).all()
     obs_rows = conn.execute(
-        text("SELECT o.id, o.tool_run_id, o.rule_id, o.locator, o.normalized_payload, t.tool_id "
+        text("SELECT o.id, o.tool_run_id, o.rule_id, o.capability_id, o.rule_fingerprint, o.locator, "
+             "o.normalized_payload, t.tool_id "
              "FROM observations o JOIN tool_runs t ON t.project_id=o.project_id AND t.run_id=o.run_id "
              "AND t.id=o.tool_run_id WHERE o.project_id=:p AND o.run_id=:r ORDER BY o.created_at, o.id"),
         {"p": job.project_id, "r": job.run_id},
     ).all()
     return (
         [[str(t.id), t.tool_id, t.tool_version, t.config_digest] for t in tool_rows]
-        + [[str(o.id), str(o.tool_run_id), o.rule_id, dict(o.locator), dict(o.normalized_payload)] for o in obs_rows]
+        + [[str(o.id), str(o.tool_run_id), o.rule_id, o.capability_id, o.rule_fingerprint, dict(o.locator),
+            dict(o.normalized_payload)] for o in obs_rows]
     )
 
 
@@ -169,11 +171,13 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                      for o in res.observations]
             for obs in publishable_observations(reg, plan, files, fresh):
                 c.execute(
-                    text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,locator,"
-                         "normalized_payload) VALUES (:p,:r,:s,:t,:k,:rule,CAST(:loc AS jsonb),"
-                         "CAST(:pl AS jsonb))"),
+                    text("INSERT INTO observations(project_id,run_id,scope_id,tool_run_id,kind,rule_id,"
+                         "capability_id,rule_fingerprint,locator,normalized_payload) "
+                         "VALUES (:p,:r,:s,:t,:k,:rule,:cap,:fp,CAST(:loc AS jsonb),CAST(:pl AS jsonb))"),
                     {"p": job.project_id, "r": job.run_id, "s": scope, "t": tool_run_id, "k": obs["kind"],
-                     "rule": obs["rule_id"],
+                     "rule": obs["rule_id"], "cap": obs["capability"]["id"],
+                     # the rule as it was when this row was made: an engine's rule edit is visible on the rows it made
+                     "fp": rule_fingerprint(reg, obs["capability"]["id"], obs["rule_id"]),
                      "loc": json.dumps(obs["locator"]),
                      # a dependency advisory's identity is persisted so a resumed attempt clusters it the same way
                      "pl": json.dumps({"weakness_id": obs["weakness_id"], **obs["payload"],

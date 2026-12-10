@@ -530,3 +530,18 @@ def capability_digest(reg: Registry, capability_id: str, root: Path | None = Non
     doc = {"capability": cap, "tool_id": tool["id"], "tool_version": tool.get("version"),
            "rule_digests": rule_digests, "weakness_source_version": wk.get("source_version")}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+def rule_fingerprint(reg: Registry, capability_id: str, rule_id: str) -> str:
+    """The digest of one rule as the registry holds it now, for the observation row that names it.
+
+    The fingerprint is per observation, not per capability, because a check can ship several rules and an engine's rule
+    edit has to be visible on the rows that rule produced. It covers the tool, the tool's exact version, the rule id and
+    the digests of the rule files the check's record lists, so a rule edit, a tool bump and an alias collapse each
+    change the value a new row carries while a row written before the change keeps its own.
+    """
+    cap = reg.capabilities[capability_id]
+    tool = reg.tools[cap["tool_id"]]
+    doc = {"tool_id": tool["id"], "tool_version": tool.get("version"), "rule_id": rule_id,
+           "rule_digests": dict(cap["rules"]) if cap.get("rules") else {}}
+    return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
