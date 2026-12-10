@@ -23,7 +23,8 @@
     "Sources are the handler's own parameters, a read of a request property, and a local assigned from either. A value that reaches the handler through a framework hook, a decorator, a thread or a queue is not seen.",
     "The check reads Python source. A command assembled in a template, a configuration file or a shell script the Python calls is not seen.",
     "A handler is recognised by its route decorator. A handler registered by a table, a router object or a framework convention outside that list is not treated as a source. Two near-miss fixtures are that rule's evidence: a plain function taking a parameter and a plain function reading a request property, both building the same command at the same sink with no decorator, on neither of which the check reports anything.",
-    "A request property read through a method call, such as request.args.get(\"host\"), is not a source: the read has to be the property itself, as in request.args[\"host\"]. A value a helper call takes out of the request is not followed."
+    "A request property read through a method other than get is not a source, so request.args.getlist(\"x\") and request.args.to_dict()[\"x\"] are not followed; the property itself and its get call are.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file."
   ],
   "source_version": "tracex-flow-checks-1"
 }

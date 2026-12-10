@@ -57,7 +57,12 @@ def test_the_fixed_fixture_reports_nothing() -> None:
 
 
 def test_the_near_miss_fixture_reports_nothing() -> None:
-    """Three near-misses, all read and all quiet: the table lookup, and the two undecorated functions."""
+    """Three near-misses, all read and all quiet.
+
+    The first is quiet because its command is a call's result and the predicate does not follow call results, so the flow
+    dies at the assignment; nothing in the predicate recognises tables, and this fixture does not claim it does. The
+    other two are quiet because a function with no route decorator is not a handler.
+    """
     out = _scan("near_miss")
     assert out["results"] == []
     assert out["scanned"] == ["app.py", "undecorated_parameter.py", "undecorated_request_property.py"]
@@ -75,15 +80,28 @@ def test_the_two_undecorated_near_misses_read_the_same_source_and_sink_the_posit
         source = (CAPABILITY / "fixtures" / "near_miss" / name).read_text()
         assert "@route(" not in source, name
         assert "subprocess.run(command, shell=True" in source, name
-    assert 'request.args["host"]' in (
+    assert 'request.args.get("host", "")' in (
         CAPABILITY / "fixtures" / "near_miss" / "undecorated_request_property.py").read_text()
 
 
-def test_a_file_that_does_not_parse_is_recorded_rather_than_skipped(tmp_path: Path) -> None:
+def test_a_file_that_does_not_parse_is_not_counted_as_read(tmp_path: Path) -> None:
+    """A file the checker could not parse was not read, so it is not scanned, and the report is told which file it is.
+
+    Counting it as scanned is the false coverage this guards: the file would publish as reviewed with nothing in it.
+    """
     (tmp_path / "broken.py").write_text("def handler(:\n")
+    (tmp_path / "read.py").write_text("value = 1\n")
     out = checker.scan(tmp_path)
     assert out["parse_errors"] == ["broken.py"]
+    assert out["scanned"] == ["read.py"]
     assert out["results"] == []
+    assert out["errors"] == [{"type": "PartialParsing", "level": "warn", "path": "/work/src/broken.py"}]
+
+
+def test_a_tree_that_parses_reports_no_errors(tmp_path: Path) -> None:
+    (tmp_path / "read.py").write_text("value = 1\n")
+    out = checker.scan(tmp_path)
+    assert out["errors"] == [] and out["parse_errors"] == [] and out["scanned"] == ["read.py"]
 
 
 def test_the_concepts_are_exactly_the_rules_the_tool_record_declares() -> None:
@@ -221,3 +239,24 @@ def test_nothing_in_this_suite_imports_or_runs_a_fixture_module() -> None:
     for node in found:
         assert not any("fixtures" in ast.unparse(arg) or "CAP-WK" in ast.unparse(arg) for arg in node.args), node
     assert not [name for name in sys.modules if name.startswith(("fixture", "tracex_fixture"))]
+
+
+def test_two_concepts_read_one_tree_and_each_reports_its_own_flows(tmp_path: Path) -> None:
+    """The concepts are independent: parsing once and running both over that tree changes no result for either."""
+    (tmp_path / "app.py").write_text(
+        "import os\n\n"
+        "@app.route(\"/a\")\n"
+        "def handler():\n"
+        "    os.system(request.form[\"cmd\"])\n"
+        "    subprocess.run(\"ping \" + request.args[\"host\"], shell=True)\n")
+    shell = checker.CONCEPTS[0]
+    other = checker.Concept(id="fc.python.other-sink", weakness_id="WK-900",
+                            sink_calls=frozenset({"os.system"}),
+                            source_properties=frozenset({"form"}))
+    both = checker.scan(tmp_path, (shell, other))
+    # Both concepts read the same tree: the shell concept names os.system as a sink too, so line 5 is each concept's.
+    assert sorted((r["check_id"], r["start"]) for r in both["results"]) == [
+        ("fc.python.other-sink", 5), ("fc.python.shell-command-built-string", 5),
+        ("fc.python.shell-command-built-string", 6)]
+    assert checker.scan(tmp_path, (shell,))["results"] == [r for r in both["results"]
+                                                          if r["check_id"] == shell.id]

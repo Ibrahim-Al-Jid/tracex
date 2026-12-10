@@ -7,6 +7,7 @@ than the predicate does would be wrong in the direction that matters.
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ def _load():
 _module = _load()
 Concept = _module.Concept
 reach = _module.reach
+reach_in_tree = _module.reach_in_tree
 
 CONCEPT = Concept(
     id="test.command-injection",
@@ -163,6 +165,82 @@ def handler():
     assert _reaches(source) == [("handler", "run", 4)]
 
 
+def test_a_container_across_a_function_boundary_is_not_followed() -> None:
+    """The container reaches the sink in another function, and the predicate follows nothing across a call."""
+    source = """
+@app.route("/run")
+def handler():
+    argv = ["ping", request.args["host"]]
+    return send(argv)
+
+def send(argv):
+    subprocess.run(argv, shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_container_returned_by_a_call_is_not_followed() -> None:
+    """The assigned value is a call's result. Call results are not followed, so the flow dies at the assignment."""
+    source = """
+@app.route("/run")
+def handler():
+    argv = build()
+    subprocess.run(argv, shell=True)
+
+def build():
+    return ["ping", request.args["host"]]
+"""
+    assert _reaches(source) == []
+
+
+def test_a_module_level_container_is_not_followed() -> None:
+    """A container built outside the handler is a module-level name, and those are not sources."""
+    source = """
+ARGV = ["ping", "-c", "1", request.args["host"]]
+
+@app.route("/run")
+def handler():
+    subprocess.run(ARGV, shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_container_held_on_a_class_field_is_not_followed() -> None:
+    """The container is assigned to an attribute, not a local name, and attributes are not followed."""
+    source = """
+@app.route("/run")
+def handler():
+    self.argv = ["ping", request.args["host"]]
+    subprocess.run(self.argv, shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_container_a_closure_reads_is_not_followed() -> None:
+    """The sink is inside a nested function. Only the handler's own body is read, so the closure is not a flow."""
+    source = """
+@app.route("/run")
+def handler():
+    argv = ["ping", request.args["host"]]
+    def send():
+        subprocess.run(argv, shell=True)
+    return send
+"""
+    assert _reaches(source) == []
+
+
+def test_a_sanitiser_inside_a_container_still_cleans_the_value() -> None:
+    """The container carries the value, and the sanitiser applied to it inside the container still breaks the flow."""
+    source = """
+import shlex
+
+@app.route("/run")
+def handler():
+    subprocess.run(["ping", shlex.quote(request.args["host"])], shell=True)
+"""
+    assert _reaches(source) == []
+
+
 def test_a_sanitiser_named_dotted_breaks_the_flow_and_a_lookalike_does_not() -> None:
     """``shlex.quote`` cleans a shell argument; ``urllib.parse.quote`` percent-encodes a URL and cleans nothing here.
 
@@ -186,6 +264,107 @@ def handler():
     subprocess.run("ping " + quote(request.args["host"]), shell=True)
 """
     assert _reaches(lookalike) == [("handler", "run", 6)]
+
+
+def test_a_request_property_read_through_get_is_a_source() -> None:
+    """``request.args.get("x")`` is the dominant idiom, and it reads the property the concept names."""
+    source = """
+@app.route("/run")
+def handler():
+    command = "ping -c 1 " + request.args.get("host", "")
+    subprocess.run(command, shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 5)]
+
+
+def test_a_request_property_read_through_another_method_is_not_a_source() -> None:
+    """Only ``get`` is read as a source: ``getlist`` and ``to_dict`` are calls the predicate does not follow."""
+    getlist = """
+@app.route("/run")
+def handler():
+    subprocess.run("ping -c 1 " + request.args.getlist("host")[0], shell=True)
+"""
+    assert _reaches(getlist) == []
+    to_dict = """
+@app.route("/run")
+def handler():
+    subprocess.run("ping -c 1 " + request.args.to_dict()["host"], shell=True)
+"""
+    assert _reaches(to_dict) == []
+
+
+def test_a_from_imported_sanitiser_is_the_sanitiser_it_names() -> None:
+    """``from shlex import quote`` then ``quote(value)`` cleans the value exactly as ``shlex.quote`` does.
+
+    Written the other way round this was a false positive: the bare name is not the concept's sanitiser, so a value that
+    had been quoted for the shell was reported as a flow.
+    """
+    source = """
+from shlex import quote
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_from_imported_sink_is_the_sink_it_names() -> None:
+    """``from subprocess import run`` then ``run(command)`` is ``subprocess.run``, not an unknown call.
+
+    Written the other way round this was a false negative: the sink was never a sink, so the flow was never reported.
+    """
+    source = """
+from subprocess import run
+
+@app.route("/run")
+def handler():
+    command = "ping -c 1 " + request.args["host"]
+    run(command, shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 7)]
+
+
+def test_an_import_alias_resolves_to_the_name_it_stands_for() -> None:
+    """``as`` changes the local name, not the meaning: both the aliased sink and the aliased sanitiser behave."""
+    aliased_sink = """
+import subprocess as sp
+
+@app.route("/run")
+def handler():
+    sp.run(request.args["cmd"], shell=True)
+"""
+    assert _reaches(aliased_sink) == [("handler", "run", 6)]
+    aliased_sanitiser = """
+from shlex import quote as shell_quote
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + shell_quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(aliased_sanitiser) == []
+
+
+def test_a_from_imported_lookalike_is_not_a_sanitiser() -> None:
+    """Resolving a name is not matching loosely: ``urllib.parse.quote`` is still not a shell sanitiser."""
+    source = """
+from urllib.parse import quote
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 6)]
+
+
+def test_a_name_the_file_does_not_import_is_not_resolved_by_guesswork() -> None:
+    """``quote`` with no import at all is not ``shlex.quote``: the predicate reads this file, not the standard library."""
+    source = """
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 4)]
 
 
 def test_a_concept_that_names_a_dotted_sink_ignores_another_calls_bare_name() -> None:
@@ -212,3 +391,19 @@ def handler():
 def test_source_that_does_not_parse_raises_rather_than_guessing() -> None:
     with pytest.raises(SyntaxError):
         reach("def handler(:\n", CONCEPT)
+
+
+def test_a_parsed_tree_gives_the_same_flows_as_the_source_string() -> None:
+    """The checker parses each file once and runs every concept over that tree, so both entry points must agree."""
+    source = """
+@app.route("/a")
+def first(x):
+    subprocess.run(x, shell=True)
+
+@app.route("/b")
+def second():
+    command = "ls " + request.args["dir"]
+    subprocess.run(command, shell=True)
+"""
+    assert reach_in_tree(ast.parse(source), CONCEPT) == reach(source, CONCEPT)
+    assert [(r.function, r.line) for r in reach(source, CONCEPT)] == [("first", 4), ("second", 9)]

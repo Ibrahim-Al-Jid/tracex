@@ -1,7 +1,8 @@
-"""A status helper that pings one of a fixed set of hosts the caller names.
+"""A status helper whose command is the result of a call.
 
-It reads as a caller-chosen command and is not one: the caller picks a key, and the command comes from a table in the
-file. The process-spawning call is inert, as in the other fixtures.
+It is quiet for one reason: the value assigned to ``command`` is a call's result, and the predicate does not follow call
+results, so the flow dies at that assignment whatever the call is. The table is incidental, and nothing in the predicate
+knows what a table is. The process-spawning call is inert, as in the other fixtures.
 """
 
 

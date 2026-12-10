@@ -10,7 +10,7 @@ sink is inert: it records the call and starts nothing.
 class _InertArgs:
     """A stand-in for the query arguments: a fixed answer, and nothing behind it."""
 
-    def __getitem__(self, name):
+    def get(self, name, default=None):
         return "example.test"
 
 
@@ -35,5 +35,5 @@ subprocess = _InertSubprocess()
 
 
 def ping():
-    command = "ping -c 1 " + request.args["host"]
+    command = "ping -c 1 " + request.args.get("host", "")
     return subprocess.run(command, shell=True, capture_output=True, text=True)
