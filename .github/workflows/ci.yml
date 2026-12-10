@@ -280,17 +280,20 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
-    # Thirty, not twenty: this job runs both halves of the real-binary tests, and the second half was cancelled at the
-    # twenty-minute limit twice in a row (20m29s and 20m37s) while still running, with every step before it green and no
-    # test failing. The catalogue grew from 55 checks to 58 in this phase and this shard scans a fixture per check with the
-    # pinned binaries, so the work grew with it. Thirty is the budget the backend shards already carry.
-    timeout-minutes: 30
+    # Forty-five, and three parts rather than two. This job has now been re-budgeted twice: twenty minutes cancelled the
+    # second part while its tests were still running, and thirty minutes cancelled it again at 61% of its tests with
+    # every other job green. The time is real work - each case builds a tree and runs the pinned binaries through the
+    # sandbox - and one part carried 350 tests, of which the middle seventy-two took sixteen and a half minutes. Three
+    # parts is the fix that stops the recurrence: it is round-robin over the sorted file list below, so it needs no
+    # maintained list of durations and it keeps working as the catalogue grows. Forty-five minutes per part leaves room
+    # for a part that lands on two slow files by accident without hiding a genuine hang.
+    timeout-minutes: 45
     strategy:
-      # Two parts, not four: sixteen test files, the largest of them twenty-four tests, and every part pays the same
-      # fixed cost for the database and the binaries. Splitting further would spend more time on setup than on tests.
+      # Three parts: every part pays the same fixed cost for the database and the binaries, so the split is as few parts
+      # as give each one a budget it can finish inside.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     services:
       postgres:
         image: postgres:16
@@ -347,13 +350,14 @@ jobs:
           /tmp/sg/bin/trivy --version | grep -q 'Version: 0.77.0'
           /tmp/sg/bin/semgrep --version | grep -qx 1.187.0
           /tmp/sg/bin/osv-scanner --version
-      # Selected by what the tests ask for, so a new tool's tests join this job without editing it. The floor on the
-      # number of files is there so a selection that quietly found nothing cannot pass.
-      # Selected by what the tests ask for, so a new tool's tests join this job without editing it, then split by
-      # position in the sorted list so both parts are the same list every run and no file runs in neither part. The
-      # floor is per part and the parts are checked against the whole list below, so a selection that quietly found
-      # nothing cannot pass.
-      - name: Run every test that needs a real binary (part ${{ matrix.part }} of 2)
+      # Selected by what the tests ask for, so a new tool's tests join this job without editing it, then split
+      # round-robin over the collected node list: every case goes to exactly one part, and the split rebalances itself as
+      # the catalogue grows. The split is by node and not by file because one file holds half the work: at the head this
+      # job was last red on, `tests/test_fixture_suite.py` was 249 of 477 cases, two parametrisations that each build a
+      # tree and run the pinned binaries, so any split by file leaves one part with most of the time. Collection costs a
+      # second and needs no maintained list. The parts are checked against the whole node list by the cover job, so a
+      # selection that quietly found nothing cannot pass.
+      - name: Run every test that needs a real binary (part ${{ matrix.part }} of 3)
         env:
           PART: ${{ matrix.part }}
         run: |
@@ -361,18 +365,20 @@ jobs:
           cd backend
           mapfile -t all < <(grep -rlE 'needs_tools|importorskip|shutil\.which' tests/*.py | sort)
           test "${#all[@]}" -ge 3
-          files=()
+          mapfile -t nodes < <(python -m pytest --collect-only -q "${all[@]}" 2>/dev/null | grep '::' | sort)
+          echo "${#all[@]} files, ${#nodes[@]} cases"
+          test "${#nodes[@]}" -ge "${#all[@]}"
+          picked=()
           i=0
-          for f in "${all[@]}"; do
-            if [ $(( i % 2 )) -eq $(( PART - 1 )) ]; then files+=("$f"); fi
+          for node in "${nodes[@]}"; do
+            if [ $(( i % 3 )) -eq $(( PART - 1 )) ]; then picked+=("$node"); fi
             i=$(( i + 1 ))
           done
-          printf '%s\n' "${files[@]}"
-          test "${#files[@]}" -ge 1
+          test "${#picked[@]}" -ge 1
           # Written before the tests run, so a failing part still uploads the lists the cover job compares.
-          printf '%s\n' "${all[@]}" > /tmp/tool-all.txt
-          printf '%s\n' "${files[@]}" > /tmp/tool-part.txt
-          python -m pytest "${files[@]}" -q -rs | tee /tmp/tool-tests.txt
+          printf '%s\n' "${nodes[@]}" > /tmp/tool-all.txt
+          printf '%s\n' "${picked[@]}" > /tmp/tool-part.txt
+          python -m pytest "${picked[@]}" -q -rs | tee /tmp/tool-tests.txt
       # Every pinned binary is installed here, so a skip cannot be about a tool: it is either a missing credential,
       # which no install can fix, or an install that broke and left the tests quietly not running. The rule is written
       # as "a skip must name a credential" rather than "a skip must not name these four tools", because the second kind
@@ -415,18 +421,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: {path: /tmp/parts}
-      - name: The parts add up to the whole selection, each file once
+      - name: The parts add up to the whole selection, each case once
         run: |
           set -e
           ls -d /tmp/parts/tool-part-*
-          test "$(ls -d /tmp/parts/tool-part-* | wc -l)" = 2
+          test "$(ls -d /tmp/parts/tool-part-* | wc -l)" = 3
           cat /tmp/parts/tool-part-*/tool-part.txt | sort > /tmp/ran.txt
           sort /tmp/parts/tool-part-1/tool-all.txt > /tmp/all.txt
           for d in /tmp/parts/tool-part-*; do cmp "$d/tool-all.txt" /tmp/parts/tool-part-1/tool-all.txt; done
           echo "selection: $(wc -l < /tmp/all.txt)  ran across parts: $(wc -l < /tmp/ran.txt)"
           test -s /tmp/all.txt
           cmp /tmp/all.txt /tmp/ran.txt
-          echo "no file ran twice: $(sort -u /tmp/ran.txt | wc -l) distinct"
+          echo "no case ran twice: $(sort -u /tmp/ran.txt | wc -l) distinct"
   web:
     needs: [changes]
     if: needs.changes.outputs.frontend == 'true'
