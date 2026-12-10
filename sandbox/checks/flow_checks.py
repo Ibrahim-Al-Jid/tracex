@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from route_sink import Concept, reach_in_tree
+from upload_path import UploadConcept, unguarded_saves
 
 #: Where the sandbox mounts the tree it reads, so a parse error names the path the report's other tools name.
 SRC_ROOT = "/work/src"
@@ -79,7 +80,27 @@ CONCEPTS: tuple[Concept, ...] = (
 )
 
 
-def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS) -> dict:
+#: The upload concepts, answered by their own predicate: a save that lands in a served directory under a scriptable
+#: extension. Nothing is followed from request data to it, so the flow predicate cannot answer it, and a concept that is
+#: not in this tuple never reaches that file.
+UPLOAD_CONCEPTS: tuple[UploadConcept, ...] = (
+    UploadConcept(
+        id="fc.python.upload-served-scriptable-ext",
+        weakness_id="WK-046",
+        save_calls=frozenset({"open", "save", "save_file", "write_bytes", "write_text", "copyfile", "copy", "copyfileobj"}),
+        served_roots=frozenset({"static", "staticfiles", "static_dir", "static_root", "public", "public_html", "www",
+                                "wwwroot", "htdocs", "webroot", "web_root", "media", "uploads", "upload_dir",
+                                "upload_folder"}),
+        scriptable_extensions=frozenset({".php", ".phtml", ".php3", ".php4", ".php5", ".phar", ".py", ".pyc", ".jsp",
+                                         ".jspx", ".asp", ".aspx", ".ashx", ".cgi", ".pl", ".sh"}),
+        extension_calls=frozenset({"endswith", "rsplit", "splitext", "split", "suffix", "lower"}),
+        allow_list_hints=("allowed", "allow_list", "allowlist", "whitelist", "white_list", "extensions", "ext"),
+    ),
+)
+
+
+def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
+         upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -102,6 +123,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS) -> dict:
             found = reach_in_tree(tree, concept, filename=rel.as_posix())
             results += [{"check_id": concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in found]
+        for upload_concept in upload_concepts:
+            saves = unguarded_saves(tree, upload_concept, filename=rel.as_posix())
+            results += [{"check_id": upload_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in saves]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.

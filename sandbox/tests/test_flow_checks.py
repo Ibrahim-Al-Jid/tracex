@@ -117,7 +117,7 @@ def test_a_tree_that_parses_reports_no_errors(tmp_path: Path) -> None:
 
 def test_the_concepts_are_exactly_the_rules_the_tool_record_declares() -> None:
     declared = set(json.loads(TOOL.read_text())["builtin_rules"])
-    assert {concept.id for concept in checker.CONCEPTS} == declared
+    assert {concept.id for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS)} == declared
     assert json.loads(TOOL.read_text())["builtin_rules"]["fc.python.shell-command-built-string"] == "WK-041"
 
 
@@ -128,8 +128,8 @@ def test_every_concept_names_the_weakness_its_capability_record_names() -> None:
         record = json.loads((CHECKS / cap_id / "check.json").read_text())
         assert record["tool_id"] == "flow-checks" and record["tool_version"] == "1"
         records[record["rule_id"]] = record
-    assert {concept.id for concept in checker.CONCEPTS} == set(records)
-    for concept in checker.CONCEPTS:
+    assert {concept.id for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS)} == set(records)
+    for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS):
         record = records[concept.id]
         assert concept.weakness_id == record["weakness_id"], concept.id
         weakness = json.loads((Path(__file__).resolve().parents[2] / "catalog" / "weaknesses"
@@ -284,6 +284,35 @@ def test_two_concepts_read_one_tree_and_each_reports_its_own_flows(tmp_path: Pat
                                                           if r["check_id"] == shell.id]
 
 
+def _only_appends(body: ast.AST) -> bool:
+    """True when every call in this body is an append, so the definition records and does nothing else."""
+    calls = [node for node in ast.walk(body) if isinstance(node, ast.Call)]
+    return all(isinstance(call.func, ast.Attribute) and call.func.attr == "append" for call in calls)
+
+
+def _inertly_bound_names(tree: ast.Module) -> set[str]:
+    """Every sink name this fixture binds to something that only records: a function, an instance, or a method on one.
+
+    A module-level function whose body only appends, a module-level name assigned an instance of a locally defined class,
+    and each method of such a class other than ``__init__``, all count. The point is that calling the name cannot do
+    anything but append to a list.
+    """
+    names = {node.name for node in tree.body if isinstance(node, ast.FunctionDef) and _only_appends(node)}
+    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign) or not isinstance(node.targets[0], ast.Name):
+            continue
+        if not isinstance(node.value, ast.Call) or not isinstance(node.value.func, ast.Name):
+            continue
+        cls = classes.get(node.value.func.id)
+        if cls is None:
+            continue
+        names.add(node.targets[0].id)
+        names |= {method.name for method in cls.body
+                  if isinstance(method, ast.FunctionDef) and method.name != "__init__" and _only_appends(method)}
+    return names
+
+
 @pytest.mark.parametrize("cap_id", FLOW_CAPABILITIES)
 def test_each_flow_capability_reports_exactly_the_flows_it_claims(cap_id: str) -> None:
     """One finding on the positive, none on the fixed, the near-miss or the clean tree, for every concept."""
@@ -301,28 +330,14 @@ def test_every_flow_fixture_is_static_and_cannot_execute(cap_id: str) -> None:
     """No fixture imports what could run or open something, and every sink it calls is a locally bound inert object."""
     fixtures = CHECKS / cap_id / "fixtures"
     rule = json.loads((CHECKS / cap_id / "check.json").read_text())["rule_id"]
-    concept = next(c for c in checker.CONCEPTS if c.id == rule)
-    sink_roots = {name.split(".")[0] for name in concept.sink_calls}
+    concept = next(c for c in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS) if c.id == rule)
+    sink_roots = {name.split(".")[0]
+                  for name in (*getattr(concept, "sink_calls", ()), *getattr(concept, "save_calls", ()))}
+    assert sink_roots
     for path in sorted(fixtures.rglob("*.py")):
         tree = ast.parse(path.read_text())
         imported = _imported_modules(tree)
         assert not (imported & (sink_roots | {"builtins"})), (path, imported)
+        inert = _inertly_bound_names(tree)
         for root in sorted({name.split(".")[0] for name in _called_names(tree)} & sink_roots):
-            bound = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == root]
-            assigned = [node for node in tree.body if isinstance(node, ast.Assign)
-                        and isinstance(node.targets[0], ast.Name) and node.targets[0].id == root]
-            assert len(bound) + len(assigned) == 1, (path, root)
-            definition = bound[0] if bound else assigned[0]
-            if isinstance(definition, ast.FunctionDef):
-                body = definition
-            else:
-                assert isinstance(definition.value, ast.Call), (path, root)
-                classes = {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
-                assert getattr(definition.value.func, "id", None) in classes, (path, root)
-                cls = next(node for node in tree.body
-                           if isinstance(node, ast.ClassDef) and node.name == definition.value.func.id)
-                body = next(node for node in cls.body
-                            if isinstance(node, ast.FunctionDef) and node.name != "__init__")
-            calls = [node for node in ast.walk(body) if isinstance(node, ast.Call)]
-            assert all(isinstance(call.func, ast.Attribute) and call.func.attr == "append" for call in calls), \
-                (path, root, [ast.unparse(call) for call in calls])
+            assert root in inert, (path, root)
