@@ -75,6 +75,24 @@ def _database(pg_admin_url: str):
         admin.dispose()
 
 
+def completed_fixture_evidence(db_url: str, cap: dict, payload: dict) -> tuple[list[dict], list[dict]]:
+    """Return coverage for this capability and findings backed by its own rule, not only the same weakness."""
+    engine = create_engine(db_url)
+    try:
+        with engine.connect() as connection:
+            evidence_ids = {str(row[0]) for row in connection.execute(text(
+                "SELECT id FROM evidence WHERE provenance->>'rule_id' = :rule "
+                "AND source_kind = 'tool_observation'"
+            ), {"rule": cap["rule_id"]})}
+    finally:
+        engine.dispose()
+    coverage = [row for row in payload["coverage"]["records"] if row["check_id"] == cap["id"]]
+    findings = [finding for finding in payload["findings"]
+                if finding["weakness_id"] == cap["weakness_id"]
+                and any(item["id"] in evidence_ids for item in finding["evidence"])]
+    return coverage, findings
+
+
 def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict]:
     command.upgrade(alembic_config(db_url), "head")
     eng = create_engine(db_url)
