@@ -84,6 +84,13 @@
       "abstraction": "Class"
     },
     {
+      "id": "CWE-209",
+      "name": "Generation of Error Message Containing Sensitive Information",
+      "status": "Draft",
+      "abstraction": "Base",
+      "note": "MITRE allows this entry to map a real-world vulnerability (vulnerability mapping ALLOWED), so no restriction is recorded here. Read from https://cwe.mitre.org/data/definitions/209.html on 2026-12-10."
+    },
+    {
       "id": "CWE-215",
       "name": "Insertion of Sensitive Information Into Debugging Code",
       "status": "Draft",
@@ -182,6 +189,14 @@
       "name": "Sensitive Cookie in HTTPS Session Without 'Secure' Attribute",
       "status": "Draft",
       "abstraction": "Variant"
+    },
+    {
+      "id": "CWE-636",
+      "name": "Not Failing Securely",
+      "status": "Draft",
+      "abstraction": "Class",
+      "vulnerability_mapping": "limited",
+      "note": "MITRE allows this entry to map a real-world vulnerability only with review (vulnerability mapping ALLOWED-WITH-REVIEW), because it is a Class and a Base-level child is usually the better fit, so it is recorded as limited here. Read from https://cwe.mitre.org/data/definitions/636.html on 2026-12-10."
     },
     {
       "id": "CWE-639",
