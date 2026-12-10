@@ -55,6 +55,7 @@ class AstGrepAdapter(Adapter):
             findings.append(build_finding(
                 context,
                 key=rule_id,
+                weakness_id=self.weaknesses.get(rule_id),
                 path=_relative(path),
                 tool_id=self.tool_id,
                 tool_version=self.tool_version,

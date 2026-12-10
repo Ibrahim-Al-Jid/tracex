@@ -28,9 +28,24 @@ def _map(tool_id: str, field: str, root: Path | None = None) -> dict[str, str]:
     return dict(json.loads(path.read_text(encoding="utf-8")).get(field) or {})
 
 
+def _weaknesses(root: Path | None = None) -> dict[str, str]:
+    """The catalogue's rule-id-to-weakness map, read from the check records rather than restated per adapter.
+
+    Every check record names the rule it ships and the weakness it proves. Handing the whole map to every adapter is
+    what lets two tools reporting one weakness compute one finding id, which is the only way ``merge_reports`` can put
+    both reporters on one finding.
+    """
+    out: dict[str, str] = {}
+    for record in sorted((root or repo_root()).glob("catalog/checks/*/check.json")):
+        cap = json.loads(record.read_text(encoding="utf-8"))
+        if cap.get("rule_id") and cap.get("weakness_id"):
+            out[str(cap["rule_id"])] = str(cap["weakness_id"])
+    return out
+
+
 def shipped(root: Path | None = None) -> tuple[Adapter, ...]:
-    """The adapters the tree ships, each handed the check map its tool definition carries."""
-    return (
+    """The adapters the tree ships, each handed its tool's check map and the catalogue's rule-to-weakness map."""
+    adapters: tuple[Adapter, ...] = (
         AstGrepAdapter(),
         GitleaksAdapter(),
         InternalChecksAdapter(),
@@ -38,6 +53,10 @@ def shipped(root: Path | None = None) -> tuple[Adapter, ...]:
         SemgrepAdapter(),
         TrivyAdapter(check_ids=_map("trivy", "check_ids", root)),
     )
+    weaknesses = _weaknesses(root)
+    for adapter in adapters:
+        adapter.weaknesses = weaknesses
+    return adapters
 
 
 #: The adapters the tree ships, by tool id. A tool with no entry here has no converter and cannot produce a finding.

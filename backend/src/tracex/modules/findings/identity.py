@@ -46,6 +46,23 @@ def fingerprint(weakness_id: str, path: str, anchor: str, ordinal: int) -> str:
     return finding_id_for(weakness_id, path, anchor, ordinal)
 
 
+def rekey_finding(finding: Any, index: CodeIndex | None) -> Any:
+    """The adapter's finding with its id re-keyed to the enclosing named code unit.
+
+    An adapter holds no code index, so it computes the id over the whole module. This is the stage that has the index:
+    it recomputes the same fingerprint from the weakness, the path and the unit that contains the reported line, which
+    is the anchor ``_anchor`` returns for an observation. Two tools reporting one weakness in one unit land on the same
+    id here even when they reported different lines, and ``merge_reports`` can then put both reporters on one finding.
+    A finding with no mapped weakness keeps its id: an unmapped rule has no row to merge under.
+    """
+    weakness_id = getattr(getattr(finding, "weakness", None), "weakness_id", None)
+    if not weakness_id:
+        return finding
+    line = finding.location.start_line or 1
+    return finding.model_copy(update={
+        "finding_id": fingerprint(weakness_id, finding.location.path, _anchor(index, finding.location.path, line), 0)})
+
+
 def _anchor(index: CodeIndex | None, path: str, line: int) -> str:
     """The smallest named code unit that contains the line; line-dependent names are not used."""
     if index is None:

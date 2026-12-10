@@ -51,6 +51,7 @@ class GitleaksAdapter(Adapter):
                 # The registry knows a shipped rule as gitleaks.<rule>, so an unprefixed id would be dropped at the
                 # boundary as an unregistered check and the finding would never be published.
                 key=f"gitleaks.{rule}",
+                weakness_id=self.weaknesses.get(f"gitleaks.{rule}"),
                 path=_relative(path),
                 tool_id=self.tool_id,
                 tool_version=self.tool_version,

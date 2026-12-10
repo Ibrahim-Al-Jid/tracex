@@ -70,6 +70,7 @@ class SemgrepAdapter(Adapter):
             findings.append(build_finding(
                 context,
                 key=weakness.weakness_id if weakness and weakness.weakness_id else check_id,
+                weakness_id=weakness.weakness_id if weakness else self.weaknesses.get(check_id),
                 path=_relative(path),
                 tool_id=self.tool_id,
                 tool_version=version,

@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -112,6 +113,9 @@ class Adapter(ABC):
     tested_versions: tuple[str, ...]
     #: What this adapter cannot express, in words a reviewer can check against a finding's limitations.
     cannot_express: tuple[str, ...]
+    #: The catalogue's rule-id-to-weakness map, set by :func:`tracex.deterministic.adapters.shipped` from the check
+    #: records. It is what lets two tools reporting one weakness produce one finding id rather than two.
+    weaknesses: Mapping[str, str] = {}
 
     @abstractmethod
     def convert(self, payload: bytes, context: RunContext) -> AdapterResult: ...
@@ -144,6 +148,10 @@ def check_version(declared: str | None, tested: tuple[str, ...], *, tool_id: str
         raise AdapterRefused("version_untested", f"{tool_id} {declared} was not tested against {', '.join(tested)}")
 
 
+#: The anchor an adapter uses: the whole module, because an adapter holds no code index. ``modules.findings.identity``
+#: computes the same value for a finding outside every named unit, so the two agree until the identity stage re-keys it.
+MODULE_ANCHOR = "module"
+
 #: The tool's own word for severity, mapped to the five levels the schema has. Nothing else is inferred: a tool that
 #: says ``ERROR`` is a tool with an opinion, and the level keeps ``source="rule_level"`` so a reader can see whose.
 _SEVERITY_WORDS = {"critical": "critical", "high": "high", "error": "high", "medium": "medium", "moderate": "medium",
@@ -159,20 +167,21 @@ def build_finding(context: RunContext, *, key: str, path: str, tool_id: str, too
                   rule_id: str | None = None, ruleset: str | None = None, severity_hint: str | None = None,
                   raw_ref: str | None = None, start_line: int | None = None, end_line: int | None = None,
                   start_column: int | None = None, end_column: int | None = None, weakness: Weakness | None = None,
-                  snippet: str | None = None, limitations: tuple[str, ...] = ()) -> Finding:
+                  weakness_id: str | None = None, snippet: str | None = None,
+                  limitations: tuple[str, ...] = ()) -> Finding:
     """One finding, built the same way by every adapter, so the schema's rules are not restated five times.
 
-    ``key`` is what identity is computed over when the tool has not mapped the result to a weakness: the weakness id
-    when it has one, otherwise the tool's rule id. The id is computed over the region the tool reported, and the
-    identity stage re-keys it to the enclosing code unit when it has the index, exactly as ``cluster_observations``
-    already does for observations: an adapter has no code index and must not invent one.
+    ``weakness_id`` is the catalogue row the tool's rule proves, when the adapter was given one, and it is the key the
+    id is computed over: two tools reporting one weakness in one file then produce one id and merge into one finding.
+    Without it the tool's rule id is the key, which is what an unmapped rule has. The anchor is ``module`` because an
+    adapter has no code index and must not invent one: the identity stage re-keys the finding to the enclosing named
+    unit when it has the index, exactly as ``cluster_observations`` already does for observations. A line number is
+    never part of the id, which is what makes the same problem keep its id when lines shift.
     """
-    first = start_line if start_line is not None else 0
-    anchor = f"region:{first}-{end_line if end_line is not None else first}"
     return Finding(
         snapshot_digest=context.snapshot_digest,
-        finding_id=finding_id_for(key, path, anchor, 0),
-        weakness=weakness,
+        finding_id=finding_id_for(weakness_id or key, path, MODULE_ANCHOR, 0),
+        weakness=weakness or (Weakness(weakness_id=weakness_id) if weakness_id else None),
         location=Location(path=path, start_line=start_line, start_column=start_column,
                           end_line=end_line, end_column=end_column),
         reported_by=(Reporter(tool_id=tool_id, tool_version=tool_version, rule_id=rule_id, ruleset=ruleset,

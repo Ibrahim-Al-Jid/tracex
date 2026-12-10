@@ -71,6 +71,7 @@ class OsvAdapter(Adapter):
                     findings.append(build_finding(
                         context,
                         key=f"{ecosystem}:{name}@{version}|{ids[0]}",
+                        weakness_id=self.weaknesses.get(f"osv.{ecosystem}.advisory-match"),
                         path=path,
                         tool_id=self.tool_id,
                         tool_version=self.tool_version,
