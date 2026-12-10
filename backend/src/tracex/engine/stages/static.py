@@ -150,11 +150,10 @@ def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str,
     """Registered, planned observations only; an unknown rule or a file the check did not cover is never published."""
     out: list[dict[str, Any]] = []
     for res, obs in ((tr, o) for tr in results for o in tr.observations):
-        cap = next((x for x in reg.capabilities.values() if x["rule_id"] == obs["rule_id"] and x["tool_id"] == res.tool_id), None)
-        if cap is None or obs["locator"]["path"] not in files:
+        if obs["locator"]["path"] not in files:
             continue
-        planned = plan.capabilities.get(cap["id"])
-        if planned is not None and obs["locator"]["path"] not in planned.eligible:
+        cap = checkpoints.capability_for(reg, plan, obs["rule_id"], res.tool_id, obs["locator"]["path"])
+        if cap is None:
             continue
         out.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap, "tool_id": res.tool_id})
     return out

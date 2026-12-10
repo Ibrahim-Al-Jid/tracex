@@ -77,6 +77,25 @@ def digest_rows(conn: Connection, job: leases.ClaimedJob) -> list[list[Any]]:
     )
 
 
+def capability_for(reg: Registry, plan: ScanPlan, rule_id: str, tool_id: str, path: str) -> dict[str, Any] | None:
+    """The capability a tool observation belongs to: the sibling whose plan carries this file.
+
+    A rule id names a check the tool runs, not a capability: the advisory checks are one rule per ecosystem, and each
+    lockfile that ecosystem writes is its own capability, so ``osv.pypi.advisory-match`` is both the requirements.txt
+    capability and the poetry.lock one. Taking the first capability the registry lists therefore attributed a
+    requirements.txt advisory to the poetry capability, whose plan has no eligible file on that tree, and the
+    eligibility filter then dropped the observation: the tree reported the check executed and published nothing. The
+    sibling whose plan names the path wins. A capability the plan does not carry at all still publishes, which is what
+    a tool reporting on a file the planner never considered has always done.
+    """
+    candidates = [x for x in reg.capabilities.values() if x["rule_id"] == rule_id and x["tool_id"] == tool_id]
+    for cap in candidates:
+        planned = plan.capabilities.get(cap["id"])
+        if planned is not None and path in planned.eligible:
+            return cap
+    return next((cap for cap in candidates if plan.capabilities.get(cap["id"]) is None), None)
+
+
 def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile],
                              rows: list[Any]) -> list[dict[str, Any]]:
     """The observations that may be published: known rule, path inside the snapshot, eligible.
@@ -88,14 +107,12 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
     """
     known: list[dict[str, Any]] = []
     for row in rows:
-        cap = next((x for x in reg.capabilities.values()
-                    if x["rule_id"] == row.rule_id and x["tool_id"] == row.tool_id), None)
         locator = dict(row.locator)
-        if cap is None or locator["path"] not in files:
-            continue  # unknown rule or path outside the snapshot: never publish
-        planned = plan.capabilities.get(cap["id"])
-        if planned is not None and locator["path"] not in planned.eligible:
-            continue  # the check was not applicable to this file (excluded or not eligible): never publish
+        if locator["path"] not in files:
+            continue  # path outside the snapshot: never publish
+        cap = capability_for(reg, plan, row.rule_id, row.tool_id, locator["path"])
+        if cap is None:
+            continue  # no capability owns this rule on a file its plan carries: never publish
         known.append({"rule_id": row.rule_id, "locator": locator, "payload": dict(row.payload),
                       "weakness_id": cap["weakness_id"], "capability": cap, "tool_run": row.tool_run_id,
                       "tool_id": row.tool_id, "observation_id": getattr(row, "id", None),
