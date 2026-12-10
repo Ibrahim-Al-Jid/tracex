@@ -81,10 +81,18 @@ def record_path(root: Path, check_id: str) -> Path:
 
 
 def _json_dir(path: Path, errors: list[str] | None = None) -> dict[str, dict[str, Any]]:
+    """Every tool definition in the directory, keyed by id.
+
+    One file here is not a tool: ``licence-register.json`` is a list of rows, because the licence register lives beside
+    the definitions it clears (rebuild plan section 4). A list is skipped by name of shape rather than by filename, so a
+    tool definition that stopped being an object is still an error rather than a file nobody read.
+    """
     out: dict[str, dict[str, Any]] = {}
     if path.is_dir():
         for f in sorted(path.glob("*.json")):
             doc = json.loads(f.read_text(encoding="utf-8"))
+            if isinstance(doc, list):
+                continue
             if errors is not None and doc["id"] in out:
                 errors.append(f"{f.name}: duplicate id {doc['id']}")
             out[doc["id"]] = doc
