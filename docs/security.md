@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 35 concepts, 60 capabilities, 5 supported capabilities.
-- 60 checks over 35 weaknesses, using 6 tools.
-- Support states: implemented 55, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 19, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 46 not tied to one ecosystem.
-- Tools: flow-checks 11, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 36 concepts, 61 capabilities, 5 supported capabilities.
+- 61 checks over 36 weaknesses, using 6 tools.
+- Support states: implemented 56, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 20, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 47 not tied to one ecosystem.
+- Tools: flow-checks 12, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 35 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 36 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -227,6 +227,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-045-archive-extract-entry-paths | WK-045 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-047-exception-detail-to-client | WK-047 | CWE-209 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
@@ -535,6 +536,16 @@ One entry per check, as its record states it. A limitation is what the check can
 - The save is recognised by the call names the concept lists; a write through a library this rule does not name is not seen.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/not_served.py saves under the request's name into a directory that is not served, and near_miss/harmless_extension.py writes a name the handler chose with an extension a server does not execute, and the check reports nothing on either.
+
+#### CAP-WK-047-exception-detail-to-client
+
+- The detail is read from two places: the name an except clause binds, and the calls that format a traceback or an exception - traceback.format_exc, format_exception, format_exception_only, format_tb, format_stack and sys.exc_info. A detail the handler receives another way, such as an error object returned by a call, is not followed.
+- The value has to reach what the handler returns, directly or through the response calls the concept names. A detail passed through a call the rule does not name, such as a template renderer or a helper, ends the flow there and is not reported.
+- A detail written to a log, or re-raised for the framework to handle, is not a leak and is not reported. That is the safe form the fixed and near-miss fixtures pin.
+- The check does not read the framework's own error handling: a handler that lets the exception escape, and an application that returns debug pages because of a configuration flag, are outside what this rule reads.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads, so a detail it returns is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are that rule's evidence, named for it: near_miss/re_raised.py catches the failure and raises it on, leaving the response to the framework, and the fixed fixture logs the detail and returns the handler's own message, and the check reports nothing on either.
 
 #### CAP-WK-049-request-path-built-filename
 

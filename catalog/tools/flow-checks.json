@@ -25,8 +25,9 @@
     "fc.python.unsafe-object-loader-untrusted": "WK-050",
     "fc.python.upload-served-scriptable-ext": "WK-046",
     "fc.python.request-url-outbound": "WK-052",
-    "fc.python.csrf-exempt-route": "WK-053"
+    "fc.python.csrf-exempt-route": "WK-053",
+    "fc.python.exception-detail-to-client": "WK-047"
   },
-  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-046 and WK-049 to WK-053; the other flow concepts are added one at a time, each with its own fixtures.",
+  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-047 and WK-049 to WK-053; the other flow concepts are added one at a time, each with its own fixtures.",
   "derive_ro_binds": "sandbox/checks/flow_checks.py"
 }

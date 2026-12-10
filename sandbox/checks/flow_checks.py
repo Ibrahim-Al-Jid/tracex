@@ -23,6 +23,7 @@ from pathlib import Path
 from authz_role import AuthzConcept, decisions
 from csrf_policy import CsrfConcept, exempted_routes
 from entry_guard import ArchiveConcept, unguarded_extractions
+from exception_leak import ExceptionConcept, leaked_details
 from file_read import FileReadConcept, unguarded_reads
 from object_loader import LoaderConcept, untrusted_loads
 from route_sink import Concept, reach_in_tree
@@ -222,13 +223,33 @@ CSRF_CONCEPTS: tuple[CsrfConcept, ...] = (
 )
 
 
+#: The exception concepts, answered by their own predicate: a detail the handler caught, or a traceback it formatted,
+#: reaching the response. The flow predicate's sources are request data, and this leak runs the other way, so the concept
+#: is answered where the response is built.
+EXCEPTION_CONCEPTS: tuple[ExceptionConcept, ...] = (
+    ExceptionConcept(
+        id="fc.python.exception-detail-to-client",
+        weakness_id="WK-047",
+        formatter_calls=frozenset({"traceback.format_exc", "traceback.format_exception", "traceback.format_exception_only",
+                                   "traceback.format_tb", "traceback.format_stack", "sys.exc_info", "exc_info",
+                                   "format_exc"}),
+        # The calls that build the body out of their arguments. A value inside one of these is what the client receives;
+        # a value passed to anything else, a logger included, is not the response.
+        response_calls=frozenset({"jsonify", "Response", "make_response", "HttpResponse", "JsonResponse"}),
+        sink_calls=frozenset({"traceback", "jsonify", "Response", "make_response", "HttpResponse", "JsonResponse",
+                              "exc_info"}),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          archive_concepts: tuple[ArchiveConcept, ...] = ARCHIVE_CONCEPTS,
          upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
          file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS,
          loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS,
          authz_concepts: tuple[AuthzConcept, ...] = AUTHZ_CONCEPTS,
-         csrf_concepts: tuple[CsrfConcept, ...] = CSRF_CONCEPTS) -> dict:
+         csrf_concepts: tuple[CsrfConcept, ...] = CSRF_CONCEPTS,
+         exception_concepts: tuple[ExceptionConcept, ...] = EXCEPTION_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -275,6 +296,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             exemptions = exempted_routes(tree, csrf_concept, filename=rel.as_posix())
             results += [{"check_id": csrf_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in exemptions]
+        for exception_concept in exception_concepts:
+            leaks = leaked_details(tree, exception_concept, filename=rel.as_posix())
+            results += [{"check_id": exception_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in leaks]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.
