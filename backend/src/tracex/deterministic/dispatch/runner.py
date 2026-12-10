@@ -282,7 +282,8 @@ def run_registered_tool(
             data = json.loads(output.read_text(encoding="utf-8"))
             # The normaliser reads the report first: not every tool writes an object (gitleaks writes a list), and
             # asking a list for "errors" before the normaliser saw it turned every gitleaks run into invalid_output.
-            observations, scanned = normalizer(data, tool)
+            adapted = normalizer(data, tool)
+            observations, scanned = adapted.observations, adapted.scanned
             notes = _tool_error_notes(tool_id, data.get("errors")) if isinstance(data, dict) else []
         except (ValueError, OSError, AttributeError, KeyError, TypeError):
             raise ToolFailure("invalid_output", tool=tool_id) from None
