@@ -270,3 +270,14 @@ def unpack():
 """), CONCEPT)
     assert [item.message for item in found] == [
         "archive entries are extracted here without a containment check gating the extraction"]
+
+
+# Case 13, the receiver case: an object that is not an archive, with no listing call made on it.
+def test_case_13_a_non_archive_object_with_no_listing_is_reported_before_narrowing() -> None:
+    """The rule as it stands reports any object's extractall, so a handler that never listed anything is reported."""
+    source = """
+@app.route("/store")
+def store():
+    upload.extractall(DEST)
+"""
+    assert _findings(source) == [("store", "extractall", 4)]
