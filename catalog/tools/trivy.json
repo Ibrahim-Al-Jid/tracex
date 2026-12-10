@@ -32,7 +32,18 @@
   "target_mode": "source_tree",
   "config_file": ".trivyignore",
   "builtin_rules": {
-    "trivy.dockerfile-root-user": "WK-026"
+    "trivy.aws-ec2-no-public-ingress-acl": "WK-031",
+    "trivy.aws-ec2-no-public-ingress-sgr": "WK-031",
+    "trivy.aws-ecs-no-plaintext-secrets": "WK-030",
+    "trivy.aws-s3-block-public-acls": "WK-039",
+    "trivy.aws-s3-no-public-access-with-acl": "WK-039",
+    "trivy.docker-do-not-pass-secrets": "WK-030",
+    "trivy.docker-use-specific-tags": "WK-027",
+    "trivy.dockerfile-root-user": "WK-026",
+    "trivy.kubernetes-no-auto-mount-service-token": "WK-034",
+    "trivy.kubernetes-no-mounted-hostpath": "WK-033",
+    "trivy.kubernetes-no-privileged-containers": "WK-033",
+    "trivy.kubernetes-use-specific-tags": "WK-027"
   },
   "binary": {
     "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
@@ -41,6 +52,17 @@
   },
   "notes": "Misconfiguration only: the vulnerabilities scanner needs a database the sandbox has no network to fetch, and the image scan job owns that job. The checks are bundled with the binary, and --skip-check-update plus --offline-scan keep the run from reaching for a registry. The checks are trivy's own, so the normaliser maps the one check a capability ships (DS-0002, the image user is root) and reports the rest under an unregistered id, which the pipeline drops at the registry boundary: a check becomes a finding when a capability ships it, never before. The version and digest are the ones scripts/image_scan.sh pins, so the scan in CI and the scan in the product are the same binary.",
   "check_ids": {
-    "DS-0002": "trivy.dockerfile-root-user"
+    "AWS-0036": "trivy.aws-ecs-no-plaintext-secrets",
+    "AWS-0086": "trivy.aws-s3-block-public-acls",
+    "AWS-0092": "trivy.aws-s3-no-public-access-with-acl",
+    "AWS-0105": "trivy.aws-ec2-no-public-ingress-acl",
+    "AWS-0107": "trivy.aws-ec2-no-public-ingress-sgr",
+    "DS-0001": "trivy.docker-use-specific-tags",
+    "DS-0002": "trivy.dockerfile-root-user",
+    "DS-0031": "trivy.docker-do-not-pass-secrets",
+    "KSV-0013": "trivy.kubernetes-use-specific-tags",
+    "KSV-0017": "trivy.kubernetes-no-privileged-containers",
+    "KSV-0023": "trivy.kubernetes-no-mounted-hostpath",
+    "KSV-0036": "trivy.kubernetes-no-auto-mount-service-token"
   }
 }

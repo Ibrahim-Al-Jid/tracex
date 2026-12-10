@@ -1,0 +1,28 @@
+{
+  "id": "WK-030",
+  "name": "Credential-named environment variable in a build or task definition",
+  "cwe": [
+    "CWE-798"
+  ],
+  "family": "misconfiguration",
+  "description": "A Dockerfile ENV or ARG, or an ECS task definition environment entry, names a credential the check knows, so the value is written into the image or the task definition where anyone who can read either can read it.",
+  "evidence_predicates": [
+    "a Dockerfile or Terraform file in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing ENV, ARG or environment entry with the line it was read from"
+  ],
+  "rule_refs": [
+    "trivy.docker-do-not-pass-secrets",
+    "trivy.aws-ecs-no-plaintext-secrets"
+  ],
+  "capability_refs": [
+    "CAP-WK-030-dockerfile-do-not-pass-secrets",
+    "CAP-WK-030-aws-ecs-no-plaintext-secrets"
+  ],
+  "remediation": "Pass the value at run time instead: a build secret mount for the image, a secrets manager reference for the task definition.",
+  "limitations": [
+    "The check matches the variable names its own list holds (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and the rest). A real secret under a name that list does not hold is missed, and this record does not claim otherwise.",
+    "The value's shape is not what the check reads, so a placeholder under a known name is reported and a credential under an unknown name is not.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ],
+  "source_version": "trivy-0.77.0"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-033-kubernetes-no-privileged-containers",
+  "version": "1",
+  "weakness_id": "WK-033",
+  "languages": [
+    "yaml"
+  ],
+  "frameworks": [
+    "kubernetes"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.kubernetes-no-privileged-containers",
+  "trivy_check_id": "KSV-0017",
+  "applicability": {
+    "requires_languages": [
+      "yaml"
+    ],
+    "not_applicable_reason": "no YAML file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/kubernetes",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "This check reads the privileged flag. hostNetwork, hostPID and hostPath are separate checks, and the hostPath one is a capability of its own in this group.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

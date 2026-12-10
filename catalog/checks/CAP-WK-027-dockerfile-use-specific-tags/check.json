@@ -1,0 +1,39 @@
+{
+  "id": "CAP-WK-027-dockerfile-use-specific-tags",
+  "version": "1",
+  "weakness_id": "WK-027",
+  "languages": [
+    "dockerfile"
+  ],
+  "frameworks": [
+    "docker"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.docker-use-specific-tags",
+  "trivy_check_id": "DS-0001",
+  "applicability": {
+    "requires_any_file_named": [
+      "Dockerfile"
+    ],
+    "not_applicable_reason": "no Dockerfile in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/dockerfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "Only the Dockerfile's FROM lines are read. An image digest pinning is a different question and is not this check.",
+    "A tag other than latest is not a finding here, so a mutable tag such as node:20 passes.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

@@ -177,6 +177,13 @@
       "abstraction": "Base"
     },
     {
+      "id": "CWE-732",
+      "name": "Incorrect Permission Assignment for Critical Resource",
+      "abstraction": "Class",
+      "vulnerability_mapping": "limited",
+      "note": "MITRE marks this entry vulnerability mapping ALLOWED-WITH-REVIEW: it may map a real-world vulnerability in limited situations requiring careful review, because the name is often misused for a vulnerability where permissions are not checked at all (an authorization weakness, CWE-285 or a descendant). The publisher's page did not state the entry's status in the form this file records it, so no status is recorded here. Read from https://cwe.mitre.org/data/definitions/732.html on 2026-12-10."
+    },
+    {
       "id": "CWE-770",
       "name": "Allocation of Resources Without Limits or Throttling",
       "status": "Incomplete",

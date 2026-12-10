@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-027-kubernetes-use-specific-tags",
+  "version": "1",
+  "weakness_id": "WK-027",
+  "languages": [
+    "yaml"
+  ],
+  "frameworks": [
+    "kubernetes"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.kubernetes-use-specific-tags",
+  "trivy_check_id": "KSV-0013",
+  "applicability": {
+    "requires_languages": [
+      "yaml"
+    ],
+    "not_applicable_reason": "no YAML file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/kubernetes",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reads container image fields in Kubernetes manifests. An image pulled by digest elsewhere, or a tag that moves under a policy outside the manifest, is not seen.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

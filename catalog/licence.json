@@ -217,6 +217,138 @@
       "notice": null,
       "reviewed_by": "TraceX-authored: no third-party licence to review",
       "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-027-dockerfile-use-specific-tags/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-027-kubernetes-use-specific-tags/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-030-aws-ecs-no-plaintext-secrets/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-030-dockerfile-do-not-pass-secrets/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-acl/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-sgr/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-033-kubernetes-no-mounted-hostpath/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-033-kubernetes-no-privileged-containers/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-034-kubernetes-no-auto-mount-service-token/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-039-aws-s3-block-public-acls/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-039-aws-s3-no-public-access-with-acl/rules/.trivyignore",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
     }
   ]
 }

@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 15 concepts, 30 capabilities, 5 supported capabilities.
-- 30 checks over 15 weaknesses, using 5 tools.
-- Support states: implemented 25, supported 5.
-- Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 18 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
+- 21 concepts, 41 capabilities, 5 supported capabilities.
+- 41 checks over 21 weaknesses, using 5 tools.
+- Support states: implemented 36, supported 5.
+- Languages: any 2, dockerfile 3, javascript 7, json 7, python 8, terraform 5, text 6, toml 1, typescript 7, yaml 4.
+- Ecosystems: npm 6, pypi 6, and 29 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 39 CWEs named, 0 of 15 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 40 CWEs named, 1 of 21 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -202,6 +202,17 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-025-aws-access-token | WK-025 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
 | CAP-WK-025-generic-api-key | WK-025 | CWE-798 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | CWE-250 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-027-dockerfile-use-specific-tags | WK-027 | CWE-1104 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-027-kubernetes-use-specific-tags | WK-027 | CWE-1104 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-030-aws-ecs-no-plaintext-secrets | WK-030 | CWE-798 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-030-dockerfile-do-not-pass-secrets | WK-030 | CWE-798 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-031-aws-ec2-no-public-ingress-acl | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-031-aws-ec2-no-public-ingress-sgr | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-033-kubernetes-no-mounted-hostpath | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-033-kubernetes-no-privileged-containers | WK-033 | CWE-250 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-034-kubernetes-no-auto-mount-service-token | WK-034 | CWE-522 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
+| CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -337,6 +348,65 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.
 - The check applies only when the snapshot holds a file named exactly Dockerfile. A Dockerfile under another name (a Containerfile, a Dockerfile.prod) is not checked: the check reports not applicable and trivy does not run, so a root user in such a file is neither reported nor counted.
+
+#### CAP-WK-027-dockerfile-use-specific-tags
+
+- Only the Dockerfile's FROM lines are read. An image digest pinning is a different question and is not this check.
+- A tag other than latest is not a finding here, so a mutable tag such as node:20 passes.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-027-kubernetes-use-specific-tags
+
+- The check reads container image fields in Kubernetes manifests. An image pulled by digest elsewhere, or a tag that moves under a policy outside the manifest, is not seen.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-030-aws-ecs-no-plaintext-secrets
+
+- The check reads a task definition's environment entries against the secret names it knows, in Terraform as written. A secret passed in some other way, or under a name it does not know, is not reported.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-030-dockerfile-do-not-pass-secrets
+
+- The check matches the variable names it knows (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and the rest of its list) in the final build stage. A real secret under a name that list does not hold is not reported, and this capability does not claim it.
+- A secret passed through a file that the Dockerfile copies is reported by a separate condition of the same check; this fixture set does not cover it.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-031-aws-ec2-no-public-ingress-acl
+
+- The check reads network ACL rules, not security groups: a security group rule open to the world is a different check in this same capability group. A rule resolved from a variable or a module is not read.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-031-aws-ec2-no-public-ingress-sgr
+
+- The check reads security group rules for unrestricted ingress to the administrative ports it names. A rule narrowed by a variable, a module input or a rule attached at apply time is not resolved.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-033-kubernetes-no-mounted-hostpath
+
+- The check reads hostPath volumes. A volume that reaches the host through a CSI driver or a privileged sidecar is not seen here.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-033-kubernetes-no-privileged-containers
+
+- This check reads the privileged flag. hostNetwork, hostPID and hostPath are separate checks, and the hostPath one is a capability of its own in this group.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-034-kubernetes-no-auto-mount-service-token
+
+- The check reads automountServiceAccountToken from the resource's spec, which is the pod spec only for a Pod. A Deployment keeps the field under spec.template.spec, and measured on the pinned 0.77.0 binary a Deployment with the field true or false, or absent, reports nothing at all. Other workload kinds with that layout were not tested, so this capability is proved on Pods only.
+- A Deployment that mounts the service account path in a container is reported by a separate condition of the same check. That finding does not prove automount coverage, and it is not this capability's evidence.
+- The near_miss fixture, a Pod that mounts a projected service account token explicitly with automounting off, is unverified: the probe run that settled the Pod and Deployment cases did not cover it. It stays marked unverified until it runs against the pinned binary, and this capability does not earn a state on an unverified near_miss.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-039-aws-s3-block-public-acls
+
+- This check reads block_public_acls only. The other three settings of the same resource are read by checks this capability does not ship, so a bucket with one of them off is not a finding here.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
+
+#### CAP-WK-039-aws-s3-no-public-access-with-acl
+
+- The check reads the bucket ACL as written. A bucket made public by a policy, or by an account-level setting outside the Terraform, is not seen by this check.
+- The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
 
 <!-- /generated: coverage-matrix -->
 

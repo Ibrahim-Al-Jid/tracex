@@ -1,0 +1,29 @@
+{
+  "id": "WK-031",
+  "name": "Administrative port open to any address",
+  "cwe": [
+    "CWE-284"
+  ],
+  "family": "misconfiguration",
+  "description": "A Terraform security group or network ACL admits SSH or RDP from any address, so the administrative port is reachable by anyone who can route to the host.",
+  "evidence_predicates": [
+    "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
+    "the check reported a failing security group or network ACL rule with the lines it was read from"
+  ],
+  "rule_refs": [
+    "trivy.aws-ec2-no-public-ingress-sgr",
+    "trivy.aws-ec2-no-public-ingress-acl"
+  ],
+  "capability_refs": [
+    "CAP-WK-031-aws-ec2-no-public-ingress-sgr",
+    "CAP-WK-031-aws-ec2-no-public-ingress-acl"
+  ],
+  "remediation": "Restrict the rule to the addresses that need administrative access, or reach the host through a bastion or a private network.",
+  "limitations": [
+    "The check proves unrestricted ingress to the administrative ports it names. It does not prove that any other port is closed.",
+    "Only the Terraform as written is read. A rule narrowed by a variable, a module input or a rule attached at apply time is not resolved.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ],
+  "id_note": "This id was the id of the record catalog/weaknesses/WK-027.json deleted in e54085f9, which described exactly this defect. The concept moved to WK-031 so that WK-027 could be reused; a finding that says WK-027 refers to the reused id, not this one.",
+  "source_version": "trivy-0.77.0"
+}

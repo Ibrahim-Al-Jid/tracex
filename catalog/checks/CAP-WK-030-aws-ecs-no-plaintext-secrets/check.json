@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-030-aws-ecs-no-plaintext-secrets",
+  "version": "1",
+  "weakness_id": "WK-030",
+  "languages": [
+    "terraform"
+  ],
+  "frameworks": [
+    "terraform"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.aws-ecs-no-plaintext-secrets",
+  "trivy_check_id": "AWS-0036",
+  "applicability": {
+    "requires_languages": [
+      "terraform"
+    ],
+    "not_applicable_reason": "no Terraform file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/terraform",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reads a task definition's environment entries against the secret names it knows, in Terraform as written. A secret passed in some other way, or under a name it does not know, is not reported.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

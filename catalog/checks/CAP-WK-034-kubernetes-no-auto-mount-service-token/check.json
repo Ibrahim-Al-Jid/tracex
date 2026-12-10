@@ -1,0 +1,40 @@
+{
+  "id": "CAP-WK-034-kubernetes-no-auto-mount-service-token",
+  "version": "1",
+  "weakness_id": "WK-034",
+  "languages": [
+    "yaml"
+  ],
+  "frameworks": [
+    "kubernetes"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.kubernetes-no-auto-mount-service-token",
+  "trivy_check_id": "KSV-0036",
+  "applicability": {
+    "requires_languages": [
+      "yaml"
+    ],
+    "not_applicable_reason": "no YAML file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/kubernetes",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reads automountServiceAccountToken from the resource's spec, which is the pod spec only for a Pod. A Deployment keeps the field under spec.template.spec, and measured on the pinned 0.77.0 binary a Deployment with the field true or false, or absent, reports nothing at all. Other workload kinds with that layout were not tested, so this capability is proved on Pods only.",
+    "A Deployment that mounts the service account path in a container is reported by a separate condition of the same check. That finding does not prove automount coverage, and it is not this capability's evidence.",
+    "The near_miss fixture, a Pod that mounts a projected service account token explicitly with automounting off, is unverified: the probe run that settled the Pod and Deployment cases did not cover it. It stays marked unverified until it runs against the pinned binary, and this capability does not earn a state on an unverified near_miss.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

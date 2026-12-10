@@ -66,6 +66,8 @@ Phase 1 provides reviewed guidance and verification suggestions. Phase 4 allows 
 ## Target weakness inventory and implementation and support criteria
 The following inventory refines the existing planning groups into candidate specific weakness types. It is a scoped roadmap, not a complete enumeration of all web vulnerabilities. Parent groups WK-010 through WK-013 and any other umbrella labels must not be published as specific weakness identities. CWE mapping must be verified against the official catalog before enabling; where the mapping depends on the exact condition, leave it unresolved rather than guessing. Each row requires a positive and a clean fixture, missing-context fixture, exact locator and reviewed remediation. Rows specify target scope, not claims of current support.
 
+**10 December 2026:** `catalog/weaknesses/` is authoritative for every weakness the product implements. Where this table and the catalogue disagree, the catalogue is right and `docs/gaps.md` lists each difference by number. The table stays as the design baseline it was written as; it is not a list of what ships.
+
 | Candidate | Parent group | Condition / reference | Earliest | Required validation and boundary |
 |---|---|---|---|---|
 | WK-014 | WK-003 | insecure cookie HttpOnly (CWE-1004) | Phase 1 | effective supported setting and cookie purpose; framework defaults accounted for |

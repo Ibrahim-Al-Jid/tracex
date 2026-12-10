@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-039-aws-s3-block-public-acls",
+  "version": "1",
+  "weakness_id": "WK-039",
+  "languages": [
+    "terraform"
+  ],
+  "frameworks": [
+    "terraform"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.aws-s3-block-public-acls",
+  "trivy_check_id": "AWS-0086",
+  "applicability": {
+    "requires_languages": [
+      "terraform"
+    ],
+    "not_applicable_reason": "no Terraform file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/terraform",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "This check reads block_public_acls only. The other three settings of the same resource are read by checks this capability does not ship, so a bucket with one of them off is not a finding here.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

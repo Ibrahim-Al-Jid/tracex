@@ -1254,6 +1254,483 @@
       "tool_version": "0.77.0",
       "version": "1",
       "weakness_id": "WK-026"
+    },
+    "CAP-WK-027-dockerfile-use-specific-tags": {
+      "applicability": {
+        "not_applicable_reason": "no Dockerfile in the snapshot",
+        "requires_any_file_named": [
+          "Dockerfile"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "Dockerfile": "4be251e9d5a4ba505bf5e693152daf524ba2f8452368ed5fc1e03ddc374696f4"
+        },
+        "fixed": {
+          "Dockerfile": "1fb038815e06b972e1cc41727d5ae9f8713a7fb30ff01bd89e97bf296fc95a90"
+        },
+        "near_miss": {
+          "Dockerfile": "9615695982e20edadc00e40583594270180be3093f1b8221d91fd8dbb661d421"
+        },
+        "positive": {
+          "Dockerfile": "ddca8da55a3d7fe44fac5f0b701d3e89dafb12168ea15e9e5077ca4754e96aee"
+        }
+      },
+      "frameworks": [
+        "docker"
+      ],
+      "id": "CAP-WK-027-dockerfile-use-specific-tags",
+      "languages": [
+        "dockerfile"
+      ],
+      "limitations": [
+        "Only the Dockerfile's FROM lines are read. An image digest pinning is a different question and is not this check.",
+        "A tag other than latest is not a finding here, so a mutable tag such as node:20 passes.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.docker-use-specific-tags",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-027"
+    },
+    "CAP-WK-027-kubernetes-use-specific-tags": {
+      "applicability": {
+        "not_applicable_reason": "no YAML file in the snapshot",
+        "requires_languages": [
+          "yaml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "deployment.yaml": "7e216c31049e4c029be7223767c0d382c14a9588e3b1f0732da5f301dae65a41"
+        },
+        "fixed": {
+          "pod.yaml": "846400f88ed0be3d8fd3c387889777ebaef52ba52196265b11bef7c9d4f1e1cd"
+        },
+        "near_miss": {
+          "pod.yaml": "279b48aed7a7d40617e372b72e727ad1c2b94f22099bd0ba84180a44657e7a71"
+        },
+        "positive": {
+          "pod.yaml": "fb7010fe9a9dfd62e9e76c13f3e934b29f3101e48b24f98d37fe72b5a9c2f2ef"
+        }
+      },
+      "frameworks": [
+        "kubernetes"
+      ],
+      "id": "CAP-WK-027-kubernetes-use-specific-tags",
+      "languages": [
+        "yaml"
+      ],
+      "limitations": [
+        "The check reads container image fields in Kubernetes manifests. An image pulled by digest elsewhere, or a tag that moves under a policy outside the manifest, is not seen.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.kubernetes-use-specific-tags",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-027"
+    },
+    "CAP-WK-030-aws-ecs-no-plaintext-secrets": {
+      "applicability": {
+        "not_applicable_reason": "no Terraform file in the snapshot",
+        "requires_languages": [
+          "terraform"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "main.tf": "4a37cca29144f1e305b4f851e49b71136745c07ab45959847e5d25c2d0a3b9a6"
+        },
+        "fixed": {
+          "main.tf": "be00674afbe60b379c2649d8bfea89e3e9d1995960faf48daae3185cb55c8c0d"
+        },
+        "near_miss": {
+          "main.tf": "6b935b42cd02c0bb43864e4bdd53ae8f44e7b2a73ec9d2c10dbb99d074bbc829"
+        },
+        "positive": {
+          "main.tf": "cee24b616399b40fd86cfcc05f6cadef781fb92ee0274913f4affb8369ec8c8d"
+        }
+      },
+      "frameworks": [
+        "terraform"
+      ],
+      "id": "CAP-WK-030-aws-ecs-no-plaintext-secrets",
+      "languages": [
+        "terraform"
+      ],
+      "limitations": [
+        "The check reads a task definition's environment entries against the secret names it knows, in Terraform as written. A secret passed in some other way, or under a name it does not know, is not reported.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.aws-ecs-no-plaintext-secrets",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-030"
+    },
+    "CAP-WK-030-dockerfile-do-not-pass-secrets": {
+      "applicability": {
+        "not_applicable_reason": "no Dockerfile in the snapshot",
+        "requires_any_file_named": [
+          "Dockerfile"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "Dockerfile": "4be251e9d5a4ba505bf5e693152daf524ba2f8452368ed5fc1e03ddc374696f4"
+        },
+        "fixed": {
+          "Dockerfile": "80105578601c6d7a0a257b2a0b2382db44c72d9fd18a7c217419211fe5632de3"
+        },
+        "near_miss": {
+          "Dockerfile": "9b52d07d06d10724f2a49c682459300b64bd6dc2ebfae4cd1cbf2e7ad0c24ddc"
+        },
+        "positive": {
+          "Dockerfile": "8dd511d8e95f049b65e4e47b5dc36a5dde37ce1e3c88526a37f1727cfd605724"
+        }
+      },
+      "frameworks": [
+        "docker"
+      ],
+      "id": "CAP-WK-030-dockerfile-do-not-pass-secrets",
+      "languages": [
+        "dockerfile"
+      ],
+      "limitations": [
+        "The check matches the variable names it knows (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and the rest of its list) in the final build stage. A real secret under a name that list does not hold is not reported, and this capability does not claim it.",
+        "A secret passed through a file that the Dockerfile copies is reported by a separate condition of the same check; this fixture set does not cover it.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.docker-do-not-pass-secrets",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-030"
+    },
+    "CAP-WK-031-aws-ec2-no-public-ingress-acl": {
+      "applicability": {
+        "not_applicable_reason": "no Terraform file in the snapshot",
+        "requires_languages": [
+          "terraform"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "main.tf": "4a37cca29144f1e305b4f851e49b71136745c07ab45959847e5d25c2d0a3b9a6"
+        },
+        "fixed": {
+          "main.tf": "22a14f76b633a3de0885d76aadce07a58218e91a485cae393c93523857216895"
+        },
+        "near_miss": {
+          "main.tf": "26c996d34e5b641d24e35729bca6a66e3b17e8b8195f16b12ce49541ccc2e9f2"
+        },
+        "positive": {
+          "main.tf": "67d2e55f73bb02f03b0ab5c7f85160d6466cb988ec7fbdf12ee558ec29b66f31"
+        }
+      },
+      "frameworks": [
+        "terraform"
+      ],
+      "id": "CAP-WK-031-aws-ec2-no-public-ingress-acl",
+      "languages": [
+        "terraform"
+      ],
+      "limitations": [
+        "The check reads network ACL rules, not security groups: a security group rule open to the world is a different check in this same capability group. A rule resolved from a variable or a module is not read.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.aws-ec2-no-public-ingress-acl",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-031"
+    },
+    "CAP-WK-031-aws-ec2-no-public-ingress-sgr": {
+      "applicability": {
+        "not_applicable_reason": "no Terraform file in the snapshot",
+        "requires_languages": [
+          "terraform"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "main.tf": "4a37cca29144f1e305b4f851e49b71136745c07ab45959847e5d25c2d0a3b9a6"
+        },
+        "fixed": {
+          "main.tf": "560884c5eba87b1a849000bf7f85b5d7a6aa8751756ff9c01e66e43874b2fe2f"
+        },
+        "near_miss": {
+          "main.tf": "ae54c33afa39d5cb145e9a3019b14ea44435cdc5f4b49ed89328d164f63ef0fe"
+        },
+        "positive": {
+          "main.tf": "c0cec9def36e8b081ff7bccbc0b6c9ffa6d0d7137270f92cbf3a55c204bb28e0"
+        }
+      },
+      "frameworks": [
+        "terraform"
+      ],
+      "id": "CAP-WK-031-aws-ec2-no-public-ingress-sgr",
+      "languages": [
+        "terraform"
+      ],
+      "limitations": [
+        "The check reads security group rules for unrestricted ingress to the administrative ports it names. A rule narrowed by a variable, a module input or a rule attached at apply time is not resolved.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.aws-ec2-no-public-ingress-sgr",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-031"
+    },
+    "CAP-WK-033-kubernetes-no-mounted-hostpath": {
+      "applicability": {
+        "not_applicable_reason": "no YAML file in the snapshot",
+        "requires_languages": [
+          "yaml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "deployment.yaml": "7e216c31049e4c029be7223767c0d382c14a9588e3b1f0732da5f301dae65a41"
+        },
+        "fixed": {
+          "pod.yaml": "87bd45305e533b6312ae96bef7423bf7f85c0dfbc33edb4978c2a6e1ca89e717"
+        },
+        "near_miss": {
+          "pod.yaml": "654ec4e243e0abf798f519e8c54f444dcc8fd021c83f511836a10d9bb20dd340"
+        },
+        "positive": {
+          "pod.yaml": "cdba24f04ce9425d2e27a3d797ced146000135b9fa7677eea70e4fb890241437"
+        }
+      },
+      "frameworks": [
+        "kubernetes"
+      ],
+      "id": "CAP-WK-033-kubernetes-no-mounted-hostpath",
+      "languages": [
+        "yaml"
+      ],
+      "limitations": [
+        "The check reads hostPath volumes. A volume that reaches the host through a CSI driver or a privileged sidecar is not seen here.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.kubernetes-no-mounted-hostpath",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-033"
+    },
+    "CAP-WK-033-kubernetes-no-privileged-containers": {
+      "applicability": {
+        "not_applicable_reason": "no YAML file in the snapshot",
+        "requires_languages": [
+          "yaml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "deployment.yaml": "7e216c31049e4c029be7223767c0d382c14a9588e3b1f0732da5f301dae65a41"
+        },
+        "fixed": {
+          "pod.yaml": "41568d7399c3810c4df3c9cc7e47140c05b541d894ad9ada327ab282778882b4"
+        },
+        "near_miss": {
+          "pod.yaml": "f9e2d490f765ff3f3bbcecc79670382132225b371ddd52101e4f2b9652e7d64c"
+        },
+        "positive": {
+          "pod.yaml": "bbad62277a484cd05f9291669faacfd4c4aff60f6973e1d93899ece0f4e0706a"
+        }
+      },
+      "frameworks": [
+        "kubernetes"
+      ],
+      "id": "CAP-WK-033-kubernetes-no-privileged-containers",
+      "languages": [
+        "yaml"
+      ],
+      "limitations": [
+        "This check reads the privileged flag. hostNetwork, hostPID and hostPath are separate checks, and the hostPath one is a capability of its own in this group.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.kubernetes-no-privileged-containers",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-033"
+    },
+    "CAP-WK-034-kubernetes-no-auto-mount-service-token": {
+      "applicability": {
+        "not_applicable_reason": "no YAML file in the snapshot",
+        "requires_languages": [
+          "yaml"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "deployment.yaml": "7e216c31049e4c029be7223767c0d382c14a9588e3b1f0732da5f301dae65a41"
+        },
+        "fixed": {
+          "pod.yaml": "4ed8c60b62ddbabc50729ac0efbd809dcfac10c7f5c32b201ebc20f041813b4e"
+        },
+        "near_miss": {
+          "pod.yaml": "cf0f3459962e6ed7c2021bfb15e212312a2c9f5e56038d2e5e339031d4bef39d"
+        },
+        "positive": {
+          "pod.yaml": "301d99758ec9f3dc371566ea4d4bf1b87d325b0d7646e66b6b6c9b3973555a69"
+        }
+      },
+      "frameworks": [
+        "kubernetes"
+      ],
+      "id": "CAP-WK-034-kubernetes-no-auto-mount-service-token",
+      "languages": [
+        "yaml"
+      ],
+      "limitations": [
+        "The check reads automountServiceAccountToken from the resource's spec, which is the pod spec only for a Pod. A Deployment keeps the field under spec.template.spec, and measured on the pinned 0.77.0 binary a Deployment with the field true or false, or absent, reports nothing at all. Other workload kinds with that layout were not tested, so this capability is proved on Pods only.",
+        "A Deployment that mounts the service account path in a container is reported by a separate condition of the same check. That finding does not prove automount coverage, and it is not this capability's evidence.",
+        "The near_miss fixture, a Pod that mounts a projected service account token explicitly with automounting off, is unverified: the probe run that settled the Pod and Deployment cases did not cover it. It stays marked unverified until it runs against the pinned binary, and this capability does not earn a state on an unverified near_miss.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.kubernetes-no-auto-mount-service-token",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-034"
+    },
+    "CAP-WK-039-aws-s3-block-public-acls": {
+      "applicability": {
+        "not_applicable_reason": "no Terraform file in the snapshot",
+        "requires_languages": [
+          "terraform"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "main.tf": "4a37cca29144f1e305b4f851e49b71136745c07ab45959847e5d25c2d0a3b9a6"
+        },
+        "fixed": {
+          "main.tf": "c3111520279594de98de9a35becc830fe12d687da79f41f65825a41644329fe4"
+        },
+        "near_miss": {
+          "main.tf": "8ddc1b35efb91a58bab3f9fc3b2389d615632259850f72f25b139359737e2af9"
+        },
+        "positive": {
+          "main.tf": "7bd33e6e86b1ec8f197d25f5c48fde5b24d164d07a697be00f50952144abf343"
+        }
+      },
+      "frameworks": [
+        "terraform"
+      ],
+      "id": "CAP-WK-039-aws-s3-block-public-acls",
+      "languages": [
+        "terraform"
+      ],
+      "limitations": [
+        "This check reads block_public_acls only. The other three settings of the same resource are read by checks this capability does not ship, so a bucket with one of them off is not a finding here.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.aws-s3-block-public-acls",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-039"
+    },
+    "CAP-WK-039-aws-s3-no-public-access-with-acl": {
+      "applicability": {
+        "not_applicable_reason": "no Terraform file in the snapshot",
+        "requires_languages": [
+          "terraform"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "main.tf": "4a37cca29144f1e305b4f851e49b71136745c07ab45959847e5d25c2d0a3b9a6"
+        },
+        "fixed": {
+          "main.tf": "120a51d91b02548552930800b8942a5720d49e2230d92f639c02bf764a8dcae7"
+        },
+        "near_miss": {
+          "main.tf": "826ab79198320d865b2d4d05bb4685b66e768f111f5719c3324525c86bf6d4c2"
+        },
+        "positive": {
+          "main.tf": "565080623c285ceb8b1dc71609c035618463692a6c515998c1f3a9a688a0f844"
+        }
+      },
+      "frameworks": [
+        "terraform"
+      ],
+      "id": "CAP-WK-039-aws-s3-no-public-access-with-acl",
+      "languages": [
+        "terraform"
+      ],
+      "limitations": [
+        "The check reads the bucket ACL as written. A bucket made public by a policy, or by an account-level setting outside the Terraform, is not seen by this check.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "rule_files": {},
+      "rule_id": "trivy.aws-s3-no-public-access-with-acl",
+      "support_state": "implemented",
+      "tool_id": "trivy",
+      "tool_version": "0.77.0",
+      "version": "1",
+      "weakness_id": "WK-039"
     }
   },
   "rules": {
@@ -1526,6 +2003,69 @@
       "rule_version": "1",
       "weakness_id": "WK-016"
     },
+    "trivy.aws-ec2-no-public-ingress-acl": {
+      "builtin": true,
+      "cwe": [
+        "CWE-284"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-031"
+    },
+    "trivy.aws-ec2-no-public-ingress-sgr": {
+      "builtin": true,
+      "cwe": [
+        "CWE-284"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-031"
+    },
+    "trivy.aws-ecs-no-plaintext-secrets": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-030"
+    },
+    "trivy.aws-s3-block-public-acls": {
+      "builtin": true,
+      "cwe": [
+        "CWE-732"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-039"
+    },
+    "trivy.aws-s3-no-public-access-with-acl": {
+      "builtin": true,
+      "cwe": [
+        "CWE-732"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-039"
+    },
+    "trivy.docker-do-not-pass-secrets": {
+      "builtin": true,
+      "cwe": [
+        "CWE-798"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-030"
+    },
+    "trivy.docker-use-specific-tags": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1104"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-027"
+    },
     "trivy.dockerfile-root-user": {
       "builtin": true,
       "cwe": [
@@ -1534,6 +2074,42 @@
       "rule_pack": "builtin:trivy",
       "rule_version": "0.77.0",
       "weakness_id": "WK-026"
+    },
+    "trivy.kubernetes-no-auto-mount-service-token": {
+      "builtin": true,
+      "cwe": [
+        "CWE-522"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-034"
+    },
+    "trivy.kubernetes-no-mounted-hostpath": {
+      "builtin": true,
+      "cwe": [
+        "CWE-250"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-033"
+    },
+    "trivy.kubernetes-no-privileged-containers": {
+      "builtin": true,
+      "cwe": [
+        "CWE-250"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-033"
+    },
+    "trivy.kubernetes-use-specific-tags": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1104"
+      ],
+      "rule_pack": "builtin:trivy",
+      "rule_version": "0.77.0",
+      "weakness_id": "WK-027"
     }
   },
   "tools": {
@@ -1717,10 +2293,32 @@
         "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
       },
       "builtin_rules": {
-        "trivy.dockerfile-root-user": "WK-026"
+        "trivy.aws-ec2-no-public-ingress-acl": "WK-031",
+        "trivy.aws-ec2-no-public-ingress-sgr": "WK-031",
+        "trivy.aws-ecs-no-plaintext-secrets": "WK-030",
+        "trivy.aws-s3-block-public-acls": "WK-039",
+        "trivy.aws-s3-no-public-access-with-acl": "WK-039",
+        "trivy.docker-do-not-pass-secrets": "WK-030",
+        "trivy.docker-use-specific-tags": "WK-027",
+        "trivy.dockerfile-root-user": "WK-026",
+        "trivy.kubernetes-no-auto-mount-service-token": "WK-034",
+        "trivy.kubernetes-no-mounted-hostpath": "WK-033",
+        "trivy.kubernetes-no-privileged-containers": "WK-033",
+        "trivy.kubernetes-use-specific-tags": "WK-027"
       },
       "check_ids": {
-        "DS-0002": "trivy.dockerfile-root-user"
+        "AWS-0036": "trivy.aws-ecs-no-plaintext-secrets",
+        "AWS-0086": "trivy.aws-s3-block-public-acls",
+        "AWS-0092": "trivy.aws-s3-no-public-access-with-acl",
+        "AWS-0105": "trivy.aws-ec2-no-public-ingress-acl",
+        "AWS-0107": "trivy.aws-ec2-no-public-ingress-sgr",
+        "DS-0001": "trivy.docker-use-specific-tags",
+        "DS-0002": "trivy.dockerfile-root-user",
+        "DS-0031": "trivy.docker-do-not-pass-secrets",
+        "KSV-0013": "trivy.kubernetes-use-specific-tags",
+        "KSV-0017": "trivy.kubernetes-no-privileged-containers",
+        "KSV-0023": "trivy.kubernetes-no-mounted-hostpath",
+        "KSV-0036": "trivy.kubernetes-no-auto-mount-service-token"
       },
       "config_file": ".trivyignore",
       "id": "trivy",
@@ -2129,6 +2727,173 @@
       "remediation": "Create a user in the image and switch to it with USER before the entrypoint, so the process does not run with the image's root privileges.",
       "rule_refs": [
         "trivy.dockerfile-root-user"
+      ],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-027": {
+      "capability_refs": [
+        "CAP-WK-027-dockerfile-use-specific-tags",
+        "CAP-WK-027-kubernetes-use-specific-tags"
+      ],
+      "cwe": [
+        "CWE-1104"
+      ],
+      "description": "A Dockerfile FROM line or a Kubernetes container image names no tag, or names latest, so the image that runs is whatever the registry holds at that moment rather than the one that was reviewed.",
+      "evidence_predicates": [
+        "a Dockerfile or Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing FROM or image line with the line it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-027",
+      "id_note": "This id was the record catalog/weaknesses/WK-027.json deleted in e54085f9, which described a Terraform security group open to any address. That concept lives at WK-031 now. The id is deliberately reused for this concept, and an older finding that says WK-027 refers to the deleted record, not this one.",
+      "limitations": [
+        "A tag other than latest is not a finding: a mutable tag such as node:20 passes, so the check says the tag is specific, not that the image is immutable.",
+        "Only the Dockerfile and the manifests are read. An image reference resolved by a deployment tool, a Helm value or a policy outside the snapshot is not seen.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "Container image built from or running an unpinned image tag",
+      "remediation": "Name a tag other than latest on every FROM line and every container image, and move it under a policy that updates it.",
+      "rule_refs": [
+        "trivy.docker-use-specific-tags",
+        "trivy.kubernetes-use-specific-tags"
+      ],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-030": {
+      "capability_refs": [
+        "CAP-WK-030-dockerfile-do-not-pass-secrets",
+        "CAP-WK-030-aws-ecs-no-plaintext-secrets"
+      ],
+      "cwe": [
+        "CWE-798"
+      ],
+      "description": "A Dockerfile ENV or ARG, or an ECS task definition environment entry, names a credential the check knows, so the value is written into the image or the task definition where anyone who can read either can read it.",
+      "evidence_predicates": [
+        "a Dockerfile or Terraform file in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing ENV, ARG or environment entry with the line it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-030",
+      "limitations": [
+        "The check matches the variable names its own list holds (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and the rest). A real secret under a name that list does not hold is missed, and this record does not claim otherwise.",
+        "The value's shape is not what the check reads, so a placeholder under a known name is reported and a credential under an unknown name is not.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "Credential-named environment variable in a build or task definition",
+      "remediation": "Pass the value at run time instead: a build secret mount for the image, a secrets manager reference for the task definition.",
+      "rule_refs": [
+        "trivy.docker-do-not-pass-secrets",
+        "trivy.aws-ecs-no-plaintext-secrets"
+      ],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-031": {
+      "capability_refs": [
+        "CAP-WK-031-aws-ec2-no-public-ingress-sgr",
+        "CAP-WK-031-aws-ec2-no-public-ingress-acl"
+      ],
+      "cwe": [
+        "CWE-284"
+      ],
+      "description": "A Terraform security group or network ACL admits SSH or RDP from any address, so the administrative port is reachable by anyone who can route to the host.",
+      "evidence_predicates": [
+        "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing security group or network ACL rule with the lines it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-031",
+      "id_note": "This id was the id of the record catalog/weaknesses/WK-027.json deleted in e54085f9, which described exactly this defect. The concept moved to WK-031 so that WK-027 could be reused; a finding that says WK-027 refers to the reused id, not this one.",
+      "limitations": [
+        "The check proves unrestricted ingress to the administrative ports it names. It does not prove that any other port is closed.",
+        "Only the Terraform as written is read. A rule narrowed by a variable, a module input or a rule attached at apply time is not resolved.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "Administrative port open to any address",
+      "remediation": "Restrict the rule to the addresses that need administrative access, or reach the host through a bastion or a private network.",
+      "rule_refs": [
+        "trivy.aws-ec2-no-public-ingress-sgr",
+        "trivy.aws-ec2-no-public-ingress-acl"
+      ],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-033": {
+      "capability_refs": [
+        "CAP-WK-033-kubernetes-no-privileged-containers",
+        "CAP-WK-033-kubernetes-no-mounted-hostpath"
+      ],
+      "cwe": [
+        "CWE-250"
+      ],
+      "description": "A Kubernetes container runs with privileged: true or mounts a hostPath volume, so it can reach the node's kernel or filesystem rather than only its own.",
+      "evidence_predicates": [
+        "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing securityContext or volume with the line it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-033",
+      "limitations": [
+        "hostNetwork and hostPID are separate checks and are not part of this record, so a pod with either is not a finding here.",
+        "A volume that reaches the host through a CSI driver or a privileged sidecar is not seen.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "Container privileged or given the host filesystem",
+      "remediation": "Drop privileged and mount a directory the pod owns instead of one the node owns.",
+      "rule_refs": [
+        "trivy.kubernetes-no-privileged-containers",
+        "trivy.kubernetes-no-mounted-hostpath"
+      ],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-034": {
+      "capability_refs": [
+        "CAP-WK-034-kubernetes-no-auto-mount-service-token"
+      ],
+      "cwe": [
+        "CWE-522"
+      ],
+      "description": "A Pod mounts the default service account token although it makes no API calls, so a compromise of the pod hands over a credential it never needed.",
+      "evidence_predicates": [
+        "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing automountServiceAccountToken with the line it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-034",
+      "limitations": [
+        "The check reads automountServiceAccountToken from the resource's spec, which is the pod spec only for a Pod. A Deployment keeps it under spec.template.spec, and measured on the pinned 0.77.0 binary a Deployment with the field true or false, or absent, reports nothing. Other workload kinds with that layout were not tested.",
+        "The check has no notion of need: a pod that deliberately mounts the token is reported the same as one that does not use it.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "Pod mounts a service account token it does not need",
+      "remediation": "Set automountServiceAccountToken: false on the pod spec and mount a projected token with an audience and an expiry where one is genuinely needed.",
+      "rule_refs": [
+        "trivy.kubernetes-no-auto-mount-service-token"
+      ],
+      "source_version": "trivy-0.77.0"
+    },
+    "WK-039": {
+      "capability_refs": [
+        "CAP-WK-039-aws-s3-no-public-access-with-acl",
+        "CAP-WK-039-aws-s3-block-public-acls"
+      ],
+      "cwe": [
+        "CWE-732"
+      ],
+      "description": "A Terraform S3 bucket carries a public ACL, or leaves block_public_acls off, so the objects in it are readable by anyone who knows the bucket's name.",
+      "evidence_predicates": [
+        "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
+        "the check reported a failing bucket ACL or public access block with the lines it was read from"
+      ],
+      "family": "misconfiguration",
+      "id": "WK-039",
+      "limitations": [
+        "The two checks read the bucket ACL and block_public_acls. A bucket made public by a policy, by an account-level setting or by a bucket outside the Terraform is not seen.",
+        "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+      ],
+      "name": "Storage bucket readable by anyone",
+      "remediation": "Set the bucket ACL to private and turn block_public_acls on, so a later policy cannot make the bucket public either.",
+      "rule_refs": [
+        "trivy.aws-s3-no-public-access-with-acl",
+        "trivy.aws-s3-block-public-acls"
       ],
       "source_version": "trivy-0.77.0"
     }

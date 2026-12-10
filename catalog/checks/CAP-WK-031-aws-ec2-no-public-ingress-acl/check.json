@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-031-aws-ec2-no-public-ingress-acl",
+  "version": "1",
+  "weakness_id": "WK-031",
+  "languages": [
+    "terraform"
+  ],
+  "frameworks": [
+    "terraform"
+  ],
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "rules": {
+    ".trivyignore": "sha256:de75bd01df90d1d476bf0352ae58d298153af079ba27b08ae3eb16c75b2081d0"
+  },
+  "rule_id": "trivy.aws-ec2-no-public-ingress-acl",
+  "trivy_check_id": "AWS-0105",
+  "applicability": {
+    "requires_languages": [
+      "terraform"
+    ],
+    "not_applicable_reason": "no Terraform file in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "catalog/fixtures/clean/terraform",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reads network ACL rules, not security groups: a security group rule open to the world is a different check in this same capability group. A rule resolved from a variable or a module is not read.",
+    "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted."
+  ]
+}

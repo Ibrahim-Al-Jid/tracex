@@ -1,129 +1,159 @@
 {
-  "schema": 1,
-  "comment": "The eight Trivy misconfiguration concepts of phase 5 step 1.3, and the Trivy check ids each one ships. The ids are not written here by hand: they are read from the register the pinned Trivy bundle generates, and every id in this file has to be one that register holds. The register lives at catalog/advisories/trivy-checks/<version>.json, carries its own provenance (version, digest, date and the command that produced it), and the loader refuses an id the register does not hold, a concept with no id, a concept without all four fixture lines, and a register that is missing, empty, of another version or without provenance.",
+  "schema": 2,
+  "comment": "The six Trivy misconfiguration concepts of phase 5 step 1.3 and the eleven check ids they ship. The ids are not typed here from a list: every id in this file has to be one the register holds, and the register is generated from the pinned Trivy binary by tools/extract_trivy_checks.py, carrying that binary's sha256, its size, its VCS revision and the commit timestamp it was built from. The loader refuses an id the register does not hold, a concept with no id, a concept without all four fixture lines, and a register that is missing, empty, of another version, without the binary's identity, or holding no checks.",
   "tool_id": "trivy",
   "tool_version": "0.77.0",
+  "register": "catalog/advisories/trivy-checks/0.77.0.json",
   "concepts": [
     {
       "concept": "IMG-UNPINNED-BASE",
       "weakness_id": "WK-027",
       "cwe": "CWE-1104",
-      "format": "dockerfile",
+      "checks": [
+        "DS-0001",
+        "KSV-0013"
+      ],
+      "formats": [
+        "dockerfile",
+        "kubernetes"
+      ],
+      "trivy_family": "DS, KSV",
       "sees": "a base image with no tag, or the tag latest",
-      "trivy_family": "DS",
       "fixtures": {
         "positive": "FROM node",
         "clean": "FROM node:20.11.1",
-        "fixed": "FROM node",
+        "fixed": "the first corrected to node:20.11.1",
         "near_miss": "FROM node:20"
       },
-      "checks": []
-    },
-    {
-      "concept": "IMG-ADD-REMOTE",
-      "weakness_id": "WK-028",
-      "cwe": "CWE-829",
-      "format": "dockerfile",
-      "sees": "ADD with a URL, or an archive extracted into the image instead of COPY",
-      "trivy_family": "DS",
-      "fixtures": {
-        "positive": "ADD https://example.com/x.sh /x.sh",
-        "clean": "COPY x.sh /x.sh",
-        "fixed": "ADD https://example.com/x.sh /x.sh",
-        "near_miss": "ADD ./local.tar.gz /opt/"
-      },
-      "checks": []
-    },
-    {
-      "concept": "IMG-FETCH-EXECUTE",
-      "weakness_id": "WK-029",
-      "cwe": "CWE-494",
-      "format": "dockerfile",
-      "sees": "a RUN that downloads and executes in one step",
-      "trivy_family": "DS",
-      "fixtures": {
-        "positive": "RUN curl -sSL https://get.example.com | sh",
-        "clean": "COPY install.sh /install.sh",
-        "fixed": "RUN curl -sSL https://get.example.com | sh",
-        "near_miss": "RUN curl -sSLo /tmp/pgp.key https://example.com/key"
-      },
-      "checks": []
+      "note": "DS-0001 and KSV-0013 are both 'Use Specific Tags': the rule fires when the tag is absent or latest, and a minor tag such as node:20 is not a finding. KSV-0013 reads the same defect in a container image field, so that capability's fixtures are Pods and Deployments rather than a Dockerfile."
     },
     {
       "concept": "IMG-SECRET-ENV",
       "weakness_id": "WK-030",
       "cwe": "CWE-798",
-      "format": "dockerfile",
-      "sees": "a secret-shaped value in ENV or ARG",
-      "trivy_family": "DS",
+      "checks": [
+        "DS-0031",
+        "AWS-0036"
+      ],
+      "formats": [
+        "dockerfile"
+      ],
+      "trivy_family": "DS, AWS",
+      "sees": "a credential-named ENV or ARG in a Dockerfile, by the variable names the check knows rather than by the shape of the value",
       "fixtures": {
-        "positive": "ENV API_TOKEN=abcd1234",
+        "positive": "ENV GITHUB_TOKEN=ghp_example000000000000000000000000000000",
         "clean": "ENV LOG_LEVEL=info",
-        "fixed": "ENV API_TOKEN=abcd1234",
-        "near_miss": "ENV TOKEN_PATH=/run/secrets/token"
+        "fixed": "the first replaced by a build secret mount",
+        "near_miss": "ENV API_TOKEN=abcd1234efgh5678, a secret-looking value under a name the rule does not know"
       },
-      "checks": []
+      "note": "DS-0031 is 'Secrets passed via build-args or envs or copied secret files' and keys on the ENV or ARG name being in its own list of secret names (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and so on), not on the value's shape. A real secret under a name that list does not hold is missed, and the weakness record says so. AWS-0036 is 'Task definition defines sensitive environment variable(s)' and reads an ECS task definition, so its capability needs its own four lines over a task definition rather than a copy of the Dockerfile lines."
     },
     {
       "concept": "TF-OPEN-INGRESS",
       "weakness_id": "WK-031",
       "cwe": "CWE-284",
-      "format": "terraform",
+      "checks": [
+        "AWS-0107",
+        "AWS-0105"
+      ],
+      "formats": [
+        "terraform"
+      ],
+      "trivy_family": "AWS",
       "sees": "a security group or firewall rule open to 0.0.0.0/0 on an administrative port",
-      "trivy_family": "AVS",
       "fixtures": {
         "positive": "a rule with cidr_blocks = [\"0.0.0.0/0\"] on port 22",
         "clean": "the same rule on 443 from a corporate range",
-        "fixed": "a rule with cidr_blocks = [\"0.0.0.0/0\"] on port 22",
+        "fixed": "the first narrowed to one address",
         "near_miss": "0.0.0.0/0 on 443 of a deliberately public load balancer"
       },
-      "checks": []
+      "note": "AWS-0107 is 'No Public Ingress Sgr' and reads a security group, which is what these four lines describe. AWS-0105 is 'No Public Ingress Acl' and reads a network ACL, so that capability needs its own four lines over a network ACL rather than a copy of these."
     },
     {
-      "concept": "TF-UNENCRYPTED-STORAGE",
-      "weakness_id": "WK-032",
-      "cwe": "CWE-312",
-      "format": "terraform",
-      "sees": "a storage bucket with no default encryption, or a public ACL",
-      "trivy_family": "AVS",
+      "concept": "TF-PUBLIC-STORAGE",
+      "weakness_id": "WK-039",
+      "cwe": "CWE-732",
+      "checks": [
+        "AWS-0092",
+        "AWS-0086"
+      ],
+      "formats": [
+        "terraform"
+      ],
+      "trivy_family": "AWS",
+      "sees": "a storage bucket readable by anyone: a public ACL or a public bucket policy",
       "fixtures": {
-        "positive": "a bucket with no server_side_encryption_configuration",
-        "clean": "the bucket with AES256",
-        "fixed": "a bucket with no server_side_encryption_configuration",
-        "near_miss": "a bucket encrypted with a customer key"
+        "positive": "a bucket with a public-read ACL and no public access block",
+        "clean": "the bucket with block_public_acls, block_public_policy, ignore_public_acls and restrict_public_buckets true and a private ACL",
+        "fixed": "the first with the public access block added",
+        "near_miss": "a bucket whose policy grants read to one named role, which is not public"
       },
-      "checks": [],
-      "cwe_note": "CWE-312, not CWE-311: MITRE marks CWE-311 vulnerability mapping DISCOURAGED, so the catalogue refuses it as a mapping and names the specific weakness instead."
+      "note": "AWS-0086 is 'Block Public Acls'. AWS-0092's title is read from the register when it lands, so these four lines are written to the concept and are confirmed against the two checks then."
     },
     {
       "concept": "K8S-PRIVILEGED",
       "weakness_id": "WK-033",
       "cwe": "CWE-250",
-      "format": "yaml",
-      "sees": "privileged: true, hostNetwork, hostPID, or a hostPath mount",
+      "checks": [
+        "KSV-0017",
+        "KSV-0023"
+      ],
+      "formats": [
+        "kubernetes"
+      ],
       "trivy_family": "KSV",
+      "sees": "privileged: true, hostNetwork, hostPID, or a hostPath mount",
       "fixtures": {
         "positive": "securityContext: {privileged: true}",
         "clean": "runAsNonRoot: true with no privileged flag",
-        "fixed": "securityContext: {privileged: true}",
+        "fixed": "the first with privileged removed",
         "near_miss": "allowPrivilegeEscalation: false"
       },
-      "checks": []
+      "note": "KSV-0017 is 'No Privileged Containers' and reads privileged: true, which is what these four lines describe. KSV-0023 is 'No Mounted Hostpath', so that capability needs its own four lines over a hostPath volume."
     },
     {
       "concept": "K8S-TOKEN-AUTOMOUNT",
       "weakness_id": "WK-034",
       "cwe": "CWE-522",
-      "format": "yaml",
-      "sees": "a pod or service account that mounts its token when it does not need it",
+      "checks": [
+        "KSV-0036"
+      ],
+      "formats": [
+        "kubernetes"
+      ],
       "trivy_family": "KSV",
+      "sees": "a pod or service account that mounts its token when it does not need it",
       "fixtures": {
-        "positive": "automountServiceAccountToken: true on a workload that makes no API calls",
-        "clean": "the same workload with it absent",
-        "fixed": "automountServiceAccountToken: true on a workload that makes no API calls",
-        "near_miss": "a workload that does call the API and mounts the token deliberately"
+        "positive": "a Pod with automountServiceAccountToken: true",
+        "clean": "the same Pod with automountServiceAccountToken: false",
+        "fixed": "the first with the field set to false",
+        "near_miss": "a Pod with automountServiceAccountToken: false and an explicit projected serviceAccountToken volume carrying an audience and an expiry, which mounts a token but not the auto-mounted one"
       },
-      "checks": []
+      "note": "KSV-0036 is 'Protecting Pod service account tokens' and its remediation is automountServiceAccountToken: false, so the check has no notion of need: a workload that deliberately mounts the token is a positive, not a near_miss. Measured on the pinned 0.77.0 binary: a Pod with the field true reports, a Pod with it false does not, and a Deployment with the field true or false under spec.template.spec, or absent, reports nothing at all. So the check reads the resource spec and not the pod template, the fixtures are Pods, and the Deployment mount-path finding that does fire is a separate condition in the same check and does not prove automount coverage. The projected-token near_miss is not covered by that probe: it is unverified until it runs against the pinned binary, and the capability does not earn a state on it."
     }
+  ],
+  "reserved": [
+    {
+      "weakness_id": "WK-028",
+      "concept": "IMG-ADD-REMOTE",
+      "cwe": "CWE-829",
+      "reason": "Moved to step 1.6 as our own rule, scoped to an ADD with a remote URL, a Git source or an archive. DS-0005 is 'ADD instead of COPY' and fires only when the ADD arguments contain none of .tar, http://, https://, git@, so it does not see a remote ADD at all and it is not mapped to CWE-829 here. The id stays reserved for that rule."
+    },
+    {
+      "weakness_id": "WK-029",
+      "concept": "IMG-FETCH-EXECUTE",
+      "cwe": "CWE-494",
+      "reason": "Moved to step 1.6 as our own rule. DS-0014 flags a download inside a RUN even when nothing is executed, so it is the wrong check for a download-and-execute concept. The id stays reserved and unused in step 1.3."
+    },
+    {
+      "weakness_id": "WK-032",
+      "concept": "TF-UNENCRYPTED-STORAGE",
+      "cwe": "CWE-311",
+      "reason": "Dropped. AWS-0088 is deprecated, and AWS-0132 asks for a customer key even when a provider key is used, which is a different defect. TF-PUBLIC-STORAGE takes its place at WK-039. The CWE-312 taxonomy entry and its note stay, and CWE-311 stays in the taxonomy as a documented refusal, so an id nothing maps still refuses a mapping."
+    }
+  ],
+  "collisions": [
+    "WK-027 and WK-028 were the ids of catalog/weaknesses/WK-027.json and WK-028.json, deleted in e54085f9. Those records described a Terraform security group open to any address (CWE-284) and a Terraform bucket with a public ACL (CWE-284), which are TF-OPEN-INGRESS and TF-PUBLIC-STORAGE here, at WK-031 and WK-039. The two ids are used here for two Dockerfile concepts, so an older id now means something else. Recorded, not decided: the numbering is the reviewer's.",
+    "docs/blueprint/05-security-analysis.md assigns WK-027, WK-028, WK-030 and WK-031 to other meanings (logs, CSRF, an OpenAPI declaration gap and an observed response exposure). That document calls its numbers the design baseline and records the code's divergence for WK-017 to WK-023 in the gap ledger rather than fixing it here."
   ]
 }
