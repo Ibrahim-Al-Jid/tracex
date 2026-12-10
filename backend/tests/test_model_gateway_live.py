@@ -29,7 +29,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+import threading
 import time
+from collections.abc import Callable
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -117,14 +119,20 @@ RATE_LIMIT_WAIT_SECONDS = 60.0
 RATE_LIMIT_FIRST_SLEEP = 2.0
 
 
-def _call_that_waits_out_a_rate_limit(provider: str, key: str, *, build=_gateway):
+def _call_that_waits_out_a_rate_limit(provider: str, key: str, *, build=_gateway,
+                                      sleep: Callable[[float], None] = time.sleep,
+                                      monotonic: Callable[[], float] = time.monotonic):
     """One generation, tried again while the provider is rate limiting, up to a minute in total.
 
     Each attempt gets its own budget, request id and usage records, so what the caller asserts on is one real call and
     not a mixture of a refused one and a completed one. The returned gateway, connection, budget and request id are
     the ones the completed attempt used, which is what the duplicate check needs.
+
+    The clock is this function's own, taken as arguments rather than read from the module: the run this wait belongs to
+    has a stop-check watcher thread that sleeps a second per tick, so a caller that patched ``time.sleep`` process-wide
+    to record what the wait slept would also record the watcher's sleeps and read a wait of one pause as a wait of two.
     """
-    deadline = time.monotonic() + RATE_LIMIT_WAIT_SECONDS
+    deadline = monotonic() + RATE_LIMIT_WAIT_SECONDS
     delay = RATE_LIMIT_FIRST_SLEEP
     while True:
         records: list[ModelUsageRecord] = []
@@ -134,9 +142,9 @@ def _call_that_waits_out_a_rate_limit(provider: str, key: str, *, build=_gateway
         connection = ModelConnection(provider, "secret://test", "ready")
         result = asyncio.run(model_gateway.generate(connection, _prompt(provider), budget, request_id))
         rate_limited = result.error is not None and result.error.code == "rate_limited"
-        if not rate_limited or time.monotonic() + delay > deadline:
+        if not rate_limited or monotonic() + delay > deadline:
             return model_gateway, connection, budget, request_id, result, records
-        time.sleep(delay)
+        sleep(delay)
         delay = min(delay * 2, 30.0)
 
 
@@ -172,11 +180,52 @@ def test_live_duplicate_request_is_refused_without_a_second_call(provider: str) 
     assert budget.usage.calls == 1
 
 
-def test_the_wait_ends_on_a_real_answer_and_gives_up_at_the_deadline(monkeypatch) -> None:
+class _RateLimitBudget:
+    pass
+
+
+class _AnsweringGateway:
+    """A gateway that hands out pre-built answers, one per attempt."""
+
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+
+    def new_budget(self):
+        return _RateLimitBudget()
+
+    async def generate(self, *_args):
+        return self.outcomes.pop(0)
+
+
+def _gateway_answering(outcomes):
+    gateway = _AnsweringGateway(outcomes)  # one gateway, so the answers are handed out across attempts
+
+    def build(_provider, _key, _records):
+        return gateway
+
+    return build
+
+
+def _answer(code: str | None):
+    if code is None:
+        return GenerationResponse.model_validate({
+            "provider": "openrouter", "model": "openai/gpt-5.4-mini", "status": "completed",
+            "duration_seconds": 0.1, "content": "ok",
+        })
+    message, retryable = GATEWAY_ERROR_MESSAGES[code]
+    payload = {"provider": "openrouter", "model": "openai/gpt-5.4-mini", "status": "error",
+               "duration_seconds": 0.1, "error": {"code": code, "message": message, "retryable": retryable}}
+    if code in OUTAGE_CODES:  # an outage answer always carries the marked static answer
+        payload["fallback"] = {"reason": code, "message": message, "model_calls": 0, "charged_tokens": 0}
+    return GenerationResponse.model_validate(payload)
+
+
+def test_the_wait_ends_on_a_real_answer_and_gives_up_at_the_deadline() -> None:
     """The wait itself, checked without a provider: it retries a rate limit and stops on anything else.
 
     A live run cannot be asked to be rate limited on purpose, so this is where the rule is pinned: rate_limited is
-    waited out and tried again, a real answer ends the wait, and the deadline ends it too rather than looping.
+    waited out and tried again, a real answer ends the wait, and the deadline ends it too rather than looping. The
+    sleeps are the ones the wait itself took, because the clock is handed to it rather than patched into the module.
     """
     slept: list[float] = []
     clock = {"now": 0.0}
@@ -185,59 +234,58 @@ def test_the_wait_ends_on_a_real_answer_and_gives_up_at_the_deadline(monkeypatch
         slept.append(seconds)
         clock["now"] += seconds
 
-    monkeypatch.setattr(time, "sleep", fake_sleep)
-    monkeypatch.setattr(time, "monotonic", lambda: clock["now"])
-
-    class _Budget:
-        pass
-
-    class _FakeGateway:
-        def __init__(self, outcomes):
-            self.outcomes = list(outcomes)
-
-        def new_budget(self):
-            return _Budget()
-
-        async def generate(self, *_args):
-            return self.outcomes.pop(0)
-
-    def gateway_building(outcomes):
-        gateway = _FakeGateway(outcomes)  # one gateway, so the answers are handed out across attempts
-
-        def build(_provider, _key, _records):
-            return gateway
-
-        return build
-
-    def answer(code: str | None):
-        if code is None:
-            return GenerationResponse.model_validate({
-                "provider": "openrouter", "model": "openai/gpt-5.4-mini", "status": "completed",
-                "duration_seconds": 0.1, "content": "ok",
-            })
-        message, retryable = GATEWAY_ERROR_MESSAGES[code]
-        payload = {"provider": "openrouter", "model": "openai/gpt-5.4-mini", "status": "error",
-                   "duration_seconds": 0.1, "error": {"code": code, "message": message, "retryable": retryable}}
-        if code in OUTAGE_CODES:  # an outage answer always carries the marked static answer
-            payload["fallback"] = {"reason": code, "message": message, "model_calls": 0, "charged_tokens": 0}
-        return GenerationResponse.model_validate(payload)
+    def fake_monotonic() -> float:
+        return clock["now"]
 
     # A rate limit, then a real answer: the wait returns the answer, having slept once.
     result = _call_that_waits_out_a_rate_limit(
-        "openrouter", "k", build=gateway_building([answer("rate_limited"), answer(None)]))[4]
+        "openrouter", "k", build=_gateway_answering([_answer("rate_limited"), _answer(None)]),
+        sleep=fake_sleep, monotonic=fake_monotonic)[4]
     assert result.status == "completed" and slept == [RATE_LIMIT_FIRST_SLEEP]
 
     # Nothing but rate limits: the wait ends at the deadline and hands back the last answer.
     slept.clear()
     clock["now"] = 0.0
     result = _call_that_waits_out_a_rate_limit(
-        "openrouter", "k", build=gateway_building([answer("rate_limited")] * 20))[4]
+        "openrouter", "k", build=_gateway_answering([_answer("rate_limited")] * 20),
+        sleep=fake_sleep, monotonic=fake_monotonic)[4]
     assert result.error is not None and result.error.code == "rate_limited"
-    assert sum(slept) <= RATE_LIMIT_WAIT_SECONDS
 
     # A real failure is not waited out at all.
     slept.clear()
+    clock["now"] = 0.0
     result = _call_that_waits_out_a_rate_limit(
-        "openrouter", "k", build=gateway_building([answer("provider_error"), answer(None)]))[4]
+        "openrouter", "k", build=_gateway_answering([_answer("provider_error"), _answer(None)]),
+        sleep=fake_sleep, monotonic=fake_monotonic)[4]
     assert result.error is not None and result.error.code == "provider_error"
     assert slept == []
+
+
+def test_a_sleep_another_thread_takes_is_not_counted_as_one_of_the_wait() -> None:
+    """The wait's record holds its own sleeps: a second slept elsewhere in the process is not one of them.
+
+    A run's stop-check watcher sleeps a second per tick on its own thread. When the wait's clock was the module's sleep
+    patched process-wide, that thread's sleep landed in the same list and a wait of one pause read as two. The clock is
+    the wait's own, so a stranger's sleep is invisible to it however many threads are awake.
+    """
+    slept: list[float] = []
+    clock = {"now": 0.0}
+
+    def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+        clock["now"] += seconds
+
+    def stranger() -> None:
+        time.sleep(0.01)  # the real one, on another thread, exactly as the watcher's tick would be
+
+    watcher = threading.Thread(target=stranger)
+    watcher.start()
+    watcher.join()
+
+    result = _call_that_waits_out_a_rate_limit(
+        "openrouter", "k", build=_gateway_answering([_answer("rate_limited"), _answer(None)]),
+        sleep=fake_sleep, monotonic=lambda: clock["now"])[4]
+
+    assert result.status == "completed"
+    assert slept == [RATE_LIMIT_FIRST_SLEEP]
+    assert sum(slept) <= RATE_LIMIT_WAIT_SECONDS
