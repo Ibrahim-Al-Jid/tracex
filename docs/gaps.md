@@ -193,3 +193,32 @@ recorded here side by side, and a difference is written down rather than papered
   or suffix of it, and a decoded form of the private key body are absent from the observation.
 - CWE-321 is read into the taxonomy for WK-037. MITRE allows the entry to map a real-world vulnerability and its page
   does not state a status in the form `catalog/taxonomies/cwe.json` records, so the entry carries a note and no status.
+
+## Decision needed: the pinned OSV snapshot carries two ecosystems, not seven (10 December 2026)
+
+Step 1.5 asks for seven ecosystems under the dependency concept. The snapshot in the tree cannot answer for five of the
+lockfile formats, and this is recorded as a decision rather than worked around, because the fix is data acquisition and a
+licence-policy question, not a reader.
+
+What the snapshot holds, with paths and counts so the reading can be checked without re-deriving it:
+
+- `catalog/advisories/osv-snapshot/SNAPSHOT.json`: ecosystem `npm`, `package_count` 3779, `record_count` 7855, export last
+  modified 7 December 2026, 212787 bytes.
+- `catalog/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: ecosystem `PyPI`, `package_count` 1727, `record_count` 14419,
+  export last modified 7 December 2026, 353919 bytes.
+- `catalog/advisories/osv-snapshot/osv-scalibr/npm/all.zip` (12069169 bytes) and
+  `catalog/advisories/osv-snapshot/osv-scalibr/PyPI/all.zip` (24468542 bytes). There is no third directory.
+- A grep for the ecosystem field across that directory returns `npm` and `PyPI` and nothing else: no `Go`, no
+  `crates.io`, no `Maven`.
+
+So a `go.sum`, a `Cargo.lock` or a `pom.xml` fixture cannot produce an advisory offline from the pinned snapshot, whatever
+the reader does, and the plan's own failing condition for 1.5 is an ecosystem claimed with no fixture lockfile that
+produces an advisory offline. Yarn and pnpm resolve to npm package names, so those two are proved by the npm data; pypi
+by the PyPI data. Go, cargo and maven ship as `implemented` with a limitation saying the pinned snapshot carries no
+advisory data for them and that they can produce nothing today.
+
+What extending the snapshot would take, if that is the decision: fetch and pin OSV exports for `Go`, `crates.io` and
+`Maven` with the same export metadata the two present files carry, add them to the snapshot directory and to whatever
+tool binds the snapshot into the sandbox, re-run the offline match for a fixture in each ecosystem, and check the licence
+policy covers the three exports the way it covers npm and PyPI. Until then no capability in those three claims a state it
+cannot demonstrate.
