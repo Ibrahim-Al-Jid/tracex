@@ -86,10 +86,12 @@ def test_registered_framework_fixtures_through_semgrep(tmp_path, state):
     files = []
     for cap in caps:
         fixture = REPO / cap["fixtures"][state]
-        for source in fixture.iterdir():
-            path = Path(cap["id"]) / source.name
+        # a framework fixture tree may hold a settings package rather than loose files, so every file under it is
+        # collected and its path inside the tree is kept
+        for source in sorted(p for p in fixture.rglob("*") if p.is_file()):
+            path = Path(cap["id"]) / source.relative_to(fixture)
             target = tmp_path / path
-            target.parent.mkdir(exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
             data = source.read_bytes()
             target.write_bytes(data)
             language = "python" if source.suffix == ".py" else "typescript"
