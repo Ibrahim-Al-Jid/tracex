@@ -197,8 +197,11 @@ NO_JAVASCRIPT_EXPECTED: dict[str, str] = {
     # the lockfile capabilities 1.5 and 1.5b added: no lockfile of theirs in this tree, so a documented skip
     "CAP-WK-002-pnpm-lockfile": "skipped",
     "CAP-WK-002-poetry-lockfile": "skipped",
-    # the first request-to-sink flow check: this tree carries main.py, so the check runs on it and reports nothing
+    # the request-to-sink flow checks: this tree carries main.py, so each of them runs on it and reports nothing
     "CAP-WK-041-shell-command-built-string": "executed",
+    "CAP-WK-042-code-evaluated-from-value": "executed",
+    "CAP-WK-043-sql-statement-built-strings": "executed",
+    "CAP-WK-044-html-response-unencoded": "executed",
     "CAP-WK-002-pypi-lockfile": "not_applicable",  # no when_missing: nothing to run on is not applicable
     "CAP-WK-002-yarn-lockfile": "skipped",
     "CAP-WK-003-npm-lifecycle-script": "not_applicable",
