@@ -2,85 +2,211 @@
   "by_category": {
     "cmdi": {
       "cases": 20,
+      "cwe": [
+        "78"
+      ],
+      "false_negative": 13,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 13,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 7,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "codeinj": {
       "cases": 53,
+      "cwe": [
+        "94"
+      ],
+      "false_negative": 20,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 20,
-      "reported": 7
+      "reported": 0,
+      "true_negative": 33,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "deserialization": {
       "cases": 54,
+      "cwe": [
+        "502"
+      ],
+      "false_negative": 16,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 18,
-      "reported": 2
+      "reported": 2,
+      "true_negative": 36,
+      "true_positive": 2,
+      "true_positive_rate": 0.1111
     },
     "hash": {
       "cases": 151,
+      "cwe": [
+        "328"
+      ],
+      "false_negative": 71,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 71,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 80,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "ldapi": {
       "cases": 29,
+      "cwe": [
+        "90"
+      ],
+      "false_negative": 16,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 16,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 13,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "pathtraver": {
       "cases": 168,
+      "cwe": [
+        "22"
+      ],
+      "false_negative": 61,
+      "false_positive": 9,
+      "false_positive_rate": 0.0874,
       "real": 65,
-      "reported": 8
+      "reported": 13,
+      "true_negative": 94,
+      "true_positive": 4,
+      "true_positive_rate": 0.0615
     },
     "redirect": {
       "cases": 34,
+      "cwe": [
+        "601"
+      ],
+      "false_negative": 13,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 13,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 21,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "securecookie": {
       "cases": 39,
+      "cwe": [
+        "614"
+      ],
+      "false_negative": 24,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 24,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 15,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "sqli": {
       "cases": 16,
+      "cwe": [
+        "89"
+      ],
+      "false_negative": 5,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 5,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 11,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "trustbound": {
       "cases": 37,
+      "cwe": [
+        "501"
+      ],
+      "false_negative": 18,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 18,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 19,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "weakrand": {
       "cases": 326,
+      "cwe": [
+        "330"
+      ],
+      "false_negative": 99,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 99,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 227,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "xpathi": {
       "cases": 186,
+      "cwe": [
+        "643"
+      ],
+      "false_negative": 51,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 51,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 135,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "xss": {
       "cases": 89,
+      "cwe": [
+        "79"
+      ],
+      "false_negative": 31,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 31,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 58,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     },
     "xxe": {
       "cases": 28,
+      "cwe": [
+        "611"
+      ],
+      "false_negative": 8,
+      "false_positive": 0,
+      "false_positive_rate": 0.0,
       "real": 8,
-      "reported": 0
+      "reported": 0,
+      "true_negative": 20,
+      "true_positive": 0,
+      "true_positive_rate": 0.0
     }
   },
   "cases": 1230,
   "corpus_commit": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
   "corpus_sha256": "0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096",
-  "false_negative": 445,
-  "false_positive": 10,
-  "false_positive_rate": 0.0129,
-  "reported_cases": 17,
-  "score": 0.0026,
-  "state": "partial",
-  "true_negative": 768,
-  "true_positive": 7,
-  "true_positive_rate": 0.0155
+  "false_negative": 446,
+  "false_positive": 9,
+  "false_positive_rate": 0.0062,
+  "reported_cases": 15,
+  "score": 0.0061,
+  "state": "completed",
+  "true_negative": 769,
+  "true_positive": 6,
+  "true_positive_rate": 0.0123
 }

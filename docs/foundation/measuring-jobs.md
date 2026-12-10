@@ -45,6 +45,11 @@ weakness was detected. Only a completed run using the corrected scorer supplies 
 benchmark category is not evidence for capabilities whose CWEs it does not cover, and a category row is not by itself
 proof that a particular capability fired.
 
+The first completed run using the corrected scorer (10 December 2026) recorded 6 true positives and 9 false
+positives across 1,230 cases. Mean category TPR was 0.0123, mean category FPR was 0.0062, and the score was 0.0061.
+See [the CI job](https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/48596109426/job/149329739254) and the committed
+baseline for the full counts. The run correctly reported drift against the old file-only baseline.
+
 ## Why they are separate jobs
 
 Both need the pinned analyzer binaries and a database, which is the expensive part of the tool shard, so they pay the
