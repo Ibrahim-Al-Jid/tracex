@@ -54,6 +54,10 @@ DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
 #:   near_miss    - a tree that looks like the problem and is not. The check must stay quiet on it: a check that fires
 #:                  here reports a defect nobody has.
 FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped", "fixed", "near_miss")
+
+#: The four trees a record above ``implemented`` owes, and the states that owe them (phase 5, step 0.6).
+BAR_FIXTURE_KINDS = ("positive", "clean", "fixed", "near_miss")
+PROVEN_STATES = ("integrated", "functionally_verified", "supported")
 #: The shared clean trees, one per format. A capability points its clean fixture at one of these instead of
 #: carrying a copy, so the tree a format is proved clean against is the same tree for every check of that format.
 SHARED_CLEAN_DIR = f"{ENGINE_DIR}/fixtures/clean"
@@ -497,6 +501,25 @@ def validate_catalog(reg: Registry, root: Path) -> None:
                 d = root / cap["fixtures"][kind]
                 if d.is_dir() and not any(p.is_file() for p in d.rglob("*")):
                     reg.errors.append(f"{cap['id']}: {kind} fixture is empty")
+        # The bar, enforced where it binds rather than only in the test suite (phase 5, step 0.6). A record that says
+        # it can produce a proved finding owes the four trees and a scan record naming where the proof is, and the
+        # refusal names the kind that is missing: the test suite is the fast signal, this is the authority, because
+        # every process loads the registry before it scans anything.
+        if cap.get("support_state") in PROVEN_STATES:
+            state = cap["support_state"]
+            for kind in BAR_FIXTURE_KINDS:
+                rel = cap.get("fixtures", {}).get(kind)
+                if rel is None:
+                    reg.errors.append(f"{cap['id']}: {state} without a {kind} fixture")
+                    continue
+                d = root / rel
+                if not d.is_dir() or not any(p.is_file() for p in d.rglob("*")):
+                    reg.errors.append(f"{cap['id']}: {state} with a missing or empty {kind} fixture")
+            scan = cap.get("proof_scan")
+            if not scan:
+                reg.errors.append(f"{cap['id']}: {state} without a proof_scan record")
+            elif not (root / scan).is_file():
+                reg.errors.append(f"{cap['id']}: proof_scan {scan} does not exist")
 
 
 def config_digest(reg: Registry, tool_id: str, checks: Iterable[str], root: Path | None = None) -> str:
