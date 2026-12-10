@@ -27,6 +27,7 @@ from exception_leak import ExceptionConcept, leaked_details
 from fail_open import FailOpenConcept, open_failures
 from file_read import FileReadConcept, unguarded_reads
 from object_loader import LoaderConcept, untrusted_loads
+from outbound_url import UrlConcept, unguarded_calls
 from route_sink import Concept, reach_in_tree
 from upload_path import UploadConcept, unguarded_saves
 
@@ -84,7 +85,14 @@ CONCEPTS: tuple[Concept, ...] = (
         # context it lands in, so it is not a flow; a JSON response is not a sink here, because the value is data there.
         sanitisers=frozenset({"escape", "markupsafe.escape", "html.escape", "clean", "bleach.clean"}),
     ),
-    Concept(
+)
+
+
+#: The outbound-URL concepts, answered by their own predicate: a request-derived URL reaching an outbound call, with no
+#: host check gating it. The flow predicate cannot express the safe form - a host allow-list is a gate rather than a
+#: transform of the value - so the concept is answered at the call, with the gate the upload-path predicate already reads.
+URL_CONCEPTS: tuple[UrlConcept, ...] = (
+    UrlConcept(
         id="fc.python.request-url-outbound",
         weakness_id="WK-052",
         sink_calls=frozenset({
@@ -93,14 +101,10 @@ CONCEPTS: tuple[Concept, ...] = (
             "httpx.options", "urllib.request.urlopen", "urllib.request.Request", "urlopen", "urlretrieve",
         }),
         source_properties=REQUEST_PROPERTIES,
-        # No sanitiser: an allow-list check before the call is a gate, not a value transform, and this predicate reads
-        # value flow only. The record states that cost rather than pretending the check sees the gate.
+        # No sanitiser: an allow-list check before the call is a gate, not a value transform, and the gate is read below.
         sanitisers=frozenset(),
-        # The URL is the dangerous argument and it is the first one, so a request value passed beside it as a query
-        # parameter or a body is the safe form rather than a flow. Dotted sinks only: a bare ``get`` would match any
-        # object that happens to have that method, and requests.request(method, url) is left out because its URL is the
-        # second argument, which a position cannot express.
-        sink_argument=0,
+        allow_list_hints=("allowed", "allow_list", "allowlist", "whitelist", "white_list", "hosts", "permitted",
+                          "domains"),
     ),
 )
 
@@ -273,7 +277,8 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          authz_concepts: tuple[AuthzConcept, ...] = AUTHZ_CONCEPTS,
          csrf_concepts: tuple[CsrfConcept, ...] = CSRF_CONCEPTS,
          exception_concepts: tuple[ExceptionConcept, ...] = EXCEPTION_CONCEPTS,
-         fail_open_concepts: tuple[FailOpenConcept, ...] = FAIL_OPEN_CONCEPTS) -> dict:
+         fail_open_concepts: tuple[FailOpenConcept, ...] = FAIL_OPEN_CONCEPTS,
+         url_concepts: tuple[UrlConcept, ...] = URL_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -296,6 +301,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             found = reach_in_tree(tree, concept, filename=rel.as_posix())
             results += [{"check_id": concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in found]
+        for url_concept in url_concepts:
+            calls = unguarded_calls(tree, url_concept, filename=rel.as_posix())
+            results += [{"check_id": url_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in calls]
         for upload_concept in upload_concepts:
             saves = unguarded_saves(tree, upload_concept, filename=rel.as_posix())
             results += [{"check_id": upload_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,

@@ -1,21 +1,27 @@
-"""The same handler, with the destination fixed and the request value kept to the query string.
+"""The same handler, with the host checked against an allow-list before the call.
 
-It is quiet because the URL argument is a literal: the request chooses what is asked for, not where the call goes. The
-outbound call is inert, as in the positive.
+It is quiet because the gate is the safe form for this concept: no escaping makes an attacker-chosen host safe, and a host
+that is not on the list never reaches the call. The check is on the host of the URL the call is handed, which is what makes
+it a gate rather than a comparison somewhere in the handler. The allow-list, the check and the outbound call are all inert,
+as in the positive.
 """
 
 
-class _InertRequests:
-    """Records the URL it was asked for, and sends nothing."""
+class _Recorder:
+    """Holds what it was handed, and does nothing with it."""
 
     def __init__(self):
         self.calls = []
 
-    def get(self, url, **kwargs):
-        self.calls.append((url, kwargs))
+
+requests = _Recorder()
+refusals = _Recorder()
+
+ALLOWED_HOSTS = {"api.example.com"}
 
 
-requests = _InertRequests()
+def abort(status):
+    refusals.calls.append(status)
 
 
 def route(path, methods=None):
@@ -24,7 +30,10 @@ def route(path, methods=None):
     return register
 
 
-@route("/search", methods=["GET"])
-def search():
-    payload = {"q": request.args["q"]}
-    return requests.get("https://api.example.com/search", params=payload)
+@route("/proxy", methods=["POST"])
+def proxy():
+    url = request.args["target"]
+    host = urlsplit(url).hostname
+    if host not in ALLOWED_HOSTS:
+        return abort(400)
+    return requests.get(url)
