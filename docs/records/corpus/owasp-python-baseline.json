@@ -1,0 +1,86 @@
+{
+  "by_category": {
+    "cmdi": {
+      "cases": 20,
+      "real": 13,
+      "reported": 0
+    },
+    "codeinj": {
+      "cases": 53,
+      "real": 20,
+      "reported": 7
+    },
+    "deserialization": {
+      "cases": 54,
+      "real": 18,
+      "reported": 2
+    },
+    "hash": {
+      "cases": 151,
+      "real": 71,
+      "reported": 0
+    },
+    "ldapi": {
+      "cases": 29,
+      "real": 16,
+      "reported": 0
+    },
+    "pathtraver": {
+      "cases": 168,
+      "real": 65,
+      "reported": 8
+    },
+    "redirect": {
+      "cases": 34,
+      "real": 13,
+      "reported": 0
+    },
+    "securecookie": {
+      "cases": 39,
+      "real": 24,
+      "reported": 0
+    },
+    "sqli": {
+      "cases": 16,
+      "real": 5,
+      "reported": 0
+    },
+    "trustbound": {
+      "cases": 37,
+      "real": 18,
+      "reported": 0
+    },
+    "weakrand": {
+      "cases": 326,
+      "real": 99,
+      "reported": 0
+    },
+    "xpathi": {
+      "cases": 186,
+      "real": 51,
+      "reported": 0
+    },
+    "xss": {
+      "cases": 89,
+      "real": 31,
+      "reported": 0
+    },
+    "xxe": {
+      "cases": 28,
+      "real": 8,
+      "reported": 0
+    }
+  },
+  "cases": 1230,
+  "corpus_commit": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
+  "corpus_sha256": "0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096",
+  "false_negative": 445,
+  "false_positive": 10,
+  "false_positive_rate": 0.0129,
+  "reported_cases": 17,
+  "score": 0.0026,
+  "state": "partial",
+  "true_negative": 768,
+  "true_positive": 7,
+  "true_positive_rate": 0.0155
+}
