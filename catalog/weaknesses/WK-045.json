@@ -1,0 +1,28 @@
+{
+  "id": "WK-045",
+  "name": "archive extracted without normalising entry paths",
+  "cwe": [
+    "CWE-22"
+  ],
+  "family": "injection",
+  "description": "A route handler extracts the entries an archive supplies without checking that each entry path stays inside the destination, so an entry named with a parent-directory segment can be written outside it. The check reports an extraction whose members come from the archive's own listing, or every member when the call names none, in a handler that carries no containment check.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+    "the flow check reported the extraction call the archive's own entries reach, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.archive-extract-entry-paths"
+  ],
+  "capability_refs": [
+    "CAP-WK-045-archive-extract-entry-paths"
+  ],
+  "remediation": "Normalise each entry path against the destination and refuse any entry that does not stay inside it, for example os.path.realpath with os.path.commonpath, or Path.resolve with is_relative_to, before extracting.",
+  "limitations": [
+    "The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it; a prefix test or a membership search is not a check.",
+    "The result has to gate the extraction: a check that only logs, or that raises after the extraction has run, does not count.",
+    "A check in a same-file helper counts only when the helper returns the containment result and the handler branches on it, one level deep.",
+    "Normalising an entry path is not a check by itself.",
+    "The check has to name the directory the extraction writes into, or a directory that destination is built from; a check against a different directory is not read as a check."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

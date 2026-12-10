@@ -15,6 +15,7 @@
   ],
   "output_file": "flow-checks.json",
   "builtin_rules": {
+    "fc.python.archive-extract-entry-paths": "WK-045",
     "fc.python.authz-from-client-role": "WK-051",
     "fc.python.code-evaluated-from-value": "WK-042",
     "fc.python.html-response-unencoded": "WK-044",
@@ -24,6 +25,6 @@
     "fc.python.unsafe-object-loader-untrusted": "WK-050",
     "fc.python.upload-served-scriptable-ext": "WK-046"
   },
-  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044 and WK-046 to WK-051; the other flow concepts are added one at a time, each with its own fixtures.",
+  "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-051; the other flow concepts are added one at a time, each with its own fixtures.",
   "derive_ro_binds": "sandbox/checks/flow_checks.py"
 }
