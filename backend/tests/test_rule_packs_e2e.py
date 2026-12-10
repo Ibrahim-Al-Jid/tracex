@@ -208,6 +208,12 @@ def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_n
         "CAP-WK-019-npm-insecure-npmrc": "not_applicable",
         "CAP-WK-025-aws-access-token": "executed",
         "CAP-WK-025-generic-api-key": "executed",
+        # the five rules 1.4 added to the pinned gitleaks set: they apply to every file, so they execute here too
+        "CAP-WK-035-gcp-api-key": "executed",
+        "CAP-WK-036-github-pat": "executed",
+        "CAP-WK-036-github-fine-grained-pat": "executed",
+        "CAP-WK-036-gitlab-pat": "executed",
+        "CAP-WK-037-private-key": "executed",
     }
     assert {cid: cov[cid][0] for cid in expected} == expected
     assert all(v[0] == "not_applicable" for cid, v in cov.items() if cid not in expected)
