@@ -205,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     before = json.loads(path.read_text(encoding="utf-8"))
     keys = ("cases", "reported_cases", "true_positive", "false_negative", "false_positive", "true_negative",
-            "true_positive_rate", "false_positive_rate", "score", "state")
+            "true_positive_rate", "false_positive_rate", "score", "state", "by_category")
     moved = [f"{k}: was {before.get(k)}, now {numbers[k]}" for k in keys if before.get(k) != numbers[k]]
     print(f"owasp benchmark python: score {numbers['score']}, TPR {numbers['true_positive_rate']}, "
           f"FPR {numbers['false_positive_rate']} over {numbers['cases']} cases")
@@ -213,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         print("a number moved:", file=sys.stderr)
         for line in moved:
             print("  " + line, file=sys.stderr)
+        # The whole measurement goes to the log, so the baseline can be rewritten from the run that moved it.
+        print(json.dumps(numbers, indent=2, sort_keys=True))
         return 1
     print("every number matches the baseline")
     return 0
