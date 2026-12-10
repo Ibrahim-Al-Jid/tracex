@@ -1,0 +1,19 @@
+{
+  "Results": [
+    {
+      "Target": "/work/src/main.tf",
+      "Misconfigurations": [
+        {
+          "ID": "AVD-AWS-9999",
+          "Title": "unmapped check",
+          "Severity": "MEDIUM",
+          "Status": "FAIL",
+          "CauseMetadata": {
+            "StartLine": 4,
+            "EndLine": 6
+          }
+        }
+      ]
+    }
+  ]
+}

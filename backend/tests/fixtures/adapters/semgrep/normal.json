@@ -1,0 +1,35 @@
+{
+  "version": "1.187.0",
+  "results": [
+    {
+      "check_id": "tracex.wk-001.session-cookie-secure-false",
+      "path": "/work/src/src/app.js",
+      "start": {
+        "line": 12,
+        "col": 5
+      },
+      "end": {
+        "line": 12,
+        "col": 40
+      },
+      "extra": {
+        "severity": "ERROR",
+        "message": "Session cookie without the Secure attribute",
+        "lines": "app.use(session({cookie: {secure: false}}))",
+        "metadata": {
+          "weakness_id": "WK-001",
+          "cwe": [
+            "CWE-614"
+          ]
+        }
+      }
+    }
+  ],
+  "paths": {
+    "scanned": [
+      "/work/src/src/app.js",
+      "/work/src/src/server.js"
+    ]
+  },
+  "errors": []
+}

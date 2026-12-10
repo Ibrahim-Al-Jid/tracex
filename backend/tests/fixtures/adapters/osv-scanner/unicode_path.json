@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/work/src/ünïcode dir/package-lock.json"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "lodash",
+            "version": "4.17.20",
+            "ecosystem": "npm"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-1"
+              ],
+              "max_severity": "MODERATE"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

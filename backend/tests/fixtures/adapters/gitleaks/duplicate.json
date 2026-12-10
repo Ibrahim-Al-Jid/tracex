@@ -1,0 +1,16 @@
+[
+  {
+    "RuleID": "aws-access-token",
+    "File": "/work/src/src/config.js",
+    "StartLine": 3,
+    "EndLine": 3,
+    "Secret": "REDACTED"
+  },
+  {
+    "RuleID": "aws-access-token",
+    "File": "/work/src/src/config.js",
+    "StartLine": 3,
+    "EndLine": 3,
+    "Secret": "REDACTED"
+  }
+]

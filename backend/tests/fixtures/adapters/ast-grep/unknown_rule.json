@@ -1,0 +1,19 @@
+[
+  {
+    "ruleId": "",
+    "severity": "warning",
+    "message": "no rule id",
+    "file": "src/app.py",
+    "range": {
+      "start": {
+        "line": 2,
+        "column": 0
+      },
+      "end": {
+        "line": 2,
+        "column": 4
+      }
+    },
+    "language": "Python"
+  }
+]

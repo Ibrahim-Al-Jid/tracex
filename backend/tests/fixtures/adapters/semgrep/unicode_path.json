@@ -1,0 +1,29 @@
+{
+  "version": "1.187.0",
+  "results": [
+    {
+      "check_id": "tracex.wk-001.session-cookie-secure-false",
+      "path": "/work/src/src/ünïcode dir/app file.js",
+      "start": {
+        "line": 7,
+        "col": 3
+      },
+      "end": {
+        "line": 7,
+        "col": 30
+      },
+      "extra": {
+        "severity": "ERROR",
+        "metadata": {
+          "weakness_id": "WK-001"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "scanned": [
+      "/work/src/src/ünïcode dir/app file.js"
+    ]
+  },
+  "errors": []
+}

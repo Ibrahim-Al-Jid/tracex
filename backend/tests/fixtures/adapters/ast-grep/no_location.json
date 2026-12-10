@@ -1,0 +1,19 @@
+[
+  {
+    "ruleId": "wk-001-cookie-secure",
+    "severity": "warning",
+    "message": "no file",
+    "file": "",
+    "range": {
+      "start": {
+        "line": 2,
+        "column": 0
+      },
+      "end": {
+        "line": 2,
+        "column": 4
+      }
+    },
+    "language": "Python"
+  }
+]

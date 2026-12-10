@@ -1,0 +1,18 @@
+{
+  "Results": [
+    {
+      "Target": "",
+      "Misconfigurations": [
+        {
+          "ID": "DS-0002",
+          "Severity": "HIGH",
+          "Status": "FAIL",
+          "CauseMetadata": {
+            "StartLine": 1,
+            "EndLine": 1
+          }
+        }
+      ]
+    }
+  ]
+}

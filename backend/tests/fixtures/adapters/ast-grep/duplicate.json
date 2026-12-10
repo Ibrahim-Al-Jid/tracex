@@ -1,0 +1,36 @@
+[
+  {
+    "ruleId": "wk-001-cookie-secure",
+    "severity": "warning",
+    "message": "dup",
+    "file": "src/app.py",
+    "range": {
+      "start": {
+        "line": 11,
+        "column": 4
+      },
+      "end": {
+        "line": 11,
+        "column": 30
+      }
+    },
+    "language": "Python"
+  },
+  {
+    "ruleId": "wk-001-cookie-secure",
+    "severity": "warning",
+    "message": "dup",
+    "file": "src/app.py",
+    "range": {
+      "start": {
+        "line": 11,
+        "column": 4
+      },
+      "end": {
+        "line": 11,
+        "column": 30
+      }
+    },
+    "language": "Python"
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "version": "1.187.0",
+  "results": [
+    {
+      "check_id": "some.unmapped.rule",
+      "path": "/work/src/src/app.js",
+      "start": {
+        "line": 4,
+        "col": 1
+      },
+      "end": {
+        "line": 4,
+        "col": 9
+      },
+      "extra": {
+        "severity": "WARNING",
+        "message": "unmapped"
+      }
+    }
+  ],
+  "paths": {
+    "scanned": [
+      "/work/src/src/app.js"
+    ]
+  },
+  "errors": []
+}

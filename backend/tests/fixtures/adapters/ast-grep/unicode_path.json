@@ -1,0 +1,19 @@
+[
+  {
+    "ruleId": "wk-001-cookie-secure",
+    "severity": "warning",
+    "message": "unicode",
+    "file": "src/ünïcode dir/app file.py",
+    "range": {
+      "start": {
+        "line": 0,
+        "column": 0
+      },
+      "end": {
+        "line": 0,
+        "column": 12
+      }
+    },
+    "language": "Python"
+  }
+]

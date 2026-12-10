@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/work/src/package-lock.json"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "lodash",
+            "version": "4.17.20",
+            "ecosystem": "npm"
+          },
+          "vulnerabilities": [
+            {
+              "id": "GHSA-35jh-r3h4-6jhm"
+            }
+          ],
+          "groups": [
+            {
+              "ids": [
+                "GHSA-35jh-r3h4-6jhm"
+              ],
+              "max_severity": "HIGH"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

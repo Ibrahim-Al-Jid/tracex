@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": ""
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "lodash",
+            "version": "4.17.20",
+            "ecosystem": "npm"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-1"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

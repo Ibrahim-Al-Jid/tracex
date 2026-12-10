@@ -1,0 +1,24 @@
+{
+  "version": "1.187.0",
+  "results": [
+    {
+      "check_id": "tracex.wk-001.session-cookie-secure-false",
+      "path": "",
+      "start": {
+        "line": 1,
+        "col": 1
+      },
+      "end": {
+        "line": 1,
+        "col": 2
+      },
+      "extra": {
+        "severity": "ERROR"
+      }
+    }
+  ],
+  "paths": {
+    "scanned": []
+  },
+  "errors": []
+}

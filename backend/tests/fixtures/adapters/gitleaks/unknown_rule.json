@@ -1,0 +1,11 @@
+[
+  {
+    "RuleID": "some-unknown-rule",
+    "File": "/work/src/src/config.js",
+    "StartLine": 9,
+    "EndLine": 9,
+    "StartColumn": 1,
+    "EndColumn": 9,
+    "Secret": "REDACTED"
+  }
+]

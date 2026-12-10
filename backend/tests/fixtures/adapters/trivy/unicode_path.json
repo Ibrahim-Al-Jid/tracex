@@ -1,0 +1,18 @@
+{
+  "Results": [
+    {
+      "Target": "/work/src/ünïcode dir/Dockerfile",
+      "Misconfigurations": [
+        {
+          "ID": "DS-0002",
+          "Severity": "HIGH",
+          "Status": "FAIL",
+          "CauseMetadata": {
+            "StartLine": 2,
+            "EndLine": 2
+          }
+        }
+      ]
+    }
+  ]
+}

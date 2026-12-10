@@ -1,0 +1,11 @@
+[
+  {
+    "RuleID": "aws-access-token",
+    "File": "/work/src/src/ünïcode dir/配置 file.js",
+    "StartLine": 2,
+    "EndLine": 2,
+    "StartColumn": 1,
+    "EndColumn": 20,
+    "Secret": "REDACTED"
+  }
+]

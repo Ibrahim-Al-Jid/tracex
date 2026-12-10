@@ -1,0 +1,47 @@
+{
+  "version": "1.187.0",
+  "results": [
+    {
+      "check_id": "tracex.wk-001.session-cookie-secure-false",
+      "path": "/work/src/src/app.js",
+      "start": {
+        "line": 12,
+        "col": 5
+      },
+      "end": {
+        "line": 12,
+        "col": 40
+      },
+      "extra": {
+        "severity": "ERROR",
+        "metadata": {
+          "weakness_id": "WK-001"
+        }
+      }
+    },
+    {
+      "check_id": "tracex.wk-001.session-cookie-secure-false",
+      "path": "/work/src/src/app.js",
+      "start": {
+        "line": 12,
+        "col": 5
+      },
+      "end": {
+        "line": 12,
+        "col": 40
+      },
+      "extra": {
+        "severity": "ERROR",
+        "metadata": {
+          "weakness_id": "WK-001"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "scanned": [
+      "/work/src/src/app.js"
+    ]
+  },
+  "errors": []
+}

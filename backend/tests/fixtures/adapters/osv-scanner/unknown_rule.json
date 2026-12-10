@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/work/src/package-lock.json"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "lodash",
+            "version": "4.17.20",
+            "ecosystem": "npm"
+          },
+          "groups": [
+            {
+              "ids": [],
+              "max_severity": "HIGH"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
