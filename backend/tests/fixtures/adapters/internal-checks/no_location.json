@@ -1,0 +1,7 @@
+{
+  "results": [
+    {"check_id": "ic.pypi.install-hook", "path": "", "start": 7, "end": 7}
+  ],
+  "scanned": [],
+  "parse_errors": []
+}

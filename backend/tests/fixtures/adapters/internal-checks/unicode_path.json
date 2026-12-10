@@ -1,0 +1,7 @@
+{
+  "results": [
+    {"check_id": "ic.pypi.insecure-index-url", "path": "src/ünïcode dir/pip.conf", "start": 2, "end": 2}
+  ],
+  "scanned": ["src/ünïcode dir/pip.conf"],
+  "parse_errors": []
+}

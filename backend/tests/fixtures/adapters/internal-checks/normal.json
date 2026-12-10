@@ -1,0 +1,7 @@
+{
+  "results": [
+    {"check_id": "ic.npm.lifecycle-script", "path": "package.json", "start": 12, "end": 12}
+  ],
+  "scanned": ["package.json"],
+  "parse_errors": []
+}

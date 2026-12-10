@@ -16,9 +16,10 @@ from pathlib import Path
 
 import pytest
 
+from tracex.core.limits import repo_root
 from tracex.deterministic.adapters import ADAPTERS
 from tracex.deterministic.adapters.base import AdapterRefused, RunContext
-from tracex.deterministic.adapters.trivy import TrivyAdapter
+from tracex.deterministic.catalog import load_registry
 
 FIXTURES = Path(__file__).parent / "fixtures" / "adapters"
 CONTEXT = RunContext(snapshot_digest="sha256:" + "0" * 64, coverage="coverage:" + "1" * 64)
@@ -32,13 +33,12 @@ NORMAL: dict[str, tuple[str, str, int | None]] = {
     "osv-scanner": ("osv.npm.advisory-match", "package-lock.json", None),
     "trivy": ("trivy.dockerfile-root-user", "Dockerfile", 1),
     "ast-grep": ("wk-001-cookie-secure", "src/app.py", 12),
+    "internal-checks": ("ic.npm.lifecycle-script", "package.json", 12),
 }
 
 
 def _adapter(tool_id: str) -> object:
-    if tool_id == "trivy":
-        # The catalogue's own check-to-rule map, as the tool definition carries it: the adapter does not invent one.
-        return TrivyAdapter(check_ids={"DS-0002": "trivy.dockerfile-root-user"})
+    """The adapter as the tree ships it, check map included: a hand-built one proves nothing about the shipped set."""
     return ADAPTERS[tool_id]
 
 
@@ -117,6 +117,34 @@ def test_a_version_the_adapter_was_not_tested_against_is_refused() -> None:
     with pytest.raises(AdapterRefused) as refused:
         _adapter("semgrep").convert(json.dumps(payload).encode(), CONTEXT)  # type: ignore[attr-defined]
     assert refused.value.reason == "version_untested"
+
+
+def test_every_adapter_that_needs_a_check_map_is_shipped_with_the_catalogue_one() -> None:
+    """A map that lives in the tool definition and is never read drops every finding at the registry boundary.
+
+    Trivy's bundled check DS-0002 had a registry rule id in its definition that nothing passed to the adapter, so the
+    one capability it proves could never produce a finding. The internal checks need no map: their check id is the rule
+    id the catalogue defines from the same table, which the next assertion holds them to.
+    """
+    registry = load_registry()
+    assert registry.errors == [], registry.errors[:3]
+    definition = json.loads((repo_root() / "catalog" / "tools" / "trivy.json").read_text())
+    adapter = ADAPTERS["trivy"]
+    assert adapter.check_ids == definition["check_ids"], "trivy ships without the catalogue's check map"  # type: ignore[attr-defined]
+    assert adapter.check_ids, "trivy ships with an empty map, so it can produce nothing"
+    for check, rule_id in adapter.check_ids.items():  # type: ignore[attr-defined]
+        assert rule_id in registry.rules, f"trivy maps {check} to {rule_id}, which no capability ships"
+    internal = json.loads((repo_root() / "catalog" / "tools" / "internal-checks.json").read_text())
+    assert set(internal["builtin_rules"]) <= set(registry.rules), "an internal check has no rule the catalogue defines"
+    assert ADAPTERS["internal-checks"].tool_version == internal["version"]  # type: ignore[attr-defined]
+
+
+def test_a_file_that_could_not_be_parsed_is_discarded_with_its_path() -> None:
+    """A partial run states itself: the checks that did not run are a reason a reviewer reads, not silence."""
+    payload = json.dumps({"results": [], "scanned": ["package.json"], "parse_errors": ["pyproject.toml"]}).encode()
+    result = _adapter("internal-checks").convert(payload, CONTEXT)  # type: ignore[attr-defined]
+    assert result.counts() == {"received": 1, "findings": 0, "unmapped": 0, "discarded": 1}
+    assert "pyproject.toml" in result.discarded[0].reason
 
 
 def test_a_tool_that_states_no_version_is_recorded_at_the_pinned_one() -> None:

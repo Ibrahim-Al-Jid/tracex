@@ -1,0 +1,8 @@
+{
+  "results": [
+    {"check_id": "ic.npm.unpinned-dependency-range", "path": "package.json", "start": 9, "end": 9},
+    {"check_id": "ic.npm.unpinned-dependency-range", "path": "package.json", "start": 9, "end": 9}
+  ],
+  "scanned": ["package.json"],
+  "parse_errors": []
+}
