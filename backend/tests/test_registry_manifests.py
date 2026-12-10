@@ -20,10 +20,14 @@ def repo_copy(tmp_path: Path) -> Path:
 
     A tool record names the module it starts from and its binds follow from that module's imports, so a copy holding
     only catalog/ cannot load the shipped records at all: the module the record names is not there, and the registry
-    says so. The copy carries the checks folder for the same reason the real tree does.
+    says so. The copy carries the checks folder and the scan records for the same reason the real tree does.
     """
     shutil.copytree(repo_root() / "catalog", tmp_path / "catalog")
     shutil.copytree(repo_root() / "sandbox" / "checks", tmp_path / "sandbox" / "checks")
+    # A proved capability names the scan record behind it and the loader refuses the registry when that record is
+    # absent, so the copy carries the records directory too. Without it this fixture tested a tree the runtime would
+    # never accept, which is the same gap the worker image had.
+    shutil.copytree(repo_root() / "docs" / "records" / "live-runs", tmp_path / "docs" / "records" / "live-runs")
     return tmp_path
 
 
