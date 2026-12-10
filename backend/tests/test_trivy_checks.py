@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.tool_requirements import DEFAULT_TOOL_ROOT, tool_reason
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.trivy_checks import (
@@ -29,6 +30,8 @@ from tracex.deterministic.trivy_checks import (
 )
 
 ROOT = repo_root()
+#: Where the analyzer tools are installed: the same root every other tool test resolves its binaries under.
+TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", str(DEFAULT_TOOL_ROOT)))
 VERSION = "0.77.0"
 REGISTER = register_path(VERSION)
 CONCEPTS = json.loads((ROOT / CONCEPTS_FILE).read_text(encoding="utf-8"))
@@ -89,10 +92,13 @@ def test_the_committed_register_is_exactly_what_the_generator_writes() -> None:
 
 def test_regenerating_from_the_pinned_binary_gives_the_committed_file_back(tmp_path: Path) -> None:
     """The real regeneration: the pinned binary in, the committed register out, byte for byte."""
-    binary = Path(os.environ.get("TRIVY_BINARY") or shutil.which("trivy") or "/nonexistent/trivy")
+    # The repo's convention for a tool binary: an absolute path under the analyzer tool root, never PATH and never a
+    # per-tool environment variable. The tool-e2e job installs the pinned binary at <root>/bin/trivy with
+    # TRACEX_ANALYZER_TOOL_ROOT set, and that job fails a skip whose reason does not name a credential, so this test has
+    # to find the binary and run there rather than skip quietly.
+    binary = TOOL_ROOT / "bin" / "trivy"
     if not binary.is_file():
-        pytest.skip(f"the pinned trivy binary is not on this machine ({binary}); the regeneration runs in the job that "
-                    f"installs it")
+        pytest.skip(tool_reason("trivy", root=TOOL_ROOT))
     out = tmp_path / REGISTER.name
     finished = subprocess.run([os.sys.executable, str(ROOT / "tools" / "extract_trivy_checks.py"),
                                "--binary", str(binary), "--out", str(out)],
