@@ -99,6 +99,25 @@ def test_a_sandbox_holding_only_the_derived_binds_loads_and_runs_the_tool(tmp_pa
     assert json.loads(report.read_text(encoding="utf-8"))["scanned"] == ["main.py"]
 
 
+def test_the_runner_and_the_registry_derive_the_same_binds() -> None:
+    """Two derivations, one answer: the engine's for the cache and coverage, the runner's for the mounts.
+
+    The runner is the process that actually mounts the binds, and it loads the tool record itself rather than the
+    registry, so its derivation has to agree with the engine's. That disagreement is what made the first version of this
+    fix look green in unit tests and fail the end-to-end case: the engine derived the binds and the sandbox got none.
+    """
+    import importlib.util
+
+    path = repo_root() / "sandbox" / "runner" / "runner.py"
+    spec = importlib.util.spec_from_file_location("tracex_sandbox_runner", path)
+    assert spec and spec.loader
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+
+    tool = load_registry().tools["flow-checks"]
+    assert runner.derived_binds(repo_root(), tool["derive_ro_binds"]) == tool["extra_ro_binds"]
+
+
 def test_the_shipped_record_derives_its_binds_from_its_own_entry_module() -> None:
     tool = load_registry().tools["flow-checks"]
     assert tool["derive_ro_binds"] == "sandbox/checks/flow_checks.py"

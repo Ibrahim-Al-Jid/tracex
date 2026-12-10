@@ -16,7 +16,14 @@ from tracex.modules.ingestion.snapshot import SnapshotFile
 
 @pytest.fixture()
 def repo_copy(tmp_path: Path) -> Path:
+    """The catalogue, plus the code the shipped tool records name.
+
+    A tool record names the module it starts from and its binds follow from that module's imports, so a copy holding
+    only catalog/ cannot load the shipped records at all: the module the record names is not there, and the registry
+    says so. The copy carries the checks folder for the same reason the real tree does.
+    """
     shutil.copytree(repo_root() / "catalog", tmp_path / "catalog")
+    shutil.copytree(repo_root() / "sandbox" / "checks", tmp_path / "sandbox" / "checks")
     return tmp_path
 
 

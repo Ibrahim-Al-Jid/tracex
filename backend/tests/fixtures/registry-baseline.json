@@ -2368,9 +2368,159 @@
       "tool_version": "1",
       "version": "1",
       "weakness_id": "WK-046"
+    },
+    "CAP-WK-049-request-path-built-filename": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "34225c5869ea24817b11dd7dc218ec5a531662c84141aa9223f15abf11524994"
+        },
+        "fixed": {
+          "app.py": "8f330f26eed18223494eae9795efd0cfcaa81125ccd54ced2df9597ed4f7660f"
+        },
+        "near_miss": {
+          "basename.py": "9993f1752b64c5fa247f4afde1ea1c2f37434f1b47feb87e487238ee54ab15fe",
+          "constant.py": "4e50dffe761edcb720de67207a99759accf8a7aa14adababb5371e4324e67790"
+        },
+        "positive": {
+          "app.py": "a24a844c890061d794a7fc26d568913c0fa853bda2cc3c48ccf41cbc13400d21"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-049-request-path-built-filename",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "A containment check is recognised in the forms the concept names: a prefix test, a relative-to test, a common-path test, and a membership test against an allow-list, and it has to gate the read. A prefix test counts only when it is applied to the normalised path, the value after realpath, resolve, abspath or normpath, because the same test on the joined but unnormalised path proves nothing: a parent-directory segment passes it. A guard written in a form this list does not name, such as a custom is_safe_path helper, is not read as a check, and an unrecognised guard form can still produce a finding.",
+        "The result has to gate the read: the branch that fails must leave the block before the read runs, or the read must sit inside the branch that passed. A check that only logs, or that runs after the read, does not count.",
+        "Normalising a path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding on their own.",
+        "The check does not know whether the directory the path is joined to is the one the guard compares against, so a guard that compares against a different directory still reads as a check.",
+        "A path built by a call this rule does not name is not followed, so a read of it is not reported.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+        "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/basename.py takes the directory part off the request's name before reading it, and near_miss/constant.py reads a file the handler names itself, and the check reports nothing on either."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.request-path-built-filename",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-049"
+    },
+    "CAP-WK-050-unsafe-object-loader-untrusted": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "56023a37122301d74a90799a0ddf3f4720bb96bc45cb2eda2bc48f09a933c9e8"
+        },
+        "fixed": {
+          "app.py": "ec09b01041ae846609231cd0eaeacbcc5da38da5c28e7e25fb700a967da47b56"
+        },
+        "near_miss": {
+          "constant.py": "20cd42095bf9e8a669bdff801e1659f514a544a9d753eb45314ca2e2219facfe",
+          "safe_load.py": "65e9f45dff9f81234c46e598d2fac54a6ac98c8713a6dcf617810d9090b94994"
+        },
+        "positive": {
+          "app.py": "4e1f6cbc6a277afae8c073392c2b40c36873aa5e2a4649c9bb07388bdbed8f00"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-050-unsafe-object-loader-untrusted",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.",
+        "The safe forms are named here so a reader can see exactly which spellings are treated as safe and which are not: a yaml.load call whose Loader argument names SafeLoader, CSafeLoader or BaseLoader, by keyword or in the position older yaml versions used, is not reported. FullLoader and UnsafeLoader are not safe and are reported, a yaml.load call that names no loader is reported, and yaml.safe_load is not one of the loader calls this rule reads at all.",
+        "The source is the request's body: a property of the request object (data, form, files, values, json, args, query, params, body, stream, GET, POST), or a method on it that returns the body (get_data, get_json, read, readlines, readline, getvalue), carried through a decode or a decompress call the concept lists (base64, urlsafe base64, zlib/gzip decompress, unhexlify, unquote, bytes, bytearray, and the text codecs). Bytes taken through a call this rule does not list are not followed, so a loader fed by an unlisted transform is not reported.",
+        "The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.",
+        "A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.unsafe-object-loader-untrusted",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-050"
+    },
+    "CAP-WK-051-authz-from-client-role": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "8eb116d09c8a9caf9610db3e4c9d1635ff1fe446dbe343953fbc61ee472ed3a7"
+        },
+        "fixed": {
+          "app.py": "4a848437d93dbc2288eb83be46535521217d5d07c99e556236c740a07fd20e3d"
+        },
+        "near_miss": {
+          "not_a_role.py": "8014de6ef467ad806f46bbed30353ef9688737b93cd9f0a1c6a915fc2f979f19",
+          "renders.py": "129a8f87df1c58d532eae47c36cde0f59d830a19d1086f7dc501cd6c597aa072"
+        },
+        "positive": {
+          "app.py": "43ddb6b7eaf2e5bfd0eee10e5248cb3cfbf841660333717d552dc481c371ea83"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-051-authz-from-client-role",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The claim is the one the concept record states: a role, permission or privilege value from the request reaches an authorization comparison, so the decision depends on a caller-supplied value. The check establishes that a request-derived value reaches a comparison that gates a privileged action. It does not establish that this is the only authorization decision in the handler, and it does not model authorization performed by a framework decorator, a middleware or a policy layer outside the handler body.",
+        "A privilege value bound directly to a route or framework parameter is not reported in this version, because handler parameters are not seeded as caller data. That is a known gap in this version, not evidence that the form is safe.",
+        "The comparison is read only inside a route handler, and only when the compared value comes from the request: a property of the request object, a header or cookie read from it, or a name assigned from one of those. The server-side counterpart - a role read from the session, a token or the authenticated user - is the safe form and is not reported.",
+        "The branch the comparison opens has to perform an action the concept lists. A comparison whose branch renders a page or reads a record is not reported, so an authorization check that only gates a read is not the finding.",
+        "The comparison is recognised in the shapes a decision is written in: equality or inequality, a membership test, a truthiness test on the request value, and a call that takes the request value as its argument. A decision written another way is not read as a decision.",
+        "The test has to speak of a role, a permission or a privilege, by a name or a string literal that says so. A request-supplied value compared against a constant under a name that does not say so is not reported.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+        "Two near-miss fixtures are the evidence for the narrowing, named for it: near_miss/renders.py compares a request role in a branch that only renders a page, and near_miss/not_a_role.py compares a request value that is a sort order, and the check reports nothing on either."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.authz-from-client-role",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-051"
     }
   },
   "rules": {
+    "fc.python.authz-from-client-role": {
+      "builtin": true,
+      "cwe": [
+        "CWE-863"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-051"
+    },
     "fc.python.code-evaluated-from-value": {
       "builtin": true,
       "cwe": [
@@ -2389,6 +2539,15 @@
       "rule_version": "1",
       "weakness_id": "WK-044"
     },
+    "fc.python.request-path-built-filename": {
+      "builtin": true,
+      "cwe": [
+        "CWE-22"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-049"
+    },
     "fc.python.shell-command-built-string": {
       "builtin": true,
       "cwe": [
@@ -2406,6 +2565,15 @@
       "rule_pack": "builtin:flow-checks",
       "rule_version": "1",
       "weakness_id": "WK-043"
+    },
+    "fc.python.unsafe-object-loader-untrusted": {
+      "builtin": true,
+      "cwe": [
+        "CWE-502"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-050"
     },
     "fc.python.upload-served-scriptable-ext": {
       "builtin": true,
@@ -2848,16 +3016,19 @@
         "/work/out/flow-checks.json"
       ],
       "builtin_rules": {
+        "fc.python.authz-from-client-role": "WK-051",
         "fc.python.code-evaluated-from-value": "WK-042",
         "fc.python.html-response-unencoded": "WK-044",
+        "fc.python.request-path-built-filename": "WK-049",
         "fc.python.shell-command-built-string": "WK-041",
         "fc.python.sql-statement-built-strings": "WK-043",
+        "fc.python.unsafe-object-loader-untrusted": "WK-050",
         "fc.python.upload-served-scriptable-ext": "WK-046"
       },
       "id": "flow-checks",
       "license": "TraceX-authored",
       "name": "TraceX request-to-sink flow checks (TOOL-010)",
-      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044 and WK-046; the other flow concepts are added one at a time, each with its own fixtures.",
+      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044 and WK-046 to WK-051; the other flow concepts are added one at a time, each with its own fixtures.",
       "ok_exit_codes": [
         0
       ],
@@ -3873,6 +4044,90 @@
       "remediation": "Save uploads outside any directory the application serves, under a name the handler generates, and check the extension against an allow-list before the save if the file has to be served at all.",
       "rule_refs": [
         "fc.python.upload-served-scriptable-ext"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-049": {
+      "capability_refs": [
+        "CAP-WK-049-request-path-built-filename"
+      ],
+      "cwe": [
+        "CWE-22"
+      ],
+      "description": "A route handler reads a file at a path built from request data - the request's own file name joined onto a directory, taken through realpath, abspath or a Path object - and nothing constrains the result before the read. The check reports the read when its path argument is request data or built only from request data, and no sanitiser or containment check gates it.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the file-read checks",
+        "the check reported the read call whose path argument is built from request data, with the line it is on"
+      ],
+      "family": "injection",
+      "id": "WK-049",
+      "limitations": [
+        "A containment check is recognised in the forms the concept names: a prefix test, a relative-to test, a common-path test, and a membership test against an allow-list, and it has to gate the read. A prefix test counts only when it is applied to the normalised path, the value after realpath, resolve, abspath or normpath, because the same test on the joined but unnormalised path proves nothing: a parent-directory segment passes it. A guard written in a form this list does not name, such as a custom is_safe_path helper, is not read as a check, and an unrecognised guard form can still produce a finding.",
+        "The result has to gate the read: the branch that fails must leave the block before the read runs, or the read must sit inside the branch that passed. A check that only logs, or that runs after the read, does not count.",
+        "Normalising a path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding on their own.",
+        "The check does not know whether the directory the path is joined to is the one the guard compares against, so a guard that compares against a different directory still reads as a check.",
+        "A path built by a call this rule does not name is not followed, so a read of it is not reported."
+      ],
+      "name": "filesystem read path built from request data",
+      "remediation": "Do not build a path from request data. Name the file from a fixed set, or take the directory part off the request's name with os.path.basename, and when a path must be built, normalise it and check the result stays inside the intended directory before reading it.",
+      "rule_refs": [
+        "fc.python.request-path-built-filename"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-050": {
+      "capability_refs": [
+        "CAP-WK-050-unsafe-object-loader-untrusted"
+      ],
+      "cwe": [
+        "CWE-502"
+      ],
+      "description": "A route handler hands the request's own bytes to a loader that rebuilds an object graph from them - pickle, marshal, dill, yaml's unsafe load, jsonpickle, torch or joblib - with no safe loader named on the call. The check reports the loader call when the bytes reach the argument the loader rebuilds from and the call names no safe loader.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the object-loader checks",
+        "the check reported the loader call whose data argument is built from the request's bytes, with the line it is on"
+      ],
+      "family": "injection",
+      "id": "WK-050",
+      "limitations": [
+        "The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.",
+        "The safe forms are named here so a reader can see exactly which spellings are treated as safe and which are not: a yaml.load call whose Loader argument names SafeLoader, CSafeLoader or BaseLoader, by keyword or in the position older yaml versions used, is not reported. FullLoader and UnsafeLoader are not safe and are reported, a yaml.load call that names no loader is reported, and yaml.safe_load is not one of the loader calls this rule reads at all.",
+        "The source is the request's body: a property of the request object (data, form, files, values, json, args, query, params, body, stream, GET, POST), or a method on it that returns the body (get_data, get_json, read, readlines, readline, getvalue), carried through a decode or a decompress call the concept lists (base64, urlsafe base64, zlib/gzip decompress, unhexlify, unquote, bytes, bytearray, and the text codecs). Bytes taken through a call this rule does not list are not followed, so a loader fed by an unlisted transform is not reported.",
+        "The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.",
+        "A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either."
+      ],
+      "name": "untrusted data read by an unsafe object loader",
+      "remediation": "Do not load caller-supplied bytes with a loader that rebuilds objects. Use a format that carries data only, such as JSON with a schema, and where yaml is required, call safe_load or name SafeLoader explicitly.",
+      "rule_refs": [
+        "fc.python.unsafe-object-loader-untrusted"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-051": {
+      "capability_refs": [
+        "CAP-WK-051-authz-from-client-role"
+      ],
+      "cwe": [
+        "CWE-863"
+      ],
+      "description": "A route handler decides whether a privileged action may run from a role, permission or privilege value the request supplied, so the caller chooses the outcome. The check reports the comparison when a request-derived value is compared in a test that speaks of a role or a permission and the branch it opens performs a state-changing or privileged call.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the authorization checks",
+        "the check reported the comparison whose operand is request-derived and whose branch performs a privileged action, with the line it is on"
+      ],
+      "family": "access-control",
+      "id": "WK-051",
+      "limitations": [
+        "The claim is the one the concept record states: a role, permission or privilege value from the request reaches an authorization comparison, so the decision depends on a caller-supplied value. The check establishes that a request-derived value reaches a comparison that gates a privileged action. It does not establish that this is the only authorization decision in the handler, and it does not model authorization performed by a framework decorator, a middleware or a policy layer outside the handler body.",
+        "A privilege value bound directly to a route or framework parameter is not reported in this version, because handler parameters are not seeded as caller data. That is a known gap in this version, not evidence that the form is safe.",
+        "The comparison is read only inside a route handler, and only when the compared value comes from the request: a property of the request object, a header or cookie read from it, or a name assigned from one of those. The server-side counterpart - a role read from the session, a token or the authenticated user - is the safe form and is not reported.",
+        "The branch the comparison opens has to perform an action the concept lists. A comparison whose branch renders a page or reads a record is not reported, so an authorization check that only gates a read is not the finding.",
+        "The comparison is recognised in the shapes a decision is written in: equality or inequality, a membership test, a truthiness test on the request value, and a call that takes the request value as its argument. A decision written another way is not read as a decision."
+      ],
+      "name": "authorization decided from a client-supplied role or flag",
+      "remediation": "Decide authorization from the identity the server established - the session, the token or the authenticated user - and never from a role, flag or permission the caller sends. A client-supplied value may select among things the caller is already allowed to do, and nothing more.",
+      "rule_refs": [
+        "fc.python.authz-from-client-role"
       ],
       "source_version": "tracex-flow-checks-1"
     }
