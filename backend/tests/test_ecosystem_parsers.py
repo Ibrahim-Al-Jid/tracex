@@ -70,6 +70,13 @@ def test_a_pom_declaring_a_document_type_or_an_entity_is_refused(declaration: st
         parse_lockfile("pom.xml", f'<?xml version="1.0"?>\n{declaration}\n<project></project>')
 
 
+def test_an_oversized_pom_is_refused_before_it_is_parsed() -> None:
+    """The reader is handed the whole file and nothing upstream caps it, so the pom reader caps it itself."""
+    padding = "<!--" + ("x" * 4_000_001) + "-->"
+    with pytest.raises(LockfileError, match="too large to read"):
+        parse_lockfile("pom.xml", f"<project>{padding}</project>")
+
+
 @pytest.mark.parametrize(("name", "content"), [
     ("go.sum", "not a sum line at all\n"),
     ("Cargo.lock", "[[package]\nname = broken"),
