@@ -1,0 +1,45 @@
+# The shared clean tree for Kubernetes: no privileged container, no host namespace, no host path, a non-root user and no
+# mounted service account token, so every Kubernetes check must find nothing.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clean-fixture
+  namespace: default
+  labels:
+    app: clean-fixture
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: clean-fixture
+  template:
+    metadata:
+      labels:
+        app: clean-fixture
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: node:20.11.1-bookworm-slim
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+          ports:
+            - containerPort: 3000
+              protocol: TCP

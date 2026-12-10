@@ -53,6 +53,9 @@ DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
 #:   near_miss    - a tree that looks like the problem and is not. The check must stay quiet on it: a check that fires
 #:                  here reports a defect nobody has.
 FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped", "fixed", "near_miss")
+#: The shared clean trees, one per format. A capability points its clean fixture at one of these instead of
+#: carrying a copy, so the tree a format is proved clean against is the same tree for every check of that format.
+SHARED_CLEAN_DIR = f"{ENGINE_DIR}/fixtures/clean"
 
 #: Every placeholder a tool definition's argv may contain. Closed on purpose: a placeholder is a promise that a value
 #: will be supplied at run time, so one the runner does not know is an error when the definition is read, not a literal
@@ -123,7 +126,10 @@ def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
             reg.errors.append(f"check folder {folder.name}: record names check {doc.get('id')}")
         if doc.get("id") in reg.capabilities:
             reg.errors.append(f"check folder {folder.name}: duplicate id {doc.get('id')}")
-        doc["fixtures"] = {kind: (folder / rel).relative_to(root).as_posix()
+        # A path written from the repository root (the shared clean tree) is already in the shape callers join onto the
+        # root; everything else is written from the folder and is resolved here.
+        doc["fixtures"] = {kind: (str(rel) if str(rel).startswith(f"{ENGINE_DIR}/") else
+                                  (folder / rel).relative_to(root).as_posix())
                            for kind, rel in doc.get("fixtures", {}).items()}
         reg.capabilities[doc["id"]] = doc
         for f in _digested_files(folder / "rules"):
@@ -305,6 +311,11 @@ def _validate_check_folder_fixtures(reg: Registry, root: Path, folder: Path, cap
     The record is the whole declaration. A fixture the record does not name is a tree nobody proved the check against,
     and a path that climbs out of the folder is a check reading another check's fixtures - or, worse, a path outside
     the engine tree that happens to exist.
+
+    One exception, and only one: ``clean`` may name the shared clean tree for the capability's format, because clean is
+    not that check's own claim about its own rule. It is the format's tree, scanned once for every check of the format,
+    and a copy per check would be eight trees that drift apart. ``positive``, ``fixed``, ``near_miss`` and the rest stay
+    inside the folder: each of those is a statement about this rule and nobody else's.
     """
     declared: dict[str, str] = {}
     folder_abs = folder.resolve()
@@ -316,6 +327,13 @@ def _validate_check_folder_fixtures(reg: Registry, root: Path, folder: Path, cap
             continue
         # A repository-relative path is already written from the tree root; anything else is relative to the folder.
         resolved = (root / rel).resolve() if str(rel).startswith(f"{ENGINE_DIR}/") else (folder / rel).resolve()
+        shared_root = (root / SHARED_CLEAN_DIR).resolve()
+        if kind == "clean" and (resolved == shared_root or shared_root in resolved.parents):
+            if not resolved.is_dir() or not any(p.is_file() for p in resolved.rglob("*")):
+                reg.errors.append(f"{cap['id']}: clean fixture {rel} is a shared clean tree with no files in it")
+                continue
+            declared[kind] = resolved.relative_to(root.resolve()).as_posix()
+            continue
         inside = resolved if resolved == folder_abs or folder_abs in resolved.parents else None
         if inside is None:
             reg.errors.append(f"{cap['id']}: {kind} fixture {rel} is outside the check folder")
