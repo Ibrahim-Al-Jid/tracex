@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from file_read import FileReadConcept, unguarded_reads
+from object_loader import LoaderConcept, untrusted_loads
 from route_sink import Concept, reach_in_tree
 from upload_path import UploadConcept, unguarded_saves
 
@@ -122,9 +123,30 @@ FILE_READ_CONCEPTS: tuple[FileReadConcept, ...] = (
 )
 
 
+#: The object-loader concepts, answered by their own predicate: request bytes reaching the argument of a loader that
+#: rebuilds an object graph. The flow predicate cannot express the safe form - yaml.load with an explicit SafeLoader is the
+#: documented safe call and would be reported beside the unsafe one - so the concept is answered at the loader call.
+OBJECT_LOADER_CONCEPTS: tuple[LoaderConcept, ...] = (
+    LoaderConcept(
+        id="fc.python.unsafe-object-loader-untrusted",
+        weakness_id="WK-050",
+        load_calls=frozenset({"pickle.loads", "pickle.load", "cPickle.loads", "cPickle.load", "marshal.loads",
+                              "dill.loads", "cloudpickle.loads", "yaml.load", "yaml.unsafe_load", "jsonpickle.decode",
+                              "torch.load", "joblib.load", "pandas.read_pickle"}),
+        data_argument_names=("data", "stream", "file", "f", "string", "s", "filename"),
+        safe_loaders=frozenset({"SafeLoader", "CSafeLoader", "BaseLoader"}),
+        loader_argument="Loader",
+        decoders=frozenset({"b64decode", "urlsafe_b64decode", "decodebytes", "standard_b64decode", "decode",
+                            "decompress", "frombuffer", "unhexlify", "unquote", "bytes", "bytearray", "BytesIO",
+                            "StringIO", "getvalue", "read", "format", "replace", "strip", "encode", "str"}),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
-         file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS) -> dict:
+         file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS,
+         loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -155,6 +177,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             reads = unguarded_reads(tree, file_read_concept, filename=rel.as_posix())
             results += [{"check_id": file_read_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in reads]
+        for loader_concept in loader_concepts:
+            loads = untrusted_loads(tree, loader_concept, filename=rel.as_posix())
+            results += [{"check_id": loader_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in loads]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.

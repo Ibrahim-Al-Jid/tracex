@@ -1,0 +1,37 @@
+{
+  "id": "CAP-WK-050-unsafe-object-loader-untrusted",
+  "version": "1",
+  "weakness_id": "WK-050",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.unsafe-object-loader-untrusted",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.",
+    "The safe forms are named here so a reader can see exactly which spellings are treated as safe and which are not: a yaml.load call whose Loader argument names SafeLoader, CSafeLoader or BaseLoader, by keyword or in the position older yaml versions used, is not reported. FullLoader and UnsafeLoader are not safe and are reported, a yaml.load call that names no loader is reported, and yaml.safe_load is not one of the loader calls this rule reads at all.",
+    "The source is the request's body: a property of the request object (data, form, files, values, json, args, query, params, body, stream, GET, POST), or a method on it that returns the body (get_data, get_json, read, readlines, readline, getvalue), carried through a decode or a decompress call the concept lists (base64, urlsafe base64, zlib/gzip decompress, unhexlify, unquote, bytes, bytearray, and the text codecs). Bytes taken through a call this rule does not list are not followed, so a loader fed by an unlisted transform is not reported.",
+    "The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.",
+    "A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file."
+  ]
+}

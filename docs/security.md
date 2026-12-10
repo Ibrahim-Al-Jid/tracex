@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 30 concepts, 55 capabilities, 5 supported capabilities.
-- 55 checks over 30 weaknesses, using 6 tools.
-- Support states: implemented 50, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 14, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 41 not tied to one ecosystem.
-- Tools: flow-checks 6, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 31 concepts, 56 capabilities, 5 supported capabilities.
+- 56 checks over 31 weaknesses, using 6 tools.
+- Support states: implemented 51, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 15, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 42 not tied to one ecosystem.
+- Tools: flow-checks 7, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 6 of 30 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 7 of 31 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -227,6 +227,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -529,6 +530,15 @@ One entry per check, as its record states it. A limitation is what the check can
 - A path built by a call this rule does not name is not followed, so a read of it is not reported.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/basename.py takes the directory part off the request's name before reading it, and near_miss/constant.py reads a file the handler names itself, and the check reports nothing on either.
+
+#### CAP-WK-050-unsafe-object-loader-untrusted
+
+- The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.
+- The safe forms are named here so a reader can see exactly which spellings are treated as safe and which are not: a yaml.load call whose Loader argument names SafeLoader, CSafeLoader or BaseLoader, by keyword or in the position older yaml versions used, is not reported. FullLoader and UnsafeLoader are not safe and are reported, a yaml.load call that names no loader is reported, and yaml.safe_load is not one of the loader calls this rule reads at all.
+- The source is the request's body: a property of the request object (data, form, files, values, json, args, query, params, body, stream, GET, POST), or a method on it that returns the body (get_data, get_json, read, readlines, readline, getvalue), carried through a decode or a decompress call the concept lists (base64, urlsafe base64, zlib/gzip decompress, unhexlify, unquote, bytes, bytearray, and the text codecs). Bytes taken through a call this rule does not list are not followed, so a loader fed by an unlisted transform is not reported.
+- The check does not know whether the bytes are the caller's at the point the loader runs, or whether a middleware or a framework validator has already rejected them.
+- A loader call is only read inside a route handler, recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A loader reached from a helper, a task queue worker or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/safe_load.py parses the body with safe_load, and near_miss/constant.py loads a payload the handler itself carries, and the check reports nothing on either.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 
 <!-- /generated: coverage-matrix -->
 
