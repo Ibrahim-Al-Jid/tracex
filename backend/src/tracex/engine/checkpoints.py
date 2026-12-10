@@ -107,7 +107,8 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
 def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
            scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
            provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
-           advisory_notes: list[str] | None = None) -> None:
+           advisory_notes: list[str] | None = None, unclaimed: list[dict[str, Any]] | None = None,
+           unreported: list[str] | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
     One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
@@ -164,6 +165,11 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                        recovery.digest_of(digest_rows(c, job)),
                        {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
                         "advisory_notes": list(advisory_notes or []),
+                        # findings no registered capability owns: carried through a resume so a committed unit reports
+                        # the same unclaimed list as the run that executed it
+                        "unclaimed": list(unclaimed or []),
+                        # registered checks the tool never reported, so a resumed unit marks the same ones not observed
+                        "unreported": list(unreported or []),
                         "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
                         "tool_configs": {res.tool_id: res.config_path for res in results if res.config_path},
                         "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
@@ -171,7 +177,7 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
 
 def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoint
            ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
-                      dict[str, str], list[str]]:
+                      dict[str, str], list[str], list[dict[str, Any]], list[str]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
     with engine.begin() as c:
         leases.require_current(c, job)
@@ -179,4 +185,5 @@ def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoi
     payload = checkpoint.payload or {}
     return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
             payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
-            list(payload.get("advisory_notes", [])))
+            list(payload.get("advisory_notes", [])), list(payload.get("unclaimed", [])),
+            list(payload.get("unreported", [])))

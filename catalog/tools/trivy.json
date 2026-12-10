@@ -18,8 +18,6 @@
     "--skip-version-check",
     "--skip-check-update",
     "--offline-scan",
-    "--severity",
-    "HIGH,CRITICAL",
     "--ignorefile",
     "{config}",
     "--exit-code",
@@ -50,7 +48,7 @@
     "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
     "installed_by": "backend/Dockerfile.worker"
   },
-  "notes": "Misconfiguration only: the vulnerabilities scanner needs a database the sandbox has no network to fetch, and the image scan job owns that job. The checks are bundled with the binary, and --skip-check-update plus --offline-scan keep the run from reaching for a registry. The checks are trivy's own, so the normaliser maps the one check a capability ships (DS-0002, the image user is root) and reports the rest under an unregistered id, which the pipeline drops at the registry boundary: a check becomes a finding when a capability ships it, never before. The version and digest are the ones scripts/image_scan.sh pins, so the scan in CI and the scan in the product are the same binary.",
+  "notes": "Misconfiguration only: the vulnerabilities scanner needs a database the sandbox has no network to fetch, and the image scan job owns that job. The checks are bundled with the binary, and --skip-check-update plus --offline-scan keep the run from reaching for a registry. The scan reports every severity: a finding a capability ships becomes a finding whatever its severity, and a check no capability ships is recorded as unclaimed - its check id, severity and one example path, counted in the run summary - rather than being filtered out before the report is built or making the run partial. The checks are trivy's own, so the normaliser maps the one check a capability ships and keeps the rest under their own id. The version and digest are the ones scripts/image_scan.sh pins, so the scan in CI and the scan in the product are the same binary.",
   "check_ids": {
     "AWS-0036": "trivy.aws-ecs-no-plaintext-secrets",
     "AWS-0086": "trivy.aws-s3-block-public-acls",

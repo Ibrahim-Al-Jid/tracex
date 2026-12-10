@@ -23,6 +23,7 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
         raise ToolFailure("tool_reported_unexpected_output", "trivy output is not an object", tool="trivy")
     observations: list[dict[str, Any]] = []
     passing = 0
+    seen: set[str] = set()
     for result in data.get("Results") or []:
         if not isinstance(result, dict):
             raise ToolFailure("tool_reported_unexpected_output", "trivy result is not an object", tool="trivy")
@@ -34,10 +35,13 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
                 # a check that passed is a result the tool evaluated and had nothing to report on. It is counted as an
                 # exclusion rather than dropped, so the arithmetic below is about results and not about every check.
                 passing += 1
+                if isinstance(found.get("ID"), str):
+                    seen.add(found["ID"])
                 continue
             check = found.get("ID")
             if not isinstance(check, str) or not check or not target:
                 raise ToolFailure("tool_reported_unexpected_output", "trivy finding has no check or target", tool="trivy")
+            seen.add(check)
             cause = found.get("CauseMetadata") or {}
             start, end = cause.get("StartLine"), cause.get("EndLine")
             # A check that is not about one line reports no cause lines at all: DS-0002, the image user is root, and
@@ -59,6 +63,7 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
     return ToolOutput(observations=observations, scanned=[],
                       reported=len(observations) + passing,
                       exclusions=[Exclusion("check_passed", passing,
-                                            "checks the tool evaluated and passed")] if passing else [])
+                                            "checks the tool evaluated and passed")] if passing else [],
+                      checks_seen=frozenset(seen))
 
 

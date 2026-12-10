@@ -245,6 +245,8 @@ def process_job(attempt: Attempt) -> str:
             scanned, tool_notes = static.scanned, static.tool_notes
             tool_scanned, tool_failures, tool_configs = static.tool_scanned, static.tool_failures, static.tool_configs
             advisory_notes, inventory_note = static.advisory_notes, static.inventory_note
+            unclaimed = static.unclaimed
+            unreported = static.unreported
             files = {f.path: f for f in snap.files}
             # The specialist stage consumes the committed static-analysis rows, whether this attempt committed
             # them or resumed from them: one input, so a resumed run analyses exactly what a fresh run would.
@@ -289,7 +291,7 @@ def process_job(attempt: Attempt) -> str:
                 inventory_note=inventory_note, scanned=scanned,
                 model_enabled=specialists is not None, tool_notes=tool_notes,
                 tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
-                tool_configs=tool_configs))
+                tool_configs=tool_configs, unclaimed=unclaimed, unreported=unreported))
     except RunCancelled:
         with engine.begin() as c:
             _finish_cancelled(c, job, now)

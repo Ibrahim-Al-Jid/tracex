@@ -133,6 +133,29 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
     records.extend(framework_records(capabilities, modules or set()))
     return records
 
+def mark_unreported(records: list[CoverageRecord], rule_ids: set[str],
+                    capabilities: dict[str, dict[str, Any]]) -> list[CoverageRecord]:
+    """An executed capability whose check the tool never mentioned is not observed, and the run says so.
+
+    A check absent from the tool's report was not evaluated on these files: the tool neither failed it nor passed it.
+    Calling that `executed` would let a report read complete because a check silently did not run, so the record becomes
+    `skipped` with the reason, which is what makes the run partial. Only a tool that names the checks it evaluated can
+    support this: for any other tool the caller passes no rule ids and nothing changes.
+    """
+    if not rule_ids:
+        return records
+    out: list[CoverageRecord] = []
+    for rec in records:
+        rule_id = (capabilities.get(rec.check_id) or {}).get("rule_id")
+        if rec.state == "executed" and rule_id in rule_ids:
+            out.append(replace(rec, state="skipped",
+                               reason="the analyser did not report this check at all: it neither failed nor passed it "
+                                      "on the files it read"))
+            continue
+        out.append(rec)
+    return out
+
+
 #: The four states a coverage row may hold, and the only ones the table accepts.
 def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
                   records: list[CoverageRecord], tool_scanned: dict[str, list[str]] | None = None,

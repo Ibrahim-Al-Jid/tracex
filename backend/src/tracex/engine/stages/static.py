@@ -15,7 +15,7 @@ import json
 import logging
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -54,6 +54,12 @@ class StaticStage:
     advisory_notes: list[str]
     inventory_note: str | None
     no_files: bool
+    # Findings no registered capability owns, grouped by check id: check, severity, count and one example path. They
+    # are recorded, counted in the run summary and listed in the coverage matrix, and they never make a run partial.
+    unclaimed: list[dict[str, Any]] = field(default_factory=list)
+    # Registered rule ids whose check the tool never reported on this run: neither failed nor passed. Coverage turns
+    # each into a skipped record with a reason, which is what makes such a run partial.
+    unreported: list[str] = field(default_factory=list)
 
 
 def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, *, reg: Registry, limits: Limits,
@@ -125,19 +131,20 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
         # Which config file each tool resolved, so the coverage record can say what shaped a verdict.
         tool_configs = {res.tool_id: res.config_path for res in results if res.config_path}
         tool_notes = sorted({n for res in results for n in res.notes})
-        tool_notes += _unmapped_findings(results, reg)
+        unclaimed = _unclaimed(results, reg)
+        unreported = _unreported(results, reg)
         advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
         checkpoints.commit(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
-                           advisory_notes)
+                           advisory_notes, unclaimed, unreported)
     else:
         # A committed unit is never re-executed: reload what the committed attempt stored, verified
         # against the checkpoint's digest. The tools do not run again on this attempt.
         (scanned, tool_notes, tool_scanned, tool_failures, tool_configs,
-         advisory_notes) = checkpoints.resume(engine, job, checkpoint)
+         advisory_notes, unclaimed, unreported) = checkpoints.resume(engine, job, checkpoint)
     inventory_note = _inventory_note(snap)
     no_files = _no_applicable_files(reg, snap, scanned, plan, index)
     return StaticStage(scanned, tool_notes, tool_scanned, tool_failures, tool_configs, advisory_notes, inventory_note,
-                       no_files)
+                       no_files, unclaimed, unreported)
 
 def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile]) -> list[dict[str, Any]]:  # type: ignore[no-untyped-def]
     """Registered, planned observations only; an unknown rule or a file the check did not cover is never published."""
@@ -188,21 +195,46 @@ def _no_applicable_files(reg: Registry, snap: Any, scanned: set[str], plan: Scan
     records = compute_coverage(reg.capabilities, snap.files, scanned, plan, {str(m["specifier"]) for m in index.external_modules})
     return all(rec.state == "not_applicable" or rec.declared for rec in records if not rec.check_id.startswith("framework:"))
 
-def _unmapped_findings(results: list[Any], reg: Registry) -> list[str]:
-    """One line per tool that reported findings no registered capability owns: the count and the check ids.
+def _unclaimed(results: list[Any], reg: Registry) -> list[dict[str, Any]]:
+    """Findings no registered capability owns, grouped by check id: the check, its severity, how many, one example path.
 
-    A tool with bundled checks finds things we have no capability for, and the registry boundary drops those
-    observations. Dropping them silently would leave the run reading complete while the tool saw something the report
-    does not print, so the run says so: how many, and which checks. Nothing else about them is disclosed, because an
-    unregistered check has no reviewed weakness record, no severity policy and no remediation behind it.
+    A tool with bundled checks finds things we have no capability for. Those observations are not published as findings,
+    because an unregistered check has no reviewed weakness record, no severity policy and no remediation behind it. They
+    are not dropped either: the run records them as unclaimed, so a reader can see that the tool saw something the report
+    does not print, without a row per finding in the report. An unclaimed finding is not a gap in our coverage - the
+    capability it would belong to does not exist - so it never makes a run partial. Step 1.6 works through the list.
     """
-    lines: list[str] = []
+    groups: dict[tuple[str, str, str], dict[str, Any]] = {}
     for res in results:
         registered = {cap["rule_id"] for cap in reg.capabilities.values() if cap.get("tool_id") == res.tool_id}
-        stray = [o for o in res.observations if o.get("rule_id") not in registered]
-        if not stray:
+        for obs in res.observations:
+            if obs.get("rule_id") in registered:
+                continue
+            payload = obs.get("payload") or {}
+            check = str(payload.get("check") or obs.get("rule_id") or "")
+            severity = str(payload.get("severity") or "UNKNOWN").upper()
+            path = str((obs.get("locator") or {}).get("path") or "")
+            row = groups.setdefault((res.tool_id, check, severity),
+                                    {"tool_id": res.tool_id, "check": check, "severity": severity, "count": 0,
+                                     "example_path": path})
+            row["count"] += 1
+    return [groups[key] for key in sorted(groups)]
+
+
+def _unreported(results: list[Any], reg: Registry) -> list[str]:
+    """Registered rule ids whose check the tool did not mention at all, failed or passed.
+
+    Only a tool that names every check it evaluated can answer this, and trivy does: a check absent from its report was
+    not evaluated on the files it read, which is not the same as a clean file. A tool that reports nothing per check
+    leaves this empty, and coverage then says what it always said.
+    """
+    out: set[str] = set()
+    for res in results:
+        seen: frozenset[str] = getattr(res, "checks_seen", frozenset())
+        if not seen:
             continue
-        ids = sorted({str((o.get("payload") or {}).get("check") or o.get("rule_id")) for o in stray})
-        lines.append(f"{res.tool_id} reported {len(stray)} finding(s) outside registered capabilities "
-                     f"({', '.join(ids)}); they are not published, and nothing about them is reviewed")
-    return lines
+        tool = reg.tools.get(res.tool_id) or {}
+        for check, rule_id in (tool.get("check_ids") or {}).items():
+            if check not in seen:
+                out.add(str(rule_id))
+    return sorted(out)

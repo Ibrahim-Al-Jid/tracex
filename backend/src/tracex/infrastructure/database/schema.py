@@ -40,7 +40,8 @@ RUN_STATES = ("queued", "preparing", "running", "validating", "publishing", "com
 RUN_TERMINAL = ("completed", "partial", "failed", "cancelled")
 JOB_STATES = ("queued", "leased", "succeeded", "failed", "cancelled")
 STAGE_STATES = ("queued", "running", "completed", "skipped", "failed", "cancelled")
-COVERAGE_STATES = ("executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited")
+COVERAGE_STATES = ("executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited",
+                   "unclaimed")
 VALIDATION_STATES = ("validated", "needs_review", "rejected")
 CANDIDATE_DISPOSITIONS = ("open", "validated", "needs_review", "rejected")
 UPLOAD_STATES = ("pending", "finalized", "expired", "rejected")

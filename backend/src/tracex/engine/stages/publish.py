@@ -32,7 +32,7 @@ from tracex.modules.model_connections import selection as connection_selection
 from tracex.modules.projects import service as projects
 from tracex.modules.reviews import projection, report, runs
 from tracex.modules.reviews import stages as stage_rows
-from tracex.modules.reviews.coverage import compute_coverage, coverage_rows
+from tracex.modules.reviews.coverage import compute_coverage, coverage_rows, mark_unreported
 from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
@@ -103,6 +103,11 @@ class Publication:
     tool_failures: dict[str, str] | None
     advisory_notes: list[str] | None
     tool_configs: dict[str, str] | None
+    # Findings no registered capability owns, grouped by check id: check, severity, count, one example path. Recorded
+    # and listed in coverage as unclaimed, counted in the run summary, and never a reason to call a run partial.
+    unclaimed: list[dict[str, Any]] | None = None
+    # Registered checks the tool never reported at all: coverage turns each into a skipped record with a reason.
+    unreported: list[str] | None = None
 
 
 def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_stage: StageMove,
@@ -115,6 +120,8 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
     model_enabled = pub.model_enabled
     tool_scanned, tool_failures = pub.tool_scanned, pub.tool_failures
     advisory_notes, tool_configs = pub.advisory_notes, pub.tool_configs
+    unclaimed = pub.unclaimed or []
+    unreported = set(pub.unreported or [])
     p, r, scope = job.project_id, job.run_id, ctx.scope_id
     with engine.begin() as c:
         # Publication is the one transaction that runs long by design: one statement per finding. Its bound is wider
@@ -230,6 +237,8 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                    {str(m["specifier"]) for m in index.external_modules},
                                    tool_scanned=tool_scanned, tool_failures=tool_failures,
                                    tool_configs=tool_configs)
+        # A registered check the tool never mentioned was not evaluated, whatever the file-level coverage says.
+        records = mark_unreported(records, unreported, reg.capabilities)
         coverage_records: list[dict[str, Any]] = [
             {"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
              "eligible_count": rec.eligible, "reviewed_count": rec.reviewed,
@@ -252,6 +261,21 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                  "cp": row["config_path"]})
         # The report merges the capability records with the agents' own so its coverage says exactly what
         # ran, model work included.
+        # A finding no capability owns is not a gap in our coverage: there is no capability to be eligible, so it cannot
+        # be executed or skipped. It is listed as seen-unclaimed, one row per check id with its severity, its count and
+        # one example path, so the matrix says the tool saw it and the report does not print it. Step 1.6 works the list.
+        for row in unclaimed:
+            check_row = {"check_id": f"unclaimed:{row['tool_id']}:{row['check']}", "state": "unclaimed",
+                         "reason": f"{row['count']} finding(s), severity {row['severity']}, "
+                                   f"example {row['example_path']}: no registered capability owns this check, "
+                                   f"so it is recorded and not reviewed",
+                         "eligible_count": 0, "reviewed_count": 0}
+            coverage_records.append(check_row)
+            c.execute(
+                text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,"
+                     "eligible_count,reviewed_count) VALUES (:p,:r,:s,:k,'.',:st,:re,:e,:rv)"),
+                {"p": p, "r": r, "s": scope, "k": check_row["check_id"], "st": "unclaimed",
+                 "re": check_row["reason"], "e": 0, "rv": 0})
         for ag in analysis.agents:  # (D5) specialists and the reviewer appear in coverage like any check (TRX-05)
             rec_ag: dict[str, Any] = {"check_id": f"agent:{ag.agent_id}", "state": ag.coverage,
                                       "reason": ag.coverage_reason if ag.coverage_reason is not None else ag.reason,
@@ -289,6 +313,16 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         if rejected_claims:
             limitations.append(f"{rejected_claims} model-only claim(s) were rejected by validation and are not published as findings; "
                                "they remain in the validation record")
+        if unclaimed:
+            findings_total = sum(row["count"] for row in unclaimed)
+            by_severity: dict[str, int] = {}
+            for row in unclaimed:
+                by_severity[row["severity"]] = by_severity.get(row["severity"], 0) + row["count"]
+            split = ", ".join(f"{n} {sev}" for sev, n in sorted(by_severity.items()))
+            limitations.append(
+                f"{findings_total} finding(s) across {len(unclaimed)} check id(s) fall outside the registered "
+                f"capabilities ({split}); they are recorded as unclaimed in coverage, are not reviewed, and are "
+                f"not counted as a gap in this review")
         limitations += list(tool_notes)
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         limitations += [f"check {rec.check_id} read {rec.reviewed} of {rec.eligible} eligible files" for rec in coverage_gaps]
